@@ -67,11 +67,8 @@ object GunMuzzleLightHandler {
         val coneCosInner: Float = -2f,
         val steady: Boolean = false,
         val shadowThickness: Float = 0.65f,
-        /**
-         * 自身遮挡深度窗口（米）：遮挡步进会忽略"光源后方 + 光源前方该距离内"的深度，
-         * 用于排除发光者自己的枪械/握把/手臂/身体；0 = 关闭。
-         */
         val selfMask: Float = 0f,
+        val flashlight: FlashlightHandler.Emitter? = null,
     ) {
         var requestedPosition: Vec3 = position
         var sampledAt = Double.NEGATIVE_INFINITY

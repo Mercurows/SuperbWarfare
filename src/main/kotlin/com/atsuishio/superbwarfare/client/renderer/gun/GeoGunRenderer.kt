@@ -722,12 +722,11 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             if (localFirstPersonHand != InteractionHand.MAIN_HAND ||
                 handForContext(transformType) != InteractionHand.MAIN_HAND
             ) return
-        } else {
-            if (transformType != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND &&
-                transformType != ItemDisplayContext.THIRD_PERSON_LEFT_HAND
-            ) return
-            if (!GunRenderContext.isMainArm()) return
-        }
+        } else if (!GunRenderContext.isMainArm() ||
+            (transformType != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND &&
+                transformType != ItemDisplayContext.THIRD_PERSON_LEFT_HAND &&
+                !(transformType == ItemDisplayContext.FIXED && GunMountContext.active))
+        ) return
 
         // 定位点优先取模型里显式定义的 locator；若模型直接用骨骼当定位点（没有 locators 表），
         // 退回该骨骼的全局变换——这样骨骼自身的旋转会直接驱动光轴向（Bedrock 约定 -Z 为前方）。
@@ -751,7 +750,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             // 与第一人称枪口采样一致：先修正手部 FOV 深度，再用相机旋转逆矩阵转到世界轴
             val rotationInverse = cameraRotationInverse()
             val adjusted = BedrockBoneCoordinateTool.adjustViewDepthForFov(
-                Vec3(point.x.toDouble(), point.y.toDouble(), point.z.toDouble()),
+                Vec3(point),
                 ClientEventHandler.handFov.toFloat(),
                 ClientEventHandler.fov.toFloat()
             )
@@ -766,7 +765,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             worldOrigin = camera.position.add(point.x.toDouble(), point.y.toDouble(), point.z.toDouble())
             worldDirection = Vec3(axis.x.toDouble(), axis.y.toDouble(), axis.z.toDouble())
         }
-        FlashlightHandler.sample(holder, stack, slot, worldOrigin, worldDirection)
+        FlashlightHandler.sample(holder, stack, slot, worldOrigin, worldDirection, firstPerson)
     }
 
     open fun renderAttachments(
