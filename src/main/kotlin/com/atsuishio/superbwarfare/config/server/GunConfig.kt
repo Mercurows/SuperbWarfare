@@ -24,10 +24,10 @@ object GunConfig {
     }
 
     @JvmField
-    val UNRESTRICTED_MODIFICATION = buildServerConfig {
-        comment("Set true to let players in any game mode install gun attachments without inventory items; removing or replacing attachments returns no items")
-        comment("是否允许非创造模式玩家像创造模式一样自由装卸枪械配件：装配件不需要背包里有对应物品、卸下或替换不返还物品。")
-        define("unrestricted_modification", false)
+    val UNRESTRICTED_ATTACHMENT_MODE = buildServerConfig {
+        comment("Set true to let players in any game mode install gun ATTACHMENTS exactly like creative mode does: installing needs no matching item in the inventory")
+        comment("是否允许非创造模式玩家像创造模式一样自由装卸枪械配件：装配件不需要背包里有对应物品、卸下或替换不返还物品")
+        define("unrestricted_attachment_mode", false)
     }
 
     @JvmField
@@ -79,7 +79,7 @@ object GunConfig {
 
     @JvmStatic
     val unrestrictedModification: Boolean
-        get() = configValue(UNRESTRICTED_MODIFICATION)
+        get() = configValue(UNRESTRICTED_ATTACHMENT_MODE)
 
     /** 只放宽配件的持有、消耗与返还要求，兼容范围和模组规则仍由各自的配置控制。 */
     @JvmStatic
