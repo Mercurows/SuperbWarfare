@@ -12,12 +12,14 @@ import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.TreeModelInstance
+import com.mojang.blaze3d.vertex.BufferBuilder
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.blaze3d.vertex.VertexFormat
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.core.BlockPos
@@ -69,9 +71,8 @@ object GunMuzzleLightHandler {
         val shadowThickness: Float = 0.65f,
         val selfMask: Float = 0f,
         val flashlight: FlashlightHandler.Emitter? = null,
+        val muzzleFlash: Boolean = false,
     ) {
-        var requestedPosition: Vec3 = position
-        var sampledAt = Double.NEGATIVE_INFINITY
         var blocked = false
 
         fun intensity(time: Double): Float =
@@ -141,11 +142,10 @@ object GunMuzzleLightHandler {
             // 环境补光比枪口焰贴图稍长；QBZ 的 41ms 火焰不应限制房间照明的可见时间。
             ((resource.muzzleFx?.flash?.duration?.toDouble() ?: 0.045) + 0.055).coerceIn(0.09, 0.14) * 20.0,
             (level / 12f * muzzleScale.coerceAtMost(1f)).coerceIn(0.02f, 1f), (2f + level * 0.25f),
-            sample?.position ?: holder.eyePosition.add(direction.scale(0.6)), direction)
+            sample?.position ?: holder.eyePosition.add(direction.scale(0.6)), direction,
+            muzzleFlash = true)
         lights[key] = light
         if (holder === Minecraft.getInstance().player) firstPersonShot = key to light
-        updatePosition(light, light.position, direction)
-        light.sampledAt = sample?.time ?: Double.NEGATIVE_INFINITY
     }
 
     /** 模型渲染只更新挂点，不生成新光源。阴影 pass 不允许覆盖可见场景的挂点。 */
@@ -156,15 +156,10 @@ object GunMuzzleLightHandler {
         val key = SourceKey(holder.id, identity(barrel))
         if (!samples.containsKey(key) && samples.size >= MAX_SOURCES) samples.remove(samples.keys.first())
         samples[key] = MuzzleSample(position, direction, time())
-        val light = lights[key] ?: return
-        if (light.intensity(time()) <= 0f) return
-        updatePosition(light, position, direction)
-        light.sampledAt = time()
     }
 
     private fun updatePosition(light: Light, position: Vec3, direction: Vec3) {
         val level = world ?: return
-        light.requestedPosition = position
         light.direction = direction.normalize()
         val mc = Minecraft.getInstance()
         val camera = mc.gameRenderer.mainCamera
@@ -266,17 +261,19 @@ object GunMuzzleLightHandler {
         val now = time()
         lights.entries.removeIf { (_, light) -> light.holder.isRemoved || light.intensity(now) <= 0f }
         val camera = mc.gameRenderer.mainCamera.position
-        return lights.values.sortedBy { if (it.holder === mc.player) -1.0 else it.position.distanceToSqr(camera) }
+        // 开火和模型渲染只提交挂点，入选的光源在世界补光时各做一次方块检测。
+        return lights.entries.sortedBy { (_, light) ->
+            if (light.holder === mc.player) -1.0 else light.position.distanceToSqr(camera)
+        }
             .take(DisplayConfig.MUZZLE_LIGHT_LIMIT.get())
-            .onEach {
-                if (now - it.sampledAt > 1.0) updatePosition(it,
-                    it.holder.eyePosition.add(it.holder.lookAngle.scale(0.6)), it.holder.lookAngle)
-                else updatePosition(it, it.requestedPosition, it.direction)
+            .mapNotNull { (key, light) ->
+                val sample = samples[key]?.takeIf { now - it.time in 0.0..1.0 }
+                val direction = sample?.direction ?: light.holder.lookAngle
+                val position = sample?.position ?: light.holder.eyePosition.add(direction.scale(0.6))
+                updatePosition(light, position, direction)
+                light.takeUnless { it.blocked }
             }
-            .filterNot { it.blocked }
     }
-
-    fun intensity(light: Light): Float = light.intensity(time()) * DisplayConfig.MUZZLE_LIGHT_STRENGTH.get().toFloat()
 
     @JvmStatic
     private fun firstPersonStrength(): Float {
@@ -287,7 +284,7 @@ object GunMuzzleLightHandler {
         if (mc.cameraEntity !== player || player.level() !== world) return 0f
         val (key, light) = firstPersonShot ?: return 0f
         val age = time() - light.start
-        if (age < 0.0 || age >= 3.0) return 0f
+        if (age !in 0.0..<3.0) return 0f
         val active = ActiveGun.stackOf(player)
         if (active.isEmpty || key != SourceKey(player.id, identity(active))) return 0f
         // 枪身补光略晚于火焰贴图熄灭，夜间也能看清受光的前端零件。
@@ -405,6 +402,15 @@ object GunMuzzleLightHandler {
             shadows.put(cell, 1.0)
             return 1.0
         }
+
+        fun blockLight(x: Double, y: Double, z: Double, nx: Float, ny: Float, nz: Float, original: Int): Int {
+            if (original >= LightTexture.FULL_BLOCK) return original
+            val exposure = exposure(x, y, z, nx, ny, nz)
+            if (exposure <= 1e-5) return maxOf(original, 0)
+            val energy = (exposure * visibility(x, y, z, nx, ny, nz) * MODEL_HIGHLIGHT_GAIN).coerceIn(0.0, 1.0)
+            val level = (sqrt(energy) * 15.0).roundToInt()
+            return maxOf(original, level * 16)
+        }
     }
 
     /** 只提升 UV2 的方块光分量，保留天空光和模型原有的亮度下限。 */
@@ -421,19 +427,11 @@ object GunMuzzleLightHandler {
         private var hasNormal = false
         private var hasLight = false
 
-        private fun litBlock(x: Double, y: Double, z: Double, nx: Float, ny: Float, nz: Float, block: Int): Int {
-            val exposure = light.exposure(x, y, z, nx, ny, nz)
-            if (exposure <= 1e-5) return block
-            val visibility = light.visibility(x, y, z, nx, ny, nz)
-            val level = (sqrt((exposure * visibility * MODEL_HIGHLIGHT_GAIN).coerceIn(0.0, 1.0)) * 15.0).roundToInt()
-            return maxOf(block, level * 16)
-        }
-
         override fun addVertex(
             x: Float, y: Float, z: Float, color: Int, u: Float, v: Float,
             overlay: Int, packedLight: Int, nx: Float, ny: Float, nz: Float,
         ) {
-            val block = litBlock(x.toDouble(), y.toDouble(), z.toDouble(), nx, ny, nz, packedLight and 0xFFFF)
+            val block = light.blockLight(x.toDouble(), y.toDouble(), z.toDouble(), nx, ny, nz, packedLight and 0xFFFF)
             val lit = (packedLight and -0x10000) or block
             target.addVertex(x, y, z, color, u, v, overlay, lit, nx, ny, nz)
         }
@@ -482,7 +480,7 @@ object GunMuzzleLightHandler {
 
         // 1.21 没有 endVertex，收到 UV2 和法线后即可合并补光。
         private fun writeLighting() {
-            target.setUv2(litBlock(x, y, z, nx, ny, nz, blockLight), skyLight)
+            target.setUv2(light.blockLight(x, y, z, nx, ny, nz, blockLight), skyLight)
             target.setNormal(nx, ny, nz)
         }
     }
