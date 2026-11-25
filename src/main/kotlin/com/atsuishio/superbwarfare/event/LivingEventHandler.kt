@@ -14,6 +14,7 @@ import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.projectile.PerkAwareProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.item.ammo.ammoBoxData
 import com.atsuishio.superbwarfare.item.gun.GunItem
@@ -109,9 +110,13 @@ object LivingEventHandler {
         val source = event.source
         val entity = event.entity ?: return
         val vehicle = entity.vehicle
-        if (!source.`is`(ModDamageTypes.VEHICLE_EXPLOSION) && !source.`is`(ModDamageTypes.AIR_CRASH)
-            && vehicle is VehicleEntity
-            && vehicle.isEnclosed(event.entity)
+        if (vehicle !is VehicleEntity
+            || !vehicle.canAbsorbPassengerDamage(entity)
+            || RemoteControl.isForwardingBodyDamage(entity)
+        ) return
+        if (!source.`is`(ModDamageTypes.VEHICLE_EXPLOSION)
+            && !source.`is`(ModDamageTypes.AIR_CRASH)
+            && vehicle.isEnclosed(entity)
         ) {
             if (!source.`is`(ModTags.DamageTypes.VEHICLE_NOT_ABSORB)) {
                 vehicle.hurt(source, event.amount)
@@ -145,7 +150,10 @@ object LivingEventHandler {
     fun handleVehicleHurt(event: LivingIncomingDamageEvent) {
         val entity = event.entity
         val vehicle = entity.vehicle
-        if (vehicle is VehicleEntity) {
+        if (vehicle is VehicleEntity && vehicle.canAbsorbPassengerDamage(entity) && !RemoteControl.isForwardingBodyDamage(
+                entity
+            )
+        ) {
             val source = event.source
             if (source.`is`(ModTags.DamageTypes.VEHICLE_IGNORE)) return
 
@@ -793,8 +801,8 @@ object LivingEventHandler {
     @SubscribeEvent
     fun onExplosionDetonate(event: ExplosionEvent.Detonate) {
         val explosion = event.explosion as? CustomExplosion ?: return
-
         val iterator = event.affectedEntities.iterator()
+
         while (iterator.hasNext()) {
             val entity = iterator.next() as? VehicleEntity ?: continue
 
@@ -817,7 +825,12 @@ object LivingEventHandler {
                         val damage = (impactStrength * impactStrength + impactStrength) / 2.0 * explosion.damage
 
                         val amount = damage.toFloat()
-                        explosion.applyDamageWithPerks(entity, amount) { entity.hurt(explosion.damageSource, amount) }
+                        explosion.applyDamageWithPerks(entity, amount) {
+                            entity.hurt(
+                                explosion.damageSource,
+                                amount
+                            )
+                        }
                     }
                 }
             }
