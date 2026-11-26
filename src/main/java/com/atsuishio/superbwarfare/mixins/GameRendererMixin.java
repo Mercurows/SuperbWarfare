@@ -93,6 +93,14 @@ public abstract class GameRendererMixin {
         if (VehicleBoneCamera.activeThisFrame) return;
 
         Entity entity = mainCamera.getEntity();
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null && minecraft.player == entity
+                && entity.getVehicle() instanceof VehicleEntity boneVehicle
+                && (VehicleBoneCamera.shouldNailCamera(boneVehicle, minecraft.player)
+                    || VehicleBoneCamera.shouldNailThirdPersonCamera(boneVehicle, minecraft.player))) {
+            return;
+        }
+
         matrices.mulPose(Axis.ZP.rotationDegrees(ClientEventHandler.cameraRoll));
 
         if (entity instanceof Player player && !player.isSpectator() && player.hasEffect(ModMobEffects.SHOCK)) {

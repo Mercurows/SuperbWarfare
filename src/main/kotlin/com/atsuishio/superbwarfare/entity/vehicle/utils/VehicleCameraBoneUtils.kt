@@ -1,10 +1,10 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
+import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.util.Mth
@@ -22,31 +22,141 @@ import java.lang.Math
 
 @OnlyIn(Dist.CLIENT)
 object VehicleCameraBoneUtils {
-    private val warnedMissingBones = HashSet<String>()
 
+    private val warnedMissingBones = HashSet<String>()
     internal class BoneAnchor(val transform: Matrix4f, val pivot: Vector3f)
 
-    fun getCameraPosition(vehicle: VehicleEntity, partialTicks: Float, zoom: Boolean, seatIndex: Int): Vec3? =
-        VehicleBoneCamera.resolve(vehicle, seatIndex, partialTicks, zoom)?.position
+    @JvmStatic
+    fun getCameraBone(seat: SeatInfo?): CameraBone? {
+        val data = seat?.cameraBone ?: return null
+        return if (data.bone.isBlank()) null else data
+    }
 
+    @JvmStatic
+    fun getCameraBone(vehicle: VehicleEntity, seatIndex: Int): CameraBone? {
+        return getCameraBone(vehicle.computed().seats().getOrNull(seatIndex))
+    }
+
+    @JvmStatic
+    fun getCameraPosition(vehicle: VehicleEntity, partialTicks: Float, zoom: Boolean, seatIndex: Int): Vec3? {
+        val cameraBone = getCameraBone(vehicle, seatIndex) ?: return null
+        val instance = getMainModelInstance(vehicle) ?: return null
+        val boneNames = getBoneNames(cameraBone, zoom)
+
+        applyVehicleBonePose(vehicle, instance, partialTicks)
+
+        val anchor = resolveBoneAnchor(instance, boneNames) ?: run {
+            warnMissingBone(vehicle, boneNames.first())
+            return null
+        }
+
+        return bonePositionToWorld(vehicle, partialTicks, anchor)
+    }
+
+    /** 第三人称位置骨骼名（如 ju_87 驾驶员的 driver_3p_camera） */
+    @JvmStatic
+    fun getThirdPersonBone(seat: SeatInfo?): String? {
+        val data = seat?.cameraBone ?: return null
+        return data.thirdPersonBone?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * 计算第三人称骨骼在载具逻辑（数据）坐标系中的偏移（相对 rotateOffsetHeight 枢轴）。
+     * 与旧 CameraPos.AircraftCameraPos 同一坐标系，供 getClientVehicleTransform + 旧式环视/滚轮公式复现 UseAircraftCamera。
+     */
+    @JvmStatic
+    fun getThirdPersonBoneOffset(vehicle: VehicleEntity, partialTicks: Float, seatIndex: Int): Vec3? {
+        val seat = vehicle.computed().seats().getOrNull(seatIndex) ?: return null
+        val boneName = getThirdPersonBone(seat) ?: return null
+        val instance = getMainModelInstance(vehicle) ?: return null
+        applyVehicleBonePose(vehicle, instance, partialTicks)
+        val anchor = resolveBoneAnchor(instance, listOf(boneName)) ?: run {
+            warnMissingBone(vehicle, boneName)
+            return null
+        }
+        val modelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
+        val scale = getRenderScale(vehicle).toDouble()
+        // 模型坐标 -> 数据坐标：data = C * model，C = Ry(180°) => (-x, y, -z)；再扣除 rotateOffsetHeight 枢轴
+        val dataX = -(modelPosition.x * scale)
+        val dataY = modelPosition.y * scale - vehicle.rotateOffsetHeight
+        val dataZ = -(modelPosition.z * scale)
+        return Vec3(dataX, dataY, dataZ)
+    }
+
+    @JvmStatic
     fun getCameraDirection(vehicle: VehicleEntity, partialTicks: Float, zoom: Boolean, seatIndex: Int): Vec3? {
-        val orientation = VehicleBoneCamera.resolve(vehicle, seatIndex, partialTicks, zoom)?.orientation ?: return null
-        val forward = orientation.transform(Vector3f(0f, 0f, -1f))
-        return Vec3(forward.x.toDouble(), forward.y.toDouble(), forward.z.toDouble())
+        val cameraBone = getCameraBone(vehicle, seatIndex) ?: return null
+        val instance = getMainModelInstance(vehicle) ?: return null
+        val boneNames = getBoneNames(cameraBone, zoom)
+
+        applyVehicleBonePose(vehicle, instance, partialTicks)
+
+        val anchor = resolveBoneAnchor(instance, boneNames) ?: run {
+            warnMissingBone(vehicle, boneNames.first())
+            return null
+        }
+
+        val directionSource = if (zoom) (cameraBone.zoomDirection ?: cameraBone.direction) else cameraBone.direction
+        if (!directionSource.isNullOrBlank() && directionSource != CameraBone.DIRECTION_BONE) {
+            val boneRotation = resolveBoneRotation(instance, directionSource)
+            if (boneRotation != null) {
+                return boneDirectionToWorld(vehicle, partialTicks, boneRotation)
+            }
+            return vehicle.getVectorFromString(directionSource, partialTicks, seatIndex)
+        }
+
+        return boneDirectionToWorld(vehicle, partialTicks, anchor.transform)
     }
 
     internal fun getBoneNames(cameraBone: CameraBone, zoom: Boolean): List<String> {
+        if (!zoom) return listOf(cameraBone.bone)
+
         val zoomBone = cameraBone.zoomBone
-        return if (zoom && !zoomBone.isNullOrBlank() && zoomBone != cameraBone.bone) {
-            listOf(zoomBone, cameraBone.bone)
-        } else {
+        return if (zoomBone.isNullOrBlank() || zoomBone == cameraBone.bone) {
             listOf(cameraBone.bone)
+        } else {
+            listOf(zoomBone, cameraBone.bone)
         }
     }
 
-    internal fun getMainModelInstance(vehicle: VehicleEntity): VehicleModelInstance? {
+    @JvmStatic
+    fun getMainModelInstance(vehicle: VehicleEntity): VehicleModelInstance? {
         val entries = vehicle.getModelEntries()
-        return (entries.firstOrNull { !it.isLOD() } ?: entries.firstOrNull())?.instance
+        if (entries.isEmpty()) return null
+        return (entries.firstOrNull { !it.isLOD() } ?: entries.first()).instance
+    }
+
+    private fun applyVehicleBonePose(vehicle: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float) {
+        instance.resetPose()
+
+        val turretYRot = Mth.lerp(partialTicks, vehicle.turretYRotO, vehicle.turretYRot)
+        val turretXRot = Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)
+
+        instance.getBone("turret")?.rotation?.rotationY((turretYRot + getShipYaw(vehicle)) * Mth.DEG_TO_RAD)
+
+        instance.getBone("barrel")?.rotation?.rotationX(
+            Mth.clamp(-turretXRot, vehicle.turretMinPitch, vehicle.turretMaxPitch) * Mth.DEG_TO_RAD
+        )
+
+        instance.getBone("passengerWeaponStationYaw")?.rotation?.rotationY(
+            Mth.lerp(partialTicks, vehicle.gunYRotO, vehicle.gunYRot) * Mth.DEG_TO_RAD
+                    - turretYRot * Mth.DEG_TO_RAD
+        )
+
+        instance.getBone("passengerWeaponStationPitch")?.rotation?.rotationX(
+            Mth.clamp(
+                -Mth.lerp(partialTicks, vehicle.gunXRotO, vehicle.gunXRot) * Mth.DEG_TO_RAD,
+                vehicle.passengerWeaponMinPitch * Mth.DEG_TO_RAD,
+                vehicle.passengerWeaponMaxPitch * Mth.DEG_TO_RAD
+            )
+        )
+    }
+
+    private fun getShipYaw(vehicle: VehicleEntity): Float {
+//        return vehicle.vehicle?.let {
+//            if (!ValkyrienSkiesCompat.hasMod()) null else ValkyrienSkiesCompat.getShipYaw(it)
+//        } ?: 0f
+        return 0f
     }
 
     internal fun resolveBoneAnchor(instance: VehicleModelInstance, boneNames: List<String>): BoneAnchor? {
@@ -157,14 +267,19 @@ object VehicleCameraBoneUtils {
         return transform
     }
 
-    private fun getRenderScale(vehicle: VehicleEntity): Float {
+    internal fun getRenderScale(vehicle: VehicleEntity): Float {
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle)
         return if (renderer is GeoVehicleRenderer<*>) renderer.renderScale() else 1f
     }
 
-    internal fun warnMissingBone(vehicle: VehicleEntity, boneName: String) {
-        if (warnedMissingBones.add("${vehicle.type.descriptionId}/$boneName")) {
-            Mod.LOGGER.warn("[CameraBone] 载具 {} 缺少摄像机骨骼 {}，使用座位的备用视角", vehicle.type.descriptionId, boneName)
+    private fun warnMissingBone(vehicle: VehicleEntity, boneName: String) {
+        val key = "position#" + vehicle.type.descriptionId + "#" + boneName
+        if (warnedMissingBones.add(key)) {
+            Mod.LOGGER.warn(
+                "[CameraBone] 载具 {} 的模型里找不到可用的摄像机骨骼 {}" +
+                        "（骨骼需要在主模型里存在，且名字包含 camera 以便烘焙时保留为运行时骨骼），已回退到旧的手写视角系统",
+                vehicle.type.descriptionId, boneName
+            )
         }
     }
 }
