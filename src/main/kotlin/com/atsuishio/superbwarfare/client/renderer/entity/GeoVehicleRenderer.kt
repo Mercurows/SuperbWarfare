@@ -13,6 +13,7 @@ import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
@@ -300,10 +301,18 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         this.renderCustomPart(entity, instance, poseStack, yaw, partialTick, buffer, packedLight)
 
-        if (!isLOD && !entity.entityData.get(VehicleEntity.MOUNT_STATE).isEmpty && VehicleResource.compute(entity).renderMounts) {
+        if (!isLOD && shouldRenderMounts(entity)) {
             renderMounts(entity, instance, partialTick, basePose, poseStack, buffer, packedLight)
         }
         poseStack.popPose()
+    }
+
+    open fun shouldRenderMounts(entity: T): Boolean {
+        if (entity is RCEntity && localPlayer?.vehicle === entity &&
+            (mc.options.cameraType.isFirstPerson || ClientEventHandler.zoomVehicle)
+        ) return false
+
+        return !entity.entityData.get(VehicleEntity.MOUNT_STATE).isEmpty && VehicleResource.compute(entity).renderMounts
     }
 
     open fun renderMounts(
