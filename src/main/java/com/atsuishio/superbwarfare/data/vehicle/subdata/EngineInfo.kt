@@ -186,7 +186,7 @@ abstract class EngineInfo {
     /**
      * FPV 无人机引擎：从 [Helicopter] 复制而来，之后可以独立演化。
      * 使用 [com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine]，
-     * 与直升机的唯一区别是没有任何悬停功能。
+     * 支持悬停模式（默认用跳跃键切换）：开启后自动改平姿态、降低操控灵敏度并保持高度。
      */
     @Serializable
     class FpvDrone : EngineInfo() {
