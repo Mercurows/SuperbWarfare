@@ -840,7 +840,7 @@ object VehicleEngineUtils {
             }
             deltaMovement = deltaMovement.multiply(0.85, 1.0, 0.85)
         } else {
-            val f = Mth.clamp(0.98 - (0.01 / speed) * (deltaMovement.lengthSqr() * deltaMovement.length()), 0.01, 0.98).toFloat()
+            val f = Mth.clamp(0.98 - (0.005 / speed) * (deltaMovement.lengthSqr() * deltaMovement.length()), 0.01, 0.98).toFloat()
             deltaMovement = deltaMovement.multiply(f.toDouble(), f.toDouble(), f.toDouble())
         }
 

@@ -244,6 +244,7 @@ object RemoteControl {
         player.fallDistance = 0f
         player.deltaMovement = Vec3.ZERO
         session.mounting = false
+        vehicle.setOperatorBodyPosition(body.position())
         player.displayClientMessage(Component.translatable("tips.superbwarfare.monitor.controlling", vehicle.displayName), true)
         return true
     }
@@ -289,6 +290,7 @@ object RemoteControl {
         } finally {
             cancelConnection(player)
             sessions.remove(player.uuid)
+            if (!session.vehicle.isRemoved) session.vehicle.setOperatorBodyPosition(null)
             session.body.discard()
             session.anchorLevel.chunkSource.removeRegionTicket(anchorTicket, session.chunk, ANCHOR_DISTANCE, player.uuid)
         }
@@ -464,6 +466,7 @@ object RemoteControl {
                 endSession(player)
             } else {
                 updateAnchor(session)
+                session.vehicle.setOperatorBodyPosition(session.body.position())
             }
         }
     }

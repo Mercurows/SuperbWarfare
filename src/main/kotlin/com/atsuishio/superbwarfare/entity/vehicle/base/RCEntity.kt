@@ -3,6 +3,10 @@ package com.atsuishio.superbwarfare.entity.vehicle.base
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.world.saveddata.RemoteBindingData
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.network.syncher.EntityDataAccessor
+import net.minecraft.network.syncher.EntityDataSerializers
+import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
@@ -18,6 +22,36 @@ import net.minecraftforge.common.util.FakePlayer
 import net.minecraftforge.items.ItemHandlerHelper
 
 open class RCEntity(type: EntityType<*>, level: Level) : VehicleEntity(type, level) {
+    companion object {
+        /** 操控员假人当前位置（空 Compound 表示当前没有 RC 会话），供 HUD 显示方向/距离 */
+        @JvmField
+        val OPERATOR_BODY_POS: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(RCEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
+    }
+
+    override fun defineSynchedData() {
+        super.defineSynchedData()
+        entityData.define(OPERATOR_BODY_POS, CompoundTag())
+    }
+
+    /** 同步操控员假人位置；null 表示会话结束 */
+    open fun setOperatorBodyPosition(pos: Vec3?) {
+        entityData.set(
+            OPERATOR_BODY_POS,
+            if (pos == null) CompoundTag() else CompoundTag().apply {
+                putDouble("X", pos.x)
+                putDouble("Y", pos.y)
+                putDouble("Z", pos.z)
+            }
+        )
+    }
+
+    /** 操控员假人位置；没有 RC 会话时返回 null */
+    open fun getOperatorBodyPosition(): Vec3? {
+        val tag = entityData.get(OPERATOR_BODY_POS)
+        if (tag.isEmpty) return null
+        return Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z"))
+    }
     open fun canBindRemoteControl(player: ServerPlayer): Boolean {
         if (!isAvailableForRemoteControl() || player is FakePlayer || level() !== player.level()) return false
         val operator = RemoteBindingData.get(player.server).getOperator(uuid)
