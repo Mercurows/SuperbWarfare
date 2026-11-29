@@ -60,7 +60,9 @@ object RemoteControl {
     )
     private val pendingConnections = mutableMapOf<UUID, PendingConnection>()
     private val sessions = mutableMapOf<UUID, Session>()
-    private val forwardingBodyDamage = mutableMapOf<ServerPlayer, DamageSource>()
+    private val forwardingBodyDamage = mutableMapOf<ServerPlayer, BodyHit>()
+
+    private class BodyHit(val source: DamageSource, val level: ServerLevel, val position: Vec3)
 
     private class PendingConnection(
         val player: ServerPlayer,
@@ -195,9 +197,12 @@ object RemoteControl {
             player.containerMenu === player.inventoryMenu && player.uuid !in sessions &&
             !player.persistentData.contains(RETURN_DATA)
 
+    private fun hasMonitorInHand(player: ServerPlayer): Boolean =
+        player.mainHandItem.item is MonitorItem || player.offhandItem.item is MonitorItem
+
     @JvmStatic
     fun startSession(player: ServerPlayer, vehicle: RCEntity): Boolean {
-        if (!canBeginSession(player) || player.level() !== vehicle.level() ||
+        if (!canBeginSession(player) || !hasMonitorInHand(player) || player.level() !== vehicle.level() ||
             sessions.values.any { it.vehicle === vehicle } || !vehicle.canStartRemoteControl(player)
         ) return false
 
@@ -285,8 +290,11 @@ object RemoteControl {
 
         try {
             if (bodyInSeat) session.body.stopRiding()
-            if (player.isAlive || returnOnDeath) restoreReturn(player, !returnOnDeath && (session.mounting || bodyInSeat))
-            else player.persistentData.remove(RETURN_DATA)
+            if (player.isAlive || returnOnDeath) {
+                restoreReturn(player, allowCarrier = session.mounting || bodyInSeat, returnOnDeath = returnOnDeath)
+            } else {
+                player.persistentData.remove(RETURN_DATA)
+            }
         } finally {
             cancelConnection(player)
             sessions.remove(player.uuid)
@@ -308,8 +316,9 @@ object RemoteControl {
         val attacker = source.entity as? ServerPlayer
         if (attacker != null && (!attacker.server.isPvpAllowed || !attacker.canHarmPlayer(player))) return false
         if (!ForgeHooks.onLivingAttack(body, source, amount)) return false
+        val hit = BodyHit(source, session.anchorLevel, body.position())
         if (!source.`is`(DamageTypeTags.IS_FALL) && !endSession(player)) return false
-        forwardingBodyDamage[player] = source
+        forwardingBodyDamage[player] = hit
         try {
             return player.hurt(source, amount)
         } finally {
@@ -371,7 +380,7 @@ object RemoteControl {
         saveBodyState(session.player.persistentData.getCompound(RETURN_DATA), session.body)
     }
 
-    private fun restoreReturn(player: ServerPlayer, allowCarrier: Boolean = true) {
+    private fun restoreReturn(player: ServerPlayer, allowCarrier: Boolean = true, returnOnDeath: Boolean = false) {
         if (!player.persistentData.contains(RETURN_DATA, Tag.TAG_COMPOUND.toInt())) return
         val tag = player.persistentData.getCompound(RETURN_DATA)
         val dimension = ResourceLocation.tryParse(tag.getString("Dimension"))
@@ -379,7 +388,7 @@ object RemoteControl {
             ?: player.server.overworld()
         val anchor = Vec3(tag.getDouble("X"), tag.getDouble("Y"), tag.getDouble("Z"))
         val wasMounted = tag.hasUUID("Carrier")
-        if (allowCarrier && wasMounted && level.dimension().location() == dimension) {
+        if (!returnOnDeath && allowCarrier && wasMounted && level.dimension().location() == dimension) {
             val carrier = level.getEntity(tag.getUUID("Carrier"))
             val seat = tag.getInt("Seat")
             if (carrier != null && isCarrierAvailable(carrier) && player.level() === level) {
@@ -392,8 +401,8 @@ object RemoteControl {
                 }
             }
         }
-        val returnToBody = !wasMounted && level.dimension().location() == dimension &&
-            level.worldBorder.isWithinBounds(BlockPos.containing(anchor))
+        val returnToBody = level.dimension().location() == dimension &&
+            (returnOnDeath || !wasMounted && level.worldBorder.isWithinBounds(BlockPos.containing(anchor)))
         val destination = when {
             returnToBody -> anchor
             level.dimension().location() == dimension -> findReturnPosition(player, level, anchor, wasMounted)
@@ -460,7 +469,7 @@ object RemoteControl {
             if (player.server !== event.server || session.mounting || session.ending) continue
             val carrier = session.carrier
             val carrierValid = carrier == null || isCarrierAvailable(carrier) && isBodyOnCarrier(session, carrier)
-            if (!player.isAlive || player.vehicle !== session.vehicle || session.body.isRemoved ||
+            if (!player.isAlive || !hasMonitorInHand(player) || player.vehicle !== session.vehicle || session.body.isRemoved ||
                 session.body.level() !== player.level() || session.vehicle.isWreck || !carrierValid
             ) {
                 endSession(player)
@@ -521,7 +530,7 @@ object RemoteControl {
     @SubscribeEvent
     fun onAttack(event: LivingAttackEvent) {
         val player = event.entity as? ServerPlayer ?: return
-        if (isOperating(player) && forwardingBodyDamage[player] !== event.source &&
+        if (isOperating(player) && forwardingBodyDamage[player]?.source !== event.source &&
             !event.source.`is`(DamageTypeTags.BYPASSES_INVULNERABILITY)
         ) event.isCanceled = true
     }
@@ -530,8 +539,14 @@ object RemoteControl {
     fun onDeath(event: LivingDeathEvent) {
         val player = event.entity as? ServerPlayer ?: return
         cancelConnection(player)
-        if (forwardingBodyDamage[player] === event.source && isOperating(player)) {
-            endSession(player, true)
+        val hit = forwardingBodyDamage[player] ?: return
+        if (hit.source !== event.source) return
+        if (isOperating(player)) endSession(player, true)
+
+        // A seat or a safe dismount can have different coordinates from the body that was hit.
+        val pos = hit.position
+        if (player.serverLevel() !== hit.level || player.position() != pos) {
+            player.teleportTo(hit.level, pos.x, pos.y, pos.z, player.yRot, player.xRot)
         }
     }
 

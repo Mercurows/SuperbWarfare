@@ -260,13 +260,13 @@ object ClickEventHandler {
     fun onMouseScrolling(event: InputEvent.MouseScrollingEvent) {
         val player = localPlayer ?: return
         if (notInGame) return
+        val vehicle = player.vehicle
+        if (vehicle is RCEntity) event.isCanceled = true
         if (player.hasEffect(ModMobEffects.SHOCK.get())) {
             return
         }
 
-        val stack = player.mainHandItem
         val scroll = event.scrollDelta
-        val vehicle = player.vehicle
 
         // 按下自由视角键时，为载具调整相机距离
         if (vehicle is VehicleEntity && ClientEventHandler.canAdjustCameraDistance(player)) {
@@ -290,6 +290,9 @@ object ClickEventHandler {
             event.isCanceled = true
         }
 
+        if (vehicle is RCEntity) return
+
+        val stack = player.mainHandItem
         // ⚠ 瞄准镜切换**只对主武器生效**（四期）：副武器不具有配件
         // （`SubWeaponItem.canEditAttachments` = false，`GunData.availableAttachments` 对副武器返回空表），
         // 所以这里必须看**物理上的主手**，不能看 `ActiveGun` ——

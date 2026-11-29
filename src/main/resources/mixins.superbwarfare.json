@@ -18,6 +18,7 @@
     "MobMixin",
     "PlayerMixin",
     "ProjectileUtilMixin",
+    "ServerPlayerMixin",
     "SteelPipeFallMixin",
     "VillagerMixin",
     "tacz.EntityUtilMixin"
