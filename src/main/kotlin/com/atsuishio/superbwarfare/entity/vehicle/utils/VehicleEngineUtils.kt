@@ -882,6 +882,16 @@ object VehicleEngineUtils {
                 }
             }
         } else {
+            if (hoverMode) {
+                if (!isWreck && (!level().isClientSide || isLocalPilot())) {
+                    levelBodyToward(0f, 0f, 0.04f)
+                }
+                pitchSpeed *= 0.4f
+                rollSpeed *= 0.1f
+                yawSpeed *= 0.5f
+                deltaMovement = deltaMovement.multiply(0.95, 0.9, 0.95)
+            }
+
             if (rightInputDown) {
                 holdTick++
                 deltaRot -= 0.2f * Math.min(holdTick, 10)
@@ -905,6 +915,7 @@ object VehicleEngineUtils {
             }
 
             if (onGround()) {
+                hoverMode = false
                 if ((!level().isClientSide || isLocalPilot())) {
                     rotateBodyLocalZ(roll * (0.98f - 1f) * Mth.DEG_TO_RAD)
                     syncEulerFromBody()
@@ -924,6 +935,11 @@ object VehicleEngineUtils {
             val up = forwardInputDown
             val down = downInputDown
 
+            if (upInputDown) {
+                upInputDown = false
+                hoverMode = !hoverMode
+            }
+
             if (!engineStart && up) {
                 engineStart = true
                 level().playSound(null, this, engineInfo.engineStartSound, soundSource, 3f, 1f)
@@ -937,7 +953,7 @@ object VehicleEngineUtils {
             if (engineStartOver) {
                 if (down || backInputDown) {
                     holdPowerTick++
-                    power = Math.max(power - 0.01f * powerReduce * Math.min(holdPowerTick, 10), if (onGround()) 0f else 0.055f)
+                    power = Math.max(power - 0.005f * powerReduce * Math.min(holdPowerTick, 10), if (onGround()) 0f else 0.06f)
                 }
             }
 
@@ -946,8 +962,9 @@ object VehicleEngineUtils {
             }
 
             if (!(up || down || backInputDown) && engineStartOver) {
-                val hoverSynched = ((computed().gravity - deltaMovement.y()) / (lift * 1)).toFloat().coerceIn(0.01f, 0.18f)
-                power = Mth.lerp(0.002f, power, hoverSynched)
+                val hoverLift = if (hoverMode) lift * 0.5f else lift
+                val hoverSynched = ((computed().gravity - deltaMovement.y()) / hoverLift).toFloat().coerceIn(0.01f, 0.18f)
+                power = Mth.lerp(if (hoverMode) 0.05f else 0.002f, power, hoverSynched)
                 holdPowerTick = 0
             }
         }
