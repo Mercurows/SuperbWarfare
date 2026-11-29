@@ -18,13 +18,11 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Player
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
-import net.neoforged.fml.common.EventBusSubscriber
 
 /**
  * FPV 无人机 HUD：复制自 [HelicopterHud]，并适配了无人机没有座舱武器（getGunData 为 null）的情况。
  */
 @OnlyIn(Dist.CLIENT)
-@EventBusSubscriber(Dist.CLIENT)
 object FpvDroneHud {
     const val ID: String = "@FPVDrone"
 

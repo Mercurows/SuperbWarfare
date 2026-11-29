@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.mixins;
 
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import net.minecraft.world.entity.Entity;
@@ -28,6 +29,11 @@ public abstract class PlayerMixin extends Entity {
         if (this.getRootVehicle() instanceof VehicleEntity) {
             cir.setReturnValue(false);
         }
+    }
+
+    @Inject(method = "touch(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$skipRemoteEntityContact(Entity entity, CallbackInfo ci) {
+        if (getVehicle() instanceof RCEntity) ci.cancel();
     }
 
     @Inject(method = "updatePlayerPose()V", at = @At("TAIL"))
