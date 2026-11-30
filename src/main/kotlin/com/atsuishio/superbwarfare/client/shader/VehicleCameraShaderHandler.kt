@@ -49,6 +49,8 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
     fun renderGui(partialTick: Float) {
         val minecraft = Minecraft.getInstance()
         if (minecraft.options.hideGui && minecraft.screen == null) return
+        // 热成像全屏在 renderLevel 末尾绘制，本阶段在其之后：
+        // 载具滤镜会作用在热成像画面上（热成像 -> 无人机风格化滤镜），二者叠加。
         apply(minecraft, partialTick)
     }
 
@@ -57,6 +59,9 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
         if (event.stage !== RenderLevelStageEvent.Stage.AFTER_LEVEL) return
         val minecraft = Minecraft.getInstance()
         if (!(minecraft.options.hideGui && minecraft.screen == null)) return
+        // AFTER_LEVEL 在热成像全屏绘制之前，顺序不对（滤镜会被热成像盖掉）；
+        // 热成像 + F1 时先不在这个阶段应用，避免出现“滤镜在热成像之下”的错误顺序。
+        if (ClientEventHandler.activeThermalImaging) return
         apply(minecraft, event.partialTick)
     }
 
@@ -64,7 +69,6 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
         val player = minecraft.player ?: return
         val vehicle = player.vehicle as? VehicleEntity ?: return
         if (minecraft.gameRenderer.currentEffect() != null) return
-        if (ClientEventHandler.activeThermalImaging) return
         // 光影包会接管世界渲染管线，自定义 PostChain 不再适用
         if (ShaderCompat.isShaderPackActive() || ShaderCompat.isRenderingShadowPass()) return
 
