@@ -273,6 +273,14 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("HudType")
     var hudType: String = "@Empty"
 
+    /** 第一人称（含第三人称下瞄准）时使用的载具视角后处理，对应 shaders/post/<path>.json；null 表示不启用 */
+    @SerialName("FirstPersonShader")
+    var firstPersonShader: SerializedResourceLocation? = null
+
+    /** 第三人称时使用的载具视角后处理，对应 shaders/post/<path>.json；null 表示不启用 */
+    @SerialName("ThirdPersonShader")
+    var thirdPersonShader: SerializedResourceLocation? = null
+
     @SerialName("BarrelPos")
     var barrelPos: SerializedVec3 = Vec3.ZERO
 

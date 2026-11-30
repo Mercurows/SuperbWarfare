@@ -60,6 +60,35 @@ public class PostPassMixin {
         }
     }
 
+    @Unique
+    private static long superbwarfare$droneLastMillis = 0;
+
+    @Unique
+    private static float superbwarfare$droneSeconds = 0;
+
+    /**
+     * Sets a monotonically increasing time uniform for the drone FPV post-processing shader.
+     * The vanilla Time uniform wraps every ~1 second, which makes glitch timing repeat too often.
+     */
+    @Inject(method = "process(F)V", at = @At("HEAD"))
+    private void setDroneTime(float partialTicks, CallbackInfo ci) {
+        Uniform uniform = this.effect.getUniform("DroneTime");
+        if (uniform == null) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (superbwarfare$droneLastMillis == 0) {
+            superbwarfare$droneLastMillis = now;
+        }
+        float delta = (now - superbwarfare$droneLastMillis) / 1000.0f;
+        superbwarfare$droneLastMillis = now;
+        superbwarfare$droneSeconds += delta;
+        if (superbwarfare$droneSeconds > 7200.0f) {
+            superbwarfare$droneSeconds -= 3600.0f;
+        }
+        uniform.set(superbwarfare$droneSeconds);
+    }
+
     /**
      * Sets the RainbowTime uniform to a continuously increasing value in seconds.
      * Unlike Minecraft's built-in Time uniform which wraps every ~1 second,
