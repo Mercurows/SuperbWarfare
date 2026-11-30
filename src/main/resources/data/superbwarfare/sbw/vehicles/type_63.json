@@ -138,6 +138,7 @@
   "TurretYawRange": [-15, 15],
   "TurretPitchRange": [-5, 60],
   "BarrelPos": [0, 0.65, -0.203125],
+  "HasTurretTurnSounds": false,
   "Weapons": {
     "Main": {
       "Velocity": 10,

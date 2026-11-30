@@ -1261,8 +1261,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun turretTurnSound(diffX: Float, diffY: Float, pitch: Float) {
-        if (this is MortarEntity) return
-        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5)) {
+        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && computed().hasTurretTurnSounds) {
             level().playLocalSound(
                 this.x,
                 this.y + this.bbHeight * 0.5,

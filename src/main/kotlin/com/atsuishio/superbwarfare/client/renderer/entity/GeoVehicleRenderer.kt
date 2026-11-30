@@ -392,7 +392,16 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                     poseStack.scale(scale, scale, scale)
 
                     if (proxy != null && renderer != null) {
-                        renderer.render(proxy, 0f, partialTick, poseStack, buffer, packedLight)
+                        val mountBone = display?.mountBone
+                        if (mountBone != null && renderer is MountDisplayRenderer) {
+                            // 让显示模型里的 mounted_pos 等定位骨骼对齐到当前载具挂载骨骼原点，
+                            // 长条弹体（火箭/导弹）不需要再手调 Display.Offset 的 z 偏移。
+                            renderer.renderWithMountAnchor(
+                                proxy, 0f, partialTick, poseStack, buffer, packedLight, mountBone
+                            )
+                        } else {
+                            renderer.render(proxy, 0f, partialTick, poseStack, buffer, packedLight)
+                        }
                     } else {
                         mc.itemRenderer.renderStatic(installed.stack, ItemDisplayContext.FIXED, packedLight,
                             OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.id)

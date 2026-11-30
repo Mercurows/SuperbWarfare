@@ -73,5 +73,13 @@ open class VehicleMountDefinition(
         @SerialName("Rotation") val rotation: SerializedVec3 = Vec3.ZERO,
         @SerialName("Scale") val scale: Float = 0.4f,
         @SerialName("Entity") val entity: SerializedResourceLocation? = null,
+        /**
+         * 显示模型（[entity] 对应的物品/弹体模型）内部用于对齐挂载点的定位骨骼名。
+         *
+         * 模型里存在该骨骼时，渲染挂载物会把该骨骼对齐到载具挂载骨骼（[VehicleMountSlot.bone]）的原点，
+         * 因此不需要再手调 [offset] 的各轴偏移；模型里没有该骨骼时忽略本字段，行为与旧版一致。
+         * 约定名称为 `mounted_pos`，与载具模型上的 `mount_pos*` 对应。
+         */
+        @SerialName("MountBone") val mountBone: String = "mounted_pos",
     )
 }
