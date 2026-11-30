@@ -103,6 +103,12 @@ sourceSets.main.get().resources {
 repositories {
     mavenLocal()
     mavenCentral()
+maven {
+    url = uri("https://maven.ftb.dev/releases")
+    content {
+        includeGroup("dev.ftb.mods")
+    }
+}
     maven {
         url = uri("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/")
     }
