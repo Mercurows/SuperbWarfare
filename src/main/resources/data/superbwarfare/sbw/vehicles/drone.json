@@ -1,6 +1,12 @@
 {
   "MaxHealth": 5,
   "MaxEnergy": 24000,
+  "TurretPos": [0, 0.103125, 0.14375],
+  "BarrelPos": [0, 0, 0],
+  "TurretTurnSpeed": [10, 10],
+  "TurretYawRange": [0, 0],
+  "TurretPitchRange": [-90, 10],
+  "HasTurretTurnSounds": false,
   "Type": "RC",
   "EngineType": "Drone",
   "EngineInfo": {
@@ -53,7 +59,9 @@
       "BanHand": true,
       "CanRotateHead": false,
       "Position": [0, 0, 0],
-      "Sensitivity": [0, 0, 0],
+      "MinPitch": -90,
+      "MaxPitch": 10,
+      "Sensitivity": [0.8, 0.8, 0.8],
       "CameraBone": {
         "HasFirstPersonFreeCamera": false,
         "Bone": "driver_camera",
@@ -67,5 +75,7 @@
   "DestroyInfo": {
     "NoWreck": true,
     "ExplodePassengers": false
-  }
+  },
+  "HudType": "@FPVDrone",
+  "HUDColor": "0xFFFFFF"
 }

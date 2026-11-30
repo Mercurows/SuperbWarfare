@@ -4,6 +4,7 @@
   "TurretPos": [0, 2.4257, -1.198],
   "TurretTurnSpeed": [12, 12],
   "TurretPitchRange": [-45, 85],
+  "HasTurretTurnSounds": false,
   "BarrelPos": [0, 0, 0],
   "TurretControllerIndex": 2,
   "OBB": [

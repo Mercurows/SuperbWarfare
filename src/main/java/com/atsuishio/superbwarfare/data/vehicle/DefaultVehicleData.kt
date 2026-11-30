@@ -188,6 +188,9 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("HasLowHealthWarning")
     var hasLowHealthWarning: Boolean = true
 
+    @SerialName("HasTurretTurnSounds")
+    var hasTurretTurnSounds: Boolean = true
+
     @SerialName("ForwardTowed")
     var forwardTowed: Boolean = true
 

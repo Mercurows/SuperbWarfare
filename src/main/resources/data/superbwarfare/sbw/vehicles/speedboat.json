@@ -133,6 +133,7 @@
   "TurretTurnSpeed": [25, 25],
   "TurretPitchRange": [-20, 60],
   "BarrelPos": [0, 0.592, 0.019],
+  "HasTurretTurnSounds": false,
   "HasDecoy": true,
   "Mass": 1.5,
   "RotateOffsetHeight": 1,

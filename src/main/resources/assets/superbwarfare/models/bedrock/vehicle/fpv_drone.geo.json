@@ -2163,6 +2163,11 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "mount_pos",
+					"parent": "root",
+					"pivot": [0, 2.75, 0]
 				}
 			]
 		}

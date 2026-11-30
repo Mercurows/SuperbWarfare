@@ -3,6 +3,7 @@
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
   "TurretPitchRange": [20, 89],
+  "HasTurretTurnSounds": false,
   "Weapons": {
     "Main": {
       "AmmoType": "superbwarfare:mortar_shell",
