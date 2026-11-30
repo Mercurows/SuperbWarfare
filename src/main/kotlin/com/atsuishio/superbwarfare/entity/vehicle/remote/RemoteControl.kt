@@ -6,6 +6,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.item.misc.MonitorItem
+import com.atsuishio.superbwarfare.network.message.receive.FpvFeedLostMessage
+import com.atsuishio.superbwarfare.tools.sendPacket
 import com.atsuishio.superbwarfare.world.saveddata.RemoteBindingData
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
@@ -270,6 +272,18 @@ object RemoteControl {
     @JvmStatic
     fun endSession(vehicle: RCEntity) {
         sessions.values.firstOrNull { it.vehicle === vehicle }?.let { endSession(it.player) }
+    }
+
+    /**
+     * 载具被真正摧毁时通知操控者，客户端播放"最后一帧冻结 + NO IMAGE"图传丢失效果。
+     * 仅对配置了 FirstPersonShader / ThirdPersonShader（有载具视角后处理）的载具生效。
+     */
+    @JvmStatic
+    fun notifyFeedLost(vehicle: RCEntity) {
+        val session = sessions.values.firstOrNull { it.vehicle === vehicle } ?: return
+        val data = vehicle.computed()
+        if (data.firstPersonShader == null && data.thirdPersonShader == null) return
+        session.player.sendPacket(FpvFeedLostMessage)
     }
 
     @JvmStatic

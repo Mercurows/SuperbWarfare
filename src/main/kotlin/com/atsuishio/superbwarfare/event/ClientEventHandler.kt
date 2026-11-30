@@ -22,6 +22,7 @@ import com.atsuishio.superbwarfare.client.renderer.projectile.ReforgingGravityBa
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensPostProcessor
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer
 import com.atsuishio.superbwarfare.client.shader.RadiationShaderHandler
+import com.atsuishio.superbwarfare.client.shader.VehicleCameraShaderHandler
 import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
@@ -890,6 +891,11 @@ object ClientEventHandler {
     }
 
     @SubscribeEvent
+    fun renderVehicleCameraShader(event: RenderGuiEvent.Pre) {
+        VehicleCameraShaderHandler.renderGui(event.partialTick)
+    }
+
+    @SubscribeEvent
     fun renderRadiationShaderOnHiddenGui(event: RenderLevelStageEvent) {
         RadiationShaderHandler.renderLevel(event)
     }
@@ -898,6 +904,7 @@ object ClientEventHandler {
     fun renderWorldPostEffects(event: RenderLevelStageEvent) {
         if (event.stage === RenderLevelStageEvent.Stage.AFTER_LEVEL) GunMuzzleLightRenderer.render()
         ReforgingGravityBallRenderer.renderLensing(event)
+        VehicleCameraShaderHandler.renderHiddenGui(event)
     }
 
     @SubscribeEvent

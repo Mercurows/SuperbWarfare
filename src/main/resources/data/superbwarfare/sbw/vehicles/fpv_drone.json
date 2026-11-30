@@ -59,5 +59,7 @@
     "ExplodePassengers": false
   },
   "HudType": "@FPVDrone",
-  "HUDColor": "0xFFFFFF"
+  "HUDColor": "0xFFFFFF",
+  "FirstPersonShader": "superbwarfare:drone",
+  "ThirdPersonShader": "superbwarfare:drone"
 }
