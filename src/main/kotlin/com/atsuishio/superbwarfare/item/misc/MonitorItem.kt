@@ -20,19 +20,22 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
+import java.util.*
 
 @RegistryName("monitor")
 open class MonitorItem : Item(Properties().stacksTo(1)) {
-    open fun bindTo(vehicle: RCEntity, player: Player): InteractionResult {
-        if (player.isSpectator || player.distanceToSqr(vehicle) > 36.0) return InteractionResult.FAIL
+    open fun bindTo(vehicle: RCEntity, player: Player, hand: InteractionHand): InteractionResult {
+        val stack = player.getItemInHand(hand)
+        if (stack.item !== this || player.isSpectator || player.distanceToSqr(vehicle) > 36.0) return InteractionResult.FAIL
         if (player is ServerPlayer) {
             val bindings = RemoteBindingData.get(player.server)
-            if (!vehicle.canBindRemoteControl(player) || !bindings.bind(player, vehicle.uuid)) {
+            val monitorId = if (vehicle.canBindRemoteControl(player)) bindings.bind(player, bindingId(stack), vehicle.uuid) else null
+            if (monitorId == null) {
                 player.displayClientMessage(Component.translatable("tips.superbwarfare.monitor.denied"), true)
                 return InteractionResult.FAIL
             }
+            stack.orCreateTag.putUUID(BINDING_ID, monitorId)
             bindings.recordVehicleLocation(vehicle)
-            RemoteControl.cancelConnection(player)
             player.displayClientMessage(Component.translatable("tips.superbwarfare.monitor.linked"), true)
         }
         return InteractionResult.sidedSuccess(player.level().isClientSide)
@@ -42,12 +45,17 @@ open class MonitorItem : Item(Properties().stacksTo(1)) {
         val stack = player.getItemInHand(hand)
         if (player is ServerPlayer) {
             if (RemoteControl.endSession(player)) return InteractionResultHolder.consume(stack)
+            val bindings = RemoteBindingData.get(player.server)
+            val monitorId = bindingId(stack)
             if (player.isShiftKeyDown && !player.isPassenger) {
-                if (RemoteBindingData.get(player.server).unbind(player)) {
-                    RemoteControl.cancelConnection(player)
+                if (bindings.unbind(player, monitorId)) {
+                    stack.removeTagKey(BINDING_ID)
                     player.displayClientMessage(Component.translatable("tips.superbwarfare.monitor.unlinked"), true)
                 }
                 return InteractionResultHolder.consume(stack)
+            }
+            if (monitorId == null) {
+                bindings.claimLegacyBinding(player)?.let { stack.orCreateTag.putUUID(BINDING_ID, it) }
             }
             RemoteControl.connect(player, hand)
         }
@@ -68,6 +76,15 @@ open class MonitorItem : Item(Properties().stacksTo(1)) {
     override fun shouldCauseReequipAnimation(oldStack: ItemStack?, newStack: ItemStack?, slotChanged: Boolean) = false
 
     companion object {
+        private const val BINDING_ID = "RemoteBindingId"
+
+        @JvmStatic
+        fun bindingId(stack: ItemStack): UUID? {
+            if (stack.item !is MonitorItem) return null
+            val tag = stack.tag ?: return null
+            return if (tag.hasUUID(BINDING_ID)) tag.getUUID(BINDING_ID) else null
+        }
+
         @JvmStatic
         fun isCarrierMonitor(player: Player, stack: ItemStack): Boolean =
             player.vehicle is VehicleEntity && player.vehicle !is RCEntity && stack.item is MonitorItem

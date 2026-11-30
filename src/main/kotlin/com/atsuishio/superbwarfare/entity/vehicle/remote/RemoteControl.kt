@@ -69,6 +69,7 @@ object RemoteControl {
     private class PendingConnection(
         val player: ServerPlayer,
         val hand: InteractionHand,
+        val monitorId: UUID,
         val vehicleId: UUID,
         val chunk: ChunkPos,
     ) {
@@ -93,10 +94,12 @@ object RemoteControl {
 
     @JvmStatic
     fun connect(player: ServerPlayer, hand: InteractionHand) {
-        if (player.getItemInHand(hand).item !is MonitorItem) return
+        val stack = player.getItemInHand(hand)
+        if (stack.item !is MonitorItem) return
         val bindings = RemoteBindingData.get(player.server)
-        val vehicleId = bindings.getVehicle(player.uuid)
-        if (vehicleId == null) {
+        val monitorId = MonitorItem.bindingId(stack)
+        val vehicleId = monitorId?.let { bindings.getVehicle(player.uuid, it) }
+        if (monitorId == null || vehicleId == null) {
             showConnectionMessage(player, "needs_binding")
             return
         }
@@ -107,15 +110,15 @@ object RemoteControl {
         val level = player.serverLevel()
         val pending = pendingConnections[player.uuid]
         if (pending != null) {
-            if (pending.player === player && pending.level === level && pending.vehicleId == vehicleId &&
-                player.getItemInHand(pending.hand).item is MonitorItem
+            if (pending.player === player && pending.level === level && pending.hand == hand &&
+                pending.monitorId == monitorId && pending.vehicleId == vehicleId
             ) return
             releaseConnection(pending)
         }
 
         val vehicle = level.getEntity(vehicleId) as? RCEntity
         if (vehicle != null) {
-            if (!startSession(player, vehicle)) showConnectionMessage(player, "denied")
+            if (!startSession(player, vehicle, hand)) showConnectionMessage(player, "denied")
             return
         }
 
@@ -129,7 +132,7 @@ object RemoteControl {
             return
         }
 
-        val connection = PendingConnection(player, hand, vehicleId, location.chunk)
+        val connection = PendingConnection(player, hand, monitorId, vehicleId, location.chunk)
         level.chunkSource.addRegionTicket(connectionTicket, connection.chunk, CONNECTION_DISTANCE, player.uuid)
         pendingConnections[player.uuid] = connection
         showConnectionMessage(player, "connecting")
@@ -163,8 +166,8 @@ object RemoteControl {
         }
 
         if (level.server.playerList.getPlayer(player.uuid) !== player || player.serverLevel() !== level ||
-            player.getItemInHand(connection.hand).item !is MonitorItem || !canBeginSession(player) ||
-            RemoteBindingData.get(level.server).getVehicle(player.uuid) != connection.vehicleId
+            MonitorItem.bindingId(player.getItemInHand(connection.hand)) != connection.monitorId || !canBeginSession(player) ||
+            RemoteBindingData.get(level.server).getVehicle(player.uuid, connection.monitorId) != connection.vehicleId
         ) {
             releaseConnection(connection)
             return
@@ -175,7 +178,7 @@ object RemoteControl {
         val targetChunk = vehicle?.chunkPosition() ?: connection.chunk
         if (vehicle != null && source.getChunkNow(targetChunk.x, targetChunk.z) != null) {
             try {
-                if (startSession(player, vehicle)) {
+                if (startSession(player, vehicle, connection.hand)) {
                     // Register the new player position before releasing the temporary ticket.
                     source.move(player)
                     connection.releaseAt = tick + CONNECTION_HANDOFF_TICKS
@@ -203,8 +206,10 @@ object RemoteControl {
         player.mainHandItem.item is MonitorItem || player.offhandItem.item is MonitorItem
 
     @JvmStatic
-    fun startSession(player: ServerPlayer, vehicle: RCEntity): Boolean {
-        if (!canBeginSession(player) || !hasMonitorInHand(player) || player.level() !== vehicle.level() ||
+    fun startSession(player: ServerPlayer, vehicle: RCEntity, hand: InteractionHand): Boolean {
+        val monitorId = MonitorItem.bindingId(player.getItemInHand(hand)) ?: return false
+        if (!canBeginSession(player) || player.level() !== vehicle.level() ||
+            RemoteBindingData.get(player.server).getVehicle(player.uuid, monitorId) != vehicle.uuid ||
             sessions.values.any { it.vehicle === vehicle } || !vehicle.canStartRemoteControl(player)
         ) return false
 

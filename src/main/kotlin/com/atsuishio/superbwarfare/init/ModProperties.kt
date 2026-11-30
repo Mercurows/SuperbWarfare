@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.init
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.tools.localPlayer
 import net.minecraft.client.renderer.item.ItemProperties
 import net.minecraftforge.api.distmarker.Dist
@@ -14,8 +15,9 @@ object ModProperties {
     @SubscribeEvent
     fun propertyOverrideRegistry(event: FMLClientSetupEvent) {
         event.enqueueWork {
-            ItemProperties.register(ModItems.MONITOR.get(), loc("monitor_linked")) { _, _, holder, _ ->
-                if (ClientEventHandler.hasRemoteBinding && (holder == null || holder === localPlayer)) 1f else 0f
+            ItemProperties.register(ModItems.MONITOR.get(), loc("monitor_linked")) { stack, _, holder, _ ->
+                val monitorId = MonitorItem.bindingId(stack)
+                if (monitorId in ClientEventHandler.linkedMonitorIds && (holder == null || holder === localPlayer)) 1f else 0f
             }
         }
         event.enqueueWork {

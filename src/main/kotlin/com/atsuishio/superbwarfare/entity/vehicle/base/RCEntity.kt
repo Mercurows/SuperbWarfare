@@ -62,7 +62,7 @@ open class RCEntity(type: EntityType<*>, level: Level) : VehicleEntity(type, lev
 
     open fun canStartRemoteControl(player: ServerPlayer): Boolean =
         isAvailableForRemoteControl() && maxPassengers > 0 && passengers.isEmpty() &&
-                RemoteBindingData.get(player.server).getVehicle(player.uuid) == uuid
+                RemoteBindingData.get(player.server).getOperator(uuid) == player.uuid
 
     override fun onAddedToWorld() {
         super.onAddedToWorld()
@@ -73,7 +73,7 @@ open class RCEntity(type: EntityType<*>, level: Level) : VehicleEntity(type, lev
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
         val stack = player.getItemInHand(hand)
         val monitor = stack.item as? MonitorItem
-        if (monitor != null) return monitor.bindTo(this, player)
+        if (monitor != null) return monitor.bindTo(this, player, hand)
 
         val result = interactMount(player, hand)
         if (result != InteractionResult.PASS) return result
@@ -92,19 +92,21 @@ open class RCEntity(type: EntityType<*>, level: Level) : VehicleEntity(type, lev
         if (locked || !isAvailableForRemoteControl() || player.isSpectator || player.vehicle === this) return InteractionResult.PASS
 
         val stack = player.getItemInHand(hand)
-        val occupied = mounts.occupiedSlotIds()
-        if (stack.isEmpty && hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown && occupied.isNotEmpty()) {
-            if (!level().isClientSide) {
-                val removed = mounts.uninstall(occupied.first())
-                if (removed.isEmpty) return InteractionResult.PASS
-                ItemHandlerHelper.giveItemToPlayer(player, removed)
-            }
-            return InteractionResult.sidedSuccess(level().isClientSide)
+        if (stack.isEmpty) {
+            if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown) return InteractionResult.PASS
+            val slotId = mounts.occupiedSlotIds().firstOrNull() ?: return InteractionResult.PASS
+            if (level().isClientSide) return InteractionResult.SUCCESS
+            val removed = mounts.uninstall(slotId)
+            if (removed.isEmpty) return InteractionResult.PASS
+            ItemHandlerHelper.giveItemToPlayer(player, removed)
+            return InteractionResult.CONSUME
         }
 
-        if (stack.isEmpty || occupied.isNotEmpty()) return InteractionResult.PASS
-        val slot = mounts.slots().firstOrNull { mounts.previewInstallation(it.id, stack) != null } ?: return InteractionResult.PASS
-        if (!level().isClientSide && !mounts.install(slot.id, stack, !player.isCreative)) return InteractionResult.PASS
+        val slot = mounts.slots().firstOrNull { mounts.previewInstallation(it.id, stack, maxItems = 1) != null }
+            ?: return InteractionResult.PASS
+        if (!level().isClientSide && !mounts.install(slot.id, stack, consumeItems = !player.isCreative, maxItems = 1)) {
+            return InteractionResult.PASS
+        }
         return InteractionResult.sidedSuccess(level().isClientSide)
     }
 
