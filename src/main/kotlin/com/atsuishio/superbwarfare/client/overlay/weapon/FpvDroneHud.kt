@@ -52,6 +52,15 @@ object FpvDroneHud {
     val BLOCK = loc("textures/overlay/misc/block_white.png")
     val BATTERY_FRAME = loc("textures/overlay/vehicle/drone/battery_frame.png")
     val PLAYER_DIRECTION = loc("textures/overlay/vehicle/drone/player_direction.png")
+    val RELEASE = loc("textures/overlay/vehicle/drone/release.png")
+
+    private const val RELEASE_INDICATOR_MS = 2000L
+    private const val RELEASE_FADE_MS = 350L
+    private var releaseIndicatorStart = 0L
+
+    fun onMountReleased() {
+        releaseIndicatorStart = System.currentTimeMillis()
+    }
 
     private var lerpVy = 1f
 
@@ -181,6 +190,17 @@ object FpvDroneHud {
             screenWidth / 2 + 106, screenHeight / 2 + 32, color, true
         )
 
+        val mounted = vehicle.mounts.slots()
+            .firstOrNull { it.controlSeat == index }
+            ?.let { slot -> vehicle.mounts.getInstalled(slot.id) }
+        if (mounted != null) {
+            guiGraphics.drawString(
+                Minecraft.getInstance().font,
+                Component.literal("${mounted.stack.hoverName.string} ${mounted.stack.count}"),
+                screenWidth / 2 + 106, screenHeight / 2 + 42, color, true
+            )
+        }
+
         guiGraphics.drawString(
             Minecraft.getInstance().font, Component.literal("AIR"),
             screenWidth / 2 + 40, screenHeight / 2 + 70, color, true
@@ -272,6 +292,31 @@ object FpvDroneHud {
             x - 8f,
             y - 8f
         )
+
+        val releaseElapsed = System.currentTimeMillis() - releaseIndicatorStart
+        if (releaseIndicatorStart > 0L && releaseElapsed < RELEASE_INDICATOR_MS) {
+            val alpha = if (releaseElapsed > RELEASE_INDICATOR_MS - RELEASE_FADE_MS) {
+                ((RELEASE_INDICATOR_MS - releaseElapsed).toFloat() / RELEASE_FADE_MS).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+            val argb = ((alpha * 255).toInt() shl 24) or 0xFFFFFF
+            val releaseWidth = 112.5f
+            val releaseHeight = 67.5f
+            RenderHelper.blit(
+                poseStack,
+                RELEASE,
+                x - releaseWidth / 2f,
+                y - releaseHeight / 2f,
+                releaseWidth,
+                releaseHeight,
+                0f,
+                0f,
+                releaseWidth,
+                releaseHeight,
+                argb
+            )
+        }
         poseStack.popPose()
     }
 }

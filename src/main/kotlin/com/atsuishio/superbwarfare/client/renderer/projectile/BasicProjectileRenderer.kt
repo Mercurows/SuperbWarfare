@@ -20,10 +20,9 @@ import net.minecraft.client.renderer.entity.EntityRenderer
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.resources.ResourceLocation
-import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
+import org.joml.Matrix3f
 import org.joml.Matrix4f
-import org.joml.Vector3f
 
 open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, private val modelScale: Float = 1f) :
     EntityRenderer<T>(manager), MountDisplayRenderer where T : Entity, T : BasicGeoProjectileEntity {
@@ -101,25 +100,27 @@ open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, p
         val lookYawDeg = VehicleVecUtils.getYRotFromVector(entity.lookAngle).toFloat()
         val lookPitchDeg = -VehicleVecUtils.getXRotFromVector(entity.lookAngle).toFloat() + 180f
 
-        // 载具挂载显示：
-        // 1) 模型含 mounted_pos 定位骨骼时，把它对齐到载具挂载骨骼原点，省去手调 Display.Offset；
-        // 2) 弹体渲染器原本是“模型前方(-Z) → 挂载坐标系 +Z”，挂到载具上会面向车尾，
-        //    所以挂载显示时整体绕本地 Y 旋转 180°，让挂载物面向载具/挂载骨骼前方。
         val mountYawDeg = if (mountDisplay) 180f else 0f
-
-        if (mountDisplay && anchorBone != null) {
-            mountAnchorOffset(entity, instance, anchorBone, lookYawDeg + mountYawDeg)?.let { anchor ->
-                poseStack.translate(-anchor.x, -anchor.y, -anchor.z)
-            }
+        val anchorTransform = if (mountDisplay && anchorBone != null) {
+            mountAnchorTransform(instance, anchorBone)
+        } else {
+            null
         }
 
-        poseStack.translate(0f, entity.bbHeight / 2, 0f)
+        if (anchorTransform == null) {
+            poseStack.translate(0f, entity.bbHeight / 2, 0f)
+        }
         poseStack.scale(modelScale, modelScale, modelScale)
 
         // 十分鬼畜而神秘的写法，直接用yaw的话会导致弹体在+-180°偏航时抽搐，遂采用这种脱裤子放屁的写法
         poseStack.mulPose(Axis.YP.rotationDegrees(lookYawDeg + mountYawDeg))
         poseStack.mulPose(Axis.XP.rotationDegrees(lookPitchDeg))
         poseStack.mulPose(Axis.ZP.rotationDegrees(180f))
+
+        anchorTransform?.let {
+            poseStack.mulPoseMatrix(it)
+            poseStack.last().normal().mul(Matrix3f(it))
+        }
 
         val flare = instance.getBone("flare")
         val flag = flare != null
@@ -133,7 +134,9 @@ open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, p
             RenderType.entityCutout(getTextureLocation(entity)),
             BedrockModelRenderTypes.polyMeshCutout(getTextureLocation(entity)),
             packedLight,
-            OverlayTexture.NO_OVERLAY
+            OverlayTexture.NO_OVERLAY,
+            1f, 1f, 1f, 1f,
+            mountDisplay
         )
 
         val texture = entity.getEmissiveTexture()
@@ -144,7 +147,9 @@ open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, p
                 RenderType.entityCutout(getTextureLocation(entity)),
                 BedrockModelRenderTypes.polyMeshCutout(getTextureLocation(entity)),
                 packedLight,
-                OverlayTexture.NO_OVERLAY
+                OverlayTexture.NO_OVERLAY,
+                1f, 1f, 1f, 1f,
+                mountDisplay
             )
         }
 
@@ -175,32 +180,13 @@ open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, p
         poseStack.popPose()
     }
 
-    /**
-     * 计算 [anchorBone] 在弹体渲染器本地坐标系中的位置（包含弹体渲染器自己的
-     * `translate(0, bbHeight/2, 0) * scale(modelScale) * 朝向` 变换）。
-     *
-     * 调用方在应用这些基础变换**之前**把 poseStack 平移 `-该值`，
-     * 就能让定位骨骼正好落在 poseStack 原点，也就是载具挂载骨骼的位置。
-     */
-    private fun mountAnchorOffset(
-        entity: T,
-        instance: BakedModelInstance,
-        anchorBone: String,
-        yawDeg: Float
-    ): Vector3f? {
+    private fun mountAnchorTransform(instance: BakedModelInstance, anchorBone: String): Matrix4f? {
         val bone = instance.getBone(anchorBone) ?: return null
         val pivot = bone.definition()
-        val bonePosition = bone.getGlobalTransform(instance)
-            .transformPosition(Vector3f(pivot.pivotX(), pivot.pivotY(), pivot.pivotZ()))
-
-        val transform = Matrix4f()
-            .translate(0f, entity.bbHeight / 2, 0f)
-            .scale(modelScale, modelScale, modelScale)
-            .rotateY(yawDeg * Mth.DEG_TO_RAD)
-            .rotateX((-VehicleVecUtils.getXRotFromVector(entity.lookAngle).toFloat() + 180f) * Mth.DEG_TO_RAD)
-            .rotateZ(180f * Mth.DEG_TO_RAD)
-
-        return transform.transformPosition(bonePosition)
+        val inverse = Matrix4f(bone.getGlobalTransform(instance)).invert()
+        return Matrix4f()
+            .translate(-pivot.pivotX(), -pivot.pivotY(), -pivot.pivotZ())
+            .mul(inverse)
     }
 
     companion object {

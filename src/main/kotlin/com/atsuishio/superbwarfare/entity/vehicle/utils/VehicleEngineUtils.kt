@@ -1000,13 +1000,13 @@ object VehicleEngineUtils {
         val pitchRate = 0.3f * engineInfo.pitchSpeed
         val rollRate = 0.3f * engineInfo.rollSpeed
         val yawRate = 0.5f * engineInfo.yawSpeed
-        val liftFactor = 0.6f * engineInfo.liftSpeed
+        val liftFactor = 0.8f * engineInfo.liftSpeed
         val sprint = if (sprintInputDown) engineInfo.sprintMultiply.toFloat() else 1f
         val moveFactor = 0.017f * engineInfo.speed * sprint
         val maxPitch = engineInfo.clampPitch
         val maxRoll = engineInfo.clampRoll
-        val upStep = 0.01f * engineInfo.increment
-        val downStep = 0.02f * engineInfo.decrement
+        val upStep = 0.3f * engineInfo.increment
+        val downStep = 0.3f * engineInfo.decrement
         val powered = energy > 0
         val engineOn = powered && (!onGround() || upInputDown)
 
@@ -1060,11 +1060,11 @@ object VehicleEngineUtils {
         if (up) {
             holdPowerTick++
             power = min(power + upStep * min(holdPowerTick, 5), 0.2f)
-            deltaMovement = Vec3(deltaMovement.x, 0.05 * holdPowerTick, deltaMovement.z)
+            deltaMovement = Vec3(deltaMovement.x, min(0.04 * holdPowerTick, 0.8), deltaMovement.z)
         } else if (down) {
             holdPowerTick++
             power = max(power - downStep * min(holdPowerTick, 5), if (onGround()) 0f else 0.06f)
-            deltaMovement = Vec3(deltaMovement.x, -0.05 * holdPowerTick, deltaMovement.z)
+            deltaMovement = Vec3(deltaMovement.x, max(-0.04 * holdPowerTick, -0.8), deltaMovement.z)
         } else {
             holdPowerTick = 0
         }

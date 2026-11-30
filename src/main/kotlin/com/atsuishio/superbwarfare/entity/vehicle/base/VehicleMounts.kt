@@ -13,11 +13,14 @@ import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.transformPosition
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.item.gun.GunItem
+import com.atsuishio.superbwarfare.network.message.receive.MountReleaseMessage
 import com.atsuishio.superbwarfare.tools.CustomExplosion
 import com.atsuishio.superbwarfare.tools.DamageHandler
+import com.atsuishio.superbwarfare.tools.sendPacket
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.item.ItemEntity
@@ -247,7 +250,11 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
             Type.DETONATE -> detonate(mount, player)
             Type.DROP_ITEM -> dropCargo(mount.slot, mount.definition.action)
             Type.GUN -> Unit
-            else -> releaseOne(mount, player)
+            else -> {
+                if (releaseOne(mount, player)) {
+                    (player as? ServerPlayer)?.sendPacket(MountReleaseMessage)
+                }
+            }
         }
     }
 
