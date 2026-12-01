@@ -111,10 +111,38 @@ object VehicleBoneCamera {
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z) + offset.z
         )
 
-        // 基础朝向：骨骼（当前为 root 子骨骼）的世界旋转。Camera 框架 forward=+Z 下需乘 Ry(180°) 对齐模型 -Z。
-        val baseOrientation = Quaternionf(modelToWorldRotation)
-            .mul(Quaternionf().setFromUnnormalized(Matrix3f(anchor.transform)))
-            .mul(CAMERA_TO_MODEL)
+        // 基础朝向：默认使用第三人称定位点自身的世界旋转；
+        // 若配置 ThirdPersonDirection，则位置仍用 ThirdPersonBone，旋转改用指定方向骨骼。
+        val cameraBone = VehicleCameraBoneUtils.getCameraBone(vehicle, seatIndex)
+        val thirdDirection = cameraBone?.thirdPersonDirection?.takeIf { it.isNotBlank() }
+        val directionRotation = if (thirdDirection != null) {
+            VehicleCameraBoneUtils.resolveBoneRotation(instance, thirdDirection)
+        } else {
+            null
+        }
+        val directionVector = if (thirdDirection != null && directionRotation == null) {
+            vehicle.getVectorFromString(thirdDirection, partialTicks, seatIndex).takeIf { it.lengthSqr() > 1.0E-8 }
+        } else {
+            null
+        }
+        val baseOrientation = when {
+            directionRotation != null -> Quaternionf(modelToWorldRotation)
+                .mul(Quaternionf().setFromUnnormalized(Matrix3f(directionRotation)))
+                .mul(CAMERA_TO_MODEL)
+
+            directionVector != null -> {
+                // 非骨骼方向字符串（如 Barrel/Passenger）回退：由世界前向量反解相机 yaw/pitch
+                val forward = directionVector.normalize()
+                val yaw = Math.atan2(-forward.x, forward.z)
+                // rotationYXZ(-yaw, pitch) 的 forward.y = -sin(pitch)，因此需要取反
+                val pitch = -Math.asin(forward.y.coerceIn(-1.0, 1.0))
+                Quaternionf().rotationYXZ(-yaw.toFloat(), pitch.toFloat(), 0f)
+            }
+
+            else -> Quaternionf(modelToWorldRotation)
+                .mul(Quaternionf().setFromUnnormalized(Matrix3f(anchor.transform)))
+                .mul(CAMERA_TO_MODEL)
+        }
 
         // 自由视角：与旧 UseAircraftCamera 一致的“世界 Y yaw + 相机局部 pitch”；roll=0 时严格等价 (yaw-freeYaw, pitch+freePitch)
         // 座位 CameraBone 的 HasThirdPersonFreeCamera 关闭时，第三人称相机固定跟随本体朝向

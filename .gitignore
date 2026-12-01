@@ -146,3 +146,4 @@ bin/
 .mc-mcp-cache-test/
 /.claude/
 /docs/research/
+/docs/vehicle_multi_turret_design.md

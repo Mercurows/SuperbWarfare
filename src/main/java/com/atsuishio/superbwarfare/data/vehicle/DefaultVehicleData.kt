@@ -74,6 +74,14 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("MountSlots")
     var mountSlots: List<VehicleMountSlot> = emptyList()
 
+    /** 本载具的炮塔定义；旧单炮塔数据为空时由旧字段自动合成 main */
+    @SerialName("Turrets")
+    var turrets: List<TurretInfo> = emptyList()
+
+    /** 本载具的武器站定义（不含武器归属） */
+    @SerialName("WeaponStations")
+    var weaponStations: List<WeaponStationInfo> = emptyList()
+
     @SerialName("HandLoadedPayload")
     var handLoadedPayload: HandLoadedPayload? = null
 
@@ -187,9 +195,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
     @SerialName("HasLowHealthWarning")
     var hasLowHealthWarning: Boolean = true
-
-    @SerialName("HasTurretTurnSounds")
-    var hasTurretTurnSounds: Boolean = true
 
     @SerialName("ForwardTowed")
     var forwardTowed: Boolean = true

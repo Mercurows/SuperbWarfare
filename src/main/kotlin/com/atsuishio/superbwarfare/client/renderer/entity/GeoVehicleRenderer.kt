@@ -36,6 +36,7 @@ import com.maydaymemory.mae.blend.SimpleEulerAdditiveBlender
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
+import net.minecraft.client.CameraType
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
@@ -148,6 +149,25 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             waterMask.visible = false
         }
 
+        // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
+        val hiddenTurretIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) {
+                emptySet()
+            } else {
+                buildSet {
+                    if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                        addAll(seat.hideTurretsInFirstPerson())
+                    }
+                    if (ClientEventHandler.zoomVehicle) {
+                        addAll(seat.hideTurretsInAiming())
+                    }
+                }
+            }
+        }
+
         val boneGroups = entry.instance.boneGroups
         val dogTagBones = boneGroups.dogTagBones
         val dogTagFlag = dogTagBones.isNotEmpty()
@@ -195,6 +215,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
             if (flareModel != null) {
                 for (flare in flareBones) {
+                    // 火光只跟随“该骨骼所在炮塔是否被隐藏”；炮塔可见时即使 FP/瞄准也显示
+                    if (isFlareInHiddenTurret(instance, flare, hiddenTurretIds, entity)) continue
                     poseStack.pushPose()
                     poseStack.mulPoseMatrix(flare.getGlobalTransform(instance))
                     val flareDef = flare.definition()
@@ -673,11 +695,32 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             else ValkyrienSkiesCompat.getShipYaw(it)
         } ?: 0f
 
+
+        // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
+        val hiddenTurretIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) {
+                emptySet()
+            } else {
+                buildSet {
+                    if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                        addAll(seat.hideTurretsInFirstPerson())
+                    }
+                    if (ClientEventHandler.zoomVehicle) {
+                        addAll(seat.hideTurretsInAiming())
+                    }
+                }
+            }
+        }
+
         // Turret
         val turret = instance.getBone("turret")
         if (turret != null) {
             turret.rotation.rotationY((turretYRot + shipYaw) * Mth.DEG_TO_RAD)
-            turret.visible = !(entity.isWreck && entity.hasTurret() && entity.sympatheticDetonated)
+            turret.visible = !(entity.isWreck && entity.hasTurret() && entity.sympatheticDetonated) &&
+                    !hiddenTurretIds.contains("main")
         }
 
         // Barrel
@@ -685,6 +728,28 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         if (barrel != null) {
             val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
             barrel.rotation.rotationX(rot)
+            barrel.visible = !hiddenTurretIds.contains("main")
+        }
+
+        // 额外炮塔（多炮塔数据；main 仍走上面的旧字段）
+        for (extraTurret in entity.extraTurrets) {
+            val yawBone = instance.getBone(extraTurret.def.yawBone)
+            if (yawBone != null) {
+                yawBone.rotation.rotationY(
+                    (Mth.lerp(partialTicks, extraTurret.yawO, extraTurret.yaw) + shipYaw) * Mth.DEG_TO_RAD
+                )
+                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !extraTurret.damaged &&
+                        !hiddenTurretIds.contains(extraTurret.def.id)
+            }
+            val pitchBone = instance.getBone(extraTurret.def.pitchBone)
+            if (pitchBone != null) {
+                val extraPitch = Mth.lerp(partialTicks, extraTurret.pitchO, extraTurret.pitch)
+                pitchBone.rotation.rotationX(
+                    Mth.clamp(-extraPitch, extraTurret.renderMinPitch, extraTurret.renderMaxPitch) * Mth.DEG_TO_RAD
+                )
+                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !extraTurret.damaged &&
+                        !hiddenTurretIds.contains(extraTurret.def.id)
+            }
         }
 
         // 乘客武器站
@@ -897,6 +962,49 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             root.y.toFloat(),
             root.z.toFloat()
         )
+    }
+
+    /**
+     * 判断 flare 骨骼是否属于当前被隐藏的炮塔：
+     * - main 对应 turret/barrel 子树；
+     * - extra 对应 TurretInfo 的 YawBone/PitchBone 子树。
+     * 只依据骨骼祖先关系，不影响其它炮塔的火光。
+     */
+    private fun isFlareInHiddenTurret(
+        instance: VehicleModelInstance,
+        flare: BoneState,
+        hiddenTurretIds: Set<String>,
+        entity: T
+    ): Boolean {
+        if (hiddenTurretIds.isEmpty()) return false
+        val hiddenBoneNames = HashSet<String>()
+        for (id in hiddenTurretIds) {
+            if (id == "main") {
+                hiddenBoneNames.add("turret")
+                hiddenBoneNames.add("barrel")
+            } else {
+                val def = entity.extraTurret(id)?.def ?: continue
+                hiddenBoneNames.add(def.yawBone)
+                hiddenBoneNames.add(def.pitchBone)
+            }
+        }
+        var current: BoneState? = flare
+        while (current != null) {
+            if (hiddenBoneNames.contains(current.name())) return true
+            val parent = current.parentIndex()
+            current = if (parent >= 0) instance.getBone(parent) else null
+        }
+
+        // 除了 HideTurrets，还要尊重炮塔实际可见性（损坏/消失等）：
+        // 从 flare 的父骨骼开始检查，避免把主 pass 中故意隐藏的 flare.visible 算进去。
+        val parentIndex = flare.parentIndex()
+        current = if (parentIndex >= 0) instance.getBone(parentIndex) else null
+        while (current != null) {
+            if (!current.visible) return true
+            val parent = current.parentIndex()
+            current = if (parent >= 0) instance.getBone(parent) else null
+        }
+        return false
     }
 
     open fun hideForTurretControllerWhileZooming() = false

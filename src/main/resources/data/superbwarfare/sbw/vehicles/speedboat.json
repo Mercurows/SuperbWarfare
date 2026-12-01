@@ -4,21 +4,53 @@
   "OBB": [
     {
       "Part": "Collision",
-      "Size": [1.15, 0.9, 4.87],
-      "Position": [0, 0.906, 1.063]
+      "Size": [
+        1.15,
+        0.9,
+        4.87
+      ],
+      "Position": [
+        0,
+        0.906,
+        1.063
+      ]
     },
     {
-      "Size": [1.188, 0.906, 4.875],
-      "Position": [0, 0.906, 1.063]
+      "Size": [
+        1.188,
+        0.906,
+        4.875
+      ],
+      "Position": [
+        0,
+        0.906,
+        1.063
+      ]
     },
     {
-      "Size": [1.0625, 0.594, 1.438],
-      "Position": [0, 2.406, 0.0625]
+      "Size": [
+        1.0625,
+        0.594,
+        1.438
+      ],
+      "Position": [
+        0,
+        2.406,
+        0.0625
+      ]
     },
     {
       "Part": "Turret",
-      "Size": [0.406, 0.344, 0.5],
-      "Position": [0.098, 0.406, 0.188],
+      "Size": [
+        0.406,
+        0.344,
+        0.5
+      ],
+      "Position": [
+        0.098,
+        0.406,
+        0.188
+      ],
       "Transform": "Turret",
       "Rotation": "Turret"
     }
@@ -27,7 +59,11 @@
   "Seats": [
     {
       "Transform": "Vehicle",
-      "Position": [0, 0.5875, 0],
+      "Position": [
+        0,
+        0.5875,
+        0
+      ],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -35,61 +71,110 @@
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": [
+          0,
+          0.375,
+          -4.2
+        ]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [0, 0.5875, -0.842],
+      "Position": [
+        0,
+        0.5875,
+        -0.842
+      ],
       "MinPitch": -20,
       "MaxPitch": 60,
       "CanRotateBody": true,
-      "Sensitivity": [0.57, 0.75, 0.9],
+      "Sensitivity": [
+        0.57,
+        0.75,
+        0.9
+      ],
       "CameraPos": {
         "Transform": "Turret",
         "UseFixedCameraPos": true,
-        "Position": [0, 0.30811875, 0.492],
+        "Position": [
+          0,
+          0.30811875,
+          0.492
+        ],
         "Direction": "Barrel"
       },
-      "Weapons": ["MachineGun"],
+      "Weapons": [
+        "MachineGun"
+      ],
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
-      }
+        "Position": [
+          0,
+          0.375,
+          -4.2
+        ]
+      },
+      "Turrets": [
+        "main"
+      ]
     },
     {
       "Transform": "Vehicle",
-      "Position": [-0.875, 0.5625, -2.1875],
+      "Position": [
+        -0.875,
+        0.5625,
+        -2.1875
+      ],
       "RotateWithVehicle": true,
       "Orientation": -90,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": [
+          0,
+          0.375,
+          -4.2
+        ]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [0.875, 0.5625, -2.1875],
+      "Position": [
+        0.875,
+        0.5625,
+        -2.1875
+      ],
       "RotateWithVehicle": true,
       "Orientation": 90,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": [
+          0,
+          0.375,
+          -4.2
+        ]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [0, 0.688, -3.188],
+      "Position": [
+        0,
+        0.688,
+        -3.188
+      ],
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": [
+          0,
+          0.375,
+          -4.2
+        ]
       }
     }
   ],
@@ -113,9 +198,21 @@
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [[0, 0.047, 1]],
-        "Directions": ["Barrel"],
-        "ViewPosition": [0, 0.047, 1]
+        "Positions": [
+          [
+            0,
+            0.047,
+            1
+          ]
+        ],
+        "Directions": [
+          "Barrel"
+        ],
+        "ViewPosition": [
+          0,
+          0.047,
+          1
+        ]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -129,11 +226,24 @@
       "SoundRadius": 16
     }
   },
-  "TurretPos": [0, 3.112, -0.365],
-  "TurretTurnSpeed": [25, 25],
-  "TurretPitchRange": [-20, 60],
-  "BarrelPos": [0, 0.592, 0.019],
-  "HasTurretTurnSounds": false,
+  "TurretPos": [
+    0,
+    3.112,
+    -0.365
+  ],
+  "TurretTurnSpeed": [
+    25,
+    25
+  ],
+  "TurretPitchRange": [
+    -20,
+    60
+  ],
+  "BarrelPos": [
+    0,
+    0.592,
+    0.019
+  ],
   "HasDecoy": true,
   "Mass": 1.5,
   "RotateOffsetHeight": 1,
@@ -183,18 +293,64 @@
     "BodyRollRate": 0.8
   },
   "VehicleContainerType": "Medium",
-  "ThirdPersonCameraPos": [-0.5, 1.5, 3],
+  "ThirdPersonCameraPos": [
+    -0.5,
+    1.5,
+    3
+  ],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/speedboat_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/water.png",
   "Type": "Boat",
   "CollisionLevel": {
     "Level": 3,
     "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [1, 0.15, false]
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        1,
+        0.15,
+        false
+      ]
     ]
   },
   "EngineSound": "superbwarfare:speedboat_engine",
-  "InertiaRotateRate": 2
+  "InertiaRotateRate": 2,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [
+        0,
+        3.112,
+        -0.365
+      ],
+      "BarrelPos": [
+        0,
+        0.592,
+        0.019
+      ],
+      "TurnSpeed": [
+        25,
+        25
+      ],
+      "YawRange": [
+        -514,
+        514
+      ],
+      "PitchRange": [
+        -20,
+        60
+      ],
+      "TurnSounds": false
+    }
+  ]
 }

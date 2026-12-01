@@ -1,12 +1,28 @@
 {
   "MaxHealth": 5,
   "MaxEnergy": 24000,
-  "TurretPos": [0, 0.103125, 0.14375],
-  "BarrelPos": [0, 0, 0],
-  "TurretTurnSpeed": [10, 10],
-  "TurretYawRange": [0, 0],
-  "TurretPitchRange": [-90, 10],
-  "HasTurretTurnSounds": false,
+  "TurretPos": [
+    0,
+    0.103125,
+    0.14375
+  ],
+  "BarrelPos": [
+    0,
+    0,
+    0
+  ],
+  "TurretTurnSpeed": [
+    10,
+    10
+  ],
+  "TurretYawRange": [
+    0,
+    0
+  ],
+  "TurretPitchRange": [
+    -90,
+    10
+  ],
   "Type": "RC",
   "EngineType": "Drone",
   "EngineInfo": {
@@ -28,7 +44,9 @@
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/drone_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/rc.png",
   "KeepChunkLoaded": true,
-  "CollisionLevel": {"Level": 0},
+  "CollisionLevel": {
+    "Level": 0
+  },
   "Mass": 0.0005,
   "RotateOffsetHeight": 0.1,
   "VehicleContainerType": "Empty",
@@ -37,7 +55,11 @@
       "Id": "payload",
       "Capacity": 20,
       "ControlSeat": 0,
-      "Offset": [0, -0.11, 0],
+      "Offset": [
+        0,
+        -0.11,
+        0
+      ],
       "Definitions": [
         "superbwarfare:rgo_grenade",
         "superbwarfare:grenade_40mm",
@@ -58,10 +80,18 @@
       "IsEnclosed": false,
       "BanHand": true,
       "CanRotateHead": false,
-      "Position": [0, 0, 0],
+      "Position": [
+        0,
+        0,
+        0
+      ],
       "MinPitch": -90,
       "MaxPitch": 10,
-      "Sensitivity": [0.8, 0.8, 0.8],
+      "Sensitivity": [
+        0.8,
+        0.8,
+        0.8
+      ],
       "CameraBone": {
         "HasFirstPersonFreeCamera": false,
         "Bone": "driver_camera",
@@ -77,5 +107,35 @@
     "ExplodePassengers": false
   },
   "HudType": "@FPVDrone",
-  "HUDColor": "0xFFFFFF"
+  "HUDColor": "0xFFFFFF",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [
+        0,
+        0.103125,
+        0.14375
+      ],
+      "BarrelPos": [
+        0,
+        0,
+        0
+      ],
+      "TurnSpeed": [
+        10,
+        10
+      ],
+      "YawRange": [
+        0,
+        0
+      ],
+      "PitchRange": [
+        -90,
+        10
+      ],
+      "TurnSounds": false
+    }
+  ]
 }

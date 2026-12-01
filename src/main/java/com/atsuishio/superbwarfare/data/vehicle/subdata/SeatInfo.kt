@@ -58,6 +58,26 @@ class SeatInfo {
 
     fun weapons() = weapons?.list ?: mutableListOf()
 
+    /** 本座位可同时控制的炮塔 Id 列表（旧数据为空时由 TurretControllerIndex 合成 main） */
+    @SerialName("Turrets")
+    private var turrets: SingleOrList<String>? = SingleOrList()
+
+    fun turrets(): List<String> = turrets?.list ?: mutableListOf()
+
+    /** 第一人称时需要隐藏的炮塔 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideTurretsInFirstPerson")
+    private var hideTurretsInFirstPerson: SingleOrList<String>? = SingleOrList()
+
+    fun hideTurretsInFirstPerson(): List<String> =
+        hideTurretsInFirstPerson?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
+    /** 瞄准（zoom）时需要隐藏的炮塔 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideTurretsInAiming")
+    private var hideTurretsInAiming: SingleOrList<String>? = SingleOrList()
+
+    fun hideTurretsInAiming(): List<String> =
+        hideTurretsInAiming?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
     @SerialName("CameraPos")
     var cameraPos: CameraPos? = null
 

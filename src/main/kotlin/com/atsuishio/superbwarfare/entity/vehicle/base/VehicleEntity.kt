@@ -36,6 +36,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.E
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.OBB_GROUND_CACHE_TICKS
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
+import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
+import com.atsuishio.superbwarfare.entity.vehicle.turret.WeaponStationRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftLoiter
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
@@ -421,6 +423,300 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open var turretYRotO = 0f
     open var turretXRotO = 0f
     open var turretYRotLock = 0f
+
+    // ===== 多炮塔运行时（main 仍复用上面的旧字段，保证旧载具零变化） =====
+    private var extraTurretCache: List<VehicleTurretRuntime>? = null
+    private var weaponStationCache: List<WeaponStationRuntime>? = null
+
+    /** 额外炮塔（数据 Turrets 中除 main 外的条目）；main 走旧字段 */
+    open val extraTurrets: List<VehicleTurretRuntime>
+        get() {
+            extraTurretCache?.let { return it }
+            val list = ArrayList<VehicleTurretRuntime>()
+            for (info in computed().turrets) {
+                val id = info.id.trim()
+                if (id.isEmpty() || id == "main") continue
+                if (list.any { it.def.id == id }) continue
+                list.add(VehicleTurretRuntime(info))
+            }
+            extraTurretCache = list
+            return list
+        }
+
+    /** 武器站运行时（定义来自数据，本身不持有武器） */
+    open val weaponStations: List<WeaponStationRuntime>
+        get() {
+            weaponStationCache?.let { return it }
+            val list = computed().weaponStations.map { WeaponStationRuntime(it) }
+            weaponStationCache = list
+            return list
+        }
+
+    open fun extraTurret(id: String?): VehicleTurretRuntime? =
+        if (id.isNullOrBlank() || id == "main") null else extraTurrets.firstOrNull { it.def.id == id }
+
+    open fun weaponStation(id: String?): WeaponStationRuntime? =
+        if (id.isNullOrBlank()) null else weaponStations.firstOrNull {
+            it.def.id == id && it.def.turret.isNotBlank()
+        }
+
+    open fun hasLegacyTurret(): Boolean = turretPos != null
+
+    /** 该座位是否配置了第三人称视角定位骨（用于决定第三人称是否鼠标直接控制炮塔） */
+    open fun seatHasThirdPersonBone(seatIndex: Int): Boolean {
+        if (seatIndex < 0) return false
+        val bone = computed().seats().getOrNull(seatIndex)?.cameraBone?.thirdPersonBone
+        return !bone.isNullOrBlank()
+    }
+
+    open fun turretIds(): List<String> {
+        val list = ArrayList<String>()
+        if (hasLegacyTurret()) list.add("main")
+        for (turret in extraTurrets) list.add(turret.def.id)
+        return list
+    }
+
+    /** 该座位同时控制的炮塔 Id；旧数据无 Turrets 时退回 TurretControllerIndex -> main */
+    open fun controlledTurretIds(seatIndex: Int): List<String> {
+        val seat = getSeat(seatIndex)
+        val explicit = seat?.turrets()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        if (explicit.isNotEmpty()) {
+            return explicit.filter { id -> id == "main" && hasLegacyTurret() || extraTurret(id) != null }
+        }
+        return if (hasLegacyTurret() && seatIndex == turretControllerIndex) listOf("main") else emptyList()
+    }
+
+    open fun controlledExtraTurrets(seatIndex: Int): List<VehicleTurretRuntime> =
+        controlledTurretIds(seatIndex).mapNotNull { extraTurret(it) }
+
+    /** 客户端：把鼠标增量分发给该额外炮塔的直接输入 */
+    open fun addExtraDirectTurretInput(id: String, yawDeg: Float, pitchDeg: Float) {
+        val turret = extraTurret(id) ?: return
+        turret.directYawInput += yawDeg
+        turret.directPitchInput += pitchDeg
+    }
+
+    /** 客户端：按当前相机屏幕轴把额外炮塔 aim 转向，生成新的绝对 yaw/pitch。 */
+    open fun applyExtraDirectTurretInput(turret: VehicleTurretRuntime) {
+        if (turret.damaged) return
+        val yawInput = turret.directYawInput
+        val pitchInput = turret.directPitchInput
+        turret.directYawInput = 0f
+        turret.directPitchInput = 0f
+        if (yawInput == 0f && pitchInput == 0f) return
+
+        val camera = mc.gameRenderer.mainCamera
+        var up = Vector3d(camera.upVector)
+        if (up.lengthSquared() < 1.0E-8) up = Vector3d(0.0, 1.0, 0.0)
+        up.normalize()
+
+        if (!turret.directAimInitialized) {
+            val vector = getTurretVectorById(turret.def.id, 1f)
+            if (vector.lengthSqr() > 1.0E-8) {
+                turret.directAimDir.set(vector.x, vector.y, vector.z).normalize()
+            } else {
+                turret.directAimDir.set(0.0, 0.0, 1.0)
+            }
+            turret.directAimInitialized = true
+        }
+
+        // 屏幕水平：绕相机 up 旋转
+        if (yawInput != 0f) {
+            val yawRad = -Math.toRadians(yawInput.toDouble())
+            turret.directAimDir.rotateAxis(yawRad, up.x, up.y, up.z)
+        }
+        // 屏幕垂直：绕相机 up × aim 旋转；正输入向下
+        if (pitchInput != 0f) {
+            val axis = Vector3d(up).cross(turret.directAimDir)
+            if (axis.lengthSquared() > 1.0E-8) {
+                axis.normalize()
+                turret.directAimDir.rotateAxis(Math.toRadians(pitchInput.toDouble()), axis.x, axis.y, axis.z)
+            }
+        }
+        turret.directAimDir.normalize()
+
+        val hull = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+        hull.setTranslation(0.0, 0.0, 0.0)
+        val invHull = hull.invert()
+        val local = invHull.transformDirection(Vector3d(turret.directAimDir))
+        val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
+        var targetYaw = turret.yaw
+        if (horizontal > 1.0E-4) {
+            targetYaw = Mth.clamp(
+                Math.toDegrees(Math.atan2(local.x, local.z)).toFloat(),
+                turret.minYaw,
+                turret.maxYaw
+            )
+            turret.yaw += Mth.clamp(
+                Mth.wrapDegrees(targetYaw - turret.yaw),
+                -turret.yawSpeed,
+                turret.yawSpeed
+            )
+        }
+        val targetPitch = Mth.clamp(
+            Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat(),
+            turret.minPitch,
+            turret.maxPitch
+        )
+        turret.pitch += Mth.clamp(targetPitch - turret.pitch, -turret.pitchSpeed, turret.pitchSpeed)
+        turret.clampAngles()
+
+        // 顶到限位后把 aim 拉回实际可达的限位方向，避免越过限位继续累积、
+        // 反向输入先抵消过量 aim 造成鼠标死区。
+        val yawRad = Math.toRadians(targetYaw.toDouble())
+        val pitchRad = Math.toRadians(targetPitch.toDouble())
+        val localTarget = Vector3d(
+            Math.sin(yawRad) * Math.cos(pitchRad),
+            -Math.sin(pitchRad),
+            Math.cos(yawRad) * Math.cos(pitchRad)
+        )
+        hull.transformDirection(localTarget, localTarget)
+        if (localTarget.lengthSquared() > 1.0E-8) {
+            turret.directAimDir.set(localTarget).normalize()
+        }
+    }
+
+    /** 服务端：接收客户端直接控制的额外炮塔绝对角 */
+    open fun applyDirectTurretRequest(turretId: String, active: Boolean, yRot: Float, xRot: Float) {
+        val turret = extraTurret(turretId) ?: return
+        if (!active) {
+            turret.directActive = false
+            return
+        }
+        // 非法包不能让 directActive 卡在 true（否则服务端会永远跳过视线跟随）
+        if (isWreck || !yRot.isFinite() || !xRot.isFinite() || Math.abs(yRot) > 100000f || Math.abs(xRot) > 100000f) {
+            turret.directActive = false
+            return
+        }
+        turret.directActive = true
+        turret.yaw = yRot
+        turret.pitch = xRot
+        turret.clampAngles()
+    }
+
+    /** 额外炮塔每 tick 更新：服务端按控制座位视线/自动瞄准，客户端消费同步角。 */
+    open fun tickExtraTurrets() {
+        if (extraTurrets.isEmpty()) return
+        if (level().isClientSide) {
+            val states = extraTurretStates
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else getSeatIndex(local)
+            val directMode = mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle ||
+                    seatHasThirdPersonBone(seatIndex)
+            val canDirect = directMode && local != null &&
+                    !ClientEventHandler.isFreeCam(local) && !ClientEventHandler.isNacelleCam(local)
+            val controlled = if (seatIndex < 0) emptyList() else controlledExtraTurrets(seatIndex)
+            for (turret in extraTurrets) {
+                val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
+                if (isLocalDirect) {
+                    applyExtraDirectTurretInput(turret)
+                } else {
+                    turret.directAimInitialized = false
+                    turret.directYawInput = 0f
+                    turret.directPitchInput = 0f
+                    if (states.contains(turret.def.id, 10)) {
+                    val tag = states.getCompound(turret.def.id)
+                    turret.syncedYaw = tag.getFloat("Yaw")
+                    turret.syncedPitch = tag.getFloat("Pitch")
+                    turret.yaw = turret.yawO + Mth.wrapDegrees(turret.syncedYaw - turret.yawO)
+                    turret.pitch = turret.pitchO + Mth.wrapDegrees(turret.syncedPitch - turret.pitchO)
+                    turret.clampAngles()
+                    }
+                }
+                val diffY = Mth.wrapDegrees(turret.yaw - turret.yawO)
+                val diffX = turret.pitch - turret.pitchO
+                if (Math.abs(diffY) > 0.5f || Math.abs(diffX) > 0.5f) {
+                    extraTurretTurnSound(turret, diffX, diffY)
+                }
+            }
+            return
+        }
+
+        val output = CompoundTag()
+        var changed = false
+        for (turret in extraTurrets) {
+            val id = turret.def.id
+            val controllerSeat = run {
+                val candidates = computed().seats().indices.filter { seatIndex ->
+                    val seat = getSeat(seatIndex)
+                    seat != null && seat.turrets().any { it.trim() == id }
+                }
+                // 优先在线玩家，其次非空乘员，避免 AI/空座位挡住真正的玩家控制器
+                candidates.firstOrNull { getNthEntity(it) is Player }
+                    ?: candidates.firstOrNull { getNthEntity(it) != null }
+                    ?: -1
+            }
+            val controller = if (controllerSeat >= 0) getNthEntity(controllerSeat) else null
+
+            if (turret.directActive && controller !is Player) {
+                turret.directActive = false
+            }
+            if (!turret.directActive && controller is Player && !turret.damaged) {
+                val hull = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                hull.setTranslation(0.0, 0.0, 0.0)
+                val invHull = hull.invert()
+                val view = controller.getViewVector(1f)
+                val local = invHull.transformDirection(Vector3d(view.x, view.y, view.z))
+                val targetYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
+                val targetPitch = Math.toDegrees(
+                    Math.asin((-local.y).coerceIn(-1.0, 1.0))
+                ).toFloat()
+                val scale = if (turret.damaged) 0.2f else 1f
+                turret.yaw += Mth.clamp(
+                    Mth.wrapDegrees(targetYaw - turret.yaw),
+                    -turret.yawSpeed * scale,
+                    turret.yawSpeed * scale
+                )
+                turret.pitch += Mth.clamp(
+                    targetPitch - turret.pitch,
+                    -turret.pitchSpeed * scale,
+                    turret.pitchSpeed * scale
+                )
+                turret.clampAngles()
+            }
+
+            val tag = CompoundTag()
+            tag.putFloat("Yaw", turret.yaw)
+            tag.putFloat("Pitch", turret.pitch)
+            output.put(id, tag)
+            if (!changed) {
+                val old = extraTurretStates.getCompound(id)
+                if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch) {
+                    changed = true
+                }
+            }
+        }
+        if (changed || extraTurretStates.size() != output.size()) {
+            extraTurretStates = output
+        }
+    }
+
+    open fun saveExtraTurretStates(): CompoundTag {
+        val tag = CompoundTag()
+        for (turret in extraTurrets) {
+            val t = CompoundTag()
+            t.putFloat("Yaw", turret.yaw)
+            t.putFloat("Pitch", turret.pitch)
+            t.putFloat("Health", turret.health)
+            t.putBoolean("Damaged", turret.damaged)
+            tag.put(turret.def.id, t)
+        }
+        return tag
+    }
+
+    open fun loadExtraTurretStates(tag: CompoundTag?) {
+        if (tag == null) return
+        for (turret in extraTurrets) {
+            if (!tag.contains(turret.def.id, 10)) continue
+            val t = tag.getCompound(turret.def.id)
+            turret.yaw = t.getFloat("Yaw")
+            turret.pitch = t.getFloat("Pitch")
+            turret.yawO = turret.yaw
+            turret.pitchO = turret.pitch
+            if (t.contains("Health")) turret.health = t.getFloat("Health")
+            turret.damaged = t.getBoolean("Damaged")
+        }
+    }
 
     open var gunYRot = 0f
     open var gunXRot = 0f
@@ -1261,7 +1557,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun turretTurnSound(diffX: Float, diffY: Float, pitch: Float) {
-        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && computed().hasTurretTurnSounds) {
+        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && (mainTurretInfo?.turnSounds ?: true)) {
             level().playLocalSound(
                 this.x,
                 this.y + this.bbHeight * 0.5,
@@ -1273,6 +1569,24 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 false
             )
         }
+    }
+
+    /** 额外炮塔独立音效（按炮塔位置播放，并读取该炮塔自己的 TurnSounds） */
+    open fun extraTurretTurnSound(turret: VehicleTurretRuntime, diffX: Float, diffY: Float, pitch: Float = 0.95f) {
+        if (!level().isClientSide || !turret.def.turnSounds) return
+        if (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f) return
+        val transform = getTurretTransformById(turret.def.id, 1f)
+        val position = transformPosition(transform, 0.0, 0.0, 0.0)
+        level().playLocalSound(
+            position.x,
+            position.y,
+            position.z,
+            ModSounds.TURRET_TURN.get(),
+            this.soundSource,
+            min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat(),
+            (random.nextFloat() * 0.05f + pitch),
+            false
+        )
     }
 
     /**
@@ -1319,6 +1633,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             define(SUB_ENGINE_HEALTH, getSubEngineMaxHealth())
 
             define(TURRET_DAMAGED, false)
+            define(EXTRA_TURRET_STATES, CompoundTag())
             define(L_WHEEL_DAMAGED, false)
             define(R_WHEEL_DAMAGED, false)
             define(MAIN_ENGINE_DAMAGED, false)
@@ -2029,6 +2344,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // Restore turret & gun orientation from NBT
         if (compound.contains("TurretYRot")) {
             turretYRot = compound.getFloat("TurretYRot")
+            loadExtraTurretStates(compound.getCompound("ExtraTurrets"))
             turretXRot = compound.getFloat("TurretXRot")
             gunYRot = compound.getFloat("GunYRot")
             gunXRot = compound.getFloat("GunXRot")
@@ -2191,6 +2507,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         // Save turret & gun orientation to NBT
         compound.putFloat("TurretYRot", turretYRot)
+        compound.put("ExtraTurrets", saveExtraTurretStates())
         compound.putFloat("TurretXRot", turretXRot)
         compound.putFloat("GunYRot", gunYRot)
         compound.putFloat("GunXRot", gunXRot)
@@ -2856,6 +3173,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         //        this.wasInCarMusicPlaying = this.inCarMusicPlaying();
         turretYRotO = this.turretYRot
         turretXRotO = this.turretXRot
+        for (turret in extraTurrets) {
+            turret.markPrevious()
+        }
 
         gunYRotO = this.gunYRot
         gunXRotO = this.gunXRot
@@ -3039,7 +3359,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 if (level().isClientSide) {
                     // 第一人称/瞄准：鼠标直接控制 + 双向稳定器；
                     // 第三人称非瞄准：回归旧“炮塔追随视线”（准星自动归中）
-                    val directMode = mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle
+                    val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
+                            ClientEventHandler.zoomVehicle ||
+                            seatHasThirdPersonBone(turretControllerIndex)
                     if (turretController === mc.player) {
                         if (directMode) {
                             this.applyDirectTurretInput()
@@ -3182,6 +3504,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 }
             }
         }
+
+        this.tickExtraTurrets()
 
         val deltaT = abs(this.turretYRot - turretYRotO)
         while (this.turretYRot > 360f) {
@@ -4374,6 +4698,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getTransformFromString(string: String?, ticks: Float): Matrix4d {
+        if (string != null && string.startsWith("Turret:")) {
+            return getTurretTransformById(string.substringAfter(':'), ticks)
+        }
+        if (string != null && string.startsWith("StationBarrel:")) {
+            return getStationTransformById(string.substringAfter(':'), ticks)
+        }
+        if (string != null && string.startsWith("Station:")) {
+            return getStationTransformById(string.substringAfter(':'), ticks)
+        }
         return positionTransform
             .getOrDefault(string, positionTransform["Default"])!!
             .apply(ticks)
@@ -4384,6 +4717,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getVectorFromString(string: String?, ticks: Float): Vec3 {
+        if (string != null && string.startsWith("Turret:")) {
+            return getTurretVectorById(string.substringAfter(':'), ticks)
+        }
+        if (string != null && string.startsWith("StationBarrel:")) {
+            return getStationVectorById(string.substringAfter(':'), ticks)
+        }
+        if (string != null && string.startsWith("Station:")) {
+            return getStationVectorById(string.substringAfter(':'), ticks)
+        }
         return vectorTransform
             .getOrDefault(string, vectorTransform["Default"])!!
             .apply(ticks)
@@ -4419,6 +4761,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getRotationFromString(string: String?, ticks: Float): Quaterniond {
+        if (string != null && (string.startsWith("Turret:") || string.startsWith("Station:") || string.startsWith("StationBarrel:"))) {
+            return Quaterniond().setFromUnnormalized(Matrix3d(getTransformFromString(string, ticks)))
+        }
         return rotationTransform
             .getOrDefault(string, rotationTransform["Default"])!!
             .apply(ticks)
@@ -4864,52 +5209,62 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         return VehicleVecUtils.getClientVehicleTransform(this, partialTicks)
     }
 
-    open fun hasTurret() = this.turretPos != null
+    private val mainTurretInfo: TurretInfo?
+        get() = computed().turrets.firstOrNull { it.id.trim() == "main" }
+
+    open fun hasTurret() = mainTurretInfo != null || computed().turretPos != null
 
     open val turretPos: Vec3?
-        get() = computed().turretPos
+        get() = mainTurretInfo?.pivot ?: computed().turretPos
 
     open val turretControllerIndex: Int
-        get() = computed().turretControllerIndex
+        get() {
+            // 显式 SeatInfo.Turrets 优先：主炮塔由第一个列出 main 的座位控制；旧数据回退原字段
+            val data = computed()
+            for (index in data.seats().indices) {
+                if (data.seats()[index].turrets().any { it.trim() == "main" }) return index
+            }
+            return data.turretControllerIndex
+        }
 
     open val turretTurnXSpeed: Float
         /**
          * @return 炮塔最大俯仰速度
          */
-        get() = computed().turretTurnSpeed.x
+        get() = mainTurretInfo?.turnSpeed?.x ?: computed().turretTurnSpeed.x
 
     open val turretTurnYSpeed: Float
         /**
          * @return 炮塔最大偏航速度
          */
-        get() = computed().turretTurnSpeed.y
+        get() = mainTurretInfo?.turnSpeed?.y ?: computed().turretTurnSpeed.y
 
     open val turretMinYaw: Float
         /**
          * @return 炮塔最小偏航
          */
-        get() = computed().turretYawRange.x
+        get() = mainTurretInfo?.yawRange?.x ?: computed().turretYawRange.x
 
     open val turretMaxYaw: Float
         /**
          * @return 炮塔最大偏航
          */
-        get() = computed().turretYawRange.y
+        get() = mainTurretInfo?.yawRange?.y ?: computed().turretYawRange.y
 
     open val turretMinPitch: Float
         /**
          * @return 炮塔最小俯角
          */
-        get() = computed().turretPitchRange.x
+        get() = mainTurretInfo?.pitchRange?.x ?: computed().turretPitchRange.x
 
     open val turretMaxPitch: Float
         /**
          * @return 炮塔最大仰角
          */
-        get() = computed().turretPitchRange.y
+        get() = mainTurretInfo?.pitchRange?.y ?: computed().turretPitchRange.y
 
     open val barrelPosition: Vec3?
-        get() = computed().barrelPos
+        get() = mainTurretInfo?.barrelPos ?: computed().barrelPos
 
     open fun hasPassengerWeaponStation(): Boolean {
         return this.passengerWeaponStationPosition != null
@@ -4969,6 +5324,61 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun getTurretTransform(partialTicks: Float): Matrix4d {
         return VehicleVecUtils.getTurretTransform(this, partialTicks)
+    }
+
+
+    /** 按 Id 获取炮塔变换；main 走旧单炮塔路径 */
+    open fun getTurretTransformById(id: String, partialTicks: Float): Matrix4d {
+        if (id == "main" || id.isBlank()) return getTurretTransform(partialTicks)
+        val turret = extraTurret(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        val transform = getVehicleTransformWithCustomPitch(partialTicks)
+        val yawPivot = turret.def.pivot
+        val pitchPivot = turret.def.pitchPivot ?: yawPivot
+        // 先绕 yaw 轴，再平移到独立 pitch 轴，最后绕 pitch 轴；避免大俯仰角下枪口/武器站起点绕错枢轴
+        transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
+        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+        transform.translate(
+            pitchPivot.x - yawPivot.x,
+            pitchPivot.y - yawPivot.y,
+            pitchPivot.z - yawPivot.z
+        )
+        transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, turret.pitchO, turret.pitch)))
+        return transform
+    }
+
+    open fun getTurretVectorById(id: String, partialTicks: Float): Vec3 {
+        val transform = getTurretTransformById(id, partialTicks)
+        val root = transformPosition(transform, 0.0, 0.0, 0.0)
+        val target = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
+    }
+
+    /** 按 Id 获取武器站变换（父炮塔/车体 + 固定安装角；独立轴暂由 station state 处理） */
+    open fun getStationTransformById(id: String, partialTicks: Float): Matrix4d {
+        val station = weaponStation(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        val parentId = station.def.turret.trim()
+        // 武器站必须挂在炮塔下；无父炮塔的旧/非法数据回退车体（不会生成“车体固定站”语义）
+        val transform = if (parentId.isNotEmpty()) {
+            getTurretTransformById(parentId, partialTicks)
+        } else {
+            getVehicleTransformWithCustomPitch(partialTicks)
+        }
+        val pos = station.def.pivot
+        transform.translate(pos.x, pos.y, pos.z)
+        transform.rotate(Axis.YP.rotationDegrees(station.def.localYaw))
+        transform.rotate(Axis.XP.rotationDegrees(station.def.localPitch))
+        if (station.def.yawBone != null || station.def.pitchBone != null) {
+            transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, station.yawO, station.yaw)))
+            transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, station.pitchO, station.pitch)))
+        }
+        return transform
+    }
+
+    open fun getStationVectorById(id: String, partialTicks: Float): Vec3 {
+        val transform = getStationTransformById(id, partialTicks)
+        val root = transformPosition(transform, 0.0, 0.0, 0.0)
+        val target = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
     }
 
     open fun getTurretVector(pPartialTicks: Float): Vec3 {
@@ -5879,6 +6289,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open var turretDamaged by TURRET_DAMAGED
     open var turretHealth by TURRET_HEALTH
 
+    /** 额外炮塔同步状态：{id: {Yaw,Pitch,SyncedYaw,SyncedPitch}}；main 仍走旧字段 */
+    open var extraTurretStates by EXTRA_TURRET_STATES
+
     open var selectedWeapon by SELECTED_WEAPON
     open var chargeProgress by CHARGE_PROGRESS
 
@@ -6238,6 +6651,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         @ExcludeBvrSync("TurretDamaged")
         val TURRET_DAMAGED: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @JvmField
+        val EXTRA_TURRET_STATES: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
 
         @JvmField
         @ExcludeBvrSync("LeftWheelDamaged")
