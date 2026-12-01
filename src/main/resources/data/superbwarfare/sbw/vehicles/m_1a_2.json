@@ -4,104 +4,40 @@
   "OBB": [
     {
       "Part": "Collision",
-      "Size": [
-        2.25,
-        1.031,
-        4.969
-      ],
-      "Position": [
-        0,
-        1.03125,
-        -0.53125
-      ]
+      "Size": [2.25, 1.031, 4.969],
+      "Position": [0, 1.03125, -0.53125]
     },
     {
-      "Size": [
-        2.25,
-        0.8125,
-        2.531
-      ],
-      "Position": [
-        0,
-        1.25,
-        -2.594
-      ]
+      "Size": [2.25, 0.8125, 2.531],
+      "Position": [0, 1.25, -2.594]
     },
     {
-      "Size": [
-        2.25,
-        0.656,
-        1.063
-      ],
-      "Position": [
-        0,
-        1.093,
-        1
-      ]
+      "Size": [2.25, 0.656, 1.063],
+      "Position": [0, 1.093, 1]
     },
     {
-      "Size": [
-        2.25,
-        0.531,
-        1.128
-      ],
-      "Position": [
-        0,
-        1.15625,
-        3.188
-      ]
+      "Size": [2.25, 0.531, 1.128],
+      "Position": [0, 1.15625, 3.188]
     },
     {
       "Part": "WheelLeft",
-      "Size": [
-        0.468,
-        0.813,
-        4.125
-      ],
-      "Position": [
-        1.844,
-        0.8123,
-        -0.375
-      ]
+      "Size": [0.468, 0.813, 4.125],
+      "Position": [1.844, 0.8123, -0.375]
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.468,
-        0.813,
-        4.125
-      ],
-      "Position": [
-        -1.844,
-        0.813,
-        -0.375
-      ]
+      "Size": [0.468, 0.813, 4.125],
+      "Position": [-1.844, 0.813, -0.375]
     },
     {
       "Part": "MainEngine",
-      "Size": [
-        1.438,
-        0.531,
-        0.781
-      ],
-      "Position": [
-        0,
-        1.593,
-        -4.844
-      ]
+      "Size": [1.438, 0.531, 0.781],
+      "Position": [0, 1.593, -4.844]
     },
     {
       "Part": "Turret",
-      "Size": [
-        2.063,
-        0.5625,
-        3.0625
-      ],
-      "Position": [
-        0,
-        0.485,
-        -0.875
-      ],
+      "Size": [2.063, 0.5625, 3.0625],
+      "Position": [0, 0.485, -0.875],
       "Transform": "Turret",
       "Rotation": "Turret"
     }
@@ -112,16 +48,8 @@
       "CameraPos": {
         "Transform": "Turret",
         "UseFixedCameraPos": true,
-        "Position": [
-          0.688,
-          1.0475,
-          1.938
-        ],
-        "ZoomPosition": [
-          0,
-          0.61,
-          2.5
-        ],
+        "Position": [0.688, 1.0475, 1.938],
+        "ZoomPosition": [0, 0.61, 2.5],
         "Direction": "Barrel"
       },
       "CameraBone": {
@@ -130,35 +58,18 @@
         "ZoomBone": "driver_zoom_camera"
       },
       "Transform": "Turret",
-      "Position": [
-        0.858,
-        -0.5,
-        0.28
-      ],
-      "Weapons": [
-        "Cannon",
-        "MachineGun"
-      ],
+      "Position": [0.858, -0.5, 0.28],
+      "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
       "MinPitch": -9,
       "MaxPitch": 20,
-      "Sensitivity": [
-        0.45,
-        0.52,
-        0.8
-      ],
+      "Sensitivity": [0.45, 0.52, 0.8],
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          3.5,
-          0.375,
-          0
-        ]
+        "Position": [3.5, 0.375, 0]
       },
       "HasThermalImaging": true,
-      "Turrets": [
-        "main"
-      ]
+      "Turrets": ["main"]
     },
     {
       "HidePassenger": true,
@@ -166,99 +77,57 @@
       "CameraPos": {
         "Transform": "WeaponStation",
         "UseFixedCameraPos": true,
-        "Position": [
-          0,
-          0.24,
-          0.55
-        ],
+        "Position": [0, 0.24, 0.55],
         "Direction": "WeaponStationBarrel"
       },
-      "Position": [
-        -0.881,
-        -0.5,
-        0.43
-      ],
-      "Weapons": [
-        "PassengerMachineGun"
-      ],
+      "Position": [-0.881, -0.5, 0.43],
+      "Weapons": ["PassengerMachineGun"],
       "CanRotateHead": false,
       "MinPitch": -10,
       "MaxPitch": 66,
-      "Sensitivity": [
-        0.57,
-        0.75,
-        0.9
-      ],
+      "Sensitivity": [0.57, 0.75, 0.9],
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          -3.5,
-          0.375,
-          0
-        ]
+        "Position": [-3.5, 0.375, 0]
       },
       "HasThermalImaging": true
     },
     {
       "Transform": "Turret",
-      "Position": [
-        0.61,
-        -0.2,
-        -0.783
-      ],
+      "Position": [0.61, -0.2, -0.783],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
       "MinPitch": -45,
       "MaxPitch": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          3.3,
-          0.375,
-          -1.1
-        ]
+        "Position": [3.3, 0.375, -1.1]
       }
     },
     {
       "BanHand": true,
       "Transform": "Vehicle",
-      "Position": [
-        1.75,
-        0.587,
-        -5.625
-      ],
+      "Position": [1.75, 0.587, -5.625],
       "RotateWithVehicle": true,
       "MinYaw": -95,
       "MaxYaw": 95,
       "Pose": "Climb",
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          1.75,
-          0.375,
-          -5.625
-        ]
+        "Position": [1.75, 0.375, -5.625]
       }
     },
     {
       "BanHand": true,
       "Transform": "Vehicle",
-      "Position": [
-        -1.75,
-        0.587,
-        -5.625
-      ],
+      "Position": [-1.75, 0.587, -5.625],
       "RotateWithVehicle": true,
       "MinYaw": -95,
       "MaxYaw": 95,
       "Pose": "Climb",
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          -1.75,
-          0.375,
-          -5.625
-        ]
+        "Position": [-1.75, 0.375, -5.625]
       }
     }
   ],
@@ -281,11 +150,7 @@
       "ExplosionRadius": 4,
       "RecoilTime": 42,
       "RecoilForce": 0.8,
-      "ShootShake": [
-        8,
-        10,
-        60
-      ],
+      "ShootShake": [8, 10, 60],
       "Spread": 0.02,
       "ShootAnimationTime": 20,
       "Crosshair": "@VehicleUsTank",
@@ -327,23 +192,13 @@
         "Fire3PVeryFar": "superbwarfare:m_1a_2_veryfar",
         "VehicleReload": "superbwarfare:m_1a_2_reload",
         "Change": "superbwarfare:into_cannon",
-        "CancellableSounds": [
-          "superbwarfare:m_1a_2_reload"
-        ]
+        "CancellableSounds": ["superbwarfare:m_1a_2_reload"]
       },
       "SoundRadius": 32,
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [
-          [
-            0,
-            0.13,
-            4.7
-          ]
-        ],
-        "Directions": [
-          "Barrel"
-        ]
+        "Positions": [[0, 0.13, 4.7]],
+        "Directions": ["Barrel"]
       }
     },
     "MachineGun": {
@@ -365,16 +220,8 @@
       "Spread": 0.5,
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [
-          [
-            -0.139,
-            0.245,
-            0.982
-          ]
-        ],
-        "Directions": [
-          "Barrel"
-        ]
+        "Positions": [[-0.139, 0.245, 0.982]],
+        "Directions": ["Barrel"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -408,16 +255,8 @@
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "Transform": "WeaponStationBarrel",
-        "Positions": [
-          [
-            0,
-            0.05,
-            2.675
-          ]
-        ],
-        "Directions": [
-          "WeaponStationBarrel"
-        ]
+        "Positions": [[0, 0.05, 2.675]],
+        "Directions": ["WeaponStationBarrel"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.50_cal_gun",
@@ -447,24 +286,10 @@
     "SteeringSpeed": 0.1,
     "EngineSoundVolume": 0.6
   },
-  "PassengerWeaponStationPos": [
-    -0.881,
-    1.43,
-    0.43
-  ],
-  "PassengerWeaponStationBarrelPos": [
-    0,
-    0.492,
-    0.018
-  ],
-  "PassengerWeaponStationTurnSpeed": [
-    15,
-    15
-  ],
-  "PassengerWeaponStationPitchRange": [
-    -10,
-    66
-  ],
+  "PassengerWeaponStationPos": [-0.881, 1.43, 0.43],
+  "PassengerWeaponStationBarrelPos": [0, 0.492, 0.018],
+  "PassengerWeaponStationTurnSpeed": [15, 15],
+  "PassengerWeaponStationPitchRange": [-10, 66],
   "HasDecoy": true,
   "UpStep": 2.25,
   "RotateOffsetHeight": 2.75,
@@ -510,113 +335,32 @@
     "SympatheticDetonationForce": 1.8,
     "SympatheticDetonationChance": 0.2
   },
-  "ThirdPersonCameraPos": [
-    -0.8669625,
-    1.5,
-    5
-  ],
+  "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/m_1a_2_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/land.png",
   "VehicleContainerType": "Medium",
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.1,
-        0.05,
-        false
-      ],
-      [
-        1,
-        0.3,
-        false
-      ]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.1, 0.05, false], [1, 0.3, false]]
   },
   "EngineSound": "superbwarfare:yx_100_engine",
   "HudType": "@Land",
   "TerrainCompat": [
-    [
-      1.88,
-      0,
-      2.246
-    ],
-    [
-      -1.88,
-      0,
-      2.246
-    ],
-    [
-      1.88,
-      0,
-      1.11
-    ],
-    [
-      -1.88,
-      0,
-      1.11
-    ],
-    [
-      1.88,
-      0,
-      0.187
-    ],
-    [
-      -1.88,
-      0,
-      0.187
-    ],
-    [
-      1.88,
-      0,
-      -0.737
-    ],
-    [
-      -1.88,
-      0,
-      -0.737
-    ],
-    [
-      1.88,
-      0,
-      -1.652
-    ],
-    [
-      -1.88,
-      0,
-      -1.652
-    ],
-    [
-      1.88,
-      0,
-      -2.585
-    ],
-    [
-      -1.88,
-      0,
-      -2.585
-    ],
-    [
-      1.88,
-      0,
-      -3.51
-    ],
-    [
-      -1.88,
-      0,
-      -3.51
-    ]
+    [1.88, 0, 2.246],
+    [-1.88, 0, 2.246],
+    [1.88, 0, 1.11],
+    [-1.88, 0, 1.11],
+    [1.88, 0, 0.187],
+    [-1.88, 0, 0.187],
+    [1.88, 0, -0.737],
+    [-1.88, 0, -0.737],
+    [1.88, 0, -1.652],
+    [-1.88, 0, -1.652],
+    [1.88, 0, -2.585],
+    [-1.88, 0, -2.585],
+    [1.88, 0, -3.51],
+    [-1.88, 0, -3.51]
   ],
   "PartHealth": {
     "Turret": 100,
@@ -630,28 +374,11 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [
-        0,
-        1.89,
-        0
-      ],
-      "BarrelPos": [
-        0,
-        0.308,
-        1.838
-      ],
-      "TurnSpeed": [
-        3.3,
-        3.3
-      ],
-      "YawRange": [
-        -514,
-        514
-      ],
-      "PitchRange": [
-        -9,
-        20
-      ],
+      "Pivot": [0, 1.89, 0],
+      "BarrelPos": [0, 0.308, 1.838],
+      "TurnSpeed": [3.3, 3.3],
+      "YawRange": [-514, 514],
+      "PitchRange": [-9, 20],
       "TurnSounds": true,
       "UseVehicleTurretHooks": true
     }

@@ -181,7 +181,7 @@
     "LiftSpeed": 1,
     "Speed": 1.05,
     "EngineStartSound": "superbwarfare:ah_6_engine_start",
-    "EngineSoundVolume" : 2
+    "EngineSoundVolume": 2
   },
   "EngineSound": "superbwarfare:ah_6_engine",
   "ThirdPersonCameraPos": [0, 0.75, 5.25],

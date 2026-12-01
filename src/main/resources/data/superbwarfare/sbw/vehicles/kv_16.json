@@ -171,9 +171,9 @@
     "Resistance": 1.3,
     "HasGear": false,
     "EngineStartSound": "superbwarfare:kv_16_engine_start",
-    "EngineSoundVolume" : 0.8
+    "EngineSoundVolume": 0.8
   },
   "TerrainCompat": [[0.4375, 0, 0.625], [-0.4375, 0, 0.625], [0.4375, 0, -0.625], [-0.4375, 0, -0.625]],
-  "TerrainCompatRotateRate" : 6,
+  "TerrainCompatRotateRate": 6,
   "EngineSound": "superbwarfare:kv_16_engine"
 }

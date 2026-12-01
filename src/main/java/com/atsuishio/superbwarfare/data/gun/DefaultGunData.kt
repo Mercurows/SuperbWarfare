@@ -57,12 +57,6 @@ data class DefaultGunData(
     val sprintTransitionSpeed: Double = 1.0,
     @SerialName("DefaultZoom")
     val defaultZoom: Double = 1.25,
-    @SerialName("BoundBones")
-    val boundBones: SingleOrList<String>? = SingleOrList(),
-    @SerialName("BoundBonesYaw")
-    val boundBonesYaw: SingleOrList<String>? = SingleOrList(),
-    @SerialName("BoundBonesPitch")
-    val boundBonesPitch: SingleOrList<String>? = SingleOrList(),
     @SerialName("MinZoom")
     val minZoom: Double = defaultZoom,
     @SerialName("MaxZoom")

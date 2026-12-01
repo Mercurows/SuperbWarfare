@@ -48,7 +48,7 @@
     "Increment": 0.7,
     "Decrement": 0.6,
     "SteeringSpeed": 2,
-    "EngineSoundVolume" : 0.2,
+    "EngineSoundVolume": 0.2,
     "FloatHeight": 0.5
   },
   "ThirdPersonCameraPos": [0, 1, 4],
@@ -56,12 +56,7 @@
   "RotateOffsetHeight": 1,
   "Mass": 0.05,
   "TowForceFactor": 10.0,
-  "DamageModifiers": [
-    "minecraft:lava * 2.667",
-    "All * 0.75",
-    "@minecraft:tnt * 3",
-    "@minecraft:tnt_minecart * 3"
-  ],
+  "DamageModifiers": ["minecraft:lava * 2.667", "All * 0.75", "@minecraft:tnt * 3", "@minecraft:tnt_minecart * 3"],
   "DestroyInfo": {
     "ExplosionDamage": 2,
     "ExplosionRadius": 2,

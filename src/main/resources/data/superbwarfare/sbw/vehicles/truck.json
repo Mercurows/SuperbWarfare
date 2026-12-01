@@ -52,11 +52,7 @@
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        0.6625,
-        1.025,
-        3.6375
-      ],
+      "Position": [0.6625, 1.025, 3.6375],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -70,11 +66,7 @@
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        -0.6625,
-        1.025,
-        3.6375
-      ],
+      "Position": [-0.6625, 1.025, 3.6375],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -97,7 +89,7 @@
     "Increment": 0.01,
     "Decrement": 0.009,
     "SteeringSpeed": 0.05,
-    "EngineSoundVolume" : 0.6
+    "EngineSoundVolume": 0.6
   },
   "UpStep": 1.5,
   "Mass": 100,
@@ -145,15 +137,17 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.15, 0.09, false],
-      [1, 0.3, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false], [1, 0.3, false]]
   },
   "EngineSound": "superbwarfare:truck_engine",
   "HornSound": "superbwarfare:truck_horn",
-  "TerrainCompat": [[1.1875, 0, 3.1875], [-1.1875, 0, 3.1875], [1.1875, 0, -1.0625], [-1.1875, 0, -1.0625], [1.1875, 0, -2.263], [-1.1875, 0, -2.263]],
+  "TerrainCompat": [
+    [1.1875, 0, 3.1875],
+    [-1.1875, 0, 3.1875],
+    [1.1875, 0, -1.0625],
+    [-1.1875, 0, -1.0625],
+    [1.1875, 0, -2.263],
+    [-1.1875, 0, -2.263]
+  ],
   "InertiaRotateRate": 0.3
 }

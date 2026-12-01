@@ -20,7 +20,9 @@
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/fpv_drone.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/rc.png",
   "KeepChunkLoaded": true,
-  "CollisionLevel": {"Level": 0},
+  "CollisionLevel": {
+    "Level": 0
+  },
   "Mass": 0.0005,
   "RotateOffsetHeight": 0.1,
   "VehicleContainerType": "Empty",

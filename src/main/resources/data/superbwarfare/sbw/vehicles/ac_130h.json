@@ -133,17 +133,18 @@
       "MinPitch": -40,
       "MaxPitch": -15,
       "Sensitivity": [0.58, 0.77, 0.9],
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [4, 1.033275, 4.7652625]
-      },
       "Weapons": "M61",
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [9.833, 0.5, 11.4375]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["m61a", "m61b"],
+      "CameraBone": {
+        "Bone": "camera_m61",
+        "Direction": "move_m61a",
+        "HasFirstPersonFreeCamera": false
+      }
     },
     {
       "HidePassenger": true,
@@ -156,17 +157,18 @@
       "MinPitch": -60,
       "MaxPitch": 5,
       "Sensitivity": [0.58, 0.77, 0.9],
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [3.625, 1.5, -4.125]
-      },
       "Weapons": "Bofors",
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [4, 0.5, 11.4375]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["bofors"],
+      "CameraBone": {
+        "Bone": "camera_bofors",
+        "Direction": "move_bofors",
+        "HasFirstPersonFreeCamera": false
+      }
     },
     {
       "HidePassenger": true,
@@ -179,17 +181,18 @@
       "MinPitch": -35,
       "MaxPitch": -5,
       "Sensitivity": [0.58, 0.77, 0.9],
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [3.28465, 1.033275, -4.7652625]
-      },
       "Weapons": "M102",
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [4, 0.5, 11.4375]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["m102"],
+      "CameraBone": {
+        "Bone": "camera_m102",
+        "Direction": "move_m102",
+        "HasFirstPersonFreeCamera": false
+      }
     },
     {
       "Transform": "Vehicle",
@@ -222,7 +225,6 @@
     "M61": {
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
-      "BoundBones": ["move_m61a", "move_m61b"],
       "Projectile": "superbwarfare:small_cannon_shell",
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_25mm_he.png",
       "DefaultZoom": 3,
@@ -253,11 +255,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [2.348, 2.52, 8.40625],
-        "Positions": [[2.348, 2.52, 8.9375], [2.348, 2.52, 7.875]],
-        "Directions": ["Passenger"],
-        "DefaultBarrelDirection": [1, -0.6128, 0]
+        "Transform": "Turret:m61a",
+        "ShootPositionForHud": [0, 0, 0],
+        "Positions": [[0, 0, 0], [0, 0, -1.0625]],
+        "Directions": ["Turret:m61a"]
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -266,7 +267,6 @@
     "Bofors": {
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
-      "BoundBones": ["move_bofors"],
       "Projectile": "superbwarfare:small_cannon_shell",
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_40mm_he.png",
       "DefaultZoom": 3,
@@ -305,17 +305,15 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [2.536, 2.458, -3.344],
-        "Positions": [[2.536, 2.458, -3.344]],
-        "Directions": ["Passenger"],
-        "DefaultBarrelDirection": [1, -0.46631, 0]
+        "Transform": "Turret:bofors",
+        "ShootPositionForHud": [0, 0, 0],
+        "Positions": [[0, 0, 0]],
+        "Directions": ["Turret:bofors"]
       }
     },
     "M102": {
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
-      "BoundBones": ["move_m102"],
       "Projectile": "superbwarfare:cannon_shell",
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/he_shell.png",
       "DefaultZoom": 3,
@@ -339,9 +337,7 @@
         "Fire3PVeryFar": "superbwarfare:m_1a_2_veryfar",
         "VehicleReload": "superbwarfare:m_1a_2_reload",
         "Change": "superbwarfare:into_cannon",
-        "CancellableSounds": [
-          "superbwarfare:m_1a_2_reload"
-        ]
+        "CancellableSounds": ["superbwarfare:m_1a_2_reload"]
       },
       "Crosshair": "@AC130Cannon",
       "CrosshairColor": "0xFFFFFF",
@@ -360,11 +356,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [2.1024, 3.017, -6.702],
-        "Positions": [[2.1024, 3.017, -6.702]],
-        "Directions": ["Passenger"],
-        "DefaultBarrelDirection": [1, -0.36397, 0]
+        "Transform": "Turret:m102",
+        "ShootPositionForHud": [0, 0, 0],
+        "Positions": [[0, 0, 0]],
+        "Directions": ["Turret:m102"]
       }
     }
   },
@@ -429,8 +424,50 @@
     "ClampPitch": 40,
     "ClampRoll": 45,
     "EngineStartSound": "superbwarfare:ac_130h_engine_start",
-    "EngineSoundVolume" : 1.3
+    "EngineSoundVolume": 1.3
   },
   "TerrainCompat": [[0, 0, 13.875], [-2.898, 0, -1.0475], [2.898, 0, -1.0475]],
-  "EngineSound": "superbwarfare:ac_130h_engine"
+  "EngineSound": "superbwarfare:ac_130h_engine",
+  "Turrets": [
+    {
+      "Id": "m61a",
+      "YawBone": "turret_m61a_yaw",
+      "PitchBone": "turret_m61a_pitch",
+      "Pivot": [2.348, 2.52, 8.9375],
+      "TurnSpeed": [12, 12],
+      "YawRange": [-180, 180],
+      "PitchRange": [-90, 90],
+      "DefaultBarrelDirection": [31.49996717099726, 90]
+    },
+    {
+      "Id": "m61b",
+      "YawBone": "turret_m61b_yaw",
+      "PitchBone": "turret_m61b_pitch",
+      "Pivot": [2.348, 2.52, 7.875],
+      "TurnSpeed": [12, 12],
+      "YawRange": [-180, 180],
+      "PitchRange": [-90, 90],
+      "DefaultBarrelDirection": [31.49996717099726, 90]
+    },
+    {
+      "Id": "bofors",
+      "YawBone": "turret_bofors_yaw",
+      "PitchBone": "turret_bofors_pitch",
+      "Pivot": [2.536, 2.458, -3.344],
+      "TurnSpeed": [12, 12],
+      "YawRange": [-180, 180],
+      "PitchRange": [-90, 90],
+      "DefaultBarrelDirection": [25.000110212743436, 90]
+    },
+    {
+      "Id": "m102",
+      "YawBone": "turret_m102_yaw",
+      "PitchBone": "turret_m102_pitch",
+      "Pivot": [2.1024, 3.017, -6.702],
+      "TurnSpeed": [12, 12],
+      "YawRange": [-180, 180],
+      "PitchRange": [-90, 90],
+      "DefaultBarrelDirection": [19.99998814766453, 90]
+    }
+  ]
 }

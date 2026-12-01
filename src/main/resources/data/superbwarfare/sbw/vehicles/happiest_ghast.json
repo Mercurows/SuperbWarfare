@@ -5,153 +5,79 @@
   "OBB": [
     {
       "Part": "Collision",
-      "Size": [
-        2,
-        2,
-        2
-      ],
-      "Position": [
-        0,
-        2,
-        0
-      ]
+      "Size": [2, 2, 2],
+      "Position": [0, 2, 0]
     },
     {
-      "Size": [
-        2,
-        2,
-        2
-      ],
-      "Position": [
-        0,
-        2,
-        0
-      ]
+      "Size": [2, 2, 2],
+      "Position": [0, 2, 0]
     }
   ],
   "Seats": [
     {
       "Transform": "Vehicle",
-      "Position": [
-        0,
-        3.5,
-        0.9375
-      ],
+      "Position": [0, 3.5, 0.9375],
       "MinPitch": -80,
       "MaxPitch": 80,
       "MinYaw": -90,
       "MaxYaw": 90,
-      "Weapons": [
-        "Cannon",
-        "Main",
-        "AAMissile"
-      ],
-      "Sensitivity": [
-        0.55,
-        0.8,
-        0.9
-      ],
+      "Weapons": ["Cannon", "Main", "AAMissile"],
+      "Sensitivity": [0.55, 0.8, 0.9],
       "CameraPos": {
         "Transform": "Vehicle",
         "UseFixedCameraPos": true,
-        "Position": [
-          0,
-          5.1,
-          0.9375
-        ],
-        "ZoomPosition": [
-          0,
-          3,
-          2.1
-        ],
+        "Position": [0, 5.1, 0.9375],
+        "ZoomPosition": [0, 3, 2.1],
         "ZoomDirection": "Barrel"
       },
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          0,
-          4.5,
-          0.9375
-        ]
+        "Position": [0, 4.5, 0.9375]
       },
-      "Turrets": [
-        "main"
-      ]
+      "Turrets": ["main"]
     },
     {
       "Transform": "Vehicle",
-      "Position": [
-        -0.75,
-        3.5,
-        0.2125
-      ],
+      "Position": [-0.75, 3.5, 0.2125],
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          -0.75,
-          4.5,
-          0.3125
-        ]
+        "Position": [-0.75, 4.5, 0.3125]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [
-        0.75,
-        3.5,
-        0.2125
-      ],
+      "Position": [0.75, 3.5, 0.2125],
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          0.75,
-          4.5,
-          0.3125
-        ]
+        "Position": [0.75, 4.5, 0.3125]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [
-        -0.75,
-        3.5,
-        -0.7875
-      ],
+      "Position": [-0.75, 3.5, -0.7875],
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          -0.75,
-          4.5,
-          -0.6875
-        ]
+        "Position": [-0.75, 4.5, -0.6875]
       }
     },
     {
       "Transform": "Vehicle",
-      "Position": [
-        0.75,
-        3.5,
-        -0.7875
-      ],
+      "Position": [0.75, 3.5, -0.7875],
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
         "Transform": "Vehicle",
-        "Position": [
-          0.75,
-          4.5,
-          -0.6875
-        ]
+        "Position": [0.75, 4.5, -0.6875]
       }
     }
   ],
@@ -200,40 +126,10 @@
       ],
       "ShootPos": {
         "Transform": "Barrel",
-        "ShootPositionForHud": [
-          0,
-          -0.125,
-          3
-        ],
-        "ShootDirectionForHud": [
-          0,
-          0,
-          1
-        ],
-        "Positions": [
-          [
-            -2.578,
-            -0.125,
-            3
-          ],
-          [
-            2.578,
-            -0.125,
-            3
-          ]
-        ],
-        "Directions": [
-          [
-            0.005,
-            0,
-            1
-          ],
-          [
-            -0.005,
-            0,
-            1
-          ]
-        ]
+        "ShootPositionForHud": [0, -0.125, 3],
+        "ShootDirectionForHud": [0, 0, 1],
+        "Positions": [[-2.578, -0.125, 3], [2.578, -0.125, 3]],
+        "Directions": [[0.005, 0, 1], [-0.005, 0, 1]]
       }
     },
     "Main": {
@@ -278,50 +174,16 @@
       },
       "ShootPos": {
         "Transform": "Vehicle",
-        "ShootPositionForHud": [
-          0,
-          5.1,
-          0.9375
-        ],
+        "ShootPositionForHud": [0, 5.1, 0.9375],
         "Positions": [
-          [
-            -1.5,
-            0.5,
-            1.4375
-          ],
-          [
-            1.5,
-            0.5,
-            1.4375
-          ],
-          [
-            -1.5,
-            0.5,
-            0.475
-          ],
-          [
-            1.5,
-            0.5,
-            0.475
-          ],
-          [
-            -1.5,
-            0.5,
-            -0.475
-          ],
-          [
-            1.5,
-            0.5,
-            -0.475
-          ]
+          [-1.5, 0.5, 1.4375],
+          [1.5, 0.5, 1.4375],
+          [-1.5, 0.5, 0.475],
+          [1.5, 0.5, 0.475],
+          [-1.5, 0.5, -0.475],
+          [1.5, 0.5, -0.475]
         ],
-        "Directions": [
-          [
-            0,
-            1,
-            0
-          ]
-        ],
+        "Directions": [[0, 1, 0]],
         "ViewDirection": "Passenger",
         "BoundUpWithAmmoAmount": true
       },
@@ -338,9 +200,7 @@
       "Crosshair": "@VehicleCommonMissile",
       "CrosshairZooming": "@VehicleCommonSeekMissile",
       "SoundRadius": 6,
-      "AvailableFireModes": [
-        "Semi"
-      ]
+      "AvailableFireModes": ["Semi"]
     },
     "AAMissile": {
       "AmmoType": [
@@ -376,60 +236,18 @@
       },
       "ShootPos": {
         "Transform": "Vehicle",
-        "ShootPositionForHud": [
-          0,
-          5.1,
-          0.9375
-        ],
+        "ShootPositionForHud": [0, 5.1, 0.9375],
         "Positions": [
-          [
-            -1.3125,
-            0.5,
-            -1.25
-          ],
-          [
-            -1.6875,
-            0.5,
-            -1.25
-          ],
-          [
-            -1.3125,
-            0.5,
-            -1.625
-          ],
-          [
-            -1.6875,
-            0.5,
-            -1.625
-          ],
-          [
-            1.3125,
-            0.5,
-            -1.25
-          ],
-          [
-            1.6875,
-            0.5,
-            -1.25
-          ],
-          [
-            1.3125,
-            0.5,
-            -1.625
-          ],
-          [
-            1.6875,
-            0.5,
-            -1.625
-          ]
+          [-1.3125, 0.5, -1.25],
+          [-1.6875, 0.5, -1.25],
+          [-1.3125, 0.5, -1.625],
+          [-1.6875, 0.5, -1.625],
+          [1.3125, 0.5, -1.25],
+          [1.6875, 0.5, -1.25],
+          [1.3125, 0.5, -1.625],
+          [1.6875, 0.5, -1.625]
         ],
-        "Directions": [
-          [
-            0,
-            1,
-            0
-          ]
-        ],
+        "Directions": [[0, 1, 0]],
         "ViewDirection": "Passenger",
         "BoundUpWithAmmoAmount": true
       },
@@ -446,9 +264,7 @@
       "Crosshair": "@VehicleCommonMissile",
       "CrosshairZooming": "@VehicleCommonSeekMissile",
       "SoundRadius": 8,
-      "AvailableFireModes": [
-        "Semi"
-      ]
+      "AvailableFireModes": ["Semi"]
     }
   },
   "EngineType": "AirShip",
@@ -466,11 +282,7 @@
     "EngineSoundVolume": 0.3,
     "FloatHeight": 3.2
   },
-  "ThirdPersonCameraPos": [
-    0,
-    1.5,
-    6
-  ],
+  "ThirdPersonCameraPos": [0, 1.5, 6],
   "UpStep": 1.1,
   "RotateOffsetHeight": 2,
   "Mass": 24,
@@ -515,55 +327,17 @@
   "Type": "AirShip",
   "HudType": "@Helicopter",
   "HUDColor": "0xFFC700",
-  "TerrainCompat": [
-    [
-      2,
-      0,
-      2
-    ],
-    [
-      -2,
-      0,
-      2
-    ],
-    [
-      2,
-      0,
-      -2
-    ],
-    [
-      -2,
-      0,
-      -2
-    ]
-  ],
+  "TerrainCompat": [[2, 0, 2], [-2, 0, 2], [2, 0, -2], [-2, 0, -2]],
   "Turrets": [
     {
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [
-        0,
-        2,
-        0
-      ],
-      "BarrelPos": [
-        0,
-        0,
-        0
-      ],
-      "TurnSpeed": [
-        10,
-        10
-      ],
-      "YawRange": [
-        -12,
-        12
-      ],
-      "PitchRange": [
-        -80,
-        80
-      ],
+      "Pivot": [0, 2, 0],
+      "BarrelPos": [0, 0, 0],
+      "TurnSpeed": [10, 10],
+      "YawRange": [-12, 12],
+      "PitchRange": [-80, 80],
       "TurnSounds": true,
       "UseVehicleTurretHooks": true
     }
