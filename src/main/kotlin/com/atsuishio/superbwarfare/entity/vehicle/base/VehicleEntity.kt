@@ -700,15 +700,90 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     // ===== 新运行时对旧载具特殊行为的兼容钩子（main 复用旧 override/自定义角度） =====
 
-    open fun turretYawRangeFor(turret: VehicleTurretRuntime): Pair<Float, Float> =
-        if (turret.def.useVehicleTurretHooks) effectiveTurretYawRange() else (turret.minYaw to turret.maxYaw)
-
-    open fun turretPitchRangeFor(turret: VehicleTurretRuntime): Pair<Float, Float> =
-        if (turret.def.useVehicleTurretHooks) {
-            (-turretMaxPitch + customTurretMaxPitch) to (-turretMinPitch - customTurretMinPitch)
-        } else {
-            turret.minPitch to turret.maxPitch
+    /** 控制该炮塔的座位（按显式 Turrets 列表）；没有返回 -1 */
+    open fun turretControllerSeat(turretId: String): Int {
+        val seats = computed().seats()
+        for (index in seats.indices) {
+            if (controlledTurretIds(index).contains(turretId)) return index
         }
+        return -1
+    }
+
+    open fun turretYawRangeFor(turret: VehicleTurretRuntime): Pair<Float, Float> {
+        var low = turret.minYaw
+        var high = turret.maxYaw
+        if (turret.def.useVehicleTurretHooks) {
+            val r = effectiveTurretYawRange()
+            low = r.first
+            high = r.second
+        }
+
+        // 座位显式 MinYaw/MaxYaw 作为炮塔相对座位朝向的限位
+        val seatIndex = turretControllerSeat(turret.def.id)
+        val seat = computed().seats().getOrNull(seatIndex)
+        if (seat != null && (seat.minYaw > -514f || seat.maxYaw < 514f) &&
+            (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
+        ) {
+            val controller = getNthEntity(seatIndex)
+            if (controller != null) {
+                val centerDir = getTransformDirection(1f, controller)
+                val hullRot = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                hullRot.setTranslation(0.0, 0.0, 0.0)
+                val invHull = Matrix4d(hullRot).invert()
+                val local = invHull.transformDirection(Vector3d(centerDir.x, centerDir.y, centerDir.z))
+                val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
+                if (horizontal > 1.0E-4) {
+                    val centerYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
+                    val turn = 360f * Math.round((turret.yaw - centerYaw) / 360f)
+                    val seatLow = centerYaw - seat.maxYaw + turn
+                    val seatHigh = centerYaw - seat.minYaw + turn
+                    if (low <= high) {
+                        val lo = maxOf(low, seatLow)
+                        val hi = minOf(high, seatHigh)
+                        if (lo <= hi) {
+                            low = lo
+                            high = hi
+                        }
+                    }
+                }
+            }
+        }
+        return low to high
+    }
+
+    open fun turretPitchRangeFor(turret: VehicleTurretRuntime): Pair<Float, Float> {
+        var low: Float
+        var high: Float
+        if (turret.def.useVehicleTurretHooks) {
+            low = -turretMaxPitch + customTurretMaxPitch
+            high = -turretMinPitch - customTurretMinPitch
+        } else {
+            low = turret.minPitch
+            high = turret.maxPitch
+        }
+
+        // 座位 Pitch 限制（-seat.maxPitch .. -seat.minPitch）与数据范围取交集
+        val seat = computed().seats().getOrNull(turretControllerSeat(turret.def.id))
+        if (seat != null && (seat.minPitch > -90f || seat.maxPitch < 90f) &&
+            (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
+        ) {
+            // 统一使用 turretXRot 状态约定：正=低头，座位范围取 [-maxPitch, -minPitch]
+            val hook = turret.def.useVehicleTurretHooks
+            val customMin = if (hook) customTurretMinPitch else 0f
+            val customMax = if (hook) customTurretMaxPitch else 0f
+            val seatLow = -seat.maxPitch + customMax
+            val seatHigh = -seat.minPitch - customMin
+            if (low <= high) {
+                val lo = maxOf(low, seatLow)
+                val hi = minOf(high, seatHigh)
+                if (lo <= hi) {
+                    low = lo
+                    high = hi
+                }
+            }
+        }
+        return low to high
+    }
 
     open fun turretYawSpeedFor(turret: VehicleTurretRuntime): Float =
         if (turret.def.useVehicleTurretHooks) turretTurnYSpeed else turret.yawSpeed
@@ -4549,18 +4624,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
             return startPos.vectorTo(endPos).normalize()
         }
-    }
-
-    open fun getDefaultBarrelDirection(seatIndex: Int, ticks: Float): Vec3? {
-        return getDefaultBarrelDirection(getNthEntity(seatIndex), ticks)
-    }
-
-    open fun getDefaultBarrelDirection(entity: Entity?, partialTicks: Float): Vec3? {
-        return VehicleVecUtils.getDefaultBarrelDirection(this, entity, partialTicks)
-    }
-
-    open fun getDefaultBarrelDirection(weaponName: String, partialTicks: Float): Vec3? {
-        return VehicleVecUtils.getDefaultBarrelDirection(this, weaponName, partialTicks)
     }
 
 

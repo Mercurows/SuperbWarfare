@@ -26,6 +26,7 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         "^passengerWeaponStation$",
         "^base$",
         "^turret$",
+        "^turret_.*",   // 标准炮塔 yaw/pitch 骨骼（AC-130H 等）
         "^barrel$",
         "^passengerWeaponStationYaw$",
         "^passengerWeaponStationPitch$",

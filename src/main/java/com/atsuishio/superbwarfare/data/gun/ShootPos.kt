@@ -37,9 +37,6 @@ data class ShootPos(
     @SerialName("ViewDirection")
     val viewDirection: StringOrVec3? = null,
 
-    @SerialName("DefaultBarrelDirection")
-    val defaultBarrelDirection: StringOrVec3? = null,
-
     @SerialName("DefaultTransform")
     val defaultTransform: String = "Default",
 )

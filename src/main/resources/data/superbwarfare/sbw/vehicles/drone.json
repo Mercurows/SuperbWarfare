@@ -33,11 +33,7 @@
       "Id": "payload",
       "Capacity": 20,
       "ControlSeat": 0,
-      "Offset": [
-        0,
-        -0.11,
-        0
-      ],
+      "Offset": [0, -0.11, 0],
       "Definitions": [
         "superbwarfare:rgo_grenade",
         "superbwarfare:grenade_40mm",
@@ -58,18 +54,10 @@
       "IsEnclosed": false,
       "BanHand": true,
       "CanRotateHead": false,
-      "Position": [
-        0,
-        0,
-        0
-      ],
+      "Position": [0, 0, 0],
       "MinPitch": -90,
       "MaxPitch": 10,
-      "Sensitivity": [
-        0.8,
-        0.8,
-        0.8
-      ],
+      "Sensitivity": [0.8, 0.8, 0.8],
       "CameraBone": {
         "HasFirstPersonFreeCamera": false,
         "Bone": "driver_camera",
@@ -78,9 +66,7 @@
         "ZoomDirection": "driver_zoom_camera",
         "ThirdPersonBone": "driver_3p_camera"
       },
-      "Turrets": [
-        "main"
-      ]
+      "Turrets": ["main"]
     }
   ],
   "DestroyInfo": {
@@ -94,28 +80,11 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [
-        0,
-        0.103125,
-        0.14375
-      ],
-      "BarrelPos": [
-        0,
-        0,
-        0
-      ],
-      "TurnSpeed": [
-        10,
-        10
-      ],
-      "YawRange": [
-        0,
-        0
-      ],
-      "PitchRange": [
-        -90,
-        10
-      ],
+      "Pivot": [0, 0.103125, 0.14375],
+      "BarrelPos": [0, 0, 0],
+      "TurnSpeed": [10, 10],
+      "YawRange": [0, 0],
+      "PitchRange": [-90, 10],
       "TurnSounds": false,
       "UseVehicleTurretHooks": true
     }

@@ -56,6 +56,10 @@ class TurretInfo {
     @SerialName("DefaultPitch")
     var defaultPitch: Float = 0f
 
+    /** [pitch, yaw]（度），以载具 lookAngle 为基准的初始炮管方向；优先于 DefaultYaw/DefaultPitch */
+    @SerialName("DefaultBarrelDirection")
+    var defaultBarrelDirection: SerializedVec2? = null
+
     /** 0 = 不参与独立损伤 */
     @SerialName("MaxHealth")
     var maxHealth: Float = 0f

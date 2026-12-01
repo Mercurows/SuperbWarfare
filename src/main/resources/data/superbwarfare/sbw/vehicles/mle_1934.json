@@ -4,11 +4,7 @@
   "Seats": {
     "HidePassenger": true,
     "Transform": "Turret",
-    "Position": [
-      0,
-      1.803075,
-      0.5
-    ],
+    "Position": [0, 1.803075, 0.5],
     "CameraBone": {
       "Bone": "driver_camera",
       "Direction": "barrel",
@@ -16,17 +12,9 @@
     },
     "MinPitch": -2.7,
     "MaxPitch": 30,
-    "Sensitivity": [
-      0.42,
-      0.7,
-      0.9
-    ],
-    "Weapons": [
-      "Main"
-    ],
-    "Turrets": [
-      "main"
-    ]
+    "Sensitivity": [0.42, 0.7, 0.9],
+    "Weapons": ["Main"],
+    "Turrets": ["main"]
   },
   "Weapons": {
     "Main": {
@@ -45,11 +33,7 @@
       "ExplosionRadius": 4,
       "RecoilTime": 42,
       "RecoilForce": 1.1,
-      "ShootShake": [
-        12,
-        14,
-        80
-      ],
+      "ShootShake": [12, 14, 80],
       "Spread": 0.05,
       "ProjectileLife": 800,
       "ShootAnimationTime": 30,
@@ -108,22 +92,9 @@
       ],
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [
-          [
-            -0.489,
-            0,
-            6.53125
-          ],
-          [
-            0.489,
-            0,
-            6.53125
-          ]
-        ],
+        "Positions": [[-0.489, 0, 6.53125], [0.489, 0, 6.53125]],
         "BoundUpWithAmmoAmount": true,
-        "Directions": [
-          "Barrel"
-        ]
+        "Directions": ["Barrel"]
       }
     }
   },
@@ -155,11 +126,7 @@
     "@superbwarfare:gun_grenade * 1.5",
     "$entity.getSourceAngle(source, 0.25) * damage"
   ],
-  "ThirdPersonCameraPos": [
-    0,
-    1.3,
-    10
-  ],
+  "ThirdPersonCameraPos": [0, 1.3, 10],
   "VehicleContainerType": "Mini",
   "EngineType": "Fixed",
   "DestroyInfo": {
@@ -175,28 +142,11 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [
-        0,
-        0.196925,
-        0
-      ],
-      "BarrelPos": [
-        0,
-        1.30234,
-        1.52065
-      ],
-      "TurnSpeed": [
-        1.25,
-        2
-      ],
-      "YawRange": [
-        -514,
-        514
-      ],
-      "PitchRange": [
-        -5,
-        30
-      ],
+      "Pivot": [0, 0.196925, 0],
+      "BarrelPos": [0, 1.30234, 1.52065],
+      "TurnSpeed": [1.25, 2],
+      "YawRange": [-514, 514],
+      "PitchRange": [-5, 30],
       "TurnSounds": true,
       "UseVehicleTurretHooks": true
     }

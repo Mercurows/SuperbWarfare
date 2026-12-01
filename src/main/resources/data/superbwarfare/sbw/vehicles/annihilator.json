@@ -5,240 +5,104 @@
   "LaserScale": 0.2,
   "OBB": [
     {
-      "Size": [
-        6.4375,
-        1.875,
-        3.3125
-      ],
-      "Position": [
-        0,
-        1.875,
-        0
-      ],
+      "Size": [6.4375, 1.875, 3.3125],
+      "Position": [0, 1.875, 0],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        6.25,
-        0.6875,
-        1.28125
-      ],
-      "Position": [
-        0,
-        0.6875,
-        4.59375
-      ],
+      "Size": [6.25, 0.6875, 1.28125],
+      "Position": [0, 0.6875, 4.59375],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        4.875,
-        0.5,
-        1.09375
-      ],
-      "Position": [
-        0,
-        0.5,
-        6.96875
-      ],
+      "Size": [4.875, 0.5, 1.09375],
+      "Position": [0, 0.5, 6.96875],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        4.875,
-        1.15625,
-        1.46875
-      ],
-      "Position": [
-        0,
-        2.15625,
-        4.78125
-      ],
+      "Size": [4.875, 1.15625, 1.46875],
+      "Position": [0, 2.15625, 4.78125],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        5.1875,
-        1.875,
-        2.03125
-      ],
-      "Position": [
-        0,
-        1.875,
-        -5.34375
-      ],
+      "Size": [5.1875, 1.875, 2.03125],
+      "Position": [0, 1.875, -5.34375],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        1.28125,
-        0.75,
-        1.5
-      ],
-      "Position": [
-        -6.46875,
-        2,
-        -5.3125
-      ],
+      "Size": [1.28125, 0.75, 1.5],
+      "Position": [-6.46875, 2, -5.3125],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        1.28125,
-        0.75,
-        1.5
-      ],
-      "Position": [
-        6.46875,
-        2,
-        -5.3125
-      ],
+      "Size": [1.28125, 0.75, 1.5],
+      "Position": [6.46875, 2, -5.3125],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        3.875,
-        1.875,
-        0.65625
-      ],
-      "Position": [
-        0,
-        1.875,
-        -8.03125
-      ],
+      "Size": [3.875, 1.875, 0.65625],
+      "Position": [0, 1.875, -8.03125],
       "Transform": "Turret",
       "Rotation": "Turret"
     },
     {
-      "Size": [
-        0.625,
-        0.6875,
-        2.34375
-      ],
-      "Position": [
-        0,
-        0.09375,
-        1.90625
-      ],
+      "Size": [0.625, 0.6875, 2.34375],
+      "Position": [0, 0.09375, 1.90625],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.4375,
-        0.4375,
-        3.71875
-      ],
-      "Position": [
-        0,
-        0.03125,
-        7.96875
-      ],
+      "Size": [0.4375, 0.4375, 3.71875],
+      "Position": [0, 0.03125, 7.96875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.1875,
-        0.1875,
-        2.03125
-      ],
-      "Position": [
-        0,
-        -0.03125,
-        13.71875
-      ],
+      "Size": [0.1875, 0.1875, 2.03125],
+      "Position": [0, -0.03125, 13.71875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.625,
-        0.6875,
-        2.34375
-      ],
-      "Position": [
-        -2.7,
-        0.09375,
-        1.90625
-      ],
+      "Size": [0.625, 0.6875, 2.34375],
+      "Position": [-2.7, 0.09375, 1.90625],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.4375,
-        0.4375,
-        3.71875
-      ],
-      "Position": [
-        -2.7,
-        0.03125,
-        7.96875
-      ],
+      "Size": [0.4375, 0.4375, 3.71875],
+      "Position": [-2.7, 0.03125, 7.96875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.1875,
-        0.1875,
-        2.03125
-      ],
-      "Position": [
-        -2.7,
-        -0.03125,
-        13.71875
-      ],
+      "Size": [0.1875, 0.1875, 2.03125],
+      "Position": [-2.7, -0.03125, 13.71875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.625,
-        0.6875,
-        2.34375
-      ],
-      "Position": [
-        2.7,
-        0.09375,
-        1.90625
-      ],
+      "Size": [0.625, 0.6875, 2.34375],
+      "Position": [2.7, 0.09375, 1.90625],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.4375,
-        0.4375,
-        3.71875
-      ],
-      "Position": [
-        2.7,
-        0.03125,
-        7.96875
-      ],
+      "Size": [0.4375, 0.4375, 3.71875],
+      "Position": [2.7, 0.03125, 7.96875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     },
     {
-      "Size": [
-        0.1875,
-        0.1875,
-        2.03125
-      ],
-      "Position": [
-        2.7,
-        -0.03125,
-        13.71875
-      ],
+      "Size": [0.1875, 0.1875, 2.03125],
+      "Position": [2.7, -0.03125, 13.71875],
       "Transform": "Barrel",
       "Rotation": "Barrel"
     }
@@ -246,30 +110,18 @@
   "Seats": {
     "HidePassenger": true,
     "Transform": "Turret",
-    "Position": [
-      0,
-      3.3,
-      1.5
-    ],
+    "Position": [0, 3.3, 1.5],
     "MinPitch": -5,
     "MaxPitch": 45,
-    "Sensitivity": [
-      0.5,
-      0.7,
-      0.9
-    ],
+    "Sensitivity": [0.5, 0.7, 0.9],
     "CameraBone": {
       "Bone": "driver_camera",
       "Direction": "barrel",
       "ZoomBone": "driver_zoom_camera"
     },
-    "Weapons": [
-      "Main"
-    ],
+    "Weapons": ["Main"],
     "HasThermalImaging": true,
-    "Turrets": [
-      "main"
-    ]
+    "Turrets": ["main"]
   },
   "Weapons": {
     "Main": {
@@ -289,11 +141,7 @@
       "AmmoType": "FE",
       "RecoilTime": 42,
       "RecoilForce": 1.1,
-      "ShootShake": [
-        12,
-        14,
-        80
-      ],
+      "ShootShake": [12, 14, 80],
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@VehicleLaserCannon",
       "Name": "weapon.superbwarfare.laser",
@@ -307,25 +155,13 @@
       "SoundRadius": 32,
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [
-          [
-            0,
-            -0.045,
-            15.75
-          ]
-        ],
-        "Directions": [
-          "Barrel"
-        ]
+        "Positions": [[0, -0.045, 15.75]],
+        "Directions": ["Barrel"]
       }
     }
   },
   "Mass": 2774,
-  "ThirdPersonCameraPos": [
-    0,
-    1.3,
-    16
-  ],
+  "ThirdPersonCameraPos": [0, 1.3, 16],
   "DamageModifiers": [
     "All - 20",
     "All * 0.07",
@@ -367,28 +203,11 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [
-        0,
-        0.453,
-        0
-      ],
-      "BarrelPos": [
-        0,
-        1.797,
-        4.95
-      ],
-      "TurnSpeed": [
-        0.9,
-        0.9
-      ],
-      "YawRange": [
-        -514,
-        514
-      ],
-      "PitchRange": [
-        -5,
-        45
-      ],
+      "Pivot": [0, 0.453, 0],
+      "BarrelPos": [0, 1.797, 4.95],
+      "TurnSpeed": [0.9, 0.9],
+      "YawRange": [-514, 514],
+      "PitchRange": [-5, 45],
       "TurnSounds": true,
       "UseVehicleTurretHooks": true
     }

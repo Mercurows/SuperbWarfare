@@ -5,21 +5,19 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WeaponStationInfo
 import net.minecraft.util.Mth
 import org.joml.Vector3d
 
-/**
- * 额外炮塔（非旧单炮塔 main）的运行时状态。
- *
- * main 炮塔仍复用 VehicleEntity 的旧字段（turretYRot/turretXRot），
- * 保证现有载具与旧 API 行为完全不变；这里只承载新增的炮塔。
- */
+/** 一个炮塔的运行时状态（所有炮塔同构）。 */
 class VehicleTurretRuntime(val def: TurretInfo) {
-    var yaw: Float = def.defaultYaw
-    var yawO: Float = def.defaultYaw
-    var pitch: Float = def.defaultPitch
-    var pitchO: Float = def.defaultPitch
+    private val initialYaw: Float = def.defaultBarrelDirection?.y ?: def.defaultYaw
+    private val initialPitch: Float = def.defaultBarrelDirection?.x ?: def.defaultPitch
+
+    var yaw: Float = initialYaw
+    var yawO: Float = initialYaw
+    var pitch: Float = initialPitch
+    var pitchO: Float = initialPitch
 
     /** 服务端同步来的目标角，客户端用于插值 */
-    var syncedYaw: Float = def.defaultYaw
-    var syncedPitch: Float = def.defaultPitch
+    var syncedYaw: Float = initialYaw
+    var syncedPitch: Float = initialPitch
 
     var health: Float = def.maxHealth
     var damaged: Boolean = false

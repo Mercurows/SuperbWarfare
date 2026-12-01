@@ -384,68 +384,6 @@ object VehicleVecUtils {
     }
 
     /**
-     * 获取载具默认炮管向量
-     *
-     * @param vehicle      载具
-     * @param entity       乘客
-     * @param partialTicks 客户端ticks
-     * @return 射击向量
-     */
-    @JvmStatic
-    fun getDefaultBarrelDirection(vehicle: VehicleEntity, entity: Entity?, partialTicks: Float): Vec3? {
-        val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return null
-
-        val direct = data.get(GunProp.SHOOT_POS).defaultBarrelDirection
-
-        if (direct != null) {
-            val vec3 = direct.vec3!!
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x + direct.vec3.x,
-                vec3.y + direct.vec3.y,
-                vec3.z + direct.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
-        return null
-    }
-
-    @JvmStatic
-    fun getDefaultBarrelDirection(vehicle: VehicleEntity, weaponName: String, partialTicks: Float): Vec3? {
-        val data = vehicle.getGunData(weaponName) ?: return vehicle.getViewVector(partialTicks)
-
-        val direct = data.get(GunProp.SHOOT_POS).defaultBarrelDirection
-
-        if (direct != null) {
-            val vec3 = direct.vec3!!
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x + direct.vec3.x,
-                vec3.y + direct.vec3.y,
-                vec3.z + direct.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
-        return null
-    }
-
-    /**
      * 获取乘客在载具上的摄像机位置
      *
      * @param vehicle      载具
@@ -740,10 +678,13 @@ object VehicleVecUtils {
         val transformT = getTurretTransform(vehicle, partialTicks)
 
         val transform = Matrix4d()
-        val pos = vehicle.barrelPosition
+        // 新炮塔可以没有独立 BarrelPos（例如 AC-130H 的固定武器位），回退到炮塔枢轴
+        val pos = vehicle.barrelPosition ?: return transformT.also {
+            it.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)))
+        }
         val worldPosition = transformPosition(
             transform,
-            pos!!.x,
+            pos.x,
             pos.y,
             pos.z
         )
