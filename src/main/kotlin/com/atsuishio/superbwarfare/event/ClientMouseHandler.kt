@@ -77,20 +77,12 @@ object ClientMouseHandler {
 
     @SubscribeEvent
     fun handleClientTick(event: ClientTickEvent.Pre) {
-        accumulateDirectTurretInput(localPlayer)
+        accumulateDirectTurretInput(localPlayer ?: return)
     }
 
     @SubscribeEvent
     fun handleClientTick(event: ClientTickEvent.Post) {
         val player = localPlayer ?: return
-
-        val vehicle = player.vehicle
-        if (vehicle is VehicleEntity && vehicle.isDirectTurretController(player)) {
-            val directMode = isDirectTurretMode()
-            if (!notInGame || directMode != vehicle.entityData.get(VehicleEntity.DIRECT_TURRET_ACTIVE)) {
-                sendPacketToServer(TurretAngleMessage(directMode, vehicle.turretYRot, vehicle.turretXRot))
-            }
-        }
 
         posO = posN
         posN = MouseMovementHandler.getMousePos()
@@ -98,6 +90,33 @@ object ClientMouseHandler {
         val moveSpeedX = Mth.clamp(posN.x - posO.x, -speed, speed)
         val moveSpeedY = Mth.clamp(posN.y - posO.y, -speed, speed)
 
+        if (!notInGame) {
+            val directVehicle = player.vehicle as? VehicleEntity
+            if (directVehicle != null) {
+                val seatIndex = directVehicle.getSeatIndex(player)
+                val controlled = if (seatIndex >= 0) directVehicle.controlledTurretIds(seatIndex) else emptyList()
+                val directMode = (mc.options.cameraType.isFirstPerson ||
+                        ClientEventHandler.zoomVehicle ||
+                        directVehicle.seatHasThirdPersonBone(seatIndex)) &&
+                        !ClientEventHandler.isFreeCam(player) && !ClientEventHandler.isNacelleCam(player)
+                if (controlled.contains("main") && directVehicle.hasTurret() &&
+                    directVehicle.turretControllerIndex == seatIndex
+                ) {
+                    sendPacketToServer(
+                        TurretAngleMessage(directMode, directVehicle.turretYRot, directVehicle.turretXRot)
+                    )
+                }
+                for (extra in directVehicle.extraTurrets) {
+                    if (controlled.any { it == extra.def.id }) {
+                        sendPacketToServer(
+                            TurretAngleMessage(directMode, extra.yaw, extra.pitch, extra.def.id)
+                        )
+                    }
+                }
+            }
+        }
+
+        val vehicle = player.vehicle
         if (vehicle is VehicleEntity && (vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)) {
             val y = if (ControlConfig.INVERT_AIRCRAFT_CONTROL.get()) -1 else 1
             val sensitivity = vehicle.mouseSensitivity
@@ -154,11 +173,32 @@ object ClientMouseHandler {
 
     fun isDirectTurretMode(): Boolean = mc.options.cameraType.isFirstPerson || ClientEventHandler.zoomVehicle
 
-    private fun accumulateDirectTurretInput(player: Player?) {
-        val vehicle = player?.vehicle as? VehicleEntity
-        if (player == null || vehicle == null || !vehicle.isDirectTurretController(player) ||
-            !isDirectTurretMode() || notInGame || ClientEventHandler.isFreeCam(player) || ClientEventHandler.isNacelleCam(player)
-        ) {
+    private fun accumulateDirectTurretInput(player: Player) {
+        val vehicle = player.vehicle as? VehicleEntity
+        // 第一人称/瞄准，或该座位有第三人称视角定位骨时，使用鼠标直接控制
+        val seatIndex = vehicle?.getSeatIndex(player) ?: -1
+        val directMode = mc.options.cameraType.isFirstPerson ||
+                ClientEventHandler.zoomVehicle ||
+                (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
+        val controlledIds = if (vehicle != null && seatIndex >= 0) vehicle.controlledTurretIds(seatIndex) else emptyList()
+        val mainControlled = vehicle != null && controlledIds.contains("main") &&
+                vehicle.hasTurret() && vehicle.turretControllerIndex == seatIndex
+        val extraControlled = if (vehicle != null) {
+            controlledIds.mapNotNull { vehicle.extraTurret(it) }
+        } else {
+            emptyList()
+        }
+        val active = vehicle != null &&
+                directMode &&
+                (mainControlled || extraControlled.isNotEmpty()) &&
+                !vehicle.isWreck &&
+                !notInGame &&
+                !ClientEventHandler.isFreeCam(player) &&
+                !ClientEventHandler.isNacelleCam(player) &&
+                mc.mouseHandler.isMouseGrabbed &&
+                mc.isWindowActive
+
+        if (!active) {
             directTurretVehicle = null
             directTurretLastPos = null
             directTurretLastPitchDelta = 0.0
@@ -190,7 +230,7 @@ object ClientMouseHandler {
 
         // 飞行器用相机屏幕轴（VehicleEntity.applyDirectTurretInput），不再做此欧拉混合；
         // 其它载具保留原有车体 roll 补偿，避免坡面/侧倾时回归。
-        if (mc.options.cameraType == CameraType.FIRST_PERSON &&
+        if (mc.options.cameraType.isFirstPerson &&
             vehicle.vehicleType != VehicleType.AIRPLANE &&
             vehicle.vehicleType != VehicleType.HELICOPTER &&
             vehicle.vehicleType != VehicleType.RC
@@ -211,7 +251,12 @@ object ClientMouseHandler {
         }
         directTurretLastPitchDelta = dy * h * invert
 
-        vehicle.addDirectTurretInput(yawDeg.toFloat(), pitchDeg.toFloat())
+        if (mainControlled) {
+            vehicle.addDirectTurretInput(yawDeg.toFloat(), pitchDeg.toFloat())
+        }
+        for (turret in extraControlled) {
+            vehicle.addExtraDirectTurretInput(turret.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
+        }
     }
 
     private var directTurretLastPitchDelta = 0.0
@@ -236,7 +281,7 @@ object ClientMouseHandler {
         val hover = vehicle is VehicleEntity && vehicle.vehicleType == VehicleType.HELICOPTER && vehicle.hoverMode
 
         if (!ClientEventHandler.isFreeCam(player)) {
-            var s = if (mc.options.cameraType == CameraType.FIRST_PERSON) 0.6 else 0.2
+            var s = if (mc.options.cameraType.isFirstPerson) 0.6 else 0.2
             if (hover) {
                 s *= 0.5
             }
@@ -321,7 +366,7 @@ object ClientMouseHandler {
             }
         }
 
-        if (player.isUsingItem && player.useItem.`is`(ModItems.ARTILLERY_INDICATOR.get()) && mc.options.cameraType == CameraType.FIRST_PERSON) {
+        if (player.isUsingItem && player.useItem.`is`(ModItems.ARTILLERY_INDICATOR.get()) && mc.options.cameraType.isFirstPerson) {
             return original / (1 + 0.2 * ClientEventHandler.artilleryIndicatorZoom).coerceAtLeast(0.1)
         }
 
@@ -342,7 +387,7 @@ object ClientMouseHandler {
             val customSens = data.sensitivity.get()
             val zoom = ClientEventHandler.customZoom.coerceAtLeast(1.0)
 
-            if (!activeStack.isEmpty && mc.options.cameraType == CameraType.FIRST_PERSON) {
+            if (!activeStack.isEmpty && mc.options.cameraType.isFirstPerson) {
                 return original / (1 + (0.2 * (zoom - (0.3 * customSens)) * ClientEventHandler.zoomTime))
                     .coerceAtLeast(0.1) * (ControlConfig.MOUSE_SENSITIVITY.get() / 100f)
             }

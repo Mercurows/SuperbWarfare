@@ -2,8 +2,10 @@
   "MaxHealth": 40,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
-  "TurretPitchRange": [20, 89],
-  "HasTurretTurnSounds": false,
+  "TurretPitchRange": [
+    20,
+    89
+  ],
   "Weapons": {
     "Main": {
       "AmmoType": "superbwarfare:mortar_shell",
@@ -14,7 +16,11 @@
       "Gravity": 0.13,
       "Spread": 0.5,
       "ProjectileLife": 1200,
-      "ShootShake": [8, 6, 14],
+      "ShootShake": [
+        8,
+        6,
+        14
+      ],
       "SoundInfo": {
         "Fire3P": "superbwarfare:mortar_fire",
         "Fire3PFar": "superbwarfare:mortar_distant",

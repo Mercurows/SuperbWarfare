@@ -20,8 +20,5 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
     const control = model.getBone("move_control")
     if (control != null) control.rotation.rotationY(12 * math.lerp(partialTicks, vehicle.rudderRotO, vehicle.rudderRot))
 
-    const hideGun = this.VehicleRender.isSeatInFirstPerson(vehicle, 2)
-    renderer.hideFlare = hideGun
-    const gun = model.getBone("move_hmg")
-    if (gun != null) gun.visible = !hideGun
+    // 炮塔/火光隐藏交由 SeatInfo.HideTurretsInFirstPerson / HideTurretsInAiming 数据驱动
 }

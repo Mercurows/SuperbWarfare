@@ -1,0 +1,61 @@
+package com.atsuishio.superbwarfare.data.vehicle.subdata
+
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import net.minecraft.world.phys.Vec2
+import net.minecraft.world.phys.Vec3
+
+/**
+ * 一个可独立旋转/独立损伤的炮塔定义。
+ *
+ * 只在载具数据里描述“结构与状态”，不持有武器。
+ * 武器仍然属于座位（SeatInfo.Weapons），通过 ShootPos.Transform 引用
+ * `Turret:<Id>` / `Station:<Id>` 来使用炮塔/武器站的朝向。
+ */
+@Serializable
+class TurretInfo {
+    @SerialName("Id")
+    var id: String = ""
+
+    @SerialName("YawBone")
+    var yawBone: String = "turret"
+
+    @SerialName("PitchBone")
+    var pitchBone: String = "barrel"
+
+    @SerialName("Pivot")
+    var pivot: SerializedVec3 = Vec3.ZERO
+
+    /** 炮管安装点（相对 Turret 变换）；main 旧数据可省略，回退旧 BarrelPos */
+    @SerialName("BarrelPos")
+    var barrelPos: SerializedVec3? = null
+
+    /** 独立俯仰轴枢轴（模型单位/数据坐标）；为空时退回 Pivot */
+    @SerialName("PitchPivot")
+    var pitchPivot: SerializedVec3? = null
+
+    /** [pitchSpeed, yawSpeed]，度/tick */
+    @SerialName("TurnSpeed")
+    var turnSpeed: SerializedVec2 = Vec2(5f, 5f)
+
+    @SerialName("YawRange")
+    var yawRange: SerializedVec2 = Vec2(-514f, 514f)
+
+    @SerialName("PitchRange")
+    var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
+
+    @SerialName("DefaultYaw")
+    var defaultYaw: Float = 0f
+
+    @SerialName("DefaultPitch")
+    var defaultPitch: Float = 0f
+
+    /** 0 = 不参与独立损伤 */
+    @SerialName("MaxHealth")
+    var maxHealth: Float = 0f
+
+    @SerialName("TurnSounds")
+    var turnSounds: Boolean = true
+}
