@@ -1,24 +1,33 @@
 {
   "MaxHealth": 350,
-  "TurretPos": [0, 0.25, 0],
-  "TurretTurnSpeed": [20, 15],
-  "TurretPitchRange": [-32.5, 90],
-  "BarrelPos": [0, 1.125, 0.25],
   "MaxEnergy": 5000000,
   "Seats": {
     "HidePassenger": true,
     "Transform": "Vehicle",
-    "Position": [0, 0, 0],
+    "Position": [
+      0,
+      0,
+      0
+    ],
     "MinPitch": -32.5,
     "MaxPitch": 90,
-    "Sensitivity": [0.6, 0.8, 1],
+    "Sensitivity": [
+      0.6,
+      0.8,
+      1
+    ],
     "CameraBone": {
       "Bone": "driver_camera",
       "Direction": "barrel",
       "ZoomBone": "driver_zoom_camera"
     },
-    "Weapons": ["Main"],
-    "HasThermalImaging": true
+    "Weapons": [
+      "Main"
+    ],
+    "HasThermalImaging": true,
+    "Turrets": [
+      "main"
+    ]
   },
   "SeekInfo": {
     "MinSeekRange": 3,
@@ -62,9 +71,21 @@
       },
       "ShootPos": {
         "Transform": "Barrel",
-        "Positions": [[0, 0.3, 2.578025]],
-        "Directions": ["Barrel"],
-        "ViewPosition": [0, 0.45, 2.0]
+        "Positions": [
+          [
+            0,
+            0.3,
+            2.578025
+          ]
+        ],
+        "Directions": [
+          "Barrel"
+        ],
+        "ViewPosition": [
+          0,
+          0.45,
+          2.0
+        ]
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -102,7 +123,11 @@
     "@superbwarfare:javelin_missile * 0.8",
     "@#superbwarfare:aa_missile * 0.75"
   ],
-  "ThirdPersonCameraPos": [0, 1, 2],
+  "ThirdPersonCameraPos": [
+    0,
+    1,
+    2
+  ],
   "EngineType": "Fixed",
   "DestroyInfo": {
     "ExplosionDamage": 100,
@@ -112,5 +137,36 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/defense.png",
   "VehicleContainerType": "Small",
   "Type": "Defense",
-  "HudType": "@Artillery"
+  "HudType": "@Artillery",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [
+        0,
+        0.25,
+        0
+      ],
+      "BarrelPos": [
+        0,
+        1.125,
+        0.25
+      ],
+      "TurnSpeed": [
+        20,
+        15
+      ],
+      "YawRange": [
+        -514,
+        514
+      ],
+      "PitchRange": [
+        -32.5,
+        90
+      ],
+      "TurnSounds": true,
+      "UseVehicleTurretHooks": true
+    }
+  ]
 }

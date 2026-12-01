@@ -53,7 +53,7 @@ object LandVehicleHud {
     ) {
         val mc = Minecraft.getInstance()
 
-        if (vehicle.getSeatIndex(player) != vehicle.computed().turretControllerIndex) return
+        if (vehicle.getSeatIndex(player) != vehicle.turretControllerIndex) return
 
         val poseStack = gui.pose()
 

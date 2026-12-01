@@ -101,7 +101,6 @@
         "ThirdPersonBone": "hmg_3p_camera",
         "ThirdPersonDirection": "hmg_camera"
       },
-
       "HideTurretsInAiming": [
         "hmg"
       ]
@@ -612,7 +611,8 @@
         0,
         0.32813125,
         -0.75793125
-      ]
+      ],
+      "UseVehicleTurretHooks": true
     },
     {
       "Id": "hmg",

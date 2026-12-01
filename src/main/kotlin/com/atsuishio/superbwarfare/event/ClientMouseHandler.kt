@@ -99,14 +99,7 @@ object ClientMouseHandler {
                         ClientEventHandler.zoomVehicle ||
                         directVehicle.seatHasThirdPersonBone(seatIndex)) &&
                         !ClientEventHandler.isFreeCam(player) && !ClientEventHandler.isNacelleCam(player)
-                if (controlled.contains("main") && directVehicle.hasTurret() &&
-                    directVehicle.turretControllerIndex == seatIndex
-                ) {
-                    sendPacketToServer(
-                        TurretAngleMessage(directMode, directVehicle.turretYRot, directVehicle.turretXRot)
-                    )
-                }
-                for (extra in directVehicle.extraTurrets) {
+                for (extra in directVehicle.turrets) {
                     if (controlled.any { it == extra.def.id }) {
                         sendPacketToServer(
                             TurretAngleMessage(directMode, extra.yaw, extra.pitch, extra.def.id)
@@ -171,8 +164,6 @@ object ClientMouseHandler {
     private var directTurretLastPos: Vec2? = null
     private var directTurretVehicle: VehicleEntity? = null
 
-    fun isDirectTurretMode(): Boolean = mc.options.cameraType.isFirstPerson || ClientEventHandler.zoomVehicle
-
     private fun accumulateDirectTurretInput(player: Player) {
         val vehicle = player.vehicle as? VehicleEntity
         // 第一人称/瞄准，或该座位有第三人称视角定位骨时，使用鼠标直接控制
@@ -181,16 +172,14 @@ object ClientMouseHandler {
                 ClientEventHandler.zoomVehicle ||
                 (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
         val controlledIds = if (vehicle != null && seatIndex >= 0) vehicle.controlledTurretIds(seatIndex) else emptyList()
-        val mainControlled = vehicle != null && controlledIds.contains("main") &&
-                vehicle.hasTurret() && vehicle.turretControllerIndex == seatIndex
         val extraControlled = if (vehicle != null) {
-            controlledIds.mapNotNull { vehicle.extraTurret(it) }
+            controlledIds.mapNotNull { vehicle.turretRuntime(it) }
         } else {
             emptyList()
         }
         val active = vehicle != null &&
                 directMode &&
-                (mainControlled || extraControlled.isNotEmpty()) &&
+                extraControlled.isNotEmpty() &&
                 !vehicle.isWreck &&
                 !notInGame &&
                 !ClientEventHandler.isFreeCam(player) &&
@@ -228,7 +217,7 @@ object ClientMouseHandler {
         var yawDeg = dx * h
         var pitchDeg = dy * h * invert
 
-        // 飞行器用相机屏幕轴（VehicleEntity.applyDirectTurretInput），不再做此欧拉混合；
+        // 飞行器用相机屏幕轴（tickTurrets / applyTurretDirectInput），不再做此欧拉混合；
         // 其它载具保留原有车体 roll 补偿，避免坡面/侧倾时回归。
         if (mc.options.cameraType.isFirstPerson &&
             vehicle.vehicleType != VehicleType.AIRPLANE &&
@@ -251,11 +240,8 @@ object ClientMouseHandler {
         }
         directTurretLastPitchDelta = dy * h * invert
 
-        if (mainControlled) {
-            vehicle.addDirectTurretInput(yawDeg.toFloat(), pitchDeg.toFloat())
-        }
         for (turret in extraControlled) {
-            vehicle.addExtraDirectTurretInput(turret.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
+            vehicle.addTurretDirectInput(turret.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
         }
     }
 

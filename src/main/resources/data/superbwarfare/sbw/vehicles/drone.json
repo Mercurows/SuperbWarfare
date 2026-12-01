@@ -1,28 +1,6 @@
 {
   "MaxHealth": 5,
   "MaxEnergy": 24000,
-  "TurretPos": [
-    0,
-    0.103125,
-    0.14375
-  ],
-  "BarrelPos": [
-    0,
-    0,
-    0
-  ],
-  "TurretTurnSpeed": [
-    10,
-    10
-  ],
-  "TurretYawRange": [
-    0,
-    0
-  ],
-  "TurretPitchRange": [
-    -90,
-    10
-  ],
   "Type": "RC",
   "EngineType": "Drone",
   "EngineInfo": {
@@ -99,7 +77,10 @@
         "ZoomBone": "driver_zoom_camera",
         "ZoomDirection": "driver_zoom_camera",
         "ThirdPersonBone": "driver_3p_camera"
-      }
+      },
+      "Turrets": [
+        "main"
+      ]
     }
   ],
   "DestroyInfo": {
@@ -135,7 +116,8 @@
         -90,
         10
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }

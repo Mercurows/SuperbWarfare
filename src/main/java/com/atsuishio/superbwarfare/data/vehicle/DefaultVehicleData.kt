@@ -259,25 +259,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("CollisionLevel")
     var collisionLevel: CollisionLevel = CollisionLevel()
 
-    // 主武器位
-    @SerialName("TurretPos")
-    var turretPos: SerializedVec3? = null
-
-    @SerialName("TurretTurnSpeed")
-    var turretTurnSpeed: SerializedVec2 = Vec2(5f, 5f)
-
-    @SerialName("TurretYawRange")
-    var turretYawRange: SerializedVec2 = Vec2(-514f, 514f)
-
-    @SerialName("TurretPitchRange")
-    var turretPitchRange: SerializedVec2 = Vec2(-10f, 30f)
-
-    @SerialName("TurretControllerIndex")
-    var turretControllerIndex: Int = 0
-
-    @SerialName("TurretCustomPitch")
-    var turretCustomPitch: Float = 0f
-
     @SerialName("HudType")
     var hudType: String = "@Empty"
 
@@ -288,9 +269,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     /** 第三人称时使用的载具视角后处理，对应 shaders/post/<path>.json；null 表示不启用 */
     @SerialName("ThirdPersonShader")
     var thirdPersonShader: SerializedResourceLocation? = null
-
-    @SerialName("BarrelPos")
-    var barrelPos: SerializedVec3 = Vec3.ZERO
 
     // 乘客位武器
     @SerialName("PassengerWeaponStationPos")

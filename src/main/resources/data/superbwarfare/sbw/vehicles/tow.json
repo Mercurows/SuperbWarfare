@@ -2,24 +2,6 @@
   "MaxHealth": 60,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
-  "TurretPos": [
-    0,
-    0.9689,
-    0
-  ],
-  "TurretTurnSpeed": [
-    10,
-    10
-  ],
-  "TurretPitchRange": [
-    -40,
-    40
-  ],
-  "BarrelPos": [
-    0,
-    0.206,
-    0
-  ],
   "Seats": {
     "Transform": "Turret",
     "Position": [
@@ -59,7 +41,10 @@
         -0.8,
         -0.6
       ]
-    }
+    },
+    "Turrets": [
+      "main"
+    ]
   },
   "UsePassengerCreativeAmmoBox": false,
   "Weapons": {
@@ -149,7 +134,8 @@
         -40,
         40
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }

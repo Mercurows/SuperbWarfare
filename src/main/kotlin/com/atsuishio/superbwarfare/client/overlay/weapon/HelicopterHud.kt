@@ -112,7 +112,7 @@ object HelicopterHud {
         }
         val color = vehicle.hudColor
 
-        if (vehicle.getSeatIndex(player) == vehicle.computed().turretControllerIndex && vehicle.hasTurret()) {
+        if (vehicle.getSeatIndex(player) == vehicle.turretControllerIndex && vehicle.hasTurret()) {
             if (ClientEventHandler.zoomVehicle) {
                 // 武器名
 
