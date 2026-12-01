@@ -55,7 +55,6 @@
       "Rotation": "Turret"
     }
   ],
-  "TurretControllerIndex": 1,
   "Seats": [
     {
       "Transform": "Vehicle",
@@ -226,24 +225,6 @@
       "SoundRadius": 16
     }
   },
-  "TurretPos": [
-    0,
-    3.112,
-    -0.365
-  ],
-  "TurretTurnSpeed": [
-    25,
-    25
-  ],
-  "TurretPitchRange": [
-    -20,
-    60
-  ],
-  "BarrelPos": [
-    0,
-    0.592,
-    0.019
-  ],
   "HasDecoy": true,
   "Mass": 1.5,
   "RotateOffsetHeight": 1,
@@ -350,7 +331,8 @@
         -20,
         60
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }

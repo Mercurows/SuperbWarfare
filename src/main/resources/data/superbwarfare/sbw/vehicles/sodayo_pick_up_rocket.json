@@ -299,25 +299,6 @@
       "Rotation": "Barrel"
     }
   ],
-  "TurretPos": [
-    0,
-    1.85,
-    -1.288
-  ],
-  "TurretTurnSpeed": [
-    4,
-    4
-  ],
-  "TurretPitchRange": [
-    -10,
-    60
-  ],
-  "BarrelPos": [
-    0,
-    0.65,
-    -0.203125
-  ],
-  "TurretControllerIndex": 2,
   "Seats": [
     {
       "IsEnclosed": true,
@@ -339,7 +320,10 @@
           0.11,
           0.81
         ]
-      }
+      },
+      "Turrets": [
+        "main"
+      ]
     },
     {
       "IsEnclosed": true,
@@ -548,7 +532,8 @@
         -10,
         60
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }

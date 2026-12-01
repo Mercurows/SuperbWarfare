@@ -715,40 +715,24 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        // Turret
-        val turret = instance.getBone("turret")
-        if (turret != null) {
-            turret.rotation.rotationY((turretYRot + shipYaw) * Mth.DEG_TO_RAD)
-            turret.visible = !(entity.isWreck && entity.hasTurret() && entity.sympatheticDetonated) &&
-                    !hiddenTurretIds.contains("main")
-        }
-
-        // Barrel
-        val barrel = instance.getBone("barrel")
-        if (barrel != null) {
-            val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
-            barrel.rotation.rotationX(rot)
-            barrel.visible = !hiddenTurretIds.contains("main")
-        }
-
         // 额外炮塔（多炮塔数据；main 仍走上面的旧字段）
-        for (extraTurret in entity.extraTurrets) {
-            val yawBone = instance.getBone(extraTurret.def.yawBone)
+        for (turretRuntime in entity.turrets) {
+            val yawBone = instance.getBone(turretRuntime.def.yawBone)
             if (yawBone != null) {
                 yawBone.rotation.rotationY(
-                    (Mth.lerp(partialTicks, extraTurret.yawO, extraTurret.yaw) + shipYaw) * Mth.DEG_TO_RAD
+                    (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
                 )
-                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !extraTurret.damaged &&
-                        !hiddenTurretIds.contains(extraTurret.def.id)
+                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !turretRuntime.damaged &&
+                        !hiddenTurretIds.contains(turretRuntime.def.id)
             }
-            val pitchBone = instance.getBone(extraTurret.def.pitchBone)
+            val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
             if (pitchBone != null) {
-                val extraPitch = Mth.lerp(partialTicks, extraTurret.pitchO, extraTurret.pitch)
+                val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
                 pitchBone.rotation.rotationX(
-                    Mth.clamp(-extraPitch, extraTurret.renderMinPitch, extraTurret.renderMaxPitch) * Mth.DEG_TO_RAD
+                    Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
                 )
-                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !extraTurret.damaged &&
-                        !hiddenTurretIds.contains(extraTurret.def.id)
+                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !turretRuntime.damaged &&
+                        !hiddenTurretIds.contains(turretRuntime.def.id)
             }
         }
 
@@ -979,14 +963,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         if (hiddenTurretIds.isEmpty()) return false
         val hiddenBoneNames = HashSet<String>()
         for (id in hiddenTurretIds) {
-            if (id == "main") {
-                hiddenBoneNames.add("turret")
-                hiddenBoneNames.add("barrel")
-            } else {
-                val def = entity.extraTurret(id)?.def ?: continue
-                hiddenBoneNames.add(def.yawBone)
-                hiddenBoneNames.add(def.pitchBone)
-            }
+            val def = entity.turretRuntime(id)?.def ?: continue
+            hiddenBoneNames.add(def.yawBone)
+            hiddenBoneNames.add(def.pitchBone)
         }
         var current: BoneState? = flare
         while (current != null) {

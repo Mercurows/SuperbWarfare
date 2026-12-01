@@ -13,21 +13,15 @@ data class TurretAngleMessage(
     val active: Boolean,
     val yRot: Float,
     val xRot: Float,
-    /** 空 = main 主炮塔；非空 = 额外炮塔 Id */
-    val turretId: String = ""
+    /** 炮塔 Id（main 也显式传 "main"） */
+    val turretId: String
 ) : ServerPacketPayload() {
     override fun PayloadContext.handler() {
         val player = sender()
         val entity = player.vehicle as? VehicleEntity ?: return
         val seatIndex = entity.getSeatIndex(player)
-        if (seatIndex < 0 || !entity.controlledTurretIds(seatIndex).contains(turretId.ifBlank { "main" })) return
+        if (seatIndex < 0 || !entity.controlledTurretIds(seatIndex).contains(turretId)) return
 
-        if (turretId.isBlank()) {
-            if (entity.hasTurret() && entity.turretControllerIndex == seatIndex) {
-                entity.applyDirectTurretRequest(active, yRot, xRot)
-            }
-        } else {
-            entity.applyDirectTurretRequest(turretId, active, yRot, xRot)
-        }
+        entity.applyDirectTurretRequest(turretId, active, yRot, xRot)
     }
 }

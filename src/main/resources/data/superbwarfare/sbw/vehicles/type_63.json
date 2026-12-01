@@ -294,24 +294,6 @@
   ],
   "Mass": 0.45,
   "KeepChunkLoaded": false,
-  "TurretPos": [
-    0,
-    0.45703125,
-    -0.1625
-  ],
-  "TurretYawRange": [
-    -15,
-    15
-  ],
-  "TurretPitchRange": [
-    -5,
-    60
-  ],
-  "BarrelPos": [
-    0,
-    0.65,
-    -0.203125
-  ],
   "Weapons": {
     "Main": {
       "Velocity": 10,
@@ -416,7 +398,8 @@
         -5,
         60
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }

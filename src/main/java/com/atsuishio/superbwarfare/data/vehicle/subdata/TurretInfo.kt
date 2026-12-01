@@ -32,6 +32,10 @@ class TurretInfo {
     @SerialName("BarrelPos")
     var barrelPos: SerializedVec3? = null
 
+    /** 车体/炮塔整体自定义俯仰补偿（旧 TurretCustomPitch） */
+    @SerialName("CustomPitch")
+    var customPitch: Float = 0f
+
     /** 独立俯仰轴枢轴（模型单位/数据坐标）；为空时退回 Pivot */
     @SerialName("PitchPivot")
     var pitchPivot: SerializedVec3? = null
@@ -58,4 +62,8 @@ class TurretInfo {
 
     @SerialName("TurnSounds")
     var turnSounds: Boolean = true
+
+    /** 该炮塔是否复用载具级旧炮塔兼容钩子（主炮塔数据设 true；普通额外炮塔 false） */
+    @SerialName("UseVehicleTurretHooks")
+    var useVehicleTurretHooks: Boolean = false
 }

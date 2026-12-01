@@ -55,7 +55,7 @@ object LandVehicleHud {
     ) {
         val mc = gui.getMinecraft()
 
-        if (vehicle.getSeatIndex(player) != vehicle.computed().turretControllerIndex) return
+        if (vehicle.getSeatIndex(player) != vehicle.turretControllerIndex) return
 
         val poseStack = guiGraphics.pose()
         val color = vehicle.hudColor

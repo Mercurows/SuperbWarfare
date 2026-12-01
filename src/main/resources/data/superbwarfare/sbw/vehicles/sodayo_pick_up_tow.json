@@ -1,25 +1,6 @@
 {
   "MaxHealth": 175,
   "MaxEnergy": 5000000,
-  "TurretPos": [
-    0,
-    1.766,
-    -1.5
-  ],
-  "TurretTurnSpeed": [
-    10,
-    10
-  ],
-  "TurretPitchRange": [
-    -20,
-    40
-  ],
-  "BarrelPos": [
-    0,
-    0.206,
-    0
-  ],
-  "TurretControllerIndex": 2,
   "OBB": [
     {
       "Part": "Collision",
@@ -380,7 +361,8 @@
         -20,
         40
       ],
-      "TurnSounds": false
+      "TurnSounds": false,
+      "UseVehicleTurretHooks": true
     }
   ]
 }
