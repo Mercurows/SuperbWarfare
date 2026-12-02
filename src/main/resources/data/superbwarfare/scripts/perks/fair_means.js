@@ -1,34 +1,27 @@
-function modifyProperty(pmc, level, perkTag, gunDataProxy) {
+function modifyProperty(pmc, level, perkTag) {
     if (!perkTag) return
-    if (perkTag.getBoolean("FairMeans")) {
-        pmc.mul("Damage", 1.5 + 0.225 * level)
-    } else {
-        pmc.mul("Damage", 0.2 + 0.04 * level)
-    }
+    const multiplier = perkTag.getBoolean("FairMeans") ? 1.5 + 0.225 * level : 0.2 + 0.04 * level
+    pmc.mul("Damage", multiplier)
+    pmc.mul("MeleeDamage", multiplier)
 }
 
 function onHurtEntity(damage, perkTag, level, gunData, targetProxy, sourceProxy) {
     if (!perkTag) return
-    if (gunData.getBypassesArmor() > 0) {
-        if (sourceProxy.isProjectileAbsolute()) {
-            perkTag.putBoolean("FairMeans", !perkTag.getBoolean("FairMeans"))
-        }
-    } else if (sourceProxy.isProjectile()) {
-        perkTag.putBoolean("FairMeans", !perkTag.getBoolean("FairMeans"))
+    const hit = gunData.getBypassesArmor() > 0 ? sourceProxy.isProjectileAbsolute() : sourceProxy.isProjectile()
+    if (hit) {
+        advanceFairMeans(perkTag, gunData)
     }
 }
 
-function getModifiedMeleeDamage(damage, target, level, perkTag, sourceProxy) {
-    if (!perkTag) return damage
-    var tick = target.getGameTime()
-    if (perkTag.getInt("FairMeansSwingTick") != tick) {
-        perkTag.putInt("FairMeansSwingTick", tick)
-        perkTag.putBoolean("FairMeansSwing", perkTag.getBoolean("FairMeans"))
-        perkTag.putBoolean("FairMeans", !perkTag.getBoolean("FairMeans"))
-    }
-    if (perkTag.getBoolean("FairMeansSwing")) {
-        return damage * (1.5 + 0.225 * level)
-    }
-    return damage * (0.2 + 0.04 * level)
+function onMeleeAttack(perkTag, level, gunData, targetProxy) {
+    if (!perkTag) return
+    const tick = targetProxy.getGameTime()
+    if (perkTag.has("FairMeansSwingTick") && perkTag.getInt("FairMeansSwingTick") === tick) return
+    perkTag.putInt("FairMeansSwingTick", tick)
+    advanceFairMeans(perkTag, gunData)
 }
 
+function advanceFairMeans(perkTag, gunData) {
+    perkTag.putBoolean("FairMeans", !perkTag.getBoolean("FairMeans"))
+    gunData.invalidateProperties()
+}

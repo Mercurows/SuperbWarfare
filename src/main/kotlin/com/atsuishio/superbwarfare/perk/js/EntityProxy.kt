@@ -32,7 +32,9 @@ class EntityProxy(val entity: Entity?) {
 
     fun getUUID(): String = entity?.stringUUID ?: ""
 
-    /** Resolve loaded entities in the current dimension without loading chunks. */
+    fun getGameTime(): Int = entity?.level()?.gameTime?.toInt() ?: 0
+
+    /** Resolve only loaded entities in this dimension; never load chunks for a stored mark. */
     fun findByUUID(uuid: String): EntityProxy {
         val level = entity?.level() as? ServerLevel ?: return EntityProxy(null)
         val id = try {
