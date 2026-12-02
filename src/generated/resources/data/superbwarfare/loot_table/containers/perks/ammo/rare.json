@@ -1,0 +1,48 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:arrsow_discord"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:cupid_arrow"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:he_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:micro_missile"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:ap_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:super_heavy_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:shatter_caps"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:acid_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:frostmourne"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/ammo/rare"
+}

@@ -23,7 +23,7 @@ import net.neoforged.neoforge.common.data.ExistingFileHelper
 import net.neoforged.neoforge.registries.DeferredHolder
 import java.util.concurrent.CompletableFuture
 
-private typealias PerkRegistry = DeferredHolder<Perk, out Perk>
+typealias PerkRegistry = DeferredHolder<Perk, out Perk>
 
 class ModItemTagProvider(
     packOutput: PackOutput,

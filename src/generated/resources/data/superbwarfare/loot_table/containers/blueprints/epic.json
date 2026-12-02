@@ -1,0 +1,72 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:hunting_rifle_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:gp_25_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:sentinel_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:bocek_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:rpk_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:vector_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mk_14_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_60_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:svd_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_98b_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:awm_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:devotion_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:insidious_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:qbz_191_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:igla_9k38_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/epic"
+}

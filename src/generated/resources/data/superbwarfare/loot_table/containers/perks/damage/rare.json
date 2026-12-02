@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:killing_tally"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:kill_clip"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:monster_hunter"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:one_two_punch"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:steady_resolve"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:vorpal_weapon"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:crushing_force"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/damage/rare"
+}

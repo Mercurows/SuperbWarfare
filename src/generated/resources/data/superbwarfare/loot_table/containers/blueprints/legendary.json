@@ -1,0 +1,56 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:aa_12_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:ntw_20_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:minigun_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:javelin_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:hanyang_88_re_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:a_762_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mk_42_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mle_1934_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:annihilator_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:bl_132_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:hpj_11_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/legendary"
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:super_star_shooter_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:reforging_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:raubtier_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/superb"
+}

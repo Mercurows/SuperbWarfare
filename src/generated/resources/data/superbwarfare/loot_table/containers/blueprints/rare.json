@@ -1,0 +1,80 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:glock_18_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_79_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_4_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:sks_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_870_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_1897_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:ak_47_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:k_98_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mosin_nagant_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:hanyang_88_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:hk_416_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:ak_12_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:qbz_95_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:rpg_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_2_hb_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mp_5_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:nail_gun_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/rare"
+}

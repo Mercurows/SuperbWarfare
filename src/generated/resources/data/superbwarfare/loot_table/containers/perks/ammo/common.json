@@ -1,0 +1,48 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:aqua_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:poisonous_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:incendiary_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:jhp_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:longer_wire"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:riot_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:silver_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:silver_blade"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:flame_blade"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/ammo/common"
+}

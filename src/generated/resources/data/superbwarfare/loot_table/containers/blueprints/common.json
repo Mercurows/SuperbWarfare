@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:glock_17_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:mp_443_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:taser_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:marlin_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:m_1911_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/common"
+}
