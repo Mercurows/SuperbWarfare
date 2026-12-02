@@ -34,17 +34,17 @@ object ArtilleryHud {
         screenWidth: Int,
         screenHeight: Int
     ) {
-        if (vehicle.getSeatIndex(player) != vehicle.turretControllerIndex) return
-
         val index = vehicle.getSeatIndex(player)
+        val turret = vehicle.firstControlledTurret(index) ?: return
         vehicle.getGunData(index) ?: return
 
         val poseStack = guiGraphics.pose()
 
         poseStack.pushPose()
 
-        val yaw = -getYRotFromVector(vehicle.getBarrelVector(partialTick))
-        val pitch = -getXRotFromVector(vehicle.getBarrelVector(partialTick))
+        val turretVec = vehicle.getTurretVectorById(turret.def.id, partialTick)
+        val yaw = -getYRotFromVector(turretVec)
+        val pitch = -getXRotFromVector(turretVec)
 
         RenderHelper.blit(
             guiGraphics.pose(), COMPASS, screenWidth.toFloat() / 2 - 128, 10f, 256f, 16f,

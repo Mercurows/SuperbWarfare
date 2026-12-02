@@ -53,7 +53,8 @@ object LandVehicleHud {
     ) {
         val mc = Minecraft.getInstance()
 
-        if (vehicle.getSeatIndex(player) != vehicle.turretControllerIndex) return
+        val seatIndex = vehicle.getSeatIndex(player)
+        val turret = vehicle.firstControlledTurret(seatIndex) ?: return
 
         val poseStack = gui.pose()
 
@@ -126,7 +127,13 @@ object LandVehicleHud {
             )
             RenderHelper.blit(poseStack, ROLL_IND, screenWidth / 2f - 8, 30f, 16f, 16f, 0f, 0f, 16f, 16f, color)
 
-            val turretHeal = (100 - (100 * vehicle.turretHealth / vehicle.getTurretMaxHealth())).toInt()
+            // 主炮仍使用载具原有 turretHealth（受伤只更新它）；额外炮塔用自身 runtime 数据
+            val turretHeal = if (turret.def.useVehicleTurretHooks) {
+                (100 - (100 * vehicle.turretHealth / vehicle.getTurretMaxHealth())).toInt()
+            } else {
+                val maxHealth = turret.def.maxHealth
+                if (maxHealth > 0f) (100 - (100 * turret.health / maxHealth)).toInt() else 0
+            }
             RenderHelper.blit(
                 poseStack,
                 BARREL,
@@ -147,8 +154,8 @@ object LandVehicleHud {
                 Axis.ZP.rotationDegrees(
                     Mth.lerp(
                         partialTick,
-                        vehicle.turretYRotO,
-                        vehicle.turretYRot
+                        turret.yawO,
+                        turret.yaw
                     )
                 ), screenWidth / 2f + 112, (screenHeight - 56).toFloat(), 0f
             )
