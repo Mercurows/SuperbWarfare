@@ -25,7 +25,7 @@ object TowOverlay : CommonOverlay("tow") {
 
         val vehicle = player.vehicle
 
-        if ((vehicle is TowEntity || (vehicle is SodayoPickUpTowEntity && vehicle.turretControllerIndex == vehicle.getSeatIndex(player)))
+        if ((vehicle is TowEntity || (vehicle is SodayoPickUpTowEntity && vehicle.controlsAnyTurret(vehicle.getSeatIndex(player))))
                 && (ClientEventHandler.zoomVehicle || mc.options.cameraType == CameraType.FIRST_PERSON)) {
             poseStack.pushPose()
             RenderSystem.disableDepthTest()

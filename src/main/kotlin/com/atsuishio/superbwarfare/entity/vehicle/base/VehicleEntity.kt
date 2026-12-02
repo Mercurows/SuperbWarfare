@@ -504,6 +504,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun controlledTurrets(seatIndex: Int): List<VehicleTurretRuntime> =
         controlledTurretIds(seatIndex).mapNotNull { turretRuntime(it) }
 
+    /** 该座位控制的第一个炮塔（HUD/脚本用，避免依赖 primary/main 座位索引） */
+    open fun firstControlledTurret(seatIndex: Int): VehicleTurretRuntime? =
+        controlledTurrets(seatIndex).firstOrNull()
+
+    open fun controlsAnyTurret(seatIndex: Int): Boolean =
+        controlledTurretIds(seatIndex).isNotEmpty()
+
     /** 客户端：把鼠标增量分发给该额外炮塔的直接输入 */
     open fun addTurretDirectInput(id: String, yawDeg: Float, pitchDeg: Float) {
         val turret = turretRuntime(id) ?: return
