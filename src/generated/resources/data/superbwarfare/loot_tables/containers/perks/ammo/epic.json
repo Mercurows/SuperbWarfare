@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:phase_penetrating_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:phosphorus_flame_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:cluster_bomb"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:homing_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:chain_lightning"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:blade_bullet"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:rusted_blade"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/ammo/epic"
+}

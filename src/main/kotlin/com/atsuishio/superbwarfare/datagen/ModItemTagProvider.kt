@@ -22,7 +22,7 @@ import net.minecraftforge.common.data.ExistingFileHelper
 import net.minecraftforge.registries.RegistryObject
 import java.util.concurrent.CompletableFuture
 
-private typealias PerkRegistry = RegistryObject<Perk>
+typealias PerkRegistry = RegistryObject<Perk>
 
 class ModItemTagProvider(
     packOutput: PackOutput,

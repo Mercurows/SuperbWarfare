@@ -19,7 +19,7 @@
           "functions": [
             {
               "add": false,
-              "count": 4.0,
+              "count": 8.0,
               "function": "minecraft:set_count"
             }
           ],
@@ -31,11 +31,11 @@
           "functions": [
             {
               "add": false,
-              "count": 2.0,
+              "count": 32.0,
               "function": "minecraft:set_count"
             }
           ],
-          "name": "superbwarfare:rare_material_pack",
+          "name": "superbwarfare:crust",
           "weight": 4
         },
         {
@@ -43,22 +43,24 @@
           "functions": [
             {
               "add": false,
-              "count": 3.0,
+              "count": 2.0,
               "function": "minecraft:set_count"
             }
           ],
-          "name": "superbwarfare:common_material_pack",
-          "weight": 6
-        },
-        {
-          "type": "minecraft:item",
           "name": "superbwarfare:steel_block",
-          "weight": 14
+          "weight": 10
         },
         {
           "type": "minecraft:item",
+          "functions": [
+            {
+              "add": false,
+              "count": 2.0,
+              "function": "minecraft:set_count"
+            }
+          ],
           "name": "minecraft:gold_block",
-          "weight": 20
+          "weight": 10
         },
         {
           "type": "minecraft:item",
@@ -70,7 +72,7 @@
             }
           ],
           "name": "superbwarfare:handgun_ammo",
-          "weight": 6
+          "weight": 4
         },
         {
           "type": "minecraft:item",
@@ -82,7 +84,7 @@
             }
           ],
           "name": "superbwarfare:rifle_ammo",
-          "weight": 6
+          "weight": 4
         },
         {
           "type": "minecraft:item",
@@ -94,7 +96,7 @@
             }
           ],
           "name": "superbwarfare:shotgun_ammo",
-          "weight": 6
+          "weight": 4
         },
         {
           "type": "minecraft:item",
@@ -106,7 +108,7 @@
             }
           ],
           "name": "superbwarfare:sniper_ammo",
-          "weight": 6
+          "weight": 4
         },
         {
           "type": "minecraft:item",
@@ -118,7 +120,7 @@
             }
           ],
           "name": "superbwarfare:heavy_ammo",
-          "weight": 6
+          "weight": 4
         },
         {
           "type": "minecraft:item",
@@ -130,16 +132,21 @@
             }
           ],
           "name": "minecraft:coal_block",
+          "weight": 20
+        },
+        {
+          "type": "minecraft:loot_table",
+          "name": "superbwarfare:containers/flags",
           "weight": 30
         },
         {
           "type": "minecraft:loot_table",
-          "name": "superbwarfare:special/common/flags",
-          "weight": 40
+          "name": "superbwarfare:containers/blueprints",
+          "weight": 50
         },
         {
           "type": "minecraft:loot_table",
-          "name": "superbwarfare:special/common/blueprints",
+          "name": "superbwarfare:containers/perks",
           "weight": 50
         }
       ],

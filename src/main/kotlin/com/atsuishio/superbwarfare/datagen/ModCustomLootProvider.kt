@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.datagen
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.init.ModItems
+import com.atsuishio.superbwarfare.init.ModPerks
 import net.minecraft.data.loot.LootTableSubProvider
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Item
@@ -345,55 +346,115 @@ class ModCustomLootProvider : LootTableSubProvider {
         }
 
         output += buildLootTable(containers("blueprints")) {
+            addMultiItems(1f, 0f, {}) {
+                add(LootTableReference.lootTableReference(containers("blueprints/common")).setWeight(50))
+                add(LootTableReference.lootTableReference(containers("blueprints/rare")).setWeight(30))
+                add(LootTableReference.lootTableReference(containers("blueprints/epic")).setWeight(15))
+                add(LootTableReference.lootTableReference(containers("blueprints/virtual")).setWeight(4))
+                add(LootTableReference.lootTableReference(containers("blueprints/legendary")).setWeight(1))
+            }
+        }
+
+        output += buildLootTable(containers("blueprints/common")) {
             addMultiItems(1f, 0f) {
-                ModItems.GLOCK_17_BLUEPRINT weighted 60
-                ModItems.MP_443_BLUEPRINT weighted 60
-                ModItems.TASER_BLUEPRINT weighted 60
-                ModItems.MARLIN_BLUEPRINT weighted 60
-                ModItems.M_1911_BLUEPRINT weighted 60
+                withWeight(
+                    1,
+                    ModItems.GLOCK_17_BLUEPRINT,
+                    ModItems.MP_443_BLUEPRINT,
+                    ModItems.TASER_BLUEPRINT,
+                    ModItems.MARLIN_BLUEPRINT,
+                    ModItems.M_1911_BLUEPRINT,
+                )
+            }
+        }
 
-                ModItems.GLOCK_18_BLUEPRINT weighted 42
-                ModItems.M_79_BLUEPRINT weighted 42
-                ModItems.M_4_BLUEPRINT weighted 42
-                ModItems.SKS_BLUEPRINT weighted 42
-                ModItems.M_870_BLUEPRINT weighted 42
-                ModItems.M_1897_BLUEPRINT weighted 42
-                ModItems.AK_47_BLUEPRINT weighted 42
-                ModItems.K_98_BLUEPRINT weighted 42
-                ModItems.MOSIN_NAGANT_BLUEPRINT weighted 42
-                ModItems.HANYANG_88_BLUEPRINT weighted 42
-                ModItems.HK_416_BLUEPRINT weighted 42
-                ModItems.AK_12_BLUEPRINT weighted 42
-                ModItems.QBZ_95_BLUEPRINT weighted 42
-                ModItems.RPG_BLUEPRINT weighted 42
-                ModItems.M_2_HB_BLUEPRINT weighted 42
+        output += buildLootTable(containers("blueprints/rare")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    ModItems.GLOCK_18_BLUEPRINT,
+                    ModItems.M_79_BLUEPRINT,
+                    ModItems.M_4_BLUEPRINT,
+                    ModItems.SKS_BLUEPRINT,
+                    ModItems.M_870_BLUEPRINT,
+                    ModItems.M_1897_BLUEPRINT,
+                    ModItems.AK_47_BLUEPRINT,
+                    ModItems.K_98_BLUEPRINT,
+                    ModItems.MOSIN_NAGANT_BLUEPRINT,
+                    ModItems.HANYANG_88_BLUEPRINT,
+                    ModItems.HK_416_BLUEPRINT,
+                    ModItems.AK_12_BLUEPRINT,
+                    ModItems.QBZ_95_BLUEPRINT,
+                    ModItems.RPG_BLUEPRINT,
+                    ModItems.M_2_HB_BLUEPRINT,
+                    ModItems.MP_5_BLUEPRINT,
+                    ModItems.NAIL_GUN_BLUEPRINT,
+                )
+            }
+        }
 
-                ModItems.HUNTING_RIFLE_BLUEPRINT weighted 15
-                ModItems.GP_25_BLUEPRINT weighted 15
-                ModItems.SENTINEL_BLUEPRINT weighted 15
-                ModItems.BOCEK_BLUEPRINT weighted 15
-                ModItems.RPK_BLUEPRINT weighted 15
-                ModItems.VECTOR_BLUEPRINT weighted 15
-                ModItems.MK_14_BLUEPRINT weighted 15
-                ModItems.M_60_BLUEPRINT weighted 15
-                ModItems.SVD_BLUEPRINT weighted 15
-                ModItems.M_98B_BLUEPRINT weighted 15
-                ModItems.AWM_BLUEPRINT weighted 15
-                ModItems.DEVOTION_BLUEPRINT weighted 15
-                ModItems.INSIDIOUS_BLUEPRINT weighted 15
-                ModItems.QBZ_191_BLUEPRINT weighted 15
-                ModItems.IGLA_BLUEPRINT weighted 10
+        output += buildLootTable(containers("blueprints/epic")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    ModItems.HUNTING_RIFLE_BLUEPRINT,
+                    ModItems.GP_25_BLUEPRINT,
+                    ModItems.SENTINEL_BLUEPRINT,
+                    ModItems.BOCEK_BLUEPRINT,
+                    ModItems.RPK_BLUEPRINT,
+                    ModItems.VECTOR_BLUEPRINT,
+                    ModItems.MK_14_BLUEPRINT,
+                    ModItems.M_60_BLUEPRINT,
+                    ModItems.SVD_BLUEPRINT,
+                    ModItems.M_98B_BLUEPRINT,
+                    ModItems.AWM_BLUEPRINT,
+                    ModItems.DEVOTION_BLUEPRINT,
+                    ModItems.INSIDIOUS_BLUEPRINT,
+                    ModItems.QBZ_191_BLUEPRINT,
+                    ModItems.IGLA_BLUEPRINT,
+                )
+            }
+        }
 
-                ModItems.TRACHELIUM_BLUEPRINT weighted 8
-                ModItems.SECONDARY_CATACLYSM_BLUEPRINT weighted 8
-                ModItems.QL_1031_BLUEPRINT weighted 8
+        output += buildLootTable(containers("blueprints/virtual")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    ModItems.TRACHELIUM_BLUEPRINT,
+                    ModItems.SECONDARY_CATACLYSM_BLUEPRINT,
+                    ModItems.QL_1031_BLUEPRINT,
+                )
+            }
+        }
 
-                ModItems.AA_12_BLUEPRINT weighted 5
-                ModItems.NTW_20_BLUEPRINT weighted 5
-                ModItems.MINIGUN_BLUEPRINT weighted 5
-                ModItems.JAVELIN_BLUEPRINT weighted 5
-                ModItems.HANYANG_88_RE_BLUEPRINT weighted 5
-                ModItems.A_762_BLUEPRINT weighted 5
+        output += buildLootTable(containers("blueprints/legendary")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    ModItems.AA_12_BLUEPRINT,
+                    ModItems.NTW_20_BLUEPRINT,
+                    ModItems.MINIGUN_BLUEPRINT,
+                    ModItems.JAVELIN_BLUEPRINT,
+                    ModItems.HANYANG_88_RE_BLUEPRINT,
+                    ModItems.A_762_BLUEPRINT,
+
+                    ModItems.MK_42_BLUEPRINT,
+                    ModItems.MLE_1934_BLUEPRINT,
+                    ModItems.ANNIHILATOR_BLUEPRINT,
+                    ModItems.BL_132_BLUEPRINT,
+                    ModItems.HPJ_11_BLUEPRINT,
+                )
+            }
+        }
+
+        output += buildLootTable(containers("blueprints/superb")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    ModItems.SUPER_STAR_SHOOTER_BLUEPRINT,
+                    ModItems.REFORGING_BLUEPRINT,
+                    ModItems.RAUBTIER_BLUEPRINT,
+                )
             }
         }
 
@@ -520,25 +581,24 @@ class ModCustomLootProvider : LootTableSubProvider {
             addMultiItems(1f, 0f, {
                 ModItems.EPIC_MATERIAL_PACK weighted 2
                 ModItems.CEMENTED_CARBIDE_BLOCK weighted 2
-                Items.EXPERIENCE_BOTTLE weighted 2 withCount 4
-
-                ModItems.RARE_MATERIAL_PACK weighted 4 withCount 2
-                ModItems.COMMON_MATERIAL_PACK weighted 6 withCount 3
-                ModItems.STEEL_BLOCK weighted 14
-                Items.GOLD_BLOCK weighted 20
-                ModItems.HANDGUN_AMMO weighted 6 withCount 64
-                ModItems.RIFLE_AMMO weighted 6 withCount 64
-                ModItems.SHOTGUN_AMMO weighted 6 withCount 32
-                ModItems.SNIPER_AMMO weighted 6 withCount 32
-                ModItems.HEAVY_AMMO weighted 6 withCount 16
-                Items.COAL_BLOCK weighted 30 withCount 9
+                Items.EXPERIENCE_BOTTLE weighted 2 withCount 8
+                ModItems.CRUST weighted 4 withCount 32
+                ModItems.STEEL_BLOCK weighted 10 withCount 2
+                Items.GOLD_BLOCK weighted 10 withCount 2
+                ModItems.HANDGUN_AMMO weighted 4 withCount 64
+                ModItems.RIFLE_AMMO weighted 4 withCount 64
+                ModItems.SHOTGUN_AMMO weighted 4 withCount 32
+                ModItems.SNIPER_AMMO weighted 4 withCount 32
+                ModItems.HEAVY_AMMO weighted 4 withCount 16
+                Items.COAL_BLOCK weighted 20 withCount 9
             }, {
-                add(LootTableReference.lootTableReference(special("common/flags")).setWeight(40))
-                add(LootTableReference.lootTableReference(special("common/blueprints")).setWeight(50))
+                add(LootTableReference.lootTableReference(containers("flags")).setWeight(30))
+                add(LootTableReference.lootTableReference(containers("blueprints")).setWeight(50))
+                add(LootTableReference.lootTableReference(containers("perks")).setWeight(50))
             })
         }
 
-        output += buildLootTable(special("common/flags")) {
+        output += buildLootTable(containers("flags")) {
             addSingleItem(Items.RED_BANNER, 1)
             addSingleItem(Items.ORANGE_BANNER, 1)
             addSingleItem(Items.YELLOW_BANNER, 1)
@@ -549,53 +609,174 @@ class ModCustomLootProvider : LootTableSubProvider {
             addSingleItem(Items.PINK_BANNER, 1)
         }
 
-        output += buildLootTable(special("common/blueprints")) {
+        output += buildLootTable(containers("perks")) {
+            addMultiItems(1f, 0f, {}) {
+                add(LootTableReference.lootTableReference(containers("perks/ammo")))
+                add(LootTableReference.lootTableReference(containers("perks/functional")))
+                add(LootTableReference.lootTableReference(containers("perks/damage")))
+            }
+        }
+
+        output += buildLootTable(containers("perks/ammo")) {
+            addMultiItems(1f, 0f, {}) {
+                add(LootTableReference.lootTableReference(containers("perks/ammo/common")).setWeight(60))
+                add(LootTableReference.lootTableReference(containers("perks/ammo/rare")).setWeight(30))
+                add(LootTableReference.lootTableReference(containers("perks/ammo/epic")).setWeight(10))
+            }
+        }
+
+        output += buildLootTable(containers("perks/functional")) {
+            addMultiItems(1f, 0f, {}) {
+                add(LootTableReference.lootTableReference(containers("perks/functional/common")).setWeight(60))
+                add(LootTableReference.lootTableReference(containers("perks/functional/rare")).setWeight(30))
+                add(LootTableReference.lootTableReference(containers("perks/functional/epic")).setWeight(10))
+            }
+        }
+
+        output += buildLootTable(containers("perks/damage")) {
+            addMultiItems(1f, 0f, {}) {
+                add(LootTableReference.lootTableReference(containers("perks/damage/common")).setWeight(60))
+                add(LootTableReference.lootTableReference(containers("perks/damage/rare")).setWeight(30))
+                add(LootTableReference.lootTableReference(containers("perks/damage/epic")).setWeight(10))
+            }
+        }
+
+        output += buildLootTable(containers("perks/ammo/common")) {
             addMultiItems(1f, 0f) {
                 withWeight(
-                    4,
-                    ModItems.GLOCK_17_BLUEPRINT,
-                    ModItems.MP_443_BLUEPRINT,
-                    ModItems.M_1911_BLUEPRINT,
-                    ModItems.MARLIN_BLUEPRINT,
-                    ModItems.TASER_BLUEPRINT,
+                    1,
+                    perkItem(ModPerks.AQUA_BULLET),
+                    perkItem(ModPerks.POISONOUS_BULLET),
+                    perkItem(ModPerks.INCENDIARY_BULLET),
+                    perkItem(ModPerks.JHP_BULLET),
+                    perkItem(ModPerks.LONGER_WIRE),
+                    perkItem(ModPerks.RIOT_BULLET),
+                    perkItem(ModPerks.SILVER_BULLET),
+                    perkItem(ModPerks.SILVER_BLADE),
+                    perkItem(ModPerks.FLAME_BLADE),
                 )
+            }
+        }
 
-                withWeight(
-                    2,
-                    ModItems.GLOCK_18_BLUEPRINT,
-                    ModItems.AK_47_BLUEPRINT,
-                    ModItems.QBZ_95_BLUEPRINT,
-                    ModItems.SKS_BLUEPRINT,
-                    ModItems.MOSIN_NAGANT_BLUEPRINT,
-                    ModItems.HANYANG_88_BLUEPRINT,
-                    ModItems.M_870_BLUEPRINT,
-                    ModItems.M_79_BLUEPRINT,
-                    ModItems.GP_25_BLUEPRINT,
-                    ModItems.M_1897_BLUEPRINT,
-
-                    ModItems.BOCEK_BLUEPRINT,
-                    ModItems.TRACHELIUM_BLUEPRINT,
-                    ModItems.VECTOR_BLUEPRINT,
-                    ModItems.DEVOTION_BLUEPRINT,
-                    ModItems.M_98B_BLUEPRINT,
-                    ModItems.AWM_BLUEPRINT,
-                )
-
+        output += buildLootTable(containers("perks/ammo/rare")) {
+            addMultiItems(1f, 0f) {
                 withWeight(
                     1,
-                    ModItems.AA_12_BLUEPRINT,
-                    ModItems.NTW_20_BLUEPRINT,
-                    ModItems.MINIGUN_BLUEPRINT,
-                    ModItems.JAVELIN_BLUEPRINT,
-                    ModItems.HANYANG_88_RE_BLUEPRINT,
-                    ModItems.A_762_BLUEPRINT,
+                    perkItem(ModPerks.ARRSOW_DISCORD),
+                    perkItem(ModPerks.CUPID_ARROW),
+                    perkItem(ModPerks.HE_BULLET),
+                    perkItem(ModPerks.MICRO_MISSILE),
+                    perkItem(ModPerks.AP_BULLET),
+                    perkItem(ModPerks.SUPER_HEAVY_BULLET),
+                    perkItem(ModPerks.SHATTER_CAPS),
+                    perkItem(ModPerks.ACID_BULLET),
+                    perkItem(ModPerks.FROSTMOURNE),
+                )
+            }
+        }
 
-                    ModItems.MK_42_BLUEPRINT,
-                    ModItems.MLE_1934_BLUEPRINT,
+        output += buildLootTable(containers("perks/ammo/epic")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.PHASE_PENETRATING_BULLET),
+                    perkItem(ModPerks.PHOSPHORUS_FLAME_BULLET),
+                    perkItem(ModPerks.CLUSTER_BOMB),
+                    perkItem(ModPerks.HOMING_BULLET),
+                    perkItem(ModPerks.CHAIN_LIGHTNING),
+                    perkItem(ModPerks.BLADE_BULLET),
+                    perkItem(ModPerks.RUSTED_BLADE),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/functional/common")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.EAGER_EDGE),
+                    perkItem(ModPerks.FIELD_DOCTOR),
+                    perkItem(ModPerks.TRIPLE_TAP),
+                    perkItem(ModPerks.POWERFUL_ATTRACTION),
+                    perkItem(ModPerks.QUICKDRAW),
+                    perkItem(ModPerks.SNAPSHOT_SIGHTS),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/functional/rare")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.POWERFUL_COOLER),
+                    perkItem(ModPerks.SUBSISTENCE),
+                    perkItem(ModPerks.FOURTH_TIMES_CHARM),
+                    perkItem(ModPerks.HEAL_CLIP),
+                    perkItem(ModPerks.REGENERATION),
+                    perkItem(ModPerks.CAST_NO_SHADOWS),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/functional/epic")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.BACKPACK_LINKED_MAGAZINE),
+                    perkItem(ModPerks.ADRENALINE_RUSH),
+                    perkItem(ModPerks.TURBO_CHARGER),
+                    perkItem(ModPerks.PRACTICE_MAKES_PERFECT),
+                    perkItem(ModPerks.SHADOWS_OF_SWORD),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/damage/common")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.BRAIN_STORM),
+                    perkItem(ModPerks.DESPERADO),
+                    perkItem(ModPerks.FIREFLY),
+                    perkItem(ModPerks.GUTSHOT_STRAIGHT),
+                    perkItem(ModPerks.HEAD_SEEKER),
+                    perkItem(ModPerks.HIGH_IMPACT_RESERVES),
+                    perkItem(ModPerks.MAGNIFICENT_HOWL),
+                    perkItem(ModPerks.VOLT_OVERLOAD),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/damage/rare")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.KILLING_TALLY),
+                    perkItem(ModPerks.KILL_CLIP),
+                    perkItem(ModPerks.MONSTER_HUNTER),
+                    perkItem(ModPerks.ONE_TWO_PUNCH),
+                    perkItem(ModPerks.STEADY_RESOLVE),
+                    perkItem(ModPerks.VORPAL_WEAPON),
+                    perkItem(ModPerks.CRUSHING_FORCE),
+                )
+            }
+        }
+
+        output += buildLootTable(containers("perks/damage/epic")) {
+            addMultiItems(1f, 0f) {
+                withWeight(
+                    1,
+                    perkItem(ModPerks.FAIR_MEANS),
+                    perkItem(ModPerks.TARGET_LOCK),
+                    perkItem(ModPerks.BATTLE_OF_WITS),
+                    perkItem(ModPerks.STOP_GAP),
+                    perkItem(ModPerks.INVISIBLE_BLADE_SHAPENESS),
                 )
             }
         }
     }
+
+    private fun perkItem(perk: PerkRegistry) = ModItems.PERK_ITEMS[perk]!!
 }
 
 private class ItemEntry @JvmOverloads constructor(

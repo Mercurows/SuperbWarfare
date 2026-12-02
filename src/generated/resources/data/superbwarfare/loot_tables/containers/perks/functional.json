@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:loot_table",
+          "name": "superbwarfare:containers/perks/functional/common",
+          "weight": 60
+        },
+        {
+          "type": "minecraft:loot_table",
+          "name": "superbwarfare:containers/perks/functional/rare",
+          "weight": 30
+        },
+        {
+          "type": "minecraft:loot_table",
+          "name": "superbwarfare:containers/perks/functional/epic",
+          "weight": 10
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/functional"
+}

@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:eager_edge"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:field_doctor"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:triple_tap"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:powerful_attraction"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:quickdraw"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:snapshot_sights"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/functional/common"
+}

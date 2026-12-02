@@ -22,7 +22,8 @@ public class WanderingTraderMixin {
     private static final List<ResourceLocation> superbwarfare$containerLootTables = List.of(
             Mod.loc("containers/common"),
             Mod.loc("containers/blueprints"),
-            Mod.loc("containers/charms")
+            Mod.loc("containers/charms"),
+            Mod.loc("containers/perks")
     );
 
     @Inject(method = "updateTrades", at = @At("RETURN"))
