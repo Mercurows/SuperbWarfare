@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.data.PMC
 import com.atsuishio.superbwarfare.data.gun.DamageReduce
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeDamageModifiers
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeProjectileLauncher
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
 import com.atsuishio.superbwarfare.inventory.menu.ReforgingTableMenu.Companion.MAX_PERK_LEVEL
@@ -146,6 +147,36 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         return (result as? Number)?.toFloat() ?: damage
     }
 
+    override fun modifyMeleeActionDamage(
+        data: GunData,
+        instance: PerkInstance,
+        modifiers: MeleeDamageModifiers,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {
+        val s = script ?: return
+        val tag = data.perk.getTag(this) ?: return
+        s.callFunction(
+            "modifyMeleeActionDamage", modifiers, PerkTagProxy(tag), instance.level.toInt(), MAX_PERK_LEVEL,
+            heavy, chargeStrike,
+        )
+    }
+
+    override fun onDirectMeleeHit(
+        data: GunData,
+        instance: PerkInstance,
+        damage: Double,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {
+        val s = script ?: return
+        val tag = data.perk.getTag(this) ?: return
+        s.callFunction(
+            "onDirectMeleeHit", damage, PerkTagProxy(tag), instance.level.toInt(), MAX_PERK_LEVEL,
+            heavy, chargeStrike,
+        )
+    }
+
     override fun tick(data: GunData, instance: PerkInstance, entity: Entity?) {
         val s = script ?: return
 
@@ -156,6 +187,16 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         val level = instance.level.toInt()
 
         s.callFunction("tick", perkTag, level, gunDataProxy, entityProxy)
+    }
+
+    override fun onPlayerXpGain(amount: Int, data: GunData, instance: PerkInstance): Int {
+        val s = script ?: return amount
+        val tag = data.perk.getTag(this) ?: return amount
+        val remaining = s.callFunction(
+            "onPlayerXpGain", amount, PerkTagProxy(tag), instance.level.toInt(), GunDataProxy(data),
+        ) as? Number ?: return amount
+        val value = remaining.toDouble()
+        return if (value.isFinite()) value.toInt() else amount
     }
 
     override fun afterShoot(data: GunData, instance: PerkInstance, shooter: Entity?) {

@@ -45,6 +45,7 @@ class SmallContainerBlockItem : BlockItem(ModBlocks.SMALL_CONTAINER.get(), Prope
             { createInstance(loc("containers/perks")) },
         )
 
+        @JvmStatic
         @JvmOverloads
         fun createInstance(lootTable: ResourceLocation, lootTableSeed: Long = 0L): ItemStack {
             val stack = ItemStack(ModBlocks.SMALL_CONTAINER.get())

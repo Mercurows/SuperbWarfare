@@ -38,6 +38,7 @@ import kotlin.math.sin
 object PerkOverlay : CommonOverlay("perks") {
     private const val LIMIT = 5
     private const val ROW_HEIGHT = 12
+    private const val PROGRESS_ROW_HEIGHT = 17
     private var document: Document? = null
     private var generation = -1L
     private var gunIdentity: Any? = null
@@ -46,14 +47,18 @@ object PerkOverlay : CommonOverlay("perks") {
 
     private enum class Effect { BUFF, DEBUFF }
 
+    private data class Detail(val text: String, val progress: Double?)
+
     private data class Entry(
         val id: String,
         val type: Perk.Type,
-        val detail: String = "",
+        val detail: Detail,
         val passive: Boolean = false,
         val countdown: Boolean = false,
         val effect: Effect = Effect.BUFF
     ) {
+        val height: Int get() = if (detail.progress == null) ROW_HEIGHT else PROGRESS_ROW_HEIGHT
+
         val icon: ResourceLocation
             get() = ResourceLocation(
                 "superbwarfare",
@@ -130,7 +135,7 @@ object PerkOverlay : CommonOverlay("perks") {
     private data class Context(val data: GunData, val tag: CompoundTag, val level: Int)
     private data class Rule(
         val matches: (Context) -> Boolean,
-        val detail: (Context) -> String,
+        val detail: (Context) -> Detail,
         val effect: Effect,
         val breathe: Boolean,
         val blink: Boolean
@@ -272,9 +277,9 @@ object PerkOverlay : CommonOverlay("perks") {
             else -> throw IllegalArgumentException("Unknown source: $name")
         }
 
-        private fun detail(obj: JsonObject): (Context) -> String {
+        private fun detail(obj: JsonObject): (Context) -> Detail {
             val display = obj.get("Display")?.asString ?: "name"
-            require(display in setOf("name", "text", "timer", "stacks", "percent", "number", "parts")) { "Unknown display: $display" }
+            require(display in setOf("name", "text", "timer", "stacks", "percent", "progress", "number", "parts")) { "Unknown display: $display" }
             val value = number(obj.get("Value"))
             val maximum = obj.get("Maximum")?.let { number(it) } ?: { _: Context -> 100.0 }
             val text = obj.get("Text")?.asString
@@ -286,6 +291,7 @@ object PerkOverlay : CommonOverlay("perks") {
             } ?: emptyList()
             return { context ->
                 val amount = value(context)
+                var progress: Double? = null
                 val formatted = when (display) {
                     "timer" -> {
                         val seconds = kotlin.math.ceil(amount.coerceAtLeast(0.0) / 20.0).toLong()
@@ -296,11 +302,17 @@ object PerkOverlay : CommonOverlay("perks") {
                         val max = maximum(context)
                         "${(if (max > 0) amount / max * 100 else 0.0).coerceIn(0.0, 100.0).toInt()}%"
                     }
+                    "progress" -> {
+                        val max = maximum(context).coerceAtLeast(0.0)
+                        val current = amount.coerceIn(0.0, max)
+                        progress = if (max > 0.0) current / max else 0.0
+                        "${current.toLong()} / ${max.toLong()}"
+                    }
                     "number" -> amount.toLong().toString()
-                    "parts" -> parts.filter { it.first(context) }.map { it.second(context) }.filter { it.isNotEmpty() }.joinToString(separator)
+                    "parts" -> parts.filter { it.first(context) }.map { it.second(context).text }.filter { it.isNotEmpty() }.joinToString(separator)
                     else -> ""
                 }
-                if (text == null) formatted
+                val label = if (text == null) formatted
                 else {
                     val translated = net.minecraft.locale.Language.getInstance().getOrDefault(text)
                     when {
@@ -309,6 +321,7 @@ object PerkOverlay : CommonOverlay("perks") {
                         else -> "$translated $formatted"
                     }
                 }
+                Detail(label, progress)
             }
         }
     }
@@ -317,16 +330,18 @@ object PerkOverlay : CommonOverlay("perks") {
         val mc = Minecraft.getInstance()
         val origin = doc.guiToDocumentPosition(Position(0.0, 0.0))
         val unit = doc.guiToDocumentPosition(Position(1.0, 1.0))
-        val top =
-            (mc.window.guiScaledHeight * 0.65).coerceAtMost((mc.window.guiScaledHeight - LIMIT * ROW_HEIGHT.toDouble()).coerceAtLeast(0.0))
+        val active = rows.values.filter { it.removed == 0L }.takeLast(LIMIT)
+        val visible = active + rows.values.filter { it.removed != 0L }.take(LIMIT - active.size)
+        val height = visible.sumOf { it.entry.height }
+        val top = (mc.window.guiScaledHeight * 0.65)
+            .coerceAtMost((mc.window.guiScaledHeight - height.toDouble()).coerceAtLeast(0.0))
         val anchor = doc.guiToDocumentPosition(Position(mc.window.guiScaledWidth * 0.025, top))
         attribute(
             "perks",
             "style",
-            "left:${anchor.x}px;top:${anchor.y}px;transform:scale(${unit.x - origin.x},${unit.y - origin.y});"
+            "left:${anchor.x}px;top:${anchor.y}px;height:${height}px;transform:scale(${unit.x - origin.x},${unit.y - origin.y});"
         )
-        val active = rows.values.filter { it.removed == 0L }.takeLast(LIMIT)
-        val visible = active + rows.values.filter { it.removed != 0L }.take(LIMIT - active.size)
+        var rowTop = 0
         for (index in 0 until LIMIT) {
             val row = visible.getOrNull(index)
             if (row == null) {
@@ -343,8 +358,9 @@ object PerkOverlay : CommonOverlay("perks") {
             attribute(
                 "row-$index",
                 "style",
-                "top:${index * ROW_HEIGHT}px;display:flex;opacity:${(fade * breath * blink).coerceIn(0.0, 1.0)};"
+                "top:${rowTop}px;height:${entry.height}px;display:block;opacity:${(fade * breath * blink).coerceIn(0.0, 1.0)};"
             )
+            rowTop += entry.height
             changed("icon:$index", "${entry.id}:${entry.type}:${entry.effect}") {
                 val icon = entry.icon
                 val available = mc.resourceManager.getResource(icon).isPresent
@@ -355,7 +371,10 @@ object PerkOverlay : CommonOverlay("perks") {
             }
             val perkId = ResourceLocation(entry.id)
             val name = I18n.get("item.${perkId.namespace}.${perkId.path}")
-            label("name-$index", if (entry.detail.isEmpty()) name else "$name  ${entry.detail}")
+            val detail = entry.detail
+            label("name-$index", if (detail.text.isEmpty()) name else "$name  ${detail.text}")
+            attribute("progress-$index", "style", if (detail.progress == null) "display:none;" else "display:block;")
+            detail.progress?.let { attribute("fill-$index", "style", "width:${it * 100}%;") }
         }
     }
 

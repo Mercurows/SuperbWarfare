@@ -16,7 +16,7 @@ import com.atsuishio.superbwarfare.network.ServerPacketPayload
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.perk.MeleeAttackContext
 import com.atsuishio.superbwarfare.perk.Perk
-import com.atsuishio.superbwarfare.perk.damage.InvisibleBladeShapeness
+import com.atsuishio.superbwarfare.perk.PerkInstance
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.MeleeQuery
@@ -125,13 +125,13 @@ data class MeleeAttackMessage(
             if (MeleeHarvest.hitBlock(player, data, baseDamage(player, data, action, chargeStrike))) return
         }
 
-
-        val bladeCharge = if (!chargeStrike && actions[index].isHeavy()) {
-            InvisibleBladeShapeness.charge(data)
-        } else {
-            0.0
+        val perks = Perk.Type.entries.flatMap { data.perk.getInstances(it) }
+        val modifiers = MeleeDamageModifiers()
+        val heavy = actions[index].isHeavy()
+        for (instance in perks) {
+            instance.perk.modifyMeleeActionDamage(data, instance, modifiers, heavy, chargeStrike)
         }
-        val action = data.resolveMeleeAction(index, bladeCharge)
+        val action = data.resolveMeleeAction(index, modifiers.bonusDamage)
 
         if (action.cooldown > 0 && data.cooldown.isCoolingDown(Cooldown.meleeKey(index))) return
 
@@ -144,12 +144,9 @@ data class MeleeAttackMessage(
         )
         MeleeAttackContext.put(player, context)
 
-        for (type in Perk.Type.entries) {
-            val instances = data.perk.getInstances(type)
-            instances.forEach {
-                it.perk.onMeleeSwing(data, it, player, context)
-                it.perk.onMeleeSwing(data, it, player)
-            }
+        for (instance in perks) {
+            instance.perk.onMeleeSwing(data, instance, player, context)
+            instance.perk.onMeleeSwing(data, instance, player)
         }
 
         // 近战额外效果
@@ -170,6 +167,8 @@ data class MeleeAttackMessage(
                     targets,
                     dispatcher,
                     chargeStrike,
+                    modifiers.multiplier,
+                    perks,
                 )
             }
         } finally {
@@ -204,6 +203,8 @@ data class MeleeAttackMessage(
         targets: List<TargetPayload>,
         effects: MeleeEffectDispatcher,
         chargeStrike: Boolean,
+        damageMultiplier: Double,
+        perks: List<PerkInstance>,
     ): Boolean {
         val level = attacker.level()
         // 刺刀冲锋那一击的伤害基数由 `BayonetCharge.StrikeDamage` 给（绝对值），不写就还是那一段的伤害
@@ -218,13 +219,6 @@ data class MeleeAttackMessage(
         var vehicleHit = false
         var playedHitSound = false
         var playedNoDamageSound = false
-
-        // 隐之刃凛：轻击打折并把折掉的部分存进蓄力槽；重击的蓄力已经在 handler 里
-        // 垫进了 `action.damage`（面板伤害层），这里只负责"命中后清空"
-        val blade = InvisibleBladeShapeness.instanceOf(data)
-        val bladeRate = blade?.let { InvisibleBladeShapeness.rate(it.level.toInt()) } ?: 0.0
-        var storedCharge = if (blade != null) InvisibleBladeShapeness.charge(data) else 0.0
-        var chargeSpent = false
 
         for ((order, payload) in targets.withIndex()) {
             val target = EntityFindUtil.findEntity(level, payload.uuid.toString()) ?: continue
@@ -249,8 +243,7 @@ data class MeleeAttackMessage(
 
 
             val falloff = if (order == 0) 1.0 else (1.0 - order * action.falloff).coerceAtLeast(0.1)
-            var damage = baseDamage * zoneMultiplier * falloff
-            if (blade != null && !action.heavy) damage *= bladeRate
+            val damage = baseDamage * zoneMultiplier * falloff * damageMultiplier
             if (damage <= 0) continue
 
             val damageSource = ModDamageTypes.causeDamageType(
@@ -293,12 +286,8 @@ data class MeleeAttackMessage(
             landedHit = true
             if (headshot) headshotHit = true
 
-            if (blade != null) {
-                if (action.heavy) {
-                    if (!chargeStrike && !chargeSpent && storedCharge > 0.0) chargeSpent = true
-                } else {
-                    InvisibleBladeShapeness.addCharge(data, damage * bladeRate)
-                }
+            for (instance in perks) {
+                instance.perk.onDirectMeleeHit(data, instance, damage, action.heavy, chargeStrike)
             }
 
             val attackerMotion = attacker.deltaMovement
@@ -368,7 +357,6 @@ data class MeleeAttackMessage(
             }
         }
 
-        if (chargeSpent) InvisibleBladeShapeness.setCharge(data, 0.0)
 
         if (hurtCount > 0) {
             attacker.sweepAttack()

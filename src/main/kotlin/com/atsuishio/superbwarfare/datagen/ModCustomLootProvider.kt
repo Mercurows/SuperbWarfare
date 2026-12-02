@@ -725,7 +725,7 @@ class ModCustomLootProvider : LootTableSubProvider {
                     perkItem(ModPerks.BACKPACK_LINKED_MAGAZINE),
                     perkItem(ModPerks.ADRENALINE_RUSH),
                     perkItem(ModPerks.TURBO_CHARGER),
-                    perkItem(ModPerks.PRACTICE_MAKES_PERFECT),
+                    perkItem(ModPerks.STRIVING_FOR_PERFECTION),
                     perkItem(ModPerks.SHADOWS_OF_SWORD),
                 )
             }
@@ -770,7 +770,7 @@ class ModCustomLootProvider : LootTableSubProvider {
                     perkItem(ModPerks.TARGET_LOCK),
                     perkItem(ModPerks.BATTLE_OF_WITS),
                     perkItem(ModPerks.STOP_GAP),
-                    perkItem(ModPerks.INVISIBLE_BLADE_SHAPENESS),
+                    perkItem(ModPerks.INVISIBLE_BLADE_SHARPNESS),
                 )
             }
         }

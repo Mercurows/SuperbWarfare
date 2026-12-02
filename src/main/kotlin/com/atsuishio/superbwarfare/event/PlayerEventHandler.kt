@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.send.UseActionMessage
 import com.atsuishio.superbwarfare.perk.MeleeAttackContext
+import com.atsuishio.superbwarfare.perk.Perk
 import com.atsuishio.superbwarfare.tools.InventoryTool
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.TraceTool
@@ -29,6 +30,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent
 import net.minecraftforge.event.entity.living.LivingDeathEvent
 import net.minecraftforge.event.entity.player.AttackEntityEvent
 import net.minecraftforge.event.entity.player.PlayerEvent
+import net.minecraftforge.event.entity.player.PlayerXpEvent
 import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
@@ -213,5 +215,30 @@ object PlayerEventHandler {
                 2, 0.0, 0.0, 0.0, 0.2, false
             )
         }
+    }
+
+    @SubscribeEvent
+    fun onXpChange(event: PlayerXpEvent.XpChange) {
+        val player = event.entity
+        if (player.level().isClientSide || event.amount <= 0) return
+
+        val inventory = player.inventory
+        val stacks = sequenceOf(player.mainHandItem, player.offhandItem) +
+                inventory.items.asSequence().filterIndexed { slot, _ -> slot != inventory.selected }
+        var remaining = event.amount
+        for (stack in stacks) {
+            if (stack.item !is GunItem) continue
+            val data = GunData.from(stack)
+            for (type in Perk.Type.entries) {
+                for (instance in data.perk.getInstances(type)) {
+                    remaining = instance.perk.onPlayerXpGain(remaining, data, instance).coerceIn(0, remaining)
+                    if (remaining == 0) {
+                        event.amount = 0
+                        return
+                    }
+                }
+            }
+        }
+        event.amount = remaining
     }
 }
