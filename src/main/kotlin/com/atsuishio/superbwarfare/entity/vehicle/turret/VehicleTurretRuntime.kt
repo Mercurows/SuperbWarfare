@@ -25,6 +25,8 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     // 第一人称/瞄准的直接鼠标控制状态
     var directYawInput: Float = 0f
     var directPitchInput: Float = 0f
+    /** 上一 tick 是否有鼠标直接输入（用于识别释放瞬间，丢弃慢炮塔积压目标） */
+    var directInputHeld: Boolean = false
     var directAimInitialized: Boolean = false
     var directAimDir: Vector3d = Vector3d(0.0, 0.0, 1.0)
     var directAimUp: Vector3d = Vector3d(0.0, 1.0, 0.0)

@@ -525,6 +525,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val pitchInput = turret.directPitchInput
         turret.directYawInput = 0f
         turret.directPitchInput = 0f
+        val hasInput = yawInput != 0f || pitchInput != 0f
+        val released = !hasInput && turret.directInputHeld
+        turret.directInputHeld = hasInput
+        if (released) {
+            // 释放这一 tick 直接从当前实际角度重新初始化，避免先多转一个 speed 步长
+            turret.directAimInitialized = false
+        }
         // 即使没有鼠标输入也要继续解算：车体旋转时要保持炮塔的世界朝向（双稳）。
 
         val hullRot = Matrix4d(getVehicleTransformWithCustomPitch(1f))
@@ -680,9 +687,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         )
         clampTurretRuntime(turret)
 
-        if (aimClamped && horizontal > 1.0E-4) {
-            val tyRad = Math.toRadians(targetYaw.toDouble())
-            val txRad = Math.toRadians(targetPitch.toDouble())
+        // 鼠标释放的瞬间丢弃慢炮塔追不上的积压目标；之后零输入 tick 保留世界 aim，
+        // 车体旋转时仍能继续双稳跟随。限位时也投影，避免越限累积。
+        if (released || aimClamped) {
+            val tyRad = Math.toRadians(turret.yaw.toDouble())
+            val txRad = Math.toRadians(turret.pitch.toDouble())
             val localDir = Vector3d(
                 Math.sin(tyRad) * Math.cos(txRad),
                 -Math.sin(txRad),
@@ -841,6 +850,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     applyTurretDirectInput(turret)
                 } else {
                     turret.directAimInitialized = false
+                    turret.directInputHeld = false
                     turret.directYawInput = 0f
                     turret.directPitchInput = 0f
                     if (states.contains(turret.def.id, 10)) {
