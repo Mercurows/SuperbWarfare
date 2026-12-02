@@ -22,7 +22,7 @@
         },
         {
           "type": "minecraft:item",
-          "name": "superbwarfare:invisible_blade_shapeness"
+          "name": "superbwarfare:invisible_blade_sharpness"
         }
       ],
       "rolls": 1.0

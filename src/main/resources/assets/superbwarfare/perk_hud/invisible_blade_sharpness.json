@@ -1,0 +1,12 @@
+{
+  "States": [
+    {
+      "Display": "progress",
+      "Value": "Charge",
+      "Maximum": {
+        "Constant": 1200,
+        "PerLevel": 200
+      }
+    }
+  ]
+}

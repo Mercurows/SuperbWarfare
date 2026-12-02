@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.Mod;
 import com.atsuishio.superbwarfare.item.container.SmallContainerBlockItem;
+import com.mojang.datafixers.util.Pair;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.npc.WanderingTrader;
 import net.minecraft.core.component.DataComponents;
@@ -20,11 +21,11 @@ import java.util.List;
 @Mixin(WanderingTrader.class)
 public class WanderingTraderMixin {
     @Unique
-    private static final List<ResourceLocation> superbwarfare$containerLootTables = List.of(
-            Mod.loc("containers/common"),
-            Mod.loc("containers/blueprints"),
-            Mod.loc("containers/charms"),
-            Mod.loc("containers/perks")
+    private static final List<Pair<ResourceLocation, Integer>> superbwarfare$containerLootTables = List.of(
+            Pair.of(Mod.loc("containers/common"), 8),
+            Pair.of(Mod.loc("containers/blueprints"), 16),
+            Pair.of(Mod.loc("containers/perks"), 24),
+            Pair.of(Mod.loc("containers/charms"), 32)
     );
 
     @Inject(method = "updateTrades", at = @At("RETURN"))
@@ -47,7 +48,8 @@ public class WanderingTraderMixin {
             }
 
             var lootTable = data.lootTable().location();
-            if (superbwarfare$containerLootTables.contains(lootTable)) {
+            if (superbwarfare$containerLootTables.stream()
+                    .anyMatch(i -> i.getFirst().equals(lootTable))) {
                 return;
             }
         }
@@ -55,7 +57,7 @@ public class WanderingTraderMixin {
         var lootTable = superbwarfare$containerLootTables.get(
                 trader.getRandom().nextInt(superbwarfare$containerLootTables.size())
         );
-        var container = SmallContainerBlockItem.Companion.createInstance(lootTable);
-        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, 16), container, 10, 0, 0.05F));
+        var container = SmallContainerBlockItem.createInstance(lootTable.getFirst());
+        offers.add(new MerchantOffer(new ItemCost(Items.EMERALD, lootTable.getSecond()), container, 10, 0, 0.05F));
     }
 }

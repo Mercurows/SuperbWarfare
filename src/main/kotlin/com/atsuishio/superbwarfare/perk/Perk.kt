@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.data.PropertyModifier
 import com.atsuishio.superbwarfare.data.gun.DamageReduce
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeDamageModifiers
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeProjectileLauncher
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModPerks
@@ -54,6 +55,9 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
      */
     open fun tick(data: GunData, instance: PerkInstance, entity: Entity?) {}
 
+    /** Returns the player's remaining XP after this perk handles a positive XP change. */
+    open fun onPlayerXpGain(amount: Int, data: GunData, instance: PerkInstance): Int = amount
+
     /**
      * 服务端每真正打出一发后触发（见 [com.atsuishio.superbwarfare.item.gun.GunItem.afterShoot]）。
      *
@@ -101,6 +105,24 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
         target: Entity,
         source: DamageSource
     ): Float = damage
+
+    /** Adjusts base action damage and the damage multiplier before any direct targets are hit. */
+    open fun modifyMeleeActionDamage(
+        data: GunData,
+        instance: PerkInstance,
+        modifiers: MeleeDamageModifiers,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {}
+
+    /** Runs once per target that accepted damage from the direct melee attack. */
+    open fun onDirectMeleeHit(
+        data: GunData,
+        instance: PerkInstance,
+        damage: Double,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {}
 
     /**
      * 用于处理武器伤害衰减比率

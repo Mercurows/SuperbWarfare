@@ -8,19 +8,75 @@
         * { user-select: none; pointer-events: none; }
         html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
         body { color: #ffffff; }
-        #perks { position: absolute; width: 224px; height: 60px; transform-origin: 0 0; }
-        .row { position: absolute; left: 0; width: 224px; height: 12px; display: none; align-items: center; }
+        #perks { position: absolute; width: 224px; transform-origin: 0 0; }
+        .row { position: absolute; left: 0; width: 224px; display: none; }
+        .heading { display: flex; align-items: center; height: 12px; }
         texture { width: 10px; height: 10px; margin-right: 4px; image-rendering: pixelated; flex-shrink: 0; }
         sbw-hud-text { display: block; flex-shrink: 0; }
+        .progress {
+            position: absolute; left: 14px; top: 12px; width: 40px; height: 2px;
+            box-sizing: border-box; border: 0.5px solid #000000; overflow: hidden;
+            display: none; background-color: #233229;
+        }
+        .fill { position: absolute; left: 0; top: 0; width: 0; height: 100%; background-color: #52dc76; }
+        .tick { position: absolute; top: 0; width: 0.5px; height: 100%; background-color: #15271b; z-index: 1; }
+        .quarter { left: 25%; }
+        .half { left: 50%; }
+        .three-quarters { left: 75%; }
     </style>
 </head>
 <body>
     <div id="perks">
-        <div id="row-0" class="row" style="top:0px"><texture id="icon-0"/><sbw-hud-text id="name-0" data-scale="0.75"></sbw-hud-text></div>
-        <div id="row-1" class="row" style="top:12px"><texture id="icon-1"/><sbw-hud-text id="name-1" data-scale="0.75"></sbw-hud-text></div>
-        <div id="row-2" class="row" style="top:24px"><texture id="icon-2"/><sbw-hud-text id="name-2" data-scale="0.75"></sbw-hud-text></div>
-        <div id="row-3" class="row" style="top:36px"><texture id="icon-3"/><sbw-hud-text id="name-3" data-scale="0.75"></sbw-hud-text></div>
-        <div id="row-4" class="row" style="top:48px"><texture id="icon-4"/><sbw-hud-text id="name-4" data-scale="0.75"></sbw-hud-text></div>
+        <div id="row-0" class="row">
+            <div class="heading">
+                <texture id="icon-0"/>
+                <sbw-hud-text id="name-0" data-scale="0.75"></sbw-hud-text>
+            </div>
+            <div id="progress-0" class="progress">
+                <div id="fill-0" class="fill"></div>
+                <div class="tick quarter"></div><div class="tick half"></div><div class="tick three-quarters"></div>
+            </div>
+        </div>
+        <div id="row-1" class="row">
+            <div class="heading">
+                <texture id="icon-1"/>
+                <sbw-hud-text id="name-1" data-scale="0.75"></sbw-hud-text>
+            </div>
+            <div id="progress-1" class="progress">
+                <div id="fill-1" class="fill"></div>
+                <div class="tick quarter"></div><div class="tick half"></div><div class="tick three-quarters"></div>
+            </div>
+        </div>
+        <div id="row-2" class="row">
+            <div class="heading">
+                <texture id="icon-2"/>
+                <sbw-hud-text id="name-2" data-scale="0.75"></sbw-hud-text>
+            </div>
+            <div id="progress-2" class="progress">
+                <div id="fill-2" class="fill"></div>
+                <div class="tick quarter"></div><div class="tick half"></div><div class="tick three-quarters"></div>
+            </div>
+        </div>
+        <div id="row-3" class="row">
+            <div class="heading">
+                <texture id="icon-3"/>
+                <sbw-hud-text id="name-3" data-scale="0.75"></sbw-hud-text>
+            </div>
+            <div id="progress-3" class="progress">
+                <div id="fill-3" class="fill"></div>
+                <div class="tick quarter"></div><div class="tick half"></div><div class="tick three-quarters"></div>
+            </div>
+        </div>
+        <div id="row-4" class="row">
+            <div class="heading">
+                <texture id="icon-4"/>
+                <sbw-hud-text id="name-4" data-scale="0.75"></sbw-hud-text>
+            </div>
+            <div id="progress-4" class="progress">
+                <div id="fill-4" class="fill"></div>
+                <div class="tick quarter"></div><div class="tick half"></div><div class="tick three-quarters"></div>
+            </div>
+        </div>
     </div>
 </body>
 </html>

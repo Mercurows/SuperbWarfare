@@ -11,6 +11,16 @@ import kotlin.math.roundToInt
 class GunDataProxy(private val data: GunData) {
     fun getLevel(): Int = data.level.get()
 
+    fun getDurabilityDamage(): Int = data.stack.damageValue
+
+    fun repairDurability(amount: Int): Int {
+        val damage = getDurabilityDamage()
+        val repaired = minOf(amount, damage)
+        if (repaired <= 0) return 0
+        data.stack.damageValue = damage - repaired
+        return repaired
+    }
+
     fun getBaseWeight(): Double = data.getDefault().weight
 
     // ── Gun Properties ──
