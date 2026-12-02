@@ -22,6 +22,7 @@
     "ServerPlayerMixin",
     "SteelPipeFallMixin",
     "VillagerMixin",
+    "WanderingTraderMixin",
     "tacz.EntityUtilMixin"
   ],
   "client": [

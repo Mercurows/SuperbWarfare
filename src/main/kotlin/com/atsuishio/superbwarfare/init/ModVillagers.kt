@@ -1,8 +1,6 @@
 package com.atsuishio.superbwarfare.init
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.Mod.Companion.loc
-import com.atsuishio.superbwarfare.item.container.SmallContainerBlockItem
 import com.google.common.collect.ImmutableSet
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.entity.ai.village.poi.PoiType
@@ -14,7 +12,6 @@ import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.common.BasicItemListing
 import net.neoforged.neoforge.event.village.VillagerTradesEvent
-import net.neoforged.neoforge.event.village.WandererTradesEvent
 import net.neoforged.neoforge.registries.DeferredHolder
 import net.neoforged.neoforge.registries.DeferredRegister
 import java.util.function.Supplier
@@ -581,23 +578,5 @@ object ModVillagers {
             )
             trades[5].addAll(list5)
         }
-    }
-
-    @SubscribeEvent
-    fun addWandererTrade(event: WandererTradesEvent) {
-        val rareTrades = event.rareTrades
-
-        rareTrades.add(
-            BasicItemListing(
-                ItemStack(Items.EMERALD, 16),
-                SmallContainerBlockItem.createInstance(loc("containers/blueprints")), 10, 0, 0.05f
-            )
-        )
-        rareTrades.add(
-            BasicItemListing(
-                ItemStack(Items.EMERALD, 10),
-                SmallContainerBlockItem.createInstance(loc("containers/common")), 10, 0, 0.05f
-            )
-        )
     }
 }
