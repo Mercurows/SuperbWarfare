@@ -42,10 +42,10 @@ class SeatInfo {
     var hasThermalImaging: Boolean = false
 
     @SerialName("MinPitch")
-    var minPitch: Float = -90f
+    var minPitch: Float = -89f
 
     @SerialName("MaxPitch")
-    var maxPitch: Float = 90f
+    var maxPitch: Float = 89f
 
     @SerialName("MinYaw")
     var minYaw: Float = -514f

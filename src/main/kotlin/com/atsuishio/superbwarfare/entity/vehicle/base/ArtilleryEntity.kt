@@ -38,6 +38,10 @@ open class ArtilleryEntity(type: EntityType<*>, world: Level) : VehicleEntity(ty
     open var radius by RADIUS
     open var lockTurret by LOCK_TURRET
 
+    /** 有控制器时 shootVec 的来源；自行火炮应返回当前炮塔世界朝向 */
+    open fun controlledShootVec(controller: Entity): Vector3f =
+        controller.getViewVector(1f).toVector3f()
+
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
         if (getGunData("Main") == null) return InteractionResult.SUCCESS
 
@@ -218,7 +222,8 @@ open class ArtilleryEntity(type: EntityType<*>, world: Level) : VehicleEntity(ty
         }
 
         if (controller != null) {
-            shootVec = controller.getViewVector(1f).toVector3f()
+            // 有乘员时 shootVec 跟随当前炮塔角（自行火炮），下车后 autoAim 目标即当前角
+            shootVec = controlledShootVec(controller)
         } else if (!lockTurret) {
             turretAutoAimFromVector(Vec3(shootVec))
         }
