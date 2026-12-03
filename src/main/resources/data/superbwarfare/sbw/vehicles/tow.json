@@ -75,7 +75,7 @@
       "BarrelPos": [0, 0.206, 0],
       "TurnSpeed": [10, 10],
       "PitchRange": [-40, 40],
-      "TurnSounds": false
+      "HasTurnSounds": false
     }
   ],
   "OBB": [

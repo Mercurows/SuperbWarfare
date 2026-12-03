@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
@@ -65,7 +66,12 @@ class TurretInfo {
     @SerialName("MaxHealth")
     var maxHealth: Float = 0f
 
+    /** 是否播放默认转动音效 */
+    @SerialName("HasTurnSounds")
+    var hasTurnSounds: Boolean = true
+
+    /** 自定义转动音效列表；非空时优先随机播放这些音效 */
     @SerialName("TurnSounds")
-    var turnSounds: Boolean = true
+    var turnSounds: List<SerializedResourceLocation> = emptyList()
 
 }

@@ -85,7 +85,7 @@
       "TurnSpeed": [10, 10],
       "YawRange": [0, 0],
       "PitchRange": [-90, 10],
-      "TurnSounds": false
+      "HasTurnSounds": false
     }
   ],
   "OBB": [

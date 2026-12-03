@@ -322,8 +322,8 @@
       "BarrelPos": [0, 0, 0],
       "TurnSpeed": [20, 20],
       "PitchRange": [-20, 60],
-      "TurnSounds": true,
-      "DefaultYaw": 180
+      "DefaultYaw": 180,
+      "HasTurnSounds": true
     }
   ]
 }

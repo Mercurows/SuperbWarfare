@@ -1075,6 +1075,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                         station.clampAngles()
                     }
                 }
+                weaponStationTurnSound(
+                    station,
+                    station.pitch - station.pitchO,
+                    Mth.wrapDegrees(station.yaw - station.yawO)
+                )
             }
             return
         }
@@ -2044,25 +2049,41 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
     }
 
-    open fun turretTurnSound(diffX: Float, diffY: Float, pitch: Float) {
-        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && (getTurret(0)?.def?.turnSounds ?: true)) {
-            level().playLocalSound(
-                this.x,
-                this.y + this.bbHeight * 0.5,
-                this.z,
-                ModSounds.TURRET_TURN.get(),
-                this.soundSource,
-                min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat(),
-                (random.nextFloat() * 0.05f + pitch),
-                false
-            )
+    /** 解析转动音效：自定义列表优先，无有效自定义音效时回退默认音效。 */
+    private fun resolveTurnSound(
+        hasTurnSounds: Boolean,
+        customSounds: List<net.minecraft.resources.ResourceLocation>
+    ): SoundEvent? {
+        if (customSounds.isNotEmpty()) {
+            for (id in customSounds) {
+                ForgeRegistries.SOUND_EVENTS.getValue(id)?.let { return it }
+            }
         }
+        return if (hasTurnSounds) ModSounds.TURRET_TURN.get() else null
     }
 
-    /** 额外炮塔独立音效（按炮塔位置播放，并读取该炮塔自己的 TurnSounds） */
+    open fun turretTurnSound(diffX: Float, diffY: Float, pitch: Float) {
+        if (!level().isClientSide || (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f)) return
+        val def = getTurret(0)?.def
+        val sound = if (def != null) resolveTurnSound(def.hasTurnSounds, def.turnSounds) else ModSounds.TURRET_TURN.get()
+        if (sound == null) return
+        level().playLocalSound(
+            this.x,
+            this.y + this.bbHeight * 0.5,
+            this.z,
+            sound,
+            this.soundSource,
+            min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat(),
+            (random.nextFloat() * 0.05f + pitch),
+            false
+        )
+    }
+
+    /** 炮塔独立音效（按炮塔位置播放，读取该炮塔自己的 HasTurnSounds/TurnSounds） */
     open fun turretTurnSoundById(turret: VehicleTurretRuntime, diffX: Float, diffY: Float, pitch: Float = 0.95f) {
-        if (!level().isClientSide || !turret.def.turnSounds) return
+        if (!level().isClientSide) return
         if (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f) return
+        val sound = resolveTurnSound(turret.def.hasTurnSounds, turret.def.turnSounds) ?: return
         val transform = getTurretTransformById(turret.def.id, 1f)
         val position = transformPosition(transform, 0.0, 0.0, 0.0)
         if (!position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite()) return
@@ -2073,12 +2094,26 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             position.x,
             position.y,
             position.z,
-            ModSounds.TURRET_TURN.get(),
+            sound,
             this.soundSource,
             volume,
             soundPitch,
             false
         )
+    }
+
+    /** 武器站独立音效（按武器站位置播放，读取 WeaponStationInfo 的 HasTurnSounds/TurnSounds） */
+    private fun weaponStationTurnSound(station: WeaponStationRuntime, diffX: Float, diffY: Float) {
+        if (!level().isClientSide) return
+        if (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f) return
+        val sound = resolveTurnSound(station.def.hasTurnSounds, station.def.turnSounds) ?: return
+        val transform = getStationTransformById(station.def.id, 1f)
+        val position = transformPosition(transform, 0.0, 0.0, 0.0)
+        if (!position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite()) return
+        val volume = min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat()
+        val soundPitch = random.nextFloat() * 0.05f + 0.95f
+        if (!volume.isFinite() || !soundPitch.isFinite()) return
+        level().playLocalSound(position.x, position.y, position.z, sound, this.soundSource, volume, soundPitch, false)
     }
 
     /**

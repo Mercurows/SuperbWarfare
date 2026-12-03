@@ -485,7 +485,7 @@
       "BarrelPos": [0.0, 0.704, 0.81],
       "TurnSpeed": [7, 6],
       "PitchRange": [-4, 30],
-      "TurnSounds": true
+      "HasTurnSounds": true
     }
   ],
   "WeaponStations": [
