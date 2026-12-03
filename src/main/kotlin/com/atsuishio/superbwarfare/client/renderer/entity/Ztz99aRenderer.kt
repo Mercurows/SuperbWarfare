@@ -4,9 +4,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
 
 class Ztz99aRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun getBoneRotX(t: Float): Float {
         if (t <= 0.0833) return 0F

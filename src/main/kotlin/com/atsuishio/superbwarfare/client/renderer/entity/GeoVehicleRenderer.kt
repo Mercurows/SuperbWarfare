@@ -70,9 +70,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     var recoilShake = 0f
 
-    var hideForTurretControllerWhileZooming = false
-    var hideForWeaponStationControllerWhileZooming = false
-    var hideFlare = false
 
     private var seatsCache: MutableList<SeatInfo>? = null
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
@@ -207,13 +204,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             )
         }
 
-        if (!isLOD && !hideFlare && !entity.sympatheticDetonated && flareFlag && !(ClientEventHandler.zoomVehicle && (hideForTurretControllerWhileZooming || hideForWeaponStationControllerWhileZooming))) {
+        if (!isLOD && !entity.sympatheticDetonated && flareFlag) {
             val flareModel = flareModelInstance
 
             if (flareModel != null) {
                 for (flare in flareBones) {
-                    // 火光只跟随“该骨骼所在炮塔是否被隐藏”；炮塔可见时即使 FP/瞄准也显示
-                    if (isFlareInHiddenTurret(instance, flare, hiddenTurretIds, entity)) continue
+                    // 火光只跟随所属炮塔/武器站骨骼的实际可见性，不再单独解析隐藏 Id
+                    if (isFlareParentHidden(instance, flare)) continue
                     poseStack.pushPose()
                     poseStack.mulPoseMatrix(flare.getGlobalTransform(instance))
                     val flareDef = flare.definition()
@@ -509,14 +506,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         recoilShake = Mth.lerp(partialTicks, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
 
-        hideFlare = false
-        hideForTurretControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && localPlayer != null && entity.controlsAnyTurret(entity.getSeatIndex(localPlayer))
-        hideForWeaponStationControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && run {
-                val seatIndex = if (localPlayer == null) -1 else entity.getSeatIndex(localPlayer)
-                entity.controlledWeaponStationIds(seatIndex).isNotEmpty()
-            }
     }
 
     open fun renderCustomPart(
@@ -649,21 +638,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             bone.rotation.rotationX(-getBoneRotX(t) * Mth.DEG_TO_RAD)
         }
 
-        // 瞄准时隐藏车体
-        val hideWhenZooming = hideForTurretControllerWhileZooming() ||
-                VehicleResource.compute(entity).hideForTurretControllerWhileZooming
-        val root = instance.getBone("root")
-        if (root != null) {
-            // 不能只在 zoom 时赋值：否则 zoom 结束/换视角后 root 可能一直保持隐藏。
-            root.visible = !hideForTurretControllerWhileZooming
-        }
-
-        // 瞄准时隐藏乘客武器站
-        val passengerWeaponStation = instance.getBone("passengerWeaponStation")
-        if (passengerWeaponStation != null && hideWhenZooming) {
-            passengerWeaponStation.visible = !hideForWeaponStationControllerWhileZooming
-        }
-
         // 射击时带来的车体摇晃视觉效果
         val base = instance.getBone("base")
         if (base != null) {
@@ -733,14 +707,31 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        // 多武器站骨骼
+        // 多武器站骨骼；按座位 HideWeaponStationsInFirstPerson/Aiming 隐藏
+        val hiddenWeaponStationIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) emptySet() else buildSet {
+                if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                    addAll(seat.hideWeaponStationsInFirstPerson())
+                }
+                if (ClientEventHandler.zoomVehicle) {
+                    addAll(seat.hideWeaponStationsInAiming())
+                }
+            }
+        }
         for (station in entity.weaponStations) {
-            instance.getBone(station.def.yawBone)?.rotation?.rotationY(
-                Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD
-            )
-            instance.getBone(station.def.pitchBone)?.rotation?.rotationX(
-                -Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD
-            )
+            val visible = !(entity.isWreck && entity.sympatheticDetonated) &&
+                    !hiddenWeaponStationIds.contains(station.def.id)
+            instance.getBone(station.def.yawBone)?.let {
+                it.rotation.rotationY(Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD)
+                it.visible = visible
+            }
+            instance.getBone(station.def.pitchBone)?.let {
+                it.rotation.rotationX(-Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD)
+                it.visible = visible
+            }
         }
 
         this.transformCustomModelPartByScript(entity, instance, poseStack, entityYaw, partialTicks)
@@ -865,36 +856,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         )
     }
 
-    /**
-     * 判断 flare 骨骼是否属于当前被隐藏的炮塔：
-     * - main 对应 turret/barrel 子树；
-     * - extra 对应 TurretInfo 的 YawBone/PitchBone 子树。
-     * 只依据骨骼祖先关系，不影响其它炮塔的火光。
-     */
-    private fun isFlareInHiddenTurret(
-        instance: VehicleModelInstance,
-        flare: BoneState,
-        hiddenTurretIds: Set<String>,
-        entity: T
-    ): Boolean {
-        if (hiddenTurretIds.isEmpty()) return false
-        val hiddenBoneNames = HashSet<String>()
-        for (id in hiddenTurretIds) {
-            val def = entity.turretRuntime(id)?.def ?: continue
-            hiddenBoneNames.add(def.yawBone)
-            hiddenBoneNames.add(def.pitchBone)
-        }
-        var current: BoneState? = flare
-        while (current != null) {
-            if (hiddenBoneNames.contains(current.name())) return true
-            val parent = current.parentIndex()
-            current = if (parent >= 0) instance.getBone(parent) else null
-        }
-
-        // 除了 HideTurrets，还要尊重炮塔实际可见性（损坏/消失等）：
-        // 从 flare 的父骨骼开始检查，避免把主 pass 中故意隐藏的 flare.visible 算进去。
-        val parentIndex = flare.parentIndex()
-        current = if (parentIndex >= 0) instance.getBone(parentIndex) else null
+    /** 火光简单跟随祖先骨骼可见性：炮塔/武器站骨骼被隐藏时自然一起隐藏。 */
+    private fun isFlareParentHidden(instance: VehicleModelInstance, flare: BoneState): Boolean {
+        var current = if (flare.parentIndex() >= 0) instance.getBone(flare.parentIndex()) else null
         while (current != null) {
             if (!current.visible) return true
             val parent = current.parentIndex()
@@ -903,7 +867,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         return false
     }
 
-    open fun hideForTurretControllerWhileZooming() = false
 
     open fun getCurrentModelEntry(poseStack: PoseStack, entity: T): VehicleModelEntry? {
         val entries = entity.getModelEntries()

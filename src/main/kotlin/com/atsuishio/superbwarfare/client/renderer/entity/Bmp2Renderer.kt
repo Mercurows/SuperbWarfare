@@ -11,9 +11,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
 
 class Bmp2Renderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun renderScale(): Float {
         return 0.9f

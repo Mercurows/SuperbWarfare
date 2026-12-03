@@ -15,9 +15,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.util.Mth
 
 class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun transformCustomModelPart(
         entity: AutoAimableEntity,

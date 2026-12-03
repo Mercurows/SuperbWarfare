@@ -10,9 +10,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
 
 class Plz05Renderer(manager: EntityRendererProvider.Context) : BasicArtilleryRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun transformCustomModelPart(
         entity: ArtilleryEntity,
