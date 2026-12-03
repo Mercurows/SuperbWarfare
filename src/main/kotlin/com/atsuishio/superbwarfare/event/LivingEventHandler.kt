@@ -85,8 +85,14 @@ object LivingEventHandler {
     @SubscribeEvent
     fun onLivingChangeTargetEvent(event: LivingChangeTargetEvent) {
         val entity = event.entity
+        if (entity !is Mob) return
+        if (event.targetType == LivingChangeTargetEvent.LivingTargetType.MOB_TARGET
+            && RemoteControl.isExcludedMobTarget(entity, event.newAboutToBeSetTarget)
+        ) {
+            event.newAboutToBeSetTarget = null
+        }
         val vehicle = entity.vehicle
-        if (entity is Mob && vehicle is VehicleEntity) {
+        if (vehicle is VehicleEntity) {
             if (entity === vehicle.getNthEntity(vehicle.turretControllerSeatFor(0))) {
                 if (event.newAboutToBeSetTarget != null) {
                     vehicle.aiTurretTargetUUID = event.newAboutToBeSetTarget!!.getStringUUID()
