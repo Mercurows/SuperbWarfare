@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.projectile
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.entity.MountDisplayRenderer
 import com.atsuishio.superbwarfare.entity.projectile.BasicGeoProjectileEntity
@@ -21,14 +22,15 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EntityType
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 
 open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, private val modelScale: Float = 1f) :
     EntityRenderer<T>(manager), MountDisplayRenderer where T : Entity, T : BasicGeoProjectileEntity {
     override fun getTextureLocation(entity: T): ResourceLocation {
-        val (_, namespace, id) = entity.type.descriptionId.split(".")
-        return ResourceLocation(namespace, "textures/bedrock/projectile/$id.png")
+        val id = EntityType.getKey(entity.type)
+        return Mod.rl(id.namespace, "textures/bedrock/projectile/${id.path}.png")
     }
 
     override fun shouldShowName(pEntity: T): Boolean {

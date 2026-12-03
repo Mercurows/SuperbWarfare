@@ -188,7 +188,7 @@ javafml 也可以零代码 —— 这是两个分支之间唯一一处"协议级
 
 ## 三、`registry.json` 字段
 
-解析由 `LoaderTest.kt` 里的 `LoaderInfo`、`ItemRegisterInfo` 和 `VehicleRegisterInfo`（kotlinx.serialization）
+解析由 `LoaderTest.kt` 里的 `LoaderInfo`、`ItemRegisterInfo`、`VehicleRegisterInfo` 和 `ProjectileRegisterInfo`（kotlinx.serialization）
 负责，字段名就是 `@SerialName` 的值，**PascalCase**。`Items`、`Guns`、`Attachments` 都是**对象**而非数组：
 **物品 id 就是 key**，value 里不再重复写 id；不同分组不能声明同一个路径。
 
@@ -237,6 +237,31 @@ javafml 也可以零代码 —— 这是两个分支之间唯一一处"协议级
 示例 `sbwloadertest:tom_7` 在 `data/sbwloadertest/sbw/vehicles/tom_7.json` 中定义载具属性，
 在 `assets/sbwloadertest/sbw/vehicles/tom_7.json` 中关联模型、贴图和渲染脚本。启动后可用
 `/summon sbwloadertest:tom_7` 生成。改动 `Vehicles` 的注册声明后需要重启游戏或服务端。
+
+### 投射物代注册
+
+在 `META-INF/sbw/registry.json` 中加入 `Projectiles`，例如：
+
+```json
+{
+  "FormatVersion": 1,
+  "Projectiles": {
+    "test_projectile": { "Width": 0.25, "Height": 0.25 }
+  }
+}
+```
+
+实体 ID 由声明方的 mod ID 和条目路径组成，例如 `sbwloadertest:test_projectile`。`Width` 和 `Height`
+是碰撞箱尺寸，默认各为 `0.25`，填写时须为有限正数。投射物和载具共用实体注册表，同一个路径只能声明一次。
+
+每项创建一个 `BasicProjectileEntity`，沿用 `FastThrowableProjectile` 的运动、碰撞和同步逻辑。
+客户端自动绑定 `BasicProjectileRenderer`，按实体 ID 读取这两个资源：
+
+- `assets/sbwloadertest/models/bedrock/projectile/test_projectile.geo.json`
+- `assets/sbwloadertest/textures/bedrock/projectile/test_projectile.png`
+
+重启后可用 `/summon sbwloadertest:test_projectile ~ ~2 ~ {Motion:[0.0d,0.4d,0.0d]}` 检查显示。
+枪械和载具武器可在现有的 `Projectile` 字段中引用 `"sbwloadertest:test_projectile"`，发射参数沿用武器数据。
 
 ### 配件数据与跨 mod 枪械适配
 
