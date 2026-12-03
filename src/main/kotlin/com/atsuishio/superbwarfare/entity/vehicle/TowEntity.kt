@@ -111,7 +111,7 @@ class TowEntity(type: EntityType<TowEntity>, world: Level) : VehicleEntity(type,
     override fun vehicleShoot(living: LivingEntity?, uuid: UUID?, targetPos: Vec3?) {
         super.vehicleShoot(living, uuid, targetPos)
 
-        val barrelVector = getBarrelVector(1f)
+        val barrelVector = getBarrelVector(0, 1f)
         val pos = getShootPos(living, 1f).add(barrelVector.scale(-0.5))
         val ab = AABB(pos, pos).inflate(0.75).move(barrelVector.scale(-2.0)).expandTowards(barrelVector.scale(-5.0))
         val coolDown = Math.ceil(20f / (vehicleWeaponRpm(0).toFloat() / 60)).toInt()

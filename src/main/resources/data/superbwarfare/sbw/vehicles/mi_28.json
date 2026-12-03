@@ -141,9 +141,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.077, 2.26]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "Rocket": {
@@ -236,8 +236,8 @@
           [2.245, 1.253, 0]
         ],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["Barrel"],
-        "ViewDirection": "Barrel"
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main"
       }
     },
     "SeekMissile": {
@@ -251,7 +251,7 @@
           "ShouldUnload": false,
           "Override": {
             "SeekWeaponInfo": {
-              "SeekDirection": "Barrel",
+              "SeekDirection": "Barrel:main",
               "SeekRange": 512,
               "SeekAngle": 20,
               "SeekTime": 20,
@@ -266,7 +266,7 @@
           "ShouldUnload": false,
           "Override": {
             "SeekWeaponInfo": {
-              "SeekDirection": "Barrel",
+              "SeekDirection": "Barrel:main",
               "InputBlockPos": true
             }
           }
@@ -285,7 +285,7 @@
       "ProjectileLife": 3600,
       "Velocity": 3,
       "SeekWeaponInfo": {
-        "SeekDirection": "Barrel",
+        "SeekDirection": "Barrel:main",
         "MaxGuidedRange": 16000,
         "SeekRange": 1024,
         "SeekAngle": 20,
@@ -303,8 +303,8 @@
         "Transform": "Vehicle",
         "ShootPositionForHud": [0, 0.797, 4.219],
         "Positions": [[-1.98, 0.89, 0], [1.98, 0.89, 0]],
-        "Directions": ["Barrel"],
-        "ViewDirection": "Barrel",
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {

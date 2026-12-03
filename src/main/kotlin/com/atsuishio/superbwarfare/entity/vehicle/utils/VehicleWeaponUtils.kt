@@ -39,7 +39,7 @@ object VehicleWeaponUtils {
         if (driver != null && pos != null) {
             val aimPos = vehicle.boundingBox.center.add(driver.getViewVector(1f).scale(512.0))
 
-            val transform = vehicle.getTurretTransform(1f)
+            val transform = vehicle.getTurretTransform(0, 1f)
             val worldPosition = transformPosition(transform, pos.x, pos.y, pos.z)
 
             val aimVec = Vec3(worldPosition.x, worldPosition.y, worldPosition.z).vectorTo(aimPos)
@@ -58,7 +58,7 @@ object VehicleWeaponUtils {
         var ySpeed = vehicle.turretTurnYSpeed
         var xSpeed = vehicle.turretTurnXSpeed
 
-        val barrelVector = vehicle.getBarrelVector(1f)
+        val barrelVector = vehicle.getBarrelVector(0, 1f)
         val diffY = Mth.wrapDegrees(-getYRotFromVector(shootVec) + getYRotFromVector(barrelVector)).toFloat()
         val diffX = Mth.wrapDegrees(-getXRotFromVector(shootVec) + getXRotFromVector(barrelVector)).toFloat()
 
@@ -70,15 +70,21 @@ object VehicleWeaponUtils {
         val min = -ySpeed
         val max = ySpeed
 
-        vehicle.turretXRot = Mth.clamp(
-            vehicle.turretXRot + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed),
-            -vehicle.turretMaxPitch + vehicle.customTurretMaxPitch,
-            -vehicle.turretMinPitch - vehicle.customTurretMinPitch
+        vehicle.setTurretPitch(
+            0,
+            Mth.clamp(
+                vehicle.getTurretPitch(0) + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed),
+                -vehicle.turretMaxPitch + vehicle.customTurretMaxPitch,
+                -vehicle.turretMinPitch - vehicle.customTurretMinPitch
+            )
         )
-        vehicle.turretYRot = Mth.clamp(
-            vehicle.turretYRot - Mth.clamp(1f * diffY, min, max),
-            -vehicle.turretMaxYaw,
-            -vehicle.turretMinYaw
+        vehicle.setTurretYaw(
+            0,
+            Mth.clamp(
+                vehicle.getTurretYaw(0) - Mth.clamp(1f * diffY, min, max),
+                -vehicle.turretMaxYaw,
+                -vehicle.turretMinYaw
+            )
         )
 
         vehicle.turretYRotLock = Mth.clamp(-1f * diffY, min, max)

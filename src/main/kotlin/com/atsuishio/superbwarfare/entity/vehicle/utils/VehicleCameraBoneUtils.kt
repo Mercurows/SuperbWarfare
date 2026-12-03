@@ -194,12 +194,12 @@ object VehicleCameraBoneUtils {
     private fun applyVehicleBonePose(vehicle: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float) {
         instance.resetPose()
 
-        val turretYRot = Mth.lerp(partialTicks, vehicle.turretYRotO, vehicle.turretYRot)
-        val turretXRot = Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)
+        val turretYaw = Mth.lerp(partialTicks, vehicle.getTurretYawO(0), vehicle.getTurretYaw(0))
+        val turretPitch = Mth.lerp(partialTicks, vehicle.getTurretPitchO(0), vehicle.getTurretPitch(0))
 
         instance.getBone("passengerWeaponStationYaw")?.rotation?.rotationY(
             Mth.lerp(partialTicks, vehicle.gunYRotO, vehicle.gunYRot) * Mth.DEG_TO_RAD
-                    - turretYRot * Mth.DEG_TO_RAD
+                    - turretYaw * Mth.DEG_TO_RAD
         )
 
         instance.getBone("passengerWeaponStationPitch")?.rotation?.rotationX(

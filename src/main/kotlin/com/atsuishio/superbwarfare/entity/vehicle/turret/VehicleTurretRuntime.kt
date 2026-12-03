@@ -37,7 +37,7 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     val pitchSpeed: Float get() = def.turnSpeed.x
     val minYaw: Float get() = def.yawRange.x
     val maxYaw: Float get() = def.yawRange.y
-    // 状态 pitch 沿用旧 turretXRot 约定：负 = 抬头，正 = 低头。
+    // 状态 pitch 沿用旧 getTurretPitch(0) 约定：负 = 抬头，正 = 低头。
     // 数据 PitchRange 与旧 TurretPitchRange 一致（min/max 仰角），因此状态范围取反。
     val minPitch: Float get() = -def.pitchRange.y
     val maxPitch: Float get() = -def.pitchRange.x

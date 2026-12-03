@@ -64,7 +64,6 @@ import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.tools.OBB.Part.*
-import com.atsuishio.superbwarfare.tools.VectorTool.combineRotationsTurret
 import com.atsuishio.superbwarfare.tools.VectorTool.lerpGetEntityBoundingBoxCenter
 import com.atsuishio.superbwarfare.world.saveddata.TDMSavedData
 import com.google.common.collect.ImmutableList
@@ -418,30 +417,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             loiterParams = Quaternionf(loiterParams.x(), loiterParams.y(), loiterParams.z(), v.toFloat())
         }
 
-    open var turretYRot: Float
-        get() = primaryTurretRuntime?.yaw ?: 0f
-        set(value) {
-            primaryTurretRuntime?.yaw = value
-        }
-
-    open var turretXRot: Float
-        get() = primaryTurretRuntime?.pitch ?: 0f
-        set(value) {
-            primaryTurretRuntime?.pitch = value
-        }
-
-    open var turretYRotO: Float
-        get() = primaryTurretRuntime?.yawO ?: 0f
-        set(value) {
-            primaryTurretRuntime?.yawO = value
-        }
-
-    open var turretXRotO: Float
-        get() = primaryTurretRuntime?.pitchO ?: 0f
-        set(value) {
-            primaryTurretRuntime?.pitchO = value
-        }
-
     open var turretYRotLock = 0f
 
     // ===== 多炮塔运行时（main 也是普通炮塔） =====
@@ -472,6 +447,34 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             return list
         }
 
+    open fun getTurret(index: Int): VehicleTurretRuntime? = turrets.getOrNull(index)
+
+    open fun getTurretId(index: Int): String? = getTurret(index)?.def?.id
+
+    open fun getTurretYaw(index: Int): Float = getTurret(index)?.yaw ?: 0f
+
+    open fun setTurretYaw(index: Int, value: Float) {
+        getTurret(index)?.yaw = value
+    }
+
+    open fun getTurretPitch(index: Int): Float = getTurret(index)?.pitch ?: 0f
+
+    open fun setTurretPitch(index: Int, value: Float) {
+        getTurret(index)?.pitch = value
+    }
+
+    open fun getTurretYawO(index: Int): Float = getTurret(index)?.yawO ?: 0f
+
+    open fun setTurretYawO(index: Int, value: Float) {
+        getTurret(index)?.yawO = value
+    }
+
+    open fun getTurretPitchO(index: Int): Float = getTurret(index)?.pitchO ?: 0f
+
+    open fun setTurretPitchO(index: Int, value: Float) {
+        getTurret(index)?.pitchO = value
+    }
+
     open fun turretRuntime(id: String?): VehicleTurretRuntime? =
         if (id.isNullOrBlank()) null else turrets.firstOrNull { it.def.id == id }
 
@@ -480,7 +483,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             it.def.id == id && it.def.turret.isNotBlank()
         }
 
-    open fun hasLegacyTurret(): Boolean = primaryTurretRuntime != null
+    open fun hasLegacyTurret(): Boolean = getTurret(0) != null
 
     /** 该座位是否配置了第三人称视角定位骨（用于决定第三人称是否鼠标直接控制炮塔） */
     open fun seatHasThirdPersonBone(seatIndex: Int): Boolean {
@@ -498,7 +501,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (explicit.isNotEmpty()) {
             return explicit.filter { id -> turretRuntime(id) != null }
         }
-        return if (hasLegacyTurret() && seatIndex == turretControllerIndex) listOfNotNull(primaryTurretId) else emptyList()
+        return if (hasLegacyTurret() && seatIndex == turretControllerIndex) listOfNotNull(getTurretId(0)) else emptyList()
     }
 
     open fun controlledTurrets(seatIndex: Int): List<VehicleTurretRuntime> =
@@ -521,8 +524,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     /** 客户端：按当前相机屏幕轴把额外炮塔 aim 转向，生成新的绝对 yaw/pitch。 */
     open fun applyTurretDirectInput(turret: VehicleTurretRuntime) {
         if (turret.damaged) return
-        val yawInput = turret.directYawInput
-        val pitchInput = turret.directPitchInput
+        // 单 tick 鼠标增量限制在 (-180,180)，否则高灵敏度下一次移动超过半圈时，
+        // 方向向量/最短角差会把“向左”解成“向右”。
+        val yawInput = Mth.clamp(turret.directYawInput, -179f, 179f)
+        val pitchInput = Mth.clamp(turret.directPitchInput, -89f, 89f)
         turret.directYawInput = 0f
         turret.directPitchInput = 0f
         val hasInput = yawInput != 0f || pitchInput != 0f
@@ -783,7 +788,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (seat != null && (seat.minPitch > -90f || seat.maxPitch < 90f) &&
             (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
         ) {
-            // 统一使用 turretXRot 状态约定：正=低头，座位范围取 [-maxPitch, -minPitch]
+            // 统一使用 getTurretPitch(0) 状态约定：正=低头，座位范围取 [-maxPitch, -minPitch]
             val hook = turret.def.useVehicleTurretHooks
             val customMin = if (hook) customTurretMinPitch else 0f
             val customMax = if (hook) customTurretMaxPitch else 0f
@@ -1798,7 +1803,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun turretTurnSound(diffX: Float, diffY: Float, pitch: Float) {
-        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && (primaryTurretRuntime?.def?.turnSounds ?: true)) {
+        if (level().isClientSide && (Math.abs(diffY) > 0.5 || Math.abs(diffX) > 0.5) && (getTurret(0)?.def?.turnSounds ?: true)) {
             level().playLocalSound(
                 this.x,
                 this.y + this.bbHeight * 0.5,
@@ -2433,8 +2438,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      * @param buffer the packet buffer to write into.
      */
     override fun writeSpawnData(buffer: FriendlyByteBuf) {
-        buffer.writeFloat(turretYRot)
-        buffer.writeFloat(turretXRot)
         buffer.writeFloat(gunYRot)
         buffer.writeFloat(gunXRot)
         buffer.writeFloat(turretYRotLock)
@@ -2460,8 +2463,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      * @param additionalData the packet buffer to read from.
      */
     override fun readSpawnData(additionalData: FriendlyByteBuf) {
-        turretYRot = additionalData.readFloat()
-        turretXRot = additionalData.readFloat()
         gunYRot = additionalData.readFloat()
         gunXRot = additionalData.readFloat()
         turretYRotLock = additionalData.readFloat()
@@ -2482,8 +2483,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         // Sync interpolation baseline frames
-        turretYRotO = turretYRot
-        turretXRotO = turretXRot
+        setTurretYawO(0, getTurretYaw(0))
+        setTurretPitchO(0, getTurretPitch(0))
         gunYRotO = gunYRot
         gunXRotO = gunXRot
     }
@@ -2580,19 +2581,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         serverPitch = compound.getFloat("ServerPitch")
 
         // Restore turret & gun orientation from NBT
-        if (compound.contains("TurretYRot")) {
-            turretYRot = compound.getFloat("TurretYRot")
-            loadExtraTurretStates(compound.getCompound("ExtraTurrets"))
-            turretXRot = compound.getFloat("TurretXRot")
-            gunYRot = compound.getFloat("GunYRot")
-            gunXRot = compound.getFloat("GunXRot")
-            turretYRotLock = compound.getFloat("TurretYRotLock")
-
-            turretYRotO = turretYRot
-            turretXRotO = turretXRot
-            gunYRotO = gunYRot
-            gunXRotO = gunXRot
-        }
+        loadExtraTurretStates(compound.getCompound("ExtraTurrets"))
+        gunYRot = compound.getFloat("GunYRot")
+        gunXRot = compound.getFloat("GunXRot")
+        turretYRotLock = compound.getFloat("TurretYRotLock")
+        setTurretYawO(0, getTurretYaw(0))
+        setTurretPitchO(0, getTurretPitch(0))
+        gunYRotO = gunYRot
+        gunXRotO = gunXRot
 
         // Restore flight modes from NBT
         if (compound.contains("HoverMode")) {
@@ -2744,9 +2740,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         compound.putFloat("ServerPitch", serverPitch)
 
         // Save turret & gun orientation to NBT
-        compound.putFloat("TurretYRot", turretYRot)
         compound.put("ExtraTurrets", saveExtraTurretStates())
-        compound.putFloat("TurretXRot", turretXRot)
         compound.putFloat("GunYRot", gunYRot)
         compound.putFloat("GunXRot", gunXRot)
         compound.putFloat("TurretYRotLock", turretYRotLock)
@@ -2822,8 +2816,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         // Turrets
-        tag.putFloat("TurretYRot", turretYRot)
-        tag.putFloat("TurretXRot", turretXRot)
         tag.putFloat("GunYRot", gunYRot)
         tag.putFloat("GunXRot", gunXRot)
 
@@ -3409,8 +3401,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         this.prevRoll = this.roll
 
         //        this.wasInCarMusicPlaying = this.inCarMusicPlaying();
-        turretYRotO = this.turretYRot
-        turretXRotO = this.turretXRot
+        setTurretYawO(0, getTurretYaw(0))
+        setTurretPitchO(0, getTurretPitch(0))
         for (turret in turrets) {
             turret.markPrevious()
         }
@@ -3642,15 +3634,17 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         this.tickTurrets()
 
-        val deltaT = abs(this.turretYRot - turretYRotO)
-        while (this.turretYRot > 360f) {
-            this.turretYRot -= 720f
-            turretYRotO = this.turretYRot - deltaT
+        val deltaT = abs(getTurretYaw(0) - getTurretYawO(0))
+        var normalizedYaw = getTurretYaw(0)
+        while (normalizedYaw > 360f) {
+            normalizedYaw -= 720f
+            setTurretYawO(0, normalizedYaw - deltaT)
         }
-        while (this.turretYRot <= -360f) {
-            this.turretYRot += 720f
-            turretYRotO = deltaT + this.turretYRot
+        while (normalizedYaw <= -360f) {
+            normalizedYaw += 720f
+            setTurretYawO(0, deltaT + normalizedYaw)
         }
+        setTurretYaw(0, normalizedYaw)
 
         val deltaG = abs(this.gunYRot - gunYRotO)
         while (this.gunYRot > 180f) {
@@ -3735,7 +3729,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             // 创造弹药盒可无限供弹：即使载具物品栏内没有诱饵物品也能装填。
             val hasInfiniteDecoyAmmo = hasCreativeAmmoBoxCached()
             if (this.hasSmokeDecoy()) {
-                releaseSmokeDecoy(getTurretVector(1f))
+                releaseSmokeDecoy(getTurretVector(0, 1f))
             } else {
                 releaseDecoy()
             }
@@ -4023,7 +4017,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
             // Zero out turret/barrel OBBs after sympathetic detonation.
             if (hasTurret() && sympatheticDetonated
-                && (obbInfo.transform.equals("Turret") || obbInfo.transform.equals("Barrel"))
+                && (obbInfo.transform?.startsWith("Turret") == true || obbInfo.transform?.startsWith("Barrel") == true)
             ) {
                 obb.setExtents(Vector3d(0.0, 0.0, 0.0))
             }
@@ -4220,16 +4214,19 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      * active=true（第一人称/瞄准）时角度由客户端直接写入；active=false（第三人称）时走旧视线追随。
      */
     open fun clampTurretAngles() {
-        turretYRot = Mth.clamp(turretYRot, -turretMaxYaw, -turretMinYaw)
-        turretXRot = Mth.clamp(
-            turretXRot,
-            -turretMaxPitch + customTurretMaxPitch,
-            -turretMinPitch - customTurretMinPitch
+        setTurretYaw(0, Mth.clamp(getTurretYaw(0), -turretMaxYaw, -turretMinYaw))
+        setTurretPitch(
+            0,
+            Mth.clamp(
+                getTurretPitch(0),
+                -turretMaxPitch + customTurretMaxPitch,
+                -turretMinPitch - customTurretMinPitch
+            )
         )
     }
 
     /**
-     * 控制炮塔的玩家座位对应的有效水平偏航范围（已对齐到当前 turretYRot 附近）。
+     * 控制炮塔的玩家座位对应的有效水平偏航范围（已对齐到当前 getTurretYaw(0) 附近）。
      *
      * 若坐位显式配置了 MinYaw/MaxYaw（非默认 ±514）且坐位固定在车体坐标系
      * （Vehicle / VehicleFlat），则把“坐位朝向 + 视角偏航限位”映射到炮塔本地偏航：
@@ -4256,7 +4253,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
                 if (horizontal > 1.0E-4) {
                     val centerYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
-                    val turn = 360f * Math.round((turretYRot - centerYaw) / 360f)
+                    val turn = 360f * Math.round((getTurretYaw(0) - centerYaw) / 360f)
                     val seatLow = centerYaw - seat.maxYaw + turn
                     val seatHigh = centerYaw - seat.minYaw + turn
                     if (low <= high) {
@@ -4289,7 +4286,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     val wrappedTurretYRot: Float
-        get() = Mth.wrapDegrees(turretYRot)
+        get() = Mth.wrapDegrees(getTurretYaw(0))
 
     open val customTurretMinPitch: Float
         /**
@@ -4311,10 +4308,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         var vec3 = getTransformDirection(1f, entity)
 
-        if ((seat.transform == "Barrel" && turretControllerIndex == getSeatIndex(entity)) ||
+        if ((seat.transform.startsWith("Barrel") && turretControllerIndex == getSeatIndex(entity)) ||
             (seat.transform == "WeaponStationBarrel" && passengerWeaponStationControllerIndex == getSeatIndex(entity))
         ) {
-            vec3 = getTransformDirectionFromString(1f, entity, "Turret")
+            vec3 = getTransformDirectionFromString(1f, entity, "Turret:" + (getTurretId(0) ?: "main"))
         }
 
         val minPitch = -seat.maxPitch + customTurretMaxPitch
@@ -4331,7 +4328,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         entity.yRotO += f3 - f2
         entity.yRot = entity.yRot + f3 - f2
 
-        if (seat.transform == "Turret" && turretControllerIndex == getSeatIndex(entity)) {
+        // 相机已经由炮管骨骼驱动时，玩家视角不需要再被硬夹到 turret ±16°；
+        // 否则高灵敏度快速转视角会形成“视角撞墙、炮塔继续走”的反向观感。
+        val cameraFollowsBarrel = seat.cameraBone?.direction?.equals("barrel", ignoreCase = true) == true
+        if (!cameraFollowsBarrel && seat.transform.startsWith("Turret") && turretControllerIndex == getSeatIndex(entity)) {
             if (!entity.level().isClientSide) return
             if (mc.options.cameraType != CameraType.FIRST_PERSON) return
 
@@ -4434,15 +4434,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     protected fun registerTransforms() {
         positionTransform["VehicleFlat"] = Function { partialTicks -> this.getVehicleFlatTransform(partialTicks) }
-        positionTransform["Turret"] = Function { partialTicks -> this.getTurretTransform(partialTicks) }
-        positionTransform["Barrel"] = Function { partialTicks -> this.getBarrelTransform(partialTicks) }
         positionTransform["WeaponStation"] = Function { partialTicks -> this.getGunTransform(partialTicks) }
         positionTransform["WeaponStationBarrel"] =
             Function { partialTicks -> this.getPassengerWeaponStationBarrelTransform(partialTicks) }
         positionTransform["Default"] = Function { ticks -> this.getVehicleTransform(ticks) }
 
-        vectorTransform["Turret"] = Function { pPartialTicks -> this.getTurretVector(pPartialTicks) }
-        vectorTransform["Barrel"] = Function { pPartialTicks -> this.getBarrelVector(pPartialTicks) }
         vectorTransform["WeaponStationBarrel"] =
             Function { partialTicks -> this.getPassengerWeaponStationVector(partialTicks) }
         vectorTransform["DeltaMovement"] = Function { _ -> deltaMovement.normalize() }
@@ -4453,8 +4449,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             Function { tick -> VectorTool.combineRotationsPassengerWeaponStation(tick, this) }
         rotationTransform["WeaponStationBarrel"] =
             Function { tick -> VectorTool.combineRotationsPassengerWeaponStationBarrel(tick, this) }
-        rotationTransform["Turret"] = Function { tick -> combineRotationsTurret(tick, this) }
-        rotationTransform["Barrel"] = Function { tick -> VectorTool.combineRotationsBarrel(tick, this) }
         rotationTransform["RotationsYaw"] = Function { tick -> VectorTool.combineRotationsYaw(tick, this) }
         rotationTransform["Default"] = Function { tick -> VectorTool.combineRotations(tick, this) }
     }
@@ -4467,8 +4461,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (string != null && string.startsWith("Turret:")) {
             return getTurretTransformById(string.substringAfter(':'), ticks)
         }
+        if (string != null && string.startsWith("Barrel:")) {
+            return getBarrelTransformById(string.substringAfter(':'), ticks)
+        }
         if (string != null && string.startsWith("StationBarrel:")) {
-            return getStationTransformById(string.substringAfter(':'), ticks)
+            return getStationBarrelTransformById(string.substringAfter(':'), ticks)
         }
         if (string != null && string.startsWith("Station:")) {
             return getStationTransformById(string.substringAfter(':'), ticks)
@@ -4486,8 +4483,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (string != null && string.startsWith("Turret:")) {
             return getTurretVectorById(string.substringAfter(':'), ticks)
         }
+        if (string != null && string.startsWith("Barrel:")) {
+            return getBarrelVectorById(string.substringAfter(':'), ticks)
+        }
         if (string != null && string.startsWith("StationBarrel:")) {
-            return getStationVectorById(string.substringAfter(':'), ticks)
+            return getStationBarrelVectorById(string.substringAfter(':'), ticks)
         }
         if (string != null && string.startsWith("Station:")) {
             return getStationVectorById(string.substringAfter(':'), ticks)
@@ -4527,7 +4527,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getRotationFromString(string: String?, ticks: Float): Quaterniond {
-        if (string != null && (string.startsWith("Turret:") || string.startsWith("Station:") || string.startsWith("StationBarrel:"))) {
+        if (string != null && (string.startsWith("Turret:") || string.startsWith("Barrel:") || string.startsWith("Station:") || string.startsWith("StationBarrel:"))) {
             return Quaterniond().setFromUnnormalized(Matrix3d(getTransformFromString(string, ticks)))
         }
         return rotationTransform
@@ -4963,24 +4963,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         return VehicleVecUtils.getClientVehicleTransform(this, partialTicks)
     }
 
-    private val primaryTurretInfo: TurretInfo?
-        get() = computed().turrets.firstOrNull { it.useVehicleTurretHooks }
-            ?: computed().turrets.firstOrNull()
-
-    private val primaryTurretRuntime: VehicleTurretRuntime?
-        get() = primaryTurretInfo?.let { turretRuntime(it.id) }
-
-    private val primaryTurretId: String?
-        get() = primaryTurretRuntime?.def?.id
-
-    open fun hasTurret() = primaryTurretRuntime != null
+    open fun hasTurret() = getTurret(0) != null
 
     open val turretPos: Vec3?
-        get() = primaryTurretRuntime?.def?.pivot
+        get() = getTurret(0)?.def?.pivot
 
     open val turretControllerIndex: Int
         get() {
-            val primary = primaryTurretId ?: return 0
+            val primary = getTurretId(0) ?: return 0
             val data = computed()
             for (index in data.seats().indices) {
                 if (data.seats()[index].turrets().any { it.trim() == primary }) return index
@@ -4992,40 +4982,40 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         /**
          * @return 炮塔最大俯仰速度
          */
-        get() = primaryTurretRuntime?.def?.turnSpeed?.x ?: 0f
+        get() = getTurret(0)?.def?.turnSpeed?.x ?: 0f
 
     open val turretTurnYSpeed: Float
         /**
          * @return 炮塔最大偏航速度
          */
-        get() = primaryTurretRuntime?.def?.turnSpeed?.y ?: 0f
+        get() = getTurret(0)?.def?.turnSpeed?.y ?: 0f
 
     open val turretMinYaw: Float
         /**
          * @return 炮塔最小偏航
          */
-        get() = primaryTurretRuntime?.def?.yawRange?.x ?: 0f
+        get() = getTurret(0)?.def?.yawRange?.x ?: 0f
 
     open val turretMaxYaw: Float
         /**
          * @return 炮塔最大偏航
          */
-        get() = primaryTurretRuntime?.def?.yawRange?.y ?: 0f
+        get() = getTurret(0)?.def?.yawRange?.y ?: 0f
 
     open val turretMinPitch: Float
         /**
          * @return 炮塔最小俯角
          */
-        get() = primaryTurretRuntime?.def?.pitchRange?.x ?: 0f
+        get() = getTurret(0)?.def?.pitchRange?.x ?: 0f
 
     open val turretMaxPitch: Float
         /**
          * @return 炮塔最大仰角
          */
-        get() = primaryTurretRuntime?.def?.pitchRange?.y ?: 0f
+        get() = getTurret(0)?.def?.pitchRange?.y ?: 0f
 
     open val barrelPosition: Vec3?
-        get() = primaryTurretRuntime?.def?.barrelPos
+        get() = getTurret(0)?.def?.barrelPos
 
     open fun hasPassengerWeaponStation(): Boolean {
         return this.passengerWeaponStationPosition != null
@@ -5081,32 +5071,56 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         /**
          * @return 炮塔自定义俯仰
          */
-        get() = primaryTurretRuntime?.def?.customPitch ?: 0f
-
-    open fun getTurretTransform(partialTicks: Float): Matrix4d {
-        return VehicleVecUtils.getTurretTransform(this, partialTicks)
-    }
-
+        get() = getTurret(0)?.def?.customPitch ?: 0f
 
     /** 按 Id 获取炮塔变换；main 走旧单炮塔路径 */
+    open fun getTurretTransform(index: Int, partialTicks: Float): Matrix4d {
+        val id = getTurretId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return getTurretTransformById(id, partialTicks)
+    }
+
+    open fun getTurretYawTransform(index: Int, partialTicks: Float): Matrix4d {
+        val turret = getTurret(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        val transform = getVehicleTransformWithCustomPitch(partialTicks)
+        val pivot = turret.def.pivot
+        transform.translate(pivot.x, pivot.y, pivot.z)
+        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+        return transform
+    }
+
+    open fun getBarrelTransform(index: Int, partialTicks: Float): Matrix4d {
+        val id = getTurretId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return getBarrelTransformById(id, partialTicks)
+    }
+
+    open fun getTurretVector(index: Int, partialTicks: Float): Vec3 {
+        val id = getTurretId(index) ?: return getViewVector(partialTicks)
+        return getTurretVectorById(id, partialTicks)
+    }
+
+    open fun getBarrelVector(index: Int, partialTicks: Float): Vec3 {
+        val id = getTurretId(index) ?: return getViewVector(partialTicks)
+        return getBarrelVectorById(id, partialTicks)
+    }
+
+    open fun getBarrelRotation(index: Int, partialTicks: Float): Quaterniond {
+        val id = getTurretId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
+        return getBarrelRotationById(id, partialTicks)
+    }
+
+    open fun getTurretRotation(index: Int, partialTicks: Float): Quaterniond {
+        val id = getTurretId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
+        return getTurretRotationById(id, partialTicks)
+    }
+
     open fun getTurretTransformById(id: String, partialTicks: Float): Matrix4d {
-        if (id.isBlank()) return getTurretTransform(partialTicks)
-        val turret = turretRuntime(id)
-        if (turret == null) {
-            return if (id == primaryTurretId) getTurretTransform(partialTicks) else getVehicleTransformWithCustomPitch(partialTicks)
-        }
+        if (id.isBlank()) return getVehicleTransformWithCustomPitch(partialTicks)
+        val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
         val transform = getVehicleTransformWithCustomPitch(partialTicks)
         val yawPivot = turret.def.pivot
-        val pitchPivot = turret.def.pitchPivot ?: yawPivot
-        // 先绕 yaw 轴，再平移到独立 pitch 轴，最后绕 pitch 轴；避免大俯仰角下枪口/武器站起点绕错枢轴
+        // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
         transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
         transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
-        transform.translate(
-            pitchPivot.x - yawPivot.x,
-            pitchPivot.y - yawPivot.y,
-            pitchPivot.z - yawPivot.z
-        )
-        transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, turret.pitchO, turret.pitch)))
         return transform
     }
 
@@ -5117,9 +5131,70 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
     }
 
-    /** 按 Id 获取武器站变换（父炮塔/车体 + 固定安装角；独立轴暂由 station state 处理） */
-    open fun getStationTransformById(id: String, partialTicks: Float): Matrix4d {
+    /** 按 Id 获取炮管/炮口变换（多炮塔通用）：yaw → 炮管安装点 → pitch，保持旧炮口语义 */
+    open fun getBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
+        val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        val yawPivot = turret.def.pivot
+        val pitchPivot = turret.def.pitchPivot ?: yawPivot
+        val transform = getVehicleTransformWithCustomPitch(partialTicks)
+        transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
+        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+        transform.translate(
+            pitchPivot.x - yawPivot.x,
+            pitchPivot.y - yawPivot.y,
+            pitchPivot.z - yawPivot.z
+        )
+        turret.def.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
+        transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, turret.pitchO, turret.pitch)))
+        return transform
+    }
+
+    open fun getBarrelVectorById(id: String, partialTicks: Float): Vec3 {
+        val transform = getBarrelTransformById(id, partialTicks)
+        val root = transformPosition(transform, 0.0, 0.0, 0.0)
+        val target = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
+    }
+
+    /** 按 Id 获取武器站炮管变换 */
+    open fun getStationBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
         val station = weaponStation(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        // 先 yaw/安装角，再平移到炮管安装点，最后 pitch（与旧 barrel 语义一致）
+        val transform = buildStationTransform(station, partialTicks, false)
+        val pos = station.def.barrelPos
+        transform.translate(pos.x, pos.y, pos.z)
+        if (station.def.pitchBone != null) {
+            transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, station.pitchO, station.pitch)))
+        }
+        return transform
+    }
+
+    open fun getStationBarrelVectorById(id: String, partialTicks: Float): Vec3 {
+        val transform = getStationBarrelTransformById(id, partialTicks)
+        val root = transformPosition(transform, 0.0, 0.0, 0.0)
+        val target = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
+    }
+
+    /** 按 Id 获取炮塔/炮管/武器站/武器站炮管的旋转 */
+    open fun getTurretRotationById(id: String, partialTicks: Float): Quaterniond =
+        Quaterniond().setFromUnnormalized(Matrix3d(getTurretTransformById(id, partialTicks)))
+
+    open fun getBarrelRotationById(id: String, partialTicks: Float): Quaterniond =
+        Quaterniond().setFromUnnormalized(Matrix3d(getBarrelTransformById(id, partialTicks)))
+
+    open fun getStationRotationById(id: String, partialTicks: Float): Quaterniond =
+        Quaterniond().setFromUnnormalized(Matrix3d(getStationTransformById(id, partialTicks)))
+
+    open fun getStationBarrelRotationById(id: String, partialTicks: Float): Quaterniond =
+        Quaterniond().setFromUnnormalized(Matrix3d(getStationBarrelTransformById(id, partialTicks)))
+
+    /** 按 Id 获取武器站变换（父炮塔/车体 + 固定安装角；独立轴暂由 station state 处理） */
+    private fun buildStationTransform(
+        station: WeaponStationRuntime,
+        partialTicks: Float,
+        includePitch: Boolean
+    ): Matrix4d {
         val parentId = station.def.turret.trim()
         // 武器站必须挂在炮塔下；无父炮塔的旧/非法数据回退车体（不会生成“车体固定站”语义）
         val transform = if (parentId.isNotEmpty()) {
@@ -5131,11 +5206,76 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         transform.translate(pos.x, pos.y, pos.z)
         transform.rotate(Axis.YP.rotationDegrees(station.def.localYaw))
         transform.rotate(Axis.XP.rotationDegrees(station.def.localPitch))
-        if (station.def.yawBone != null || station.def.pitchBone != null) {
+        if (station.def.yawBone != null) {
             transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, station.yawO, station.yaw)))
+        }
+        if (includePitch && station.def.pitchBone != null) {
             transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, station.pitchO, station.pitch)))
         }
         return transform
+    }
+
+    open fun getWeaponStation(index: Int): WeaponStationRuntime? = weaponStations.getOrNull(index)
+
+    open fun getStationId(index: Int): String? = getWeaponStation(index)?.def?.id
+
+    open fun getStationYaw(index: Int): Float = getWeaponStation(index)?.yaw ?: 0f
+
+    open fun setStationYaw(index: Int, value: Float) {
+        getWeaponStation(index)?.yaw = value
+    }
+
+    open fun getStationPitch(index: Int): Float = getWeaponStation(index)?.pitch ?: 0f
+
+    open fun setStationPitch(index: Int, value: Float) {
+        getWeaponStation(index)?.pitch = value
+    }
+
+    open fun getStationYawO(index: Int): Float = getWeaponStation(index)?.yawO ?: 0f
+
+    open fun setStationYawO(index: Int, value: Float) {
+        getWeaponStation(index)?.yawO = value
+    }
+
+    open fun getStationPitchO(index: Int): Float = getWeaponStation(index)?.pitchO ?: 0f
+
+    open fun setStationPitchO(index: Int, value: Float) {
+        getWeaponStation(index)?.pitchO = value
+    }
+
+    open fun getStationTransform(index: Int, partialTicks: Float): Matrix4d {
+        val id = getStationId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return getStationTransformById(id, partialTicks)
+    }
+
+    open fun getStationVector(index: Int, partialTicks: Float): Vec3 {
+        val id = getStationId(index) ?: return getViewVector(partialTicks)
+        return getStationVectorById(id, partialTicks)
+    }
+
+    open fun getStationBarrelTransform(index: Int, partialTicks: Float): Matrix4d {
+        val id = getStationId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return getStationBarrelTransformById(id, partialTicks)
+    }
+
+    open fun getStationBarrelVector(index: Int, partialTicks: Float): Vec3 {
+        val id = getStationId(index) ?: return getViewVector(partialTicks)
+        return getStationBarrelVectorById(id, partialTicks)
+    }
+
+    open fun getStationRotation(index: Int, partialTicks: Float): Quaterniond {
+        val id = getStationId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
+        return getStationRotationById(id, partialTicks)
+    }
+
+    open fun getStationBarrelRotation(index: Int, partialTicks: Float): Quaterniond {
+        val id = getStationId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
+        return getStationBarrelRotationById(id, partialTicks)
+    }
+
+    open fun getStationTransformById(id: String, partialTicks: Float): Matrix4d {
+        val station = weaponStation(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return buildStationTransform(station, partialTicks, true)
     }
 
     open fun getStationVectorById(id: String, partialTicks: Float): Vec3 {
@@ -5143,14 +5283,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val root = transformPosition(transform, 0.0, 0.0, 0.0)
         val target = transformPosition(transform, 0.0, 0.0, 1.0)
         return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
-    }
-
-    open fun getTurretVector(pPartialTicks: Float): Vec3 {
-        return VehicleVecUtils.getTurretVector(this, pPartialTicks)
-    }
-
-    open fun getBarrelTransform(partialTicks: Float): Matrix4d {
-        return VehicleVecUtils.getBarrelTransform(this, partialTicks)
     }
 
     open fun getGunTransform(partialTicks: Float): Matrix4d {
@@ -5370,25 +5502,12 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     // 本方法留空
     override fun push(pX: Double, pY: Double, pZ: Double) {}
 
-    open fun getBarrelVector(pPartialTicks: Float): Vec3 {
-        val transform = getBarrelTransform(pPartialTicks)
-        val rootPosition = transformPosition(transform, 0.0, 0.0, 0.0)
-        val targetPosition = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(rootPosition.x, rootPosition.y, rootPosition.z).vectorTo(
-            Vec3(
-                targetPosition.x,
-                targetPosition.y,
-                targetPosition.z
-            )
-        )
-    }
-
     open fun getBarrelXRot(pPartialTicks: Float): Float {
-        return Mth.lerp(pPartialTicks, turretXRotO - this.xRotO, this.turretXRot - this.xRot)
+        return Mth.lerp(pPartialTicks, getTurretPitchO(0) - this.xRotO, getTurretPitch(0) - this.xRot)
     }
 
     open fun getBarrelYRot(pPartialTick: Float): Float {
-        return -Mth.lerp(pPartialTick, turretYRotO - this.yRotO, this.turretYRot - this.yRot)
+        return -Mth.lerp(pPartialTick, getTurretYawO(0) - this.yRotO, getTurretYaw(0) - this.yRot)
     }
 
     open fun getGunXRot(pPartialTicks: Float): Float {
@@ -5400,11 +5519,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getTurretYaw(pPartialTick: Float): Float {
-        return Mth.lerp(pPartialTick, turretYRotO, this.turretYRot)
+        return Mth.lerp(pPartialTick, getTurretYawO(0), getTurretYaw(0))
     }
 
     open fun getTurretPitch(pPartialTick: Float): Float {
-        return Mth.lerp(pPartialTick, turretXRotO, this.turretXRot)
+        return Mth.lerp(pPartialTick, getTurretPitchO(0), getTurretPitch(0))
     }
 
     open fun getCameraPos(entity: Entity, partialTicks: Float): Vec3 {

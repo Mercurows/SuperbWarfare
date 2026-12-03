@@ -38,26 +38,26 @@
       "Part": "Turret",
       "Size": [2.063, 0.5625, 3.0625],
       "Position": [0, 0.485, -0.875],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "UseFixedCameraPos": true,
         "Position": [0.688, 1.0475, 1.938],
         "ZoomPosition": [0, 0.61, 2.5],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
         "Direction": "barrel",
         "ZoomBone": "driver_zoom_camera"
       },
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.858, -0.5, 0.28],
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
@@ -73,7 +73,7 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "CameraPos": {
         "Transform": "WeaponStation",
         "UseFixedCameraPos": true,
@@ -93,7 +93,7 @@
       "HasThermalImaging": true
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.61, -0.2, -0.783],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -196,9 +196,9 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.13, 4.7]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -219,9 +219,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.139, 0.245, 0.982]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",

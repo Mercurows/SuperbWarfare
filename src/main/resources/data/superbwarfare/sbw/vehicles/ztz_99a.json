@@ -34,24 +34,24 @@
       "Part": "Turret",
       "Size": [1.813, 0.594, 2.313],
       "Position": [0, 0.656, -0.5],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ZoomPosition": [0, 0.25, 0.25],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
-        "Direction": "Barrel",
+        "Direction": "Barrel:main",
         "ZoomBone": "driver_zoom_camera"
       },
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.625, -0.413, 1.063],
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
@@ -67,7 +67,7 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "CameraPos": {
         "UseFixedCameraPos": true,
         "Transform": "WeaponStationBarrel",
@@ -88,7 +88,7 @@
       "HasThermalImaging": true
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.75, 0.15, -0.5],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -191,9 +191,9 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 7.15]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -213,9 +213,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.132, 0.165, 0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0x66FF00",

@@ -147,9 +147,9 @@
         "Change": "superbwarfare:into_cannon"
       },
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, -0.01, 1]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "Bomb": {

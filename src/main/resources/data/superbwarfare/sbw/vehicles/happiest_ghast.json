@@ -28,7 +28,7 @@
         "UseFixedCameraPos": true,
         "Position": [0, 5.1, 0.9375],
         "ZoomPosition": [0, 3, 2.1],
-        "ZoomDirection": "Barrel"
+        "ZoomDirection": "Barrel:main"
       },
       "DismountInfo": {
         "Transform": "Vehicle",
@@ -125,7 +125,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ShootPositionForHud": [0, -0.125, 3],
         "ShootDirectionForHud": [0, 0, 1],
         "Positions": [[-2.578, -0.125, 3], [2.578, -0.125, 3]],

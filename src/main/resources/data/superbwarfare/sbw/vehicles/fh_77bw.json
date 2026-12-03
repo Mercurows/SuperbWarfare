@@ -19,7 +19,7 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0, 1, 0],
       "IsEnclosed": true,
       "CameraBone": {
@@ -167,9 +167,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.56175625, 9.195]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -190,9 +190,9 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Turret:hmg",
+        "Transform": "Barrel:hmg",
         "Positions": [[0.189274, -0.000372, -0.018681]],
-        "Directions": ["Turret:hmg"],
+        "Directions": ["Barrel:hmg"],
         "ViewPosition": [0.739875, 4.994, 4.6517]
       },
       "CrosshairColor": "0x66FF00",
@@ -335,15 +335,15 @@
       "Part": "Turret",
       "Size": [2.25, 1.09375, 2.28125],
       "Position": [0, 1.09375, -0.65625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Turret",
       "Size": [0.9375, 0.53125, 1.59375],
       "Position": [0, 0.78125, 3.21875],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     }
   ],
   "Turrets": [

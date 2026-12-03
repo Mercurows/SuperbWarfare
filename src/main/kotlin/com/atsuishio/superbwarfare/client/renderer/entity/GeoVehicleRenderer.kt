@@ -68,9 +68,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var leftTrack = 0f
     var rightTrack = 0f
 
-    var turretYRot = 0f
-    var turretXRot = 0f
     var turretYaw = 0f
+    var turretPitch = 0f
     var recoilShake = 0f
 
     var hideForTurretControllerWhileZooming = false
@@ -509,10 +508,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         leftTrack = Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
         rightTrack = Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
 
-        turretYRot = Mth.lerp(partialTicks, entity.turretYRotO, entity.turretYRot)
-        turretXRot = Mth.lerp(partialTicks, entity.turretXRotO, entity.turretXRot)
-
-        turretYaw = entity.getTurretYaw(partialTicks)
+        turretYaw = Mth.lerp(partialTicks, entity.getTurretYawO(0), entity.getTurretYaw(0))
+        turretPitch = Mth.lerp(partialTicks, entity.getTurretPitchO(0), entity.getTurretPitch(0))
 
         recoilShake = Mth.lerp(partialTicks, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
 
@@ -743,7 +740,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 partialTicks,
                 entity.gunYRotO,
                 entity.gunYRot
-            ) * Mth.DEG_TO_RAD - turretYRot * Mth.DEG_TO_RAD
+            ) * Mth.DEG_TO_RAD - turretYaw * Mth.DEG_TO_RAD
         )
 
         val passengerWeaponStationPitch = instance.getBone("passengerWeaponStationPitch")

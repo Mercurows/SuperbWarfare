@@ -1164,7 +1164,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
 
             val vehicle = shooter?.vehicle as? VehicleEntity
             if (entity is SwarmDroneEntity && vehicle != null) {
-                entity.setRotate(vehicle.getTurretVector(1f))
+                entity.setRotate(vehicle.getTurretVector(0, 1f))
             }
 
             // 填充其他自定义NBT数据

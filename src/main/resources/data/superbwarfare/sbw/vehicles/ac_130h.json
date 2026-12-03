@@ -255,10 +255,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Turret:m61a",
+        "Transform": "Barrel:m61a",
         "ShootPositionForHud": [0, 0, 0],
         "Positions": [[0, 0, 0], [0, 0, -1.0625]],
-        "Directions": ["Turret:m61a"]
+        "Directions": ["Barrel:m61a"]
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -305,10 +305,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Turret:bofors",
+        "Transform": "Barrel:bofors",
         "ShootPositionForHud": [0, 0, 0],
         "Positions": [[0, 0, 0]],
-        "Directions": ["Turret:bofors"]
+        "Directions": ["Barrel:bofors"]
       }
     },
     "M102": {
@@ -356,10 +356,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Turret:m102",
+        "Transform": "Barrel:m102",
         "ShootPositionForHud": [0, 0, 0],
         "Positions": [[0, 0, 0]],
-        "Directions": ["Turret:m102"]
+        "Directions": ["Barrel:m102"]
       }
     }
   },

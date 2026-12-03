@@ -49,7 +49,7 @@
       "Name": "weapon.superbwarfare.30mm_cannon_ap",
       "AmmoType": "superbwarfare:small_shell_ap",
       "SeekWeaponInfo": {
-        "SeekDirection": "Barrel",
+        "SeekDirection": "Barrel:main",
         "SeekRange": 512,
         "SeekAngle": 20,
         "SeekTime": 10,
@@ -58,9 +58,9 @@
         "CalculateTrajectory": true
       },
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.3, 2.578025]],
-        "Directions": ["Barrel"],
+        "Directions": ["Barrel:main"],
         "ViewPosition": [0, 0.45, 2.0]
       },
       "SoundInfo": {

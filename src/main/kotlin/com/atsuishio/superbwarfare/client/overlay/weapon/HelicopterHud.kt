@@ -294,9 +294,9 @@ object HelicopterHud {
             if (Minecraft.getInstance().options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {
                 RenderHelper.blit(poseStack, HELI_BASE, k, l, i, j, 0f, 0f, i, j, color)
 
-                val diffY = -Mth.lerp(partialTick, vehicle.turretYRotO, vehicle.turretYRot) * 0.3f
+                val diffY = -Mth.lerp(partialTick, vehicle.getTurretYawO(0), vehicle.getTurretYaw(0)) * 0.3f
                 val diffX = (Mth.wrapDegrees(
-                    -getXRotFromVector(vehicle.getBarrelVector(partialTick)) - VehicleHudQuat.pitch(vehicle, partialTick)
+                    -getXRotFromVector(vehicle.getBarrelVector(0, partialTick)) - VehicleHudQuat.pitch(vehicle, partialTick)
                 ) * 0.072f).toFloat()
                 RenderHelper.blit(poseStack, HELI_DRIVER_ANGLE, k + diffY, l + diffX, i, j, 0f, 0f, i, j, color)
 

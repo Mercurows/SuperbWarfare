@@ -166,7 +166,7 @@ object VehicleVecUtils {
     @JvmStatic
     fun setDriverAngle(vehicle: VehicleEntity, player: Player) {
         if (vehicle.hasTurret()) {
-            val barrelVector = vehicle.getBarrelVector(1f)
+            val barrelVector = vehicle.getBarrelVector(0, 1f)
 
             val xRot = getXRotFromVector(barrelVector)
             val yRot = getYRotFromVector(barrelVector)
@@ -627,78 +627,10 @@ object VehicleVecUtils {
         return transform
     }
 
-    /**
-     * 获取炮塔的旋转矩阵
-     *
-     * @param vehicle      载具
-     * @param partialTicks 客户端ticks
-     * @return 旋转矩阵
-     */
-    @JvmStatic
-    fun getTurretTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformV = vehicle.getVehicleTransformWithCustomPitch(partialTicks)
-
-        val transform = Matrix4d()
-        val pos = vehicle.turretPos ?: return transformV
-        val worldPosition = transformPosition(
-            transform,
-            pos.x,
-            pos.y,
-            pos.z
-        )
-
-        transformV.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        transformV.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, vehicle.turretYRotO, vehicle.turretYRot)))
-        return transformV
-    }
-
-    /**
-     * 获取炮塔的向量
-     *
-     * @param vehicle      载具
-     * @param partialTicks 客户端ticks
-     * @return 炮塔向量
-     */
-    @JvmStatic
-    fun getTurretVector(vehicle: VehicleEntity, partialTicks: Float): Vec3 {
-        val transform = getTurretTransform(vehicle, partialTicks)
-        val rootPosition = transformPosition(transform, 0.0, 0.0, 0.0)
-        val targetPosition = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(rootPosition.x, rootPosition.y, rootPosition.z).vectorTo(
-            Vec3(
-                targetPosition.x,
-                targetPosition.y,
-                targetPosition.z
-            )
-        )
-    }
-
-    @JvmStatic
-    fun getBarrelTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformT = getTurretTransform(vehicle, partialTicks)
-
-        val transform = Matrix4d()
-        // 新炮塔可以没有独立 BarrelPos（例如 AC-130H 的固定武器位），回退到炮塔枢轴
-        val pos = vehicle.barrelPosition ?: return transformT.also {
-            it.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)))
-        }
-        val worldPosition = transformPosition(
-            transform,
-            pos.x,
-            pos.y,
-            pos.z
-        )
-
-        transformT.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        val x = Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)
-
-        transformT.rotate(Axis.XP.rotationDegrees(x))
-        return transformT
-    }
-
+    /** 获取旧乘客武器站变换（Phase C 迁移前保留） */
     @JvmStatic
     fun getGunTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformT = getTurretTransform(vehicle, partialTicks)
+        val transformT = vehicle.getTurretYawTransform(0, partialTicks)
 
         val transform = Matrix4d()
         val pos = vehicle.passengerWeaponStationPosition ?: return transformT
@@ -714,8 +646,8 @@ object VehicleVecUtils {
             Axis.YP.rotationDegrees(
                 Mth.lerp(partialTicks, vehicle.gunYRotO, vehicle.gunYRot) - Mth.lerp(
                     partialTicks,
-                    vehicle.turretYRotO,
-                    vehicle.turretYRot
+                    vehicle.getTurretYawO(0),
+                    vehicle.getTurretYaw(0)
                 )
             )
         )

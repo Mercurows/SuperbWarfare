@@ -35,6 +35,10 @@ class WeaponStationInfo {
     @SerialName("LocalPitch")
     var localPitch: Float = 0f
 
+    /** 炮管相对 station 枢轴的安装偏移（多武器站用） */
+    @SerialName("BarrelPos")
+    var barrelPos: SerializedVec3 = Vec3.ZERO
+
     /** 可选独立偏航骨骼；为空则继承父炮塔/固定 */
     @SerialName("YawBone")
     var yawBone: String? = null
