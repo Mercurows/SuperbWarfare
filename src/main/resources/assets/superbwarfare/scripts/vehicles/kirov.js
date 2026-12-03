@@ -11,7 +11,7 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
 
     const turret = model.getBone("move_turret_right")
     if (turret != null) {
-        turret.rotation.rotationY(renderer.turretYRot * Math.PI / 180)
+        turret.rotation.rotationY(vehicle.getTurretYaw(0, partialTicks) * Math.PI / 180)
         turret.visible = true
     }
 

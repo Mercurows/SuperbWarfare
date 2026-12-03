@@ -249,7 +249,8 @@
       "Size": [2, 0.8125, 2.4375],
       "Position": [0, 0.881875, -0.435],
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "TerrainCompat": [

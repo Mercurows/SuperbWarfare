@@ -49,7 +49,8 @@
       "Position": [0, 0.3625, 0],
       "Part": "Turret",
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "Seats": [

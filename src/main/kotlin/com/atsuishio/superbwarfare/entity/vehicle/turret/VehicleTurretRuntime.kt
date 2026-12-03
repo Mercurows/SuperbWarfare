@@ -34,6 +34,14 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */
     var directActive: Boolean = false
 
+    /** 直接鼠标控制的惯性角速度（度/tick） */
+    var directYawVelocity: Float = 0f
+    var directPitchVelocity: Float = 0f
+
+    /** 松开鼠标后的惯性减速目标，避免越过目标后回弹 */
+    var directDecelYaw: Float? = null
+    var directDecelPitch: Float? = null
+
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
     val minYaw: Float get() = def.yawRange.x
@@ -48,6 +56,8 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     val renderMaxPitch: Float get() = def.pitchRange.y
 
     fun clampAngles() {
+        if (!yaw.isFinite()) yaw = def.defaultYaw
+        if (!pitch.isFinite()) pitch = def.defaultPitch
         yaw = Mth.clamp(yaw, minYaw, maxYaw)
         pitch = Mth.clamp(pitch, minPitch, maxPitch)
     }
@@ -58,6 +68,7 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     }
 
     fun applySynced(partialTicks: Float) {
+        if (!syncedYaw.isFinite() || !syncedPitch.isFinite()) return
         yaw = yawO + Mth.wrapDegrees(syncedYaw - yawO)
         pitch = pitchO + Mth.wrapDegrees(syncedPitch - pitchO)
     }
@@ -75,6 +86,10 @@ class WeaponStationRuntime(val def: WeaponStationInfo) {
     /** 预留：服务端独立自动瞄准目标 */
     var autoAimEnabled: Boolean = def.autoAim.enabled
 
+    /** 武器站惯性角速度（度/tick） */
+    var yawVelocity: Float = 0f
+    var pitchVelocity: Float = 0f
+
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
     val minYaw: Float get() = def.yawRange.x
@@ -88,6 +103,8 @@ class WeaponStationRuntime(val def: WeaponStationInfo) {
     }
 
     fun clampAngles() {
+        if (!yaw.isFinite()) yaw = def.defaultYaw
+        if (!pitch.isFinite()) pitch = def.defaultPitch
         yaw = Mth.clamp(yaw, minYaw, maxYaw)
         pitch = Mth.clamp(pitch, minPitch, maxPitch)
     }

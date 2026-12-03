@@ -34,6 +34,10 @@ data class OBBInfo(
 
     @SerialName("Part")
     var part: OBB.Part = OBB.Part.BODY,
+
+    /** Part=TURRET 时对应的炮塔 Id */
+    @SerialName("Turret")
+    var turretId: String? = null,
 ) {
     /**
      * Lazily built collision box, captured from [size] / [part] on first access.
@@ -52,7 +56,8 @@ data class OBBInfo(
             OBB.vec3ToVector3d(Vec3.ZERO),
             OBB.vec3ToVector3d(this.size),
             Quaterniond(),
-            this.part
+            this.part,
+            this.turretId
         )
     }
 

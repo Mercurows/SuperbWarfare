@@ -46,6 +46,8 @@ public abstract class EntityMixin implements OBBHitter {
     private Vec3 position;
     @Unique
     public OBB.Part sbw$currentHitPart;
+    @Unique
+    public String sbw$currentHitTurretId;
 
     @Shadow
     public abstract EntityDimensions getDimensions(Pose pose);
@@ -58,6 +60,16 @@ public abstract class EntityMixin implements OBBHitter {
     @Override
     public void sbw$setCurrentHitPart(OBB.@NotNull Part part) {
         this.sbw$currentHitPart = part;
+    }
+
+    @Override
+    public String sbw$getCurrentHitTurretId() {
+        return this.sbw$currentHitTurretId;
+    }
+
+    @Override
+    public void sbw$setCurrentHitTurretId(String turretId) {
+        this.sbw$currentHitTurretId = turretId;
     }
 
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)

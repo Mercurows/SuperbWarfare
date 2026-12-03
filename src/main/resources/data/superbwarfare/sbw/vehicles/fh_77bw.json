@@ -336,14 +336,24 @@
       "Size": [2.25, 1.09375, 2.28125],
       "Position": [0, 1.09375, -0.65625],
       "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Rotation": "Barrel:main",
+      "Turret": "main"
     },
     {
       "Part": "Turret",
       "Size": [0.9375, 0.53125, 1.59375],
       "Position": [0, 0.78125, 3.21875],
       "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Rotation": "Barrel:main",
+      "Turret": "main"
+    },
+    {
+      "Part": "Turret",
+      "Turret": "hmg",
+      "Size": [0.5, 0.5, 0.5],
+      "Position": [0, 0, 0],
+      "Transform": "Turret:hmg",
+      "Rotation": "Turret:hmg"
     }
   ],
   "Turrets": [

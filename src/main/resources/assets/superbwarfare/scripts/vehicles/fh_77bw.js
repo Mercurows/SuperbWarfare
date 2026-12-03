@@ -1,6 +1,6 @@
 function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialTicks, renderer) {
     const math = this.JsMath
-    const pitch = math.clamp(-renderer.turretXRot, vehicle.turretMinPitch, vehicle.turretMaxPitch) * Math.PI / 180
+    const pitch = math.clamp(-vehicle.getTurretPitch(0, partialTicks), vehicle.turretMinPitch, vehicle.turretMaxPitch) * Math.PI / 180
     const angle = vehicle.lockTurret ? 0 : pitch
 
     const barrel = model.getBone("barrel")
