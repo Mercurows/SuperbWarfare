@@ -431,7 +431,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 if (id.isEmpty()) continue
                 if (list.any { it.def.id == id }) continue
                 val runtime = VehicleTurretRuntime(info)
-                if (info.maxHealth <= 0f && list.isEmpty()) {
+                if (info.maxHealth <= 0f) {
                     runtime.maxHealth = getTurretMaxHealth()
                     runtime.health = runtime.maxHealth
                 }
@@ -457,25 +457,36 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun getTurretYaw(index: Int): Float = getTurret(index)?.yaw ?: 0f
 
     open fun setTurretYaw(index: Int, value: Float) {
-        getTurret(index)?.yaw = value
+        if (value.isFinite()) getTurret(index)?.yaw = value
     }
 
     open fun getTurretPitch(index: Int): Float = getTurret(index)?.pitch ?: 0f
 
     open fun setTurretPitch(index: Int, value: Float) {
-        getTurret(index)?.pitch = value
+        if (value.isFinite()) getTurret(index)?.pitch = value
     }
 
     open fun getTurretYawO(index: Int): Float = getTurret(index)?.yawO ?: 0f
 
+    /** 渲染/脚本用插值角度 */
+    open fun getTurretYaw(index: Int, partialTicks: Float): Float {
+        val turret = getTurret(index) ?: return 0f
+        return Mth.lerp(partialTicks, turret.yawO, turret.yaw)
+    }
+
+    open fun getTurretPitch(index: Int, partialTicks: Float): Float {
+        val turret = getTurret(index) ?: return 0f
+        return Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
+    }
+
     open fun setTurretYawO(index: Int, value: Float) {
-        getTurret(index)?.yawO = value
+        if (value.isFinite()) getTurret(index)?.yawO = value
     }
 
     open fun getTurretPitchO(index: Int): Float = getTurret(index)?.pitchO ?: 0f
 
     open fun setTurretPitchO(index: Int, value: Float) {
-        getTurret(index)?.pitchO = value
+        if (value.isFinite()) getTurret(index)?.pitchO = value
     }
 
     open fun turretRuntime(id: String?): VehicleTurretRuntime? =
@@ -534,6 +545,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 客户端：把鼠标增量分发给该额外炮塔的直接输入 */
     open fun addTurretDirectInput(id: String, yawDeg: Float, pitchDeg: Float) {
+        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
         val turret = turretRuntime(id) ?: return
         turret.directYawInput += yawDeg
         turret.directPitchInput += pitchDeg
@@ -542,6 +554,19 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     /** 客户端：按当前相机屏幕轴把额外炮塔 aim 转向，生成新的绝对 yaw/pitch。 */
     open fun applyTurretDirectInput(turret: VehicleTurretRuntime) {
         if (turret.damaged) return
+        if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
+            turret.yaw = turret.def.defaultYaw
+            turret.pitch = turret.def.defaultPitch
+            turret.directYawVelocity = 0f
+            turret.directPitchVelocity = 0f
+            turret.directDecelYaw = null
+            turret.directDecelPitch = null
+        }
+        if (!turret.directYawInput.isFinite() || !turret.directPitchInput.isFinite()) {
+            turret.directYawInput = 0f
+            turret.directPitchInput = 0f
+            turret.directAimInitialized = false
+        }
         // 单 tick 鼠标增量限制在 (-180,180)，否则高灵敏度下一次移动超过半圈时，
         // 方向向量/最短角差会把“向左”解成“向右”。
         val yawInput = Mth.clamp(turret.directYawInput, -179f, 179f)
@@ -551,6 +576,21 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val hasInput = yawInput != 0f || pitchInput != 0f
         val released = !hasInput && turret.directInputHeld
         turret.directInputHeld = hasInput
+        if (hasInput) {
+            turret.directDecelYaw = null
+            turret.directDecelPitch = null
+        }
+        if (released) {
+            // 松开鼠标后沿当前角速度方向计算“自然减速停止点”，避免惯性滑过目标后回弹。
+            val releaseYawAccel = maxOf(turretYawSpeedFor(turret) * 0.18f, 0.02f)
+            val releasePitchAccel = maxOf(turretPitchSpeedFor(turret) * 0.18f, 0.02f)
+            turret.directDecelYaw = turret.yaw +
+                    Math.signum(turret.directYawVelocity) *
+                    (turret.directYawVelocity * turret.directYawVelocity / (2f * releaseYawAccel))
+            turret.directDecelPitch = turret.pitch +
+                    Math.signum(turret.directPitchVelocity) *
+                    (turret.directPitchVelocity * turret.directPitchVelocity / (2f * releasePitchAccel))
+        }
         if (released || hasInput) {
             // 有输入时也必须从当前实际炮管方向重新起算：directAimDir 若跨 tick 无界累计，
             // 超过 180° 后 atan2 会绕到反侧，导致快速鼠标时炮塔反向。
@@ -701,16 +741,41 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         targetPitch = Mth.clamp(rawTargetPitch, pitchMin, pitchMax)
         if (targetPitch != rawTargetPitch) aimClamped = true
 
-        turret.yaw += Mth.clamp(
-            Mth.wrapDegrees(targetYaw - turret.yaw),
-            -turretYawSpeedFor(turret),
-            turretYawSpeedFor(turret)
-        )
-        turret.pitch += Mth.clamp(
-            targetPitch - turret.pitch,
-            -turretPitchSpeedFor(turret),
-            turretPitchSpeedFor(turret)
-        )
+        val yawSpeed = turretYawSpeedFor(turret)
+        val pitchSpeed = turretPitchSpeedFor(turret)
+        val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
+        val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
+
+        if (!hasInput && turret.directDecelYaw != null) {
+            targetYaw = Mth.clamp(turret.directDecelYaw!!, yawMin, yawMax)
+            targetPitch = Mth.clamp(turret.directDecelPitch ?: turret.pitch, pitchMin, pitchMax)
+            turret.directYawVelocity = moveTowardZero(turret.directYawVelocity, yawAccel)
+            turret.directPitchVelocity = moveTowardZero(turret.directPitchVelocity, pitchAccel)
+        } else {
+            val targetYawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - turret.yaw), -yawSpeed, yawSpeed)
+            val targetPitchStep = Mth.clamp(targetPitch - turret.pitch, -pitchSpeed, pitchSpeed)
+            turret.directYawVelocity = approachAngleVelocity(
+                turret.directYawVelocity, targetYawStep, yawAccel, yawSpeed
+            )
+            turret.directPitchVelocity = approachAngleVelocity(
+                turret.directPitchVelocity, targetPitchStep, pitchAccel, pitchSpeed
+            )
+        }
+
+        val remainingYaw = Mth.wrapDegrees(targetYaw - turret.yaw)
+        val remainingPitch = targetPitch - turret.pitch
+        val appliedYaw = clampStepToRemaining(turret.directYawVelocity, remainingYaw)
+        val appliedPitch = clampStepToRemaining(turret.directPitchVelocity, remainingPitch)
+        turret.directYawVelocity = appliedYaw
+        turret.directPitchVelocity = appliedPitch
+        turret.yaw += appliedYaw
+        turret.pitch += appliedPitch
+        if (appliedYaw == 0f) turret.directYawVelocity = 0f
+        if (appliedPitch == 0f) turret.directPitchVelocity = 0f
+        if (!hasInput && turret.directYawVelocity == 0f && turret.directPitchVelocity == 0f) {
+            turret.directDecelYaw = null
+            turret.directDecelPitch = null
+        }
         clampTurretRuntime(turret)
 
         // 鼠标释放的瞬间丢弃慢炮塔追不上的积压目标；之后零输入 tick 保留世界 aim，
@@ -788,6 +853,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 }
             }
         }
+        if (!low.isFinite() || !high.isFinite() || low > high) {
+            return turret.minYaw to turret.maxYaw
+        }
         return low to high
     }
 
@@ -818,6 +886,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 }
             }
         }
+        if (!low.isFinite() || !high.isFinite() || low > high) {
+            return turret.minPitch to turret.maxPitch
+        }
         return low to high
     }
 
@@ -826,6 +897,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun turretPitchSpeedFor(turret: VehicleTurretRuntime): Float = turret.pitchSpeed
 
     open fun clampTurretRuntime(turret: VehicleTurretRuntime) {
+        if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
+            turret.yaw = turret.def.defaultYaw
+            turret.pitch = turret.def.defaultPitch
+            turret.directYawVelocity = 0f
+            turret.directPitchVelocity = 0f
+            turret.directDecelYaw = null
+            turret.directDecelPitch = null
+        }
         val (minYaw, maxYaw) = turretYawRangeFor(turret)
         val (minPitch, maxPitch) = turretPitchRangeFor(turret)
         turret.yaw = Mth.clamp(turret.yaw, minYaw, maxYaw)
@@ -854,7 +933,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun tickTurrets() {
         if (turrets.isEmpty()) return
         if (level().isClientSide) {
-            getTurret(0)?.health = turretHealth.coerceAtLeast(0f)
+            getTurret(0)?.let {
+                it.health = (turretHealth.takeIf { v -> v.isFinite() } ?: getTurretMaxHealth()).coerceAtLeast(0f)
+                it.damaged = it.health <= 0f
+            }
             val states = turretStates
             val local = mc.player
             val seatIndex = if (local == null) -1 else getSeatIndex(local)
@@ -876,12 +958,21 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     turret.directYawInput = 0f
                     turret.directPitchInput = 0f
                     if (states.contains(turret.def.id, 10)) {
-                    val tag = states.getCompound(turret.def.id)
-                    turret.syncedYaw = tag.getFloat("Yaw")
-                    turret.syncedPitch = tag.getFloat("Pitch")
-                    turret.yaw = turret.yawO + Mth.wrapDegrees(turret.syncedYaw - turret.yawO)
-                    turret.pitch = turret.pitchO + Mth.wrapDegrees(turret.syncedPitch - turret.pitchO)
-                    clampTurretRuntime(turret)
+                        val tag = states.getCompound(turret.def.id)
+                        val sy = tag.getFloat("Yaw")
+                        val sp = tag.getFloat("Pitch")
+                        if (sy.isFinite() && sp.isFinite()) {
+                            turret.syncedYaw = sy
+                            turret.syncedPitch = sp
+                            turret.yaw = turret.yawO + Mth.wrapDegrees(turret.syncedYaw - turret.yawO)
+                            turret.pitch = turret.pitchO + Mth.wrapDegrees(turret.syncedPitch - turret.pitchO)
+                            val syncedHealth = tag.getFloat("Health")
+                            if (syncedHealth.isFinite()) {
+                                turret.health = syncedHealth.coerceAtLeast(0f)
+                                turret.damaged = turret.health <= 0f
+                            }
+                            clampTurretRuntime(turret)
+                        }
                     }
                 }
                 val diffY = Mth.wrapDegrees(turret.yaw - turret.yawO)
@@ -946,10 +1037,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val tag = CompoundTag()
             tag.putFloat("Yaw", turret.yaw)
             tag.putFloat("Pitch", turret.pitch)
+            tag.putFloat("Health", turret.health)
             output.put(id, tag)
             if (!changed) {
                 val old = turretStates.getCompound(id)
-                if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch) {
+                if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch ||
+                    old.getFloat("Health") != turret.health
+                ) {
                     changed = true
                 }
             }
@@ -971,11 +1065,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     aimWeaponStationFromView(station, local.getViewVector(1f))
                 } else if (states.contains(station.def.id, 10)) {
                     val tag = states.getCompound(station.def.id)
-                    station.syncedYaw = tag.getFloat("Yaw")
-                    station.syncedPitch = tag.getFloat("Pitch")
-                    station.yaw = station.yawO + Mth.wrapDegrees(station.syncedYaw - station.yawO)
-                    station.pitch = station.pitchO + Mth.wrapDegrees(station.syncedPitch - station.pitchO)
-                    station.clampAngles()
+                    val sy = tag.getFloat("Yaw")
+                    val sp = tag.getFloat("Pitch")
+                    if (sy.isFinite() && sp.isFinite()) {
+                        station.syncedYaw = sy
+                        station.syncedPitch = sp
+                        station.yaw = station.yawO + Mth.wrapDegrees(station.syncedYaw - station.yawO)
+                        station.pitch = station.pitchO + Mth.wrapDegrees(station.syncedPitch - station.pitchO)
+                        station.clampAngles()
+                    }
                 }
             }
             return
@@ -1016,11 +1114,29 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         aimWeaponStationFromDirection(station, dir)
     }
 
+    private fun approachAngleVelocity(current: Float, target: Float, accel: Float, maxSpeed: Float): Float {
+        if (!current.isFinite() || !target.isFinite() || !accel.isFinite() || !maxSpeed.isFinite()) return 0f
+        val next = if (current < target) minOf(current + accel, target) else maxOf(current - accel, target)
+        return Mth.clamp(next, -maxSpeed, maxSpeed)
+    }
+
+    private fun moveTowardZero(current: Float, accel: Float): Float {
+        if (!current.isFinite() || !accel.isFinite()) return 0f
+        return if (current > 0f) maxOf(current - accel, 0f) else minOf(current + accel, 0f)
+    }
+
+    private fun clampStepToRemaining(step: Float, remaining: Float): Float {
+        if (!step.isFinite() || !remaining.isFinite()) return 0f
+        if (remaining > 0f) return step.coerceIn(0f, remaining)
+        if (remaining < 0f) return step.coerceIn(remaining, 0f)
+        return 0f
+    }
+
     /** 直接鼠标控炮时，第一人称视角追随炮塔，鼠标增量只驱动炮塔，不反向影响瞄准。 */
     private fun syncLocalPlayerViewToTurret(turret: VehicleTurretRuntime) {
         val local = mc.player ?: return
         val vec = getBarrelVectorById(turret.def.id, 1f)
-        if (vec.lengthSqr() < 1.0E-8) return
+        if (vec.lengthSqr() < 1.0E-8 || !vec.x.isFinite() || !vec.y.isFinite() || !vec.z.isFinite()) return
         val yaw = -getYRotFromVector(vec).toFloat()
         val pitch = -getXRotFromVector(vec).toFloat()
         local.yRotO = yaw
@@ -1030,14 +1146,37 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     private fun aimWeaponStationFromDirection(station: WeaponStationRuntime, worldDir: Vec3) {
+        if (!station.yaw.isFinite() || !station.pitch.isFinite()) {
+            station.yaw = station.def.defaultYaw
+            station.pitch = station.def.defaultPitch
+            station.yawVelocity = 0f
+            station.pitchVelocity = 0f
+        }
+        if (!worldDir.x.isFinite() || !worldDir.y.isFinite() || !worldDir.z.isFinite()) return
         val mount = buildStationTransform(station, 1f, false, false)
         mount.setTranslation(0.0, 0.0, 0.0)
         val inv = mount.invert()
         val local = inv.transformDirection(Vector3d(worldDir.x, worldDir.y, worldDir.z))
         val targetYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
         val targetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
-        station.yaw += Mth.clamp(Mth.wrapDegrees(targetYaw - station.yaw), -station.yawSpeed, station.yawSpeed)
-        station.pitch += Mth.clamp(targetPitch - station.pitch, -station.pitchSpeed, station.pitchSpeed)
+        val targetYawStep = Mth.clamp(
+            Mth.wrapDegrees(targetYaw - station.yaw), -station.yawSpeed, station.yawSpeed
+        )
+        val targetPitchStep = Mth.clamp(
+            targetPitch - station.pitch, -station.pitchSpeed, station.pitchSpeed
+        )
+        station.yawVelocity = approachAngleVelocity(
+            station.yawVelocity, targetYawStep, maxOf(station.yawSpeed * 0.18f, 0.02f), station.yawSpeed
+        )
+        station.pitchVelocity = approachAngleVelocity(
+            station.pitchVelocity, targetPitchStep, maxOf(station.pitchSpeed * 0.18f, 0.02f), station.pitchSpeed
+        )
+        val remainingYaw = Mth.wrapDegrees(targetYaw - station.yaw)
+        val remainingPitch = targetPitch - station.pitch
+        station.yawVelocity = clampStepToRemaining(station.yawVelocity, remainingYaw)
+        station.pitchVelocity = clampStepToRemaining(station.pitchVelocity, remainingPitch)
+        station.yaw += station.yawVelocity
+        station.pitch += station.pitchVelocity
         station.clampAngles()
     }
 
@@ -1057,8 +1196,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         for (station in weaponStations) {
             val t = tag.getCompound(station.def.id)
             if (t.isEmpty) continue
-            station.yaw = t.getFloat("Yaw")
-            station.pitch = t.getFloat("Pitch")
+            val savedYaw = t.getFloat("Yaw")
+            val savedPitch = t.getFloat("Pitch")
+            station.yaw = if (savedYaw.isFinite()) savedYaw else station.def.defaultYaw
+            station.pitch = if (savedPitch.isFinite()) savedPitch else station.def.defaultPitch
             station.yawO = station.yaw
             station.pitchO = station.pitch
             station.clampAngles()
@@ -1072,7 +1213,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             t.putFloat("Yaw", turret.yaw)
             t.putFloat("Pitch", turret.pitch)
             t.putFloat("Health", turret.health)
-            t.putBoolean("Damaged", turret.damaged)
             tag.put(turret.def.id, t)
         }
         return tag
@@ -1083,12 +1223,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         for (turret in turrets) {
             if (!tag.contains(turret.def.id, 10)) continue
             val t = tag.getCompound(turret.def.id)
-            turret.yaw = t.getFloat("Yaw")
-            turret.pitch = t.getFloat("Pitch")
+            val savedYaw = t.getFloat("Yaw")
+            val savedPitch = t.getFloat("Pitch")
+            turret.yaw = if (savedYaw.isFinite()) savedYaw else turret.def.defaultYaw
+            turret.pitch = if (savedPitch.isFinite()) savedPitch else turret.def.defaultPitch
             turret.yawO = turret.yaw
             turret.pitchO = turret.pitch
-            if (t.contains("Health")) turret.health = t.getFloat("Health")
-            turret.damaged = t.getBoolean("Damaged")
+            if (t.contains("Health")) turret.health = t.getFloat("Health").takeIf { it.isFinite() } ?: turret.maxHealth
+            // damaged 必须由当前 health 推导；旧存档里的 Damaged=true 不能在满血时继续隐藏炮塔
+            turret.damaged = turret.health <= 0f
         }
     }
 
@@ -1922,14 +2065,18 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f) return
         val transform = getTurretTransformById(turret.def.id, 1f)
         val position = transformPosition(transform, 0.0, 0.0, 0.0)
+        if (!position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite()) return
+        val volume = min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat()
+        val soundPitch = random.nextFloat() * 0.05f + pitch
+        if (!volume.isFinite() || !soundPitch.isFinite()) return
         level().playLocalSound(
             position.x,
             position.y,
             position.z,
             ModSounds.TURRET_TURN.get(),
             this.soundSource,
-            min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat(),
-            (random.nextFloat() * 0.05f + pitch),
+            volume,
+            soundPitch,
             false
         )
     }
@@ -2622,7 +2769,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         turretHealth = if (compound.contains("TurretHealth")) {
-            compound.getFloat("TurretHealth")
+            compound.getFloat("TurretHealth").takeIf { it.isFinite() } ?: getTurretMaxHealth()
         } else this.getTurretMaxHealth()
         leftWheelHealth = if (compound.contains("LeftWheelHealth")) {
             compound.getFloat("LeftWheelHealth")
@@ -2670,11 +2817,24 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         serverPitch = compound.getFloat("ServerPitch")
 
         // Restore turret & gun orientation from NBT
-        loadExtraTurretStates(compound.getCompound("ExtraTurrets"))
+        val extraTurretTag = compound.getCompound("ExtraTurrets")
+        loadExtraTurretStates(extraTurretTag)
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
         loadWeaponStationStates(compound.getCompound("WeaponStationStates"))
-        getTurret(0)?.health = turretHealth.coerceAtLeast(0f)
+        // 主炮 Health 以 ExtraTurrets 为权威；旧 TurretHealth 仅在没有新字段时兜底
+        val mainTurretId = getTurretId(0)
+        val extraMainHasHealth = mainTurretId != null && extraTurretTag.contains(mainTurretId, 10) &&
+                extraTurretTag.getCompound(mainTurretId).contains("Health")
+        if (extraMainHasHealth) {
+            turretHealth = getTurret(0)?.health?.coerceAtLeast(0f) ?: getTurretMaxHealth()
+        } else {
+            getTurret(0)?.let {
+                it.health = turretHealth.coerceAtLeast(0f)
+                it.damaged = it.health <= 0f
+            }
+        }
+        getTurret(0)?.let { it.damaged = it.health <= 0f }
 
         // Restore flight modes from NBT
         if (compound.contains("HoverMode")) {
@@ -2802,7 +2962,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             compound.put("WeaponState", tag)
         }
 
-        compound.putFloat("TurretHealth", turretHealth)
+        compound.putFloat("TurretHealth", turretHealth.takeIf { it.isFinite() } ?: getTurretMaxHealth())
         compound.putFloat("LeftWheelHealth", leftWheelHealth)
         compound.putFloat("RightWheelHealth", rightWheelHealth)
         compound.putFloat("MainEngineHealth", mainEngineHealth)
@@ -3078,8 +3238,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             if (part != null) {
                 when (part) {
                     TURRET -> {
-                        turretHealth -= computedAmount
-                        getTurret(0)?.health = turretHealth.coerceAtLeast(0f)
+                        val hitTurretId = accessor.`sbw$getCurrentHitTurretId`()
+                        val turret = hitTurretId?.let { turretRuntime(it) } ?: getTurret(0)
+                        if (turret != null) {
+                            turret.health = (turret.health - computedAmount).coerceAtLeast(0f)
+                            turret.damaged = turret.health <= 0f
+                            if (turret === getTurret(0)) {
+                                turretHealth = turret.health
+                            }
+                        }
                     }
                     WHEEL_LEFT -> leftWheelHealth -= computedAmount
                     WHEEL_RIGHT -> rightWheelHealth -= computedAmount
@@ -4083,11 +4250,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 transform, obbInfo.position.x, obbInfo.position.y, obbInfo.position.z
             )
 
-            // Zero out turret/barrel OBBs after sympathetic detonation.
-            if (hasTurret() && sympatheticDetonated
-                && (obbInfo.transform?.startsWith("Turret") == true || obbInfo.transform?.startsWith("Barrel") == true)
-            ) {
+            // 只有载具殉爆/飞炮塔才让炮塔 OBB 失效；普通受损或车体低血不改变 OBB。
+            val zeroExtents = hasTurret() && sympatheticDetonated
+                    && (obbInfo.transform?.startsWith("Turret") == true || obbInfo.transform?.startsWith("Barrel") == true)
+            if (zeroExtents) {
                 obb.setExtents(Vector3d(0.0, 0.0, 0.0))
+            } else {
+                obb.setExtents(Vector3d(obbInfo.size.x, obbInfo.size.y, obbInfo.size.z))
             }
 
             obb.center.set(Vec3(worldPos.x, worldPos.y, worldPos.z).toVector3d())
@@ -5199,25 +5368,35 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun getStationYaw(index: Int): Float = getWeaponStation(index)?.yaw ?: 0f
 
     open fun setStationYaw(index: Int, value: Float) {
-        getWeaponStation(index)?.yaw = value
+        if (value.isFinite()) getWeaponStation(index)?.yaw = value
     }
 
     open fun getStationPitch(index: Int): Float = getWeaponStation(index)?.pitch ?: 0f
 
     open fun setStationPitch(index: Int, value: Float) {
-        getWeaponStation(index)?.pitch = value
+        if (value.isFinite()) getWeaponStation(index)?.pitch = value
     }
 
     open fun getStationYawO(index: Int): Float = getWeaponStation(index)?.yawO ?: 0f
 
+    open fun getStationYaw(index: Int, partialTicks: Float): Float {
+        val station = getWeaponStation(index) ?: return 0f
+        return Mth.lerp(partialTicks, station.yawO, station.yaw)
+    }
+
+    open fun getStationPitch(index: Int, partialTicks: Float): Float {
+        val station = getWeaponStation(index) ?: return 0f
+        return Mth.lerp(partialTicks, station.pitchO, station.pitch)
+    }
+
     open fun setStationYawO(index: Int, value: Float) {
-        getWeaponStation(index)?.yawO = value
+        if (value.isFinite()) getWeaponStation(index)?.yawO = value
     }
 
     open fun getStationPitchO(index: Int): Float = getWeaponStation(index)?.pitchO ?: 0f
 
     open fun setStationPitchO(index: Int, value: Float) {
-        getWeaponStation(index)?.pitchO = value
+        if (value.isFinite()) getWeaponStation(index)?.pitchO = value
     }
 
     open fun getStationTransform(index: Int, partialTicks: Float): Matrix4d {

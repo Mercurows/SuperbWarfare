@@ -35,7 +35,8 @@
       "Size": [1.813, 0.594, 2.313],
       "Position": [0, 0.656, -0.5],
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "Seats": [

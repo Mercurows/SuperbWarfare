@@ -68,8 +68,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var leftTrack = 0f
     var rightTrack = 0f
 
-    var turretYaw = 0f
-    var turretPitch = 0f
     var recoilShake = 0f
 
     var hideForTurretControllerWhileZooming = false
@@ -508,8 +506,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         leftTrack = Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
         rightTrack = Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
 
-        turretYaw = Mth.lerp(partialTicks, entity.getTurretYawO(0), entity.getTurretYaw(0))
-        turretPitch = Mth.lerp(partialTicks, entity.getTurretPitchO(0), entity.getTurretPitch(0))
 
         recoilShake = Mth.lerp(partialTicks, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
 
@@ -657,7 +653,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val hideWhenZooming = hideForTurretControllerWhileZooming() ||
                 VehicleResource.compute(entity).hideForTurretControllerWhileZooming
         val root = instance.getBone("root")
-        if (root != null && hideWhenZooming) {
+        if (root != null) {
+            // 不能只在 zoom 时赋值：否则 zoom 结束/换视角后 root 可能一直保持隐藏。
             root.visible = !hideForTurretControllerWhileZooming
         }
 
@@ -722,7 +719,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 yawBone.rotation.rotationY(
                     (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
                 )
-                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !turretRuntime.damaged &&
+                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
             }
             val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
@@ -731,7 +728,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 pitchBone.rotation.rotationX(
                     Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
                 )
-                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) && !turretRuntime.damaged &&
+                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
             }
         }

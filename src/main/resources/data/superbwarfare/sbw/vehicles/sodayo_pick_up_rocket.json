@@ -44,7 +44,8 @@
       "Size": [0.4765625, 0.3515625, 0.7578125],
       "Position": [0, 0, 0.3740625],
       "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Rotation": "Barrel:main",
+      "Turret": "main"
     },
     {
       "Part": "Interactive",

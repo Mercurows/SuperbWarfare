@@ -143,8 +143,15 @@ object VehicleEffectUtils {
      */
     @JvmStatic
     fun handlePartHealth(vehicle: VehicleEntity) {
-        if (vehicle.hasTurret() && (vehicle.vehicleType == VehicleType.AA || vehicle.vehicleType == VehicleType.APC || vehicle.vehicleType == VehicleType.TANK) && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
+        var forceTurretsDown = false
+        if (vehicle.hasTurret() && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
             vehicle.turretHealth = 0f
+            for (turret in vehicle.turrets) {
+                turret.health = 0f
+                turret.damaged = true
+            }
+            vehicle.turretDamaged = true
+            forceTurretsDown = true
             vehicle.mainEngineHealth = 0f
             vehicle.subEngineHealth = 0f
         }
@@ -184,10 +191,19 @@ object VehicleEffectUtils {
         }
 
         if (!vehicle.isWreck) {
-            vehicle.turretHealth = kotlin.math.min(
-                vehicle.turretHealth + 0.0025f * vehicle.getTurretMaxHealth(),
-                vehicle.getTurretMaxHealth()
-            )
+            if (!forceTurretsDown) for (turret in vehicle.turrets) {
+                if (turret.maxHealth > 0f) {
+                    turret.health = kotlin.math.min(
+                        turret.health + 0.0025f * turret.maxHealth,
+                        turret.maxHealth
+                    )
+                    turret.damaged = turret.health <= 0f
+                }
+            }
+            vehicle.getTurret(0)?.let {
+                vehicle.turretHealth = it.health
+                vehicle.turretDamaged = it.damaged
+            }
             vehicle.leftWheelHealth = kotlin.math.min(
                 vehicle.leftWheelHealth + 0.0025f * vehicle.getLeftWheelMaxHealth(),
                 vehicle.getLeftWheelMaxHealth()

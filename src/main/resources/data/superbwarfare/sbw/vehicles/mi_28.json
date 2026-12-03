@@ -29,7 +29,8 @@
     {
       "Size": [0.563, 0.281, 0.422],
       "Position": [0, 0.609, 3.14],
-      "Part": "Turret"
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
       "Size": [0.727, 0.656, 0.89],

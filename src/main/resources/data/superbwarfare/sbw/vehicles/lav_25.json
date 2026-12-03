@@ -69,7 +69,8 @@
       "Position": [-0.063, 0.375, -0.1875],
       "Part": "Turret",
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     },
     {
       "Size": [0.188, 0.281, 0.813],

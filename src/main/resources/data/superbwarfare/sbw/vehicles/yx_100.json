@@ -36,14 +36,16 @@
       "Size": [2.969, 0.703, 2.734],
       "Position": [0.0, 0.703, -1.406],
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     },
     {
       "Part": "Turret",
       "Size": [2.031, 0.508, 0.742],
       "Position": [0.0, 0.508, 2.07],
       "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "Seats": [
