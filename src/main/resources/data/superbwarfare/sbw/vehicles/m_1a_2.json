@@ -79,7 +79,7 @@
         "Transform": "WeaponStation",
         "UseFixedCameraPos": true,
         "Position": [0, 0.24, 0.55],
-        "Direction": "WeaponStationBarrel"
+        "Direction": "StationBarrel:passenger"
       },
       "Position": [-0.881, -0.5, 0.43],
       "Weapons": ["PassengerMachineGun"],

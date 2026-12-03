@@ -79,9 +79,9 @@
       "HidePassenger": true,
       "Transform": "Turret:main",
       "CameraPos": {
-        "Transform": "WeaponStationBarrel",
+        "Transform": "StationBarrel:passenger",
         "ZoomPosition": [0, 0.125, 0],
-        "Direction": "WeaponStationBarrel"
+        "Direction": "StationBarrel:passenger"
       },
       "Position": [-0.948, 0.775, -0.716],
       "Weapons": ["PassengerCannon"],

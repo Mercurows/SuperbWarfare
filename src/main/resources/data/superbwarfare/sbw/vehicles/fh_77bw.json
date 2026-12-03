@@ -374,7 +374,7 @@
       "PitchBone": "move_hmgPitch",
       "Pivot": [0.739877, 4.501966, 4.651703],
       "TurnSpeed": [45, 45],
-      "YawRange": [-60, 60],
+      "YawRange": [-100, 100],
       "PitchRange": [-20, 60],
       "MaxHealth": 60,
       "PitchPivot": [0.550601, 4.994372, 4.670381]

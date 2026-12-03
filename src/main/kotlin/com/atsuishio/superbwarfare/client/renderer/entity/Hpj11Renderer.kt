@@ -33,7 +33,7 @@ class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableR
         val rdr = instance.getBone("move_rdr")
         val rdr2 = instance.getBone("move_rdr2")
 
-        val rot = Mth.clamp(-entity.getTurretPitch(0), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
+        val rot = Mth.clamp(-entity.getTurretPitch(0, partialTicks), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
 
         rdr?.rotation?.rotationX(rot)
         rdr2?.rotation?.rotationX(rot)

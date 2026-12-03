@@ -71,10 +71,10 @@
       "Transform": "Turret:main",
       "CameraPos": {
         "UseFixedCameraPos": true,
-        "Transform": "WeaponStationBarrel",
+        "Transform": "StationBarrel:passenger",
         "Position": [0, 0.25, 0.75],
         "ZoomPosition": [0, 0.124, 1.523],
-        "Direction": "WeaponStationBarrel"
+        "Direction": "StationBarrel:passenger"
       },
       "Position": [-0.918, 0, -0.9],
       "Weapons": ["PassengerMachineGun"],
