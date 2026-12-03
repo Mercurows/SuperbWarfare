@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
@@ -65,6 +66,14 @@ class WeaponStationInfo {
 
     @SerialName("AutoAim")
     var autoAim: AutoAimInfo = AutoAimInfo()
+
+    /** 是否播放默认转动音效 */
+    @SerialName("HasTurnSounds")
+    var hasTurnSounds: Boolean = true
+
+    /** 自定义转动音效列表；非空时优先随机播放这些音效 */
+    @SerialName("TurnSounds")
+    var turnSounds: List<SerializedResourceLocation> = emptyList()
 }
 
 /** 单个武器站独立的自动瞄准/目标选择配置 */

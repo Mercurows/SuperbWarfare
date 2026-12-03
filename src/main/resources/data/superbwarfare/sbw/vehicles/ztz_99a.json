@@ -369,9 +369,9 @@
       "BarrelPos": [0, 0.47, 1.35],
       "TurnSpeed": [3.3, 3.3],
       "PitchRange": [-5, 20],
-      "TurnSounds": true,
       "DefaultPitch": -3,
-      "CustomPitch": 3
+      "CustomPitch": 3,
+      "HasTurnSounds": true
     }
   ],
   "WeaponStations": [

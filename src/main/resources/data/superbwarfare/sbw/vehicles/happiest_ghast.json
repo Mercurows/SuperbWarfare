@@ -346,7 +346,7 @@
       "TurnSpeed": [10, 10],
       "YawRange": [-12, 12],
       "PitchRange": [-80, 80],
-      "TurnSounds": true
+      "HasTurnSounds": true
     }
   ]
 }

@@ -444,7 +444,7 @@
       "BarrelPos": [0, -0.413, -0.038],
       "TurnSpeed": [15, 15],
       "PitchRange": [-60, 10],
-      "TurnSounds": true
+      "HasTurnSounds": true
     }
   ]
 }
