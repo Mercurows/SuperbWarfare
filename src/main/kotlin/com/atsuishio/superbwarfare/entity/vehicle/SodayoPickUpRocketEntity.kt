@@ -216,7 +216,7 @@ open class SodayoPickUpRocketEntity(type: EntityType<SodayoPickUpRocketEntity>, 
         entityToSpawn.setCustomGravity(shootGravity)
         entityToSpawn.owner = player
 
-        val barrelVector = getBarrelVector(1f)
+        val barrelVector = getBarrelVector(0, 1f)
         entityToSpawn.shoot(barrelVector.x, barrelVector.y, barrelVector.z, shootVelocity, shootSpread)
         level().addFreshEntity(entityToSpawn)
 

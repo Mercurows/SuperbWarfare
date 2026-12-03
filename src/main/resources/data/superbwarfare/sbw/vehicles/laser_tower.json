@@ -27,9 +27,9 @@
       "AmmoType": "FE",
       "AmmoCostPerShoot": 4500,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "SoundRadius": 6,
       "SoundInfo": {

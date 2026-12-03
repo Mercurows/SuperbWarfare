@@ -4,7 +4,7 @@
   "Mass": 300,
   "Seats": {
     "HidePassenger": true,
-    "Transform": "Turret",
+    "Transform": "Turret:main",
     "Position": [0, 3.625, -2],
     "CameraBone": {
       "Bone": "driver_camera",
@@ -93,10 +93,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-1.246875, -0.54375, 7.5], [1.246875, -0.54375, 7.5], [-1.246875, 0.565625, 7.5], [1.246875, 0.565625, 7.5]],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     }
   },

@@ -18,7 +18,7 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.152, 0.234, 1.214],
       "CameraBone": {
         "Bone": "driver_camera",
@@ -37,7 +37,7 @@
       "Turrets": ["main"]
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -49,7 +49,7 @@
       }
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [-1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -135,9 +135,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 9.61]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     }
   },
@@ -248,8 +248,8 @@
       "Part": "Turret",
       "Size": [2, 0.8125, 2.4375],
       "Position": [0, 0.881875, -0.435],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "TerrainCompat": [

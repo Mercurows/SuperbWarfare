@@ -28,7 +28,7 @@ class Plz05Renderer(manager: EntityRendererProvider.Context) : BasicArtilleryRen
 
         val barrel = instance.getBone("barrel")
         val angle = if (!entity.lockTurret) {
-            Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
+            Mth.clamp(-entity.getTurretPitch(0), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
         } else {
             1.2f * Mth.DEG_TO_RAD
         }

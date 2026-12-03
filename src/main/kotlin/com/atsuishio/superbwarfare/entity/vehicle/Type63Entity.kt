@@ -345,7 +345,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         entityToSpawn.setCustomGravity(shootGravity)
         entityToSpawn.owner = player
 
-        val barrelVector = getBarrelVector(1f)
+        val barrelVector = getBarrelVector(0, 1f)
         entityToSpawn.shoot(barrelVector.x, barrelVector.y, barrelVector.z, shootVelocity, shootSpread)
         level().addFreshEntity(entityToSpawn)
 
@@ -398,8 +398,8 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
     }
 
     override fun baseTick() {
-        turretYRotO = this.turretYRot
-        turretXRotO = this.turretXRot
+        setTurretYawO(0, getTurretYaw(0))
+        setTurretPitchO(0, getTurretPitch(0))
         leftWheelRotO = this.leftWheelRot
         rightWheelRotO = this.rightWheelRot
 
@@ -439,8 +439,8 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         interactionTick *= 0.94
 
         if (level() is ServerLevel) {
-            entityData.set(SHOOT_PITCH, getXRotFromVector(getBarrelVector(1f)).toFloat())
-            entityData.set(SHOOT_YAW, -getYRotFromVector(getBarrelVector(1f)).toFloat())
+            entityData.set(SHOOT_PITCH, getXRotFromVector(getBarrelVector(0, 1f)).toFloat())
+            entityData.set(SHOOT_YAW, -getYRotFromVector(getBarrelVector(0, 1f)).toFloat())
         }
 
         entityData.set(BODY_YAW, entityData.get(BODY_YAW) * 0.8f)
@@ -450,11 +450,11 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
     }
 
     override fun travel() {
-        val diffY = entityData.get(TARGET_YAW) - turretYRot
-        this.turretYRot = Mth.clamp(this.turretYRot + 0.1f * diffY, -turretMaxYaw, -turretMinYaw)
+        val diffY = entityData.get(TARGET_YAW) - getTurretYaw(0)
+        setTurretYaw(0, Mth.clamp(getTurretYaw(0) + 0.1f * diffY, -turretMaxYaw, -turretMinYaw))
 
-        val diffX = entityData.get(TARGET_PITCH) - turretXRot
-        this.turretXRot = Mth.clamp(this.turretXRot + 0.1f * diffX, -turretMaxPitch, -turretMinPitch)
+        val diffX = entityData.get(TARGET_PITCH) - getTurretPitch(0)
+        setTurretPitch(0, Mth.clamp(getTurretPitch(0) + 0.1f * diffX, -turretMaxPitch, -turretMinPitch))
 
         val s0 = deltaMovement.dot(this.getViewVector(1f))
 
@@ -463,7 +463,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
     }
 
     fun getShootPos(pPartialTicks: Float): Vec3 {
-        val transform = getBarrelTransform(pPartialTicks)
+        val transform = getBarrelTransform(0, pPartialTicks)
         val rootPosition = transformPosition(transform, 0.0, 0.000625, -0.44625)
         return Vec3(rootPosition.x, rootPosition.y, rootPosition.z)
     }

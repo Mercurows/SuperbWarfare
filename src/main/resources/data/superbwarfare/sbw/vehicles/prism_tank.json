@@ -40,14 +40,14 @@
       "Size": [0.4375, 0.90625, 1.21875],
       "Position": [0, 1.59375, -0.390625],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0, -0.6, 0],
       "CameraBone": {
         "Bone": "driver_camera",
@@ -133,9 +133,9 @@
       },
       "SoundRadius": 12,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.5, 0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     }
   },

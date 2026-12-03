@@ -68,37 +68,37 @@
       "Size": [1.34375, 0.375, 1.0625],
       "Position": [0, 0.1875, 0.125],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Size": [0.406, 0.25, 0.3125],
       "Position": [0.984, 1, -0.5625],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Size": [0.273, 0.304, 1.008],
       "Position": [-0.055, 0.648, 0.336],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Size": [0.273, 0.304, 1.008],
       "Position": [-1.648, 0.617, 0.336],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "UseFixedCameraPos": true,
         "Position": [0.63, 0.645, 0.52],
         "ZoomPosition": [0, 0.67, 0.52],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
@@ -106,7 +106,7 @@
         "ZoomBone": "driver_zoom_camera"
       },
       "Weapons": ["Cannon", "FimMissile"],
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.63, -0.65, 0.56],
       "CanRotateHead": false,
       "MinPitch": -8,
@@ -209,9 +209,9 @@
       },
       "AmmoType": "superbwarfare:small_shell_aa",
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 1.96]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "FimMissile": {
@@ -230,7 +230,7 @@
       "ExplosionRadius": 6,
       "Velocity": 3,
       "SeekWeaponInfo": {
-        "SeekDirection": "Barrel",
+        "SeekDirection": "Barrel:main",
         "CanGuidedByRadar": false,
         "AffectedByStealthTarget": false,
         "SeekRange": 384,
@@ -240,8 +240,8 @@
         "OnlyLockEntity": true
       },
       "ShootPos": {
-        "Transform": "Barrel",
-        "Directions": ["Barrel"],
+        "Transform": "Barrel:main",
+        "Directions": ["Barrel:main"],
         "ShootPositionForHud": [-0.8125, 0.64, 1.3125],
         "Positions": [
           [0.068, 0.76, 1.3125],

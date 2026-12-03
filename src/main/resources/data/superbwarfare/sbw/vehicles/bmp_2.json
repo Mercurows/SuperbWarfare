@@ -34,14 +34,14 @@
       "Size": [1.35, 0.309, 1.35],
       "Position": [0, 0.422, 0],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.324, -0.385, 0.504],
       "CanRotateHead": false,
       "MinPitch": -7.5,
@@ -249,9 +249,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.405, 0.36, 2.88]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -272,9 +272,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.18, 0.27, 0.45]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -308,10 +308,10 @@
       "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "Positions": [[0, 1.119, -0.291]],
-        "Directions": ["Barrel"],
-        "ViewDirection": "Barrel"
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
       "SoundInfo": {

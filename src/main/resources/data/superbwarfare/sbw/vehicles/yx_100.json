@@ -35,31 +35,31 @@
       "Part": "Turret",
       "Size": [2.969, 0.703, 2.734],
       "Position": [0.0, 0.703, -1.406],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Part": "Turret",
       "Size": [2.031, 0.508, 0.742],
       "Position": [0.0, 0.508, 2.07],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ZoomPosition": [0.0, 0.188, 0.76],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
         "Direction": "barrel",
         "ZoomBone": "driver_zoom_camera"
       },
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.016, -0.17, 1.164],
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
@@ -75,7 +75,7 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "CameraPos": {
         "Transform": "WeaponStationBarrel",
         "ZoomPosition": [0, 0.125, 0],
@@ -94,7 +94,7 @@
       "HasThermalImaging": true
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.078, 0.488, -0.712],
       "Weapons": ["SwarmDrone"],
       "CanRotateBody": true,
@@ -197,9 +197,9 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 6.25]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -221,9 +221,9 @@
       "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.15, 0.188, 0.0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.50_cal_gun",
@@ -318,7 +318,7 @@
       "ExplosionRadius": 5,
       "Velocity": 2,
       "ShootPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "Positions": [
           [-2.036, 0.944, -2.208],
           [2.036, 0.944, -2.208],

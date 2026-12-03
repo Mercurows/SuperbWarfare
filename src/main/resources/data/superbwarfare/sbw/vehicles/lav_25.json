@@ -68,25 +68,25 @@
       "Size": [1.063, 0.375, 1.375],
       "Position": [-0.063, 0.375, -0.1875],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Size": [0.188, 0.281, 0.813],
       "Position": [1.188, 0.844, -0.125],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "UseFixedCameraPos": true,
         "Position": [0.359, 0.256, 0.268],
         "ZoomPosition": [0.0, 0.0, 0.25],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
@@ -94,7 +94,7 @@
         "ZoomBone": "driver_zoom_camera"
       },
       "Weapons": ["Cannon", "MachineGun", "Missile"],
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.554, -1.236, -0.09],
       "CanRotateHead": false,
       "MinPitch": -6,
@@ -230,9 +230,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0.287, 0, 2.628]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -253,9 +253,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.226, 0.128, 0.679]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -288,10 +288,10 @@
       "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "Positions": [[1.178, 0.831, -0.124]],
-        "Directions": ["Barrel"],
-        "ViewDirection": "Barrel"
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
       "SoundInfo": {

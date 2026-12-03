@@ -48,17 +48,17 @@
       "Size": [0.875, 0.3625, 1.25],
       "Position": [0, 0.3625, 0],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ZoomPosition": [0.1, 0.0517, 0],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "CameraBone": {
         "Bone": "driver_camera",
@@ -66,7 +66,7 @@
         "ZoomBone": "driver_zoom_camera"
       },
       "Weapons": ["Cannon", "MachineGun"],
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.36, -0.65, 0.56],
       "CanRotateHead": false,
       "MinPitch": -15,
@@ -182,9 +182,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0.02, 0.0517, 3.2]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -206,9 +206,9 @@
       "ShootAnimationTime": 2,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0.3, 0.0517, 0.5]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",

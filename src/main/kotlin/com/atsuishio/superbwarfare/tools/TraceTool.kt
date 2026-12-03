@@ -291,7 +291,7 @@ object TraceTool {
 
     @JvmStatic
     fun pickNew(pos: Vec3, pHitDistance: Double, vehicle: VehicleEntity): HitResult {
-        val direction = safeDirection(vehicle.getBarrelVector(1f))
+        val direction = safeDirection(vehicle.getBarrelVector(0, 1f))
             ?: return BlockHitResult.miss(pos, Direction.DOWN, BlockPos.containing(pos))
         val distance = pHitDistance.coerceIn(0.0, MAX_TRACE_DISTANCE)
         val vec32 = pos.add(direction.scale(distance))

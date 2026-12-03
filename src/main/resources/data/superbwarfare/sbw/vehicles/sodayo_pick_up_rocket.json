@@ -43,92 +43,92 @@
       "Part": "Turret",
       "Size": [0.4765625, 0.3515625, 0.7578125],
       "Position": [0, 0, 0.3740625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     }
   ],
   "Seats": [
@@ -174,9 +174,9 @@
         "VehicleReload3p": "ty63_reload"
       },
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, -0.44625]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "SoundRadius": 8
     },

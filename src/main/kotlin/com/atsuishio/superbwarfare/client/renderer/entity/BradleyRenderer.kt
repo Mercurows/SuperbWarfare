@@ -25,7 +25,7 @@ class BradleyRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRen
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
 
         val guangDian = instance.getBone("move_guangdian")
-        val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
+        val rot = Mth.clamp(-entity.getTurretPitch(0), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
         guangDian?.rotation?.rotationX(rot)
 
         val player = localPlayer

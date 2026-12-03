@@ -92,8 +92,8 @@ object VehicleClientUtils {
                     }
                 }
                 if (zoom || isFirstPerson) {
-                    if (vehicle.isDirectTurretController(player)) {
-                        val barrelVector = vehicle.getBarrelVector(partialTicks)
+                    if (vehicle.hasTurret() && vehicle.turretControllerIndex == index) {
+                        val barrelVector = vehicle.getBarrelVector(0, partialTicks)
                         if (barrelVector.lengthSqr() > 1.0E-8) {
                             return Vec2(
                                 -getYRotFromVector(barrelVector).toFloat(),
