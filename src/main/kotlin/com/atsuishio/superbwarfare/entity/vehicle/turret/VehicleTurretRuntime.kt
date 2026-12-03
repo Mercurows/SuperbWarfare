@@ -19,6 +19,7 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     var syncedYaw: Float = initialYaw
     var syncedPitch: Float = initialPitch
 
+    var maxHealth: Float = def.maxHealth
     var health: Float = def.maxHealth
     var damaged: Boolean = false
 
@@ -63,11 +64,31 @@ class VehicleTurretRuntime(val def: TurretInfo) {
 }
 
 class WeaponStationRuntime(val def: WeaponStationInfo) {
-    var yaw: Float = 0f
-    var yawO: Float = 0f
-    var pitch: Float = 0f
-    var pitchO: Float = 0f
+    var yaw: Float = def.defaultYaw
+    var yawO: Float = def.defaultYaw
+    var pitch: Float = def.defaultPitch
+    var pitchO: Float = def.defaultPitch
+
+    var syncedYaw: Float = def.defaultYaw
+    var syncedPitch: Float = def.defaultPitch
 
     /** 预留：服务端独立自动瞄准目标 */
     var autoAimEnabled: Boolean = def.autoAim.enabled
+
+    val yawSpeed: Float get() = def.turnSpeed.y
+    val pitchSpeed: Float get() = def.turnSpeed.x
+    val minYaw: Float get() = def.yawRange.x
+    val maxYaw: Float get() = def.yawRange.y
+    val minPitch: Float get() = -def.pitchRange.y
+    val maxPitch: Float get() = -def.pitchRange.x
+
+    fun markPrevious() {
+        yawO = yaw
+        pitchO = pitch
+    }
+
+    fun clampAngles() {
+        yaw = Mth.clamp(yaw, minYaw, maxYaw)
+        pitch = Mth.clamp(pitch, minPitch, maxPitch)
+    }
 }

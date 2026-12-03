@@ -24,7 +24,7 @@ class Plz05Renderer(manager: EntityRendererProvider.Context) : BasicArtilleryRen
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
 
         val tiTop1 = instance.getBone("move_titop1")
-        tiTop1?.visible = !(entity.getNthEntity(entity.turretControllerIndex) === localPlayer && options.cameraType == CameraType.FIRST_PERSON)
+        tiTop1?.visible = !(entity.controlsAnyTurret(entity.getSeatIndex(localPlayer)) && options.cameraType == CameraType.FIRST_PERSON)
 
         val barrel = instance.getBone("barrel")
         val angle = if (!entity.lockTurret) {

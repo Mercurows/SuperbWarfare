@@ -20,7 +20,7 @@ object VehicleRenderProxy {
     private fun isFirstPersonOrZooming() = options.cameraType.isFirstPerson || ClientEventHandler.zoomVehicle
 
     fun isTurretControllerInFirstPerson(vehicle: VehicleEntity): Boolean =
-        vehicle.turretControllerIndex == vehicle.getSeatIndex(localPlayer) && isFirstPersonOrZooming()
+        vehicle.controlsAnyTurret(vehicle.getSeatIndex(localPlayer)) && isFirstPersonOrZooming()
 
     fun isArmedPassengerInFirstPerson(vehicle: VehicleEntity): Boolean {
         val player = localPlayer ?: return false

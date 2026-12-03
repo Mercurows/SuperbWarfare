@@ -215,7 +215,7 @@ open class ArtilleryEntity(type: EntityType<*>, world: Level) : VehicleEntity(ty
         super.baseTick()
         if (this.isWreck) return
 
-        val controller = getNthEntity(turretControllerIndex)
+        val controller = getNthEntity(turretControllerSeatFor(0))
 
         if (deltaMovement.horizontalDistanceSqr() > 0.007 && this !is SpArtilleryEntity) {
             lockTurret = true

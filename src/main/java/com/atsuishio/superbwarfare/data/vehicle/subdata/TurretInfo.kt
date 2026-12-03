@@ -67,7 +67,4 @@ class TurretInfo {
     @SerialName("TurnSounds")
     var turnSounds: Boolean = true
 
-    /** 该炮塔是否复用载具级旧炮塔兼容钩子（主炮塔数据设 true；普通额外炮塔 false） */
-    @SerialName("UseVehicleTurretHooks")
-    var useVehicleTurretHooks: Boolean = false
 }

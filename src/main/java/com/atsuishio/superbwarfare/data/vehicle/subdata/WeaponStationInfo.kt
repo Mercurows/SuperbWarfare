@@ -50,11 +50,18 @@ class WeaponStationInfo {
     @SerialName("TurnSpeed")
     var turnSpeed: SerializedVec2 = Vec2(5f, 5f)
 
+    /** 默认无水平旋转限制（显式 YawRange 仍可覆盖） */
     @SerialName("YawRange")
-    var yawRange: SerializedVec2 = Vec2(-514f, 514f)
+    var yawRange: SerializedVec2 = Vec2(-Float.MAX_VALUE, Float.MAX_VALUE)
 
     @SerialName("PitchRange")
     var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
+
+    @SerialName("DefaultYaw")
+    var defaultYaw: Float = 0f
+
+    @SerialName("DefaultPitch")
+    var defaultPitch: Float = 0f
 
     @SerialName("AutoAim")
     var autoAim: AutoAimInfo = AutoAimInfo()

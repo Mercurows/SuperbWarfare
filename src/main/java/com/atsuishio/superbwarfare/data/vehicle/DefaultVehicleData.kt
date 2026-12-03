@@ -270,24 +270,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("ThirdPersonShader")
     var thirdPersonShader: SerializedResourceLocation? = null
 
-    // 乘客位武器
-    @SerialName("PassengerWeaponStationPos")
-    var passengerWeaponStationPos: SerializedVec3? = null
-
-    @SerialName("PassengerWeaponStationBarrelPos")
-    var passengerWeaponStationBarrelPos: SerializedVec3 = Vec3.ZERO
-
-    @SerialName("PassengerWeaponStationTurnSpeed")
-    var passengerWeaponStationTurnSpeed: SerializedVec2 = Vec2(5f, 5f)
-
-    @SerialName("PassengerWeaponStationYawRange")
-    var passengerWeaponStationYawRange: SerializedVec2 = Vec2(-514f, 514f)
-
-    @SerialName("PassengerWeaponStationPitchRange")
-    var passengerWeaponStationPitchRange: SerializedVec2 = Vec2(-10f, 30f)
-
-    @SerialName("PassengerWeaponStationControllerIndex")
-    var passengerWeaponStationControllerIndex: Int = 1
 
     @JvmField
     @SerialName("UsePassengerCreativeAmmoBox")

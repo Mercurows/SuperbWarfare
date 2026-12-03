@@ -316,8 +316,7 @@
       "YawRange": [-514, 514],
       "PitchRange": [-20, 60],
       "TurnSounds": true,
-      "DefaultYaw": 180,
-      "UseVehicleTurretHooks": true
+      "DefaultYaw": 180
     }
   ]
 }
