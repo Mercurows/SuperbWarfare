@@ -59,10 +59,6 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     @SerialName("RenderMountsInFirstPerson")
     val renderMountsInFirstPerson: Boolean = false
 
-    @JvmField
-    @SerialName("HideForTurretControllerWhileZooming")
-    val hideForTurretControllerWhileZooming: Boolean = false
-
     @SerialName("Script")
     private val script: SerializedResourceLocation? = null
 
