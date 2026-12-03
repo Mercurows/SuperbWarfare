@@ -91,7 +91,8 @@
         "Transform": "Vehicle",
         "Position": [-3.75, 0.375, 0]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "WeaponStations": "passenger"
     },
     {
       "Transform": "Turret:main",
@@ -297,9 +298,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "WeaponStationBarrel",
+        "Transform": "StationBarrel:passenger",
         "Positions": [[0.0, 0.013, 2.25]],
-        "Directions": ["WeaponStationBarrel"]
+        "Directions": ["StationBarrel:passenger"]
       }
     },
     "SwarmDrone": {
@@ -396,10 +397,6 @@
     "SteeringSpeed": 0.1,
     "EngineSoundVolume": 0.6
   },
-  "PassengerWeaponStationPos": [-0.948, 1.431, -0.716],
-  "PassengerWeaponStationBarrelPos": [0.0, 0.45, 0.069],
-  "PassengerWeaponStationTurnSpeed": [15, 15],
-  "PassengerWeaponStationPitchRange": [-10, 60],
   "HasDecoy": true,
   "UpStep": 2.6,
   "RotateOffsetHeight": 3.5,
@@ -487,8 +484,19 @@
       "TurnSpeed": [7, 6],
       "YawRange": [-514, 514],
       "PitchRange": [-4, 30],
-      "TurnSounds": true,
-      "UseVehicleTurretHooks": true
+      "TurnSounds": true
+    }
+  ],
+  "WeaponStations": [
+    {
+      "Id": "passenger",
+      "Turret": "main",
+      "Pivot": [-0.948, 1.431, -0.716],
+      "BarrelPos": [0.0, 0.45, 0.069],
+      "TurnSpeed": [15, 15],
+      "PitchRange": [-10, 60],
+      "YawBone": "passengerWeaponStationYaw",
+      "PitchBone": "passengerWeaponStationPitch"
     }
   ]
 }

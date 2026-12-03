@@ -64,6 +64,12 @@ class SeatInfo {
 
     fun turrets(): List<String> = turrets?.list ?: mutableListOf()
 
+    /** 本座位可控制的武器站 Id 列表 */
+    @SerialName("WeaponStations")
+    private var weaponStations: SingleOrList<String>? = SingleOrList()
+
+    fun weaponStations(): List<String> = weaponStations?.list ?: mutableListOf()
+
     /** 第一人称时需要隐藏的炮塔 Id（仅对本地该座位玩家生效） */
     @SerialName("HideTurretsInFirstPerson")
     private var hideTurretsInFirstPerson: SingleOrList<String>? = SingleOrList()

@@ -198,8 +198,7 @@
       "TurnSpeed": [25, 25],
       "YawRange": [-514, 514],
       "PitchRange": [-20, 60],
-      "TurnSounds": false,
-      "UseVehicleTurretHooks": true
+      "TurnSounds": false
     }
   ]
 }

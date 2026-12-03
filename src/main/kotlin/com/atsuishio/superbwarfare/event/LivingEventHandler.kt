@@ -97,22 +97,14 @@ object LivingEventHandler {
         val entity = event.entity
         val vehicle = entity.vehicle
         if (entity is Mob && vehicle is VehicleEntity) {
-            if (entity == vehicle.getNthEntity(vehicle.turretControllerIndex)) {
+            if (entity == vehicle.getNthEntity(vehicle.turretControllerSeatFor(0))) {
                 if (event.newTarget != null) {
                     vehicle.aiTurretTargetUUID = event.newTarget.getStringUUID()
                 } else {
                     vehicle.aiTurretTargetUUID = "undefined"
                 }
             }
-
-            if (entity == vehicle.getNthEntity(vehicle.passengerWeaponStationControllerIndex)) {
-                if (event.newTarget != null) {
-                    vehicle.aiPassengerWeaponTargetUUID = event.newTarget.getStringUUID()
-                } else {
-                    vehicle.aiPassengerWeaponTargetUUID = "undefined"
-                }
             }
-        }
     }
 
     @SubscribeEvent

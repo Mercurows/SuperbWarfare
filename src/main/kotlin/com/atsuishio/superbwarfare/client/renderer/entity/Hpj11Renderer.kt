@@ -31,7 +31,7 @@ class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableR
         val radar2 = instance.getBone("move_radar2")
 
         radar2?.visible =
-            !(entity.getNthEntity(entity.turretControllerIndex) === localPlayer && (options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle))
+            !(entity.controlsAnyTurret(entity.getSeatIndex(localPlayer)) && (options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle))
 
         val rdr = instance.getBone("move_rdr")
         val rdr2 = instance.getBone("move_rdr2")

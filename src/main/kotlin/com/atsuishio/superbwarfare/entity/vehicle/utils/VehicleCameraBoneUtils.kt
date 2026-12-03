@@ -197,18 +197,14 @@ object VehicleCameraBoneUtils {
         val turretYaw = Mth.lerp(partialTicks, vehicle.getTurretYawO(0), vehicle.getTurretYaw(0))
         val turretPitch = Mth.lerp(partialTicks, vehicle.getTurretPitchO(0), vehicle.getTurretPitch(0))
 
-        instance.getBone("passengerWeaponStationYaw")?.rotation?.rotationY(
-            Mth.lerp(partialTicks, vehicle.gunYRotO, vehicle.gunYRot) * Mth.DEG_TO_RAD
-                    - turretYaw * Mth.DEG_TO_RAD
-        )
-
-        instance.getBone("passengerWeaponStationPitch")?.rotation?.rotationX(
-            Mth.clamp(
-                -Mth.lerp(partialTicks, vehicle.gunXRotO, vehicle.gunXRot) * Mth.DEG_TO_RAD,
-                vehicle.passengerWeaponMinPitch * Mth.DEG_TO_RAD,
-                vehicle.passengerWeaponMaxPitch * Mth.DEG_TO_RAD
+        for (station in vehicle.weaponStations) {
+            instance.getBone(station.def.yawBone)?.rotation?.rotationY(
+                Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD
             )
-        )
+            instance.getBone(station.def.pitchBone)?.rotation?.rotationX(
+                -Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD
+            )
+        }
 
         // 额外炮塔（hmg 等）也必须同步到骨骼；否则 HUD/旧 CameraBoneUtils 路径会拿到静态骨骼
         for (turret in vehicle.turrets) {

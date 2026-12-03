@@ -38,7 +38,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
 
         val tryMove = forwardInputDown || backInputDown
 
-        if (getNthEntity(turretControllerIndex) == null) {
+        if (getNthEntity(turretControllerSeatFor(0)) == null) {
             if ((deltaMovement.horizontalDistanceSqr() > 0.007 || tryMove) && !lockTurret) {
                 shootVec = getViewVec(this, 1f).toVector3f()
                 if (shootVec.toVec3().angleTo(getShootVec("Main", 1f)) < 0.5) {
@@ -70,7 +70,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
             }
         }
 
-        if (getNthEntity(turretControllerIndex) != null && lookAngle.angleTo(getShootVec("Main", 1f)) > 25) {
+        if (getNthEntity(turretControllerSeatFor(0)) != null && lookAngle.angleTo(getShootVec("Main", 1f)) > 25) {
             opened = true
         }
 
@@ -116,6 +116,12 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
             ParticleTool.spawnBigCannonMuzzleParticles(getShootVec("Main", 1f), getShootPos("Main", 1f), level, this)
         }
     }
+
+    override fun turretYawSpeedFor(turret: com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime): Float =
+        if (turret === getTurret(0) && lockTurret) 0f else super.turretYawSpeedFor(turret)
+
+    override fun turretPitchSpeedFor(turret: com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime): Float =
+        if (turret === getTurret(0) && lockTurret) 0f else super.turretPitchSpeedFor(turret)
 
     override val turretTurnXSpeed: Float
         get() = if (lockTurret) 0f else super.turretTurnXSpeed

@@ -276,8 +276,7 @@
       "TurnSpeed": [2, 1.5],
       "YawRange": [-514, 514],
       "PitchRange": [-3, 65],
-      "MaxHealth": 0,
-      "UseVehicleTurretHooks": true
+      "MaxHealth": 0
     }
   ]
 }

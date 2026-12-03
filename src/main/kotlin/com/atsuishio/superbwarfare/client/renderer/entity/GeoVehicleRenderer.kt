@@ -73,7 +73,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var recoilShake = 0f
 
     var hideForTurretControllerWhileZooming = false
-    var hideForPassengerWeaponStationControllerWhileZooming = false
+    var hideForWeaponStationControllerWhileZooming = false
     var hideFlare = false
 
     private var seatsCache: MutableList<SeatInfo>? = null
@@ -209,7 +209,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             )
         }
 
-        if (!isLOD && !hideFlare && !entity.sympatheticDetonated && flareFlag && !(ClientEventHandler.zoomVehicle && (hideForTurretControllerWhileZooming || hideForPassengerWeaponStationControllerWhileZooming))) {
+        if (!isLOD && !hideFlare && !entity.sympatheticDetonated && flareFlag && !(ClientEventHandler.zoomVehicle && (hideForTurretControllerWhileZooming || hideForWeaponStationControllerWhileZooming))) {
             val flareModel = flareModelInstance
 
             if (flareModel != null) {
@@ -515,9 +515,12 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         hideFlare = false
         hideForTurretControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && entity.getNthEntity(entity.turretControllerIndex) === localPlayer
-        hideForPassengerWeaponStationControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && entity.getNthEntity(entity.passengerWeaponStationControllerIndex) === localPlayer
+            ClientEventHandler.zoomVehicle && localPlayer != null && entity.controlsAnyTurret(entity.getSeatIndex(localPlayer))
+        hideForWeaponStationControllerWhileZooming =
+            ClientEventHandler.zoomVehicle && run {
+                val seatIndex = if (localPlayer == null) -1 else entity.getSeatIndex(localPlayer)
+                entity.controlledWeaponStationIds(seatIndex).isNotEmpty()
+            }
     }
 
     open fun renderCustomPart(
@@ -661,7 +664,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         // 瞄准时隐藏乘客武器站
         val passengerWeaponStation = instance.getBone("passengerWeaponStation")
         if (passengerWeaponStation != null && hideWhenZooming) {
-            passengerWeaponStation.visible = !hideForPassengerWeaponStationControllerWhileZooming
+            passengerWeaponStation.visible = !hideForWeaponStationControllerWhileZooming
         }
 
         // 射击时带来的车体摇晃视觉效果
@@ -733,28 +736,15 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        // 乘客武器站
-        val passengerWeaponStationYaw = instance.getBone("passengerWeaponStationYaw")
-        passengerWeaponStationYaw?.rotation?.rotationY(
-            Mth.lerp(
-                partialTicks,
-                entity.gunYRotO,
-                entity.gunYRot
-            ) * Mth.DEG_TO_RAD - turretYaw * Mth.DEG_TO_RAD
-        )
-
-        val passengerWeaponStationPitch = instance.getBone("passengerWeaponStationPitch")
-        passengerWeaponStationPitch?.rotation?.rotationX(
-            Mth.clamp(
-                -Mth.lerp(
-                    partialTicks,
-                    entity.gunXRotO,
-                    entity.gunXRot
-                ) * Mth.DEG_TO_RAD,
-                entity.passengerWeaponMinPitch * Mth.DEG_TO_RAD,
-                entity.passengerWeaponMaxPitch * Mth.DEG_TO_RAD
+        // 多武器站骨骼
+        for (station in entity.weaponStations) {
+            instance.getBone(station.def.yawBone)?.rotation?.rotationY(
+                Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD
             )
-        )
+            instance.getBone(station.def.pitchBone)?.rotation?.rotationX(
+                -Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD
+            )
+        }
 
         this.transformCustomModelPartByScript(entity, instance, poseStack, entityYaw, partialTicks)
     }

@@ -59,7 +59,7 @@ object VehicleDestroyUtils {
 
             val quaternion = vehicle.getTurretRotation(0, 1f)
             turretWreckEntity.vehicleName = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type).toString()
-            turretWreckEntity.xRot = vehicle.getTurretPitch(1f)
+            turretWreckEntity.xRot = vehicle.getTurretPitch(0)
             turretWreckEntity.yRot = -getYRotFromVector(vehicle.getBarrelVector(0, 1f)).toFloat()
             turretWreckEntity.setQuaternion0(quaternion)
             turretWreckEntity.setQuaternion(quaternion)

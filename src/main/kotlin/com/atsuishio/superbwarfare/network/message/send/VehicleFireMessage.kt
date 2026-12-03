@@ -45,7 +45,7 @@ data class VehicleFireMessage(
 
     private fun applyClientShotDirection(vehicle: VehicleEntity, player: net.minecraft.world.entity.player.Player) {
         val dir = shootDirection ?: return
-        if (!vehicle.hasTurret() || vehicle.turretControllerIndex != vehicle.getSeatIndex(player)) return
+        if (!vehicle.controlsAnyTurret(vehicle.getSeatIndex(player))) return
         if (!dir.x.isFinite() || !dir.y.isFinite() || !dir.z.isFinite()) return
         val lenSqr = dir.x * dir.x + dir.y * dir.y + dir.z * dir.z
         if (lenSqr < 0.25f || lenSqr > 4.0f) return
