@@ -274,7 +274,6 @@
       "Pivot": [0, 1.93, -0.878],
       "BarrelPos": [0, 0.878, 0.965],
       "TurnSpeed": [2, 1.5],
-      "YawRange": [-514, 514],
       "PitchRange": [-3, 65],
       "MaxHealth": 0
     }

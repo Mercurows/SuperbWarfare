@@ -313,7 +313,6 @@
       "Pivot": [0, 2.355, -0.21],
       "BarrelPos": [0, 0, 0],
       "TurnSpeed": [20, 20],
-      "YawRange": [-514, 514],
       "PitchRange": [-20, 60],
       "TurnSounds": true,
       "DefaultYaw": 180
