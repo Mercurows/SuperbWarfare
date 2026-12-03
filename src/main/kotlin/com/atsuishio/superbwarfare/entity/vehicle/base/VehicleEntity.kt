@@ -551,8 +551,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val hasInput = yawInput != 0f || pitchInput != 0f
         val released = !hasInput && turret.directInputHeld
         turret.directInputHeld = hasInput
-        if (released) {
-            // 释放这一 tick 直接从当前实际角度重新初始化，避免先多转一个 speed 步长
+        if (released || hasInput) {
+            // 有输入时也必须从当前实际炮管方向重新起算：directAimDir 若跨 tick 无界累计，
+            // 超过 180° 后 atan2 会绕到反侧，导致快速鼠标时炮塔反向。
             turret.directAimInitialized = false
         }
         // 即使没有鼠标输入也要继续解算：车体旋转时要保持炮塔的世界朝向（双稳）。
@@ -576,7 +577,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         if (!turret.directAimInitialized) {
-            val vector = getTurretVectorById(turret.def.id, 1f)
+            // 必须用含 pitch 的炮管方向初始化；用 yaw-only 的 turret 向量会在
+            // 鼠标释放重初始化时把瞄准方向拉回水平，造成俯仰自动回正。
+            val vector = getBarrelVectorById(turret.def.id, 1f)
             if (vector.lengthSqr() > 1.0E-8) {
                 turret.directAimDir.set(vector.x, vector.y, vector.z).normalize()
             } else {
