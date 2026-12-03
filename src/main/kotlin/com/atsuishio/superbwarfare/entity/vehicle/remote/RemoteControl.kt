@@ -20,10 +20,11 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.server.level.TicketType
 import net.minecraft.tags.DamageTypeTags
+import net.minecraft.world.Difficulty
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.damagesource.DamageSource
-import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.Pose
+import net.minecraft.world.entity.*
+import net.minecraft.world.entity.ai.targeting.TargetingConditions
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.Vec3
@@ -352,6 +353,37 @@ object RemoteControl {
     fun hasCreativeOperator(body: RCOperatorBodyEntity): Boolean =
         !body.level().isClientSide &&
             body.operatorProfile?.id?.let(sessions::get)?.let { it.body === body && it.player.isCreative } == true
+
+    @JvmStatic
+    fun isExcludedMobTarget(mob: Mob, target: LivingEntity?): Boolean {
+        if (mob.level().isClientSide || mob.type.category != MobCategory.MONSTER) return false
+        return when (target) {
+            is ServerPlayer -> isOperating(target)
+            is RCOperatorBodyEntity -> {
+                val session = target.operatorProfile?.id?.let(sessions::get) ?: return true
+                val player = session.player
+                session.body !== target || !target.isAlive || !isOperating(player) || !player.isAlive ||
+                    player.isCreative || player.isSpectator || mob.level().difficulty == Difficulty.PEACEFUL
+            }
+            else -> false
+        }
+    }
+
+    @JvmStatic
+    fun selectPlayerOrBodyTarget(
+        mob: Mob, conditions: TargetingConditions, range: Double, playerTarget: LivingEntity?,
+    ): LivingEntity? {
+        if (mob.level().isClientSide || mob.type.category != MobCategory.MONSTER || sessions.isEmpty()) return playerTarget
+        val x = mob.x
+        val y = mob.eyeY
+        val z = mob.z
+        val body = mob.level().getNearestEntity(
+            RCOperatorBodyEntity::class.java, conditions, mob, x, y, z, mob.boundingBox.inflate(range)
+        ) ?: return playerTarget
+        return if (playerTarget == null || body.distanceToSqr(x, y, z) < playerTarget.distanceToSqr(x, y, z)) {
+            body
+        } else playerTarget
+    }
 
     private fun saveReturn(session: Session) {
         session.player.persistentData.put(RETURN_DATA, CompoundTag().apply {

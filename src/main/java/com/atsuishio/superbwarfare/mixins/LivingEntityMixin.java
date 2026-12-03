@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.entity.mixin.ForceMobEffectAccess;
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.init.ModTags;
 import net.minecraft.sounds.SoundEvent;
@@ -13,6 +14,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
@@ -95,6 +97,13 @@ public abstract class LivingEntityMixin implements ICustomKnockback, DamageAcces
     @Inject(method = "pushEntities()V", at = @At("HEAD"), cancellable = true)
     private void superbwarfare$skipRemoteOperatorPush(CallbackInfo ci) {
         if (((LivingEntity) (Object) this).getVehicle() instanceof RCEntity) ci.cancel();
+    }
+
+    @Inject(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$checkRemoteControlTarget(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob && RemoteControl.isExcludedMobTarget(mob, target)) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Override

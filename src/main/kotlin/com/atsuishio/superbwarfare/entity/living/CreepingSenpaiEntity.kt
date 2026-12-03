@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.client.animation.entity.CreepingSenpaiAnimati
 import com.atsuishio.superbwarfare.config.server.MiscConfig
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
+import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.resource.model.EntityModelReloadListener
 import net.minecraft.core.BlockPos
@@ -221,6 +222,11 @@ open class CreepingSenpaiEntity(type: EntityType<CreepingSenpaiEntity>, level: L
 
         override fun getTargetSearchArea(targetDistance: Double): AABB =
             mob.boundingBox.inflate(targetDistance, targetDistance, targetDistance)
+
+        override fun findTarget() {
+            super.findTarget()
+            target = RemoteControl.selectPlayerOrBodyTarget(mob, targetConditions, followDistance, target)
+        }
 
         override fun canContinueToUse(): Boolean =
             this@CreepingSenpaiEntity.target != null && super.canContinueToUse()

@@ -16,6 +16,7 @@
     "LevelMixin",
     "LivingEntityMixin",
     "MobMixin",
+    "NearestAttackableTargetGoalMixin",
     "PlayerMixin",
     "ProjectileUtilMixin",
     "ServerPlayerMixin",
