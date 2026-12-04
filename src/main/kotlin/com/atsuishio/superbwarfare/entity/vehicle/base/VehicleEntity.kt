@@ -5223,6 +5223,25 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         return VehicleVecUtils.getShootVec(this, entity, partialTicks)
     }
 
+    /** 当前武器 ShootPos.Transform 对应的炮塔序号；找不到时回退 0。 */
+    open fun getTurretIndexForGun(passenger: Entity?): Int {
+        val data = getGunData(passenger) ?: return 0
+        return getTurretIndexForTransform(data.get(GunProp.SHOOT_POS).transform)
+    }
+
+    open fun getTurretIndexForTransform(transform: String?): Int {
+        val t = transform?.trim() ?: return 0
+        val id = when {
+            t.startsWith("Barrel:") -> t.substringAfter(':')
+            t.startsWith("Turret:") -> t.substringAfter(':')
+            t.startsWith("StationBarrel:") -> weaponStation(t.substringAfter(':'))?.def?.turret ?: return 0
+            t.startsWith("Station:") -> weaponStation(t.substringAfter(':'))?.def?.turret ?: return 0
+            else -> return 0
+        }.trim()
+        val index = turrets.indexOfFirst { it.def.id == id }
+        return if (index >= 0) index else 0
+    }
+
     open fun getShootVec(weaponName: String, partialTicks: Float): Vec3 {
         return VehicleVecUtils.getShootVec(this, weaponName, partialTicks)
     }
