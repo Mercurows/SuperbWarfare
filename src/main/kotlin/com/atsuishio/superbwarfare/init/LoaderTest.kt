@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.init
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.api.event.RegisterContainersEvent
+import com.atsuishio.superbwarfare.entity.projectile.BasicProjectileEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.TestLoader.parseManifest
 import com.atsuishio.superbwarfare.item.attachment.BasicAttachmentItem
 import com.atsuishio.superbwarfare.item.gun.GeoGunItem
@@ -9,6 +12,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import net.minecraft.core.registries.Registries
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.Rarity
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent
@@ -32,6 +36,28 @@ data class LoaderInfo(
     val guns: Map<String, ItemRegisterInfo> = emptyMap(),
     @SerialName("Attachments")
     val attachments: Map<String, ItemRegisterInfo> = emptyMap(),
+    @SerialName("Vehicles")
+    val vehicles: Map<String, VehicleRegisterInfo> = emptyMap(),
+    @SerialName("Projectiles")
+    val projectiles: Map<String, ProjectileRegisterInfo> = emptyMap(),
+)
+
+@Serializable
+data class ProjectileRegisterInfo(
+    @SerialName("Width")
+    val width: Float = 0.25f,
+    @SerialName("Height")
+    val height: Float = 0.25f,
+)
+
+@Serializable
+data class VehicleRegisterInfo(
+    @SerialName("Width")
+    val width: Float,
+    @SerialName("Height")
+    val height: Float,
+    @SerialName("CreativeContainer")
+    val creativeContainer: Boolean = false,
 )
 
 @Serializable
@@ -55,7 +81,7 @@ data class ItemRegisterInfo(
  *  1. 遍历所有 mod 文件，读取 `META-INF/sbw/registry.json`；
  *  2. 用 `IModFile#getScanResult()` 找出被 [TestLoaderTarget] 标注的类并加载它们
  *     —— 只读 scan data（FML 找 `@Mod` 用的同一套数据），不预先加载整个 jar；
- *  3. 在 `RegisterEvent` 里以「描述文件所属 mod id」为命名空间注册物品。
+ *  3. 在 `RegisterEvent` 里以「描述文件所属 mod id」为命名空间注册物品、载具和投射物。
  *
  * 协议与设计约定见 `localmod/README.md`。跑通后再决定是否迁到独立的 plugin 包。
  *
@@ -93,11 +119,21 @@ object TestLoader {
     /** 入口类发现用的注解类型。ASM 描述符，和 scan data 里存的形态一致。 */
     private val TARGET_ANNOTATION: Type = Type.getType(TestLoaderTarget::class.java)
 
-    /** 命名空间 -> 该 mod 声明的物品。命名空间由 [IModFile] 推导，不从 JSON 读。 */
+    /** 命名空间 -> 该 mod 的注册声明。命名空间由 [IModFile] 推导，不从 JSON 读。 */
     private val manifests = linkedMapOf<String, LoaderInfo>()
 
     /** Only successfully registered declarations contribute entries to creative tabs. */
     private val tabItems = linkedMapOf<ResourceLocation, MutableList<Item>>()
+
+    private val vehicles = mutableListOf<EntityType<VehicleEntity>>()
+    internal val registeredVehicles: List<EntityType<VehicleEntity>>
+        get() = vehicles
+
+    private val creativeContainers = mutableListOf<EntityType<VehicleEntity>>()
+
+    private val projectiles = mutableListOf<EntityType<BasicProjectileEntity>>()
+    internal val registeredProjectiles: List<EntityType<BasicProjectileEntity>>
+        get() = projectiles
 
     /** 被 [TestLoaderTarget] 标注、且成功实例化的入口类，便于后续扩展时取用。 */
     @JvmField
@@ -109,17 +145,58 @@ object TestLoader {
         bus.addListener<BuildCreativeModeTabContentsEvent> { event ->
             tabItems[event.tabKey.location()]?.forEach { event.accept(it) }
         }
+        bus.addListener<RegisterContainersEvent> { event ->
+            creativeContainers.forEach { event.add(it) }
+        }
     }
 
     private fun onRegister(event: RegisterEvent) {
-        if (event.registryKey != Registries.ITEM) return
-
-        for ((namespace, info) in manifests) {
-            registerItems(namespace, info.items, event)
-            registerItems(namespace, info.guns, event) { _, properties -> GeoGunItem(properties) }
-            registerItems(namespace, info.attachments, event) { id, properties ->
-                BasicAttachmentItem(id.toString(), properties)
+        when (event.registryKey) {
+            Registries.ITEM -> for ((namespace, info) in manifests) {
+                registerItems(namespace, info.items, event)
+                registerItems(namespace, info.guns, event) { _, properties -> GeoGunItem(properties) }
+                registerItems(namespace, info.attachments, event) { id, properties ->
+                    BasicAttachmentItem(id.toString(), properties)
+                }
             }
+
+            Registries.ENTITY_TYPE -> for ((namespace, info) in manifests) {
+                registerVehicles(namespace, info.vehicles, event)
+                registerProjectiles(namespace, info.projectiles, event)
+            }
+        }
+    }
+
+    private fun registerVehicles(namespace: String, entries: Map<String, VehicleRegisterInfo>, event: RegisterEvent) {
+        for ((id, info) in entries) {
+            val location = ResourceLocation(namespace, id)
+            if (event.getForgeRegistry<EntityType<*>>()?.containsKey(location) == true) {
+                Mod.LOGGER.error("[sbw-loader] entity {} already exists, skipping {}", location, MANIFEST_PATH)
+                continue
+            }
+
+            val type = ModEntities.vehicle().sized(info.width, info.height).build(location.toString())
+            event.register(Registries.ENTITY_TYPE, location) { type }
+            vehicles += type
+            if (info.creativeContainer) creativeContainers += type
+            Mod.LOGGER.info("[sbw-loader] registered vehicle {} (declared by mod {})", location, namespace)
+        }
+    }
+
+    private fun registerProjectiles(namespace: String, entries: Map<String, ProjectileRegisterInfo>, event: RegisterEvent) {
+        for ((id, info) in entries) {
+            val location = ResourceLocation(namespace, id)
+            if (event.getForgeRegistry<EntityType<*>>()?.containsKey(location) == true) {
+                Mod.LOGGER.error("[sbw-loader] entity {} already exists, skipping {}", location, MANIFEST_PATH)
+                continue
+            }
+
+            val type = ModEntities.fastProjectile(::BasicProjectileEntity)
+                .sized(info.width, info.height)
+                .build(location.toString())
+            event.register(Registries.ENTITY_TYPE, location) { type }
+            projectiles += type
+            Mod.LOGGER.info("[sbw-loader] registered projectile {} (declared by mod {})", location, namespace)
         }
     }
 
@@ -177,8 +254,9 @@ object TestLoader {
             val info = parseManifest(manifestPath, namespace)
             manifests[namespace] = info
             Mod.LOGGER.info(
-                "[sbw-loader] discovered plugin {}: {} item(s), {} gun(s), {} attachment(s), {} entrypoint class(es)",
-                namespace, info.items.size, info.guns.size, info.attachments.size, entrypoints.size
+                "[sbw-loader] discovered plugin {}: {} item(s), {} gun(s), {} attachment(s), {} vehicle(s), {} projectile(s), {} entrypoint class(es)",
+                namespace, info.items.size, info.guns.size, info.attachments.size, info.vehicles.size,
+                info.projectiles.size, entrypoints.size
             )
         }
     }
@@ -272,6 +350,29 @@ object TestLoader {
                         fail("$entry.ItemTabs contains an invalid tab id '$tab' (expected namespace:path)")
                     }
                 }
+            }
+        }
+
+        fun validateEntity(section: String, id: String, width: Float, height: Float) {
+            val entry = "$section['$id']"
+            if (id.isEmpty() || !ResourceLocation.isValidPath(id)) {
+                fail("$entry must be a valid path without a namespace")
+            }
+            if (!width.isFinite() || width <= 0f) {
+                fail("$entry.Width must be finite and greater than 0")
+            }
+            if (!height.isFinite() || height <= 0f) {
+                fail("$entry.Height must be finite and greater than 0")
+            }
+        }
+
+        for ((id, vehicle) in info.vehicles) {
+            validateEntity("Vehicles", id, vehicle.width, vehicle.height)
+        }
+        for ((id, projectile) in info.projectiles) {
+            validateEntity("Projectiles", id, projectile.width, projectile.height)
+            if (id in info.vehicles) {
+                fail("Projectiles['$id'] duplicates an entity path declared in Vehicles")
             }
         }
 

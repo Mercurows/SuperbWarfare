@@ -55,7 +55,8 @@ object LandVehicleHud {
     ) {
         val mc = gui.getMinecraft()
 
-        if (vehicle.getSeatIndex(player) != vehicle.computed().turretControllerIndex) return
+        val seatIndex = vehicle.getSeatIndex(player)
+        val turret = vehicle.firstControlledTurret(seatIndex) ?: return
 
         val poseStack = guiGraphics.pose()
         val color = vehicle.hudColor
@@ -127,7 +128,13 @@ object LandVehicleHud {
             )
             RenderHelper.blit(poseStack, ROLL_IND, screenWidth / 2f - 8, 30f, 16f, 16f, 0f, 0f, 16f, 16f, color)
 
-            val turretHeal = (100 - (100 * vehicle.turretHealth / vehicle.getTurretMaxHealth())).toInt()
+            // 所有炮塔统一使用自身 runtime 血量
+            val maxHealth = turret.maxHealth
+            val turretHeal = if (maxHealth > 0f) {
+                (100 - (100 * turret.health / maxHealth)).toInt()
+            } else {
+                0
+            }
             RenderHelper.blit(
                 poseStack,
                 BARREL,
@@ -148,8 +155,8 @@ object LandVehicleHud {
                 Axis.ZP.rotationDegrees(
                     Mth.lerp(
                         partialTick,
-                        vehicle.turretYRotO,
-                        vehicle.turretYRot
+                        turret.yawO,
+                        turret.yaw
                     )
                 ), screenWidth / 2f + 112, (screenHeight - 56).toFloat(), 0f
             )

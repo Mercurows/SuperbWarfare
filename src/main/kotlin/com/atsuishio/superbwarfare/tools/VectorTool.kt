@@ -126,56 +126,48 @@ object VectorTool {
     // 合并三个旋转（Yaw -> Pitch -> Roll）
     @JvmStatic
     fun combineRotations(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        // 1. 获取三个独立的旋转四元数
+        // 四元数载具直接返回本体四元数（避免 ±90° 附近欧拉分解丢失姿态）
+        if (entity.usesQuaternionBody()) {
+            return Quaterniond(entity.getBodyRotation(partialTicks))
+        }
+        // 1. 获取载具的三个旋转四元数
         val yawRot = Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, entity.yRotO, entity.yRot))
         val pitchRot = Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entity.xRotO, entity.xRot))
         val rollRot = Axis.ZP.rotationDegrees(Mth.lerp(partialTicks, entity.prevRoll, entity.roll))
 
-        // 2. 按照正确顺序合并：先Yaw，再Pitch，最后Roll
-        return Quaterniond(yawRot)  // 初始化为Yaw旋转
-            .mul(Quaterniond(pitchRot))     // 应用Pitch旋转
-            .mul(Quaterniond(rollRot))      // 应用Roll旋转
+        // 2. 按正确顺序合并：Yaw、然后Pitch、然后Roll
+        return Quaterniond(yawRot)
+            .mul(Quaterniond(pitchRot))
+            .mul(Quaterniond(rollRot))
     }
 
-    // 仅水平旋转
     @JvmStatic
     fun combineRotationsYaw(partialTicks: Float, entity: VehicleEntity) =
         Quaterniond(Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, entity.yRotO, entity.yRot)))
 
 
+    /** 多炮塔：按 Id 直接返回炮塔/炮管/武器站世界旋转 */
     @JvmStatic
-    fun combineRotationsTurret(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        val turretYawRot = Axis.YP.rotationDegrees(Mth.lerp(partialTicks, entity.turretYRotO, entity.turretYRot))
-        val turretPitchRot = Axis.XP.rotationDegrees(entity.turretCustomPitch)
-        return combineRotations(partialTicks, entity)
-            .mul(Quaterniond(turretPitchRot))
-            .mul(Quaterniond(turretYawRot))
-    }
+    fun combineRotationsTurret(partialTicks: Float, entity: VehicleEntity, turretId: String): Quaterniond =
+        entity.getTurretRotationById(turretId, partialTicks)
 
     @JvmStatic
-    fun combineRotationsBarrel(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        val turretPitchRot = Axis.XP.rotationDegrees(Mth.lerp(partialTicks, entity.turretXRotO, entity.turretXRot))
-        return combineRotationsTurret(partialTicks, entity)
-            .mul(Quaterniond(turretPitchRot))
-    }
+    fun combineRotationsBarrel(partialTicks: Float, entity: VehicleEntity, turretId: String): Quaterniond =
+        entity.getBarrelRotationById(turretId, partialTicks)
 
     @JvmStatic
-    fun combineRotationsPassengerWeaponStation(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        val passengerWeaponStationYawRot = Axis.YP.rotationDegrees(
-            Mth.lerp(partialTicks, entity.gunYRotO, entity.gunYRot)
-                    - Mth.lerp(partialTicks, entity.turretYRotO, entity.turretYRot)
-        )
-        return combineRotationsTurret(partialTicks, entity)
-            .mul(Quaterniond(passengerWeaponStationYawRot))
-    }
+    fun combineRotationsWeaponStation(
+        partialTicks: Float,
+        entity: VehicleEntity,
+        stationId: String
+    ): Quaterniond = entity.getStationRotationById(stationId, partialTicks)
 
     @JvmStatic
-    fun combineRotationsPassengerWeaponStationBarrel(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        val barrelPitch = Mth.clamp(-Mth.lerp(partialTicks, entity.gunXRotO, entity.gunXRot), entity.passengerWeaponMinPitch, entity.passengerWeaponMaxPitch)
-        val passengerWeaponStationPitchRot = Axis.XP.rotationDegrees(-barrelPitch)
-        return combineRotationsPassengerWeaponStation(partialTicks, entity)
-            .mul(Quaterniond(passengerWeaponStationPitchRot))
-    }
+    fun combineRotationsWeaponStationBarrel(
+        partialTicks: Float,
+        entity: VehicleEntity,
+        stationId: String
+    ): Quaterniond = entity.getStationBarrelRotationById(stationId, partialTicks)
 
     @JvmStatic
     fun isInLiquid(level: Level, position: Vec3): Boolean {

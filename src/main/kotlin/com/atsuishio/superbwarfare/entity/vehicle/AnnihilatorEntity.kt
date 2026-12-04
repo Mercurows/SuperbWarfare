@@ -114,7 +114,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
     private fun laserLength(pos: Vec3, living: LivingEntity?, data: GunData): Float {
         val result = level().clip(
             ClipContext(
-                pos, pos.add(getBarrelVector(1f).scale(512.0)),
+                pos, pos.add(getBarrelVector(0, 1f).scale(512.0)),
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this
             )
         )
@@ -136,7 +136,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
     private fun laserLengthEntity(pos: Vec3, living: LivingEntity?, data: GunData): Float {
         if (this.level() is ServerLevel) {
             var distance = (512 * 512).toDouble()
-            var hitResult = TraceTool.pickNew(pos, 512.0, getBarrelVector(1f), this)
+            var hitResult = TraceTool.pickNew(pos, 512.0, getBarrelVector(0, 1f), this)
             if (hitResult.type != HitResult.Type.MISS) {
                 distance = hitResult.location.distanceToSqr(pos)
                 val blockReach = 5.0
@@ -146,7 +146,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
                         BlockHitResult.miss(posB, Direction.getNearest(pos.x, pos.y, pos.z), BlockPos.containing(posB))
                 }
             }
-            val viewVec = getBarrelVector(1f)
+            val viewVec = getBarrelVector(0, 1f)
             val toVec = pos.add(viewVec.x * 512, viewVec.y * 512, viewVec.z * 512)
             val aabb = this.boundingBox.expandTowards(viewVec.scale(512.0)).inflate(1.0)
             val result = ProjectileUtil.getEntityHitResult(
@@ -193,6 +193,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
         createCustomExplosion()
             .damage(gunData.get(GunProp.EXPLOSION_DAMAGE).toFloat())
             .radius(radius)
+            .penetrationRatio(gunData.get(GunProp.EXPLOSION_PENETRATION_RATIO).toFloat())
             .attacker(living)
             .position(vec3)
             .explode()
@@ -216,7 +217,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
             chargeProgress = 0f
             this.consumeEnergy(gunData.get(GunProp.AMMO_COST_PER_SHOOT))
 
-            val transform = getBarrelTransform(1f)
+            val transform = getBarrelTransform(0, 1f)
             val worldPosition1 = transformPosition(transform, 2.703, -0.045, 15.75)
             val worldPosition2 = transformPosition(transform, 0.0, -0.045, 15.75)
             val worldPosition3 = transformPosition(transform, -2.703, -0.045, 15.75)

@@ -1,9 +1,5 @@
 {
   "MaxHealth": 350,
-  "TurretPos": [0, 0.25, 0],
-  "TurretTurnSpeed": [20, 15],
-  "TurretPitchRange": [-32.5, 90],
-  "BarrelPos": [0, 1.125, 0.25],
   "MaxEnergy": 5000000,
   "Seats": {
     "HidePassenger": true,
@@ -12,14 +8,14 @@
     "MinPitch": -32.5,
     "MaxPitch": 90,
     "Sensitivity": [0.6, 0.8, 1],
-    "CameraPos": {
-      "Transform": "Turret",
-      "UseFixedCameraPos": true,
-      "Position": [-1.0625, 3, -1.0625],
-      "ZoomDirection": "Barrel"
+    "CameraBone": {
+      "Bone": "driver_camera",
+      "Direction": "barrel",
+      "ZoomBone": "driver_zoom_camera"
     },
     "Weapons": ["Main"],
-    "HasThermalImaging": true
+    "HasThermalImaging": true,
+    "Turrets": ["main"]
   },
   "SeekInfo": {
     "MinSeekRange": 3,
@@ -53,7 +49,7 @@
       "Name": "weapon.superbwarfare.30mm_cannon_ap",
       "AmmoType": "superbwarfare:small_shell_ap",
       "SeekWeaponInfo": {
-        "SeekDirection": "Barrel",
+        "SeekDirection": "Barrel:main",
         "SeekRange": 512,
         "SeekAngle": 20,
         "SeekTime": 10,
@@ -62,9 +58,9 @@
         "CalculateTrajectory": true
       },
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.3, 2.578025]],
-        "Directions": ["Barrel"],
+        "Directions": ["Barrel:main"],
         "ViewPosition": [0, 0.45, 2.0]
       },
       "SoundInfo": {
@@ -113,5 +109,27 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/defense.png",
   "VehicleContainerType": "Small",
   "Type": "Defense",
-  "HudType": "@Artillery"
+  "HudType": "@Artillery",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 0.25, 0],
+      "BarrelPos": [0, 1.125, 0.25],
+      "TurnSpeed": [20, 15],
+      "PitchRange": [-32.5, 90],
+      "HasTurnSounds": true
+    }
+  ],
+  "OBB": [
+    {
+      "Part": "Turret",
+      "Turret": "main",
+      "Size": [0.5, 0.5, 0.5],
+      "Position": [0, 0, 0],
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
+    }
+  ]
 }

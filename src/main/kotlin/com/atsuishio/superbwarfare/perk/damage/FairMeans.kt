@@ -7,25 +7,21 @@ import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.perk.Perk
 import com.atsuishio.superbwarfare.perk.PerkInstance
+import net.minecraft.nbt.CompoundTag
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 
 object FairMeans : Perk("fair_means", Type.DAMAGE) {
 
     private const val FLAG = "FairMeans"
-    private const val SWING_FLAG = "FairMeansSwing"
     private const val SWING_TICK = "FairMeansSwingTick"
 
     override fun modifyProperty(modifier: PMC<GunData, DefaultGunData>) {
-        super.modifyProperty(modifier)
         val tag = modifier.data.perk.getTag(this) ?: return
-        with(GunProp) {
-            if (tag.getBoolean(FLAG)) {
-                modifier[DAMAGE] *= (1.5 + 0.225 * modifier.data.perk.getLevel(this@FairMeans))
-            } else {
-                modifier[DAMAGE] *= (0.2 + 0.04 * modifier.data.perk.getLevel(this@FairMeans))
-            }
-        }
+        val level = modifier.data.perk.getLevel(this)
+        val multiplier = if (tag.getBoolean(FLAG)) 1.5 + 0.225 * level else 0.2 + 0.04 * level
+        modifier[GunProp.DAMAGE] *= multiplier
+        modifier[GunProp.MELEE_DAMAGE] *= multiplier
     }
 
     override fun onHurtEntity(
@@ -36,34 +32,29 @@ object FairMeans : Perk("fair_means", Type.DAMAGE) {
         source: DamageSource
     ) {
         val tag = data.perk.getTag(this) ?: return
-        if (data.get(GunProp.BYPASSES_ARMOR) > 0) {
-            if (source.`is`(ModTags.DamageTypes.PROJECTILE_ABSOLUTE)) {
-                tag.putBoolean(FLAG, !tag.getBoolean(FLAG))
-            }
-        } else if (source.`is`(ModTags.DamageTypes.PROJECTILE)) {
-            tag.putBoolean(FLAG, !tag.getBoolean(FLAG))
+        val projectileType = if (data.get(GunProp.BYPASSES_ARMOR) > 0) {
+            ModTags.DamageTypes.PROJECTILE_ABSOLUTE
+        } else {
+            ModTags.DamageTypes.PROJECTILE
         }
+        if (source.`is`(projectileType)) advance(tag, data)
     }
 
-    override fun getModifiedMeleeDamage(
-        damage: Float,
+    override fun onMeleeAttack(
         data: GunData,
         instance: PerkInstance,
         target: Entity,
         source: DamageSource
-    ): Float {
-        val tag = data.perk.getTag(this) ?: return damage
-        val tick = target.level().gameTime
-        if (tag.getLong(SWING_TICK) != tick) {
-            tag.putLong(SWING_TICK, tick)
-            tag.putBoolean(SWING_FLAG, tag.getBoolean(FLAG))
-            tag.putBoolean(FLAG, !tag.getBoolean(FLAG))
-        }
-        val multiplier = if (tag.getBoolean(SWING_FLAG)) {
-            1.5 + 0.225 * instance.level
-        } else {
-            0.2 + 0.04 * instance.level
-        }
-        return (damage * multiplier).toFloat()
+    ) {
+        val tag = data.perk.getTag(this) ?: return
+        val tick = target.level().gameTime.toInt()
+        if (tag.contains(SWING_TICK) && tag.getInt(SWING_TICK) == tick) return
+        tag.putInt(SWING_TICK, tick)
+        advance(tag, data)
+    }
+
+    private fun advance(tag: CompoundTag, data: GunData) {
+        tag.putBoolean(FLAG, !tag.getBoolean(FLAG))
+        data.invalidateProperties()
     }
 }

@@ -19,11 +19,11 @@
       "Part": "Turret",
       "Size": [0.406, 0.344, 0.5],
       "Position": [0.098, 0.406, 0.188],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
-  "TurretControllerIndex": 1,
   "Seats": [
     {
       "Transform": "Vehicle",
@@ -46,16 +46,17 @@
       "CanRotateBody": true,
       "Sensitivity": [0.57, 0.75, 0.9],
       "CameraPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "UseFixedCameraPos": true,
         "Position": [0, 0.30811875, 0.492],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
       "Weapons": ["MachineGun"],
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [0, 0.375, -4.2]
-      }
+      },
+      "Turrets": ["main"]
     },
     {
       "Transform": "Vehicle",
@@ -112,9 +113,9 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.047, 1]],
-        "Directions": ["Barrel"],
+        "Directions": ["Barrel:main"],
         "ViewPosition": [0, 0.047, 1]
       },
       "CrosshairColor": "0x66FF00",
@@ -129,10 +130,6 @@
       "SoundRadius": 16
     }
   },
-  "TurretPos": [0, 3.112, -0.365],
-  "TurretTurnSpeed": [25, 25],
-  "TurretPitchRange": [-20, 60],
-  "BarrelPos": [0, 0.592, 0.019],
   "HasDecoy": true,
   "Mass": 1.5,
   "RotateOffsetHeight": 1,
@@ -188,12 +185,19 @@
   "Type": "Boat",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [1, 0.15, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
   },
   "EngineSound": "superbwarfare:speedboat_engine",
-  "InertiaRotateRate": 2
+  "InertiaRotateRate": 2,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 3.112, -0.365],
+      "BarrelPos": [0, 0.592, 0.019],
+      "TurnSpeed": [25, 25],
+      "PitchRange": [-20, 60]
+    }
+  ]
 }

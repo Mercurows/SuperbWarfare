@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
+import com.atsuishio.superbwarfare.data.gun.ShootParameters
+import com.atsuishio.superbwarfare.data.vehicle.subdata.HandLoadedPayload
 import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
 import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -11,6 +13,9 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.tools.EntityFindUtil.findEntity
 import com.atsuishio.superbwarfare.tools.InventoryTool
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -29,12 +34,12 @@ object VehicleWeaponUtils {
     @JvmStatic
     fun adjustTurretAngle(vehicle: VehicleEntity) {
         if (vehicle.isWreck) return
-        val driver = vehicle.getNthEntity(vehicle.turretControllerIndex)
+        val driver = vehicle.getNthEntity(vehicle.turretControllerSeatFor(0))
         val pos = vehicle.barrelPosition
         if (driver != null && pos != null) {
             val aimPos = vehicle.boundingBox.center.add(driver.getViewVector(1f).scale(512.0))
 
-            val transform = vehicle.getTurretTransform(1f)
+            val transform = vehicle.getTurretTransform(0, 1f)
             val worldPosition = transformPosition(transform, pos.x, pos.y, pos.z)
 
             val aimVec = Vec3(worldPosition.x, worldPosition.y, worldPosition.z).vectorTo(aimPos)
@@ -53,7 +58,7 @@ object VehicleWeaponUtils {
         var ySpeed = vehicle.turretTurnYSpeed
         var xSpeed = vehicle.turretTurnXSpeed
 
-        val barrelVector = vehicle.getBarrelVector(1f)
+        val barrelVector = vehicle.getBarrelVector(0, 1f)
         val diffY = Mth.wrapDegrees(-getYRotFromVector(shootVec) + getYRotFromVector(barrelVector)).toFloat()
         val diffX = Mth.wrapDegrees(-getXRotFromVector(shootVec) + getXRotFromVector(barrelVector)).toFloat()
 
@@ -65,24 +70,23 @@ object VehicleWeaponUtils {
         val min = -ySpeed
         val max = ySpeed
 
-        vehicle.turretXRot = Mth.clamp(
-            vehicle.turretXRot + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed),
-            -vehicle.turretMaxPitch + vehicle.customTurretMaxPitch,
-            -vehicle.turretMinPitch - vehicle.customTurretMinPitch
+        vehicle.setTurretPitch(
+            0,
+            Mth.clamp(
+                vehicle.getTurretPitch(0) + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed),
+                -vehicle.turretMaxPitch + vehicle.customTurretMaxPitch,
+                -vehicle.turretMinPitch - vehicle.customTurretMinPitch
+            )
         )
-        vehicle.turretYRot = Mth.clamp(
-            vehicle.turretYRot - Mth.clamp(1f * diffY, min, max),
-            -vehicle.turretMaxYaw,
-            -vehicle.turretMinYaw
+        vehicle.setTurretYaw(
+            0,
+            Mth.clamp(
+                vehicle.getTurretYaw(0) - Mth.clamp(1f * diffY, min, max),
+                -vehicle.turretMaxYaw,
+                -vehicle.turretMinYaw
+            )
         )
 
-        vehicle.turretTurnSound(
-            vehicle.turretXRot - vehicle.turretXRotO,
-            vehicle.turretYRot - vehicle.turretYRotO,
-            0.95f
-        )
-
-        vehicle.turretYRotLock = Mth.clamp(-1f * diffY, min, max)
     }
 
     /**
@@ -224,104 +228,37 @@ object VehicleWeaponUtils {
         vehicle.level().playSound(null, vehicle, ModSounds.DECOY_RELOAD.get(), vehicle.soundSource, 2f, 1f)
     }
 
-    /**
-     * 根据UUID，使乘客位武器自动瞄准
-     *
-     * @param vehicle 载具
-     * @param uuid    目标的UUID字符串
-     * @param pLiving 操控载具的实体
-     */
     @JvmStatic
-    fun passengerWeaponAutoAimFormUuid(vehicle: VehicleEntity, uuid: String?, pLiving: LivingEntity) {
-        var target = findEntity(vehicle.level(), uuid)
-        if (target != null) {
-            if (target.vehicle != null) {
-                target = target.vehicle
-            }
+    fun tryLoadHandPayload(vehicle: VehicleEntity, payload: HandLoadedPayload, player: Player): Boolean {
+        val gun = vehicle.getGunData(payload.weapon) ?: return false
+        if (gun.hasEnoughAmmoToShoot(vehicle) || !gun.selectedAmmoConsumer().isAmmoItem(player.mainHandItem)) return false
 
-            val targetPos = target!!.boundingBox.center
-            var targetVel = target.deltaMovement
-
-            if (target is LivingEntity) {
-                val gravity = target.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get())
-                targetVel = targetVel.add(0.0, gravity, 0.0)
-            }
-
-            if (target is Player) {
-                targetVel = targetVel.multiply(2.0, 1.0, 2.0)
-            }
-
-            val targetVec = calculateFiringSolution(
-                vehicle.getShootPos(pLiving, 1f).subtract(
-                    vehicle.getShootVec(pLiving, 1f).scale(
-                        vehicle.getShootPos(pLiving, 1f).distanceTo(pLiving.position())
-                    )
-                ),
-                targetPos,
-                targetVel,
-                vehicle.getProjectileVelocity(pLiving).toDouble(),
-                vehicle.getProjectileGravity(pLiving).toDouble()
-            )
-            passengerWeaponAutoAimFormVector(vehicle, targetVec)
+        val level = vehicle.level()
+        if (level is ServerLevel) {
+            vehicle.modifyGunData(payload.weapon) { it.reloadAmmo(player) }
+            level.playSound(player, vehicle.onPos, SoundEvents.WOOD_PLACE, SoundSource.PLAYERS, 1f, 1f)
         }
+        return true
     }
 
-    /**
-     * 根据方向向量，使乘客位武器自动瞄准
-     *
-     * @param vehicle  载具
-     * @param shootVec 需要让武器站以这个角度发射的向量
-     */
     @JvmStatic
-    fun passengerWeaponAutoAimFormVector(vehicle: VehicleEntity, shootVec: Vec3) {
-        val ySpeed = vehicle.passengerWeaponYSpeed
-        val xSpeed = vehicle.passengerWeaponXSpeed
-        val diffY = Mth.wrapDegrees(
-            -getYRotFromVector(shootVec) + getYRotFromVector(
-                vehicle.getPassengerWeaponStationVector(1f)
+    fun releaseHandPayload(vehicle: VehicleEntity, payload: HandLoadedPayload) {
+        if (!vehicle.upInputDown || vehicle.onGround()) return
+        val level = vehicle.level() as? ServerLevel ?: return
+        val passenger = vehicle.firstPassenger as? Player ?: return
+        if (vehicle.getGunData(payload.weapon)?.hasEnoughAmmoToShoot(vehicle) != true) return
+
+        val offset = payload.releaseOffset
+        val position = vehicle.transformPosition(vehicle.getVehicleTransform(1f), offset.x, offset.y, offset.z)
+        vehicle.modifyGunData(payload.weapon) { gun ->
+            gun.shoot(
+                ShootParameters(
+                    vehicle, passenger, level, Vec3(position.x, position.y, position.z), vehicle.deltaMovement,
+                    gun, 0.0, false, null, null
+                )
             )
-        ).toFloat()
-        val diffX = Mth.wrapDegrees(
-            -getXRotFromVector(shootVec) + getXRotFromVector(
-                vehicle.getPassengerWeaponStationVector(1f)
-            )
-        ).toFloat()
-
-        vehicle.gunXRot = Mth.clamp(
-            vehicle.gunXRot + Mth.clamp(diffX, -xSpeed, xSpeed),
-            -vehicle.passengerWeaponMaxPitch,
-            -vehicle.passengerWeaponMinPitch
-        )
-        vehicle.gunYRot = Mth.clamp(
-            vehicle.gunYRot - Mth.clamp(diffY, -ySpeed, ySpeed),
-            -vehicle.passengerWeaponMaxYaw,
-            -vehicle.passengerWeaponMinYaw
-        )
-
-        vehicle.turretTurnSound(vehicle.gunXRot - vehicle.gunXRotO, vehicle.gunYRot - vehicle.gunYRotO, 0.95f)
-    }
-
-    /**
-     * 根据操控者调整乘客武器站角度
-     *
-     * @param vehicle 载具
-     */
-    @JvmStatic
-    fun adjustWeaponControllerAngle(vehicle: VehicleEntity) {
-        val entity = vehicle.getNthEntity(vehicle.passengerWeaponStationControllerIndex)
-        val pos = vehicle.passengerWeaponStationBarrelPosition
-        if (entity != null && pos != null) {
-            val aimPos = vehicle.boundingBox.center.add(entity.getViewVector(1f).scale(512.0))
-
-            val transform = vehicle.getGunTransform(1f)
-            val worldPosition = transformPosition(transform, pos.x, pos.y, pos.z)
-
-            val aimVec = Vec3(worldPosition.x, worldPosition.y, worldPosition.z).vectorTo(aimPos)
-            passengerWeaponAutoAimFormVector(vehicle, aimVec)
         }
-
-        if (entity == null) {
-            vehicle.gunYRot += vehicle.turretYRotLock
-        }
+        level.playSound(null, vehicle.onPos, SoundEvents.IRON_DOOR_OPEN, SoundSource.PLAYERS, 1f, 1f)
+        vehicle.upInputDown = false
     }
 }

@@ -15,9 +15,6 @@ import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.util.Mth
 
 class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun transformCustomModelPart(
         entity: AutoAimableEntity,
@@ -31,12 +28,12 @@ class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableR
         val radar2 = instance.getBone("move_radar2")
 
         radar2?.visible =
-            !(entity.getNthEntity(entity.turretControllerIndex) === localPlayer && (options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle))
+            !(entity.controlsAnyTurret(entity.getSeatIndex(localPlayer)) && (options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle))
 
         val rdr = instance.getBone("move_rdr")
         val rdr2 = instance.getBone("move_rdr2")
 
-        val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
+        val rot = Mth.clamp(-entity.getTurretPitch(0, partialTicks), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
 
         rdr?.rotation?.rotationX(rot)
         rdr2?.rotation?.rotationX(rot)

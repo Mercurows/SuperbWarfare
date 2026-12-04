@@ -5,7 +5,10 @@ import com.atsuishio.superbwarfare.data.PMC
 import com.atsuishio.superbwarfare.data.gun.DamageReduce
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeDamageModifiers
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeProjectileLauncher
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
+import com.atsuishio.superbwarfare.inventory.menu.ReforgingTableMenu.Companion.MAX_PERK_LEVEL
 import com.atsuishio.superbwarfare.perk.IAmmoStat
 import com.atsuishio.superbwarfare.perk.Perk
 import com.atsuishio.superbwarfare.perk.PerkInstance
@@ -26,6 +29,23 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
 
     override val slug: Boolean get() = descriptor.slug
 
+    override val launchesMeleeProjectile: Boolean get() = descriptor.meleeLaunch
+
+    override fun onMeleeLaunch(instance: PerkInstance, launcher: MeleeProjectileLauncher) {
+        script?.callFunction("onMeleeLaunch", instance.level.toInt(), MAX_PERK_LEVEL, launcher)
+    }
+
+    override fun addMeleeProjectileEffects(instance: PerkInstance, projectile: Entity) {
+        script?.callFunction("addMeleeProjectileEffects", ProjectileProxy(projectile), instance.level.toInt())
+    }
+
+    override val ammoRgb: FloatArray? by lazy {
+        if (type != Type.AMMO) return@lazy null
+        val rgb = descriptor.rgb ?: listOf(255, 222, 39)
+        if (rgb.size < 3) return@lazy null
+        FloatArray(3) { rgb[it] / 255f }
+    }
+
     private val ammoConfig: AmmoConfig? by lazy {
         if (type == Type.AMMO) {
             val effects = mutableListOf<MobEffect>()
@@ -43,7 +63,6 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
                 descriptor.damageRate,
                 descriptor.speedRate,
                 descriptor.slug,
-                descriptor.rgb ?: listOf(255, 222, 39),
                 effects,
                 descriptor.hideParticle,
             )
@@ -74,8 +93,7 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
     override fun modifyProjectile(data: GunData, instance: PerkInstance, entity: Entity) {
         val config = ammoConfig
         if (config != null && entity is IBulletProperties) {
-            val r = config.rgb
-            entity.setRGB(floatArrayOf(r[0] / 255f, r[1] / 255f, r[2] / 255f))
+            ammoRgb?.let(entity::setRGB)
             if (config.mobEffects.isNotEmpty()) {
                 val amplifier = getEffectAmplifier(instance)
                 val duration = getEffectDuration(instance)
@@ -129,6 +147,36 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         return (result as? Number)?.toFloat() ?: damage
     }
 
+    override fun modifyMeleeActionDamage(
+        data: GunData,
+        instance: PerkInstance,
+        modifiers: MeleeDamageModifiers,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {
+        val s = script ?: return
+        val tag = data.perk.getTag(this) ?: return
+        s.callFunction(
+            "modifyMeleeActionDamage", modifiers, PerkTagProxy(tag), instance.level.toInt(), MAX_PERK_LEVEL,
+            heavy, chargeStrike,
+        )
+    }
+
+    override fun onDirectMeleeHit(
+        data: GunData,
+        instance: PerkInstance,
+        damage: Double,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {
+        val s = script ?: return
+        val tag = data.perk.getTag(this) ?: return
+        s.callFunction(
+            "onDirectMeleeHit", damage, PerkTagProxy(tag), instance.level.toInt(), MAX_PERK_LEVEL,
+            heavy, chargeStrike,
+        )
+    }
+
     override fun tick(data: GunData, instance: PerkInstance, entity: Entity?) {
         val s = script ?: return
 
@@ -139,6 +187,16 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         val level = instance.level.toInt()
 
         s.callFunction("tick", perkTag, level, gunDataProxy, entityProxy)
+    }
+
+    override fun onPlayerXpGain(amount: Int, data: GunData, instance: PerkInstance): Int {
+        val s = script ?: return amount
+        val tag = data.perk.getTag(this) ?: return amount
+        val remaining = s.callFunction(
+            "onPlayerXpGain", amount, PerkTagProxy(tag), instance.level.toInt(), GunDataProxy(data),
+        ) as? Number ?: return amount
+        val value = remaining.toDouble()
+        return if (value.isFinite()) value.toInt() else amount
     }
 
     override fun afterShoot(data: GunData, instance: PerkInstance, shooter: Entity?) {
@@ -241,6 +299,21 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         s.callFunction("onMeleeAttack", perkTag, level, gunDataProxy, targetProxy, sourceProxy)
     }
 
+    override fun onMeleeDamage(
+        damage: Float,
+        data: GunData,
+        instance: PerkInstance,
+        target: Entity,
+        source: DamageSource,
+    ) {
+        val s = script ?: return
+        val tag = data.perk.getTag(this) ?: return
+        s.callFunction(
+            "onMeleeDamage", damage, PerkTagProxy(tag), instance.level.toInt(),
+            GunDataProxy(data), EntityProxy(target), DamageSourceProxy(source)
+        )
+    }
+
     override fun onMeleeSwing(
         data: GunData,
         instance: PerkInstance,
@@ -278,6 +351,15 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         data: GunData,
         instance: PerkInstance,
         target: Entity
+    ) = onHit(attacker, data, instance, target, null)
+
+    /** Adds projectile context as an optional sixth JS argument; existing scripts keep their signature. */
+    fun onHit(
+        attacker: LivingEntity,
+        data: GunData,
+        instance: PerkInstance,
+        target: Entity,
+        projectile: Entity?,
     ) {
         val s = script ?: return
 
@@ -288,7 +370,9 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         val targetProxy = EntityProxy(target)
         val level = instance.level.toInt()
 
-        s.callFunction("onHit", attackerProxy, level, gunDataProxy, targetProxy, perkTag)
+        val args = mutableListOf(attackerProxy, level, gunDataProxy, targetProxy, perkTag)
+        if (projectile != null) args.add(ProjectileProxy(projectile))
+        s.callFunction("onHit", *args.toTypedArray())
     }
 
     fun getEffectAmplifier(instance: PerkInstance): Int {
@@ -354,7 +438,6 @@ open class JsPerk(val perkId: String, private val descriptor: PerkDescriptor) : 
         val damageRate: Double,
         val speedRate: Double,
         val slug: Boolean,
-        val rgb: List<Int>,
         val mobEffects: List<MobEffect>,
         val hideParticle: Boolean,
     )

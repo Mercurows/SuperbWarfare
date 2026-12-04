@@ -1,11 +1,6 @@
 {
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
-  "TurretPos": [0, 0.83, 3.16],
-  "TurretTurnSpeed": [15, 15],
-  "TurretPitchRange": [-60, 10],
-  "BarrelPos": [0, -0.413, -0.038],
-  "TurretControllerIndex": 1,
   "OBB": [
     {
       "Size": [0.938, 0.563, 2.06],
@@ -34,7 +29,8 @@
     {
       "Size": [0.563, 0.281, 0.422],
       "Position": [0, 0.609, 3.14],
-      "Part": "Turret"
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
       "Size": [0.727, 0.656, 0.89],
@@ -83,12 +79,11 @@
       "Transform": "Vehicle",
       "Position": [0, 1.003, 2.859],
       "Sensitivity": [0.59, 0.8, 0.9],
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [0, 2.203, 2.859],
-        "ZoomPosition": [0, 0.797, 4.219],
-        "ZoomDirection": "Barrel"
+      "CameraBone": {
+        "Bone": "gunner_camera",
+        "ZoomBone": "gunner_zoom_camera",
+        "Direction": "barrel",
+        "ZoomDirection": "barrel"
       },
       "MinPitch": -60,
       "MaxPitch": 10,
@@ -99,7 +94,8 @@
         "Transform": "Vehicle",
         "Position": [-1.875, 0.375, 2.672]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["main"]
     }
   ],
   "Weapons": {
@@ -146,9 +142,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.077, 2.26]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "Rocket": {
@@ -230,9 +226,19 @@
       "ShootPos": {
         "Transform": "Vehicle",
         "ShootPositionForHud": [0, 0.797, 4.219],
-        "Positions": [[1.694, 1.449, 0], [1.694, 1.253, 0], [1.834, 1.449, 0], [1.834, 1.253, 0], [2.105, 1.449, 0], [2.105, 1.253, 0], [2.245, 1.449, 0], [2.245, 1.253, 0]],
+        "Positions": [
+          [1.694, 1.449, 0],
+          [1.694, 1.253, 0],
+          [1.834, 1.449, 0],
+          [1.834, 1.253, 0],
+          [2.105, 1.449, 0],
+          [2.105, 1.253, 0],
+          [2.245, 1.449, 0],
+          [2.245, 1.253, 0]
+        ],
         "BoundUpWithAmmoAmount": true,
-        "ViewDirection": "Barrel"
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main"
       }
     },
     "SeekMissile": {
@@ -246,7 +252,7 @@
           "ShouldUnload": false,
           "Override": {
             "SeekWeaponInfo": {
-              "SeekDirection": "Barrel",
+              "SeekDirection": "Barrel:main",
               "SeekRange": 512,
               "SeekAngle": 20,
               "SeekTime": 20,
@@ -255,12 +261,13 @@
               "OnlyLockBlock": true
             }
           }
-        },        {
+        },
+        {
           "Ammo": "superbwarfare:large_anti_ground_missile",
           "ShouldUnload": false,
           "Override": {
             "SeekWeaponInfo": {
-              "SeekDirection": "Barrel",
+              "SeekDirection": "Barrel:main",
               "InputBlockPos": true
             }
           }
@@ -279,7 +286,7 @@
       "ProjectileLife": 3600,
       "Velocity": 3,
       "SeekWeaponInfo": {
-        "SeekDirection": "Barrel",
+        "SeekDirection": "Barrel:main",
         "MaxGuidedRange": 16000,
         "SeekRange": 1024,
         "SeekAngle": 20,
@@ -297,7 +304,8 @@
         "Transform": "Vehicle",
         "ShootPositionForHud": [0, 0.797, 4.219],
         "Positions": [[-1.98, 0.89, 0], [1.98, 0.89, 0]],
-        "ViewDirection": "Barrel",
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
@@ -372,7 +380,7 @@
     "LiftSpeed": 1,
     "Speed": 0.97,
     "EngineStartSound": "superbwarfare:mi_28_engine_start",
-    "EngineSoundVolume" : 2
+    "EngineSoundVolume": 2
   },
   "EngineSound": "superbwarfare:mi_28_engine",
   "ThirdPersonCameraPos": [2.025, 3, 9],
@@ -426,5 +434,17 @@
   "Type": "Helicopter",
   "HudType": "@Helicopter",
   "TerrainCompat": [[-0.963, 0, 1.296], [0.963, 0, 1.296], [0, 0.435, -8.325]],
-  "TerrainCompatRotateRate" : 0.18
+  "TerrainCompatRotateRate": 0.18,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 0.83, 3.16],
+      "BarrelPos": [0, -0.413, -0.038],
+      "TurnSpeed": [15, 15],
+      "PitchRange": [-60, 10],
+      "HasTurnSounds": true
+    }
+  ]
 }

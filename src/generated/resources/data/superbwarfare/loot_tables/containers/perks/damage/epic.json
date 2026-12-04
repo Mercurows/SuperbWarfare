@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:fair_means"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:target_lock"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:battle_of_wits"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:stop_gap"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:invisible_blade_sharpness"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/damage/epic"
+}

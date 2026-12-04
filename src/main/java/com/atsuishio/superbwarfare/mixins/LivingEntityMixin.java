@@ -3,7 +3,9 @@ package com.atsuishio.superbwarfare.mixins;
 import com.atsuishio.superbwarfare.entity.mixin.DamageAccess;
 import com.atsuishio.superbwarfare.entity.mixin.ForceMobEffectAccess;
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback;
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.init.ModTags;
 import net.minecraft.sounds.SoundEvent;
@@ -12,6 +14,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.MobEffectEvent;
@@ -22,6 +25,7 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import javax.annotation.Nullable;
 import java.util.Map;
@@ -82,6 +86,23 @@ public abstract class LivingEntityMixin implements ICustomKnockback, DamageAcces
             if (pSprinting && ClientEventHandler.zoom) {
                 ci.cancel();
             }
+        }
+    }
+
+    @Inject(method = {"isPickable()Z", "isPushable()Z"}, at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$excludeRemoteOperatorFromCollisions(CallbackInfoReturnable<Boolean> cir) {
+        if (((LivingEntity) (Object) this).getVehicle() instanceof RCEntity) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "pushEntities()V", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$skipRemoteOperatorPush(CallbackInfo ci) {
+        if (((LivingEntity) (Object) this).getVehicle() instanceof RCEntity) ci.cancel();
+    }
+
+    @Inject(method = "canAttack(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$checkRemoteControlTarget(LivingEntity target, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Mob mob && RemoteControl.isExcludedMobTarget(mob, target)) {
+            cir.setReturnValue(false);
         }
     }
 

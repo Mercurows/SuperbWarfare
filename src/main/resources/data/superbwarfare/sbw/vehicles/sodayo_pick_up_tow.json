@@ -1,11 +1,6 @@
 {
   "MaxHealth": 175,
   "MaxEnergy": 5000000,
-  "TurretPos": [0, 1.766, -1.5],
-  "TurretTurnSpeed": [10, 10],
-  "TurretPitchRange": [-20, 40],
-  "BarrelPos": [0, 0.206, 0],
-  "TurretControllerIndex": 2,
   "OBB": [
     {
       "Part": "Collision",
@@ -43,17 +38,21 @@
     {
       "Size": [1.1875, 0.094, 0.34375],
       "Position": [0, 2.15625, 0.9]
+    },
+    {
+      "Part": "Turret",
+      "Turret": "main",
+      "Size": [0.5, 0.5, 0.5],
+      "Position": [0, 0, 0],
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        0.61,
-        0.11,
-        0.81
-      ],
+      "Position": [0.61, 0.11, 0.81],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -67,11 +66,7 @@
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        -0.61,
-        0.11,
-        0.81
-      ],
+      "Position": [-0.61, 0.11, 0.81],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -83,25 +78,24 @@
       }
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.3, -1.3689, -0.6],
       "MinPitch": -20,
       "MaxPitch": 40,
       "Pose": "Tow",
       "CameraPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "UseFixedCameraPos": true,
-        "Position": [
-          0.2535875, 0.36360625, 0.121875
-        ],
-        "Direction": "Barrel"
+        "Position": [0.2535875, 0.36360625, 0.121875],
+        "Direction": "Barrel:main"
       },
       "Weapons": ["Missile"],
       "Sensitivity": [0.55, 0.75, 1],
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [0, 0.75, -3]
-      }
+      },
+      "Turrets": ["main"]
     }
   ],
   "Weapons": {
@@ -120,9 +114,9 @@
       "Velocity": 3,
       "ShootShake": [6, 6, 14],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.035, 0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bmp_2_missile_fire_1p",
@@ -146,7 +140,7 @@
     "Increment": 0.024,
     "Decrement": 0.012,
     "SteeringSpeed": 0.075,
-    "EngineSoundVolume" : 0.6
+    "EngineSoundVolume": 0.6
   },
   "UpStep": 1.1,
   "Mass": 3,
@@ -193,14 +187,23 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 2,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true]]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
   "TerrainCompat": [[1, 0, 2.875], [-1, 0, 2.875], [1, 0, -1.28], [-1, 0, -1.28]],
-  "TerrainCompatRotateRate" : 1.5,
-  "InertiaRotateRate": 0.6
+  "TerrainCompatRotateRate": 1.5,
+  "InertiaRotateRate": 0.6,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 1.766, -1.5],
+      "BarrelPos": [0, 0.206, 0],
+      "TurnSpeed": [10, 10],
+      "PitchRange": [-20, 40],
+      "HasTurnSounds": false
+    }
+  ]
 }

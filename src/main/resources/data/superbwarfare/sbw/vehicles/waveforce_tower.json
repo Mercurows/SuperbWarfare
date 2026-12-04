@@ -1,10 +1,6 @@
 {
   "MaxHealth": 400,
   "MaxEnergy": 10000000,
-  "TurretPos": [0, 2.052, -0.05995],
-  "TurretTurnSpeed": [10, 10],
-  "TurretPitchRange": [-30, 30],
-  "BarrelPos": [0, 0.4271, -0.02626],
   "SeekInfo": {
     "MinSeekRange": 3.5,
     "MaxSeekRange": 128,
@@ -31,9 +27,9 @@
       "AmmoType": "FE",
       "AmmoCostPerShoot": 95000,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0.4734, 3.053]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "SoundRadius": 10,
       "SoundInfo": {
@@ -84,5 +80,27 @@
   "SelfHurtPercent": 0,
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/waveforce_tower_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/defense.png",
-  "Type": "Defense"
+  "Type": "Defense",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 2.052, -0.05995],
+      "BarrelPos": [0, 0.4271, -0.02626],
+      "TurnSpeed": [10, 10],
+      "PitchRange": [-30, 30],
+      "HasTurnSounds": true
+    }
+  ],
+  "OBB": [
+    {
+      "Part": "Turret",
+      "Turret": "main",
+      "Size": [0.5, 0.5, 0.5],
+      "Position": [0, 0, 0],
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
+    }
+  ]
 }

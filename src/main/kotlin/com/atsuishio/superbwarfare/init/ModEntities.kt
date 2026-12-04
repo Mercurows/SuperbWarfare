@@ -4,10 +4,14 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.config.server.SpawnConfig
 import com.atsuishio.superbwarfare.entity.living.*
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
+import com.atsuishio.superbwarfare.entity.misc.FoodRainItemEntity
+import com.atsuishio.superbwarfare.entity.misc.HighEnergyExplosivesEntity
 import com.atsuishio.superbwarfare.entity.projectile.*
 import com.atsuishio.superbwarfare.entity.vehicle.*
 import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import net.minecraft.world.Difficulty
 import net.minecraft.world.entity.*
 import net.minecraft.world.entity.monster.Monster
@@ -62,6 +66,12 @@ object ModEntities {
 
     // Misc Entities
     @JvmField
+    val HIGH_ENERGY_EXPLOSIVES = register(
+        "high_energy_explosives",
+        misc(::HighEnergyExplosivesEntity).setTrackingRange(64).setUpdateInterval(1).fireImmune().sized(0.98f, 0.98f)
+    )
+
+    @JvmField
     val FLARE_DECOY = register(
         "flare_decoy",
         misc(::FlareDecoyEntity).setTrackingRange(64).setUpdateInterval(1).noSave().sized(1f, 1f)
@@ -83,7 +93,7 @@ object ModEntities {
     @JvmField
     val SMOKE_DECOY = register(
         "smoke_decoy",
-        misc(::SmokeDecoyEntity).setTrackingRange(64).setUpdateInterval(1).noSave().sized(5.5f, 5.5f)
+        misc(::SmokeDecoyEntity).setTrackingRange(64).setUpdateInterval(1).noSave().fireImmune().sized(5.5f, 5.5f)
     )
 
     @JvmField
@@ -97,6 +107,9 @@ object ModEntities {
         "blu_43",
         misc(::Blu43Entity).setTrackingRange(32).setUpdateInterval(1).sized(0.12f, 0.05f)
     )
+
+    @JvmField
+    val SEA_MINE = register("sea_mine", misc(::SeaMineEntity).setTrackingRange(64).setUpdateInterval(2).sized(0.75f, 0.75f))
 
     @JvmField
     val TM_62 = register("tm_62", misc(::Tm62Entity).setTrackingRange(32).setUpdateInterval(1).sized(0.5f, 0.15f))
@@ -163,6 +176,9 @@ object ModEntities {
         register("super_star_projectile", fastProjectile(::SuperStarProjectileEntity).sized(0.75f, 0.75f))
 
     @JvmField
+    val SWORD_WAVE = register("sword_wave", fastProjectile(::SwordWaveEntity).sized(0.45f, 0.45f).noSave())
+
+    @JvmField
     val SMALL_CANNON_SHELL =
         register("small_cannon_shell", fastProjectile(::SmallCannonShellEntity).sized(0.25f, 0.25f))
 
@@ -209,6 +225,15 @@ object ModEntities {
     @JvmField
     val M18_SMOKE_GRENADE =
         register("m18_smoke_grenade", fastProjectile(::M18SmokeGrenadeEntity, true).sized(0.3f, 0.3f))
+
+    @JvmField
+    val M84_STUN_GRENADE = register("m84_stun_grenade", fastProjectile(::M84StunGrenadeEntity, true).sized(0.3f, 0.3f))
+
+    @JvmField
+    val DECOY_GRENADE = register("decoy_grenade", fastProjectile(::DecoyGrenadeEntity, true).sized(0.25f, 0.25f))
+
+    @JvmField
+    val MOLOTOV = register("molotov", fastProjectile(::MolotovEntity, true).sized(0.25f, 0.25f))
 
     @JvmField
     val SMOKE_GUN_GRENADE =
@@ -273,6 +298,18 @@ object ModEntities {
 
     @JvmField
     val BOR_57 = register("bor_57", fastProjectile(::Bor57Entity).sized(0.8f, 0.8f))
+
+    @JvmField
+    val FOOD_RAIN_ATOM_BOMB = register("food_rain_atom_bomb", fastProjectile(::FoodRainAtomBombEntity).sized(0.8f, 0.8f))
+
+    @JvmField
+    val FOOD_RAIN_ITEM = register("food_rain_item",
+        misc(::FoodRainItemEntity).sized(0.25f, 0.25f).setTrackingRange(32).setUpdateInterval(20))
+
+    @JvmField
+    val SMELLY_BOY = register("smelly_boy", fastProjectile<NuclearBombEntity>({ type, level ->
+        NuclearBombEntity(type, level, animated = false)
+    }).sized(0.8f, 0.8f))
 
     // Vehicles
     // Turrets
@@ -352,10 +389,20 @@ object ModEntities {
 
     // Aircraft
     @JvmField
-    val TOM_6 = register("tom_6", vehicle(::Tom6Entity).sized(1.05f, 1.0f))
+    val TOM_6 = register("tom_6", vehicle().sized(1.05f, 1.0f))
 
     @JvmField
     val AH_6 = register("ah_6", vehicle().sized(2.25f, 2.175f))
+
+    @JvmField
+    val DRONE = register("drone", vehicle(::RCEntity).sized(0.63f, 0.25f))
+
+    @JvmField
+    val FPV_DRONE = register("fpv_drone", vehicle(::RCEntity).sized(0.63f, 0.25f))
+
+    @JvmField
+    val RC_OPERATOR_BODY = register("rc_operator_body", misc(::RCOperatorBodyEntity)
+        .sized(0.6f, 1.8f).setTrackingRange(32).noSave().noSummon())
 
     @JvmField
     val MI_28 = register("mi_28", vehicle().sized(3.375f, 3.375f))
@@ -421,10 +468,7 @@ object ModEntities {
         entity: (EntityType<T>, Level) -> T
     ): EntityType.Builder<T> = EntityType.Builder.of(entity, MobCategory.MISC)
 
-    private fun vehicle(): EntityType.Builder<VehicleEntity> = misc(::VehicleEntity)
-        .setTrackingRange(512)
-        .setUpdateInterval(1)
-        .fireImmune()
+    internal fun vehicle(): EntityType.Builder<VehicleEntity> = vehicle(::VehicleEntity)
 
     private fun <T : Entity> vehicle(
         entity: (EntityType<T>, Level) -> T
@@ -433,7 +477,7 @@ object ModEntities {
         .setUpdateInterval(1)
         .fireImmune()
 
-    private fun <T : Entity> fastProjectile(
+    internal fun <T : Entity> fastProjectile(
         entity: (EntityType<T>, Level) -> T,
         receiveVelocityUpdates: Boolean = false
     ): EntityType.Builder<T> = misc(entity)
@@ -479,6 +523,7 @@ object ModEntities {
     fun registerAttributes(event: EntityAttributeCreationEvent) {
         event.put(TARGET.get(), TargetEntity.createAttributes().build())
         event.put(DPS_GENERATOR.get(), DPSGeneratorEntity.createAttributes().build())
+        event.put(RC_OPERATOR_BODY.get(), LivingEntity.createLivingAttributes().build())
         event.put(SENPAI.get(), SenpaiEntity.createAttributes().build())
         event.put(CREEPING_SENPAI.get(), CreepingSenpaiEntity.createAttributes().build())
         event.put(STEEL_COIL.get(), SteelCoilEntity.createAttributes().build())

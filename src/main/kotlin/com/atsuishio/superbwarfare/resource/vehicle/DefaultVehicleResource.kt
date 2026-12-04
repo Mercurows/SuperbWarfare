@@ -4,7 +4,9 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.data.IDBasedData
 import com.atsuishio.superbwarfare.data.SingleOrList
 import com.atsuishio.superbwarfare.resource.ModelResource
+import com.atsuishio.superbwarfare.resource.SponsorInfo
 import com.atsuishio.superbwarfare.script.ScriptMath
+import com.atsuishio.superbwarfare.script.VehicleRenderProxy
 import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.tools.mc
@@ -13,6 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import org.apache.logging.log4j.Marker
 import org.apache.logging.log4j.MarkerManager
+import org.mozillaa.javascript.Context
 import org.mozillaa.javascript.NativeJavaClass
 import org.mozillaa.javascript.ScriptableObject
 
@@ -48,6 +51,14 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     @SerialName("Models")
     private val models: SingleOrList<VehicleModelPojo> = SingleOrList()
 
+    @JvmField
+    @SerialName("RenderMounts")
+    val renderMounts: Boolean = true
+
+    @JvmField
+    @SerialName("RenderMountsInFirstPerson")
+    val renderMountsInFirstPerson: Boolean = false
+
     @SerialName("Script")
     private val script: SerializedResourceLocation? = null
 
@@ -73,25 +84,28 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
             if (resource.isEmpty) return null
 
             val source = resource.get().openAsReader().use { it.readText().trim() }
-            if (!VehicleScriptManager.RHINO_CONTEXT.stringIsCompilableUnit(source)) {
-                Mod.LOGGER.error(MARKER, "Failed to compile script: $source")
-                return null
+            Context.enter().use { cx ->
+                if (!cx.stringIsCompilableUnit(source)) {
+                    Mod.LOGGER.error(MARKER, "Failed to compile script: $source")
+                    return null
+                }
+
+                val script = cx.compileString(source, script.toString(), 1, null)
+
+                val scope = cx.newObject(VehicleScriptManager.SHARED_SCOPE)
+                scope.parentScope = VehicleScriptManager.SHARED_SCOPE
+
+                ScriptableObject.putProperty(scope, "JsMath", ScriptMath)
+                ScriptableObject.putProperty(scope, "VehicleRender", VehicleRenderProxy)
+                ScriptableObject.putProperty(scope, "Quaterniond", NativeJavaClass(scope, org.joml.Quaterniond::class.java))
+                ScriptableObject.putProperty(scope, "Quaternionf", NativeJavaClass(scope, org.joml.Quaternionf::class.java))
+
+                script.exec(cx, scope, scope)
+
+                val func = VehicleScriptManager.ScriptFunction(script, scope)
+                scriptCache = func
+                func
             }
-
-            val script = VehicleScriptManager.RHINO_CONTEXT.compileString(source, script.toString(), 1, null)
-
-            val scope = VehicleScriptManager.RHINO_CONTEXT.newObject(VehicleScriptManager.SHARED_SCOPE)
-            scope.parentScope = VehicleScriptManager.SHARED_SCOPE
-
-            ScriptableObject.putProperty(scope, "JsMath", ScriptMath)
-            ScriptableObject.putProperty(scope, "Quaterniond", NativeJavaClass(scope, org.joml.Quaterniond::class.java))
-            ScriptableObject.putProperty(scope, "Quaternionf", NativeJavaClass(scope, org.joml.Quaternionf::class.java))
-
-            script.exec(VehicleScriptManager.RHINO_CONTEXT, scope, scope)
-
-            val func = VehicleScriptManager.ScriptFunction(script, scope)
-            scriptCache = func
-            func
         } catch (e: Exception) {
             Mod.LOGGER.error(MARKER, "Failed to load script: $script", e)
             null

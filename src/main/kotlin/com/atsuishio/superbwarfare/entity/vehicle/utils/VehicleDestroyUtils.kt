@@ -10,7 +10,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotF
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.tools.CustomExplosion
-import com.atsuishio.superbwarfare.tools.VectorTool.combineRotationsTurret
 import com.atsuishio.superbwarfare.tools.plus
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
@@ -28,7 +27,7 @@ object VehicleDestroyUtils {
     fun destroy(vehicle: VehicleEntity) {
         val destroyInfo = vehicle.computed().destroyInfo
 
-        if (vehicle.vehicleType != VehicleType.AIRPLANE && vehicle.vehicleType != VehicleType.HELICOPTER && vehicle.vehicleType != VehicleType.AIRSHIP) {
+        if (vehicle.vehicleType != VehicleType.AIRPLANE && vehicle.vehicleType != VehicleType.HELICOPTER && vehicle.vehicleType != VehicleType.AIRSHIP && vehicle.vehicleType != VehicleType.RC) {
             if (destroyInfo.explodePassengers) {
                 if (vehicle.crash && destroyInfo.crashPassengers) {
                     crashPassengers(vehicle)
@@ -58,10 +57,10 @@ object VehicleDestroyUtils {
                 vehicle.getRandom().triangle(0.0, 0.0172275 * 12.0)
             ).scale(destroyInfo.sympatheticDetonationForce.toDouble() * rdm)
 
-            val quaternion = combineRotationsTurret(1f, vehicle)
+            val quaternion = vehicle.getTurretRotation(0, 1f)
             turretWreckEntity.vehicleName = ForgeRegistries.ENTITY_TYPES.getKey(vehicle.type).toString()
-            turretWreckEntity.xRot = vehicle.getTurretPitch(1f)
-            turretWreckEntity.yRot = -getYRotFromVector(vehicle.getBarrelVector(1f)).toFloat()
+            turretWreckEntity.xRot = vehicle.getTurretPitch(0)
+            turretWreckEntity.yRot = -getYRotFromVector(vehicle.getBarrelVector(0, 1f)).toFloat()
             turretWreckEntity.setQuaternion0(quaternion)
             turretWreckEntity.setQuaternion(quaternion)
             vehicle.level().addFreshEntity(turretWreckEntity)

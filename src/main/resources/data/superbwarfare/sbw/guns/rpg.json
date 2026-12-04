@@ -85,6 +85,8 @@
   ],
   "Icon": "superbwarfare:textures/gun_icon/rpg_tbg_icon.png",
   "AvailablePerks": [
+    "superbwarfare:practice_makes_perfect",
+    "superbwarfare:crushing_force",
     "superbwarfare:striving_for_perfection",
     "superbwarfare:cluster_bomb",
     "superbwarfare:powerful_attraction",
@@ -94,7 +96,8 @@
     "superbwarfare:micro_missile",
     "superbwarfare:battle_of_wits",
     "superbwarfare:quickdraw",
-    "superbwarfare:adrenaline_rush"
+    "superbwarfare:adrenaline_rush",
+    "superbwarfare:rusted_blade"
   ],
   "AvailableAttachments": {
     "Charm": [

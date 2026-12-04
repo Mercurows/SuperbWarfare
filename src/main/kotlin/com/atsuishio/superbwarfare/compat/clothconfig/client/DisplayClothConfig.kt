@@ -12,6 +12,18 @@ object DisplayClothConfig {
         category.addEntry(
             entryBuilder
                 .startBooleanToggle(
+                    Component.translatable("config.superbwarfare.client.display.anti_flash_mode"),
+                    DisplayConfig.ANTI_FLASH_MODE.get()
+                )
+                .setDefaultValue(DisplayConfig.ANTI_FLASH_MODE.default)
+                .setSaveConsumer { DisplayConfig.ANTI_FLASH_MODE.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.anti_flash_mode.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startBooleanToggle(
                     Component.translatable("config.superbwarfare.client.display.enable_special_projectile_effects"),
                     DisplayConfig.ENABLE_SPECIAL_PROJECTILE_EFFECTS.get()
                 )
@@ -30,6 +42,34 @@ object DisplayClothConfig {
                 .setDefaultValue(false)
                 .setSaveConsumer { DisplayConfig.ENABLE_GUN_LOD.set(it) }
                 .setTooltip(Component.translatable("config.superbwarfare.client.display.enable_gun_lod.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startIntSlider(
+                    Component.translatable("config.superbwarfare.client.display.lens_zoom_ratio"),
+                    (DisplayConfig.LENS_ZOOM_RATIO.get() * 100).toInt(),
+                    0,
+                    100
+                )
+                .setDefaultValue((DisplayConfig.LENS_ZOOM_RATIO.default * 100).toInt())
+                .setSaveConsumer { DisplayConfig.LENS_ZOOM_RATIO.set(it / 100.0) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.lens_zoom_ratio.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startIntSlider(
+                    Component.translatable("config.superbwarfare.client.display.lens_hard_edge"),
+                    (DisplayConfig.LENS_HARD_EDGE.get() * 100).toInt(),
+                    0,
+                    100
+                )
+                .setDefaultValue((DisplayConfig.LENS_HARD_EDGE.default * 100).toInt())
+                .setSaveConsumer { DisplayConfig.LENS_HARD_EDGE.set(it / 100.0) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.lens_hard_edge.des"))
                 .build()
         )
 
@@ -148,6 +188,20 @@ object DisplayClothConfig {
                 .setDefaultValue(true)
                 .setSaveConsumer { DisplayConfig.ADVANCED_AMMO_HUD.set(it) }
                 .setTooltip(Component.translatable("config.superbwarfare.client.display.advanced_ammo_hud.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startIntField(
+                    Component.translatable("config.superbwarfare.client.display.max_displayed_reserve_ammo"),
+                    DisplayConfig.MAX_DISPLAYED_RESERVE_AMMO.get()
+                )
+                .setDefaultValue(DisplayConfig.MAX_DISPLAYED_RESERVE_AMMO.default)
+                .setMin(0)
+                .setMax(Int.MAX_VALUE)
+                .setSaveConsumer { DisplayConfig.MAX_DISPLAYED_RESERVE_AMMO.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.max_displayed_reserve_ammo.des"))
                 .build()
         )
 
@@ -286,6 +340,26 @@ object DisplayClothConfig {
                 .setDefaultValue(true)
                 .setSaveConsumer { DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.set(it) }
                 .setTooltip(Component.translatable("config.superbwarfare.client.display.enable_fire_flash_light.des"))
+                .build()
+        )
+        category.addEntry(
+            entryBuilder.startIntSlider(
+                Component.translatable("config.superbwarfare.client.display.muzzle_light_limit"),
+                DisplayConfig.MUZZLE_LIGHT_LIMIT.get(), 1, 32
+            )
+                .setDefaultValue(16)
+                .setSaveConsumer { DisplayConfig.MUZZLE_LIGHT_LIMIT.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.muzzle_light_limit.des"))
+                .build()
+        )
+        category.addEntry(
+            entryBuilder.startIntSlider(
+                Component.translatable("config.superbwarfare.client.display.muzzle_light_strength"),
+                (DisplayConfig.MUZZLE_LIGHT_STRENGTH.get() * 100).toInt(), 0, 200
+            )
+                .setDefaultValue(100)
+                .setSaveConsumer { DisplayConfig.MUZZLE_LIGHT_STRENGTH.set(it / 100.0) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.muzzle_light_strength.des"))
                 .build()
         )
     }

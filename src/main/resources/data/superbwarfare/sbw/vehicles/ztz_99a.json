@@ -34,22 +34,26 @@
       "Part": "Turret",
       "Size": [1.813, 0.594, 2.313],
       "Position": [0, 0.656, -0.5],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ZoomPosition": [0, 0.25, 0.25],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
       },
-      "Transform": "Turret",
-      "Position": [
-        0.625, -0.413, 1.063
-      ],
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "Barrel:main",
+        "ZoomBone": "driver_zoom_camera"
+      },
+      "Transform": "Turret:main",
+      "Position": [0.625, -0.413, 1.063],
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
       "MinPitch": -5,
@@ -59,17 +63,18 @@
         "Transform": "Vehicle",
         "Position": [3.3, 0.375, 0]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["main"]
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "CameraPos": {
         "UseFixedCameraPos": true,
-        "Transform": "WeaponStationBarrel",
+        "Transform": "StationBarrel:passenger",
         "Position": [0, 0.25, 0.75],
         "ZoomPosition": [0, 0.124, 1.523],
-        "Direction": "WeaponStationBarrel"
+        "Direction": "StationBarrel:passenger"
       },
       "Position": [-0.918, 0, -0.9],
       "Weapons": ["PassengerMachineGun"],
@@ -81,10 +86,11 @@
         "Transform": "Vehicle",
         "Position": [-3.3, 0.375, 0]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "WeaponStations": "passenger"
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.75, 0.15, -0.5],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -183,15 +189,13 @@
         "Fire3PVeryFar": "superbwarfare:ztz_99a_veryfar",
         "VehicleReload": "superbwarfare:ztz_99a_reload",
         "Change": "superbwarfare:into_cannon",
-        "CancellableSounds": [
-          "superbwarfare:ztz_99a_reload"
-        ]
+        "CancellableSounds": ["superbwarfare:ztz_99a_reload"]
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 7.15]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -211,9 +215,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.132, 0.165, 0]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0x66FF00",
@@ -247,9 +251,9 @@
       "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "WeaponStationBarrel",
+        "Transform": "StationBarrel:passenger",
         "Positions": [[0, 0.124, 1.523]],
-        "Directions": ["WeaponStationBarrel"]
+        "Directions": ["StationBarrel:passenger"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.50_cal_gun",
@@ -277,17 +281,8 @@
     "Increment": 0.02,
     "Decrement": 0.01,
     "SteeringSpeed": 0.1,
-    "EngineSoundVolume" : 0.6
+    "EngineSoundVolume": 0.6
   },
-  "TurretPos": [0, 1.875, 0.25],
-  "BarrelPos": [0, 0.47, 1.35],
-  "TurretTurnSpeed": [3.3, 3.3],
-  "TurretPitchRange": [-5, 20],
-  "TurretCustomPitch": 3,
-  "PassengerWeaponStationPos": [-0.918, 1.816, -1.336],
-  "PassengerWeaponStationBarrelPos": [0, 0, 0],
-  "PassengerWeaponStationTurnSpeed": [15, 15],
-  "PassengerWeaponStationPitchRange": [-10, 66],
   "HasDecoy": true,
   "UpStep": 2.25,
   "RotateOffsetHeight": 2.75,
@@ -340,22 +335,23 @@
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.1, 0.05, false],
-      [1, 0.3, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.1, 0.05, false], [1, 0.3, false]]
   },
   "EngineSound": "superbwarfare:ztz_99a_engine",
   "HudType": "@Land",
   "TerrainCompat": [
-    [2.05, 0, 2.856], [-2.05, 0, 2.856],
-    [2.05, 0, 1.726], [-2.05, 0, 1.726],
-    [2.05, 0, 0.593], [-2.05, 0, 0.593],
-    [2.05, 0, -0.52], [-2.05, 0, -0.52],
-    [2.05, 0, -1.653], [-2.05, 0, -1.653],
-    [2.05, 0, -2.786], [-2.05, 0, -2.786]
+    [2.05, 0, 2.856],
+    [-2.05, 0, 2.856],
+    [2.05, 0, 1.726],
+    [-2.05, 0, 1.726],
+    [2.05, 0, 0.593],
+    [-2.05, 0, 0.593],
+    [2.05, 0, -0.52],
+    [-2.05, 0, -0.52],
+    [2.05, 0, -1.653],
+    [-2.05, 0, -1.653],
+    [2.05, 0, -2.786],
+    [-2.05, 0, -2.786]
   ],
   "PartHealth": {
     "Turret": 100,
@@ -363,5 +359,31 @@
     "RightWheel": 100,
     "MainEngine": 150,
     "SubEngine": 150
-  }
+  },
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 1.875, 0.25],
+      "BarrelPos": [0, 0.47, 1.35],
+      "TurnSpeed": [3.3, 3.3],
+      "PitchRange": [-5, 20],
+      "DefaultPitch": -3,
+      "CustomPitch": 3,
+      "HasTurnSounds": true
+    }
+  ],
+  "WeaponStations": [
+    {
+      "Id": "passenger",
+      "Turret": "main",
+      "Pivot": [-0.918, 1.816, -1.336],
+      "BarrelPos": [0, 0, 0],
+      "TurnSpeed": [15, 15],
+      "PitchRange": [-10, 66],
+      "YawBone": "passengerWeaponStationYaw",
+      "PitchBone": "passengerWeaponStationPitch"
+    }
+  ]
 }

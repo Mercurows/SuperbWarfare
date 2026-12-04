@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.init
 
-import com.atsuishio.superbwarfare.item.container.SmallContainerBlockItem
 import com.google.common.collect.ImmutableSet
 import net.minecraft.world.entity.ai.village.poi.PoiType
 import net.minecraft.world.entity.npc.VillagerProfession
@@ -8,7 +7,6 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraftforge.common.BasicItemListing
 import net.minecraftforge.event.village.VillagerTradesEvent
-import net.minecraftforge.event.village.WandererTradesEvent
 import net.minecraftforge.eventbus.api.IEventBus
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
@@ -582,29 +580,5 @@ object ModVillagers {
             )
             trades[5].addAll(list5)
         }
-    }
-
-    @SubscribeEvent
-    fun addWandererTrade(event: WandererTradesEvent) {
-        val rareTrades = event.rareTrades
-
-        rareTrades.add(
-            BasicItemListing(
-                ItemStack(Items.EMERALD, 16),
-                SmallContainerBlockItem.createInstance(com.atsuishio.superbwarfare.Mod.loc("containers/blueprints")),
-                10,
-                0,
-                0.05f
-            )
-        )
-        rareTrades.add(
-            BasicItemListing(
-                ItemStack(Items.EMERALD, 10),
-                SmallContainerBlockItem.createInstance(com.atsuishio.superbwarfare.Mod.loc("containers/common")),
-                10,
-                0,
-                0.05f
-            )
-        )
     }
 }

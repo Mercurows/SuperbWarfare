@@ -2,11 +2,6 @@
   "MaxHealth": 450,
   "MaxEnergy": 5000000,
   "UpStep": 2.1,
-  "TurretPos": [0, 1.93, -0.878],
-  "TurretTurnSpeed": [2, 1.5],
-  "TurretPitchRange": [-3, 65],
-  "BarrelPos": [0, 0.878, 0.965],
-  "TurretControllerIndex": 1,
   "Seats": [
     {
       "Transform": "Vehicle",
@@ -23,12 +18,12 @@
     },
     {
       "HidePassenger": true,
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.152, 0.234, 1.214],
-      "CameraPos": {
-        "Transform": "Barrel",
-        "ZoomPosition": [0, 0.626, 1.526],
-        "Direction": "Barrel"
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "barrel",
+        "ZoomBone": "driver_zoom_camera"
       },
       "MinPitch": -3,
       "MaxPitch": 65,
@@ -38,10 +33,11 @@
         "Transform": "Vehicle",
         "Position": [0, 0.375, -5]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["main"]
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -53,7 +49,7 @@
       }
     },
     {
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [-1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -95,9 +91,7 @@
         "Fire3PFar": "superbwarfare:plz_05_far",
         "Fire3PVeryFar": "superbwarfare:plz_05_veryfar",
         "VehicleReload": "superbwarfare:plz_05_reload",
-        "CancellableSounds": [
-          "superbwarfare:plz_05_reload"
-        ]
+        "CancellableSounds": ["superbwarfare:plz_05_reload"]
       },
       "SoundRadius": 32,
       "AmmoType": [
@@ -141,9 +135,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0, 0, 9.61]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     }
   },
@@ -195,7 +189,7 @@
     "Increment": 0.012,
     "Decrement": 0.007,
     "SteeringSpeed": 0.07,
-    "EngineSoundVolume" : 0.7
+    "EngineSoundVolume": 0.7
   },
   "EngineSound": "superbwarfare:plz_05_engine",
   "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
@@ -205,12 +199,7 @@
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.1, 0.05, false],
-      [1, 0.3, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.1, 0.05, false], [1, 0.3, false]]
   },
   "DestroyInfo": {
     "ExplosionDamage": 250,
@@ -259,16 +248,35 @@
       "Part": "Turret",
       "Size": [2, 0.8125, 2.4375],
       "Position": [0, 0.881875, -0.435],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "TerrainCompat": [
-    [1.875, 0, 3.375], [-1.875, 0, 3.375],
-    [1.875, 0, 2.1875], [-1.875, 0, 2.1875],
-    [1.875, 0, 1.125], [-1.875, 0, 1.125],
-    [1.875, 0, -0.0625], [-1.875, 0, -0.0625],
-    [1.875, 0, -0.9375], [-1.875, 0, -0.9375],
-    [1.875, 0, -2.25], [-1.875, 0, -2.25]
+    [1.875, 0, 3.375],
+    [-1.875, 0, 3.375],
+    [1.875, 0, 2.1875],
+    [-1.875, 0, 2.1875],
+    [1.875, 0, 1.125],
+    [-1.875, 0, 1.125],
+    [1.875, 0, -0.0625],
+    [-1.875, 0, -0.0625],
+    [1.875, 0, -0.9375],
+    [-1.875, 0, -0.9375],
+    [1.875, 0, -2.25],
+    [-1.875, 0, -2.25]
+  ],
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 1.93, -0.878],
+      "BarrelPos": [0, 0.878, 0.965],
+      "TurnSpeed": [2, 1.5],
+      "PitchRange": [-3, 65],
+      "MaxHealth": 0
+    }
   ]
 }

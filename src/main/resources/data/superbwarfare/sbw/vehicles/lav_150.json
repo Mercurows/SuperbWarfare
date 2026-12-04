@@ -48,26 +48,33 @@
       "Size": [0.875, 0.3625, 1.25],
       "Position": [0, 0.3625, 0],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main",
+      "Turret": "main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "ZoomPosition": [0.1, 0.0517, 0],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
+      },
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "barrel",
+        "ZoomBone": "driver_zoom_camera"
       },
       "Weapons": ["Cannon", "MachineGun"],
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.36, -0.65, 0.56],
       "CanRotateHead": false,
       "MinPitch": -15,
       "MaxPitch": 32.5,
       "Sensitivity": [0.55, 0.73, 1],
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["main"]
     },
     {
       "HidePassenger": true,
@@ -176,9 +183,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0.02, 0.0517, 3.2]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -200,9 +207,9 @@
       "ShootAnimationTime": 2,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[0.3, 0.0517, 0.5]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -228,10 +235,6 @@
     "Decrement": 0.02,
     "SteeringSpeed": 0.07
   },
-  "TurretPos": [0, 2.4003, 0],
-  "TurretTurnSpeed": [12.5, 10],
-  "TurretPitchRange": [-15, 32.5],
-  "BarrelPos": [0.0234375, 0.33795, 0.825],
   "ThirdPersonCameraPos": [0, 1, 3],
   "HasDecoy": true,
   "UpStep": 1.5,
@@ -280,14 +283,22 @@
   "Type": "APC",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.15, 0.09, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false]]
   },
   "EngineSound": "superbwarfare:lav_150_engine",
   "HudType": "@Land",
   "TerrainCompat": [[1.156, 0, 1.594], [-1.156, 0, 1.594], [1.156, 0, -1.594], [-1.156, 0, -1.594]],
-  "InertiaRotateRate": 1.25
+  "InertiaRotateRate": 1.25,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 2.4003, 0],
+      "BarrelPos": [0.0234375, 0.33795, 0.825],
+      "TurnSpeed": [12.5, 10],
+      "PitchRange": [-15, 32.5],
+      "HasTurnSounds": true
+    }
+  ]
 }

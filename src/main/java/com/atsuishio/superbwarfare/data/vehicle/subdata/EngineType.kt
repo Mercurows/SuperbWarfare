@@ -20,6 +20,12 @@ enum class EngineType {
     @SerialName("Helicopter")
     HELICOPTER,
 
+    @SerialName("Drone")
+    DRONE,
+
+
+    @SerialName("FpvDrone")
+    FPV_DRONE,
     @SerialName("Ship")
     SHIP,
 

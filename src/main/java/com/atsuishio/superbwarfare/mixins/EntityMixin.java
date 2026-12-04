@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
@@ -44,6 +45,8 @@ public abstract class EntityMixin implements OBBHitter {
     private Vec3 position;
     @Unique
     public OBB.Part sbw$currentHitPart;
+    @Unique
+    public String sbw$currentHitTurretId;
 
     @Override
     public OBB.Part sbw$getCurrentHitPart() {
@@ -53,6 +56,16 @@ public abstract class EntityMixin implements OBBHitter {
     @Override
     public void sbw$setCurrentHitPart(OBB.Part part) {
         this.sbw$currentHitPart = part;
+    }
+
+    @Override
+    public String sbw$getCurrentHitTurretId() {
+        return this.sbw$currentHitTurretId;
+    }
+
+    @Override
+    public void sbw$setCurrentHitTurretId(String turretId) {
+        this.sbw$currentHitTurretId = turretId;
     }
 
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)
@@ -119,7 +132,9 @@ public abstract class EntityMixin implements OBBHitter {
     @Inject(method = "getBoundingBox()Lnet/minecraft/world/phys/AABB;",
             at = @At("RETURN"), cancellable = true)
     private void getBoundingBox(CallbackInfoReturnable<AABB> cir) {
-        if (this.getVehicle() instanceof VehicleEntity vehicle) {
+        if (this.getVehicle() instanceof RCEntity) {
+            cir.setReturnValue(new AABB(this.position, this.position));
+        } else if (this.getVehicle() instanceof VehicleEntity vehicle) {
             cir.cancel();
             var s = vehicle.getPassengerRenderScale();
             var x = bb.getXsize() - bb.getXsize() * s;
@@ -127,6 +142,16 @@ public abstract class EntityMixin implements OBBHitter {
             var z = bb.getZsize() - bb.getZsize() * s;
             cir.setReturnValue(bb.deflate(x, y, z));
         }
+    }
+
+    @Inject(method = "checkInsideBlocks()V", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$skipRemoteBlockContact(CallbackInfo ci) {
+        if (getVehicle() instanceof RCEntity) ci.cancel();
+    }
+
+    @Inject(method = "isIgnoringBlockTriggers()Z", at = @At("HEAD"), cancellable = true)
+    private void superbwarfare$skipRemoteBlockTriggers(CallbackInfoReturnable<Boolean> cir) {
+        if (getVehicle() instanceof RCEntity) cir.setReturnValue(true);
     }
 
     @Inject(method = "getEyeY()D",

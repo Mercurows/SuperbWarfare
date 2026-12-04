@@ -15,111 +15,111 @@
     {
       "Size": [0.771875, 0.109375, 0.296875],
       "Position": [0, 0.42546875, -0.090625],
-      "Rotation": "Barrel"
+      "Rotation": "Barrel:main"
     },
     {
       "Size": [0.4765625, 0.3515625, 0.7578125],
       "Position": [0, 0, 0.3740625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, 0.244375, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, 0.000625, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.3659375, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [-0.1221875, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.1215625, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.09375, 0.09375, 0.0625],
       "Position": [0.3653125, -0.243125, -0.44625],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Transform": "Barrel:main",
+      "Rotation": "Barrel:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.15625, 0.21875, 0.21875],
       "Position": [0.7825, 0.5771875, -0.024375],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Part": "Interactive",
       "Size": [0.125, 0.125, 0.125],
       "Position": [0.62625, 0.0396875, -0.5],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     },
     {
       "Part": "Interactive",
@@ -130,14 +130,18 @@
       "Part": "Interactive",
       "Size": [0.125, 0.125, 0.875],
       "Position": [-0.875, 0.1875, -1.625]
+    },
+    {
+      "Part": "Turret",
+      "Turret": "main",
+      "Size": [0.5, 0.5, 0.5],
+      "Position": [0, 0, 0],
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Mass": 0.45,
   "KeepChunkLoaded": false,
-  "TurretPos": [0, 0.45703125, -0.1625],
-  "TurretYawRange": [-15, 15],
-  "TurretPitchRange": [-5, 60],
-  "BarrelPos": [0, 0.65, -0.203125],
   "Weapons": {
     "Main": {
       "Velocity": 10,
@@ -210,5 +214,18 @@
   "SelfHurtPercent": 0,
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/type_63_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/defense.png",
-  "Type": "Artillery"
+  "Type": "Artillery",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 0.45703125, -0.1625],
+      "BarrelPos": [0, 0.65, -0.203125],
+      "TurnSpeed": [5, 5],
+      "YawRange": [-15, 15],
+      "PitchRange": [-5, 60],
+      "HasTurnSounds": false
+    }
+  ]
 }

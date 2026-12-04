@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:backpack_linked_magazine"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:adrenaline_rush"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:turbo_charger"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:striving_for_perfection"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:shadows_of_sword"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/functional/epic"
+}

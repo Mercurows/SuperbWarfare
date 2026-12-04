@@ -1,0 +1,44 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:brain_storm"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:desperado"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:firefly"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:gutshot_straight"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:head_seeker"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:high_impact_reserves"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:magnificent_howl"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:volt_overload"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/damage/common"
+}

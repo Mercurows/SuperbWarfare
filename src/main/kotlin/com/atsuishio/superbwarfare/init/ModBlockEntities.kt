@@ -121,6 +121,11 @@ object ModBlockEntities {
     }
 
     @JvmField
+    val BOOBY_TRAP = registerBlockEntity("booby_trap") {
+        BlockEntityType.Builder.of(::BoobyTrapBlockEntity, ModBlocks.BOOBY_TRAP.get()).build(null)
+    }
+
+    @JvmField
     val TRIPOD = registerBlockEntity("tripod") {
         BlockEntityType.Builder.of(
             { pos, state -> TripodBlockEntity(pos, state) },
@@ -142,5 +147,10 @@ object ModBlockEntities {
             { pos, state -> BiogasGeneratorBlockEntity(pos, state) },
             ModBlocks.BIOGAS_GENERATOR.get()
         ).build(null)
+    }
+
+    @JvmField
+    val SHELF = registerBlockEntity("shelf") {
+        BlockEntityType.Builder.of(::ShelfBlockEntity, ModBlocks.SHELF.get()).build(null)
     }
 }

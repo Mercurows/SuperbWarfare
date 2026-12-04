@@ -71,6 +71,20 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("Seats")
     private var seats: SingleOrList<SeatInfo>? = SingleOrList()
 
+    @SerialName("MountSlots")
+    var mountSlots: List<VehicleMountSlot> = emptyList()
+
+    /** 本载具的炮塔定义；旧单炮塔数据为空时由旧字段自动合成 main */
+    @SerialName("Turrets")
+    var turrets: List<TurretInfo> = emptyList()
+
+    /** 本载具的武器站定义（不含武器归属） */
+    @SerialName("WeaponStations")
+    var weaponStations: List<WeaponStationInfo> = emptyList()
+
+    @SerialName("HandLoadedPayload")
+    var handLoadedPayload: HandLoadedPayload? = null
+
     @SerialName("Radar")
     var radar: SingleOrList<RadarInfo>? = SingleOrList()
     fun seats(): MutableList<SeatInfo> {
@@ -87,6 +101,10 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
     @SerialName("KeepChunkLoaded")
     var keepChunkLoaded: Boolean = true
+
+    /** 关闭全局快捷放置时，装有此类载具的集装箱仍直接部署实体。 */
+    @SerialName("ForceQuickPlacement")
+    var forceQuickPlacement: Boolean = false
 
     @SerialName("MouseSensitivity")
     var mouseSensitivity: Double = 0.4
@@ -241,49 +259,17 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("CollisionLevel")
     var collisionLevel: CollisionLevel = CollisionLevel()
 
-    // 主武器位
-    @SerialName("TurretPos")
-    var turretPos: SerializedVec3? = null
-
-    @SerialName("TurretTurnSpeed")
-    var turretTurnSpeed: SerializedVec2 = Vec2(5f, 5f)
-
-    @SerialName("TurretYawRange")
-    var turretYawRange: SerializedVec2 = Vec2(-514f, 514f)
-
-    @SerialName("TurretPitchRange")
-    var turretPitchRange: SerializedVec2 = Vec2(-10f, 30f)
-
-    @SerialName("TurretControllerIndex")
-    var turretControllerIndex: Int = 0
-
-    @SerialName("TurretCustomPitch")
-    var turretCustomPitch: Float = 0f
-
     @SerialName("HudType")
     var hudType: String = "@Empty"
 
-    @SerialName("BarrelPos")
-    var barrelPos: SerializedVec3 = Vec3.ZERO
+    /** 第一人称（含第三人称下瞄准）时使用的载具视角后处理，对应 shaders/post/<path>.json；null 表示不启用 */
+    @SerialName("FirstPersonShader")
+    var firstPersonShader: SerializedResourceLocation? = null
 
-    // 乘客位武器
-    @SerialName("PassengerWeaponStationPos")
-    var passengerWeaponStationPos: SerializedVec3? = null
+    /** 第三人称时使用的载具视角后处理，对应 shaders/post/<path>.json；null 表示不启用 */
+    @SerialName("ThirdPersonShader")
+    var thirdPersonShader: SerializedResourceLocation? = null
 
-    @SerialName("PassengerWeaponStationBarrelPos")
-    var passengerWeaponStationBarrelPos: SerializedVec3 = Vec3.ZERO
-
-    @SerialName("PassengerWeaponStationTurnSpeed")
-    var passengerWeaponStationTurnSpeed: SerializedVec2 = Vec2(5f, 5f)
-
-    @SerialName("PassengerWeaponStationYawRange")
-    var passengerWeaponStationYawRange: SerializedVec2 = Vec2(-514f, 514f)
-
-    @SerialName("PassengerWeaponStationPitchRange")
-    var passengerWeaponStationPitchRange: SerializedVec2 = Vec2(-10f, 30f)
-
-    @SerialName("PassengerWeaponStationControllerIndex")
-    var passengerWeaponStationControllerIndex: Int = 1
 
     @JvmField
     @SerialName("UsePassengerCreativeAmmoBox")

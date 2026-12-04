@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.gun.RightClickAction
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeAction
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeHitboxType
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeProjectileLauncher
 import com.atsuishio.superbwarfare.data.gun.melee.ResolvedMeleeAction
 import com.atsuishio.superbwarfare.data.gun.subdata.Cooldown
 import com.atsuishio.superbwarfare.data.gun.subweapon.SubWeaponRuntime
@@ -20,10 +21,8 @@ import com.atsuishio.superbwarfare.tools.MeleeQuery
 import com.atsuishio.superbwarfare.tools.sendPacketToServer
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
-import kotlin.math.ceil
 
 /**
  * 客户端近战执行器：输入判定 → 连招下标锁存 → 动作锁 → 按本段 `HitTime` 结算 → 发报文
@@ -41,12 +40,8 @@ object MeleeClientHandler {
      */
     private var subWeaponKeyWasDown: Boolean = false
 
-    /** 被上一段挡下的蓄势请求还剩多少 tick；右键松开即作废 */
-    private var pendingHeavyHoldTicks: Int = 0
-
     fun clear() {
         subWeaponKeyWasDown = false
-        pendingHeavyHoldTicks = 0
         // swingSerial 保持递增，避免动画实例保留旧序号后漏播复活后的新挥击。
     }
 
@@ -82,9 +77,6 @@ object MeleeClientHandler {
         if (!player.isAlive || player.isRemoved || player.isSpectator) return false
         val subWeaponJustPressed = subWeaponFireKeyDown && !subWeaponKeyWasDown
         subWeaponKeyWasDown = subWeaponFireKeyDown
-        // 右键一松，排队中的蓄势请求就作废（放在所有提前 return 之前，别让它卡住）
-        if (!useKeyDown) pendingHeavyHoldTicks = 0
-
         // 切换请求的兜底超时也要在任何提前 return 之前推进（丢一次包不该把 G 永久锁死）
         SubWeaponClientHandler.tick(data = null)
 
@@ -93,6 +85,7 @@ object MeleeClientHandler {
 
         val data = GunData.from(stack)
         val state = GunActionLock.of(data)
+        if (!useKeyDown || !canOperate) state.heavyHoldBufferTicks = 0
 
         val operated = ActiveGun.dataOf(data, player.level().isClientSide)
 
@@ -100,15 +93,6 @@ object MeleeClientHandler {
         syncServerDrivenLocks(operated, state)
 
         if (!skipStateTick) state.tick()
-
-        // 被上一段挡下的蓄势请求：按键还按着就等到能抬手的那一刻再兑现
-        if (pendingHeavyHoldTicks > 0) {
-            if (beginHeavyHold(player, stack, queueIfLocked = false)) {
-                pendingHeavyHoldTicks = 0
-                return false
-            }
-            pendingHeavyHoldTicks--
-        }
 
         // 蓄势期间不接受其它近战输入；松开由右键释放事件收尾
         if (state.meleeHolding) {
@@ -121,6 +105,14 @@ object MeleeClientHandler {
         if (state.meleeTicks > 0) {
             tickActiveSwing(player, data, state)
         }
+        // 先结算当前挥击，末次命中完成的这一 tick 就能接蓄势。
+        if (state.heavyHoldBufferTicks > 0) {
+            if (beginHeavyHold(player, stack, queueIfLocked = false)) {
+                return false
+            }
+            state.heavyHoldBufferTicks--
+        }
+
         // 收尾窗口内不再吞输入，剩下的几 tick 直接用来起下一段
         val chaining = state.canChainMelee(data.get(GunProp.MELEE_CHAIN_WINDOW))
         if (state.meleeTicks > 0 && !chaining) return false
@@ -185,11 +177,12 @@ object MeleeClientHandler {
         if (data.busyForMelee()) return false
 
         val state = GunActionLock.of(data)
-        val chaining = state.canChainMelee(data.get(GunProp.MELEE_CHAIN_WINDOW))
-        if (!chaining && (state.isLocked || state.meleeTicks > 0 || state.meleeHolding)) {
-            // 上一段还没走完：先记下这次按下，等计时走到窗口再抬手
-            if (queueIfLocked && !state.meleeHolding) {
-                pendingHeavyHoldTicks = maxOf(HEAVY_HOLD_BUFFER_TICKS, state.meleeTicks)
+        if (state.meleeHolding) return false
+        val chainWindow = data.get(GunProp.MELEE_CHAIN_WINDOW)
+        val chaining = state.canChainMelee(chainWindow)
+        if (!chaining && (state.isLocked || state.meleeTicks > 0)) {
+            if (queueIfLocked && state.heavyHoldBufferTicks == 0) {
+                state.heavyHoldBufferTicks = state.meleeInputBufferTicks(chainWindow)
             }
             return false
         }
@@ -198,6 +191,7 @@ object MeleeClientHandler {
         if (GunActionLock.of(operated).blocks(GunAction.MELEE)) return false
 
         if (chaining) state.releaseMeleeForChain()
+        state.heavyHoldBufferTicks = 0
         state.meleeActionIndex = indexOfHeavy(data)
         state.beginHeavyHold(player)
         // 抬刀也是一段新动画：让动画侧换 clip 并从上一段淡入
@@ -213,6 +207,7 @@ object MeleeClientHandler {
 
         val data = GunData.from(stack)
         val state = GunActionLock.of(data)
+        state.heavyHoldBufferTicks = 0
         if (!state.meleeHolding) return false
 
         val heldEnough = canReleaseHeavyHold(data)
@@ -238,17 +233,6 @@ object MeleeClientHandler {
         }
         return 0
     }
-
-    /** 玩家攻速加成（最高 4 倍）与枪械全局射速倍率叠乘，挥击开始时锁存到计时中。 */
-    private fun meleeAttackSpeed(attackSpeed: Double, rpmMultiplier: Double): Double {
-        val playerSpeed = (attackSpeed / DEFAULT_ATTACK_SPEED).coerceIn(1.0, MAX_ATTACK_SPEED_MULTIPLIER)
-        val weaponSpeed = if (rpmMultiplier.isFinite()) rpmMultiplier.coerceAtLeast(0.0) else 1.0
-        return playerSpeed * weaponSpeed
-    }
-
-    /** 按同一个攻速倍率缩放时长与所有命中点；向上取整，正数至少保留 1 tick。 */
-    private fun scaledTicks(ticks: Int, speed: Double): Int =
-        if (ticks <= 0) ticks else ceil(ticks / speed).toInt().coerceAtLeast(1)
 
     /**
      * 这把枪现在**正忙**（换弹 / 拉栓 / 蓄力），近战入口必须被拒
@@ -306,28 +290,8 @@ object MeleeClientHandler {
         if (action.cooldown > 0 && data.cooldown.isCoolingDown(Cooldown.meleeKey(index))) return false
 
         // ③ 冲锋/蓄势释放的时长与结算点独立于动作表（数据里没写就跟着那一段走）
-        val charge = if (chargeStrike) data.get(GunProp.BAYONET_CHARGE) else null
-        val source = actions.getOrNull(index)
-        val speed = if (chargeStrike) 1.0 else meleeAttackSpeed(
-            player.getAttributeValue(Attributes.ATTACK_SPEED), data.get(GunProp.RPM_MULTIPLIER)
-        )
-        if (speed <= 0.0) return false
-        val rawDuration = when {
-            releaseStrike -> source?.releaseDuration ?: action.duration
-            else -> charge?.strikeDuration?.takeIf { it > 0 } ?: action.duration
-        }
-        val duration = scaledTicks(rawDuration, speed)
-        val hitTimes = (when {
-            releaseStrike ->
-                source?.releaseHitTime?.list?.takeIf { it.isNotEmpty() } ?: action.hitTimes
-
-            chargeStrike -> {
-                val strikeHitTime = charge?.strikeHitTime?.takeIf { it >= 0 }
-                if (strikeHitTime != null) listOf(strikeHitTime) else action.hitTimes
-            }
-
-            else -> action.hitTimes
-        }).map { scaledTicks(it, speed) }
+        val timing = data.meleeSwingTiming(player, index, chargeStrike, releaseStrike) ?: return false
+        val duration = timing.duration
 
         // ④ 动作占用（时长 = 本段的 Duration）
         if (chaining) state.releaseMeleeForChain()
@@ -338,10 +302,7 @@ object MeleeClientHandler {
         state.meleeDuration = duration
         state.meleeTicks = duration
         // `meleeTicks` 递减方向：HitTime 越大越晚，换算成阈值后要从大到小排列
-        state.meleeHitTicks = hitTimes
-            .map { (duration - it).coerceIn(1, duration) }
-            .sortedDescending()
-            .toIntArray()
+        state.meleeHitTicks = timing.hitTicks.map { duration - it }.toIntArray()
         state.meleeHitIndex = 0
         state.meleeFromBayonetCharge = chargeStrike
         state.meleeHeavyRelease = releaseStrike
@@ -351,6 +312,14 @@ object MeleeClientHandler {
         // ⑤ 通知动画侧"新的一次挥击开始了"。按住 V 连续挥击时状态一直是 MELEE，
         //    光靠状态切换判断的话动画只会播第一段（见 [swingSerial] 的说明）。
         swingSerial++
+        state.meleeSwingId = swingSerial.takeIf {
+            (!player.isCreative && data.get(GunProp.CAN_HARVEST)) ||
+                (!chargeStrike && MeleeProjectileLauncher.canLaunch(data, action, releaseStrike))
+        }
+        state.meleeSwingId?.let { id ->
+            sendPacketToServer(MeleeAttackMessage(MeleeAttackMessage.SOURCE_MAIN, index, emptyList(),
+                chargeStrike = chargeStrike, swingId = id, releaseStrike = releaseStrike))
+        }
 
         if (action.cooldown > 0) {
             data.cooldown.set(Cooldown.meleeKey(index), action.cooldown)
@@ -361,10 +330,11 @@ object MeleeClientHandler {
 
         // ⑦ 与旧的帧驱动开火冷却对齐：挥击期间不该顺手打出一发
         ClientEventHandler.fireCooldown = (duration + 4).toDouble()
+        if (state.meleeSwingId != null && timing.hitTicks.firstOrNull() == 0) tickActiveSwing(player, data, state)
 
         debugLog {
             "melee swing: gun=${data.id} index=$index duration=$duration " +
-                    "hitTimes=$hitTimes comboWindow=$inComboWindow charge=${charge != null}"
+                    "hitTimes=${timing.hitTicks.contentToString()} comboWindow=$inComboWindow charge=$chargeStrike"
         }
 
         return true
@@ -389,7 +359,7 @@ object MeleeClientHandler {
             // 冲锋撞上的目标只有第一下强制命中
             val forced = if (state.meleeHitIndex == 0) state.meleeChargeTarget else null
             if (state.meleeHitIndex == 0) state.meleeChargeTarget = null
-            state.meleeHitIndex++
+            val hitIndex = state.meleeHitIndex++
 
             resolveHit(
                 player,
@@ -398,6 +368,8 @@ object MeleeClientHandler {
                 state.meleeActionIndex,
                 forced,
                 state.meleeFromBayonetCharge,
+                state.meleeSwingId,
+                hitIndex,
             )
         }
     }
@@ -409,6 +381,8 @@ object MeleeClientHandler {
         actionIndex: Int,
         forced: Entity? = null,
         chargeStrike: Boolean = false,
+        swingId: Int? = null,
+        hitIndex: Int = 0,
     ) {
         if (!player.isAlive || player.isRemoved || player.isSpectator) return
         val context = MeleeQuery.contextOf(player, action)
@@ -429,6 +403,8 @@ object MeleeClientHandler {
                 actionIndex = actionIndex,
                 targets = hits.map { it.toPayload() },
                 chargeStrike = chargeStrike,
+                swingId = swingId,
+                hitIndex = hitIndex.takeIf { swingId != null },
             )
         )
 
@@ -494,12 +470,6 @@ object MeleeClientHandler {
     /** 换弹/拉栓占用的"安全上限"：真正的释放由状态机自己结束，这里只是别让锁永远占着 */
     private const val MELEE_SAFE_LOCK_TICKS = 400
 
-    /** `Attributes.ATTACK_SPEED` 的玩家默认值 */
-    private const val DEFAULT_ATTACK_SPEED = 4.0
-    private const val MAX_ATTACK_SPEED_MULTIPLIER = 4.0
-
-    // 右键被上一段挡下时，这次按下最多保留多少 tick 等窗口
-    private const val HEAVY_HOLD_BUFFER_TICKS = 30
 
     // 蓄势到这个百分比就允许松手打出（不必按满）
     private const val HEAVY_HOLD_RELEASE_PERCENT = 90

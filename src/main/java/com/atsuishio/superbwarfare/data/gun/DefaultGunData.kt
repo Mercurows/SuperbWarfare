@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.data.gun.melee.MeleeAction
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeHitbox
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeSweep
 import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
+import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
@@ -56,12 +57,6 @@ data class DefaultGunData(
     val sprintTransitionSpeed: Double = 1.0,
     @SerialName("DefaultZoom")
     val defaultZoom: Double = 1.25,
-    @SerialName("BoundBones")
-    val boundBones: SingleOrList<String>? = SingleOrList(),
-    @SerialName("BoundBonesYaw")
-    val boundBonesYaw: SingleOrList<String>? = SingleOrList(),
-    @SerialName("BoundBonesPitch")
-    val boundBonesPitch: SingleOrList<String>? = SingleOrList(),
     @SerialName("MinZoom")
     val minZoom: Double = defaultZoom,
     @SerialName("MaxZoom")
@@ -85,6 +80,15 @@ data class DefaultGunData(
     val range: Int = 128,
     @SerialName("MeleeDamage")
     val meleeDamage: Double = 0.0,
+    // 是否允许近战挖掘方块
+    @SerialName("CanHarvest")
+    val canHarvest: Boolean = false,
+    @SerialName("MineSpeed")
+    val mineSpeed: Float = 1f,
+    @SerialName("MineableBlockTags")
+    val mineableBlockTags: List<String> = emptyList(),
+    @SerialName("HarvestTier")
+    val harvestTier: String = "minecraft:wood",
     @SerialName("MeleeDuration")
     val meleeDuration: Int = 16,
     @SerialName("MeleeDamageTime")
@@ -113,9 +117,13 @@ data class DefaultGunData(
     @SerialName("Projectile")
     val projectile: StringOrObject<ProjectileInfo> = StringOrObject(ProjectileInfo()),
     @SerialName("ProjectileBone")
-    val projectileBone: SingleOrList<String> = SingleOrList<String>(),
+    val projectileBone: SingleOrList<String> = SingleOrList(),
     @SerialName("ShootPos")
     val shootPos: ShootPos = ShootPos(),
+
+    /** 武器自带相机骨骼：当前武器被选中时覆盖所在座位的 CameraBone（如投弹睞准镜） */
+    @SerialName("CameraBone")
+    val cameraBone: CameraBone? = null,
     @SerialName("SeekWeaponInfo")
     val seekWeaponInfo: SeekWeaponInfo? = null,
     @SerialName("ProjectileDummyInfo")
@@ -231,6 +239,9 @@ data class DefaultGunData(
     val explosionDamage: Double = 0.0,
     @SerialName("ExplosionRadius")
     val explosionRadius: Double = 0.0,
+    // 爆炸的掩体穿透比例（百分比）：躲在掩体后仍会受到的爆炸伤害比例
+    @SerialName("ExplosionPenetrationRatio")
+    val explosionPenetrationRatio: Double = 15.0,
     @SerialName("Gravity")
     val gravity: Double = 0.03,
     @SerialName("ShootDelay")
@@ -242,6 +253,8 @@ data class DefaultGunData(
     @SerialName("AvailablePerks")
     val availablePerks: SingleOrList<String> = SingleOrList(
         "@Ammo",
+        "superbwarfare:practice_makes_perfect",
+        "!superbwarfare:chain_lightning",
         "superbwarfare:field_doctor",
         "superbwarfare:powerful_attraction",
         "superbwarfare:intelligent_chip",
@@ -249,7 +262,8 @@ data class DefaultGunData(
         "superbwarfare:vorpal_weapon",
         "!superbwarfare:micro_missile",
         "!superbwarfare:longer_wire",
-        "!superbwarfare:cupid_arrow"
+        "!superbwarfare:cupid_arrow",
+        "!superbwarfare:arrsow_discord"
     ),
     @SerialName("AvailableAttachments")
     val availableAttachments: Map<String, List<StringOrObject<AttachmentOption>>> = emptyMap(),
@@ -312,6 +326,16 @@ data class DefaultGunData(
     val shellType: String = "Default",
     @SerialName("ProjectileLife")
     val projectileLife: Int = 400,
+    @SerialName("ProjectilePenetrating")
+    val projectilePenetrating: Boolean = false,
+    @SerialName("AimAssist")
+    val aimAssist: Int = 0,
+    @SerialName("AutoAim")
+    val autoAim: Boolean = false,
+    @SerialName("AutoAimRange")
+    val autoAimRange: Double = 0.0,
+    @SerialName("AllyHealRatio")
+    val allyHealRatio: Double = 0.0,
     // 投射物分裂次数：爆炸消失后分裂出的产物再减一，0 表示不分裂
     @SerialName("ProjectileSplitCount")
     val projectileSplitCount: Int = 0,
@@ -341,6 +365,9 @@ data class DefaultGunData(
     val name: String? = null,
     @SerialName("UnderwaterMotionScale")
     val underwaterMotionScale: Float = 0.75f,
+    // 水下发射初速度倍率，设置成null就是旧版的写法
+    @SerialName("UnderwaterLaunchSpeedMultiplier")
+    val underwaterLaunchSpeedMultiplier: Float? = null,
     @SerialName("ExplosionDestroy")
     val explosionDestroy: Boolean = true,
     @SerialName("Knockback")

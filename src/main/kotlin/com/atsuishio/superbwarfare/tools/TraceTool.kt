@@ -242,7 +242,7 @@ object TraceTool {
 
     @JvmStatic
     fun pickNew(pos: Vec3, pHitDistance: Double, vehicle: VehicleEntity): HitResult {
-        val vec31 = vehicle.getBarrelVector(1f)
+        val vec31 = vehicle.getBarrelVector(0, 1f)
         val vec32 = pos.add(vec31.x * pHitDistance, vec31.y * pHitDistance, vec31.z * pHitDistance)
         return vehicle.level().clip(ClipContext(pos, vec32, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, vehicle))
     }

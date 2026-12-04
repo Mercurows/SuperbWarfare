@@ -10,9 +10,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
 
 class Plz05Renderer(manager: EntityRendererProvider.Context) : BasicArtilleryRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun transformCustomModelPart(
         entity: ArtilleryEntity,
@@ -24,16 +21,13 @@ class Plz05Renderer(manager: EntityRendererProvider.Context) : BasicArtilleryRen
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
 
         val tiTop1 = instance.getBone("move_titop1")
-        tiTop1?.visible = !(entity.getNthEntity(entity.turretControllerIndex) === localPlayer && options.cameraType == CameraType.FIRST_PERSON)
+        tiTop1?.visible = !(entity.controlsAnyTurret(entity.getSeatIndex(localPlayer)) && options.cameraType == CameraType.FIRST_PERSON)
 
-        val barrel = instance.getBone("barrel")
-        val angle = if (!entity.lockTurret) {
-            Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
-        } else {
-            1.2f * Mth.DEG_TO_RAD
+        // barrel pitch 已由统一 turret 循环做 partialTicks 插值；这里只处理 lock 固定角，
+        // 避免用当前 tick 角度覆盖插值造成抽帧。
+        if (entity.lockTurret) {
+            instance.getBone("barrel")?.rotation?.rotationX(1.2f * Mth.DEG_TO_RAD)
         }
-
-        barrel?.rotation?.rotationX(angle)
     }
 
     override fun getBoneRotX(t: Float): Float {

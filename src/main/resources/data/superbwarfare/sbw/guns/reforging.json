@@ -74,6 +74,7 @@
         "ExplosionDamage": 80,
         "ExplosionRadius": 12,
         "Velocity": 1.5,
+        "UnderwaterLaunchSpeedMultiplier": 0.75,
         "Gravity": 0.04,
         "ProjectileLife": 300,
         "RPM": 90,
@@ -115,6 +116,7 @@
         "ExplosionDamage": 120,
         "ExplosionRadius": 8,
         "Velocity": 0.2,
+        "UnderwaterLaunchSpeedMultiplier": 0.75,
         "Gravity": 0,
         "ProjectileLife": 200,
         "RPM": 60,
@@ -134,7 +136,9 @@
         "Projectile": {
           "Type": "superbwarfare:reforging_laser",
           "Data": {
-            "Owner": "@sbw:owner"
+            "Owner": "@sbw:owner",
+            "BeamWidth": 0.5,
+            "Color": 16713236
           }
         },
         "AmmoType": [
@@ -175,22 +179,27 @@
   },
   "Icon": "superbwarfare:textures/gun_icon/reforging_icon.png",
   "AvailablePerks": [
-    "superbwarfare:striving_for_perfection",
     "@Ammo",
+    "superbwarfare:practice_makes_perfect",
+    "superbwarfare:crushing_force",
+    "superbwarfare:striving_for_perfection",
     "superbwarfare:field_doctor",
     "superbwarfare:powerful_attraction",
     "superbwarfare:intelligent_chip",
     "superbwarfare:monster_hunter",
     "superbwarfare:vorpal_weapon",
-    "!superbwarfare:micro_missile",
-    "!superbwarfare:longer_wire",
-    "!superbwarfare:cupid_arrow",
-    "!superbwarfare:cluster_bomb",
     "superbwarfare:quickdraw",
     "superbwarfare:adrenaline_rush",
     "superbwarfare:snapshot_sights",
     "superbwarfare:triple_tap",
     "superbwarfare:soul_reaver",
-    "superbwarfare:steady_resolve"
+    "superbwarfare:steady_resolve",
+    "superbwarfare:volt_overload",
+    "!superbwarfare:arrsow_discord",
+    "!superbwarfare:micro_missile",
+    "!superbwarfare:longer_wire",
+    "!superbwarfare:cupid_arrow",
+    "!superbwarfare:cluster_bomb",
+    "!superbwarfare:shatter_caps"
   ]
 }

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:trachelium_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:secondary_cataclysm_blueprint"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:ql_1031_blueprint"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/blueprints/virtual"
+}

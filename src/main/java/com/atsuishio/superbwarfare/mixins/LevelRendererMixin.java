@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.mixins;
 
+import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer;
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,7 +13,6 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Final;
@@ -29,6 +29,13 @@ public class LevelRendererMixin {
     @Final
     private EntityRenderDispatcher entityRenderDispatcher;
 
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void superbWarfare$captureLightingView(PoseStack poses, float partialTick, long finishTime,
+                                                  boolean renderOutline, Camera camera, GameRenderer renderer,
+                                                  LightTexture lightTexture, Matrix4f projection, CallbackInfo ci) {
+        GunMuzzleLightRenderer.captureWorld(poses.last().pose(), projection);
+    }
+
     // 感谢 Minecraft-Ping-Wheel 开源
     // https://github.com/LukenSkyne/Minecraft-Ping-Wheel/blob/138295954dab9d2451ad19e16d8d413ef018a2d8/fabric/src/main/java/nx/pingwheel/fabric/mixin/LevelRendererMixin.java
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;applyModelViewMatrix()V", ordinal = 1, shift = At.Shift.AFTER))
@@ -37,21 +44,7 @@ public class LevelRendererMixin {
         ClientEventHandler.projectionMatrix = RenderSystem.getProjectionMatrix();
     }
 
-    @Inject(method = "renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V",
-            at = @At("HEAD"), cancellable = true)
-    private void renderEntity(Entity pEntity, double pCamX, double pCamY, double pCamZ, float pPartialTick, PoseStack pPoseStack, MultiBufferSource pBufferSource, CallbackInfo ci) {
-        // 这里只改实体的亮度
-        if (ClientEventHandler.activeThermalImaging) {
-            ci.cancel();
-            double d0 = Mth.lerp(pPartialTick, pEntity.xOld, pEntity.getX());
-            double d1 = Mth.lerp(pPartialTick, pEntity.yOld, pEntity.getY());
-            double d2 = Mth.lerp(pPartialTick, pEntity.zOld, pEntity.getZ());
-            float f = Mth.lerp(pPartialTick, pEntity.yRotO, pEntity.getYRot());
-            this.entityRenderDispatcher.render(pEntity, d0 - pCamX, d1 - pCamY, d2 - pCamZ, f, pPartialTick, pPoseStack,
-                    pBufferSource, LightTexture.FULL_BRIGHT);
-        }
-    }
-
+    // 热成像不再需要给实体整体提亮：热源轮廓来自 ScopeThermalRenderer 的遮罩，这里只负责把几何喂给它。
     @WrapOperation(method = "renderEntity(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;)V",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
     private void superbWarfare$captureThermalEntity(EntityRenderDispatcher dispatcher, Entity entity,

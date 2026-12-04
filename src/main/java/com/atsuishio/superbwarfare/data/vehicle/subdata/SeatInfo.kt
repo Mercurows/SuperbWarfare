@@ -42,10 +42,10 @@ class SeatInfo {
     var hasThermalImaging: Boolean = false
 
     @SerialName("MinPitch")
-    var minPitch: Float = -90f
+    var minPitch: Float = -89f
 
     @SerialName("MaxPitch")
-    var maxPitch: Float = 90f
+    var maxPitch: Float = 89f
 
     @SerialName("MinYaw")
     var minYaw: Float = -514f
@@ -58,8 +58,51 @@ class SeatInfo {
 
     fun weapons() = weapons?.list ?: mutableListOf()
 
+    /** 本座位可同时控制的炮塔 Id 列表（旧数据为空时由 TurretControllerIndex 合成 main） */
+    @SerialName("Turrets")
+    private var turrets: SingleOrList<String>? = SingleOrList()
+
+    fun turrets(): List<String> = turrets?.list ?: mutableListOf()
+
+    /** 本座位可控制的武器站 Id 列表 */
+    @SerialName("WeaponStations")
+    private var weaponStations: SingleOrList<String>? = SingleOrList()
+
+    fun weaponStations(): List<String> = weaponStations?.list ?: mutableListOf()
+
+    /** 第一人称时需要隐藏的武器站 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideWeaponStationsInFirstPerson")
+    private var hideWeaponStationsInFirstPerson: SingleOrList<String>? = SingleOrList()
+
+    fun hideWeaponStationsInFirstPerson(): List<String> =
+        hideWeaponStationsInFirstPerson?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
+    /** 瞄准（zoom）时需要隐藏的武器站 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideWeaponStationsInAiming")
+    private var hideWeaponStationsInAiming: SingleOrList<String>? = SingleOrList()
+
+    fun hideWeaponStationsInAiming(): List<String> =
+        hideWeaponStationsInAiming?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
+    /** 第一人称时需要隐藏的炮塔 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideTurretsInFirstPerson")
+    private var hideTurretsInFirstPerson: SingleOrList<String>? = SingleOrList()
+
+    fun hideTurretsInFirstPerson(): List<String> =
+        hideTurretsInFirstPerson?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
+    /** 瞄准（zoom）时需要隐藏的炮塔 Id（仅对本地该座位玩家生效） */
+    @SerialName("HideTurretsInAiming")
+    private var hideTurretsInAiming: SingleOrList<String>? = SingleOrList()
+
+    fun hideTurretsInAiming(): List<String> =
+        hideTurretsInAiming?.list?.mapNotNull { it.trim().takeIf { id -> id.isNotEmpty() } } ?: emptyList()
+
     @SerialName("CameraPos")
     var cameraPos: CameraPos? = null
+
+    @SerialName("CameraBone")
+    var cameraBone: CameraBone? = null
 
     @SerialName("BanHand")
     var banHand: Boolean = false

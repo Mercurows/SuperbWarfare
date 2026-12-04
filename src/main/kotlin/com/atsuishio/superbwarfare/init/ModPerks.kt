@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.init
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.perk.AmmoPerk
-import com.atsuishio.superbwarfare.perk.EmptyPerk
 import com.atsuishio.superbwarfare.perk.Perk
 import com.atsuishio.superbwarfare.perk.ammo.*
 import com.atsuishio.superbwarfare.perk.damage.*
@@ -65,9 +64,12 @@ object ModPerks {
     lateinit var POISONOUS_BULLET: PERK
     lateinit var BEAST_BULLET: PERK
     lateinit var LONGER_WIRE: PERK
+    lateinit var CHAIN_LIGHTNING: PERK
+    lateinit var HOMING_BULLET: PERK
     lateinit var INCENDIARY_BULLET: PERK
     lateinit var MICRO_MISSILE: PERK
     lateinit var CUPID_ARROW: PERK
+    lateinit var ARRSOW_DISCORD: PERK
     lateinit var RIOT_BULLET: PERK
     lateinit var PHASE_PENETRATING_BULLET: PERK
     lateinit var BLADE_BULLET: PERK
@@ -78,6 +80,7 @@ object ModPerks {
     lateinit var SHATTER_CAPS: PERK
     lateinit var ACID_BULLET: PERK
     lateinit var IRRADIATION_BULLET: PERK
+    lateinit var RUSTED_BLADE: PERK
     // @formatter:on
 
     /**
@@ -103,11 +106,13 @@ object ModPerks {
     lateinit var POWERFUL_COOLER: PERK
     lateinit var CAST_NO_SHADOWS: PERK
     lateinit var EAGER_EDGE: PERK
+    lateinit var SHADOWS_OF_SWORD: PERK
     lateinit var ADRENALINE_RUSH: PERK
     lateinit var QUICKDRAW: PERK
     lateinit var SNAPSHOT_SIGHTS: PERK
     lateinit var TRIPLE_TAP: PERK
     lateinit var STRIVING_FOR_PERFECTION: PERK
+    lateinit var PRACTICE_MAKES_PERFECT: PERK
     // @formatter:on
 
     /**
@@ -140,7 +145,8 @@ object ModPerks {
     lateinit var SOUL_REAVER: PERK
     lateinit var STEADY_RESOLVE: PERK
     lateinit var STOP_GAP: PERK
-    lateinit var INVISIBLE_BLADE_SHAPENESS: PERK
+    lateinit var INVISIBLE_BLADE_SHARPNESS: PERK
+    lateinit var CRUSHING_FORCE: PERK
     // @formatter:on
 
     fun register(bus: IEventBus) {
@@ -198,9 +204,6 @@ object ModPerks {
 
     private fun registerHardcoded() {
         // Ammo Perks
-        SILVER_BLADE = autoRegistryObjects.getValue("silver_blade")
-        FLAME_BLADE = autoRegistryObjects.getValue("flame_blade")
-        FROSTMOURNE = autoRegistryObjects.getValue("frostmourne")
         AP_BULLET = autoRegistryObjects["ap_bullet"] ?: registerAmmoPerk("ap_bullet") { APBullet }
         JHP_BULLET = autoRegistryObjects["jhp_bullet"] ?: registerAmmoPerk("jhp_bullet") { JHPBullet }
         HE_BULLET = autoRegistryObjects["he_bullet"] ?: registerAmmoPerk("he_bullet") { HEBullet }
@@ -224,24 +227,20 @@ object ModPerks {
         BLADE_BULLET = autoRegistryObjects["blade_bullet"] ?: registerAmmoPerk("blade_bullet") { BladeBullet }
         PHOSPHORUS_FLAME_BULLET = autoRegistryObjects["phosphorus_flame_bullet"]
             ?: registerAmmoPerk("phosphorus_flame_bullet") { PhosphorusFlameBullet }
-        AQUA_BULLET = autoRegistryObjects["aqua_bullet"] ?: registerAmmoPerk("aqua_bullet") {
-            EmptyPerk("aqua_bullet", Perk.Type.AMMO)
-        }
-        CLUSTER_BOMB = autoRegistryObjects["cluster_bomb"] ?: registerAmmoPerk("cluster_bomb") {
-            EmptyPerk("cluster_bomb", Perk.Type.AMMO)
-        }
-        SUPER_HEAVY_BULLET = autoRegistryObjects["super_heavy_bullet"] ?: registerAmmoPerk("super_heavy_bullet") {
-            EmptyPerk("super_heavy_bullet", Perk.Type.AMMO)
-        }
-        SHATTER_CAPS = autoRegistryObjects["shatter_caps"] ?: registerAmmoPerk("shatter_caps") {
-            EmptyPerk("shatter_caps", Perk.Type.AMMO)
-        }
-        ACID_BULLET = autoRegistryObjects["acid_bullet"] ?: registerAmmoPerk("acid_bullet") {
-            EmptyPerk("acid_bullet", Perk.Type.AMMO)
-        }
-        IRRADIATION_BULLET = autoRegistryObjects["irradiation_bullet"] ?: registerAmmoPerk("irradiation_bullet") {
-            EmptyPerk("irradiation_bullet", Perk.Type.AMMO)
-        }
+
+        AQUA_BULLET = autoRegistryObjects.getValue("aqua_bullet")
+        CLUSTER_BOMB = autoRegistryObjects.getValue("cluster_bomb")
+        SUPER_HEAVY_BULLET = autoRegistryObjects.getValue("super_heavy_bullet")
+        SHATTER_CAPS = autoRegistryObjects.getValue("shatter_caps")
+        ACID_BULLET = autoRegistryObjects.getValue("acid_bullet")
+        IRRADIATION_BULLET = autoRegistryObjects.getValue("irradiation_bullet")
+        RUSTED_BLADE = autoRegistryObjects.getValue("rusted_blade")
+        SILVER_BLADE = autoRegistryObjects.getValue("silver_blade")
+        FLAME_BLADE = autoRegistryObjects.getValue("flame_blade")
+        FROSTMOURNE = autoRegistryObjects.getValue("frostmourne")
+        CHAIN_LIGHTNING = autoRegistryObjects.getValue("chain_lightning")
+        HOMING_BULLET = autoRegistryObjects.getValue("homing_bullet")
+        ARRSOW_DISCORD = autoRegistryObjects.getValue("arrsow_discord")
 
         // Functional Perks
         HEAL_CLIP = autoRegistryObjects["heal_clip"] ?: registerFuncPerk("heal_clip") { HealClip }
@@ -253,35 +252,22 @@ object ModPerks {
         TURBO_CHARGER = autoRegistryObjects["turbo_charger"] ?: registerFuncPerk("turbo_charger") { TurboCharger }
         POWERFUL_ATTRACTION =
             autoRegistryObjects["powerful_attraction"] ?: registerFuncPerk("powerful_attraction") { PowerfulAttraction }
-        INTELLIGENT_CHIP = autoRegistryObjects["intelligent_chip"] ?: registerFuncPerk("intelligent_chip") {
-            Perk(
-                "intelligent_chip",
-                Perk.Type.FUNCTIONAL
-            )
-        }
+        INTELLIGENT_CHIP = autoRegistryObjects["intelligent_chip"] ?: registerFuncPerk("intelligent_chip") { IntelligentChip }
         BACKPACK_LINKED_MAGAZINE = autoRegistryObjects["backpack_linked_magazine"]
             ?: registerFuncPerk("backpack_linked_magazine") { BackpackLinkedMagazine }
         POWERFUL_COOLER =
             autoRegistryObjects["powerful_cooler"] ?: registerFuncPerk("powerful_cooler") { PowerfulCooler }
         CAST_NO_SHADOWS =
             autoRegistryObjects["cast_no_shadows"] ?: registerFuncPerk("cast_no_shadows") { CastNoShadows }
-        EAGER_EDGE = autoRegistryObjects["eager_edge"] ?: registerFuncPerk("eager_edge") {
-            EmptyPerk("eager_edge", Perk.Type.FUNCTIONAL)
-        }
-        ADRENALINE_RUSH = autoRegistryObjects["adrenaline_rush"] ?: registerFuncPerk("adrenaline_rush") {
-            EmptyPerk("adrenaline_rush", Perk.Type.FUNCTIONAL)
-        }
-        QUICKDRAW = autoRegistryObjects["quickdraw"] ?: registerFuncPerk("quickdraw") {
-            EmptyPerk("quickdraw", Perk.Type.FUNCTIONAL)
-        }
-        SNAPSHOT_SIGHTS = autoRegistryObjects["snapshot_sights"] ?: registerFuncPerk("snapshot_sights") {
-            EmptyPerk("snapshot_sights", Perk.Type.FUNCTIONAL)
-        }
-        TRIPLE_TAP = autoRegistryObjects["triple_tap"] ?: registerFuncPerk("triple_tap") {
-            EmptyPerk("triple_tap", Perk.Type.FUNCTIONAL)
-        }
-        STRIVING_FOR_PERFECTION = autoRegistryObjects["striving_for_perfection"]
-            ?: registerFuncPerk("striving_for_perfection") { StrivingForPerfection }
+
+        EAGER_EDGE = autoRegistryObjects.getValue("eager_edge")
+        SHADOWS_OF_SWORD = autoRegistryObjects.getValue("shadows_of_sword")
+        ADRENALINE_RUSH = autoRegistryObjects.getValue("adrenaline_rush")
+        QUICKDRAW = autoRegistryObjects.getValue("quickdraw")
+        SNAPSHOT_SIGHTS = autoRegistryObjects.getValue("snapshot_sights")
+        TRIPLE_TAP = autoRegistryObjects.getValue("triple_tap")
+        STRIVING_FOR_PERFECTION = autoRegistryObjects.getValue("striving_for_perfection")
+        PRACTICE_MAKES_PERFECT = autoRegistryObjects.getValue("practice_makes_perfect")
 
         // Damage Perks
         KILL_CLIP = autoRegistryObjects["kill_clip"] ?: registerDamagePerk("kill_clip") { KillClip }
@@ -302,19 +288,12 @@ object ModPerks {
         ONE_TWO_PUNCH = autoRegistryObjects["one_two_punch"] ?: registerDamagePerk("one_two_punch") { OneTwoPunch }
         BRAIN_STORM = autoRegistryObjects["brain_storm"] ?: registerDamagePerk("brain_storm") { BrainStorm }
         BATTLE_OF_WITS = autoRegistryObjects["battle_of_wits"] ?: registerDamagePerk("battle_of_wits") { BattleOfWits }
-        TARGET_LOCK = autoRegistryObjects["target_lock"] ?: registerDamagePerk("target_lock") {
-            EmptyPerk("target_lock", Perk.Type.DAMAGE)
-        }
-        SOUL_REAVER = autoRegistryObjects["soul_reaver"] ?: registerDamagePerk("soul_reaver") {
-            EmptyPerk("soul_reaver", Perk.Type.DAMAGE)
-        }
-        STEADY_RESOLVE = autoRegistryObjects["steady_resolve"] ?: registerDamagePerk("steady_resolve") {
-            EmptyPerk("steady_resolve", Perk.Type.DAMAGE)
-        }
-        STOP_GAP = autoRegistryObjects["stop_gap"] ?: registerDamagePerk("stop_gap") {
-            EmptyPerk("stop_gap", Perk.Type.DAMAGE)
-        }
-        INVISIBLE_BLADE_SHAPENESS = autoRegistryObjects["invisible_blade_shapeness"]
-            ?: registerDamagePerk("invisible_blade_shapeness") { InvisibleBladeShapeness }
+
+        TARGET_LOCK = autoRegistryObjects.getValue("target_lock")
+        SOUL_REAVER = autoRegistryObjects.getValue("soul_reaver")
+        STEADY_RESOLVE = autoRegistryObjects.getValue("steady_resolve")
+        STOP_GAP = autoRegistryObjects.getValue("stop_gap")
+        INVISIBLE_BLADE_SHARPNESS = autoRegistryObjects.getValue("invisible_blade_sharpness")
+        CRUSHING_FORCE = autoRegistryObjects.getValue("crushing_force")
     }
 }

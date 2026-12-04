@@ -44,11 +44,7 @@
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        0.61,
-        0.11,
-        0.81
-      ],
+      "Position": [0.61, 0.11, 0.81],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -62,11 +58,7 @@
     {
       "IsEnclosed": true,
       "Transform": "Vehicle",
-      "Position": [
-        -0.61,
-        0.11,
-        0.81
-      ],
+      "Position": [-0.61, 0.11, 0.81],
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -163,7 +155,7 @@
     "Increment": 0.024,
     "Decrement": 0.012,
     "SteeringSpeed": 0.075,
-    "EngineSoundVolume" : 0.6
+    "EngineSoundVolume": 0.6
   },
   "UpStep": 1.1,
   "Mass": 3,
@@ -210,14 +202,11 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 2,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true]]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
   "TerrainCompat": [[1, 0, 2.875], [-1, 0, 2.875], [1, 0, -1.28], [-1, 0, -1.28]],
-  "TerrainCompatRotateRate" : 1.5,
+  "TerrainCompatRotateRate": 1.5,
   "InertiaRotateRate": 0.6
 }

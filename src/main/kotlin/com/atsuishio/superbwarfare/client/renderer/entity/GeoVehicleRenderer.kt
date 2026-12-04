@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
-import com.atsuishio.superbwarfare.client.renderer.SmartTextureBrightener
 import com.atsuishio.superbwarfare.client.renderer.TextureBrightnessHandler
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
@@ -15,6 +14,7 @@ import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
+import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
@@ -25,8 +25,10 @@ import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.tools.RenderDistanceHelper
 import com.atsuishio.superbwarfare.tools.SpritePixelHelper
 import com.atsuishio.superbwarfare.tools.localPlayer
+import com.atsuishio.superbwarfare.tools.mc
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.BedrockModelRenderTypes
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState
+import com.google.common.cache.CacheBuilder
 import com.maydaymemory.mae.basic.ArrayPoseBuilder
 import com.maydaymemory.mae.basic.ZYXBoneTransformFactory
 import com.maydaymemory.mae.blend.EulerAdditiveBlender
@@ -34,6 +36,7 @@ import com.maydaymemory.mae.blend.SimpleEulerAdditiveBlender
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
+import net.minecraft.client.CameraType
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
@@ -43,7 +46,9 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.util.Mth
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
@@ -54,6 +59,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     EntityRenderer<T>(manager) where T : VehicleEntity, T : BasicGeoVehicleEntity {
 
     var pitch = 0f
+    private val CAMERA_TO_MODEL_180 = Quaternionf().rotationY(Math.PI.toFloat())
+
     var yaw = 0f
     var roll = 0f
     var leftWheelRot = 0f
@@ -61,16 +68,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var leftTrack = 0f
     var rightTrack = 0f
 
-    var turretYRot = 0f
-    var turretXRot = 0f
-    var turretYaw = 0f
     var recoilShake = 0f
 
-    var hideForTurretControllerWhileZooming = false
-    var hideForPassengerWeaponStationControllerWhileZooming = false
-    var hideFlare = false
 
     private var seatsCache: MutableList<SeatInfo>? = null
+    private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
 
     override fun getTextureLocation(entity: T): ResourceLocation {
         val (_, namespace, id) = entity.type.descriptionId.split(".")
@@ -113,10 +115,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        texture = if (ClientEventHandler.activeThermalImaging) {
-            SmartTextureBrightener.getSmartBrightenedTexture(texture, 3f)
-        } else if (entity.isWreck) {
-            if ((entity.vehicleType == VehicleType.AIRPLANE || entity.vehicleType == VehicleType.HELICOPTER || entity.vehicleType == VehicleType.AIRSHIP)) {
+        texture = if (entity.isWreck) {
+            if ((entity.vehicleType == VehicleType.AIRPLANE || entity.vehicleType == VehicleType.HELICOPTER || entity.vehicleType == VehicleType.AIRSHIP || entity.vehicleType == VehicleType.RC)) {
                 if (entity.sympatheticDetonated) {
                     TextureBrightnessHandler.getBrightenedTexture(texture, 0.3f)
                 } else {
@@ -129,28 +129,37 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             texture
         }
 
+        val basePose = poseStack.last()
         poseStack.pushPose()
 
         this.rotateVehicleAxis(entity, poseStack, yaw, partialTick)
         poseStack.scale(renderScale(), renderScale(), renderScale())
 
-        if (entity.getAnimationInstance() != null && !isLOD && !entity.sympatheticDetonated) {
-            val ani = entity.getAnimationInstance()!!
-            ani.context.partialTick = partialTick
-            ani.tick()
-            instance.resetPose()
-            instance.applyPose(BLENDER.blend(instance.bindPose, ani.getPose()))
-        } else {
-            instance.resetPose()
-        }
-
-        this.tickVariables(entity, yaw, partialTick)
-        this.transformCustomModelPart(entity, instance, poseStack, yaw, partialTick)
+        this.poseModel(entity, instance, partialTick, yaw, poseStack, animate = true, isLOD = isLOD, tickAnimation = true)
 
         val waterMask = instance.getBone("waterMask")
         val waterFlag = waterMask != null
         if (waterFlag) {
             waterMask.visible = false
+        }
+
+        // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
+        val hiddenTurretIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) {
+                emptySet()
+            } else {
+                buildSet {
+                    if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                        addAll(seat.hideTurretsInFirstPerson())
+                    }
+                    if (ClientEventHandler.zoomVehicle) {
+                        addAll(seat.hideTurretsInAiming())
+                    }
+                }
+            }
         }
 
         val boneGroups = entry.instance.boneGroups
@@ -195,11 +204,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             )
         }
 
-        if (!isLOD && !hideFlare && !entity.sympatheticDetonated && flareFlag && !(ClientEventHandler.zoomVehicle && (hideForTurretControllerWhileZooming || hideForPassengerWeaponStationControllerWhileZooming))) {
+        if (!isLOD && !entity.sympatheticDetonated && flareFlag) {
             val flareModel = flareModelInstance
 
             if (flareModel != null) {
                 for (flare in flareBones) {
+                    // 火光只跟随所属炮塔/武器站骨骼的实际可见性，不再单独解析隐藏 Id
+                    if (isFlareParentHidden(instance, flare)) continue
                     poseStack.pushPose()
                     poseStack.mulPoseMatrix(flare.getGlobalTransform(instance))
                     val flareDef = flare.definition()
@@ -331,8 +342,103 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         }
 
         this.renderCustomPart(entity, instance, poseStack, yaw, partialTick, buffer, packedLight)
+        VehicleResource.getDefault(entity).getScript()?.let { script ->
+            VehicleScriptManager.invokeRender(script, entity, instance, poseStack, yaw, partialTick, buffer, packedLight, this)
+        }
 
+        if (!isLOD && shouldRenderMounts(entity)) {
+            renderMounts(entity, instance, partialTick, basePose, poseStack, buffer, packedLight)
+        }
         poseStack.popPose()
+    }
+
+    open fun shouldRenderMounts(entity: T): Boolean {
+        if (entity.entityData.get(VehicleEntity.MOUNT_STATE).isEmpty) return false
+
+        val resource = VehicleResource.compute(entity)
+        if (!resource.renderMounts) return false
+
+        val inRemoteFirstPerson = entity is RCEntity && localPlayer?.vehicle === entity &&
+                (mc.options.cameraType.isFirstPerson || ClientEventHandler.zoomVehicle)
+        return resource.renderMountsInFirstPerson || !inRemoteFirstPerson
+    }
+
+    open fun renderMounts(
+        entity: T,
+        instance: VehicleModelInstance,
+        partialTick: Float,
+        basePose: PoseStack.Pose,
+        poseStack: PoseStack,
+        buffer: MultiBufferSource,
+        packedLight: Int,
+    ) {
+        val mounts = entity.mounts
+        for (slot in mounts.slots()) {
+            val installed = mounts.getInstalled(slot.id) ?: continue
+            val definition = mounts.getDefinition(installed.definitionId)
+            val display = definition?.display
+            val bones = instance.getMountBones(slot.bone, mounts.capacity(slot, definition, installed.stack) > 1)
+            val offset = display?.offset ?: Vec3.ZERO
+            val rotation = display?.rotation ?: Vec3.ZERO
+            val scale = display?.scale ?: 0.4f
+            val proxy = display?.entity?.let { getMountRenderEntity(entity, it) }
+            val renderer = proxy?.let { entityRenderDispatcher.getRenderer(it) }
+
+            repeat(minOf(installed.stack.count, maxOf(1, bones.size))) { index ->
+                poseStack.pushPose()
+                try {
+                    val bone = bones.getOrNull(index)
+                    if (bone != null) {
+                        val transform = bone.getGlobalTransform(instance)
+                        poseStack.mulPoseMatrix(transform)
+                        poseStack.last().normal().mul(transform.normal(Matrix3f()))
+                        val pivot = bone.definition()
+                        poseStack.translate(pivot.pivotX(), pivot.pivotY(), pivot.pivotZ())
+                        poseStack.translate(offset.x, offset.y, offset.z)
+                    } else {
+                        poseStack.last().pose().set(basePose.pose())
+                        poseStack.last().normal().set(basePose.normal())
+                        val position = mounts.worldPosition(slot, offset, partialTick).subtract(entity.getPosition(partialTick))
+                        poseStack.translate(position.x, position.y, position.z)
+                        poseStack.mulPose(Quaternionf(entity.getRotationFromString(slot.transform, partialTick)))
+                    }
+                    poseStack.mulPose(Axis.XP.rotationDegrees(rotation.x.toFloat()))
+                    poseStack.mulPose(Axis.YP.rotationDegrees(rotation.y.toFloat()))
+                    poseStack.mulPose(Axis.ZP.rotationDegrees(rotation.z.toFloat()))
+                    poseStack.scale(scale, scale, scale)
+
+                    if (proxy != null && renderer != null) {
+                        val mountBone = display?.mountBone
+                        if (mountBone != null && renderer is MountDisplayRenderer) {
+                            // 让显示模型里的 mounted_pos 等定位骨骼对齐到当前载具挂载骨骼原点，
+                            // 长条弹体（火箭/导弹）不需要再手调 Display.Offset 的 z 偏移。
+                            renderer.renderWithMountAnchor(
+                                proxy, 0f, partialTick, poseStack, buffer, packedLight, mountBone
+                            )
+                        } else {
+                            renderer.render(proxy, 0f, partialTick, poseStack, buffer, packedLight)
+                        }
+                    } else {
+                        mc.itemRenderer.renderStatic(installed.stack, ItemDisplayContext.FIXED, packedLight,
+                            OverlayTexture.NO_OVERLAY, poseStack, buffer, entity.level(), entity.id)
+                    }
+                } finally {
+                    poseStack.popPose()
+                }
+            }
+        }
+    }
+
+    open fun getMountRenderEntity(vehicle: T, id: ResourceLocation): Entity? {
+        val level = vehicle.level()
+        mountRenderEntities.getIfPresent(id)?.takeIf { it.level() === level }?.let { return it }
+
+        val proxy = EntityType.byString(id.toString()).orElse(null)?.create(level) ?: return null
+        // Like the vehicle's weapon dummies, show the model before its launch effects begin.
+        proxy.tickCount = 2
+        if (proxy is FastThrowableProjectile) proxy.syncedTick = proxy.tickCount
+        mountRenderEntities.put(id, proxy)
+        return proxy
     }
 
     open fun renderEmissive(
@@ -397,17 +503,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         leftTrack = Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
         rightTrack = Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
 
-        turretYRot = Mth.lerp(partialTicks, entity.turretYRotO, entity.turretYRot)
-        turretXRot = Mth.lerp(partialTicks, entity.turretXRotO, entity.turretXRot)
-
-        turretYaw = entity.getTurretYaw(partialTicks)
 
         recoilShake = Mth.lerp(partialTicks, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
 
-        hideForTurretControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && entity.getNthEntity(entity.turretControllerIndex) === localPlayer
-        hideForPassengerWeaponStationControllerWhileZooming =
-            ClientEventHandler.zoomVehicle && entity.getNthEntity(entity.passengerWeaponStationControllerIndex) === localPlayer
     }
 
     open fun renderCustomPart(
@@ -540,18 +638,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             bone.rotation.rotationX(-getBoneRotX(t) * Mth.DEG_TO_RAD)
         }
 
-        // 瞄准时隐藏车体
-        val root = instance.getBone("root")
-        if (root != null && hideForTurretControllerWhileZooming()) {
-            root.visible = !hideForTurretControllerWhileZooming
-        }
-
-        // 瞄准时隐藏乘客武器站
-        val passengerWeaponStation = instance.getBone("passengerWeaponStation")
-        if (passengerWeaponStation != null && hideForTurretControllerWhileZooming()) {
-            passengerWeaponStation.visible = !hideForPassengerWeaponStationControllerWhileZooming
-        }
-
         // 射击时带来的车体摇晃视觉效果
         val base = instance.getBone("base")
         if (base != null) {
@@ -580,107 +666,71 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             else ValkyrienSkiesCompat.getShipYaw(it)
         } ?: 0f
 
-        // Turret
-        val turret = instance.getBone("turret")
-        if (turret != null) {
-            turret.rotation.rotationY((turretYRot + shipYaw) * Mth.DEG_TO_RAD)
-            turret.visible = !(entity.isWreck && entity.hasTurret() && entity.sympatheticDetonated)
+
+        // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
+        val hiddenTurretIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) {
+                emptySet()
+            } else {
+                buildSet {
+                    if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                        addAll(seat.hideTurretsInFirstPerson())
+                    }
+                    if (ClientEventHandler.zoomVehicle) {
+                        addAll(seat.hideTurretsInAiming())
+                    }
+                }
+            }
         }
 
-        // Barrel
-        val barrel = instance.getBone("barrel")
-        if (barrel != null) {
-            val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
-            barrel.rotation.rotationX(rot)
+        // 额外炮塔（多炮塔数据；main 仍走上面的旧字段）
+        for (turretRuntime in entity.turrets) {
+            val yawBone = instance.getBone(turretRuntime.def.yawBone)
+            if (yawBone != null) {
+                yawBone.rotation.rotationY(
+                    (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
+                )
+                yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
+                        !hiddenTurretIds.contains(turretRuntime.def.id)
+            }
+            val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
+            if (pitchBone != null) {
+                val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
+                pitchBone.rotation.rotationX(
+                    Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
+                )
+                pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
+                        !hiddenTurretIds.contains(turretRuntime.def.id)
+            }
         }
 
-        // 乘客武器站
-        val passengerWeaponStationYaw = instance.getBone("passengerWeaponStationYaw")
-        passengerWeaponStationYaw?.rotation?.rotationY(
-            Mth.lerp(
-                partialTicks,
-                entity.gunYRotO,
-                entity.gunYRot
-            ) * Mth.DEG_TO_RAD - turretYRot * Mth.DEG_TO_RAD
-        )
-
-        val passengerWeaponStationPitch = instance.getBone("passengerWeaponStationPitch")
-        passengerWeaponStationPitch?.rotation?.rotationX(
-            Mth.clamp(
-                -Mth.lerp(
-                    partialTicks,
-                    entity.gunXRotO,
-                    entity.gunXRot
-                ) * Mth.DEG_TO_RAD,
-                entity.passengerWeaponMinPitch * Mth.DEG_TO_RAD,
-                entity.passengerWeaponMaxPitch * Mth.DEG_TO_RAD
-            )
-        )
-
-        // 武器绑定骨骼
-        val seats = this.seatsCache ?: entity.computed().seats().also { this.seatsCache = it }
-
-        for ((index, seat) in seats.withIndex()) {
-            for (k in seat.weapons().indices) {
-                val data = entity.getGunData(index, k) ?: continue
-                val defaultVec = entity.getDefaultBarrelDirection(index, partialTicks) ?: continue
-                val targetVec = entity.getShootVec(index, partialTicks) ?: continue
-                if (entity.getNthEntity(index) == null) continue
-                val boundBones = data.get(GunProp.BOUND_BONES)
-                val boundBonesYaw = data.get(GunProp.BOUND_BONES_YAW)
-                val boundBonesPitch = data.get(GunProp.BOUND_BONES_PITCH)
-
-                if (boundBones != null) {
-                    for (name in boundBones) {
-                        val bone = instance.getBone(name)
-                        if (bone != null) {
-                            // TODO 期待后人智慧，万一哪天正确实现了获取骨骼朝向
-                            val diffY = Mth.wrapDegrees(
-                                -VehicleVecUtils.getYRotFromVector(targetVec) + VehicleVecUtils.getYRotFromVector(
-                                    defaultVec
-                                )
-                            ).toFloat()
-                            val diffX = Mth.wrapDegrees(
-                                -VehicleVecUtils.getXRotFromVector(targetVec) + VehicleVecUtils.getXRotFromVector(
-                                    defaultVec
-                                )
-                            ).toFloat()
-
-                            bone.rotation.rotateY(-diffY * Mth.DEG_TO_RAD)
-                            bone.rotation.rotateX(-diffX * Mth.DEG_TO_RAD)
-                        }
-                    }
+        // 多武器站骨骼；按座位 HideWeaponStationsInFirstPerson/Aiming 隐藏
+        val hiddenWeaponStationIds = run {
+            val local = mc.player
+            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
+            val seat = entity.computed().seats().getOrNull(seatIndex)
+            if (seat == null) emptySet() else buildSet {
+                if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                    addAll(seat.hideWeaponStationsInFirstPerson())
                 }
-
-                if (boundBonesYaw != null) {
-                    for (name in boundBonesYaw) {
-                        val bone = instance.getBone(name)
-                        if (bone != null) {
-                            val diffY = Mth.wrapDegrees(
-                                -VehicleVecUtils.getYRotFromVector(targetVec) + VehicleVecUtils.getYRotFromVector(
-                                    defaultVec
-                                )
-                            ).toFloat()
-
-                            bone.rotation.rotateY(-diffY * Mth.DEG_TO_RAD)
-                        }
-                    }
+                if (ClientEventHandler.zoomVehicle) {
+                    addAll(seat.hideWeaponStationsInAiming())
                 }
-
-                if (boundBonesPitch != null) {
-                    for (name in boundBonesPitch) {
-                        val bone = instance.getBone(name)
-                        if (bone != null) {
-                            val diffX = Mth.wrapDegrees(
-                                -VehicleVecUtils.getXRotFromVector(targetVec) + VehicleVecUtils.getXRotFromVector(
-                                    defaultVec
-                                )
-                            ).toFloat()
-
-                            bone.rotation.rotationX(-diffX * Mth.DEG_TO_RAD)
-                        }
-                    }
-                }
+            }
+        }
+        for (station in entity.weaponStations) {
+            val visible = !(entity.isWreck && entity.sympatheticDetonated) &&
+                    !hiddenWeaponStationIds.contains(station.def.id)
+            instance.getBone(station.def.yawBone)?.let {
+                it.rotation.rotationY(Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD)
+                it.visible = visible
+            }
+            instance.getBone(station.def.pitchBone)?.let {
+                it.rotation.rotationX(-Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD)
+                it.visible = visible
             }
         }
 
@@ -698,8 +748,82 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         VehicleScriptManager.invokeTransform(func, entity, model, poseStack, entityYaw, partialTicks, this)
     }
 
+    /**
+     * 统一的模型姿态应用：render() 与骨骼相机共用同一份代码，保证渲染出来的骨骼变换与相机取到的完全一致。
+     *
+     * @param animate       是否应用动画（LOD / 解体时是 false）
+     * @param tickAnimation 是否推进动画；相机传 false，直接使用上一帧 tick 的结果，避免与渲染器重复 tick
+     */
+    protected fun poseModel(
+        entity: T,
+        instance: VehicleModelInstance,
+        partialTicks: Float,
+        entityYaw: Float,
+        poseStack: PoseStack,
+        animate: Boolean,
+        isLOD: Boolean,
+        tickAnimation: Boolean
+    ) {
+        val animation = entity.getAnimationInstance()
+        if (animate && animation != null && !isLOD && !entity.sympatheticDetonated) {
+            if (tickAnimation) {
+                animation.context.partialTick = partialTicks
+                animation.tick()
+            }
+            instance.resetPose()
+            instance.applyPose(BLENDER.blend(instance.bindPose, animation.getPose()))
+        } else {
+            instance.resetPose()
+        }
+
+        this.tickVariables(entity, entityYaw, partialTicks)
+        this.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
+    }
+
+    /**
+     * 相机专用：把模型摆到与 render() 完全一致的姿态（动画取上一帧 tick 的结果）
+     *
+     * 会同时刷新 [tickVariables] 的渲染器状态，因此必须在实体渲染之前调用（相机 setup 阶段），
+     * 之后渲染器会以同样的值重新计算，不会互相污染。
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun poseModelForCamera(entity: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float, entityYaw: Float) {
+        poseModel(entity as T, instance, partialTicks, entityYaw, PoseStack(), animate = true, isLOD = false, tickAnimation = false)
+    }
+
+    /**
+     * 相机专用：与 render() 中 rotateVehicleAxis + scale 完全一致的「模型空间 → 世界」变换（不含实体自身位置）
+     */
+    @Suppress("UNCHECKED_CAST")
+    fun buildCameraModelTransform(entity: VehicleEntity, partialTicks: Float, entityYaw: Float): Matrix4f {
+        val poseStack = PoseStack()
+        rotateVehicleAxis(entity as T, poseStack, entityYaw, partialTicks)
+        val scale = renderScale()
+        poseStack.scale(scale, scale, scale)
+        return Matrix4f(poseStack.last().pose())
+    }
+
     open fun rotateVehicleAxis(entity: T, poseStack: PoseStack, entityYaw: Float, partialTicks: Float) {
         val root = Vec3(0.0, entity.rotateOffsetHeight, 0.0)
+        if (entity.usesQuaternionBody()) {
+            // 四元数载具（直升机/固定翼）：模型旋转 = 数据四元数 * Ry(180°)
+            // （模型朝 -Z、数据朝 +Z）。这里不经过欧拉分解，因此不会在 ±90° 附近丢失姿态。
+            val q = Quaternionf(entity.getBodyRotation(partialTicks))
+                .mul(CAMERA_TO_MODEL_180)
+            // fakePitch/fakeRoll 在模型局部轴上叠加（与旧欧拉顺序一致）
+            val fakePitch = Mth.lerp(partialTicks, entity.fakePitchO, entity.fakePitch)
+            val fakeRoll = Mth.lerp(partialTicks, entity.fakeRollO, entity.fakeRoll)
+            // 与旧版模型欧拉顺序一致：Ry(180-yaw)Rx(-(p+fp))Rz(-(r+fr))
+            // = q_model * Rz(r) * Rx(-fp) * Rz(-(r+fr))
+            val rollDeg = entity.getRoll(partialTicks)
+            q.rotateZ(rollDeg * Mth.DEG_TO_RAD)
+                .rotateX(-fakePitch * Mth.DEG_TO_RAD)
+                .rotateZ(-(rollDeg + fakeRoll) * Mth.DEG_TO_RAD)
+            poseStack.translate(root.x, root.y, root.z)
+            poseStack.mulPose(q)
+            poseStack.translate(-root.x, -root.y, -root.z)
+            return
+        }
         poseStack.rotateAround(
             Axis.YP.rotationDegrees(-entityYaw + 180),
             root.x.toFloat(),
@@ -732,7 +856,17 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         )
     }
 
-    open fun hideForTurretControllerWhileZooming() = false
+    /** 火光简单跟随祖先骨骼可见性：炮塔/武器站骨骼被隐藏时自然一起隐藏。 */
+    private fun isFlareParentHidden(instance: VehicleModelInstance, flare: BoneState): Boolean {
+        var current = if (flare.parentIndex() >= 0) instance.getBone(flare.parentIndex()) else null
+        while (current != null) {
+            if (!current.visible) return true
+            val parent = current.parentIndex()
+            current = if (parent >= 0) instance.getBone(parent) else null
+        }
+        return false
+    }
+
 
     open fun getCurrentModelEntry(poseStack: PoseStack, entity: T): VehicleModelEntry? {
         val entries = entity.getModelEntries()

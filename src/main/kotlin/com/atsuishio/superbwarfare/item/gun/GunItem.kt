@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.data.CustomData
 import com.atsuishio.superbwarfare.data.PMC
 import com.atsuishio.superbwarfare.data.PropertyModifier
 import com.atsuishio.superbwarfare.data.gun.*
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeHarvest
 import com.atsuishio.superbwarfare.data.gun.melee.ProjectileMarker
 import com.atsuishio.superbwarfare.data.gun.melee.isEngineProjectileMarker
 import com.atsuishio.superbwarfare.data.gun.melee.normalizeProjectileMarker
@@ -31,6 +32,9 @@ import com.atsuishio.superbwarfare.item.ItemScreenProvider
 import com.atsuishio.superbwarfare.item.gun.GunItem.Companion.HANDLING_WEIGHT_SCALE
 import com.atsuishio.superbwarfare.item.gun.GunItem.Companion.resolveShootDirection
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
+import com.atsuishio.superbwarfare.network.message.receive.GunMuzzleFxMessage
+import com.atsuishio.superbwarfare.network.message.receive.MountedGunSoundMessage
+import com.atsuishio.superbwarfare.perk.AutoAimHelper
 import com.atsuishio.superbwarfare.perk.Perk
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
@@ -72,6 +76,7 @@ import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
+import net.minecraftforge.common.TierSortingRegistry
 import net.minecraftforge.common.capabilities.ForgeCapabilities
 import net.minecraftforge.common.capabilities.ICapabilityProvider
 import net.minecraftforge.common.util.LazyOptional
@@ -146,7 +151,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             val energy = stack.getCapability(ForgeCapabilities.ENERGY)
                 .map { obj -> obj.energyStored }
                 .orElseGet { 0 }
-            return Math.round(energy * 13f / GunData.get(stack, GunProp.MAX_ENERGY))
+            return Math.round(energy * 13f / GunData.get(stack, GunProp.MAX_ENERGY)).coerceIn(0, 13)
         }
 
         return super.getBarWidth(stack)
@@ -183,7 +188,36 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
      */
     open fun isInitialized(data: GunData) = data.uuid != null
 
-    override fun canAttackBlock(pState: BlockState, pLevel: Level, pPos: BlockPos, pPlayer: Player) = false
+    internal fun canHarvest(data: GunData): Boolean =
+        data.get(GunProp.CAN_HARVEST) && useAsWeaponInHand() && hasMeleeAttack(data) && !isBroken(data.stack)
+
+    private fun isHarvestToolFor(data: GunData, state: BlockState): Boolean =
+        canHarvest(data) && data.get(GunProp.MINEABLE_BLOCK_TAGS).any { state.`is`(it) }
+
+    override fun canAttackBlock(state: BlockState, level: Level, pos: BlockPos, player: Player): Boolean =
+        MeleeHarvest.isFinishing(player, pos, this)
+
+    override fun mineBlock(stack: ItemStack, level: Level, state: BlockState, pos: BlockPos, miner: LivingEntity): Boolean {
+        if (!canHarvest(GunData.from(stack))) return false
+        if (!level.isClientSide && state.getDestroySpeed(level, pos) != 0f) {
+            stack.hurtAndBreak(1, miner) { it.broadcastBreakEvent(InteractionHand.MAIN_HAND) }
+        }
+        return true
+    }
+
+    override fun getDestroySpeed(stack: ItemStack, state: BlockState): Float {
+        val data = GunData.from(stack)
+        return if (isHarvestToolFor(data, state)) data.get(GunProp.MINE_SPEED) else 1f
+    }
+
+    override fun isCorrectToolForDrops(stack: ItemStack, state: BlockState): Boolean {
+        val data = GunData.from(stack)
+        if (!isHarvestToolFor(data, state)) return false
+
+        val tierId = data.get(GunProp.HARVEST_TIER) ?: return false
+        val tier = TierSortingRegistry.byName(tierId) ?: return false
+        return TierSortingRegistry.isCorrectTierForDrops(tier, state)
+    }
 
     override fun inventoryTick(stack: ItemStack, level: Level, entity: Entity, slot: Int, selected: Boolean) {
         // 副武器物品（`useAsWeaponInHand() == false`）躺在背包/手上时不跑枪械状态机：
@@ -211,7 +245,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         var map = super.getAttributeModifiers(slot, stack)
         val uuid = UUID(slot.toString().hashCode().toLong(), 0)
         if (slot != EquipmentSlot.MAINHAND) return map
-        // 手持副武器时只返回 super：不加移速惩罚（按 Weight）、也不加近战伤害属性
+        // 手持副武器时只返回 super：不加移速惩罚（按 Weight）
         if (!useAsWeaponInHand()) return map
 
         val data = GunData.from(stack)
@@ -221,20 +255,13 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         map.put(
             Attributes.MOVEMENT_SPEED, AttributeModifier(
                 uuid, Mod.ATTRIBUTE_MODIFIER,
-                -0.01f - 0.005f * data.get(GunProp.WEIGHT),
+                -heldMovementSpeedPenalty(data),
                 AttributeModifier.Operation.MULTIPLY_BASE
             )
         )
 
-        if (data.get(GunProp.MELEE_DAMAGE) > 0) {
-            map.put(
-                Attributes.ATTACK_DAMAGE, AttributeModifier(
-                    BASE_ATTACK_DAMAGE_UUID, Mod.ATTRIBUTE_MODIFIER,
-                    data.get(GunProp.MELEE_DAMAGE) - 1.0,
-                    AttributeModifier.Operation.ADDITION
-                )
-            )
-        }
+        // 近战伤害不写进 `ATTACK_DAMAGE` 属性：枪械近战是数据驱动的独立结算（`MeleeAttackMessage`），
+        // 属性里只保留玩家自身的攻击伤害，近战伤害 = 面板 + `ATTACK_DAMAGE` - 1（基础攻击伤害修正）。
         return map
     }
 
@@ -250,17 +277,20 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
     ) {
         super.appendHoverText(stack, level, list, flag)
 
-        val description = GunResource.compute(stack).description
-        if (description.isEmpty()) return
-
-        list.add(Component.empty())
-        for (info in description) {
-            if (info.hidden) {
-                TooltipTool.addHideText(list, info.asComponent())
-            } else {
-                list.add(info.asComponent())
+        val resource = GunResource.compute(stack)
+        val description = resource.description
+        if (description.isNotEmpty()) {
+            list.add(Component.empty())
+            for (info in description) {
+                if (info.hidden) {
+                    TooltipTool.addHideText(list, info.asComponent())
+                } else {
+                    list.add(info.asComponent())
+                }
             }
         }
+
+        resource.sponsor?.let { list.add(it.tooltipLine()) }
     }
 
     open fun getGunIcon(stack: ItemStack) = getGunIcon(GunData.from(stack))
@@ -436,6 +466,11 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
     open fun getHandlingWeight(data: GunData): Double =
         data.get(GunProp.WEIGHT) + (HANDLING_WEIGHT_SCALE - 1.0) * getCustomWeight(data)
 
+    internal fun heldMovementSpeedPenalty(data: GunData): Double = 0.01f + 0.005f * data.get(GunProp.WEIGHT)
+
+    internal fun handlingDrawDuration(data: GunData): Double =
+        data.get(GunProp.DRAW_TIME).coerceAtLeast(1) + 0.5 * getHandlingCustomWeight(data)
+
     /**
      * 获取额外弹速加成
      */
@@ -502,7 +537,6 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
     open fun resolveFire1PSounds(data: GunData, stack: ItemStack): List<LocalSound> {
         val sounds = ArrayList<LocalSound>(3)
 
-        val soundInfo = data.get(GunProp.SOUND_INFO)
         val pitch = if (data.heat.get() <= 75) 1f else (1 - 0.02 * Math.abs(75 - data.heat.get())).toFloat()
 
         if (data.perk.get(Perk.Type.AMMO) === ModPerks.BEAST_BULLET.get()) {
@@ -510,11 +544,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         }
 
         val isSilent = data.isBarrelSilenced()
-        val fire1p = when {
-            isSilent -> soundInfo.fire1PSilent
-            isShatterShot(data) -> soundInfo.fire1PShatter ?: soundInfo.fire1P
-            else -> soundInfo.fire1P
-        }
+        val fire1p = resolveFire1PSound(data, data.get(GunProp.SOUND_INFO), isSilent)
         val volumeMultiplier = getCustomSoundRadius(data).coerceAtLeast(1.0)
 
         if (fire1p != null) {
@@ -536,6 +566,12 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         }
 
         return sounds
+    }
+
+    protected open fun resolveFire1PSound(data: GunData, soundInfo: SoundInfo, isSilent: Boolean): SoundEvent? = when {
+        isSilent -> soundInfo.fire1PSilent
+        isShatterShot(data) -> soundInfo.fire1PShatter ?: soundInfo.fire1P
+        else -> soundInfo.fire1P
     }
 
     /**
@@ -756,7 +792,9 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         val chargeAction = data.chargeActionFor(parameters.zoom, parameters.ammoSupplier)
         data.setChargeAction(chargeAction)
         try {
-            doShoot(parameters, chargeAction)
+            val correctedDirection = AutoAimHelper.compensatedDirection(parameters)
+            val shot = if (correctedDirection == null) parameters else parameters.copy(shootDirection = correctedDirection)
+            doShoot(shot, chargeAction)
         } finally {
             data.setChargeAction(null)
         }
@@ -789,6 +827,10 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             if (!shootBullet(parameters.copy(shootDirection = spreadDirections[index]))) return
         }
 
+        if (!parameters.mounted && shooter is LivingEntity && parameters.ammoSupplier === shooter && shooter.mainHandItem.item is GunItem) {
+            shooter.sendPacketToTrackingThis(GunMuzzleFxMessage(shooter.id, data.id, ActiveGun.isSubWeapon(data)))
+        }
+
         // n连发模式开火数据设置
         if (data.selectedFireModeInfo().mode == FireMode.BURST) {
             val amount = data.burstAmount.get()
@@ -813,7 +855,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             }
         }
 
-        playFireSounds(data, shooter, zoom)
+        if (parameters.mounted) playMountedFireSounds(parameters) else playFireSounds(data, shooter, zoom)
 
         // 开火后事件
         data.item.afterShoot(parameters)
@@ -834,12 +876,24 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
      */
     open fun playFireSounds(data: GunData, shooter: Entity?, zoom: Boolean) {
         if (shooter == null) return
+        playFireSoundsAt(data, shooter, shooter.position(), false)
+    }
+
+    open fun playMountedFireSounds(parameters: ShootParameters) {
+        val shooter = parameters.shooter ?: return
+        playFireSoundsAt(parameters.data, shooter, parameters.shootPosition, true)
+    }
+
+    private fun playFireSoundsAt(data: GunData, shooter: Entity, soundPos: Vec3, mounted: Boolean) {
+        val serverLevel = shooter.level() as? ServerLevel ?: return
 
         val pitch = if (data.heat.get() <= 75) 1f else (1 - 0.02 * Math.abs(75 - data.heat.get())).toFloat()
 
         val perk = data.perk.get(Perk.Type.AMMO)
         if (perk === ModPerks.BEAST_BULLET.get()) {
-            shooter.playSound(ModSounds.HENG.get(), 4f, pitch)
+            val sound = ModSounds.HENG.get()
+            if (mounted) serverLevel.playSound(null, soundPos.x, soundPos.y, soundPos.z, sound, SoundSource.PLAYERS, 4f, pitch)
+            else shooter.playSound(sound, 4f, pitch)
         }
 
         val soundRadius = data.get(GunProp.SOUND_RADIUS).toFloat()
@@ -852,14 +906,35 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             else -> soundInfo.fire3P
         }
 
-        val serverLevel = shooter.level() as? ServerLevel ?: return
-        val soundPos = shooter.position()
         val excludeShooter = shooter as? ServerPlayer
+        val thirdPersonVolume = soundRadius * 0.4f
 
         if (sound3p != null) {
-            SoundTool.playDistantSound(
-                serverLevel, sound3p, soundPos, soundRadius * 0.4f, pitch, shooter, excludeShooter
-            )
+            if (mounted) {
+                serverLevel.playSound(
+                    excludeShooter, soundPos.x, soundPos.y, soundPos.z, sound3p, SoundSource.PLAYERS, thirdPersonVolume, pitch
+                )
+            } else {
+                SoundTool.playDistantSound(serverLevel, sound3p, soundPos, thirdPersonVolume, pitch, shooter, excludeShooter)
+            }
+        }
+
+        if (mounted && excludeShooter != null) {
+            val sound1p = resolveFire1PSound(data, soundInfo, isSilent)
+            if (sound1p != null || sound3p != null) {
+                sendPacketTo(
+                    excludeShooter,
+                    MountedGunSoundMessage(
+                        shooter.vehicle?.id ?: -1,
+                        soundPos,
+                        sound1p?.location,
+                        sound3p?.location,
+                        0.5f * getCustomSoundRadius(data).coerceAtLeast(1.0).toFloat(),
+                        thirdPersonVolume,
+                        pitch,
+                    )
+                )
+            }
         }
 
         if (!isSilent) {
@@ -968,14 +1043,17 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
 
         val headshot = data.get(GunProp.HEADSHOT)
         val damage = data.get(GunProp.DAMAGE) * parameters.power.coerceAtLeast(0.0)
-        var velocity = (data.get(GunProp.VELOCITY) * parameters.power.coerceAtLeast(0.0)).toFloat()
+        val airVelocity = (data.get(GunProp.VELOCITY) * parameters.power.coerceAtLeast(0.0)).toFloat()
         val bypassArmorRate = data.get(GunProp.BYPASSES_ARMOR)
-
-        if (VectorTool.isInLiquid(level, shootPosition)) {
-            velocity = 2 + 0.05f * velocity
+        val inLiquid = VectorTool.isInLiquid(level, shootPosition)
+        val launchSpeedMultiplier = if (inLiquid) {
+            data.get(GunProp.UNDERWATER_LAUNCH_SPEED_MULTIPLIER)?.coerceIn(0f, 1f)
+        } else null
+        val initialVelocity = when {
+            launchSpeedMultiplier != null -> airVelocity * launchSpeedMultiplier
+            inLiquid -> 2 + 0.05f * airVelocity
+            else -> airVelocity
         }
-
-        val finalVelocity = velocity
 
         val entityHolder = AtomicReference<Entity?>()
 
@@ -993,22 +1071,26 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             // SBW子弹弹射物专属属性
             if (entity is ProjectileEntity) {
                 entity.setGunItemId(stack)
+                entity.aimAssist = data.get(GunProp.AIM_ASSIST)
             }
 
             // SBW弹射物专属属性
             if (entity is IBulletProperties) {
                 with(entity) {
                     setDamage(damage.toFloat())
+                    setAllyHealRatio(data.get(GunProp.ALLY_HEAL_RATIO).toFloat())
                     setCustomGravity(data.get(GunProp.GRAVITY).toFloat())
                     setExplosionDamage(data.get(GunProp.EXPLOSION_DAMAGE).toFloat())
                     setExplosionRadius(data.get(GunProp.EXPLOSION_RADIUS).toFloat())
+                    setExplosionPenetrationRatio(data.get(GunProp.EXPLOSION_PENETRATION_RATIO).toFloat())
                     setLife(data.get(GunProp.PROJECTILE_LIFE))
                     setHeadShot(headshot.toFloat())
                     setZoom(zoom)
                     setBypassArmorRate(bypassArmorRate.toFloat())
-                    setVelocity(finalVelocity)
+                    setVelocity(initialVelocity)
                     setKnockback(data.get(GunProp.KNOCKBACK))
                     setUnderwaterMotionScale(data.get(GunProp.UNDERWATER_MOTION_SCALE))
+                    setPenetrating(data.get(GunProp.PROJECTILE_PENETRATING))
                     setExplosionDestroy(data.get(GunProp.EXPLOSION_DESTROY))
                     setProjectileSplitCount(data.get(GunProp.PROJECTILE_SPLIT_COUNT))
                     setProjectileSplitAmount(data.get(GunProp.PROJECTILE_SPLIT_AMOUNT))
@@ -1082,7 +1164,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
 
             val vehicle = shooter?.vehicle as? VehicleEntity
             if (entity is SwarmDroneEntity && vehicle != null) {
-                entity.setRotate(vehicle.getTurretVector(1f))
+                entity.setRotate(vehicle.getTurretVector(0, 1f))
             }
 
             // 填充其他自定义NBT数据
@@ -1130,6 +1212,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             return false
         }
 
+        if (entity is PerkAwareProjectile) entity.captureShotPerks(data)
         for (type in GunData.PERK_TYPES) {
             val instance = data.perk.getInstances(type)
             instance.forEach {
@@ -1138,8 +1221,11 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         }
 
         val vehicle = shooter?.rootVehicle
-        if (vehicle != null && data.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            velocity = (vehicle.deltaMovement.length() * data.get(GunProp.VELOCITY)).toFloat()
+        val velocity = if (vehicle != null && data.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
+            val vehicleVelocity = (vehicle.deltaMovement.length() * data.get(GunProp.VELOCITY)).toFloat()
+            vehicleVelocity * (launchSpeedMultiplier ?: 1f)
+        } else {
+            initialVelocity
         }
 
         // 发射任意实体

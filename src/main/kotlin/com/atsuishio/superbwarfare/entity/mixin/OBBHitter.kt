@@ -15,6 +15,10 @@ interface OBBHitter {
      */
     fun `sbw$setCurrentHitPart`(part: OBB.Part)
 
+    fun `sbw$getCurrentHitTurretId`(): String?
+
+    fun `sbw$setCurrentHitTurretId`(turretId: String?)
+
     companion object {
         @JvmStatic
         fun getInstance(entity: Entity): OBBHitter {

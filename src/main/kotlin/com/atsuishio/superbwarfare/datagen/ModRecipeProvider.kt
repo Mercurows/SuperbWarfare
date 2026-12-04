@@ -369,8 +369,20 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('a', ModTags.Items.STORAGE_BLOCK_CEMENTED_CARBIDE)
                 .define('b', ModTags.Items.INGOTS_CEMENTED_CARBIDE)
                 .define('c', Items.STICK)
-                .unlockedBy(getHasName(ModItems.CEMENTED_CARBIDE_INGOT.get()), has(ModTags.Items.INGOTS_CEMENTED_CARBIDE))
+                .unlockedBy(
+                    getHasName(ModItems.CEMENTED_CARBIDE_INGOT.get()),
+                    has(ModTags.Items.INGOTS_CEMENTED_CARBIDE)
+                )
                 .save(writer, loc(getItemName(ModItems.MIAODAO.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.FIRE_AXE.get())
+                .pattern("aac")
+                .pattern("ab ")
+                .pattern(" b ")
+                .define('a', INGOTS_STEEL)
+                .define('b', Items.STICK)
+                .define('c', Items.RED_DYE)
+                .unlockedBy(getHasName(ModItems.STEEL_INGOT.get()), has(INGOTS_STEEL))
+                .save(writer, loc(getItemName(ModItems.FIRE_AXE.get())))
         }
 
         private fun buildArmorRecipes(writer: Consumer<FinishedRecipe>) {
@@ -721,7 +733,18 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                     has(ModItems.MEDIUM_ANTI_GROUND_MISSILE.get())
                 )
                 .save(writer, loc(getItemName(ModItems.JAVELIN_MISSILE.get()) + "_convert"))
-
+            ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.SEA_MINE.get())
+                .pattern("bcb")
+                .pattern("aaa")
+                .pattern("bab")
+                .define('a', ModItems.HIGH_ENERGY_EXPLOSIVES.get())
+                .define('b', Tags.Items.INGOTS_IRON)
+                .define('c', ModItems.FUSEE.get())
+                .unlockedBy(
+                    getHasName(ModItems.HIGH_ENERGY_EXPLOSIVES.get()),
+                    has(ModItems.HIGH_ENERGY_EXPLOSIVES.get())
+                )
+                .save(writer, loc(getItemName(ModItems.SEA_MINE.get())))
             ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.LUNGE_MINE.get())
                 .pattern(" ba")
                 .pattern(" cb")
@@ -1042,6 +1065,35 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                     has(ModItems.HIGH_ENERGY_EXPLOSIVES.get())
                 )
                 .save(writer, loc(getItemName(ModItems.TYPE_88_CLUSTER_GRENADES.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.M84_STUN_GRENADE.get(), 2)
+                .pattern(" a ")
+                .pattern("bcb")
+                .pattern("bdb")
+                .define('a', Items.TRIPWIRE_HOOK)
+                .define('b', Tags.Items.NUGGETS_IRON)
+                .define('c', Items.GLOWSTONE_DUST)
+                .define('d', Items.GUNPOWDER)
+                .unlockedBy(getHasName(Items.TRIPWIRE_HOOK), has(Items.TRIPWIRE_HOOK))
+                .save(writer, loc(getItemName(ModItems.M84_STUN_GRENADE.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DECOY_GRENADE.get(), 2)
+                .pattern(" a ")
+                .pattern("bcb")
+                .pattern("bdb")
+                .define('a', Items.TRIPWIRE_HOOK)
+                .define('b', Tags.Items.NUGGETS_IRON)
+                .define('c', Items.REDSTONE)
+                .define('d', Items.GUNPOWDER)
+                .unlockedBy(getHasName(Items.TRIPWIRE_HOOK), has(Items.TRIPWIRE_HOOK))
+                .save(writer, loc(getItemName(ModItems.DECOY_GRENADE.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.MOLOTOV.get())
+                .pattern("a")
+                .pattern("b")
+                .pattern("c")
+                .define('a', Items.PAPER)
+                .define('b', Items.BLAZE_POWDER)
+                .define('c', Items.GLASS_BOTTLE)
+                .unlockedBy(getHasName(Items.BLAZE_POWDER), has(Items.BLAZE_POWDER))
+                .save(writer, loc(getItemName(ModItems.MOLOTOV.get())))
         }
 
         private fun buildMaterialRecipes(writer: Consumer<FinishedRecipe>) {
@@ -1890,6 +1942,13 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('b', INGOTS_STEEL)
                 .unlockedBy(getHasName(Items.PAPER), has(Items.PAPER))
                 .save(writer, loc(getItemName(ModItems.VEHICLE_RESET_KIT.get())))
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.YELLOW_CAKE.get())
+                .requires(Ingredient.of(INGOTS_URANIUM), 4)
+                .requires(Items.WATER_BUCKET)
+                .requires(Items.PAPER)
+                .requires(ItemTags.COALS)
+                .unlockedBy(getHasName(ModItems.URANIUM_INGOT.get()), has(INGOTS_URANIUM))
+                .save(writer, loc(getItemName(ModItems.YELLOW_CAKE.get())))
         }
 
         private fun buildBlockRecipes(writer: Consumer<FinishedRecipe>) {
@@ -2166,6 +2225,40 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('d', Items.LODESTONE)
                 .unlockedBy(getHasName(Items.LODESTONE), has(Items.LODESTONE))
                 .save(writer, loc(getItemName(ModItems.RESONANCE_BASE.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.HIGH_ENERGY_EXPLOSIVES_BLOCK.get())
+                .pattern("aba")
+                .pattern("bab")
+                .pattern("aba")
+                .define('a', ModItems.HIGH_ENERGY_EXPLOSIVES.get())
+                .define('b', ItemTags.SAND)
+                .unlockedBy(
+                    getHasName(ModItems.HIGH_ENERGY_EXPLOSIVES.get()),
+                    has(ModItems.HIGH_ENERGY_EXPLOSIVES.get())
+                )
+                .save(writer, loc(getItemName(ModItems.HIGH_ENERGY_EXPLOSIVES_BLOCK.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.BOOBY_TRAP.get(), 2)
+                .pattern("aba")
+                .pattern("bcb")
+                .pattern("aba")
+                .define('a', PLATES_STEEL)
+                .define('b', Tags.Items.COBBLESTONE)
+                .define('c', ModItems.HIGH_ENERGY_EXPLOSIVES_BLOCK.get())
+                .unlockedBy(
+                    getHasName(ModItems.STEEL_PLATE.get()),
+                    has(PLATES_STEEL)
+                )
+                .save(writer, loc(getItemName(ModItems.BOOBY_TRAP.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.SHELF.get(), 8)
+                .pattern("aba")
+                .pattern(" b ")
+                .pattern("aba")
+                .define('a', Tags.Items.INGOTS_IRON)
+                .define('b', PLATES_STEEL)
+                .unlockedBy(
+                    getHasName(ModItems.STEEL_PLATE.get()),
+                    has(PLATES_STEEL)
+                )
+                .save(writer, loc(getItemName(ModItems.SHELF.get())))
         }
 
         private fun buildVehicleRecipes(writer: Consumer<FinishedRecipe>) {
@@ -2703,6 +2796,13 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
             )
             gunSmithing(
                 writer,
+                ModItems.A_762_BLUEPRINT.get(),
+                GunRarity.LEGENDARY,
+                PLATES_PLASTIC,
+                ModItems.A_762.get()
+            )
+            gunSmithing(
+                writer,
                 ModItems.DEVOTION_BLUEPRINT.get(),
                 GunRarity.EPIC,
                 ModTags.Items.INGOTS_CEMENTED_CARBIDE,
@@ -2872,6 +2972,7 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
             copyBlueprint(writer, ModItems.M_98B_BLUEPRINT.get())
             copyBlueprint(writer, ModItems.AK_47_BLUEPRINT.get())
             copyBlueprint(writer, ModItems.AK_12_BLUEPRINT.get())
+            copyBlueprint(writer, ModItems.A_762_BLUEPRINT.get())
             copyBlueprint(writer, ModItems.DEVOTION_BLUEPRINT.get())
             copyBlueprint(writer, ModItems.TASER_BLUEPRINT.get())
             copyBlueprint(writer, ModItems.M_1911_BLUEPRINT.get())
@@ -3332,9 +3433,16 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('d', Items.REDSTONE)
                 .unlockedBy(getHasName(Items.TRIPWIRE_HOOK), has(Items.TRIPWIRE_HOOK))
                 .save(writer, loc("${getItemName(ModItems.CATAPULT_SHUTTLE.get())}"))
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.FOOD, ModItems.SUSPICIOUS_YELLOW_CAKE.get())
+                .requires(ModItems.YELLOW_CAKE.get())
+                .requires(ModItems.CRUST.get())
+                .unlockedBy(getHasName(ModItems.YELLOW_CAKE.get()), has(ModItems.YELLOW_CAKE.get()))
+                .save(writer, loc(getItemName(ModItems.SUSPICIOUS_YELLOW_CAKE.get())))
         }
 
         private fun buildSpecialRecipes(writer: Consumer<FinishedRecipe>) {
+            SpecialRecipeBuilder.special(ModRecipes.SEA_MINE_UPGRADE_SERIALIZER.get())
+                .save(writer, "superbwarfare:sea_mine_upgrade")
             SpecialRecipeBuilder.special(ModRecipes.POTION_MORTAR_SHELL_SERIALIZER.get())
                 .save(writer, "superbwarfare:potion_mortar_shell")
             SpecialRecipeBuilder.special(ModRecipes.SMOKE_DYE_SERIALIZER.get()).save(writer, "superbwarfare:smoke_dye")

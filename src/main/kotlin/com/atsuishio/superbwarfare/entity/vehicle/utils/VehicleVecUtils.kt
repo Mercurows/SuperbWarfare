@@ -39,7 +39,8 @@ object VehicleVecUtils {
     @JvmStatic
     fun getUpVec(q: Quaternionf): Vec3 {
         val dir = Vector3f()
-        q.positiveY(dir)
+        // 注意：JOML 的 positiveX/Y/Z 是逆旋转（R^T·e），必须用 transformPositiveX/Y/Z
+        q.transformPositiveY(dir)
         return Vec3(dir.x.toDouble(), dir.y.toDouble(), dir.z.toDouble())
     }
 
@@ -49,7 +50,8 @@ object VehicleVecUtils {
     @JvmStatic
     fun getFrontVec(q: Quaternionf): Vec3 {
         val dir = Vector3f()
-        q.positiveZ(dir)
+        // JOML positiveZ 为逆旋转；transformPositiveZ 才是 R·e_z
+        q.transformPositiveZ(dir)
         return Vec3(dir.x.toDouble(), dir.y.toDouble(), dir.z.toDouble())
     }
 
@@ -59,27 +61,64 @@ object VehicleVecUtils {
     @JvmStatic
     fun getRightVec(q: Quaternionf): Vec3 {
         val dir = Vector3f()
-        q.positiveX(dir)
+        q.transformPositiveX(dir)
         dir.negate()
         return Vec3(dir.x.toDouble(), dir.y.toDouble(), dir.z.toDouble())
     }
 
+    /**
+     * 欧拉角 -> 四元数。约定与载具变换一致：
+     * `R = Ry(-yaw) * Rx(pitch) * Rz(roll)`。
+     */
     @JvmStatic
     fun eulerToQuaternion(yaw: Float, pitch: Float, roll: Float): Quaternionf {
-        val cy = Math.cos(yaw * 0.5 * Mth.DEG_TO_RAD)
-        val sy = Math.sin(yaw * 0.5 * Mth.DEG_TO_RAD)
-        val cp = Math.cos(pitch * 0.5 * Mth.DEG_TO_RAD)
-        val sp = Math.sin(pitch * 0.5 * Mth.DEG_TO_RAD)
-        val cr = Math.cos(roll * 0.5 * Mth.DEG_TO_RAD)
-        val sr = Math.sin(roll * 0.5 * Mth.DEG_TO_RAD)
+        val d = Mth.DEG_TO_RAD
+        return Quaternionf().rotationY(-yaw * d).rotateX(pitch * d).rotateZ(roll * d)
+    }
 
-        val q = Quaternionf()
-        q.w = (cy * cp * cr + sy * sp * sr).toFloat()
-        q.x = (cy * cp * sr - sy * sp * cr).toFloat()
-        q.y = (sy * cp * sr + cy * sp * cr).toFloat()
-        q.z = (sy * cp * cr - cy * sp * sr).toFloat()
+    /**
+     * 四元数 -> 欧拉角（YXZ，与 [eulerToQuaternion] 互逆）。
+     * 返回 (pitch, yaw, roll) 微度；x = pitch，y = -yaw，z = roll。
+     */
+    @JvmStatic
+    fun quaternionToEulerYXZ(q: Quaternionf, out: Vector3f = Vector3f()): Vector3f {
+        q.getEulerAnglesYXZ(out)
+        return out
+    }
 
-        return q
+    /**
+     * 从四元数精确反解欧拉角（pitch，yaw，roll）微度：
+     * yaw/pitch 由前方向定义（pitch ∈ [-90,90]），roll 由 residual Rz 定义，
+     * 对任意姿态都精确（包括机头竖直）。
+     */
+    @JvmStatic
+    fun quatEulerDegrees(q: Quaternionf, out: Vector3f = Vector3f()): Vector3f {
+        val f = getFrontVec(q)
+        val h = Math.sqrt(f.x * f.x + f.z * f.z)
+        val yaw = if (h > 1.0E-5) Mth.wrapDegrees((Math.atan2(-f.x, f.z) * Mth.RAD_TO_DEG).toFloat()) else 0f
+        val pitch = (Math.atan2(-f.y, h) * Mth.RAD_TO_DEG).toFloat()
+        val yawRad = yaw * Mth.DEG_TO_RAD
+        val pitchRad = pitch * Mth.DEG_TO_RAD
+        val residual = Quaternionf().rotationX(-pitchRad)
+            .mul(Quaternionf().rotationY(yawRad))
+            .mul(q)
+        val xAxis = residual.transform(Vector3f(1f, 0f, 0f))
+        val roll = Mth.wrapDegrees((Math.atan2(xAxis.y, xAxis.x) * Mth.RAD_TO_DEG).toFloat())
+        return out.set(pitch, yaw, roll)
+    }
+
+    /**
+     * 最短弧四元数插值（自动处理 q/-q 半球）
+     */
+    @JvmStatic
+    fun slerpQuaternion(a: Quaternionf, b: Quaternionf, t: Float): Quaternionf {
+        val dot = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w
+        val target = if (dot < 0f) {
+            Quaternionf(-b.x, -b.y, -b.z, -b.w)
+        } else {
+            Quaternionf(b)
+        }
+        return Quaternionf(a).slerp(target, t).normalize()
     }
 
     @JvmStatic
@@ -127,7 +166,7 @@ object VehicleVecUtils {
     @JvmStatic
     fun setDriverAngle(vehicle: VehicleEntity, player: Player) {
         if (vehicle.hasTurret()) {
-            val barrelVector = vehicle.getBarrelVector(1f)
+            val barrelVector = vehicle.getBarrelVector(0, 1f)
 
             val xRot = getXRotFromVector(barrelVector)
             val yRot = getYRotFromVector(barrelVector)
@@ -189,12 +228,8 @@ object VehicleVecUtils {
             return vehicle.getShootVec(entity, partialTicks)
         } else if (stringOrVec3.isString) {
             if (stringOrVec3.string == "Bomb") {
-                val bombHitPosO = ClientEventHandler.bombHitPosO
-                val bombHitPos = ClientEventHandler.bombHitPos
-                val bombHitPosX = Mth.lerp(partialTicks.toDouble(), bombHitPosO.x, bombHitPos.x)
-                val bombHitPosY = Mth.lerp(partialTicks.toDouble(), bombHitPosO.y, bombHitPos.y)
-                val bombHitPosZ = Mth.lerp(partialTicks.toDouble(), bombHitPosO.z, bombHitPos.z)
-                return getViewPos(vehicle, entity, partialTicks).vectorTo(Vec3(bombHitPosX, bombHitPosY, bombHitPosZ))
+                val hitPos = ClientEventHandler.interpolatedBombHitPos(partialTicks)
+                return getViewPos(vehicle, entity, partialTicks).vectorTo(hitPos).normalize()
             }
             return vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
         } else {
@@ -349,68 +384,6 @@ object VehicleVecUtils {
     }
 
     /**
-     * 获取载具默认炮管向量
-     *
-     * @param vehicle      载具
-     * @param entity       乘客
-     * @param partialTicks 客户端ticks
-     * @return 射击向量
-     */
-    @JvmStatic
-    fun getDefaultBarrelDirection(vehicle: VehicleEntity, entity: Entity?, partialTicks: Float): Vec3? {
-        val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return null
-
-        val direct = data.get(GunProp.SHOOT_POS).defaultBarrelDirection
-
-        if (direct != null) {
-            val vec3 = direct.vec3!!
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x + direct.vec3.x,
-                vec3.y + direct.vec3.y,
-                vec3.z + direct.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
-        return null
-    }
-
-    @JvmStatic
-    fun getDefaultBarrelDirection(vehicle: VehicleEntity, weaponName: String, partialTicks: Float): Vec3? {
-        val data = vehicle.getGunData(weaponName) ?: return vehicle.getViewVector(partialTicks)
-
-        val direct = data.get(GunProp.SHOOT_POS).defaultBarrelDirection
-
-        if (direct != null) {
-            val vec3 = direct.vec3!!
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x + direct.vec3.x,
-                vec3.y + direct.vec3.y,
-                vec3.z + direct.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).defaultTransform, partialTicks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
-        return null
-    }
-
-    /**
      * 获取乘客在载具上的摄像机位置
      *
      * @param vehicle      载具
@@ -422,6 +395,10 @@ object VehicleVecUtils {
     fun getCameraPos(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
+
+        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
+            VehicleCameraBoneUtils.getCameraPosition(vehicle, partialTicks, false, index)?.let { return it }
+        }
 
         val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
 
@@ -451,6 +428,11 @@ object VehicleVecUtils {
     fun getCameraDirection(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
+
+        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
+            VehicleCameraBoneUtils.getCameraDirection(vehicle, partialTicks, ClientEventHandler.zoomVehicle, index)
+                ?.let { return it }
+        }
 
         val data = seat.cameraPos ?: return entity.getViewVector(partialTicks)
 
@@ -498,6 +480,10 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
 
+        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
+            VehicleCameraBoneUtils.getCameraPosition(vehicle, partialTicks, true, index)?.let { return it }
+        }
+
         val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
 
         val vec3 = data.zoomPosition
@@ -523,6 +509,10 @@ object VehicleVecUtils {
     fun getZoomDirection(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
+
+        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
+            VehicleCameraBoneUtils.getCameraDirection(vehicle, partialTicks, true, index)?.let { return it }
+        }
 
         val data = seat.cameraPos ?: return entity.getViewVector(partialTicks)
 
@@ -560,9 +550,13 @@ object VehicleVecUtils {
             ),
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
-        transform.rotate(Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)))
-        transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, vehicle.xRotO, vehicle.xRot)))
-        transform.rotate(Axis.ZP.rotationDegrees(Mth.lerp(partialTicks, vehicle.prevRoll, vehicle.roll)))
+        if (vehicle.usesQuaternionBody()) {
+            transform.rotate(vehicle.getBodyRotation(partialTicks))
+        } else {
+            transform.rotate(Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)))
+            transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, vehicle.xRotO, vehicle.xRot)))
+            transform.rotate(Axis.ZP.rotationDegrees(Mth.lerp(partialTicks, vehicle.prevRoll, vehicle.roll)))
+        }
         return transform
     }
 
@@ -574,7 +568,12 @@ object VehicleVecUtils {
             Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
-        transform.rotate(Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)))
+        if (vehicle.usesQuaternionBody()) {
+            // flat 只用水平 yaw：用派生的连续 yaw，避免 forward 近垂直时水平分量极小导致 yaw 跳变
+            transform.rotate(Axis.YP.rotationDegrees(-vehicle.getYaw(partialTicks)))
+        } else {
+            transform.rotate(Axis.YP.rotationDegrees(-Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)))
+        }
         return transform
     }
 
@@ -590,151 +589,42 @@ object VehicleVecUtils {
             ),
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
-        transform.rotate(
-            Axis.YP.rotationDegrees(
-                (-Mth.lerp(
-                    partialTicks,
-                    vehicle.yRotO,
-                    vehicle.yRot
-                ) + ClientMouseHandler.freeCameraYaw).toFloat()
+        if (vehicle.usesQuaternionBody()) {
+            // 保持旧观感：第三人称/freecam 不包含 body roll，且 freeYaw 按世界 yaw 叠加
+            // 旧式：R = Ry(-yaw + freeYaw) * Rx(pitch + freePitch)
+            val yaw = vehicle.getYaw(partialTicks)
+            val pitch = vehicle.getPitch(partialTicks)
+            transform.rotate(
+                Axis.YP.rotationDegrees(
+                    (-yaw + ClientMouseHandler.freeCameraYaw).toFloat()
+                )
             )
-        )
-        transform.rotate(
-            Axis.XP.rotationDegrees(
-                (Mth.lerp(
-                    partialTicks,
-                    vehicle.xRotO,
-                    vehicle.xRot
-                ) + ClientMouseHandler.freeCameraPitch).toFloat()
+            transform.rotate(
+                Axis.XP.rotationDegrees(
+                    (pitch + ClientMouseHandler.freeCameraPitch).toFloat()
+                )
             )
-        )
+        } else {
+            transform.rotate(
+                Axis.YP.rotationDegrees(
+                    (-Mth.lerp(
+                        partialTicks,
+                        vehicle.yRotO,
+                        vehicle.yRot
+                    ) + ClientMouseHandler.freeCameraYaw).toFloat()
+                )
+            )
+            transform.rotate(
+                Axis.XP.rotationDegrees(
+                    (Mth.lerp(
+                        partialTicks,
+                        vehicle.xRotO,
+                        vehicle.xRot
+                    ) + ClientMouseHandler.freeCameraPitch).toFloat()
+                )
+            )
+        }
         return transform
     }
 
-    /**
-     * 获取炮塔的旋转矩阵
-     *
-     * @param vehicle      载具
-     * @param partialTicks 客户端ticks
-     * @return 旋转矩阵
-     */
-    @JvmStatic
-    fun getTurretTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformV = vehicle.getVehicleTransformWithCustomPitch(partialTicks)
-
-        val transform = Matrix4d()
-        val pos = vehicle.turretPos ?: return transformV
-        val worldPosition = transformPosition(
-            transform,
-            pos.x,
-            pos.y,
-            pos.z
-        )
-
-        transformV.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        transformV.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, vehicle.turretYRotO, vehicle.turretYRot)))
-        return transformV
-    }
-
-    /**
-     * 获取炮塔的向量
-     *
-     * @param vehicle      载具
-     * @param partialTicks 客户端ticks
-     * @return 炮塔向量
-     */
-    @JvmStatic
-    fun getTurretVector(vehicle: VehicleEntity, partialTicks: Float): Vec3 {
-        val transform = getTurretTransform(vehicle, partialTicks)
-        val rootPosition = transformPosition(transform, 0.0, 0.0, 0.0)
-        val targetPosition = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(rootPosition.x, rootPosition.y, rootPosition.z).vectorTo(
-            Vec3(
-                targetPosition.x,
-                targetPosition.y,
-                targetPosition.z
-            )
-        )
-    }
-
-    @JvmStatic
-    fun getBarrelTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformT = getTurretTransform(vehicle, partialTicks)
-
-        val transform = Matrix4d()
-        val pos = vehicle.barrelPosition
-        val worldPosition = transformPosition(
-            transform,
-            pos!!.x,
-            pos.y,
-            pos.z
-        )
-
-        transformT.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        val x = Mth.lerp(partialTicks, vehicle.turretXRotO, vehicle.turretXRot)
-
-        transformT.rotate(Axis.XP.rotationDegrees(x))
-        return transformT
-    }
-
-    @JvmStatic
-    fun getGunTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformT = getTurretTransform(vehicle, partialTicks)
-
-        val transform = Matrix4d()
-        val pos = vehicle.passengerWeaponStationPosition ?: return transformT
-        val worldPosition = transformPosition(
-            transform,
-            pos.x,
-            pos.y,
-            pos.z
-        )
-
-        transformT.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        transformT.rotate(
-            Axis.YP.rotationDegrees(
-                Mth.lerp(partialTicks, vehicle.gunYRotO, vehicle.gunYRot) - Mth.lerp(
-                    partialTicks,
-                    vehicle.turretYRotO,
-                    vehicle.turretYRot
-                )
-            )
-        )
-        return transformT
-    }
-
-    @JvmStatic
-    fun getPassengerWeaponStationBarrelTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
-        val transformG = getGunTransform(vehicle, partialTicks)
-
-        val transform = Matrix4d()
-        val pos = vehicle.passengerWeaponStationBarrelPosition
-        val worldPosition = transformPosition(
-            transform,
-            pos!!.x,
-            pos.y,
-            pos.z
-        )
-
-        transformG.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-
-        val x = Mth.lerp(partialTicks, vehicle.gunXRotO, vehicle.gunXRot)
-
-        transformG.rotate(Axis.XP.rotationDegrees(x))
-        return transformG
-    }
-
-    @JvmStatic
-    fun getPassengerWeaponStationVector(vehicle: VehicleEntity, partialTicks: Float): Vec3 {
-        val transform = getPassengerWeaponStationBarrelTransform(vehicle, partialTicks)
-        val rootPosition = transformPosition(transform, 0.0, 0.0, 0.0)
-        val targetPosition = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(rootPosition.x, rootPosition.y, rootPosition.z).vectorTo(
-            Vec3(
-                targetPosition.x,
-                targetPosition.y,
-                targetPosition.z
-            )
-        )
-    }
 }

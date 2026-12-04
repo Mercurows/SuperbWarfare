@@ -13,6 +13,10 @@
       "AircraftCameraPos": [-0.5, 2.2, -5]
     }
   },
+  "HandLoadedPayload": {
+    "Weapon": "MelonBomb",
+    "ReleaseOffset": [0, 0.3, 0]
+  },
   "Weapons": {
     "MelonBomb": {
       "Projectile": "superbwarfare:melon_bomb",
@@ -63,6 +67,6 @@
     "SpeedRate": 1
   },
   "TerrainCompat": [[0.562, 0, 0.6375], [-0.562, 0, 0.6375], [0.562, 0, -0.6375], [-0.562, 0, -0.6375]],
-  "TerrainCompatRotateRate" : 6,
+  "TerrainCompatRotateRate": 6,
   "SelfHurtPercent": 0
 }

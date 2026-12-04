@@ -26,7 +26,9 @@ object ProjectileModelReloadListener : BasicModelReloadListener("projectile") {
                 BakerOptions.ofAnimationFile(anim)
             } else {
                 BakerOptions.defaults()
-            }.withPreservedBoneRegexes(setOf("^move_.*", "flare"))
+            // mounted_*: 挂载定位点（如 mounted_pos），需要在烘焙时保留为运行时骨骼，
+            // 供载具挂载系统把显示模型对齐到挂载骨骼上。
+            }.withPreservedBoneRegexes(setOf("^move_.*", "flare", "^mounted_.*"))
 
             this.models[location] = BakedBedrockModel.bake(pojo, options)
         }

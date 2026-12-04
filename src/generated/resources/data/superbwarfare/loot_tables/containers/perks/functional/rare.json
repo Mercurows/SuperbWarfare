@@ -1,0 +1,36 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:powerful_cooler"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:subsistence"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:fourth_times_charm"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:heal_clip"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:regeneration"
+        },
+        {
+          "type": "minecraft:item",
+          "name": "superbwarfare:cast_no_shadows"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "superbwarfare:containers/perks/functional/rare"
+}

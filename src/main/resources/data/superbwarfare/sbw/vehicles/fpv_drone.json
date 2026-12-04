@@ -1,0 +1,67 @@
+{
+  "MaxHealth": 5,
+  "MaxEnergy": 24000,
+  "Type": "RC",
+  "EngineType": "FpvDrone",
+  "EngineInfo": {
+    "EnergyCostRate": 1,
+    "Increment": 1,
+    "Decrement": 1,
+    "PitchSpeed": 1,
+    "YawSpeed": 1,
+    "RollSpeed": 1,
+    "LiftSpeed": 1,
+    "Speed": 1,
+    "EngineSoundVolume": 0.55
+  },
+  "EngineSound": "superbwarfare:drone_engine",
+  "AllowFreeCam": true,
+  "ForceQuickPlacement": true,
+  "VehicleIcon": "superbwarfare:textures/vehicle_icon/fpv_drone.png",
+  "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/rc.png",
+  "KeepChunkLoaded": true,
+  "CollisionLevel": {
+    "Level": 0
+  },
+  "Mass": 0.0005,
+  "RotateOffsetHeight": 0.1,
+  "VehicleContainerType": "Empty",
+  "MountSlots": [
+    {
+      "Id": "payload",
+      "Capacity": 20,
+      "ControlSeat": 0,
+      "Offset": [0, -0.11, 0],
+      "Definitions": [
+        "superbwarfare:ru_3m14_missile",
+        "superbwarfare:rpg_rocket_standard",
+        "superbwarfare:rpg_rocket_tbg",
+        "superbwarfare:mounted_gun"
+      ]
+    }
+  ],
+  "Seats": [
+    {
+      "HidePassenger": true,
+      "IsEnclosed": false,
+      "BanHand": true,
+      "CanRotateHead": false,
+      "Position": [0, 0, 0],
+      "Sensitivity": [0, 0, 0],
+      "CameraBone": {
+        "HasFirstPersonFreeCamera": false,
+        "Bone": "driver_camera",
+        "Direction": "driver_camera",
+        "ThirdPersonBone": "driver_3p_camera"
+      }
+    }
+  ],
+  "DestroyInfo": {
+    "NoWreck": true,
+    "ExplodePassengers": false
+  },
+  "HudType": "@FPVDrone",
+  "HUDColor": "0xFFFFFF",
+  "FirstPersonShader": "superbwarfare:drone",
+  "ThirdPersonShader": "superbwarfare:drone"
+}

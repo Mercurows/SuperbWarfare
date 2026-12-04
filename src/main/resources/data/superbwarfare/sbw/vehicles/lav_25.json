@@ -43,7 +43,8 @@
       "Size": [0.273, 0.625, 0.625],
       "Position": [1.367, 0.625, -2.27],
       "Part": "WheelLeft"
-    },{
+    },
+    {
       "Size": [0.273, 0.625, 0.625],
       "Position": [-1.367, 0.625, 2.21],
       "Part": "WheelRight"
@@ -67,28 +68,34 @@
       "Size": [1.063, 0.375, 1.375],
       "Position": [-0.063, 0.375, -0.1875],
       "Part": "Turret",
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main",
+      "Turret": "main"
     },
     {
       "Size": [0.188, 0.281, 0.813],
       "Position": [1.188, 0.844, -0.125],
-      "Transform": "Turret",
-      "Rotation": "Turret"
+      "Transform": "Turret:main",
+      "Rotation": "Turret:main"
     }
   ],
   "Seats": [
     {
       "HidePassenger": true,
       "CameraPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "UseFixedCameraPos": true,
         "Position": [0.359, 0.256, 0.268],
         "ZoomPosition": [0.0, 0.0, 0.25],
-        "Direction": "Barrel"
+        "Direction": "Barrel:main"
+      },
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "barrel",
+        "ZoomBone": "driver_zoom_camera"
       },
       "Weapons": ["Cannon", "MachineGun", "Missile"],
-      "Transform": "Turret",
+      "Transform": "Turret:main",
       "Position": [0.554, -1.236, -0.09],
       "CanRotateHead": false,
       "MinPitch": -6,
@@ -98,7 +105,8 @@
         "Transform": "Vehicle",
         "Position": [0, 0.375, -5]
       },
-      "HasThermalImaging": true
+      "HasThermalImaging": true,
+      "Turrets": ["main"]
     },
     {
       "HidePassenger": true,
@@ -223,11 +231,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel",
-        "Positions": [
-          [0.287, 0, 2.628]
-        ],
-        "Directions": ["Barrel"]
+        "Transform": "Barrel:main",
+        "Positions": [[0.287, 0, 2.628]],
+        "Directions": ["Barrel:main"]
       }
     },
     "MachineGun": {
@@ -248,9 +254,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel",
+        "Transform": "Barrel:main",
         "Positions": [[-0.226, 0.128, 0.679]],
-        "Directions": ["Barrel"]
+        "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -283,10 +289,10 @@
       "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Transform": "Turret",
+        "Transform": "Turret:main",
         "Positions": [[1.178, 0.831, -0.124]],
-        "Directions": ["Turret"],
-        "ViewDirection": "Barrel"
+        "Directions": ["Barrel:main"],
+        "ViewDirection": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
       "SoundInfo": {
@@ -312,10 +318,6 @@
     "Decrement": 0.017,
     "SteeringSpeed": 0.065
   },
-  "TurretPos": [0.12, 2.51, -1.159],
-  "TurretTurnSpeed": [15, 15],
-  "TurretPitchRange": [-6, 27],
-  "BarrelPos": [-0.167, 0.358, 1.017],
   "ThirdPersonCameraPos": [0, 1, 3],
   "HasDecoy": true,
   "UpStep": 1.5,
@@ -364,19 +366,31 @@
   "Type": "APC",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.15, 0.09, false]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false]]
   },
   "EngineSound": "superbwarfare:lav_150_engine",
   "HudType": "@Land",
   "TerrainCompat": [
-    [1.368, 0, 2.21], [-1.368, 0, 2.21],
-    [1.368, 0, 0.843], [-1.368, 0, 0.843]
-  , [1.368, 0, -0.85], [-1.368, 0, -0.85]
-  , [1.368, 0, -2.27], [-1.368, 0, -2.27]
+    [1.368, 0, 2.21],
+    [-1.368, 0, 2.21],
+    [1.368, 0, 0.843],
+    [-1.368, 0, 0.843],
+    [1.368, 0, -0.85],
+    [-1.368, 0, -0.85],
+    [1.368, 0, -2.27],
+    [-1.368, 0, -2.27]
   ],
-  "InertiaRotateRate": 1.25
+  "InertiaRotateRate": 1.25,
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0.12, 2.51, -1.159],
+      "BarrelPos": [-0.167, 0.358, 1.017],
+      "TurnSpeed": [15, 15],
+      "PitchRange": [-6, 27],
+      "HasTurnSounds": true
+    }
+  ]
 }

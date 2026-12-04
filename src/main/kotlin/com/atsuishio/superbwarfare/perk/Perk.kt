@@ -5,6 +5,8 @@ import com.atsuishio.superbwarfare.data.PropertyModifier
 import com.atsuishio.superbwarfare.data.gun.DamageReduce
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeDamageModifiers
+import com.atsuishio.superbwarfare.data.gun.melee.MeleeProjectileLauncher
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModPerks
 import com.atsuishio.superbwarfare.item.misc.PerkItem
@@ -22,6 +24,15 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
     val name: String = descriptionId.split("_")
         .filter { it.isNotEmpty() }
         .joinToString("") { word -> word.replaceFirstChar { it.uppercase(Locale.ROOT) } }
+
+    /** Normalized RGB channels of the ammo effect. Treat the returned array as read-only. */
+    open val ammoRgb: FloatArray? get() = null
+
+    open val launchesMeleeProjectile: Boolean get() = false
+
+    open fun onMeleeLaunch(instance: PerkInstance, launcher: MeleeProjectileLauncher) {}
+
+    open fun addMeleeProjectileEffects(instance: PerkInstance, projectile: Entity) {}
 
     // 默认不进行修改
     override fun modifyProperty(modifier: PMC<GunData, DefaultGunData>) {}
@@ -42,6 +53,9 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
      * 在背包中每Tick触发
      */
     open fun tick(data: GunData, instance: PerkInstance, entity: Entity?) {}
+
+    /** Returns the player's remaining XP after this perk handles a positive XP change. */
+    open fun onPlayerXpGain(amount: Int, data: GunData, instance: PerkInstance): Int = amount
 
     /**
      * 服务端每真正打出一发后触发（见 [com.atsuishio.superbwarfare.item.gun.GunItem.afterShoot]）。
@@ -91,6 +105,24 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
         source: DamageSource
     ): Float = damage
 
+    /** Adjusts base action damage and the damage multiplier before any direct targets are hit. */
+    open fun modifyMeleeActionDamage(
+        data: GunData,
+        instance: PerkInstance,
+        modifiers: MeleeDamageModifiers,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {}
+
+    /** Runs once per target that accepted damage from the direct melee attack. */
+    open fun onDirectMeleeHit(
+        data: GunData,
+        instance: PerkInstance,
+        damage: Double,
+        heavy: Boolean,
+        chargeStrike: Boolean,
+    ) {}
+
     /**
      * 用于处理武器伤害衰减比率
      *
@@ -114,6 +146,18 @@ open class Perk(val descriptionId: String, val type: Type) : PropertyModifier<Gu
      * 用于处理武器近战攻击后的逻辑（命中实体时触发）
      */
     open fun onMeleeAttack(data: GunData, instance: PerkInstance, target: Entity, source: DamageSource) {}
+
+    /**
+     * LivingDamageEvent at LOWEST: accepted health damage plus consumed absorption hearts.
+     * Runs after armor and absorption, immediately before health is deducted.
+     */
+    open fun onMeleeDamage(
+        damage: Float,
+        data: GunData,
+        instance: PerkInstance,
+        target: Entity,
+        source: DamageSource,
+    ) {}
 
     /**
      * 用于处理武器按下近战键的逻辑（无论是否命中实体都会触发）

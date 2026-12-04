@@ -11,9 +11,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
 
 class BradleyRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
-    override fun hideForTurretControllerWhileZooming(): Boolean {
-        return true
-    }
 
     override fun transformCustomModelPart(
         entity: VehicleEntity,
@@ -25,7 +22,7 @@ class BradleyRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRen
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
 
         val guangDian = instance.getBone("move_guangdian")
-        val rot = Mth.clamp(-turretXRot, entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
+        val rot = Mth.clamp(-entity.getTurretPitch(0, partialTicks), entity.turretMinPitch, entity.turretMaxPitch) * Mth.DEG_TO_RAD
         guangDian?.rotation?.rotationX(rot)
 
         val player = localPlayer

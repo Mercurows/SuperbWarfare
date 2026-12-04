@@ -41,9 +41,11 @@ class SmallContainerBlockItem : BlockItem(ModBlocks.SMALL_CONTAINER.get(), Prope
         val SMALL_CONTAINERS: MutableList<() -> ItemStack> = mutableListOf(
             { createInstance(loc("containers/blueprints")) },
             { createInstance(loc("containers/common")) },
-            { createInstance(loc("containers/charms")) }
+            { createInstance(loc("containers/charms")) },
+            { createInstance(loc("containers/perks")) },
         )
 
+        @JvmStatic
         @JvmOverloads
         fun createInstance(lootTable: ResourceLocation, lootTableSeed: Long = 0L): ItemStack {
             val stack = ItemStack(ModBlocks.SMALL_CONTAINER.get())
