@@ -5,8 +5,9 @@
       "rolls": 1,
       "entries": [
         {
-          "type": "item",
-          "name": "patchouli:guide_book",
+          "type": "tag",
+          "name": "superbwarfare:manual_book",
+          "expand": false,
           "functions": [
             {
               "function": "set_nbt",
