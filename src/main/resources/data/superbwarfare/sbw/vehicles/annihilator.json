@@ -105,14 +105,6 @@
       "Position": [2.7, -0.03125, 13.71875],
       "Transform": "Barrel:main",
       "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Turret",
-      "Turret": "main",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main"
     }
   ],
   "Seats": {
