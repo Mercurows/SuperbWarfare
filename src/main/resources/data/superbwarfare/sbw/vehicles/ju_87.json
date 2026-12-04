@@ -120,7 +120,7 @@
       "RecoilForce": 0.1,
       "Name": "weapon.superbwarfare.7_92mm_mg_17",
       "SoundInfo": {
-        "Fire1P": "superbwarfare:mg_17_fire_1p_inside",
+        "Fire1P": "superbwarfare:mg_17_fire_1p",
         "Fire3P": "superbwarfare:mg_17_fire_3p",
         "Fire3PFar": "superbwarfare:mg_17_far",
         "Fire3PVeryFar": "superbwarfare:mg_17_veryfar",
@@ -137,7 +137,8 @@
     },
     "PassengerGun": {
       "Template": "MachineGun",
-      "Crosshair": "@NoCross",
+      "Crosshair": "@VehicleDynamicCross",
+      "CrosshairZooming": "@NoCross",
       "ShootAnimationTime": 1,
       "SoundInfo": {
         "Fire1P": "superbwarfare:mg_17_fire_1p",

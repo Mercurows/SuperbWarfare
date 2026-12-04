@@ -2391,6 +2391,21 @@
 					]
 				},
 				{
+					"name": "driver_camera",
+					"parent": "root",
+					"pivot": [0, 24.2, 7]
+				},
+				{
+					"name": "driver_3p_camera",
+					"parent": "root",
+					"pivot": [0, 33.6, 90]
+				},
+				{
+					"name": "driver_boom_camera",
+					"parent": "root",
+					"pivot": [0, 4, 0]
+				},
+				{
 					"name": "dummy_0_1_3",
 					"pivot": [3.7499, 2.7765, -6.9694],
 					"rotation": [2.5, 0, 0]

@@ -22,12 +22,10 @@
     "CanRotateHead": false,
     "Sensitivity": [0, 0, 0],
     "Pose": "Pilot",
-    "CameraPos": {
-      "Transform": "Vehicle",
-      "Position": [0, 1.5125, -0.4375],
-      "UseFixedCameraPos": true,
-      "UseAircraftCamera": true,
-      "AircraftCameraPos": [0, 2.1, -5]
+    "CameraBone": {
+      "Bone": "driver_camera",
+      "Direction": "driver_camera",
+      "ThirdPersonBone": "driver_3p_camera"
     },
     "DismountInfo": {
       "Transform": "Vehicle",
@@ -90,15 +88,17 @@
       "ExplosionRadius": 8,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.8,
+      "CameraBone": {
+        "ZoomBone": "driver_boom_camera",
+        "ZoomDirection": "Bomb"
+      },
       "ShootPos": {
         "Transform": "Vehicle",
         "ShootPositionForHud": [0, 0.156, 0.45],
         "ShootDirectionForHud": "Bomb",
         "Positions": [[-0.234, 0.156, 0.45], [0, 0.156, 0.45], [0.234, 0.156, 0.45]],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["DeltaMovement"],
-        "ViewPosition": [0, 0.156, 0.45],
-        "ViewDirection": "Bomb"
+        "Directions": ["DeltaMovement"]
       },
       "ProjectileDummyInfo": {
         "Offset": [0, -0.25, 0],
