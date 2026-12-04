@@ -57,9 +57,7 @@
         "Bone": "hmg_camera",
         "Direction": "move_hmgPitch",
         "ZoomBone": "hmg_camera",
-        "ZoomDirection": "move_hmgPitch",
-        "ThirdPersonBone": "hmg_3p_camera",
-        "ThirdPersonDirection": "hmg_camera"
+        "ZoomDirection": "move_hmgPitch"
       },
       "HideTurretsInAiming": ["hmg"]
     },
@@ -178,6 +176,7 @@
       "AvailableFireModes": "Auto",
       "Spread": 0.25,
       "Projectile": "superbwarfare:projectile",
+      "DefaultZoom": 3,
       "RPM": 450,
       "Damage": 40,
       "BypassesArmor": 0.6,

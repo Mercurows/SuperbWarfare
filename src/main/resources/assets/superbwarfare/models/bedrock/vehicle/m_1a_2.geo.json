@@ -6045,6 +6045,11 @@
 					]
 				},
 				{
+					"name": "gunner_camera",
+					"parent": "passengerWeaponStationYaw",
+					"pivot": [-14.3109, 56.4599, -14.55]
+				},
+				{
 					"name": "turret_left_dogTag_8x8",
 					"parent": "turret",
 					"pivot": [18.02603, 39.25444, -32.77949],

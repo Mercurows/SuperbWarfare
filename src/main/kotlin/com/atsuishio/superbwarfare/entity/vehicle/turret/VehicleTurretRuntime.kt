@@ -90,6 +90,17 @@ class WeaponStationRuntime(val def: WeaponStationInfo) {
     var yawVelocity: Float = 0f
     var pitchVelocity: Float = 0f
 
+    // 第一人称/瞄准的直接鼠标控制状态（与炮塔同一套数学）
+    var directYawInput: Float = 0f
+    var directPitchInput: Float = 0f
+    var directInputHeld: Boolean = false
+    var directAimInitialized: Boolean = false
+    var directAimDir: org.joml.Vector3d = org.joml.Vector3d(0.0, 0.0, 1.0)
+    var directAimUp: org.joml.Vector3d = org.joml.Vector3d(0.0, 1.0, 0.0)
+    var directActive: Boolean = false
+    var directDecelYaw: Float? = null
+    var directDecelPitch: Float? = null
+
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
     val minYaw: Float get() = def.yawRange.x

@@ -28,7 +28,7 @@
 				{
 					"name": "driver_camera",
 					"parent": "turret",
-					"pivot": [9.5, 41.890909, -17]
+					"pivot": [9.5, 41.89091, -17]
 				},
 				{
 					"name": "barrel",
@@ -4201,6 +4201,11 @@
 					"name": "passengerWeaponStationYaw",
 					"parent": "passengerWeaponStation",
 					"pivot": [-11.32, 41.5024, 4.59]
+				},
+				{
+					"name": "gunner_camera",
+					"parent": "passengerWeaponStationYaw",
+					"pivot": [-11.601, 52, 3]
 				},
 				{
 					"name": "bone28",

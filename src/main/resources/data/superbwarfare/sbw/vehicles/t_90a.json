@@ -38,11 +38,6 @@
   "Seats": [
     {
       "HidePassenger": true,
-      "CameraPos": {
-        "Transform": "Barrel:main",
-        "ZoomPosition": [0, 0.22, 1.32],
-        "Direction": "Barrel:main"
-      },
       "CameraBone": {
         "Bone": "driver_camera",
         "Direction": "barrel",
@@ -60,15 +55,15 @@
         "Position": [3.3, 0.375, 0]
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "HidePassenger": true,
       "Transform": "Turret:main",
-      "CameraPos": {
-        "Transform": "StationBarrel:passenger",
-        "ZoomPosition": [0, 0.055, 2.2473],
-        "Direction": "StationBarrel:passenger"
+      "CameraBone": {
+        "Bone": "gunner_camera",
+        "Direction": "passengerWeaponStationPitch"
       },
       "Position": [-0.7788, 0.15, -0.3157],
       "Weapons": ["PassengerMachineGun"],

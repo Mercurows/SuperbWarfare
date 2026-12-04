@@ -8013,6 +8013,11 @@
 					]
 				},
 				{
+					"name": "gunner_zoom_camera",
+					"parent": "passengerWeaponStationPitch",
+					"pivot": [-12.1289, 59.9599, 6.75]
+				},
+				{
 					"name": "action",
 					"parent": "passengerWeaponStationPitch",
 					"pivot": [-12.19022, 57.88315, -13.0251],
@@ -8151,6 +8156,11 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "gunner_camera",
+					"parent": "passengerWeaponStationYaw",
+					"pivot": [-12.1289, 64.4599, 22.45]
 				},
 				{
 					"name": "wires",
