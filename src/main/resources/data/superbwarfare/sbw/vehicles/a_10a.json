@@ -58,13 +58,6 @@
     "CanRotateHead": false,
     "Sensitivity": [0, 0, 0],
     "Pose": "Pilot",
-    "CameraPos": {
-      "Transform": "Vehicle",
-      "Position": [0, 2.794, 2.775],
-      "UseFixedCameraPos": true,
-      "UseAircraftCamera": true,
-      "AircraftCameraPos": [0, 3, -10.5]
-    },
     "DismountInfo": {
       "Transform": "Vehicle",
       "Position": [1.2, 0.375, 2.85],
@@ -74,7 +67,13 @@
       "EjectForce": 4
     },
     "HasThermalImaging": true,
-    "Weapons": ["Cannon", "Rocket", "Bomb", "Missile"]
+    "Weapons": ["Cannon", "Rocket", "Bomb", "Missile"],
+    "CameraBone": {
+      "Bone": "driver_camera",
+      "Direction": "driver_camera",
+      "ThirdPersonBone": "driver_3p_camera"
+    },
+    "Turrets": ["nacelle"]
   },
   "HudType": "@Aircraft",
   "Weapons": {
@@ -146,6 +145,10 @@
     },
     "Bomb": {
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/mk_82.png",
+      "CameraBone": {
+        "ZoomBone": "driver_boom_camera",
+        "ZoomDirection": "Bomb"
+      },
       "AmmoType": [
         {
           "Ammo": "superbwarfare:medium_aerial_bomb",
@@ -164,9 +167,7 @@
               "ShootDirectionForHud": "Bomb",
               "Positions": [[0, 0.77, 0.047]],
               "BoundUpWithAmmoAmount": true,
-              "Directions": ["DeltaMovement"],
-              "ViewPosition": [0, 0.77, 0.047],
-              "ViewDirection": "Bomb"
+              "Directions": ["DeltaMovement"]
             },
             "ProjectileDummyInfo": {
               "Offset": [0, -0.59, 0.125],
@@ -200,9 +201,7 @@
         "ShootDirectionForHud": "Bomb",
         "Positions": [[0, 0.88, 0.047], [0.418, 0.88, 0.047], [-0.418, 0.88, 0.047]],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["DeltaMovement"],
-        "ViewPosition": [0, 0.88, 0.047],
-        "ViewDirection": "Bomb"
+        "Directions": ["DeltaMovement"]
       },
       "ProjectileDummyInfo": {
         "Offset": [0, -0.55, -0.25],
@@ -287,8 +286,11 @@
         "Transform": "Vehicle",
         "ShootPositionForHud": [0, 1.1475, 0],
         "Positions": [[4.97, 1.19, 0], [3.96, 1.1166, 0], [-3.96, 1.1166, 0], [-4.97, 1.19, 0]],
-        "BoundUpWithAmmoAmount": true,
-        "ViewPosition": [0, 0.88, 0.047]
+        "BoundUpWithAmmoAmount": true
+      },
+      "CameraBone": {
+        "ZoomBone": "nacelle_camera",
+        "ZoomDirection": "barrel"
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",
@@ -366,5 +368,17 @@
     "EngineSoundVolume": 0.8
   },
   "TerrainCompat": [[-0.182, 0, 3.47], [-1.935, 0, -0.555], [1.935, 0, -0.555]],
-  "EngineSound": "superbwarfare:a_10a_engine"
+  "EngineSound": "superbwarfare:a_10a_engine",
+  "Turrets": [
+    {
+      "Id": "nacelle",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "Pivot": [0, 0.9625, 0.6125],
+      "BarrelPos": [0, 0, 0],
+      "TurnSpeed": [20, 20],
+      "PitchRange": [-90, 5],
+      "HasTurnSounds": false
+    }
+  ]
 }

@@ -838,6 +838,7 @@ object ClientEventHandler {
 
     @JvmStatic
     fun isFreeCam(player: Player): Boolean {
+        if (isNacelleControl(player)) return false
         val vehicle = player.vehicle
         if (vehicle !is VehicleEntity || !vehicle.allowFreeCam() || !ModKeyMappings.FREE_CAMERA.isDown) return false
         val seatIndex = vehicle.getSeatIndex(player)
@@ -857,23 +858,23 @@ object ClientEventHandler {
      */
     @JvmStatic
     fun canAdjustCameraDistance(player: Player): Boolean {
+        if (isNacelleControl(player)) return false
         val vehicle = player.vehicle as? VehicleEntity ?: return false
         if (!ModKeyMappings.FREE_CAMERA.isDown) return false
         return if (!vehicle.allowFreeCam()) true else isFreeCam(player)
     }
 
+    /** 当前武器启用吊舱相机且正在右键瞄准：鼠标被炮塔劫持，飞机操控禁用。 */
     @JvmStatic
-    fun isNacelleCam(player: Player): Boolean {
-        val vehicle = player.vehicle
-
-        if (vehicle is VehicleEntity) {
-            val data = vehicle.getGunData(player)
-            if (data != null) {
-                return data.get(GunProp.USE_NACELLE_CAMERA) && zoomVehicle
-            }
-        }
-
-        return false
+    fun isNacelleControl(player: Player): Boolean {
+        val vehicle = player.vehicle as? VehicleEntity ?: return false
+        if (vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.AIRPLANE &&
+            vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.HELICOPTER &&
+            vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.RC
+        ) return false
+        val data = vehicle.getGunData(player) ?: return false
+        if (vehicle.controlledTurretIds(vehicle.getSeatIndex(player)).isEmpty()) return false
+        return data.get(GunProp.USE_NACELLE_CAMERA) && zoomVehicle
     }
 
     private fun isMoving(): Boolean {

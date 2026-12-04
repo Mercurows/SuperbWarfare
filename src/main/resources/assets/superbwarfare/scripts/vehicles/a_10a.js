@@ -1,8 +1,5 @@
 function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialTicks, renderer) {
-    const root = model.getBone("root")
-    if (root != null) {
-        root.visible = !(renderer.getHideForTurretControllerWhileZooming() && vehicle.getWeaponIndex(0) === 2)
-    }
+
 
     if (vehicle.isWreck()) return
 

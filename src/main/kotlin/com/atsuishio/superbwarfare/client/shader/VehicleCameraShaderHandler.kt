@@ -76,7 +76,7 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
         val data = vehicle.computed()
         val firstPerson =
             minecraft.options.cameraType == CameraType.FIRST_PERSON ||
-                ClientEventHandler.zoomVehicle || ClientEventHandler.isNacelleCam(player)
+                ClientEventHandler.zoomVehicle || ClientEventHandler.isNacelleControl(player)
         val shader = (if (firstPerson) data.firstPersonShader else data.thirdPersonShader) ?: return
 
         // 窗口尺寸变化后需要同步 resize 已缓存的 PostChain

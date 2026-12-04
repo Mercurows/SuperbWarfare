@@ -126,7 +126,7 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
         val scale: Float = scopeScale
 
         var shootPos = entity.getShootPosForHud(player, partialTick)
-        val nacelleCam = ClientEventHandler.isNacelleCam(player)
+        val nacelleCam = ClientEventHandler.isNacelleControl(player)
 
         if (nacelleCam) {
             shootPos = camera.position
