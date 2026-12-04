@@ -1060,9 +1060,24 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val states = weaponStationStates
             val local = mc.player
             val localSeat = if (local == null) -1 else getSeatIndex(local)
+            val canDirect = local != null && (mc.options.cameraType == CameraType.FIRST_PERSON ||
+                    ClientEventHandler.zoomVehicle || seatHasThirdPersonBone(localSeat)) &&
+                    !ClientEventHandler.isFreeCam(local) && !ClientEventHandler.isNacelleCam(local)
             for (station in weaponStations) {
                 if (local != null && controlledWeaponStationIds(localSeat).contains(station.def.id)) {
-                    aimWeaponStationFromView(station, local.getViewVector(1f))
+                    if (canDirect) {
+                        applyWeaponStationDirectInput(station)
+                        if (mc.options.cameraType == CameraType.FIRST_PERSON) {
+                            syncLocalPlayerViewToWeaponStation(station)
+                        }
+                    } else {
+                        station.directYawInput = 0f
+                        station.directPitchInput = 0f
+                        station.directInputHeld = false
+                        station.directAimInitialized = false
+                        station.directActive = false
+                        aimWeaponStationFromView(station, local.getViewVector(1f))
+                    }
                 } else if (states.contains(station.def.id, 10)) {
                     val tag = states.getCompound(station.def.id)
                     val sy = tag.getFloat("Yaw")
@@ -1089,10 +1104,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         for (station in weaponStations) {
             val controllerSeat = weaponStationControllerSeat(station.def.id)
             val controller = if (controllerSeat >= 0) getNthEntity(controllerSeat) else null
-            if (controller is Mob && controller.target != null) {
-                aimWeaponStationAtPoint(station, controller.target!!.boundingBox.center)
-            } else if (controller != null) {
-                aimWeaponStationFromView(station, controller.getViewVector(1f))
+            if (station.directActive && controller !is Player) {
+                station.directActive = false
+            }
+            if (!station.directActive) {
+                if (controller is Mob && controller.target != null) {
+                    aimWeaponStationAtPoint(station, controller.target!!.boundingBox.center)
+                } else if (controller != null) {
+                    aimWeaponStationFromView(station, controller.getViewVector(1f))
+                }
             }
             val tag = CompoundTag()
             tag.putFloat("Yaw", station.yaw)
@@ -1110,6 +1130,189 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     private fun aimWeaponStationFromView(station: WeaponStationRuntime, view: Vec3) {
         aimWeaponStationFromDirection(station, view)
+    }
+
+    open fun addWeaponStationDirectInput(id: String, yawDeg: Float, pitchDeg: Float) {
+        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
+        val station = weaponStation(id) ?: return
+        station.directYawInput += yawDeg
+        station.directPitchInput += pitchDeg
+    }
+
+    open fun applyDirectWeaponStationRequest(stationId: String, active: Boolean, yRot: Float, xRot: Float) {
+        val station = weaponStation(stationId) ?: return
+        if (!active) {
+            station.directActive = false
+            return
+        }
+        if (isWreck || !yRot.isFinite() || !xRot.isFinite() || Math.abs(yRot) > 100000f || Math.abs(xRot) > 100000f) {
+            station.directActive = false
+            return
+        }
+        station.directActive = true
+        station.yaw = yRot
+        station.pitch = xRot
+        station.clampAngles()
+    }
+
+    /** 武器站直接鼠标输入：与炮塔同一套 aim/惯性/限位/释放逻辑，只是坐标系换成武器站挂载架。 */
+    fun applyWeaponStationDirectInput(station: WeaponStationRuntime) {
+        if (!station.yaw.isFinite() || !station.pitch.isFinite()) {
+            station.yaw = station.def.defaultYaw
+            station.pitch = station.def.defaultPitch
+            station.yawVelocity = 0f
+            station.pitchVelocity = 0f
+            station.directDecelYaw = null
+            station.directDecelPitch = null
+        }
+        if (!station.directYawInput.isFinite() || !station.directPitchInput.isFinite()) {
+            station.directYawInput = 0f
+            station.directPitchInput = 0f
+            station.directAimInitialized = false
+        }
+        val yawInput = Mth.clamp(station.directYawInput, -179f, 179f)
+        val pitchInput = Mth.clamp(station.directPitchInput, -89f, 89f)
+        station.directYawInput = 0f
+        station.directPitchInput = 0f
+        val hasInput = yawInput != 0f || pitchInput != 0f
+        val released = !hasInput && station.directInputHeld
+        station.directInputHeld = hasInput
+        if (hasInput) {
+            station.directDecelYaw = null
+            station.directDecelPitch = null
+        }
+        if (released) {
+            val yawAccel = maxOf(station.yawSpeed * 0.18f, 0.02f)
+            val pitchAccel = maxOf(station.pitchSpeed * 0.18f, 0.02f)
+            station.directDecelYaw = station.yaw + Math.signum(station.yawVelocity) *
+                    (station.yawVelocity * station.yawVelocity / (2f * yawAccel))
+            station.directDecelPitch = station.pitch + Math.signum(station.pitchVelocity) *
+                    (station.pitchVelocity * station.pitchVelocity / (2f * pitchAccel))
+        }
+        if (released || hasInput) station.directAimInitialized = false
+
+        val mount = buildStationTransform(station, 1f, false, false)
+        val invMount = Matrix4d(mount)
+        invMount.setTranslation(0.0, 0.0, 0.0)
+        invMount.invert()
+        val mountUp = mount.transformDirection(Vector3d(0.0, 1.0, 0.0))
+
+        if (!station.directAimInitialized) {
+            val vector = getStationBarrelVectorById(station.def.id, 1f)
+            if (vector.lengthSqr() > 1.0E-8 && vector.x.isFinite() && vector.y.isFinite() && vector.z.isFinite()) {
+                station.directAimDir.set(vector.x, vector.y, vector.z).normalize()
+            } else {
+                station.directAimDir.set(0.0, 0.0, 1.0)
+            }
+            val dot = station.directAimDir.dot(mountUp)
+            station.directAimUp.set(mountUp).sub(
+                station.directAimDir.x * dot, station.directAimDir.y * dot, station.directAimDir.z * dot
+            )
+            if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
+            station.directAimInitialized = true
+        }
+
+        if (yawInput != 0f) {
+            val yawRad = -Math.toRadians(yawInput.toDouble())
+            station.directAimDir.rotateAxis(yawRad, mountUp.x, mountUp.y, mountUp.z)
+            station.directAimUp.rotateAxis(yawRad, mountUp.x, mountUp.y, mountUp.z)
+        }
+        if (pitchInput != 0f) {
+            val localAim = invMount.transformDirection(Vector3d(station.directAimDir))
+            val currentPitch = Math.toDegrees(Math.asin((-localAim.y).coerceIn(-1.0, 1.0))).toFloat()
+            val deltaPitch = pitchInput.coerceIn(station.minPitch - currentPitch, station.maxPitch - currentPitch)
+            if (deltaPitch != 0f) {
+                val pitchAxis = Vector3d(station.directAimUp).cross(station.directAimDir)
+                if (pitchAxis.lengthSquared() > 1.0E-8) {
+                    pitchAxis.normalize()
+                    station.directAimDir.rotateAxis(
+                        Math.toRadians(deltaPitch.toDouble()), pitchAxis.x, pitchAxis.y, pitchAxis.z
+                    )
+                    station.directAimUp.rotateAxis(
+                        Math.toRadians(deltaPitch.toDouble()), pitchAxis.x, pitchAxis.y, pitchAxis.z
+                    )
+                }
+            }
+        }
+        station.directAimDir.normalize()
+        var upDot = station.directAimDir.dot(station.directAimUp)
+        station.directAimUp.set(
+            station.directAimUp.x - station.directAimDir.x * upDot,
+            station.directAimUp.y - station.directAimDir.y * upDot,
+            station.directAimUp.z - station.directAimDir.z * upDot
+        )
+        if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
+
+        val local = invMount.transformDirection(Vector3d(station.directAimDir))
+        val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
+        var targetYaw = station.yaw
+        var targetPitch = station.pitch
+        var aimClamped = false
+        if (horizontal > 1.0E-4) {
+            val raw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
+            val continuous = station.yaw + Mth.wrapDegrees(raw - station.yaw)
+            targetYaw = Mth.clamp(continuous, station.minYaw, station.maxYaw)
+            if (targetYaw != continuous) aimClamped = true
+        }
+        val rawPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
+        targetPitch = Mth.clamp(rawPitch, station.minPitch, station.maxPitch)
+        if (targetPitch != rawPitch) aimClamped = true
+
+        val yawSpeed = station.yawSpeed
+        val pitchSpeed = station.pitchSpeed
+        val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
+        val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
+        if (!hasInput && station.directDecelYaw != null) {
+            targetYaw = Mth.clamp(station.directDecelYaw!!, station.minYaw, station.maxYaw)
+            targetPitch = Mth.clamp(station.directDecelPitch ?: station.pitch, station.minPitch, station.maxPitch)
+            station.yawVelocity = moveTowardZero(station.yawVelocity, yawAccel)
+            station.pitchVelocity = moveTowardZero(station.pitchVelocity, pitchAccel)
+        } else {
+            val targetYawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - station.yaw), -yawSpeed, yawSpeed)
+            val targetPitchStep = Mth.clamp(targetPitch - station.pitch, -pitchSpeed, pitchSpeed)
+            station.yawVelocity = approachAngleVelocity(station.yawVelocity, targetYawStep, yawAccel, yawSpeed)
+            station.pitchVelocity = approachAngleVelocity(station.pitchVelocity, targetPitchStep, pitchAccel, pitchSpeed)
+        }
+        station.yawVelocity = clampStepToRemaining(station.yawVelocity, Mth.wrapDegrees(targetYaw - station.yaw))
+        station.pitchVelocity = clampStepToRemaining(station.pitchVelocity, targetPitch - station.pitch)
+        station.yaw += station.yawVelocity
+        station.pitch += station.pitchVelocity
+        if (station.yawVelocity == 0f) station.yawVelocity = 0f
+        if (station.pitchVelocity == 0f) station.pitchVelocity = 0f
+        if (!hasInput && station.yawVelocity == 0f && station.pitchVelocity == 0f) {
+            station.directDecelYaw = null
+            station.directDecelPitch = null
+        }
+        station.clampAngles()
+
+        if (released || aimClamped) {
+            val ty = Math.toRadians(station.yaw.toDouble())
+            val tx = Math.toRadians(station.pitch.toDouble())
+            val localDir = Vector3d(
+                Math.sin(ty) * Math.cos(tx), -Math.sin(tx), Math.cos(ty) * Math.cos(tx)
+            )
+            mount.transformDirection(localDir, station.directAimDir)
+            station.directAimDir.normalize()
+            upDot = station.directAimDir.dot(station.directAimUp)
+            station.directAimUp.set(
+                station.directAimUp.x - station.directAimDir.x * upDot,
+                station.directAimUp.y - station.directAimDir.y * upDot,
+                station.directAimUp.z - station.directAimDir.z * upDot
+            )
+            if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
+        }
+    }
+
+    private fun syncLocalPlayerViewToWeaponStation(station: WeaponStationRuntime) {
+        val local = mc.player ?: return
+        val vec = getStationBarrelVectorById(station.def.id, 1f)
+        if (vec.lengthSqr() < 1.0E-8 || !vec.x.isFinite() || !vec.y.isFinite() || !vec.z.isFinite()) return
+        val yaw = -getYRotFromVector(vec).toFloat()
+        val pitch = -getXRotFromVector(vec).toFloat()
+        local.yRotO = yaw
+        local.yRot = yaw
+        local.xRotO = pitch
+        local.xRot = pitch
     }
 
     private fun aimWeaponStationAtPoint(station: WeaponStationRuntime, point: Vec3) {
@@ -1822,6 +2025,17 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      * @return 座位索引
      */
     open fun getTagSeatIndex(entity: Entity) = entity.persistentData.getInt(TAG_SEAT_INDEX)
+
+    /** 第三人称相机：方块 + 实体 OBB + 自身 OBB 遮挡裁剪。 */
+    open fun clipThirdPersonCamera(desired: Vec3, partialTicks: Float): Vec3 {
+        val matrix = getClientVehicleTransform(partialTicks)
+        val origin = matrix.transform(Vector4d(0.0, 0.0, 0.0, 1.0))
+        return com.atsuishio.superbwarfare.tools.clipCameraCollision(
+            this,
+            Vec3(origin.x, origin.y, origin.z),
+            desired
+        )
+    }
 
     open val thirdPersonCameraPosition: Vec3
         get() {

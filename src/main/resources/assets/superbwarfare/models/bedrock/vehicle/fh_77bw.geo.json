@@ -151,6 +151,11 @@
 					]
 				},
 				{
+					"name": "hmg_camera",
+					"parent": "move_hmgYaw",
+					"pivot": [11.6327, 75.36291, -82.69292]
+				},
+				{
 					"name": "ammo",
 					"parent": "move_hmgYaw",
 					"pivot": [25.93743, 17.543, -75.7081],
@@ -235,11 +240,6 @@
 							}
 						}
 					]
-				},
-				{
-					"name": "hmg_camera",
-					"parent": "move_hmgPitch",
-					"pivot": [11.6327, 75.36291, -82.69292]
 				},
 				{
 					"name": "mg",

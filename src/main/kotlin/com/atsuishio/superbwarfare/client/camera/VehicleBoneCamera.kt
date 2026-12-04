@@ -171,6 +171,10 @@ object VehicleBoneCamera {
         // 自由视角环视：保持相机到载具 root（载具位置 + rotateOffsetHeight）的远离，
         // 用“自由视观旋转相对基础姿态的差异”去旋转该偏移，而不是固定骨骼位置原地转头。
         if (!allowFree || (ClientMouseHandler.freeCameraYaw == 0.0 && ClientMouseHandler.freeCameraPitch == 0.0)) {
+            position = getMaxZoom(
+                vehicle.getClientVehicleTransform(partialTicks),
+                Vector4d(position.x, position.y, position.z, 1.0)
+            )
             return RigidView(position, baseOrientation)
         }
         val rotationDelta = Quaternionf(qFree)

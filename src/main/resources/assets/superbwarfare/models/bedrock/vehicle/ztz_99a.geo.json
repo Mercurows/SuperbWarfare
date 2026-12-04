@@ -2375,7 +2375,7 @@
 				{
 					"name": "driver_camera",
 					"parent": "turret",
-					"pivot": [10, 48.180468, -22.203452]
+					"pivot": [10, 48.18047, -22.20345]
 				},
 				{
 					"name": "paota",
@@ -2641,6 +2641,11 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "gunner_camera",
+					"parent": "passengerWeaponStationYaw",
+					"pivot": [-16.2109, 64.0599, 16.35]
 				},
 				{
 					"name": "passengerWeaponStationPitch",
@@ -3626,7 +3631,7 @@
 				{
 					"name": "driver_zoom_camera",
 					"parent": "barrel",
-					"pivot": [0, 39.913954, -31.732423]
+					"pivot": [0, 39.91395, -31.73242]
 				},
 				{
 					"name": "cannon",
