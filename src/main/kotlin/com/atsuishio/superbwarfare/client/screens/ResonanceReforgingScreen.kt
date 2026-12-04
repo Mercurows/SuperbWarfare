@@ -148,6 +148,14 @@ class ResonanceReforgingScreen(private val tablePos: BlockPos, private val inven
     private fun syncPage() {
         val doc = linkedDocument ?: return
         val player = localPlayer ?: return
+        // Fractional device-pixel widths can rasterize differently on opposite sides.
+        val scale = doc.viewport.scissorScale()
+        val borderWidth = "${(2 * scale).roundToInt().coerceAtLeast(1) / scale}px"
+        doc.documentElement?.let { root ->
+            if (root.getInlineStylePropertyValue("--resonance-border-width") != borderWidth) {
+                root.setInlineStyleProperty("--resonance-border-width", borderWidth)
+            }
+        }
         val rebuilt = !doc.isCurrentGeneration(documentGeneration)
         if (rebuilt) {
             resetHoldStartedAt = 0L
