@@ -63,12 +63,7 @@ object VehicleClientUtils {
             val data = seat.cameraPos
             if (data != null) {
                 if (zoom && gunData != null && gunData.get(GunProp.SHOOT_POS).viewDirection != null) {
-                    return if (ClientEventHandler.isNacelleCam(player)) {
-                        Vec2(
-                            (-getYRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat() - ClientMouseHandler.nacelleCameraYaw).toFloat(),
-                            (-getXRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat() + ClientMouseHandler.nacelleCameraPitch).toFloat()
-                        )
-                    } else return Vec2(
+                    return Vec2(
                         -getYRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat(),
                         -getXRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat()
                     )
@@ -79,17 +74,10 @@ object VehicleClientUtils {
                     } else {
                         VehicleCameraBoneUtils.hasThirdPersonFreeCamera(vehicle, index)
                     }
-                    return if (ClientEventHandler.isNacelleCam(player)) {
-                        Vec2(
-                            (vehicle.getYaw(partialTicks) - ClientMouseHandler.nacelleCameraYaw).toFloat(),
-                            (vehicle.getPitch(partialTicks) + ClientMouseHandler.nacelleCameraPitch).toFloat()
-                        )
-                    } else {
-                        Vec2(
-                            (vehicle.getYaw(partialTicks) - if (allowFree) ClientMouseHandler.freeCameraYaw else 0.0).toFloat(),
-                            (vehicle.getPitch(partialTicks) + if (allowFree) ClientMouseHandler.freeCameraPitch else 0.0).toFloat()
-                        )
-                    }
+                    return Vec2(
+                        (vehicle.getYaw(partialTicks) - if (allowFree) ClientMouseHandler.freeCameraYaw else 0.0).toFloat(),
+                        (vehicle.getPitch(partialTicks) + if (allowFree) ClientMouseHandler.freeCameraPitch else 0.0).toFloat()
+                    )
                 }
                 if (zoom || isFirstPerson) {
                     if (vehicle.controlsAnyTurret(index)) {

@@ -995,8 +995,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val directMode = mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle ||
                     seatHasThirdPersonBone(seatIndex)
             val canDirect = directMode && local != null &&
-                    !ClientEventHandler.isFreeCam(local) && !ClientEventHandler.isNacelleCam(local)
-            val controlled = if (seatIndex < 0) emptyList() else controlledTurrets(seatIndex)
+                    !ClientEventHandler.isFreeCam(local)
+            val pilotSeat = seatIndex == 0 && (vehicleType == VehicleType.AIRPLANE ||
+                    vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.RC)
+            val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
+            val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
                 val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
                 if (isLocalDirect) {
@@ -1060,7 +1063,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 // 主炮塔 AI 自动瞄准（额外炮塔仍按乘员视线）
                 turretAutoAimFromUuid(aiTurretTargetUUID, controller)
             }
-            if (!turret.directActive && controller is Player && !turret.damaged) {
+            val controllerIsPilot = controllerSeat == 0 && (vehicleType == VehicleType.AIRPLANE ||
+                    vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.RC)
+            if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
                 val hull = Matrix4d(getVehicleTransformWithCustomPitch(1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
                 val invHull = hull.invert()
@@ -1115,7 +1120,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val localSeat = if (local == null) -1 else getSeatIndex(local)
             val canDirect = local != null && (mc.options.cameraType == CameraType.FIRST_PERSON ||
                     ClientEventHandler.zoomVehicle || seatHasThirdPersonBone(localSeat)) &&
-                    !ClientEventHandler.isFreeCam(local) && !ClientEventHandler.isNacelleCam(local)
+                    !ClientEventHandler.isFreeCam(local)
             for (station in weaponStations) {
                 if (local != null && controlledWeaponStationIds(localSeat).contains(station.def.id)) {
                     if (canDirect) {

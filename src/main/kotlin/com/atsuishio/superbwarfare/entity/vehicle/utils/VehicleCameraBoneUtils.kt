@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
@@ -70,6 +71,23 @@ object VehicleCameraBoneUtils {
 
     @JvmStatic
     fun getCameraBone(vehicle: VehicleEntity, seatIndex: Int): CameraBone? {
+        // 吊舱模式：当前武器 UseNacelleCamera 且正在瞄准时切换到模型里的 nacelle_camera。
+        val local = mc.player
+        if (local != null && local.vehicle === vehicle && vehicle.getSeatIndex(local) == seatIndex &&
+            ClientEventHandler.isNacelleControl(local)
+        ) {
+            val instance = getMainModelInstance(vehicle)
+            if (instance?.getBone("nacelle_camera") != null) {
+                val nacelle = CameraBone()
+                nacelle.bone = "nacelle_camera"
+                nacelle.direction = CameraBone.DIRECTION_BONE
+                nacelle.thirdPersonBone = "nacelle_camera"
+                nacelle.thirdPersonDirection = "nacelle_camera"
+                nacelle.hasFirstPersonFreeCamera = false
+                nacelle.hasThirdPersonFreeCamera = false
+                return nacelle
+            }
+        }
         val seat = vehicle.computed().seats().getOrNull(seatIndex)
         val merged = mergeCameraBone(seat?.cameraBone, getWeaponCameraBone(vehicle, seatIndex))
             ?: return null

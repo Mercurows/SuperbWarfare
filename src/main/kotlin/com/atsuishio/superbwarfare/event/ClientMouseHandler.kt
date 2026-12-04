@@ -69,17 +69,6 @@ object ClientMouseHandler {
     @JvmField
     var mouseYMoveTick: Double = 0.0
 
-    @JvmField
-    var lerpNacelleSpeedX: Double = 0.0
-
-    @JvmField
-    var lerpNacelleSpeedY: Double = 0.0
-
-    @JvmField
-    var nacelleCameraPitch: Double = 0.0
-
-    @JvmField
-    var nacelleCameraYaw: Double = 0.0
 
     @SubscribeEvent
     fun handleClientTick(event: TickEvent.ClientTickEvent) {
@@ -101,11 +90,16 @@ object ClientMouseHandler {
             val directVehicle = player.vehicle as? VehicleEntity
             if (directVehicle != null) {
                 val seatIndex = directVehicle.getSeatIndex(player)
-                val controlled = if (seatIndex >= 0) directVehicle.controlledTurretIds(seatIndex) else emptyList()
-                val directMode = (mc.options.cameraType == CameraType.FIRST_PERSON ||
+                val pilot = seatIndex == 0 && (directVehicle.vehicleType == VehicleType.AIRPLANE ||
+                        directVehicle.vehicleType == VehicleType.HELICOPTER ||
+                        directVehicle.vehicleType == VehicleType.RC)
+                val nacelleControl = ClientEventHandler.isNacelleControl(player)
+                val canUseTurrets = !pilot || nacelleControl
+                val controlled = if (seatIndex >= 0 && canUseTurrets) directVehicle.controlledTurretIds(seatIndex) else emptyList()
+                val directMode = canUseTurrets && (mc.options.cameraType == CameraType.FIRST_PERSON ||
                         ClientEventHandler.zoomVehicle ||
                         directVehicle.seatHasThirdPersonBone(seatIndex)) &&
-                        !ClientEventHandler.isFreeCam(player) && !ClientEventHandler.isNacelleCam(player)
+                        !ClientEventHandler.isFreeCam(player)
                 for (extra in directVehicle.turrets) {
                     if (controlled.any { it == extra.def.id }) {
                         sendPacketToServer(
@@ -126,18 +120,17 @@ object ClientMouseHandler {
 
         val vehicle = player.vehicle
         if (vehicle is VehicleEntity && (vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)) {
+            if (ClientEventHandler.isNacelleControl(player)) {
+                // 吊舱模式：鼠标完全交给炮塔，飞机操控暂停且不更新 lerp，退出时不会带回积压输入
+                sendPacketToServer(MouseMoveMessage(0.0, 0.0))
+                return
+            }
             val y = if (ControlConfig.INVERT_AIRCRAFT_CONTROL.get()) -1 else 1
             val sensitivity = vehicle.mouseSensitivity
 
-            speedX = sensitivity * moveSpeedX * (if (ClientEventHandler.zoomVehicle && !ClientEventHandler.isNacelleCam(
-                    player
-                )
-            ) 0.3 else 1.0)
+            speedX = sensitivity * moveSpeedX * (if (ClientEventHandler.zoomVehicle) 0.3 else 1.0)
             speedY =
-                y * sensitivity * moveSpeedY * (if (ClientEventHandler.zoomVehicle && !ClientEventHandler.isNacelleCam(
-                        player
-                    )
-                ) 0.4 else 1.0)
+                y * sensitivity * moveSpeedY * (if (ClientEventHandler.zoomVehicle) 0.4 else 1.0)
 
             mouseXMoveTick = Mth.lerp(0.1, mouseXMoveTick, speedX)
             mouseYMoveTick = Mth.lerp(0.1, mouseYMoveTick, speedY)
@@ -150,11 +143,6 @@ object ClientMouseHandler {
                 lerpSpeedY = Mth.lerp((0.0035 * abs(mouseYMoveTick)).coerceAtLeast(0.1), lerpSpeedY, speedY * 0.5)
             }
 
-            lerpNacelleSpeedX =
-                Mth.lerp((0.05 * abs(mouseXMoveTick)).coerceAtLeast(0.13), lerpNacelleSpeedX, speedX * 1.4)
-            lerpNacelleSpeedY =
-                Mth.lerp((0.05 * abs(mouseYMoveTick)).coerceAtLeast(0.13), lerpNacelleSpeedY, speedY * 1.4)
-
             // 盘旋模式下禁止操控
             if (vehicle.loiterActive && vehicle.computed().engineType == EngineType.AIRCRAFT) {
                 return
@@ -164,7 +152,7 @@ object ClientMouseHandler {
 
             if (notInGame) {
                 sendPacketToServer(MouseMoveMessage(0.0, 0.0))
-            } else if (ClientEventHandler.isFreeCam(player) || ClientEventHandler.isNacelleCam(player)) {
+            } else if (ClientEventHandler.isFreeCam(player)) {
                 sendPacketToServer(MouseMoveMessage(0.0, 0.0))
             } else {
                 // 三轴全部本体局部操控：鼠标 X/Y 直接对应本体 yaw/pitch，
@@ -184,8 +172,11 @@ object ClientMouseHandler {
         val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
                 ClientEventHandler.zoomVehicle ||
                 (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
-        val controlledIds = if (vehicle != null && seatIndex >= 0) vehicle.controlledTurretIds(seatIndex) else emptyList()
-        val controlledStationIds = if (vehicle != null && seatIndex >= 0) vehicle.controlledWeaponStationIds(seatIndex) else emptyList()
+        val pilot = vehicle != null && seatIndex == 0 &&
+                (vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)
+        val canUseTurrets = !pilot || (vehicle != null && ClientEventHandler.isNacelleControl(player))
+        val controlledIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledTurretIds(seatIndex) else emptyList()
+        val controlledStationIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledWeaponStationIds(seatIndex) else emptyList()
         val extraControlled = if (vehicle != null) {
             controlledIds.mapNotNull { vehicle.turretRuntime(it) }
         } else {
@@ -202,7 +193,6 @@ object ClientMouseHandler {
                 !vehicle.isWreck &&
                 !notInGame &&
                 !ClientEventHandler.isFreeCam(player) &&
-                !ClientEventHandler.isNacelleCam(player) &&
                 mc.mouseHandler.isMouseGrabbed &&
                 mc.isWindowActive
 
@@ -308,26 +298,6 @@ object ClientMouseHandler {
         custom3pDistanceLerp = Mth.lerp(times.toDouble(), custom3pDistanceLerp, custom3pDistance)
 
 
-        if (ClientEventHandler.isNacelleCam(player)) {
-            nacelleCameraYaw -= 0.2f * times * lerpNacelleSpeedX
-            nacelleCameraPitch += 0.2f * times * lerpNacelleSpeedY
-        } else {
-            nacelleCameraYaw = 0.0
-            nacelleCameraPitch = 0.0
-        }
-
-        while (nacelleCameraYaw > 180F) {
-            nacelleCameraYaw -= 360
-        }
-        while (nacelleCameraYaw <= -180F) {
-            nacelleCameraYaw += 360
-        }
-        while (nacelleCameraPitch > 180F) {
-            nacelleCameraPitch -= 360
-        }
-        while (nacelleCameraPitch <= -180F) {
-            nacelleCameraPitch += 360
-        }
     }
 
     /**
@@ -353,10 +323,6 @@ object ClientMouseHandler {
             return 0.0
         }
 
-        if (ClientEventHandler.isNacelleCam(player)) {
-            return 0.0
-        }
-
         if (player.vehicle is VehicleEntity) {
             val vehicle = player.vehicle as VehicleEntity
             val index = vehicle.getSeatIndex(player)
@@ -370,6 +336,11 @@ object ClientMouseHandler {
 
         if (player.isUsingItem && player.useItem.`is`(ModItems.ARTILLERY_INDICATOR.get()) && mc.options.cameraType == CameraType.FIRST_PERSON) {
             return original / (1 + 0.2 * ClientEventHandler.artilleryIndicatorZoom).coerceAtLeast(0.1)
+        }
+
+        if (ClientEventHandler.isNacelleControl(player)) {
+            // 吊舱模式：座位的 aircraft 灵敏度通常配置为 0，炮塔直接控制改用原始鼠标灵敏度
+            return original
         }
 
         val vehicle = player.vehicle

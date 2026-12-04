@@ -90,7 +90,7 @@ object OverlayTraceHandler {
         val vehicle = player.vehicle
         if (vehicle is VehicleEntity
             && vehicle.hasWeapon(vehicle.getSeatIndex(player))
-            && !ClientEventHandler.isNacelleCam(player)
+            && !ClientEventHandler.isNacelleControl(player)
         ) {
             viewVec = vehicle.getShootDirectionForHud(player, 1f)
             viewPos = vehicle.getShootPosForHud(player, 1f)
