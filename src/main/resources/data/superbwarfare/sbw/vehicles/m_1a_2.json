@@ -58,7 +58,7 @@
       "CanRotateHead": false,
       "MinPitch": -9,
       "MaxPitch": 20,
-      "Sensitivity": [1.45, 0.52, 0.8],
+      "Sensitivity": [0.45, 0.65, 0.8],
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [3.5, 0.375, 0]

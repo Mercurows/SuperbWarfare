@@ -31,6 +31,8 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     var directAimInitialized: Boolean = false
     var directAimDir: Vector3d = Vector3d(0.0, 0.0, 1.0)
     var directAimUp: Vector3d = Vector3d(0.0, 1.0, 0.0)
+    /** 鼠标输入累计（不重置 aim 的情况下防止超过半圈） */
+    var directAimAccumYaw: Float = 0f
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */
     var directActive: Boolean = false
 
@@ -97,6 +99,7 @@ class WeaponStationRuntime(val def: WeaponStationInfo) {
     var directAimInitialized: Boolean = false
     var directAimDir: org.joml.Vector3d = org.joml.Vector3d(0.0, 0.0, 1.0)
     var directAimUp: org.joml.Vector3d = org.joml.Vector3d(0.0, 1.0, 0.0)
+    var directAimAccumYaw: Float = 0f
     var directActive: Boolean = false
     var directDecelYaw: Float? = null
     var directDecelPitch: Float? = null
