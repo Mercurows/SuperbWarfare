@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.recipe
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.init.ModRecipes
 import com.atsuishio.superbwarfare.tools.TagDataParser
 import com.google.gson.JsonObject
@@ -14,7 +15,6 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.ItemTags
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.Item
@@ -147,7 +147,7 @@ class ResearchingRecipe(
         fun getResult(): ItemStack {
             if (this.resultStack != null) return this.resultStack!!
             if (!item.isEmpty()) {
-                val item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(item))
+                val item = BuiltInRegistries.ITEM.get(Mod.rl(item))
                 if (nbt != null) {
                     val tag = TagDataParser.parseObject(nbt)
                     val tmp = CompoundTag()
@@ -171,7 +171,7 @@ class ResearchingRecipe(
             if (this.list != null && !this.list!!.isEmpty()) return this.list!!
             if (this.tag.isEmpty()) return mutableListOf()
 
-            val tagKey = ItemTags.create(ResourceLocation.parse(this.tag))
+            val tagKey = ItemTags.create(Mod.rl(this.tag))
             val itemTag = BuiltInRegistries.ITEM.getTag(tagKey)
                 .map { items -> items.map { it.value() } }.getOrNull() ?: return mutableListOf()
 

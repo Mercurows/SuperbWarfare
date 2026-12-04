@@ -17,7 +17,6 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
@@ -68,16 +67,16 @@ object ScopeThermalRenderer {
     @SubscribeEvent
     fun onRegisterShaders(event: RegisterShadersEvent) {
         event.registerShader(ShaderInstance(event.resourceProvider,
-            ResourceLocation.fromNamespaceAndPath(Mod.MODID, "rendertype_scope_thermal_mask"), DefaultVertexFormat.POSITION_TEX_COLOR)) {
+            Mod.loc("rendertype_scope_thermal_mask"), DefaultVertexFormat.POSITION_TEX_COLOR)) {
             maskShader = it
         }
         event.registerShader(ShaderInstance(event.resourceProvider,
-            ResourceLocation.fromNamespaceAndPath(Mod.MODID, "rendertype_scope_thermal"), DefaultVertexFormat.POSITION_TEX)) {
+            Mod.loc("rendertype_scope_thermal"), DefaultVertexFormat.POSITION_TEX)) {
             surfaceShader = it
         }
         // 护目镜/载具热成像：黑白、无描边，保留像素化与噪点，和镜内的冷热配色区分开
         event.registerShader(ShaderInstance(event.resourceProvider,
-            ResourceLocation.fromNamespaceAndPath(Mod.MODID, "rendertype_thermal_vision"), DefaultVertexFormat.POSITION_TEX)) {
+            Mod.loc("rendertype_thermal_vision"), DefaultVertexFormat.POSITION_TEX)) {
             visionShader = it
         }
     }
@@ -203,9 +202,9 @@ object ScopeThermalRenderer {
         }
     }
 
-    private val solidTexture = ResourceLocation.fromNamespaceAndPath(Mod.MODID, "textures/entity/white.png")
+    private val solidTexture = Mod.loc("textures/entity/white.png")
     // Same memoized type used by EntityRenderDispatcher; its ground quads are not heat sources.
-    private val shadowType = RenderType.entityShadow(ResourceLocation.fromNamespaceAndPath("minecraft", "textures/misc/shadow.png"))
+    private val shadowType = RenderType.entityShadow(Mod.rl("minecraft", "textures/misc/shadow.png"))
     private var solidType: RenderType? = null
 
     private fun solidMaskType(): RenderType =

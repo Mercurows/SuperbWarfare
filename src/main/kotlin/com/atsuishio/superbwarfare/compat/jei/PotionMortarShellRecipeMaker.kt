@@ -1,11 +1,11 @@
 package com.atsuishio.superbwarfare.compat.jei
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.init.ModItems
 import net.minecraft.core.Holder
 import net.minecraft.core.NonNullList
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.BuiltInRegistries
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.alchemy.PotionContents
@@ -32,7 +32,7 @@ object PotionMortarShellRecipeMaker {
                 Ingredient.EMPTY, ingredient, Ingredient.EMPTY
             )
 
-            val id = ResourceLocation.withDefaultNamespace(group + "." + output.descriptionId)
+            val id = Mod.mcloc(group + "." + output.descriptionId)
             RecipeHolder(
                 id, ShapedRecipe(
                     group,

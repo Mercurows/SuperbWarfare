@@ -8,7 +8,6 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
 import net.neoforged.neoforge.client.event.RegisterShadersEvent
@@ -34,7 +33,7 @@ object ScopeLensShader {
         event.registerShader(
             ShaderInstance(
                 event.resourceProvider,
-                ResourceLocation.fromNamespaceAndPath(Mod.MODID, "rendertype_scope_lens"),
+                Mod.loc("rendertype_scope_lens"),
                 DefaultVertexFormat.NEW_ENTITY
             )
         ) { shader = it }

@@ -72,7 +72,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     override fun getTextureLocation(entity: T): ResourceLocation {
         val (_, namespace, id) = entity.type.descriptionId.split(".")
-        return ResourceLocation.fromNamespaceAndPath(namespace, "textures/bedrock/vehicle/$id.png")
+        return Mod.rl(namespace, "textures/bedrock/vehicle/$id.png")
     }
 
     open fun getEmissiveTextureLocation(poseStack: PoseStack, entity: T): ResourceLocation? {

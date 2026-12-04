@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
@@ -292,7 +293,7 @@ open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) 
     }
 
     open fun generateWreckageLoot() {
-        val data = WreckageLootDataManager.getLootData(ResourceLocation.parse(this.vehicleName)) ?: return
+        val data = WreckageLootDataManager.getLootData(Mod.rl(this.vehicleName)) ?: return
         val pools = data.pools
         if (pools.isEmpty()) return
         pools.forEach { pool ->
@@ -322,7 +323,7 @@ open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) 
                     if (random > chance) return@forEach
 
                     val name = entry.name
-                    val item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(name))
+                    val item = BuiltInRegistries.ITEM.get(Mod.rl(name))
                     val count = entry.count
                     val entity = ItemEntity(level(), x, (y + 1), z, ItemStack(item, count))
                     entity.setPickUpDelay(10)

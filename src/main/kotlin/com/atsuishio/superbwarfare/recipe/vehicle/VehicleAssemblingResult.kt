@@ -13,7 +13,6 @@ import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.RegistryFriendlyByteBuf
 import net.minecraft.network.codec.ByteBufCodecs
 import net.minecraft.network.codec.StreamCodec
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.item.ItemStack
 
@@ -58,7 +57,7 @@ class VehicleAssemblingResult {
                 this.result = createInstance(type).copyWithCount(count)
             }
         } else if (!itemString.isEmpty()) {
-            val location = ResourceLocation.parse(itemString)
+            val location = Mod.rl(itemString)
             val item = BuiltInRegistries.ITEM.get(location)
             if (nbt != null) {
                 val tag = TagDataParser.parseObject(nbt)

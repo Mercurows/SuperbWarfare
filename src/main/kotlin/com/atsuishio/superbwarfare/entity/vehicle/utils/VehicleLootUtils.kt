@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.loot.WreckageLootData
 import com.atsuishio.superbwarfare.data.loot.WreckageLootDataManager
@@ -64,7 +65,7 @@ object VehicleLootUtils {
 
                     if (random > chance) return@forEach
                     val name = entry.name
-                    val item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(name))
+                    val item = BuiltInRegistries.ITEM.get(Mod.rl(name))
                     val count = entry.count
                     val entity =
                         ItemEntity(vehicle.level(), vehicle.x, (vehicle.y + 1), vehicle.z, ItemStack(item, count))

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.capability.living.PhosphorusFireCapability
 import com.atsuishio.superbwarfare.tools.mc
 import com.mojang.blaze3d.vertex.PoseStack
@@ -8,7 +9,6 @@ import net.minecraft.client.model.EntityModel
 import net.minecraft.client.renderer.Sheets
 import net.minecraft.client.renderer.texture.TextureAtlas
 import net.minecraft.client.resources.model.Material
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.LivingEntity
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
@@ -27,9 +27,9 @@ object PhosphorusFireRenderer {
         val stack = event.poseStack
 
         val sprite1 =
-            Material(TextureAtlas.LOCATION_BLOCKS, ResourceLocation.withDefaultNamespace("block/soul_fire_0")).sprite()
+            Material(TextureAtlas.LOCATION_BLOCKS, Mod.mcloc("block/soul_fire_0")).sprite()
         val sprite2 =
-            Material(TextureAtlas.LOCATION_BLOCKS, ResourceLocation.withDefaultNamespace("block/soul_fire_1")).sprite()
+            Material(TextureAtlas.LOCATION_BLOCKS, Mod.mcloc("block/soul_fire_1")).sprite()
 
         stack.pushPose()
         val size = entity.bbWidth * 1.6f

@@ -10,7 +10,6 @@ import com.atsuishio.superbwarfare.init.ModPerks
 import net.minecraft.client.renderer.block.model.BlockModel
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.data.PackOutput
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.level.block.Block
@@ -96,7 +95,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         gunItem(ModItems.FIRE_AXE)
 
         simpleItem(ModItems.VEHICLE_GUN)
-        withExistingParent(ModItems.EMPTY_GUN.id.path, ResourceLocation.withDefaultNamespace("item/generated"))
+        withExistingParent(ModItems.EMPTY_GUN.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/vehicle_gun"))
         simpleItem(ModItems.MORTAR_SHELL)
         simpleItem(ModItems.LARGE_SHELL_AP)
@@ -524,7 +523,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
     }
 
     private fun simpleItem(item: DeferredHolder<Item, out Item>, location: String = ""): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation.withDefaultNamespace("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + location + item.id.path))
     }
 
@@ -533,7 +532,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         location: String,
         renderType: String
     ): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation.withDefaultNamespace("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + location + item.id.path)).renderType(renderType)
     }
 
@@ -545,22 +544,22 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
     }
 
     private fun gunBlueprintItem(item: DeferredHolder<Item, out Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation.withDefaultNamespace("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/gun_blueprint"))
     }
 
     private fun cannonBlueprintItem(item: DeferredHolder<Item, out Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation.withDefaultNamespace("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/cannon_blueprint"))
     }
 
     private fun handheldItem(item: DeferredHolder<Item, out Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation.withDefaultNamespace("item/handheld"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/handheld"))
             .texture("layer0", loc("item/" + item.id.path))
     }
 
     private fun gunIcon(item: DeferredHolder<Item, out Item>, name: String): ItemModelBuilder {
-        return withExistingParent(item.id.path + "_icon", ResourceLocation.withDefaultNamespace("item/generated"))
+        return withExistingParent(item.id.path + "_icon", Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + name + "_icon"))
     }
 

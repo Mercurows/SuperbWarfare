@@ -120,7 +120,7 @@ object GunAnimationControllers : ResourceManagerReloadListener {
                 val definition = resource.openAsReader().use { Json.decodeFromString<Definition>(it.readText()) }
                 val names = validate(definition)
                 val script = definition.script?.let {
-                    val key = ResourceLocation.parse(it)
+                    val key = Mod.rl(it)
                     val file = key.withPath { path -> "scripts/animation_controllers/$path.js" }
                     val source = manager.getResourceOrThrow(file).openAsReader().use { reader -> reader.readText() }
                     withContext { cx -> cx.compileString(source, file.toString(), 1, null) }

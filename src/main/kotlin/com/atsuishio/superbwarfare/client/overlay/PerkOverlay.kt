@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.overlay
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.overlay.ammo.AmmoHudText
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
@@ -368,7 +369,7 @@ object PerkOverlay : CommonOverlay("perks") {
                     it.setInlineStyleProperty("opacity", if (available) "1" else "0")
                 }
             }
-            val perkId = ResourceLocation.parse(entry.id)
+            val perkId = Mod.rl(entry.id)
             val name = I18n.get("item.${perkId.namespace}.${perkId.path}")
             val detail = entry.detail
             label("name-$index", if (detail.text.isEmpty()) name else "$name  ${detail.text}")

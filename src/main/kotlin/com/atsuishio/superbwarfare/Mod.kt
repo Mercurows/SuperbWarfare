@@ -167,6 +167,12 @@ class Mod(bus: IEventBus, container: ModContainer) {
         fun loc(path: String): ResourceLocation = ResourceLocation.fromNamespaceAndPath(MODID, path)
 
         @JvmStatic
+        fun mcloc(path: String): ResourceLocation = rl(ResourceLocation.DEFAULT_NAMESPACE, path)
+
+        @JvmStatic
+        fun rl(location: String): ResourceLocation = ResourceLocation.parse(location)
+
+        @JvmStatic
         fun rl(namespace: String, path: String): ResourceLocation = ResourceLocation.fromNamespaceAndPath(namespace, path)
 
         private val SERVER_QUEUE = ConcurrentLinkedQueue<Task>()

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.block.entity
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.block.LuckyContainerBlock
 import com.atsuishio.superbwarfare.client.animation.block.LuckyContainerBlockAnimationInstance
@@ -70,10 +71,10 @@ open class LuckyContainerBlockEntity(pos: BlockPos, state: BlockState) :
 
     private fun loadFromTag(tag: CompoundTag) {
         if (tag.contains("Location", 8)) {
-            this.location = ResourceLocation.parse(tag.getString("Location"))
+            this.location = Mod.rl(tag.getString("Location"))
         }
         if (tag.contains("Icon", 8)) {
-            this.icon = ResourceLocation.parse(tag.getString("Icon"))
+            this.icon = Mod.rl(tag.getString("Icon"))
         }
         this.tick = tag.getInt("Tick")
         this.opened = tag.getBoolean("Opened")
@@ -93,7 +94,7 @@ open class LuckyContainerBlockEntity(pos: BlockPos, state: BlockState) :
     override fun loadAdditional(tag: CompoundTag, registries: HolderLookup.Provider) {
         super.loadAdditional(tag, registries)
         if (tag.contains("Location", 8)) {
-            this.location = ResourceLocation.parse(tag.getString("Location"))
+            this.location = Mod.rl(tag.getString("Location"))
         }
     }
 
