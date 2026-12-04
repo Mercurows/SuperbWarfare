@@ -85,15 +85,5 @@
       "PitchRange": [-42.5, 90],
       "HasTurnSounds": true
     }
-  ],
-  "OBB": [
-    {
-      "Part": "Turret",
-      "Turret": "main",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main"
-    }
   ]
 }

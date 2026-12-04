@@ -99,38 +99,6 @@
       "Part": "SubEngine",
       "Size": [1, 1.125, 3.625],
       "Position": [-14.5, 5.4375, 1.5]
-    },
-    {
-      "Part": "Turret",
-      "Turret": "m61a",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:m61a",
-      "Rotation": "Turret:m61a"
-    },
-    {
-      "Part": "Turret",
-      "Turret": "m61b",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:m61b",
-      "Rotation": "Turret:m61b"
-    },
-    {
-      "Part": "Turret",
-      "Turret": "bofors",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:bofors",
-      "Rotation": "Turret:bofors"
-    },
-    {
-      "Part": "Turret",
-      "Turret": "m102",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:m102",
-      "Rotation": "Turret:m102"
     }
   ],
   "Seats": [

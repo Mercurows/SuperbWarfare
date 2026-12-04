@@ -345,14 +345,6 @@
       "Transform": "Barrel:main",
       "Rotation": "Barrel:main",
       "Turret": "main"
-    },
-    {
-      "Part": "Turret",
-      "Turret": "hmg",
-      "Size": [0.5, 0.5, 0.5],
-      "Position": [0, 0, 0],
-      "Transform": "Turret:hmg",
-      "Rotation": "Turret:hmg"
     }
   ],
   "Turrets": [

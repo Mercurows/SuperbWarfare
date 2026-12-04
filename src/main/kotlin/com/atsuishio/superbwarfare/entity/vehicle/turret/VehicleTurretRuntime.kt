@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.turret
 import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WeaponStationInfo
 import net.minecraft.util.Mth
+import org.joml.Matrix4d
 import org.joml.Vector3d
 
 /** 一个炮塔的运行时状态（所有炮塔同构）。 */
@@ -36,13 +37,13 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */
     var directActive: Boolean = false
 
-    /** 直接鼠标控制的惯性角速度（度/tick） */
+    /** 直接鼠标控制的瞄准惯性角速度（度/tick），不含车体稳定补偿。 */
     var directYawVelocity: Float = 0f
     var directPitchVelocity: Float = 0f
 
-    /** 松开鼠标后的惯性减速目标，避免越过目标后回弹 */
-    var directDecelYaw: Float? = null
-    var directDecelPitch: Float? = null
+    /** 双稳参考与释放时冻结的惯性坐标系；不把车体补偿计入瞄准惯性。 */
+    internal var directPreviousRotation: Matrix4d? = null
+    internal var directCoast: DirectAimCoast? = null
 
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
@@ -101,8 +102,8 @@ class WeaponStationRuntime(val def: WeaponStationInfo) {
     var directAimUp: org.joml.Vector3d = org.joml.Vector3d(0.0, 1.0, 0.0)
     var directAimAccumYaw: Float = 0f
     var directActive: Boolean = false
-    var directDecelYaw: Float? = null
-    var directDecelPitch: Float? = null
+    internal var directPreviousRotation: Matrix4d? = null
+    internal var directCoast: DirectAimCoast? = null
 
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
