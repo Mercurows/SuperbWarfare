@@ -33,7 +33,6 @@ import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.TickEvent.ClientTickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.ModList
-import net.minecraftforge.fml.ModLoadingContext
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.config.ModConfig
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
@@ -52,11 +51,11 @@ private typealias Task = AbstractMap.SimpleEntry<Runnable, Int>
 @Mod(com.atsuishio.superbwarfare.Mod.MODID)
 class Mod {
     init {
-        with(ModLoadingContext.get()) {
-            registerConfig(ModConfig.Type.CLIENT, CLIENT_CONFIG)
-            registerConfig(ModConfig.Type.COMMON, COMMON_CONFIG)
-            registerConfig(ModConfig.Type.SERVER, SERVER_CONFIG)
-        }
+        // Kotlin for Forge 4.11.0 invokes the no-arg mod constructor.
+        val container = ModList.get().getModContainerById(MODID).orElseThrow()
+        container.addConfig(ModConfig(ModConfig.Type.CLIENT, CLIENT_CONFIG, container))
+        container.addConfig(ModConfig(ModConfig.Type.COMMON, COMMON_CONFIG, container))
+        container.addConfig(ModConfig(ModConfig.Type.SERVER, SERVER_CONFIG, container))
 
         val bus = MOD_BUS
 
@@ -176,10 +175,17 @@ class Mod {
         val LOGGER: Logger = LogManager.getLogger(com.atsuishio.superbwarfare.Mod::class.java)
 
         @JvmStatic
-        fun loc(path: String): ResourceLocation = ResourceLocation(MODID, path)
+        fun loc(path: String): ResourceLocation = ResourceLocation.fromNamespaceAndPath(MODID, path)
 
         @JvmStatic
-        fun rl(namespace: String, path: String): ResourceLocation = ResourceLocation(namespace, path)
+        fun mcloc(path: String): ResourceLocation = rl(ResourceLocation.DEFAULT_NAMESPACE, path)
+
+        @JvmStatic
+        fun rl(namespace: String, path: String): ResourceLocation =
+            ResourceLocation.fromNamespaceAndPath(namespace, path)
+
+        @JvmStatic
+        fun rl(location: String): ResourceLocation = ResourceLocation.parse(location)
 
         private val SERVER_QUEUE = ConcurrentLinkedQueue<Task>()
         private val CLIENT_QUEUE = ConcurrentLinkedQueue<Task>()

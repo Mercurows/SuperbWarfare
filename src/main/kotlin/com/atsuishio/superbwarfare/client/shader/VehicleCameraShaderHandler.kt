@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.shader
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
@@ -15,7 +16,7 @@ import net.minecraftforge.api.distmarker.OnlyIn
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent
 import net.minecraftforge.client.event.RenderLevelStageEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
-import net.minecraftforge.fml.common.Mod
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber
 
 /**
  * 应用载具数据里配置的第一/第三人称视角后处理：
@@ -29,7 +30,7 @@ import net.minecraftforge.fml.common.Mod
  * F1 隐藏 GUI 时不会触发 RenderGuiEvent，退回 RenderLevelStageEvent.AFTER_LEVEL。
  */
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(value = [Dist.CLIENT], bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(value = [Dist.CLIENT], bus = EventBusSubscriber.Bus.MOD)
 object VehicleCameraShaderHandler : ResourceManagerReloadListener {
     private val chains = mutableMapOf<ResourceLocation, PostChain>()
     private val unavailable = mutableSetOf<ResourceLocation>()
@@ -103,7 +104,7 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
     }
 
     private fun chainFor(minecraft: Minecraft, shader: ResourceLocation): PostChain? {
-        val postId = ResourceLocation(shader.namespace, "shaders/post/${shader.path}.json")
+        val postId = Mod.rl(shader.namespace, "shaders/post/${shader.path}.json")
         chains[postId]?.let { return it }
         if (postId in unavailable) return null
 

@@ -30,7 +30,6 @@ import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.ENV_RATE_RECOMPUTE_INTERVAL
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.OBB_GROUND_CACHE_TICKS
@@ -3779,7 +3778,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     override fun isInLava(): Boolean {
         if (getCollisionOBB() == null) return super.isInLava()
         return isInFluidType { type, _ ->
-            type === ForgeRegistries.FLUID_TYPES.get().getValue(ResourceLocation("minecraft", "lava"))
+            type === ForgeRegistries.FLUID_TYPES.get().getValue(Mod.mcloc("lava"))
         }
     }
 

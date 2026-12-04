@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.animation.entity
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.entity.projectile.BasicGeoProjectileEntity
 import com.maydaymemory.mae.basic.Pose
 import com.maydaymemory.mae.control.statemachine.AnimationStateMachine
@@ -26,6 +27,6 @@ open class BasicProjectileAnimationInstance<T>(
 
     open fun getAnimationLocation(entity: T): ResourceLocation {
         val (_,  namespace, id) = entity.type.descriptionId.split(".")
-        return ResourceLocation(namespace, "animations/bedrock/projectile/$id.animation.json")
+        return Mod.rl(namespace, "animations/bedrock/projectile/$id.animation.json")
     }
 }

@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.init.ModItems.Materials
 import com.atsuishio.superbwarfare.init.ModPerks
 import net.minecraft.client.renderer.block.model.BlockModel
 import net.minecraft.data.PackOutput
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemDisplayContext
 import net.minecraft.world.level.block.Block
@@ -95,7 +94,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         gunItem(ModItems.FIRE_AXE)
 
         simpleItem(ModItems.VEHICLE_GUN)
-        withExistingParent(ModItems.EMPTY_GUN.id.path, ResourceLocation("item/generated"))
+        withExistingParent(ModItems.EMPTY_GUN.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/vehicle_gun"))
         simpleItem(ModItems.MORTAR_SHELL)
         simpleItem(ModItems.LARGE_SHELL_AP)
@@ -492,7 +491,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         getBuilder("resonance_base").parent(UncheckedModelFile(modLoc("displaysettings/resonance_base")))
         getBuilder("shelf").parent(UncheckedModelFile("builtin/entity"))
             .guiLight(BlockModel.GuiLight.SIDE)
-            .texture("particle", mcLoc("block/white_concrete"))
+            .texture("particle", Mod.mcloc("block/white_concrete"))
             .transforms()
             .transform(ItemDisplayContext.GUI).rotation(30f, 225f, 0f).scale(0.625f).end()
             .transform(ItemDisplayContext.GROUND).translation(0f, 3f, 0f).scale(0.25f).end()
@@ -523,12 +522,12 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
     }
 
     private fun simpleItem(item: RegistryObject<Item>, location: String = ""): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + location + item.id.path))
     }
 
     private fun simpleItem(item: RegistryObject<Item>, location: String, renderType: String): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + location + item.id.path)).renderType(renderType)
     }
 
@@ -540,22 +539,22 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
     }
 
     private fun gunBlueprintItem(item: RegistryObject<Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/gun_blueprint"))
     }
 
     private fun cannonBlueprintItem(item: RegistryObject<Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation("item/generated"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/cannon_blueprint"))
     }
 
     private fun handheldItem(item: RegistryObject<Item>): ItemModelBuilder {
-        return withExistingParent(item.id.path, ResourceLocation("item/handheld"))
+        return withExistingParent(item.id.path, Mod.mcloc("item/handheld"))
             .texture("layer0", loc("item/" + item.id.path))
     }
 
     private fun gunIcon(item: RegistryObject<Item>, name: String): ItemModelBuilder {
-        return withExistingParent(item.id.path + "_icon", ResourceLocation("item/generated"))
+        return withExistingParent(item.id.path + "_icon", Mod.mcloc("item/generated"))
             .texture("layer0", loc("item/" + name + "_icon"))
     }
 

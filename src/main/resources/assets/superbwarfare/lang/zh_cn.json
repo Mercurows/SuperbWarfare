@@ -1,10 +1,4 @@
 {
-  "controlify.binding.superbwarfare.next_weapon": "下一个武器 / 瞄具 / 缩放",
-  "controlify.binding.superbwarfare.previous_weapon": "上一个武器 / 瞄具 / 缩放",
-  "controlify.binding.superbwarfare.vehicle_reload": "载具武器换弹",
-  "controlify.binding.superbwarfare.seek_or_free_camera": "锁定 / 自由视角",
-  "controlify.radial.superbwarfare.vehicle": "载具动作",
-  "controlify.radial.superbwarfare.eject": "弹射",
   "item_group.superbwarfare.guns": "卓越前线：枪械",
   "item_group.superbwarfare.melee": "卓越前线：近战",
   "item_group.superbwarfare.perk": "卓越前线：模组",
@@ -2112,5 +2106,12 @@
   "superbwarfare.ponder.charging_station_intro.text_1": "充电站是一个为本模组载具和炮塔无线提供电力的方块",
   "superbwarfare.ponder.charging_station_intro.text_2": "无线充电范围默认是以充电站为中心半径8格",
   "superbwarfare.ponder.charging_station_intro.text_3": "充电站内放入燃料或食物来给充电站发电",
-  "superbwarfare.ponder.charging_station_intro.text_4": "同时也支持其他模组的能量导入充电站"
+  "superbwarfare.ponder.charging_station_intro.text_4": "同时也支持其他模组的能量导入充电站",
+
+  "controlify.binding.superbwarfare.next_weapon": "下一个武器 / 瞄准 / 缩放",
+  "controlify.binding.superbwarfare.previous_weapon": "上一个武器 / 瞄准 / 缩放",
+  "controlify.binding.superbwarfare.vehicle_reload": "载具武器换弹",
+  "controlify.binding.superbwarfare.seek_or_free_camera": "锁定 / 自由视角",
+  "controlify.radial.superbwarfare.vehicle": "载具操控",
+  "controlify.radial.superbwarfare.eject": "弹射"
 }

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.gun
 
+import com.atsuishio.superbwarfare.Mod
 import net.minecraft.client.Minecraft
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
@@ -59,7 +60,7 @@ object GunEmissiveTextures : SimplePreparableReloadListener<Unit>() {
         val path = texture.path
         if (!path.endsWith(EXTENSION)) return null
 
-        val emissive = ResourceLocation(
+        val emissive = Mod.rl(
             texture.namespace,
             path.substring(0, path.length - EXTENSION.length) + SUFFIX + EXTENSION
         )

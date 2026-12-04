@@ -1,9 +1,8 @@
 package com.atsuishio.superbwarfare.compat.jei
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.init.ModItems
-import mezz.jei.api.constants.ModIds
 import net.minecraft.core.NonNullList
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.alchemy.PotionUtils
@@ -30,7 +29,7 @@ object PotionMortarShellRecipeMaker {
                     ingredient, potionIngredient, ingredient,
                     Ingredient.EMPTY, ingredient, Ingredient.EMPTY
                 )
-                val id = ResourceLocation(ModIds.MINECRAFT_ID, "$group.${output.descriptionId}")
+                val id = Mod.mcloc("$group.${output.descriptionId}")
                 ShapedRecipe(id, group, CraftingBookCategory.MISC, 3, 3, inputs, output)
             }
             .toList()

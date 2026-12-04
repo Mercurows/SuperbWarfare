@@ -35,7 +35,7 @@ object ModParticleRenderTypes {
         event.registerShader(
             ShaderInstance(
                 resourceProvider,
-                ResourceLocation(Mod.MODID, "rendertype_particle_soft"),
+                Mod.loc("rendertype_particle_soft"),
                 DefaultVertexFormat.PARTICLE
             )
         ) { shader -> softParticleShader = shader }

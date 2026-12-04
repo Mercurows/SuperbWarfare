@@ -7,7 +7,6 @@ import com.atsuishio.superbwarfare.data.StringOrObjectFactory
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.core.registries.Registries
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.item.crafting.Ingredient
 import net.minecraftforge.registries.ForgeRegistries
@@ -52,9 +51,9 @@ class VehicleAssemblingIngredient : DeserializeFromString {
 
         val id = matcher.group("id")
         ingredientObject = if (matcher.group("prefix") == "#") {
-            Ingredient.of(TagKey.create(Registries.ITEM, ResourceLocation(id)))
+            Ingredient.of(TagKey.create(Registries.ITEM, Mod.rl(id)))
         } else {
-            Ingredient.of(ForgeRegistries.ITEMS.getValue(ResourceLocation(id)))
+            Ingredient.of(ForgeRegistries.ITEMS.getValue(Mod.rl(id)))
         }
     }
 

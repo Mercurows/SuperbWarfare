@@ -17,7 +17,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
@@ -76,7 +75,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     override fun getTextureLocation(entity: T): ResourceLocation {
         val (_, namespace, id) = entity.type.descriptionId.split(".")
-        return ResourceLocation(namespace, "textures/bedrock/vehicle/$id.png")
+        return Mod.rl(namespace, "textures/bedrock/vehicle/$id.png")
     }
 
     open fun getEmissiveTextureLocation(poseStack: PoseStack, entity: T): ResourceLocation? {

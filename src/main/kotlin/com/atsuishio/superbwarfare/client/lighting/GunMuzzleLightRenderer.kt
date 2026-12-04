@@ -15,7 +15,6 @@ import com.mojang.logging.LogUtils
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.client.renderer.ShaderInstance
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
@@ -64,7 +63,7 @@ object GunMuzzleLightRenderer {
     @JvmStatic
     fun onRegisterShaders(event: RegisterShadersEvent) {
         event.registerShader(ShaderInstance(event.resourceProvider,
-            ResourceLocation(Mod.MODID, "gun_muzzle_light"), DefaultVertexFormat.POSITION)) {
+            Mod.loc("gun_muzzle_light"), DefaultVertexFormat.POSITION)) {
             shader = it
             failed = false
             close()

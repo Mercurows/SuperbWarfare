@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.compat.clothconfig
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.compat.clothconfig.client.ControlClothConfig
 import com.atsuishio.superbwarfare.compat.clothconfig.client.DisplayClothConfig
 import com.atsuishio.superbwarfare.compat.clothconfig.client.KillMessageClothConfig
@@ -9,7 +10,7 @@ import me.shedaniel.clothconfig2.api.ConfigBuilder
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory
-import net.minecraftforge.fml.ModLoadingContext
+import net.minecraftforge.fml.ModList
 
 object ClothConfigHelper {
     val configBuilder: ConfigBuilder
@@ -31,8 +32,10 @@ object ClothConfigHelper {
         }
 
     fun registerScreen() {
-        ModLoadingContext.get().registerExtensionPoint(ConfigScreenFactory::class.java)
-        { ConfigScreenFactory { _, parent -> getConfigScreen(parent) } }
+        val container = ModList.get().getModContainerById(Mod.MODID).orElseThrow()
+        container.registerExtensionPoint(ConfigScreenFactory::class.java) {
+            ConfigScreenFactory { _, parent -> getConfigScreen(parent) }
+        }
     }
 
     fun getConfigScreen(parent: Screen?): Screen? {

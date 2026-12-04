@@ -7,7 +7,6 @@ import net.minecraft.core.HolderLookup
 import net.minecraft.core.registries.Registries
 import net.minecraft.data.PackOutput
 import net.minecraft.data.tags.EntityTypeTagsProvider
-import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.EntityType
 import net.minecraftforge.common.data.ExistingFileHelper
@@ -47,12 +46,12 @@ class ModEntityTypeTagProvider(
         )
 
         this.tag(ModTags.EntityTypes.NO_EXPERIENCE).add(ModEntities.TARGET.get(), ModEntities.DPS_GENERATOR.get())
-            .addOptional(ResourceLocation("dummmmmmy", "target_dummy"))
-            .addOptional(ResourceLocation("powerful_dummy", "test_dummy"))
+            .addOptional(Mod.rl("dummmmmmy", "target_dummy"))
+            .addOptional(Mod.rl("powerful_dummy", "test_dummy"))
 
         this.tag(ModTags.EntityTypes.CAN_REPAIR).add(
             EntityType.IRON_GOLEM
-        ).addOptional(ResourceLocation("touhou_little_maid", "maid"))
+        ).addOptional(Mod.rl("touhou_little_maid", "maid"))
 
         this.tag(ModTags.EntityTypes.MINE).add(
             ModEntities.BLU_43.get(),
@@ -91,21 +90,21 @@ class ModEntityTypeTagProvider(
             EntityType.AREA_EFFECT_CLOUD,
             ModEntities.CLAYMORE.get(),
             ModEntities.C4.get()
-        ).addOptional(ResourceLocation("touhou_little_maid", "power_point"))
-            .addOptional(ResourceLocation("evilcraft", "vengeance_spirit"))
-            .addOptional(ResourceLocation("mts", "builder_rendering"))
-            .addOptional(ResourceLocation("create", "carriage_contraption"))
-            .addOptional(ResourceLocation("create", "stationary_contraption"))
-            .addOptional(ResourceLocation("create", "gantry_contraption"))
-            .addOptional(ResourceLocation("create", "super_glue"))
-            .addOptional(ResourceLocation("zombiekit", "flares"))
+        ).addOptional(Mod.rl("touhou_little_maid", "power_point"))
+            .addOptional(Mod.rl("evilcraft", "vengeance_spirit"))
+            .addOptional(Mod.rl("mts", "builder_rendering"))
+            .addOptional(Mod.rl("create", "carriage_contraption"))
+            .addOptional(Mod.rl("create", "stationary_contraption"))
+            .addOptional(Mod.rl("create", "gantry_contraption"))
+            .addOptional(Mod.rl("create", "super_glue"))
+            .addOptional(Mod.rl("zombiekit", "flares"))
 
         this.tag(ModTags.EntityTypes.BIOGAS_GENERATOR_WHITELIST).add(
             EntityType.PLAYER,
             EntityType.VILLAGER,
             EntityType.WANDERING_TRADER,
         ).addTag(ModTags.EntityTypes.SENPAI)
-            .addOptional(ResourceLocation("touhou_little_maid", "maid"))
+            .addOptional(Mod.rl("touhou_little_maid", "maid"))
 
         this.tag(ModTags.EntityTypes.SENPAI).add(
             ModEntities.SENPAI.get(),
@@ -115,7 +114,7 @@ class ModEntityTypeTagProvider(
         this.tag(
             TagKey.create(
                 Registries.ENTITY_TYPE,
-                ResourceLocation("touhou_little_maid", "maid_vehicle_rotate_blocklist")
+                Mod.rl("touhou_little_maid", "maid_vehicle_rotate_blocklist")
             )
         ).add(
             ModEntities.TYPE_63.get(),

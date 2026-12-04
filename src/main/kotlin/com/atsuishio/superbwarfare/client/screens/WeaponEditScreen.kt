@@ -465,7 +465,7 @@ class WeaponEditScreen(private val stack: ItemStack) : ApricityScreen(DOCUMENT_P
     private fun renderSharingPreview(preset: GunModificationPreset) {
         val doc = linkedDocument ?: return
         val summary = doc.getElementById("code-summary") ?: return
-        val gunItem = ForgeRegistries.ITEMS.getValue(ResourceLocation(GunModificationCode.fullId(preset.gun)))
+        val gunItem = ForgeRegistries.ITEMS.getValue(Mod.rl(GunModificationCode.fullId(preset.gun)))
         doc.getElementById("code-gun")?.textContent = gunItem?.let { ItemStack(it).hoverName.string }
             ?: GunModificationCode.fullId(preset.gun)
         doc.getElementById("code-mode")?.let {
@@ -488,7 +488,7 @@ class WeaponEditScreen(private val stack: ItemStack) : ApricityScreen(DOCUMENT_P
                 continue
             }
             for ((index, entry) in entries.withIndex()) {
-                val id = ResourceLocation(GunModificationCode.fullId(entry.id))
+                val id = Mod.rl(GunModificationCode.fullId(entry.id))
                 val item = GunModificationService.itemFor(id)
                 val definition = AttachmentDefinition.from(id)
                 val card = doc.createHTML("""<div class="code-entry">

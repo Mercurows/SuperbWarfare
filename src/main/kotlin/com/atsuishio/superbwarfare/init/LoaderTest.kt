@@ -169,7 +169,7 @@ object TestLoader {
 
     private fun registerVehicles(namespace: String, entries: Map<String, VehicleRegisterInfo>, event: RegisterEvent) {
         for ((id, info) in entries) {
-            val location = ResourceLocation(namespace, id)
+            val location = Mod.rl(namespace, id)
             if (event.getForgeRegistry<EntityType<*>>()?.containsKey(location) == true) {
                 Mod.LOGGER.error("[sbw-loader] entity {} already exists, skipping {}", location, MANIFEST_PATH)
                 continue
@@ -185,7 +185,7 @@ object TestLoader {
 
     private fun registerProjectiles(namespace: String, entries: Map<String, ProjectileRegisterInfo>, event: RegisterEvent) {
         for ((id, info) in entries) {
-            val location = ResourceLocation(namespace, id)
+            val location = Mod.rl(namespace, id)
             if (event.getForgeRegistry<EntityType<*>>()?.containsKey(location) == true) {
                 Mod.LOGGER.error("[sbw-loader] entity {} already exists, skipping {}", location, MANIFEST_PATH)
                 continue
@@ -207,7 +207,7 @@ object TestLoader {
         itemSupplier: (ResourceLocation, Item.Properties) -> Item = { _, properties -> Item(properties) }
     ) {
         for ((id, item) in itemEntry) {
-            val location = ResourceLocation(namespace, id)
+            val location = Mod.rl(namespace, id)
 
             // 所属 mod 自己注册了同名物品时让给它：我们只是"代注册"，不抢所有权。
             if (event.getForgeRegistry<Item>()?.containsKey(location) == true) {
@@ -221,7 +221,7 @@ object TestLoader {
             event.register(Registries.ITEM, location) {
                 item.create { itemSupplier(location, it) }.also { registered ->
                     item.itemTabs.distinct().forEach { tab ->
-                        tabItems.getOrPut(ResourceLocation(tab)) { mutableListOf() }.add(registered)
+                        tabItems.getOrPut(Mod.rl(tab)) { mutableListOf() }.add(registered)
                     }
                 }
             }

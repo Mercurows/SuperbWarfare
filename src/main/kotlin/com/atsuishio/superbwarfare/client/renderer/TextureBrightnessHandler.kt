@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.tools.mc
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.renderer.texture.DynamicTexture
@@ -26,7 +27,7 @@ object TextureBrightnessHandler {
             val brightenedImage = brightenImage(originalImage, brightnessMultiplier)
 
             // 3. 创建新的纹理资源
-            val newTextureLoc = ResourceLocation(
+            val newTextureLoc = Mod.rl(
                 originalTextureLoc.namespace,
                 originalTextureLoc.path.replace(".png", "_bright.png")
             )

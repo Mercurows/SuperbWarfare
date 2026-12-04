@@ -1,10 +1,4 @@
 {
-  "controlify.binding.superbwarfare.next_weapon": "Next weapon / scope / zoom",
-  "controlify.binding.superbwarfare.previous_weapon": "Previous weapon / scope / zoom",
-  "controlify.binding.superbwarfare.vehicle_reload": "Reload vehicle weapon",
-  "controlify.binding.superbwarfare.seek_or_free_camera": "Lock-on / free camera",
-  "controlify.radial.superbwarfare.vehicle": "Vehicle actions",
-  "controlify.radial.superbwarfare.eject": "Eject",
   "item_group.superbwarfare.guns": "Superb Warfare Guns",
   "item_group.superbwarfare.melee": "Superb Warfare Melee Weapons",
   "item_group.superbwarfare.perk": "Superb Warfare Perks",
@@ -2112,5 +2106,12 @@
   "superbwarfare.ponder.charging_station_intro.text_1": "The Charging Station wirelessly provides power to vehicles and turrets from this mod",
   "superbwarfare.ponder.charging_station_intro.text_2": "The default wireless charging range is an 8-block radius centered on the station",
   "superbwarfare.ponder.charging_station_intro.text_3": "Insert fuel or food into the Charging Station to generate power",
-  "superbwarfare.ponder.charging_station_intro.text_4": "Energy from other mods can also be imported into the Charging Station"
+  "superbwarfare.ponder.charging_station_intro.text_4": "Energy from other mods can also be imported into the Charging Station",
+
+  "controlify.binding.superbwarfare.next_weapon": "Next weapon / Scope / Zoom",
+  "controlify.binding.superbwarfare.previous_weapon": "Previous weapon / Scope / Zoom",
+  "controlify.binding.superbwarfare.vehicle_reload": "Reload Vehicle Weapon",
+  "controlify.binding.superbwarfare.seek_or_free_camera": "Lock-on / Free Camera",
+  "controlify.radial.superbwarfare.vehicle": "Vehicle Actions",
+  "controlify.radial.superbwarfare.eject": "Eject"
 }

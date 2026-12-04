@@ -34,7 +34,7 @@ abstract class BedrockModelReloadListener<T> @JvmOverloads constructor(
 
         for ((location, resource) in modelConverter.listMatchingResources(resourceManager).entries) {
             var id = modelConverter.fileToId(location)
-            id = ResourceLocation(id.namespace, id.path.removeSuffix(".geo"))
+            id = Mod.rl(id.namespace, id.path.removeSuffix(".geo"))
             try {
                 resource.openAsReader().use {
                     val pojo = GsonHelper.fromJson(this.gson, it, BedrockModelPOJO::class.java)
@@ -54,7 +54,7 @@ abstract class BedrockModelReloadListener<T> @JvmOverloads constructor(
 
             for ((location, resource) in animConverter.listMatchingResources(resourceManager).entries) {
                 var id = animConverter.fileToId(location)
-                id = ResourceLocation(id.namespace, id.path.removeSuffix(".animation"))
+                id = Mod.rl(id.namespace, id.path.removeSuffix(".animation"))
 
                 try {
                     resource.openAsReader().use {

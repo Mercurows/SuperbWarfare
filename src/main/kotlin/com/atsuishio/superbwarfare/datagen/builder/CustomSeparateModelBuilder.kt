@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.datagen.builder
 
+import com.atsuishio.superbwarfare.Mod
 import com.google.common.base.Preconditions
 import com.google.gson.JsonObject
 import net.minecraft.resources.ResourceLocation
@@ -12,7 +13,7 @@ open class CustomSeparateModelBuilder<T : ModelBuilder<T>> protected constructor
     parent: T,
     existingFileHelper: ExistingFileHelper
 ) : CustomLoaderBuilder<T>(
-    ResourceLocation("forge:separate_transforms"), parent, existingFileHelper
+    Mod.rl("forge", "separate_transforms"), parent, existingFileHelper
 ) {
     private var base: String? = null
     private val childModels: MutableMap<String, String> = linkedMapOf()

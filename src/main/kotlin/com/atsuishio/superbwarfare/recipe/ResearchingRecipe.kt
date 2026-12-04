@@ -86,7 +86,7 @@ class ResearchingRecipe(
         fun getResult(): ItemStack {
             if (this.resultStack != null) return this.resultStack!!
             if (!item.isEmpty()) {
-                val item = ForgeRegistries.ITEMS.getValue(ResourceLocation(item))
+                val item = ForgeRegistries.ITEMS.getValue(Mod.rl(item))
                 if (item == null) {
                     Mod.LOGGER.warn("invalid item: $item")
                     this.resultStack = ItemStack.EMPTY
@@ -121,7 +121,7 @@ class ResearchingRecipe(
             if (this.tag.isEmpty()) return mutableListOf()
 
             val tags = ForgeRegistries.ITEMS.tags() ?: return mutableListOf()
-            val itemTag = tags.getTag(ItemTags.create(ResourceLocation(this.tag)))
+            val itemTag = tags.getTag(ItemTags.create(Mod.rl(this.tag)))
 
             val list = mutableListOf<Item>()
             itemTag.forEach { list.add(it) }

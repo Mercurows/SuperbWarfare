@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.block.entity
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.block.SmallContainerBlock
 import com.atsuishio.superbwarfare.client.animation.block.SmallContainerBlockAnimationInstance
@@ -45,7 +46,7 @@ open class SmallContainerBlockEntity(pos: BlockPos, state: BlockState) :
     override fun load(compound: CompoundTag) {
         super.load(compound)
         if (compound.contains("LootTable", 8)) {
-            this.lootTable = ResourceLocation(compound.getString("LootTable"))
+            this.lootTable = Mod.rl(compound.getString("LootTable"))
             this.lootTableSeed = compound.getLong("LootTableSeed")
         }
         this.tick = compound.getInt("Tick")
