@@ -1354,8 +1354,6 @@
   "container.superbwarfare.reforging_table.reset": "完全重置",
   "container.superbwarfare.reforging_table.hold": "长按",
   "container.superbwarfare.reforging_table.no_weapons": "暂无可选武器",
-  "container.superbwarfare.reforging_table.select_inventory_weapon": "选择背包中的武器",
-  "container.superbwarfare.reforging_table.selection_hint": "点击右侧武器，进入重塑界面",
   "container.superbwarfare.reforging_table.inventory_weapons": "背包武器",
   "container.superbwarfare.reforging_table.empty_inventory": "背包中没有可重塑的武器",
   "container.superbwarfare.reforging_table.empty_inventory_hint": "将武器放入背包或快捷栏后，在这里选择",

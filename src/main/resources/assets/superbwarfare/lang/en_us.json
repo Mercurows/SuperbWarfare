@@ -1354,8 +1354,6 @@
   "container.superbwarfare.reforging_table.reset": "Reset All",
   "container.superbwarfare.reforging_table.hold": "Hold",
   "container.superbwarfare.reforging_table.no_weapons": "No Weapons Available",
-  "container.superbwarfare.reforging_table.select_inventory_weapon": "Select a Weapon from Your Inventory",
-  "container.superbwarfare.reforging_table.selection_hint": "Click a Weapon on the Right to Reshape It",
   "container.superbwarfare.reforging_table.inventory_weapons": "Inventory Weapons",
   "container.superbwarfare.reforging_table.empty_inventory": "No Eligible Weapons in Your Inventory",
   "container.superbwarfare.reforging_table.empty_inventory_hint": "Place a Weapon in Your Inventory or Hotbar to Select It Here",
