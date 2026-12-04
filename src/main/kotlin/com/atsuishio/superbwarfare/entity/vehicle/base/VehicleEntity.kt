@@ -591,10 +591,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     Math.signum(turret.directPitchVelocity) *
                     (turret.directPitchVelocity * turret.directPitchVelocity / (2f * releasePitchAccel))
         }
-        if (released || hasInput) {
-            // 有输入时也必须从当前实际炮管方向重新起算：directAimDir 若跨 tick 无界累计，
-            // 超过 180° 后 atan2 会绕到反侧，导致快速鼠标时炮塔反向。
+        if (released) {
             turret.directAimInitialized = false
+            turret.directAimAccumYaw = 0f
         }
         // 即使没有鼠标输入也要继续解算：车体旋转时要保持炮塔的世界朝向（双稳）。
 
@@ -717,6 +716,33 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             turret.directAimUp.normalize()
         }
 
+        // 输入目标相对当前炮塔方向最多领先 179°；到上限后保持同向，
+        // 由炮塔继续按转速追赶，而不是重置 aim 导致“转不动”。
+        if (yawInput != 0f) {
+            val checkLocal = invHull.transformDirection(Vector3d(turret.directAimDir))
+            val checkRaw = Math.toDegrees(Math.atan2(checkLocal.x, checkLocal.z)).toFloat()
+            val checkDelta = Mth.wrapDegrees(checkRaw - turret.yaw)
+            val desiredSign = -Math.signum(yawInput)
+            if (desiredSign != 0f && (Mth.abs(checkDelta) >= 179f || Math.signum(checkDelta) != desiredSign)) {
+                val pitchAngle = Math.asin((-checkLocal.y).coerceIn(-1.0, 1.0))
+                val ty = Math.toRadians((turret.yaw + desiredSign * 179f).toDouble())
+                val localDir = Vector3d(
+                    Math.sin(ty) * Math.cos(pitchAngle),
+                    -Math.sin(pitchAngle),
+                    Math.cos(ty) * Math.cos(pitchAngle)
+                )
+                hullRot.transformDirection(localDir, turret.directAimDir)
+                turret.directAimDir.normalize()
+                var clampUpDot = turret.directAimDir.dot(turret.directAimUp)
+                turret.directAimUp.set(
+                    turret.directAimUp.x - turret.directAimDir.x * clampUpDot,
+                    turret.directAimUp.y - turret.directAimDir.y * clampUpDot,
+                    turret.directAimUp.z - turret.directAimDir.z * clampUpDot
+                )
+                if (turret.directAimUp.lengthSquared() < 1.0E-8) turret.directAimUp.set(0.0, 1.0, 0.0) else turret.directAimUp.normalize()
+            }
+        }
+
         val local = invHull.transformDirection(Vector3d(turret.directAimDir))
         val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
 
@@ -775,6 +801,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (!hasInput && turret.directYawVelocity == 0f && turret.directPitchVelocity == 0f) {
             turret.directDecelYaw = null
             turret.directDecelPitch = null
+            // 惯性滑行结束后，原 aim 可能仍在滑行前的位置；重新从当前炮管起算，
+            // 避免下一 tick 把“已经滑到的位置”当成反向目标造成回弹。
+            turret.directAimInitialized = false
         }
         clampTurretRuntime(turret)
 
@@ -1189,7 +1218,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             station.directDecelPitch = station.pitch + Math.signum(station.pitchVelocity) *
                     (station.pitchVelocity * station.pitchVelocity / (2f * pitchAccel))
         }
-        if (released || hasInput) station.directAimInitialized = false
+        if (released) {
+            station.directAimInitialized = false
+            station.directAimAccumYaw = 0f
+        }
 
         val mount = buildStationTransform(station, 1f, false, false)
         val invMount = Matrix4d(mount)
@@ -1243,6 +1275,31 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         )
         if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
 
+        if (yawInput != 0f) {
+            val checkLocal = invMount.transformDirection(Vector3d(station.directAimDir))
+            val checkRaw = Math.toDegrees(Math.atan2(checkLocal.x, checkLocal.z)).toFloat()
+            val checkDelta = Mth.wrapDegrees(checkRaw - station.yaw)
+            val desiredSign = -Math.signum(yawInput)
+            if (desiredSign != 0f && (Mth.abs(checkDelta) >= 179f || Math.signum(checkDelta) != desiredSign)) {
+                val pitchAngle = Math.asin((-checkLocal.y).coerceIn(-1.0, 1.0))
+                val ty = Math.toRadians((station.yaw + desiredSign * 179f).toDouble())
+                val localDir = Vector3d(
+                    Math.sin(ty) * Math.cos(pitchAngle),
+                    -Math.sin(pitchAngle),
+                    Math.cos(ty) * Math.cos(pitchAngle)
+                )
+                mount.transformDirection(localDir, station.directAimDir)
+                station.directAimDir.normalize()
+                var clampUpDot = station.directAimDir.dot(station.directAimUp)
+                station.directAimUp.set(
+                    station.directAimUp.x - station.directAimDir.x * clampUpDot,
+                    station.directAimUp.y - station.directAimDir.y * clampUpDot,
+                    station.directAimUp.z - station.directAimDir.z * clampUpDot
+                )
+                if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
+            }
+        }
+
         val local = invMount.transformDirection(Vector3d(station.directAimDir))
         val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
         var targetYaw = station.yaw
@@ -1282,6 +1339,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (!hasInput && station.yawVelocity == 0f && station.pitchVelocity == 0f) {
             station.directDecelYaw = null
             station.directDecelPitch = null
+            station.directAimInitialized = false
+            station.directAimAccumYaw = 0f
         }
         station.clampAngles()
 
