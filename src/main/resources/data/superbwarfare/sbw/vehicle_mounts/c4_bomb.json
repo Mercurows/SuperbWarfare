@@ -13,7 +13,7 @@
   },
   "Display": {
     "Entity": "superbwarfare:c4",
-    "Offset": [0, -0.01, 0],
-    "Rotation": [180, 0, 0]
+    "Offset": [0, 0, 0],
+    "Scale": 1.0
   }
 }

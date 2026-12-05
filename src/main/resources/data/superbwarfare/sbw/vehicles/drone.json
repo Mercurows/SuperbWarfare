@@ -44,7 +44,8 @@
         "superbwarfare:rpg_rocket_standard",
         "superbwarfare:rpg_rocket_tbg",
         "superbwarfare:tm_62",
-        "superbwarfare:mounted_gun"
+        "superbwarfare:mounted_gun",
+        "superbwarfare:smelly_boy_thrown"
       ]
     }
   ],
@@ -85,7 +86,8 @@
       "TurnSpeed": [10, 10],
       "YawRange": [0, 0],
       "PitchRange": [-90, 10],
-      "HasTurnSounds": false
+      "HasTurnSounds": false,
+      "Stabilized": false
     }
   ]
 }

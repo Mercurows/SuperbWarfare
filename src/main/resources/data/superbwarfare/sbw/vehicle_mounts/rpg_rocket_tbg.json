@@ -14,7 +14,7 @@
   },
   "Display": {
     "Entity": "superbwarfare:rpg_rocket_tbg",
-    "Offset": [0, -0.05, -1.75],
+    "Offset": [0, 0, 0],
     "Scale": 1.0
   }
 }

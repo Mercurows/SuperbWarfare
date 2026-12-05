@@ -49,6 +49,10 @@ class TurretInfo {
     @SerialName("YawRange")
     var yawRange: SerializedVec2 = Vec2(-Float.MAX_VALUE, Float.MAX_VALUE)
 
+    /** 炮塔双稳：false 时炮塔偏航/俯仰会随车体旋转，不保持世界朝向。 */
+    @SerialName("Stabilized")
+    var stabilized: Boolean = true
+
     @SerialName("PitchRange")
     var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
 

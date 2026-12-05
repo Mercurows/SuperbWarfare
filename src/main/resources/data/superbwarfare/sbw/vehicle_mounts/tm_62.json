@@ -13,8 +13,7 @@
   },
   "Display": {
     "Entity": "superbwarfare:tm_62",
-    "Offset": [0, -0.01, 0],
-    "Rotation": [180, 0, 0],
-    "Scale": 0.8
+    "Offset": [0, 0, 0],
+    "Scale": 1.0
   }
 }

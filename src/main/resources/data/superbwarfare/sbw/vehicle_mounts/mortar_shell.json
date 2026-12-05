@@ -5,15 +5,16 @@
   "Capacity": 1,
   "Action": {
     "Type": "Detonate",
-    "ImpactSpeed": 0.45,
+    "ImpactSpeed": 0.25,
     "OnDestroyed": true,
     "Damage": 60,
     "ExplosionDamage": 100,
+    "DamageType": "superbwarfare:projectile_hit",
     "ExplosionRadius": 8
   },
   "Display": {
     "Entity": "superbwarfare:mortar_shell",
-    "Offset": [0, -0.24, 0],
-    "Scale": 0.75
+    "Offset": [0, 0, 0],
+    "Scale": 1.0
   }
 }
