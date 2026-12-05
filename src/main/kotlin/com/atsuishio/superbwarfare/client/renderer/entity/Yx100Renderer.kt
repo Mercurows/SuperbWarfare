@@ -12,10 +12,6 @@ import net.minecraft.util.Mth
 
 class Yx100Renderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
 
-    override fun renderScale(): Float {
-        return 1.25f
-    }
-
     override fun renderCustomPart(
         entity: VehicleEntity,
         instance: VehicleModelInstance,

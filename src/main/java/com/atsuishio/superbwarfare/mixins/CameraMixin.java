@@ -12,7 +12,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
@@ -96,8 +95,7 @@ public abstract class CameraMixin {
                 }
                 var position = vehicle.getCameraPosition(partialTicks, player, zoom, firstPerson);
                 if (position != null) {
-                    Vec3 clipped = firstPerson ? position : vehicle.clipThirdPersonCamera(position, partialTicks);
-                    setPosition(clipped.x, clipped.y, clipped.z);
+                    setPosition(position.x, position.y, position.z);
                 }
 
                 if (rotation != null || position != null) {
@@ -142,20 +140,6 @@ public abstract class CameraMixin {
 
     @Shadow
     protected abstract void move(double x, double y, double z);
-
-    @Inject(method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V", at = @At("TAIL"))
-    public void superbWarfare$clipThirdPersonCamera(BlockGetter area, Entity entity, boolean thirdPerson, boolean inverseView, float tickDelta, CallbackInfo ci) {
-        if (!thirdPerson || !(entity instanceof Player player)) return;
-        if (!(player.getVehicle() instanceof VehicleEntity vehicle)) return;
-        if (VehicleBoneCamera.shouldNailThirdPersonCamera(vehicle, player)) return;
-        if (VehicleBoneCamera.shouldNailCamera(vehicle, player)) return;
-        Camera camera = (Camera) (Object) this;
-        Vec3 pos = camera.getPosition();
-        Vec3 clipped = vehicle.clipThirdPersonCamera(pos, tickDelta);
-        if (!clipped.equals(pos)) {
-            setPosition(clipped.x, clipped.y, clipped.z);
-        }
-    }
 
     @Shadow
     protected abstract double getMaxZoom(double desiredCameraDistance);

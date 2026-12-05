@@ -2125,17 +2125,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      */
     open fun getTagSeatIndex(entity: Entity) = entity.persistentData.getInt(TAG_SEAT_INDEX)
 
-    /** 第三人称相机：方块 + 实体 OBB + 自身 OBB 遮挡裁剪。 */
-    open fun clipThirdPersonCamera(desired: Vec3, partialTicks: Float): Vec3 {
-        val matrix = getClientVehicleTransform(partialTicks)
-        val origin = matrix.transform(Vector4d(0.0, 0.0, 0.0, 1.0))
-        return com.atsuishio.superbwarfare.tools.clipCameraCollision(
-            this,
-            Vec3(origin.x, origin.y, origin.z),
-            desired
-        )
-    }
-
     open val thirdPersonCameraPosition: Vec3
         get() {
             val pos = computed().thirdPersonCameraPos

@@ -12,10 +12,6 @@ import net.minecraft.util.Mth
 
 class Bmp2Renderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
 
-    override fun renderScale(): Float {
-        return 0.9f
-    }
-
     override fun transformCustomModelPart(
         entity: VehicleEntity,
         instance: VehicleModelInstance,

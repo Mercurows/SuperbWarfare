@@ -82,10 +82,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         return getCurrentModelEntry(poseStack, entity)?.emissiveTexture
     }
 
-    open fun renderScale(): Float {
-        return 1f
-    }
-
     override fun shouldShowName(pEntity: T): Boolean {
         return false
     }
@@ -132,7 +128,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         poseStack.pushPose()
 
         this.rotateVehicleAxis(entity, poseStack, yaw, partialTick)
-        poseStack.scale(renderScale(), renderScale(), renderScale())
+        val renderScale = VehicleResource.compute(entity).renderScale
+        poseStack.scale(renderScale, renderScale, renderScale)
 
         this.poseModel(entity, instance, partialTick, yaw, poseStack, animate = true, isLOD = isLOD, tickAnimation = true)
 
@@ -797,7 +794,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     fun buildCameraModelTransform(entity: VehicleEntity, partialTicks: Float, entityYaw: Float): Matrix4f {
         val poseStack = PoseStack()
         rotateVehicleAxis(entity as T, poseStack, entityYaw, partialTicks)
-        val scale = renderScale()
+        val scale = VehicleResource.compute(entity).renderScale
         poseStack.scale(scale, scale, scale)
         return Matrix4f(poseStack.last().pose())
     }
