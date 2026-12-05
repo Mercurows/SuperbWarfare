@@ -90,9 +90,7 @@ object ClientMouseHandler {
             val directVehicle = player.vehicle as? VehicleEntity
             if (directVehicle != null) {
                 val seatIndex = directVehicle.getSeatIndex(player)
-                val pilot = seatIndex == 0 && (directVehicle.vehicleType == VehicleType.AIRPLANE ||
-                        directVehicle.vehicleType == VehicleType.HELICOPTER ||
-                        directVehicle.vehicleType == VehicleType.RC)
+                val pilot = !directVehicle.isDroneEngine && seatIndex == 0 && directVehicle.isAerialVehicle
                 val nacelleControl = ClientEventHandler.isNacelleControl(player)
                 val canUseTurrets = !pilot || nacelleControl
                 val controlled = if (seatIndex >= 0 && canUseTurrets) directVehicle.controlledTurretIds(seatIndex) else emptyList()
@@ -119,7 +117,7 @@ object ClientMouseHandler {
         }
 
         val vehicle = player.vehicle
-        if (vehicle is VehicleEntity && (vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)) {
+        if (vehicle is VehicleEntity && vehicle.isAerialVehicle) {
             if (ClientEventHandler.isNacelleControl(player)) {
                 // 吊舱模式：鼠标完全交给炮塔，飞机操控暂停且不更新 lerp，退出时不会带回积压输入
                 sendPacketToServer(MouseMoveMessage(0.0, 0.0))
@@ -172,8 +170,7 @@ object ClientMouseHandler {
         val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
                 ClientEventHandler.zoomVehicle ||
                 (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
-        val pilot = vehicle != null && seatIndex == 0 &&
-                (vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)
+        val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle
         val canUseTurrets = !pilot || (vehicle != null && ClientEventHandler.isNacelleControl(player))
         val controlledIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledTurretIds(seatIndex) else emptyList()
         val controlledStationIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledWeaponStationIds(seatIndex) else emptyList()
@@ -223,11 +220,7 @@ object ClientMouseHandler {
 
         // 飞行器用相机屏幕轴（tickTurrets / applyTurretDirectInput），不再做此欧拉混合；
         // 其它载具保留原有车体 roll 补偿，避免坡面/侧倾时回归。
-        if (mc.options.cameraType == CameraType.FIRST_PERSON &&
-            vehicle.vehicleType != VehicleType.AIRPLANE &&
-            vehicle.vehicleType != VehicleType.HELICOPTER &&
-            vehicle.vehicleType != VehicleType.RC
-        ) {
+        if (mc.options.cameraType == CameraType.FIRST_PERSON && !vehicle.isAerialVehicle) {
             val roll = vehicle.roll
             val absRoll = abs(roll)
             if (absRoll > 1f) {
@@ -308,9 +301,7 @@ object ClientMouseHandler {
         val player = localPlayer ?: return 1
         val vehicle = player.vehicle as? VehicleEntity ?: return 1
 
-        if ((vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.vehicleType == VehicleType.RC)
-            && vehicle.firstPassenger == player
-        ) {
+        if (vehicle.isAerialVehicle && vehicle.firstPassenger == player) {
             return if (ControlConfig.INVERT_AIRCRAFT_CONTROL.get()) -1 else 1
         }
         return 1

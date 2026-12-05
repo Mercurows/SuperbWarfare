@@ -27,7 +27,7 @@ object VehicleDestroyUtils {
     fun destroy(vehicle: VehicleEntity) {
         val destroyInfo = vehicle.computed().destroyInfo
 
-        if (vehicle.vehicleType != VehicleType.AIRPLANE && vehicle.vehicleType != VehicleType.HELICOPTER && vehicle.vehicleType != VehicleType.AIRSHIP && vehicle.vehicleType != VehicleType.RC) {
+        if (!vehicle.isAerialVehicle) {
             if (destroyInfo.explodePassengers) {
                 if (vehicle.crash && destroyInfo.crashPassengers) {
                     crashPassengers(vehicle)

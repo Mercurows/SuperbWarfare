@@ -358,10 +358,7 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
             val flag = seekInfo != null && seekInfo.inputBlockPos
             // 渲染第三人称
             if (!flag && pos.canBeSeen() &&
-                !((entity.vehicleType == VehicleType.AIRPLANE
-                        || entity.vehicleType == VehicleType.HELICOPTER
-                        || entity.vehicleType == VehicleType.RC
-                        || data.get(GunProp.CROSSHAIR) == "@AirBomb")
+                !((entity.isAerialVehicle || data.get(GunProp.CROSSHAIR) == "@AirBomb")
                         && player === entity.getFirstPassenger())
             ) {
                 val x = p.x.toFloat()

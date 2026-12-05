@@ -868,10 +868,7 @@ object ClientEventHandler {
     @JvmStatic
     fun isNacelleControl(player: Player): Boolean {
         val vehicle = player.vehicle as? VehicleEntity ?: return false
-        if (vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.AIRPLANE &&
-            vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.HELICOPTER &&
-            vehicle.vehicleType != com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType.RC
-        ) return false
+        if (!vehicle.isAerialVehicle) return false
         val data = vehicle.getGunData(player) ?: return false
         if (vehicle.controlledTurretIds(vehicle.getSeatIndex(player)).isEmpty()) return false
         return data.get(GunProp.USE_NACELLE_CAMERA) && zoomVehicle

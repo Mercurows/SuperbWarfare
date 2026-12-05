@@ -111,7 +111,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         }
 
         texture = if (entity.isWreck) {
-            if ((entity.vehicleType == VehicleType.AIRPLANE || entity.vehicleType == VehicleType.HELICOPTER || entity.vehicleType == VehicleType.AIRSHIP || entity.vehicleType == VehicleType.RC)) {
+            if (entity.isAerialVehicle) {
                 if (entity.sympatheticDetonated) {
                     TextureBrightnessHandler.getBrightenedTexture(texture, 0.3f)
                 } else {

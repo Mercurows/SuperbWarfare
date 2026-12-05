@@ -600,12 +600,28 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // 先把上一 tick 实际炮管方向与用户转速搬到当前车体坐标系。
         // 稳定补偿不参与惯性减速，否则松开鼠标会把反向补偿当成瞄准惯性。
         if (!turret.directAimInitialized) turret.directCoast = null
+        // 非双稳炮塔：aim 跟随车体一起旋转，炮塔相对车体的角度保持不变。
+        if (!turret.def.stabilized) {
+            val previousHull = turret.directPreviousRotation
+            if (previousHull != null && turret.directAimInitialized) {
+                val delta = Matrix4d(hullRot).mul(Matrix4d(previousHull).invert())
+                delta.transformDirection(turret.directAimDir)
+                delta.transformDirection(turret.directAimUp)
+            }
+        }
         val previousYaw = turret.yaw
         val previousPitch = turret.pitch
-        val motion = DirectAimMath.stabilize(
-            turret.directPreviousRotation.takeIf { turret.directAimInitialized }, hullRot,
-            turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
-        )
+        val motion = if (turret.def.stabilized) {
+            DirectAimMath.stabilize(
+                turret.directPreviousRotation.takeIf { turret.directAimInitialized }, hullRot,
+                turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
+            )
+        } else {
+            DirectAimMath.Motion(
+                DirectAimMath.Angles(turret.yaw, turret.pitch),
+                turret.directYawVelocity, turret.directPitchVelocity
+            )
+        }
         turret.yaw = motion.angles.yaw
         turret.pitch = motion.angles.pitch
         turret.directYawVelocity = motion.yawVelocity
@@ -615,9 +631,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         // 飞行器用相机屏幕轴，避免倒飞/大滚转时鼠标轴错乱；地面载具坚持车体上方向，
         // 否则第一人称抬头/低头时绕倾斜的相机 up 旋转会把水平鼠标输入变成炮塔自旋。
-        val useCameraFrame = vehicleType == VehicleType.AIRPLANE ||
-                vehicleType == VehicleType.HELICOPTER ||
-                vehicleType == VehicleType.RC
+        val useCameraFrame = isAerialVehicle
         var inputUp = hullUp
         if (useCameraFrame) {
             val camUp = mc.gameRenderer.mainCamera.upVector
@@ -787,7 +801,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
         val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
 
-        if (!hasInput) {
+        if (!hasInput && turret.def.stabilized) {
             // 在释放瞬间冻结坐标系，只对用户瞄准转速做渐出；每 tick 重新解算当前车体角。
             val coast = turret.directCoast ?: DirectAimCoast(
                 hullRot, turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
@@ -996,8 +1010,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     seatHasThirdPersonBone(seatIndex)
             val canDirect = directMode && local != null &&
                     !ClientEventHandler.isFreeCam(local)
-            val pilotSeat = seatIndex == 0 && (vehicleType == VehicleType.AIRPLANE ||
-                    vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.RC)
+            val pilotSeat = !isDroneEngine && seatIndex == 0 && isAerialVehicle
             val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
             val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
@@ -1063,8 +1076,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 // 主炮塔 AI 自动瞄准（额外炮塔仍按乘员视线）
                 turretAutoAimFromUuid(aiTurretTargetUUID, controller)
             }
-            val controllerIsPilot = controllerSeat == 0 && (vehicleType == VehicleType.AIRPLANE ||
-                    vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.RC)
+            val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
                 val hull = Matrix4d(getVehicleTransformWithCustomPitch(1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
@@ -3711,10 +3723,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         val interval = when {
             engineInfo is Ship -> 1
-            vehicleType == VehicleType.AIRPLANE ||
-                    vehicleType == VehicleType.HELICOPTER ||
-                    vehicleType == VehicleType.AIRSHIP ||
-                    vehicleType == VehicleType.RC -> 20
+            isAerialVehicle -> 20
 
             else -> 4
         }
@@ -4103,7 +4112,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         if (isWreck) {
-            if ((vehicleType == VehicleType.AIRPLANE || vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.AIRSHIP || vehicleType == VehicleType.RC) && (onGround() || isInFluidType) && !sympatheticDetonated) {
+            if (isAerialVehicle && (onGround() || isInFluidType) && !sympatheticDetonated) {
                 sympatheticDetonated = true
                 val destroyInfo = computed.destroyInfo
                 if (destroyInfo.explodePassengers) {
@@ -4128,7 +4137,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 this.generateWreckageLoot()
             }
 
-            if (vehicleType != VehicleType.AIRPLANE && vehicleType != VehicleType.HELICOPTER && vehicleType != VehicleType.AIRSHIP && vehicleType != VehicleType.RC) {
+            if (!isAerialVehicle) {
                 ejectPassengers()
             }
         }
@@ -4321,7 +4330,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         val terrainCompat = computed.terrainCompat
         if (terrainCompat.isNotEmpty()) {
-            if (!((vehicleType == VehicleType.AIRPLANE || vehicleType == VehicleType.HELICOPTER || vehicleType == VehicleType.AIRSHIP || vehicleType == VehicleType.RC) && isWreck)) {
+            if (!(isAerialVehicle && isWreck)) {
                 this.terrainCompact(terrainCompat)
             }
         }
@@ -6784,6 +6793,22 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open val vehicleType: VehicleType?
         get() = computed().type
+
+    /** 遥控类载具（VehicleType.RC）专用的引擎判断；RC 本身不代表飞行器。 */
+    open val isDroneEngine: Boolean
+        get() = computed().engineType == EngineType.DRONE || computed().engineType == EngineType.FPV_DRONE
+
+    /** 真正使用飞行器操控/残骸逻辑的载具：由引擎类型决定，而不是 VehicleType.RC。 */
+    open val isAerialVehicle: Boolean
+        get() = when (computed().engineType) {
+            EngineType.AIRCRAFT,
+            EngineType.HELICOPTER,
+            EngineType.DRONE,
+            EngineType.FPV_DRONE,
+            EngineType.AIRSHIP,
+            EngineType.TOM6 -> true
+            else -> false
+        }
 
     open val isAmphibious: Boolean
         get() = VehicleMiscUtils.isAmphibious(this)

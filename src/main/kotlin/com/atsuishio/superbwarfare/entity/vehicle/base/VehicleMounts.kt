@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleMountDefinition
 import com.atsuishio.superbwarfare.data.vehicle.VehicleMountDefinition.Action.Type
 import com.atsuishio.superbwarfare.data.vehicle.VehicleMountSlot
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
+import com.atsuishio.superbwarfare.entity.projectile.NuclearBombEntity
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.transformPosition
 import com.atsuishio.superbwarfare.init.ModDamageTypes
@@ -428,7 +429,7 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
         vehicle.health = 0f
         vehicle.isWreck = true
         vehicle.destroy()
-        explode(action, point, operator)
+        explode(action, point, operator, mount.definition)
     }
 
     /** 结算挂载物的撞击直伤（伤害类型按挂载定义配置，缺省回退自定义爆炸伤害） */
@@ -449,7 +450,7 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
         }
         val operator = vehicle.firstPassenger as? Player
         val attacker = vehicle.lastAttacker ?: operator
-        val detonations = mutableListOf<Pair<VehicleMountDefinition.Action, Vec3>>()
+        val detonations = mutableListOf<Triple<VehicleMountDefinition.Action, Vec3, VehicleMountDefinition>>()
         for (mount in activeMounts()) {
             val action = mount.definition.action
             if (!action.onDestroyed) continue
@@ -465,7 +466,7 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
                     // 这里在 beforeDestroy 内立即结算：destroy() 之后操控者会被传送回假人处，角度减伤会失真。
                     val hit = lastAttackerImpactTarget() ?: nearbyImpactTarget(maxOf(0.6, vehicle.deltaMovement.length() * 0.5 + 0.4), vehicle.deltaMovement)
                     applyDirectHit(action, hit, operator)
-                    detonations += action to point
+                    detonations += Triple(action, point, mount.definition)
                     consume(mount)
                 }
             } else {
@@ -481,15 +482,39 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
         }
         dropAll()
         return {
-            detonations.forEach { (action, point) ->
-                explode(action, point, attacker)
+            detonations.forEach { (action, point, definition) ->
+                explode(action, point, attacker, definition)
             }
         }
     }
 
-    open fun explode(action: VehicleMountDefinition.Action, point: Vec3, attacker: Entity?) {
+    open fun explode(
+        action: VehicleMountDefinition.Action,
+        point: Vec3,
+        attacker: Entity?,
+        definition: VehicleMountDefinition? = null
+    ) {
         val radius = action.explosionRadius ?: return
         if (radius <= 0f) return
+
+        // 核弹类挂载（例如 FPV 无人机自爆的 smelly_boy）：不能只走普通 CustomExplosion，
+        // 必须交给 NuclearBombEntity 走完整核爆流程（蘑菇云、闪光/辐射/热辐射、专用音效与震屏）。
+        val level = vehicle.level() as? ServerLevel
+        val entityId = action.entity ?: definition?.display?.entity
+        val nuclear = if (level != null && entityId != null) {
+            ForgeRegistries.ENTITY_TYPES.getValue(entityId)?.create(level) as? NuclearBombEntity
+        } else {
+            null
+        }
+        if (nuclear != null) {
+            nuclear.owner = attacker
+            nuclear.setPos(point)
+            nuclear.setExplosionRadius(radius)
+            action.explosionDamage?.let { nuclear.setExplosionDamage(it) }
+            nuclear.causeExplode(point, null)
+            return
+        }
+
         CustomExplosion.Builder(vehicle).position(point).attacker(attacker)
             .radius(radius).damage(action.explosionDamage ?: 0f).explode()
     }

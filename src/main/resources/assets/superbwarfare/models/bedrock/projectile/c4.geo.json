@@ -87,6 +87,11 @@
 					"name": "triggers",
 					"parent": "button_group",
 					"pivot": [-0.25, 0, -0.25]
+				},
+				{
+					"name": "mounted_pos",
+					"pivot": [0, 0, 0],
+					"rotation": [0, 0, -180]
 				}
 			]
 		}
