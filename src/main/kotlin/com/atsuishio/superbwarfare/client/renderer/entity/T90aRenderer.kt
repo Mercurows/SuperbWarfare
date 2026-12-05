@@ -5,10 +5,6 @@ import net.minecraft.util.Mth
 
 class T90aRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
 
-    override fun renderScale(): Float {
-        return 1.1f
-    }
-
     override fun getBoneRotX(t: Float): Float {
         if (t <= 42.3333) return -1.25F
         if (t <= 47.6667) return Mth.lerp((t - 42.3333F) / (47.6667F - 42.3333F), -1.25F, -135F)

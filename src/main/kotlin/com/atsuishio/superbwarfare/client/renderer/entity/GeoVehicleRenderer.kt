@@ -79,10 +79,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         return getCurrentModelEntry(poseStack, entity)?.emissiveTexture
     }
 
-    open fun renderScale(): Float {
-        return 1f
-    }
-
     override fun shouldShowName(pEntity: T): Boolean {
         return false
     }
@@ -777,7 +773,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     private fun applyModelTransform(entity: T, poseStack: PoseStack, entityYaw: Float, partialTicks: Float) {
         rotateVehicleAxis(entity, poseStack, entityYaw, partialTicks)
-        val scale = renderScale()
+        val scale = VehicleResource.compute(entity).renderScale
         poseStack.scale(scale, scale, scale)
     }
 

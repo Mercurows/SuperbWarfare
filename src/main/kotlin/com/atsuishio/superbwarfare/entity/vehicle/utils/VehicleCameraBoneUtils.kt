@@ -352,8 +352,7 @@ object VehicleCameraBoneUtils {
     }
 
     internal fun getRenderScale(vehicle: VehicleEntity): Float {
-        val renderer = mc.entityRenderDispatcher.getRenderer(vehicle)
-        return if (renderer is GeoVehicleRenderer<*>) renderer.renderScale() else 1f
+        return com.atsuishio.superbwarfare.resource.vehicle.VehicleResource.compute(vehicle).renderScale
     }
 
     private fun warnMissingBone(vehicle: VehicleEntity, boneName: String) {

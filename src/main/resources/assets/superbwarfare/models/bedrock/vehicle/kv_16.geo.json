@@ -2398,7 +2398,7 @@
 				{
 					"name": "driver_3p_camera",
 					"parent": "root",
-					"pivot": [0, 33.6, 90]
+					"pivot": [0, 41.6, 90]
 				},
 				{
 					"name": "driver_boom_camera",

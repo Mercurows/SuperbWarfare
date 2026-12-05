@@ -51,6 +51,11 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     @SerialName("Models")
     private val models: SingleOrList<VehicleModelPojo> = SingleOrList()
 
+    /** 客户端渲染缩放（替代旧 GeoVehicleRenderer.renderScale 重写）。 */
+    @JvmField
+    @SerialName("RenderScale")
+    val renderScale: Float = 1f
+
     @JvmField
     @SerialName("RenderMounts")
     val renderMounts: Boolean = true
