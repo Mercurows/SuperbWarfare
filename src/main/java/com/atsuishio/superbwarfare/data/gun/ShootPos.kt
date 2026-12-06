@@ -39,4 +39,20 @@ data class ShootPos(
 
     @SerialName("DefaultTransform")
     val defaultTransform: String = "Default",
-)
+
+    /** Main-model bone pivots and local -Z directions, cycled in firing order. */
+    @SerialName("Bones")
+    val bones: List<String> = emptyList(),
+) {
+    fun positionCount(): Int = if (bones.isNotEmpty()) bones.size else positions.size
+
+    fun positionIndex(fireIndex: Int, ammo: Int): Int {
+        val count = positionCount()
+        if (count == 0) return 0
+        return if (boundUpWithAmmoAmount) (ammo - 1).coerceIn(0, count - 1)
+        else Math.floorMod(fireIndex, count)
+    }
+
+    fun boneAt(fireIndex: Int, ammo: Int): String? =
+        bones.getOrNull(positionIndex(fireIndex, ammo))?.takeIf { it.isNotBlank() }
+}

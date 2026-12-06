@@ -28,6 +28,7 @@ data class VehicleShootClientMessage(
 
         if (v is VehicleEntity) {
             val name = weaponName.ifEmpty { null }
+            if (name != null) v.boneRuntime.fire(name, index)
             val resolvedShooter = s ?: player
             postEvent(ClientVehicleFireEvent(v, resolvedShooter, index, name))
         }

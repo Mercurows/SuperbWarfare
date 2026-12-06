@@ -69,7 +69,8 @@
       "MaxPitch": 32.5,
       "Sensitivity": [0.55, 0.73, 1],
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "HidePassenger": true,
@@ -178,9 +179,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0.02, 0.0517, 3.2]],
-        "Directions": ["Barrel:main"]
+        "Bones": ["main_gun_shoot_pos"]
       }
     },
     "MachineGun": {
@@ -202,9 +201,7 @@
       "ShootAnimationTime": 2,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0.3, 0.0517, 0.5]],
-        "Directions": ["Barrel:main"]
+        "Bones": ["machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
