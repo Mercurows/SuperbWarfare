@@ -357,7 +357,8 @@
       "YawRange": [-225, 225],
       "PitchRange": [0, 55],
       "MaxHealth": 220,
-      "BarrelPos": [0, 0.32813125, -0.75793125]
+      "BarrelPos": [0, 0.32813125, -0.75793125],
+      "CanBurn": true
     },
     {
       "Id": "hmg",

@@ -968,10 +968,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun tickTurrets() {
         if (turrets.isEmpty()) return
         if (level().isClientSide) {
-            getTurret(0)?.let {
-                it.health = (turretHealth.takeIf { v -> v.isFinite() } ?: getTurretMaxHealth()).coerceAtLeast(0f)
-                it.damaged = it.health <= 0f
-            }
             val states = turretStates
             val local = mc.player
             val seatIndex = if (local == null) -1 else getSeatIndex(local)
@@ -986,6 +982,17 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
                 if (isLocalDirect) {
                     applyTurretDirectInput(turret)
+                    // 直接控制只同步健康/燃烧状态，不回写客户端预测角度。
+                    if (states.contains(turret.def.id, 10)) {
+                        val tag = states.getCompound(turret.def.id)
+                        val syncedHealth = tag.getFloat("Health")
+                        if (syncedHealth.isFinite()) {
+                            turret.health = syncedHealth.coerceAtLeast(0f)
+                            turret.damaged = turret.health <= 0f
+                        }
+                        if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
+                        if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
+                    }
                     // 第三人称瞄准也使用炮管视角，同步操控者朝向以免退出瞄准时跳回旧视角。
                     if (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {
                         syncLocalPlayerViewToTurret(turret)
@@ -1009,6 +1016,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                                 turret.health = syncedHealth.coerceAtLeast(0f)
                                 turret.damaged = turret.health <= 0f
                             }
+                            if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
+                            if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
                             clampTurretRuntime(turret)
                         }
                     }
@@ -1041,9 +1050,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             if (turret.directActive && controller !is Player) {
                 turret.directActive = false
             }
-            if (!turret.directActive && controller is Mob && turret === getTurret(0) && !turret.damaged) {
-                // 主炮塔 AI 自动瞄准（额外炮塔仍按乘员视线）
-                turretAutoAimFromUuid(aiTurretTargetUUID, controller)
+            if (!turret.directActive && controller is Mob && !turret.damaged) {
+                aiTurretTarget(turret.def.id)?.let { target ->
+                    turretAutoAimFromUuid(target, controller, turret.def.id)
+                }
             }
             val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
@@ -1072,16 +1082,19 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 clampTurretRuntime(turret)
             }
 
-            // 旧 main 炮塔对乘客武器站的偏航补偿：记录本 tick 的 main 偏航变化
+            if (turret.burnTimer > 0) turret.burnTimer--
             val tag = CompoundTag()
             tag.putFloat("Yaw", turret.yaw)
             tag.putFloat("Pitch", turret.pitch)
             tag.putFloat("Health", turret.health)
+            tag.putBoolean("Burned", turret.burned)
+            tag.putInt("BurnTimer", turret.burnTimer)
             output.put(id, tag)
             if (!changed) {
                 val old = turretStates.getCompound(id)
                 if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch ||
-                    old.getFloat("Health") != turret.health
+                    old.getFloat("Health") != turret.health || old.getBoolean("Burned") != turret.burned ||
+                    old.getInt("BurnTimer") != turret.burnTimer
                 ) {
                     changed = true
                 }
@@ -1092,7 +1105,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
     }
 
-    /** 武器站每 tick：服务端按控制座位视线更新并同步，客户端本地座位预测/远端消费同步。 */
 /** 武器站直接鼠标输入：与炮塔同一套 aim/惯性/限位/释放逻辑，只是坐标系换成武器站挂载架。 */
 private fun approachAngleVelocity(current: Float, target: Float, accel: Float, maxSpeed: Float): Float {
         if (!current.isFinite() || !target.isFinite() || !accel.isFinite() || !maxSpeed.isFinite()) return 0f
@@ -1127,6 +1139,8 @@ open fun saveExtraTurretStates(): CompoundTag {
             t.putFloat("Yaw", turret.yaw)
             t.putFloat("Pitch", turret.pitch)
             t.putFloat("Health", turret.health)
+            t.putBoolean("Burned", turret.burned)
+            t.putInt("BurnTimer", turret.burnTimer)
             tag.put(turret.def.id, t)
         }
         return tag
@@ -1146,6 +1160,8 @@ open fun saveExtraTurretStates(): CompoundTag {
             if (t.contains("Health")) turret.health = t.getFloat("Health").takeIf { it.isFinite() } ?: turret.maxHealth
             // damaged 必须由当前 health 推导；旧存档里的 Damaged=true 不能在满血时继续隐藏炮塔
             turret.damaged = turret.health <= 0f
+            if (t.contains("Burned")) turret.burned = t.getBoolean("Burned")
+            if (t.contains("BurnTimer")) turret.burnTimer = t.getInt("BurnTimer")
         }
     }
 
@@ -2042,19 +2058,17 @@ open fun saveExtraTurretStates(): CompoundTag {
             define(GUN_DATA_MAP, mapOf())
             define(MOUNT_STATE, CompoundTag())
 
-            define(AI_TURRET_TARGET_UUID, "undefined")
+            define(AI_TURRET_TARGETS, CompoundTag())
 
             define(DELTA_ROT, 0f)
             define(MOUSE_SPEED_X, 0f)
             define(MOUSE_SPEED_Y, 0f)
 
-            define(TURRET_HEALTH, getTurretMaxHealth())
             define(L_WHEEL_HEALTH, getLeftWheelMaxHealth())
             define(R_WHEEL_HEALTH, getRightWheelMaxHealth())
             define(MAIN_ENGINE_HEALTH, getMainEngineMaxHealth())
             define(SUB_ENGINE_HEALTH, getSubEngineMaxHealth())
 
-            define(TURRET_DAMAGED, false)
             define(TURRET_STATES, CompoundTag())
             define(L_WHEEL_DAMAGED, false)
             define(R_WHEEL_DAMAGED, false)
@@ -2100,9 +2114,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             define(LIFT_OFFSET, 0f)
             define(IS_WRECK, false)
             define(SYMPATHETIC_DETONATED, false)
-            define(TURRET_BURNED, false)
             define(HOVER_MODE, false)
-            define(TURRET_BURN_TIMER, 0)
             define(LOCKED, false)
             define(LOITER_PARAMS, Quaternionf(0f, 318f, 0f, 400f))
             define(LOITER_ACTIVE, false)
@@ -2701,9 +2713,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             syncEulerFromBody()
         }
 
-        turretHealth = if (compound.contains("TurretHealth")) {
-            compound.getFloat("TurretHealth").takeIf { it.isFinite() } ?: getTurretMaxHealth()
-        } else this.getTurretMaxHealth()
         leftWheelHealth = if (compound.contains("LeftWheelHealth")) {
             compound.getFloat("LeftWheelHealth")
         } else this.getLeftWheelMaxHealth()
@@ -2717,7 +2726,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             compound.getFloat("SubEngineHealth")
         } else this.getSubEngineMaxHealth()
 
-        turretDamaged = compound.getBoolean("TurretDamaged")
         leftWheelDamaged = compound.getBoolean("LeftWheelDamaged")
         rightWheelDamaged = compound.getBoolean("RightWheelDamaged")
         mainEngineDamaged = compound.getBoolean("MainEngineDamaged")
@@ -2754,18 +2762,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         loadExtraTurretStates(extraTurretTag)
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
-        // 主炮 Health 以 ExtraTurrets 为权威；旧 TurretHealth 仅在没有新字段时兜底
-        val mainTurretId = getTurretId(0)
-        val extraMainHasHealth = mainTurretId != null && extraTurretTag.contains(mainTurretId, 10) &&
-                extraTurretTag.getCompound(mainTurretId).contains("Health")
-        if (extraMainHasHealth) {
-            turretHealth = getTurret(0)?.health?.coerceAtLeast(0f) ?: getTurretMaxHealth()
-        } else {
-            getTurret(0)?.let {
-                it.health = turretHealth.coerceAtLeast(0f)
-                it.damaged = it.health <= 0f
-            }
-        }
         getTurret(0)?.let { it.damaged = it.health <= 0f }
 
         // Restore flight modes from NBT
@@ -2775,8 +2771,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         isWreck = compound.getBoolean("IsWreck")
         sympatheticDetonated = compound.getBoolean("SympatheticDetonated")
-        turretBurned = compound.getBoolean("TurretBurned")
-        turretBurnTimer = compound.getInt("TurretBurnTimer")
 
         val selectedWeaponTag = compound.get("SelectedWeapon")
         val selected = if (selectedWeaponTag is IntArrayTag) {
@@ -2894,13 +2888,11 @@ open fun saveExtraTurretStates(): CompoundTag {
             compound.put("WeaponState", tag)
         }
 
-        compound.putFloat("TurretHealth", turretHealth.takeIf { it.isFinite() } ?: getTurretMaxHealth())
         compound.putFloat("LeftWheelHealth", leftWheelHealth)
         compound.putFloat("RightWheelHealth", rightWheelHealth)
         compound.putFloat("MainEngineHealth", mainEngineHealth)
         compound.putFloat("SubEngineHealth", subEngineHealth)
 
-        compound.putBoolean("TurretDamaged", turretDamaged)
         compound.putBoolean("LeftWheelDamaged", leftWheelDamaged)
         compound.putBoolean("RightWheelDamaged", rightWheelDamaged)
         compound.putBoolean("MainEngineDamaged", mainEngineDamaged)
@@ -2933,8 +2925,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         compound.putBoolean("IsWreck", isWreck)
         compound.putBoolean("SympatheticDetonated", sympatheticDetonated)
-        compound.putBoolean("TurretBurned", turretBurned)
-        compound.putInt("TurretBurnTimer", turretBurnTimer)
 
         this.resizeItems()
         compound.put("Inventory", this.inventory.serializeNBT())
@@ -3174,9 +3164,6 @@ open fun saveExtraTurretStates(): CompoundTag {
                         if (turret != null) {
                             turret.health = (turret.health - computedAmount).coerceAtLeast(0f)
                             turret.damaged = turret.health <= 0f
-                            if (turret === getTurret(0)) {
-                                turretHealth = turret.health
-                            }
                         }
                     }
                     WHEEL_LEFT -> leftWheelHealth -= computedAmount
@@ -3927,10 +3914,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             this.rightTrack = 0f
         }
 
-        if (turretBurnTimer > 0) {
-            turretBurnTimer--
-        }
-
         if (level().isClientSide) {
             absoluteSpeedLerp = Mth.lerp(0.2, absoluteSpeedLerp, positionO.vectorTo(position()).length())
             absoluteSpeed = absoluteSpeedLerp
@@ -4346,8 +4329,8 @@ open fun saveExtraTurretStates(): CompoundTag {
         VehicleEffectUtils.lowHealthWarning(this)
     }
 
-    open fun turretBurnEffectPos(): Vec3? {
-        return VehicleEffectUtils.turretBurnEffectPos(this)
+    open fun turretBurnEffectPos(turretId: String = ""): Vec3? {
+        return VehicleEffectUtils.turretBurnEffectPos(this, turretId)
     }
 
     open fun playLowHealthParticle() {
@@ -4429,12 +4412,12 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getSelectedWeapon(seatIndex: Int) =
         selectedWeapon.getOrElse(seatIndex) { -1 }
 
-    open fun turretAutoAimFromVector(shootVec: Vec3) {
-        VehicleWeaponUtils.turretAutoAimFromVector(this, shootVec)
+    open fun turretAutoAimFromVector(shootVec: Vec3, turretId: String = "") {
+        VehicleWeaponUtils.turretAutoAimFromVector(this, shootVec, turretId)
     }
 
-    open fun turretAutoAimFromUuid(uuid: String, pLiving: LivingEntity) {
-        VehicleWeaponUtils.turretAutoAimFromUuid(this, uuid, pLiving)
+    open fun turretAutoAimFromUuid(uuid: String, pLiving: LivingEntity, turretId: String = "") {
+        VehicleWeaponUtils.turretAutoAimFromUuid(this, uuid, pLiving, turretId)
     }
 
     override fun onPassengerTurned(entity: Entity) {
@@ -4789,6 +4772,21 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getTurretIndexForGun(passenger: Entity?): Int {
         val data = getGunData(passenger) ?: return 0
         return getTurretIndexForTransform(data.get(GunProp.SHOOT_POS).transform)
+    }
+
+    /** 找出 ShootPos 引用指定炮塔的武器名，供该炮塔独立弹道解算。 */
+    open fun weaponNameForTurret(turretId: String): String? {
+        if (turretId.isBlank()) return null
+        for (seat in computed().seats()) {
+            for (name in seat.weapons()) {
+                val data = getGunData(name) ?: continue
+                val transform = data.get(GunProp.SHOOT_POS).transform
+                if (transform == "Barrel:$turretId" || transform == "Turret:$turretId") {
+                    return name
+                }
+            }
+        }
+        return null
     }
 
     open fun getTurretIndexForTransform(transform: String?): Int {
@@ -6099,8 +6097,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open var rightWheelDamaged by R_WHEEL_DAMAGED
     open var rightWheelHealth by R_WHEEL_HEALTH
 
-    open var turretDamaged by TURRET_DAMAGED
-    open var turretHealth by TURRET_HEALTH
 
     /** 额外炮塔同步状态：{id: {Yaw,Pitch,SyncedYaw,SyncedPitch}}；main 仍走旧字段 */
     open var turretStates by TURRET_STATES
@@ -6122,7 +6118,19 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open var lastAttackerUUID by LAST_ATTACKER_UUID
     open var lastDriverUUID by LAST_DRIVER_UUID
     open var dogTagIcon by DOG_TAG_ICON
-    open var aiTurretTargetUUID by AI_TURRET_TARGET_UUID
+    open var aiTurretTargets by AI_TURRET_TARGETS
+
+    open fun aiTurretTarget(turretId: String): String? =
+        aiTurretTargets.getString(turretId).takeIf { it.isNotBlank() && it != "undefined" }
+
+    open fun setAiTurretTarget(turretId: String, uuid: String?) {
+        val tag = CompoundTag()
+        aiTurretTargets.copy().let { old ->
+            for (key in old.allKeys) tag.putString(key, old.getString(key))
+        }
+        if (uuid.isNullOrBlank() || uuid == "undefined") tag.remove(turretId) else tag.putString(turretId, uuid)
+        aiTurretTargets = tag
+    }
 
     /** 已牵引实体UUID列表（支持多目标），通过TOWING_UUIDS同步 */
     open var towingUUIDs: MutableList<String>
@@ -6197,8 +6205,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     open var isWreck by IS_WRECK
     open var sympatheticDetonated by SYMPATHETIC_DETONATED
-    open var turretBurned by TURRET_BURNED
-    open var turretBurnTimer by TURRET_BURN_TIMER
     open var hoverMode by HOVER_MODE
 
     open val hornSound: SoundEvent
@@ -6394,8 +6400,8 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             SynchedEntityData.defineId(VehicleEntity::class.java, ModSerializers.SHORT_LIST_LIST_SERIALIZER.get())
 
         @JvmField
-        val AI_TURRET_TARGET_UUID: EntityDataAccessor<String> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.STRING)
+        val AI_TURRET_TARGETS: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
 
         @JvmField
         val DELTA_ROT: EntityDataAccessor<Float> =
@@ -6433,11 +6439,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         )
 
         @JvmField
-        @ExcludeBvrSync("TurretHealth")
-        val TURRET_HEALTH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
         @ExcludeBvrSync("LeftWheelHealth")
         val L_WHEEL_HEALTH: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
@@ -6458,15 +6459,7 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
 
         @JvmField
-        @ExcludeBvrSync("TurretDamaged")
-        val TURRET_DAMAGED: EntityDataAccessor<Boolean> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
-
-        @JvmField
         val TURRET_STATES: EntityDataAccessor<CompoundTag> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
-
-        val WEAPON_STATION_STATES: EntityDataAccessor<CompoundTag> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
 
         @JvmField
@@ -6643,16 +6636,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         @JvmField
         val SYMPATHETIC_DETONATED: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
-
-        @JvmField
-        @ExcludeBvrSync("TurretBurned")
-        val TURRET_BURNED: EntityDataAccessor<Boolean> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
-
-        @JvmField
-        @ExcludeBvrSync("TurretBurnTimer")
-        val TURRET_BURN_TIMER: EntityDataAccessor<Int> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.INT)
 
         @JvmField
         val HOVER_MODE: EntityDataAccessor<Boolean> =

@@ -276,7 +276,8 @@
       "BarrelPos": [0, 0.878, 0.965],
       "TurnSpeed": [2, 1.5],
       "PitchRange": [-3, 65],
-      "MaxHealth": 0
+      "MaxHealth": 0,
+      "CanBurn": true
     }
   ]
 }

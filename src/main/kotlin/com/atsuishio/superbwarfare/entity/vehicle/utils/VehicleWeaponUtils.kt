@@ -21,6 +21,8 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.ForgeMod
+import org.joml.Matrix4d
+import org.joml.Vector3d
 
 /**
  * 用于处理载具武器瞄准或其他战斗相关方法的工具类
@@ -53,40 +55,37 @@ object VehicleWeaponUtils {
      * @param shootVec 需要让炮塔以这个角度发射的向量
      */
     @JvmStatic
-    fun turretAutoAimFromVector(vehicle: VehicleEntity, shootVec: Vec3) {
+    fun turretAutoAimFromVector(vehicle: VehicleEntity, shootVec: Vec3, turretId: String = "") {
         if (vehicle.isWreck) return
-        var ySpeed = vehicle.turretTurnYSpeed
-        var xSpeed = vehicle.turretTurnXSpeed
+        val turret = (if (turretId.isBlank()) vehicle.getTurret(0) else vehicle.turretRuntime(turretId))
+            ?: return
+        var ySpeed = turret.yawSpeed
+        var xSpeed = turret.pitchSpeed
 
-        val barrelVector = vehicle.getBarrelVector(0, 1f)
-        val diffY = Mth.wrapDegrees(-getYRotFromVector(shootVec) + getYRotFromVector(barrelVector)).toFloat()
-        val diffX = Mth.wrapDegrees(-getXRotFromVector(shootVec) + getXRotFromVector(barrelVector)).toFloat()
+        val mount = vehicle.getTurretMountTransformById(turret.def.id, 1f)
+        mount.setTranslation(0.0, 0.0, 0.0)
+        val local = Matrix4d(mount).invert().transformDirection(
+            Vector3d(shootVec.x, shootVec.y, shootVec.z)
+        )
+        val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
+        val targetYaw = if (horizontal > 1.0E-4) {
+            Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
+        } else {
+            turret.yaw
+        }
+        val targetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
+        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
+        val diffX = targetPitch - turret.pitch
 
-        if (vehicle.entityData.get(VehicleEntity.TURRET_DAMAGED)) {
+        if (turret.damaged) {
             ySpeed *= 0.2f
             xSpeed *= 0.2f
         }
 
-        val min = -ySpeed
-        val max = ySpeed
-
-        vehicle.setTurretPitch(
-            0,
-            Mth.clamp(
-                vehicle.getTurretPitch(0) + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed),
-                -vehicle.turretMaxPitch + vehicle.customTurretMaxPitch,
-                -vehicle.turretMinPitch - vehicle.customTurretMinPitch
-            )
-        )
-        vehicle.setTurretYaw(
-            0,
-            Mth.clamp(
-                vehicle.getTurretYaw(0) - Mth.clamp(1f * diffY, min, max),
-                -vehicle.turretMaxYaw,
-                -vehicle.turretMinYaw
-            )
-        )
-
+        val (yawLow, yawHigh) = vehicle.turretYawRangeFor(turret)
+        val (pitchLow, pitchHigh) = vehicle.turretPitchRangeFor(turret)
+        turret.pitch = Mth.clamp(turret.pitch + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed), pitchLow, pitchHigh)
+        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }
 
     /**
@@ -96,7 +95,7 @@ object VehicleWeaponUtils {
      * @param pLiving 操控载具的实体
      */
     @JvmStatic
-    fun turretAutoAimFromUuid(vehicle: VehicleEntity, uuid: String?, pLiving: LivingEntity) {
+    fun turretAutoAimFromUuid(vehicle: VehicleEntity, uuid: String?, pLiving: LivingEntity, turretId: String = "") {
         if (vehicle.isWreck) return
         var target = findEntity(vehicle.level(), uuid) ?: return
 
@@ -116,16 +115,21 @@ object VehicleWeaponUtils {
             targetVel = targetVel.multiply(2.0, 1.0, 2.0)
         }
 
+        val weaponName = vehicle.weaponNameForTurret(turretId)
+        val shootPos = if (weaponName != null) vehicle.getShootPos(weaponName, 1f) else vehicle.getShootPos(pLiving, 1f)
+        val shootVec = if (weaponName != null) vehicle.getShootVec(weaponName, 1f) else vehicle.getShootVec(pLiving, 1f)
         val targetVec = calculateFiringSolution(
-            vehicle.getShootPos(pLiving, 1f).subtract(
-                vehicle.getShootVec(pLiving, 1f).scale(vehicle.getShootPos(pLiving, 1f).distanceTo(pLiving.position()))
+            shootPos.subtract(
+                shootVec.scale(shootPos.distanceTo(pLiving.position()))
             ),
             targetPos,
             targetVel,
-            vehicle.getProjectileVelocity(pLiving).toDouble(),
-            vehicle.getProjectileGravity(pLiving).toDouble()
+            if (weaponName != null) vehicle.getProjectileVelocity(weaponName).toDouble()
+            else vehicle.getProjectileVelocity(pLiving).toDouble(),
+            if (weaponName != null) vehicle.getProjectileGravity(weaponName).toDouble()
+            else vehicle.getProjectileGravity(pLiving).toDouble()
         )
-        vehicle.turretAutoAimFromVector(targetVec)
+        vehicle.turretAutoAimFromVector(targetVec, turretId)
     }
 
     /**

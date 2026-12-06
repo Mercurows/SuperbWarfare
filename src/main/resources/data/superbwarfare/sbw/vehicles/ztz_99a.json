@@ -364,7 +364,8 @@
       "PitchRange": [-5, 20],
       "DefaultPitch": -3,
       "CustomPitch": 3,
-      "HasTurnSounds": true
+      "HasTurnSounds": true,
+      "CanBurn": true
     },
     {
       "Id": "passenger",

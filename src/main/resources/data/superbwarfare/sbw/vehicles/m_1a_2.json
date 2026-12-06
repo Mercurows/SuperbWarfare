@@ -368,7 +368,8 @@
       "BarrelPos": [0, 0.308, 1.838],
       "TurnSpeed": [3.3, 3.3],
       "PitchRange": [-9, 20],
-      "HasTurnSounds": true
+      "HasTurnSounds": true,
+      "CanBurn": true
     },
     {
       "Id": "passenger",

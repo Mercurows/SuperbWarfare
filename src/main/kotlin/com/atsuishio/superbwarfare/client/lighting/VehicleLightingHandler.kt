@@ -90,18 +90,21 @@ object VehicleLightingHandler {
         val right = vehicle.getRightVec(1f).normalize()
         val halfLen = (vehicle.bbWidth * 0.5).coerceAtLeast(1.2)
 
-        // 1. 弹药殉爆 / 炮塔燃烧：三个同时燃烧点
-        if (vehicle.turretBurnTimer > 0 && !vehicle.sympatheticDetonated) {
-            // A: 泄压板 / 炮塔环主火舌
-            val burnPos = vehicle.turretBurnEffectPos() ?: vehicle.position().add(0.0, vehicle.bbHeight * 0.7, 0.0)
-            val maxLvlA = (14 + random.nextInt(2)).coerceIn(14, 15)
-            WorldLightHandler.put(
-                "vehicle_cook_a_${vehicle.id}", burnPos, Vec3.ZERO,
-                (maxLvlA / 15f).coerceIn(0.2f, 1f), 3.2f, durationTicks = 3,
-                color = WorldLightHandler.warmColor(),
-            )
+        // 1. 独立炮塔燃烧：每个着火炮塔一个光源，另有车体/地面燃烧点
+        val burningTurrets = vehicle.turrets.filter { it.burned && it.burnTimer > 0 }
+        if (burningTurrets.isNotEmpty() && !vehicle.sympatheticDetonated) {
+            for (turret in burningTurrets) {
+                val burnPos = vehicle.turretBurnEffectPos(turret.def.id)
+                    ?: vehicle.position().add(0.0, vehicle.bbHeight * 0.7, 0.0)
+                val maxLvlA = (14 + random.nextInt(2)).coerceIn(14, 15)
+                WorldLightHandler.put(
+                    "vehicle_cook_${turret.def.id}_${vehicle.id}", burnPos, Vec3.ZERO,
+                    (maxLvlA / 15f).coerceIn(0.2f, 1f), 3.2f, durationTicks = 3,
+                    color = WorldLightHandler.warmColor(),
+                )
+            }
 
-            // B: 驾驶舱盖 / 前车体通风口
+            // 驾驶舱盖 / 前车体通风口
             val hatchPos = vehicle.position().add(forward.scale(halfLen * 0.4)).add(0.0, vehicle.bbHeight * 0.6, 0.0)
             val maxLvlB = (12 + random.nextInt(3)).coerceIn(12, 14)
             WorldLightHandler.put(
@@ -110,7 +113,7 @@ object VehicleLightingHandler {
                 color = WorldLightHandler.warmColor(),
             )
 
-            // C: 车体下方泄漏燃油
+            // 车体下方泄漏燃油
             val groundPos = vehicle.position().subtract(right.scale(vehicle.bbWidth * 0.4)).add(0.0, 0.2, 0.0)
             val maxLvlC = (10 + random.nextInt(3)).coerceIn(10, 12)
             WorldLightHandler.put(
