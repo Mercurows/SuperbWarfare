@@ -80,7 +80,6 @@
         "ZoomBone": "gunner_zoom_camera",
         "ZoomDirection": "passengerWeaponStationPitch"
       },
-      "HideWeaponStationsInAiming": ["passenger"],
       "Position": [-0.948, 0.775, -0.716],
       "Weapons": ["PassengerCannon"],
       "CanRotateHead": false,
@@ -92,7 +91,8 @@
         "Position": [-3.75, 0.375, 0]
       },
       "HasThermalImaging": true,
-      "WeaponStations": "passenger"
+      "Turrets": ["passenger"],
+      "HideTurretsInAiming": ["passenger"]
     },
     {
       "Transform": "Turret:main",
@@ -298,9 +298,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "StationBarrel:passenger",
+        "Transform": "Barrel:passenger",
         "Positions": [[0.0, 0.013, 2.25]],
-        "Directions": ["StationBarrel:passenger"]
+        "Directions": ["Barrel:passenger"]
       }
     },
     "SwarmDrone": {
@@ -484,18 +484,16 @@
       "TurnSpeed": [7, 6],
       "PitchRange": [-4, 30],
       "HasTurnSounds": true
-    }
-  ],
-  "WeaponStations": [
+    },
     {
       "Id": "passenger",
-      "Turret": "main",
       "Pivot": [-0.948, 1.431, -0.716],
       "BarrelPos": [0.0, 0.45, 0.069],
       "TurnSpeed": [15, 15],
       "PitchRange": [-10, 60],
       "YawBone": "passengerWeaponStationYaw",
-      "PitchBone": "passengerWeaponStationPitch"
+      "PitchBone": "passengerWeaponStationPitch",
+      "Parent": "main"
     }
   ]
 }
