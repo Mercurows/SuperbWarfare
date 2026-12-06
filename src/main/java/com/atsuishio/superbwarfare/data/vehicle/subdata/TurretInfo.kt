@@ -56,13 +56,10 @@ class TurretInfo {
     @SerialName("PitchRange")
     var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
 
-    @SerialName("DefaultYaw")
-    var defaultYaw: Float = 0f
-
     @SerialName("DefaultPitch")
     var defaultPitch: Float = 0f
 
-    /** [pitch, yaw]（度），以载具 lookAngle 为基准的初始炮管方向；优先于 DefaultYaw/DefaultPitch */
+    /** [pitch, yaw]（度），以载具 lookAngle 为基准的初始炮管方向；未配置时回退 DefaultPitch */
     @SerialName("DefaultBarrelDirection")
     var defaultBarrelDirection: SerializedVec2? = null
 

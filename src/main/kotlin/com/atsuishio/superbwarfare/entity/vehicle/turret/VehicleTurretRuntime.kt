@@ -8,7 +8,7 @@ import org.joml.Vector3d
 
 /** 一个炮塔的运行时状态（所有炮塔同构）。 */
 class VehicleTurretRuntime(val def: TurretInfo) {
-    private val initialYaw: Float = def.defaultBarrelDirection?.y ?: def.defaultYaw
+    val initialYaw: Float = def.defaultBarrelDirection?.y ?: 0f
     private val initialPitch: Float = def.defaultBarrelDirection?.x ?: def.defaultPitch
 
     var yaw: Float = initialYaw
@@ -59,7 +59,7 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     val renderMaxPitch: Float get() = def.pitchRange.y
 
     fun clampAngles() {
-        if (!yaw.isFinite()) yaw = def.defaultYaw
+        if (!yaw.isFinite()) yaw = initialYaw
         if (!pitch.isFinite()) pitch = def.defaultPitch
         yaw = Mth.clamp(yaw, minYaw, maxYaw)
         pitch = Mth.clamp(pitch, minPitch, maxPitch)

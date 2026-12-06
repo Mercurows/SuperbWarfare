@@ -261,9 +261,6 @@ abstract class EngineInfo {
         @SerialName("SpeedRate")
         var speedRate: Float = 1f
 
-        @SerialName("GearRotateAngle")
-        var gearRotateAngle: Float = 85f
-
         @SerialName("HasGear")
         var hasGear: Boolean = true
 
