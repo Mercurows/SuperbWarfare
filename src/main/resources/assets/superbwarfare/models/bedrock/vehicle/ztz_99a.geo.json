@@ -2386,7 +2386,8 @@
 				{
 					"name": "passengerWeaponStation",
 					"parent": "paota",
-					"pivot": [-14.69106, 59.05328, 17.38145]
+					"pivot": [-14.69106, 59.05328, 17.38145],
+					"rotation": [3, 0, 0]
 				},
 				{
 					"name": "passengerWeaponStationYaw",
