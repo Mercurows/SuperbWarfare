@@ -22,6 +22,9 @@ class VehicleTurretRuntime(val def: TurretInfo) {
     var maxHealth: Float = def.maxHealth
     var health: Float = def.maxHealth
     var damaged: Boolean = false
+    /** 该炮塔独立的起火状态/倒计时。 */
+    var burned: Boolean = false
+    var burnTimer: Int = 0
 
     // 第一人称/瞄准的直接鼠标控制状态
     var directYawInput: Float = 0f

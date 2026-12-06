@@ -104,7 +104,8 @@ object VehicleEffectUtils {
             val pos = obb.center.toVec3()
             when (obb.part) {
                 TURRET -> {
-                    if (vehicle.turretDamaged) {
+                    val turret = vehicle.turretRuntime(obb.turretId)
+                    if (turret?.damaged == true) {
                         vehicle.onTurretDamaged(pos)
                     }
                 }
@@ -145,12 +146,10 @@ object VehicleEffectUtils {
     fun handlePartHealth(vehicle: VehicleEntity) {
         var forceTurretsDown = false
         if (vehicle.hasTurret() && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
-            vehicle.turretHealth = 0f
             for (turret in vehicle.turrets) {
                 turret.health = 0f
                 turret.damaged = true
             }
-            vehicle.turretDamaged = true
             forceTurretsDown = true
             vehicle.mainEngineHealth = 0f
             vehicle.subEngineHealth = 0f
@@ -158,12 +157,6 @@ object VehicleEffectUtils {
         if (vehicle.isAerialVehicle && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
             vehicle.mainEngineHealth = 0f
             vehicle.subEngineHealth = 0f
-        }
-
-        if (vehicle.turretHealth <= 0) {
-            vehicle.turretDamaged = true
-        } else if (vehicle.turretHealth > 0.95 * vehicle.getTurretMaxHealth()) {
-            vehicle.turretDamaged = false
         }
 
         if (vehicle.leftWheelHealth <= 0) {
@@ -199,10 +192,6 @@ object VehicleEffectUtils {
                     )
                     turret.damaged = turret.health <= 0f
                 }
-            }
-            vehicle.getTurret(0)?.let {
-                vehicle.turretHealth = it.health
-                vehicle.turretDamaged = it.damaged
             }
             vehicle.leftWheelHealth = kotlin.math.min(
                 vehicle.leftWheelHealth + 0.0025f * vehicle.getLeftWheelMaxHealth(),
@@ -254,12 +243,10 @@ object VehicleEffectUtils {
      * 获取炮塔燃烧的效果位置
      */
     @JvmStatic
-    fun turretBurnEffectPos(vehicle: VehicleEntity): Vec3? {
-        val pos = vehicle.turretPos ?: return null
-        val worldPosition = VehicleVecUtils.transformPosition(
-            vehicle.getVehicleTransform(1f),
-            pos.x, pos.y, pos.z
-        )
+    fun turretBurnEffectPos(vehicle: VehicleEntity, turretId: String = ""): Vec3? {
+        val id = turretId.ifBlank { vehicle.getTurretId(0) ?: return null }
+        val transform = vehicle.getTurretTransformById(id, 1f)
+        val worldPosition = VehicleVecUtils.transformPosition(transform, 0.0, 0.0, 0.0)
         return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
     }
 
@@ -352,83 +339,79 @@ object VehicleEffectUtils {
                 )
             }
 
-            if (vehicle.computed().destroyInfo.sympatheticDetonation
-                && vehicle.health < 0.05 * vehicle.getMaxHealth() && vehicle.hasTurret()
-                && (vehicle.vehicleType == VehicleType.AA || vehicle.vehicleType == VehicleType.APC || vehicle.vehicleType == VehicleType.TANK)
-                && !vehicle.sympatheticDetonated
-                && !vehicle.turretBurned
-            ) {
-                vehicle.turretBurned = true
-                vehicle.turretBurnTimer = 400
-            }
-
-            if (vehicle.turretBurnTimer > 0 && !vehicle.sympatheticDetonated && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
-                if (vehicle.level().isClientSide) {
-                    val pos = turretBurnEffectPos(vehicle)
-                    val dir = vehicle.getUpVec(1f)
-                    ParticleTool.spawnDirectionalParticles(
-                        (12 + 10 * random).toInt(),
-                        0.05 * random.toDouble(),
-                        vehicle.level(),
-                        CannonMuzzleFlareOption(1f, 0.97f, 0.97f, 4, 0.5f, 1, 0.3f),
-                        dir,
-                        pos,
-                        4.5 + random
-                    )
-                    ParticleTool.spawnDirectionalParticles(
-                        (4 + 4 * random).toInt(),
-                        0.8 * random.toDouble(),
-                        vehicle.level(),
-                        ModParticleTypes.FIRE_STAR.get(),
-                        dir,
-                        pos,
-                        0.4 + random
-                    )
-                    ParticleTool.spawnDirectionalParticles(
-                        (4 + 4 * random).toInt(),
-                        0.8 * random.toDouble(),
-                        vehicle.level(),
-                        ParticleTypes.LAVA,
-                        dir,
-                        pos,
-                        0.4 + random
-                    )
-                    ParticleTool.spawnDirectionalParticles(
-                        (4 + 4 * random).toInt(),
-                        0.8 * random.toDouble(),
-                        vehicle.level(),
-                        ParticleTypes.FLAME,
-                        dir,
-                        pos,
-                        0.4 + random
-                    )
+            val burnableTurrets = vehicle.turrets.filter { it.def.canBurn }
+            if (vehicle.health < 0.05 * vehicle.getMaxHealth() && !vehicle.sympatheticDetonated) {
+                if (!vehicle.level().isClientSide) {
+                    for (turret in burnableTurrets) {
+                        if (!turret.burned) {
+                            turret.burned = true
+                            turret.burnTimer = 400
+                        }
+                    }
+                } else {
+                    for (turret in burnableTurrets) {
+                        if (!turret.burned || turret.burnTimer <= 0) continue
+                        val pos = turretBurnEffectPos(vehicle, turret.def.id) ?: continue
+                        val dir = vehicle.getUpVec(1f)
+                        ParticleTool.spawnDirectionalParticles(
+                            (12 + 10 * random).toInt(),
+                            0.05 * random.toDouble(),
+                            vehicle.level(),
+                            CannonMuzzleFlareOption(1f, 0.97f, 0.97f, 4, 0.5f, 1, 0.3f),
+                            dir,
+                            pos,
+                            4.5 + random
+                        )
+                        ParticleTool.spawnDirectionalParticles(
+                            (4 + 4 * random).toInt(),
+                            0.8 * random.toDouble(),
+                            vehicle.level(),
+                            ModParticleTypes.FIRE_STAR.get(),
+                            dir,
+                            pos,
+                            0.4 + random
+                        )
+                        ParticleTool.spawnDirectionalParticles(
+                            (4 + 4 * random).toInt(),
+                            0.8 * random.toDouble(),
+                            vehicle.level(),
+                            ParticleTypes.LAVA,
+                            dir,
+                            pos,
+                            0.4 + random
+                        )
+                        ParticleTool.spawnDirectionalParticles(
+                            (4 + 4 * random).toInt(),
+                            0.8 * random.toDouble(),
+                            vehicle.level(),
+                            ParticleTypes.FLAME,
+                            dir,
+                            pos,
+                            0.4 + random
+                        )
+                        if (turret.burnTimer == 400) {
+                            vehicle.level().playSound(
+                                null, pos.x, pos.y, pos.z,
+                                ModSounds.TURRET_BURN_START.get(), SoundSource.BLOCKS,
+                                4f, 1f + 0.05f * random
+                            )
+                        }
+                        if (turret.burnTimer % 5 == 0) {
+                            vehicle.level().playSound(
+                                null, pos.x, pos.y, pos.z,
+                                ModSounds.TURRET_BURN.get(), SoundSource.BLOCKS,
+                                1.5f, 1f + 0.05f * random
+                            )
+                        }
+                    }
                 }
-
-                if (vehicle.turretBurnTimer == 400) {
-                    vehicle.level().playSound(
-                        null,
-                        vehicle.onPos,
-                        ModSounds.TURRET_BURN_START.get(),
-                        SoundSource.BLOCKS,
-                        4f,
-                        1f + 0.05f * random
-                    )
+            } else if (vehicle.health > 0.05 * vehicle.getMaxHealth()) {
+                if (!vehicle.level().isClientSide) {
+                    for (turret in burnableTurrets) {
+                        turret.burned = false
+                        turret.burnTimer = 0
+                    }
                 }
-                if (vehicle.turretBurnTimer % 5 == 0) {
-                    vehicle.level().playSound(
-                        null,
-                        vehicle.onPos,
-                        ModSounds.TURRET_BURN.get(),
-                        SoundSource.BLOCKS,
-                        1.5f,
-                        1f + 0.05f * random
-                    )
-                }
-            }
-
-            if (vehicle.health > 0.05 * vehicle.getMaxHealth()) {
-                vehicle.turretBurned = false
-                vehicle.turretBurnTimer = 0
             }
 
             if (vehicle.tickCount % 15 == 0) {

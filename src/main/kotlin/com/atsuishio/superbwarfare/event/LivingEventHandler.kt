@@ -93,11 +93,11 @@ object LivingEventHandler {
         }
         val vehicle = entity.vehicle
         if (vehicle is VehicleEntity) {
-            if (entity === vehicle.getNthEntity(vehicle.turretControllerSeatFor(0))) {
-                if (event.newAboutToBeSetTarget != null) {
-                    vehicle.aiTurretTargetUUID = event.newAboutToBeSetTarget!!.getStringUUID()
-                } else {
-                    vehicle.aiTurretTargetUUID = "undefined"
+            val uuid = event.newAboutToBeSetTarget?.getStringUUID()
+            for (seatIndex in vehicle.computed().seats().indices) {
+                if (vehicle.getNthEntity(seatIndex) !== entity) continue
+                for (turretId in vehicle.controlledTurretIds(seatIndex)) {
+                    vehicle.setAiTurretTarget(turretId, uuid)
                 }
             }
         }

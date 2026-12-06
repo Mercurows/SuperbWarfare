@@ -53,6 +53,10 @@ class TurretInfo {
     @SerialName("YawRange")
     var yawRange: SerializedVec2 = Vec2(-Float.MAX_VALUE, Float.MAX_VALUE)
 
+    /** 是否允许在载具濒毁时独立起火。默认关闭，仅地面装甲主炮塔开启。 */
+    @SerialName("CanBurn")
+    var canBurn: Boolean = false
+
     /** 炮塔双稳：false 时炮塔偏航/俯仰会随车体旋转，不保持世界朝向。 */
     @SerialName("Stabilized")
     var stabilized: Boolean = true
@@ -79,33 +83,5 @@ class TurretInfo {
     @SerialName("TurnSounds")
     var turnSounds: List<SerializedResourceLocation> = emptyList()
 
-    @SerialName("AutoAim")
-    var autoAim: AutoAimInfo = AutoAimInfo()
 
 }
-
-/** 炮塔自动瞄准配置（原武器站 AutoAim 迁移）。 */
-@Serializable
-class AutoAimInfo {
-    @SerialName("Enabled")
-    var enabled: Boolean = false
-
-    @SerialName("Range")
-    var range: Double = 64.0
-
-    @SerialName("YawSpeed")
-    var yawSpeed: Float = 20f
-
-    @SerialName("PitchSpeed")
-    var pitchSpeed: Float = 20f
-
-    @SerialName("TargetMode")
-    var targetMode: String = "PlayerOrMob"
-
-    @SerialName("Priority")
-    var priority: String = "Nearest"
-
-    @SerialName("RequireLineOfSight")
-    var requireLineOfSight: Boolean = true
-}
-
