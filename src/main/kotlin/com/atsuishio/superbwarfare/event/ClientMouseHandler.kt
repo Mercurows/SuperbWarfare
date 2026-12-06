@@ -13,7 +13,6 @@ import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.send.MouseMoveMessage
 import com.atsuishio.superbwarfare.network.message.send.TurretAngleMessage
-import com.atsuishio.superbwarfare.network.message.send.WeaponStationAngleMessage
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import com.atsuishio.superbwarfare.tools.notInGame
@@ -105,14 +104,6 @@ object ClientMouseHandler {
                         )
                     }
                 }
-                val controlledStations = if (seatIndex >= 0) directVehicle.controlledWeaponStationIds(seatIndex) else emptyList()
-                for (station in directVehicle.weaponStations) {
-                    if (controlledStations.contains(station.def.id)) {
-                        sendPacketToServer(
-                            WeaponStationAngleMessage(directMode, station.yaw, station.pitch, station.def.id)
-                        )
-                    }
-                }
             }
         }
 
@@ -173,20 +164,14 @@ object ClientMouseHandler {
         val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle
         val canUseTurrets = !pilot || (vehicle != null && ClientEventHandler.isNacelleControl(player))
         val controlledIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledTurretIds(seatIndex) else emptyList()
-        val controlledStationIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledWeaponStationIds(seatIndex) else emptyList()
         val extraControlled = if (vehicle != null) {
             controlledIds.mapNotNull { vehicle.turretRuntime(it) }
         } else {
             emptyList()
         }
-        val stationsControlled = if (vehicle != null) {
-            vehicle.weaponStations.filter { controlledStationIds.contains(it.def.id) }
-        } else {
-            emptyList()
-        }
         val active = vehicle != null &&
                 directMode &&
-                (extraControlled.isNotEmpty() || stationsControlled.isNotEmpty()) &&
+                extraControlled.isNotEmpty() &&
                 !vehicle.isWreck &&
                 !notInGame &&
                 !ClientEventHandler.isFreeCam(player) &&
@@ -239,9 +224,6 @@ object ClientMouseHandler {
 
         for (turret in extraControlled) {
             vehicle.addTurretDirectInput(turret.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
-        }
-        for (station in stationsControlled) {
-            vehicle.addWeaponStationDirectInput(station.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
         }
     }
 

@@ -79,8 +79,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     var turrets: List<TurretInfo> = emptyList()
 
     /** 本载具的武器站定义（不含武器归属） */
-    @SerialName("WeaponStations")
-    var weaponStations: List<WeaponStationInfo> = emptyList()
 
     @SerialName("HandLoadedPayload")
     var handLoadedPayload: HandLoadedPayload? = null

@@ -26,6 +26,10 @@ class TurretInfo {
     @SerialName("PitchBone")
     var pitchBone: String = "barrel"
 
+    /** 父炮塔 Id；为空时挂在车体上。填写后本炮塔以父炮塔的 yaw mount 为基准。 */
+    @SerialName("Parent")
+    var parent: String = ""
+
     @SerialName("Pivot")
     var pivot: SerializedVec3 = Vec3.ZERO
 
@@ -75,4 +79,33 @@ class TurretInfo {
     @SerialName("TurnSounds")
     var turnSounds: List<SerializedResourceLocation> = emptyList()
 
+    @SerialName("AutoAim")
+    var autoAim: AutoAimInfo = AutoAimInfo()
+
 }
+
+/** 炮塔自动瞄准配置（原武器站 AutoAim 迁移）。 */
+@Serializable
+class AutoAimInfo {
+    @SerialName("Enabled")
+    var enabled: Boolean = false
+
+    @SerialName("Range")
+    var range: Double = 64.0
+
+    @SerialName("YawSpeed")
+    var yawSpeed: Float = 20f
+
+    @SerialName("PitchSpeed")
+    var pitchSpeed: Float = 20f
+
+    @SerialName("TargetMode")
+    var targetMode: String = "PlayerOrMob"
+
+    @SerialName("Priority")
+    var priority: String = "Nearest"
+
+    @SerialName("RequireLineOfSight")
+    var requireLineOfSight: Boolean = true
+}
+

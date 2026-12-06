@@ -155,19 +155,7 @@ object VectorTool {
     fun combineRotationsBarrel(partialTicks: Float, entity: VehicleEntity, turretId: String): Quaterniond =
         entity.getBarrelRotationById(turretId, partialTicks)
 
-    @JvmStatic
-    fun combineRotationsWeaponStation(
-        partialTicks: Float,
-        entity: VehicleEntity,
-        stationId: String
-    ): Quaterniond = entity.getStationRotationById(stationId, partialTicks)
 
-    @JvmStatic
-    fun combineRotationsWeaponStationBarrel(
-        partialTicks: Float,
-        entity: VehicleEntity,
-        stationId: String
-    ): Quaterniond = entity.getStationBarrelRotationById(stationId, partialTicks)
 
     @JvmStatic
     fun isInLiquid(level: Level, position: Vec3): Boolean {

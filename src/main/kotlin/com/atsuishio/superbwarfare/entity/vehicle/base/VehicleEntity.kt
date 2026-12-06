@@ -38,7 +38,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
 import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
-import com.atsuishio.superbwarfare.entity.vehicle.turret.WeaponStationRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
@@ -422,7 +421,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     // ===== 多炮塔运行时（main 也是普通炮塔） =====
     private var turretRuntimeCache: List<VehicleTurretRuntime>? = null
-    private var weaponStationCache: List<WeaponStationRuntime>? = null
 
     /** 额外炮塔（数据 Turrets 中除 main 外的条目）；main 走旧字段 */
     open val turrets: List<VehicleTurretRuntime>
@@ -441,15 +439,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 list.add(runtime)
             }
             turretRuntimeCache = list
-            return list
-        }
-
-    /** 武器站运行时（定义来自数据，本身不持有武器） */
-    open val weaponStations: List<WeaponStationRuntime>
-        get() {
-            weaponStationCache?.let { return it }
-            val list = computed().weaponStations.map { WeaponStationRuntime(it) }
-            weaponStationCache = list
             return list
         }
 
@@ -495,11 +484,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun turretRuntime(id: String?): VehicleTurretRuntime? =
         if (id.isNullOrBlank()) null else turrets.firstOrNull { it.def.id == id }
 
-    open fun weaponStation(id: String?): WeaponStationRuntime? =
-        if (id.isNullOrBlank()) null else weaponStations.firstOrNull {
-            it.def.id == id && it.def.turret.isNotBlank()
-        }
-
     /** 该座位是否配置了第三人称视角定位骨（用于决定第三人称是否鼠标直接控制炮塔） */
     open fun seatHasThirdPersonBone(seatIndex: Int): Boolean {
         if (seatIndex < 0) return false
@@ -521,23 +505,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun controlledTurrets(seatIndex: Int): List<VehicleTurretRuntime> =
         controlledTurretIds(seatIndex).mapNotNull { turretRuntime(it) }
-
-    /** 该座位控制的武器站 Id */
-    open fun controlledWeaponStationIds(seatIndex: Int): List<String> =
-        getSeat(seatIndex)?.weaponStations()?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
-
-    open fun controlledWeaponStations(seatIndex: Int): List<WeaponStationRuntime> =
-        controlledWeaponStationIds(seatIndex).mapNotNull { weaponStation(it) }
-
-    /** 武器站当前控制座位：优先在线玩家，其次非空乘员 */
-    open fun weaponStationControllerSeat(stationId: String): Int {
-        val candidates = computed().seats().indices.filter { seatIndex ->
-            controlledWeaponStationIds(seatIndex).contains(stationId)
-        }
-        return candidates.firstOrNull { getNthEntity(it) is Player }
-            ?: candidates.firstOrNull { getNthEntity(it) != null }
-            ?: -1
-    }
 
     /** 该座位控制的第一个炮塔（HUD/脚本用，避免依赖 primary/main 座位索引） */
     open fun firstControlledTurret(seatIndex: Int): VehicleTurretRuntime? =
@@ -594,7 +561,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (released) turret.directAimAccumYaw = 0f
         // 即使没有鼠标输入也要继续解算：车体旋转时要保持炮塔的世界朝向（双稳）。
 
-        val hullRot = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+        val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, 1f))
         hullRot.setTranslation(0.0, 0.0, 0.0)
         val invHull = Matrix4d(hullRot).invert()
         val hullUp = hullRot.transformDirection(Vector3d(0.0, 1.0, 0.0))
@@ -1080,7 +1047,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             }
             val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
-                val hull = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                val hull = Matrix4d(getTurretMountTransformById(id, 1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
                 val invHull = hull.invert()
                 val view = controller.getViewVector(1f)
@@ -1126,321 +1093,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     /** 武器站每 tick：服务端按控制座位视线更新并同步，客户端本地座位预测/远端消费同步。 */
-    open fun tickWeaponStations() {
-        if (weaponStations.isEmpty()) return
-        if (level().isClientSide) {
-            val states = weaponStationStates
-            val local = mc.player
-            val localSeat = if (local == null) -1 else getSeatIndex(local)
-            val canDirect = local != null && (mc.options.cameraType == CameraType.FIRST_PERSON ||
-                    ClientEventHandler.zoomVehicle || seatHasThirdPersonBone(localSeat)) &&
-                    !ClientEventHandler.isFreeCam(local)
-            for (station in weaponStations) {
-                if (local != null && controlledWeaponStationIds(localSeat).contains(station.def.id)) {
-                    if (canDirect) {
-                        applyWeaponStationDirectInput(station)
-                        if (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {
-                            syncLocalPlayerViewToWeaponStation(station)
-                        }
-                    } else {
-                        station.directYawInput = 0f
-                        station.directPitchInput = 0f
-                        station.directInputHeld = false
-                        station.directAimInitialized = false
-                        station.directActive = false
-                        aimWeaponStationFromView(station, local.getViewVector(1f))
-                    }
-                } else {
-                    station.directAimInitialized = false
-                    station.directInputHeld = false
-                    station.directYawInput = 0f
-                    station.directPitchInput = 0f
-                    if (states.contains(station.def.id, 10)) {
-                        val tag = states.getCompound(station.def.id)
-                        val sy = tag.getFloat("Yaw")
-                        val sp = tag.getFloat("Pitch")
-                        if (sy.isFinite() && sp.isFinite()) {
-                            station.syncedYaw = sy
-                            station.syncedPitch = sp
-                            station.yaw = station.yawO + Mth.wrapDegrees(station.syncedYaw - station.yawO)
-                            station.pitch = station.pitchO + Mth.wrapDegrees(station.syncedPitch - station.pitchO)
-                            station.clampAngles()
-                        }
-                    }
-                }
-                weaponStationTurnSound(
-                    station,
-                    station.pitch - station.pitchO,
-                    Mth.wrapDegrees(station.yaw - station.yawO)
-                )
-            }
-            return
-        }
-
-        val output = CompoundTag()
-        var changed = false
-        for (station in weaponStations) {
-            val controllerSeat = weaponStationControllerSeat(station.def.id)
-            val controller = if (controllerSeat >= 0) getNthEntity(controllerSeat) else null
-            if (station.directActive && controller !is Player) {
-                station.directActive = false
-            }
-            if (!station.directActive) {
-                if (controller is Mob && controller.target != null) {
-                    aimWeaponStationAtPoint(station, controller.target!!.boundingBox.center)
-                } else if (controller != null) {
-                    aimWeaponStationFromView(station, controller.getViewVector(1f))
-                }
-            }
-            val tag = CompoundTag()
-            tag.putFloat("Yaw", station.yaw)
-            tag.putFloat("Pitch", station.pitch)
-            output.put(station.def.id, tag)
-            val old = weaponStationStates.getCompound(station.def.id)
-            if (old.isEmpty || old.getFloat("Yaw") != station.yaw || old.getFloat("Pitch") != station.pitch) {
-                changed = true
-            }
-        }
-        if (changed || weaponStationStates.size() != output.size()) {
-            weaponStationStates = output
-        }
-    }
-
-    private fun aimWeaponStationFromView(station: WeaponStationRuntime, view: Vec3) {
-        aimWeaponStationFromDirection(station, view)
-    }
-
-    open fun addWeaponStationDirectInput(id: String, yawDeg: Float, pitchDeg: Float) {
-        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
-        val station = weaponStation(id) ?: return
-        station.directYawInput += yawDeg
-        station.directPitchInput += pitchDeg
-    }
-
-    open fun applyDirectWeaponStationRequest(stationId: String, active: Boolean, yRot: Float, xRot: Float) {
-        val station = weaponStation(stationId) ?: return
-        if (!active) {
-            station.directActive = false
-            return
-        }
-        if (isWreck || !yRot.isFinite() || !xRot.isFinite() || Math.abs(yRot) > 100000f || Math.abs(xRot) > 100000f) {
-            station.directActive = false
-            return
-        }
-        station.directActive = true
-        station.yaw = yRot
-        station.pitch = xRot
-        station.clampAngles()
-    }
-
-    /** 武器站直接鼠标输入：与炮塔同一套 aim/惯性/限位/释放逻辑，只是坐标系换成武器站挂载架。 */
-    fun applyWeaponStationDirectInput(station: WeaponStationRuntime) {
-        if (!station.yaw.isFinite() || !station.pitch.isFinite()) {
-            station.yaw = station.def.defaultYaw
-            station.pitch = station.def.defaultPitch
-            station.yawVelocity = 0f
-            station.pitchVelocity = 0f
-            station.directCoast = null
-            station.directPreviousRotation = null
-            station.directAimInitialized = false
-        }
-        if (!station.directYawInput.isFinite() || !station.directPitchInput.isFinite()) {
-            station.directYawInput = 0f
-            station.directPitchInput = 0f
-            station.directAimInitialized = false
-        }
-        val yawInput = Mth.clamp(station.directYawInput, -179f, 179f)
-        val pitchInput = Mth.clamp(station.directPitchInput, -89f, 89f)
-        station.directYawInput = 0f
-        station.directPitchInput = 0f
-        val hasInput = yawInput != 0f || pitchInput != 0f
-        val released = !hasInput && station.directInputHeld
-        station.directInputHeld = hasInput
-        if (hasInput) station.directCoast = null
-        if (released) station.directAimAccumYaw = 0f
-
-        val mount = buildStationTransform(station, 1f, false, false)
-        val invMount = Matrix4d(mount)
-        invMount.setTranslation(0.0, 0.0, 0.0)
-        invMount.invert()
-        val mountUp = mount.transformDirection(Vector3d(0.0, 1.0, 0.0))
-
-        // 挂载架包含父炮塔旋转，必须用完整变换分离双稳补偿与用户瞄准惯性。
-        if (!station.directAimInitialized) station.directCoast = null
-        val previousYaw = station.yaw
-        val previousPitch = station.pitch
-        val motion = DirectAimMath.stabilize(
-            station.directPreviousRotation.takeIf { station.directAimInitialized }, mount,
-            station.yaw, station.pitch, station.yawVelocity, station.pitchVelocity
-        )
-        station.yaw = motion.angles.yaw
-        station.pitch = motion.angles.pitch
-        station.yawVelocity = motion.yawVelocity
-        station.pitchVelocity = motion.pitchVelocity
-        val stabilizedYaw = station.yaw
-        val stabilizedPitch = station.pitch
-
-        if (!station.directAimInitialized) {
-            val vector = getStationBarrelVectorById(station.def.id, 1f)
-            if (vector.lengthSqr() > 1.0E-8 && vector.x.isFinite() && vector.y.isFinite() && vector.z.isFinite()) {
-                station.directAimDir.set(vector.x, vector.y, vector.z).normalize()
-            } else {
-                station.directAimDir.set(0.0, 0.0, 1.0)
-            }
-            val dot = station.directAimDir.dot(mountUp)
-            station.directAimUp.set(mountUp).sub(
-                station.directAimDir.x * dot, station.directAimDir.y * dot, station.directAimDir.z * dot
-            )
-            if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
-            station.directAimInitialized = true
-        }
-
-        val aimBeforeInput = invMount.transformDirection(Vector3d(station.directAimDir))
-        val aimYawBeforeInput = Math.toDegrees(Math.atan2(aimBeforeInput.x, aimBeforeInput.z)).toFloat()
-        if (yawInput != 0f) {
-            val yawRad = -Math.toRadians(yawInput.toDouble())
-            station.directAimDir.rotateAxis(yawRad, mountUp.x, mountUp.y, mountUp.z)
-            station.directAimUp.rotateAxis(yawRad, mountUp.x, mountUp.y, mountUp.z)
-        }
-        if (pitchInput != 0f) {
-            val localAim = invMount.transformDirection(Vector3d(station.directAimDir))
-            val currentPitch = Math.toDegrees(Math.asin((-localAim.y).coerceIn(-1.0, 1.0))).toFloat()
-            val deltaPitch = pitchInput.coerceIn(station.minPitch - currentPitch, station.maxPitch - currentPitch)
-            if (deltaPitch != 0f) {
-                val pitchAxis = Vector3d(station.directAimUp).cross(station.directAimDir)
-                if (pitchAxis.lengthSquared() > 1.0E-8) {
-                    pitchAxis.normalize()
-                    station.directAimDir.rotateAxis(
-                        Math.toRadians(deltaPitch.toDouble()), pitchAxis.x, pitchAxis.y, pitchAxis.z
-                    )
-                    station.directAimUp.rotateAxis(
-                        Math.toRadians(deltaPitch.toDouble()), pitchAxis.x, pitchAxis.y, pitchAxis.z
-                    )
-                }
-            }
-        }
-        station.directAimDir.normalize()
-        var upDot = station.directAimDir.dot(station.directAimUp)
-        station.directAimUp.set(
-            station.directAimUp.x - station.directAimDir.x * upDot,
-            station.directAimUp.y - station.directAimDir.y * upDot,
-            station.directAimUp.z - station.directAimDir.z * upDot
-        )
-        if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
-
-        if (yawInput != 0f) {
-            val checkLocal = invMount.transformDirection(Vector3d(station.directAimDir))
-            val checkRaw = Math.toDegrees(Math.atan2(checkLocal.x, checkLocal.z)).toFloat()
-            // 挂载架转动的稳定补偿允许与鼠标反向；只限制真实的半圈越界。
-            val checkDelta = DirectAimMath.yawLead(aimYawBeforeInput, checkRaw, station.yaw)
-            val desiredSign = Math.signum(checkDelta)
-            if (Mth.abs(checkDelta) >= 179f) {
-                val pitchAngle = Math.asin((-checkLocal.y).coerceIn(-1.0, 1.0))
-                val ty = Math.toRadians((station.yaw + desiredSign * 179f).toDouble())
-                val localDir = Vector3d(
-                    Math.sin(ty) * Math.cos(pitchAngle),
-                    -Math.sin(pitchAngle),
-                    Math.cos(ty) * Math.cos(pitchAngle)
-                )
-                mount.transformDirection(localDir, station.directAimDir)
-                station.directAimDir.normalize()
-                var clampUpDot = station.directAimDir.dot(station.directAimUp)
-                station.directAimUp.set(
-                    station.directAimUp.x - station.directAimDir.x * clampUpDot,
-                    station.directAimUp.y - station.directAimDir.y * clampUpDot,
-                    station.directAimUp.z - station.directAimDir.z * clampUpDot
-                )
-                if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
-            }
-        }
-
-        val local = invMount.transformDirection(Vector3d(station.directAimDir))
-        val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
-        var targetYaw = station.yaw
-        var targetPitch = station.pitch
-        var aimClamped = false
-        if (horizontal > 1.0E-4) {
-            val raw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
-            val continuous = station.yaw + Mth.wrapDegrees(raw - station.yaw)
-            targetYaw = Mth.clamp(continuous, station.minYaw, station.maxYaw)
-            if (targetYaw != continuous) aimClamped = true
-        }
-        val rawPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
-        targetPitch = Mth.clamp(rawPitch, station.minPitch, station.maxPitch)
-        if (targetPitch != rawPitch) aimClamped = true
-
-        val yawSpeed = station.yawSpeed
-        val pitchSpeed = station.pitchSpeed
-        val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
-        val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
-        if (!hasInput) {
-            val coast = station.directCoast ?: DirectAimCoast(
-                mount, station.yaw, station.pitch, station.yawVelocity, station.pitchVelocity
-            ).also { station.directCoast = it }
-            val next = coast.step(mount, station.yaw, yawAccel, pitchAccel)
-            targetYaw = Mth.clamp(next.yaw, station.minYaw, station.maxYaw)
-            targetPitch = Mth.clamp(next.pitch, station.minPitch, station.maxPitch)
-            station.yawVelocity = Mth.wrapDegrees(next.yaw - station.yaw)
-            station.pitchVelocity = next.pitch - station.pitch
-        } else {
-            val targetYawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - station.yaw), -yawSpeed, yawSpeed)
-            val targetPitchStep = Mth.clamp(targetPitch - station.pitch, -pitchSpeed, pitchSpeed)
-            station.yawVelocity = approachAngleVelocity(station.yawVelocity, targetYawStep, yawAccel, yawSpeed)
-            station.pitchVelocity = approachAngleVelocity(station.pitchVelocity, targetPitchStep, pitchAccel, pitchSpeed)
-        }
-        station.yawVelocity = clampStepToRemaining(station.yawVelocity, Mth.wrapDegrees(targetYaw - station.yaw))
-        station.pitchVelocity = clampStepToRemaining(station.pitchVelocity, targetPitch - station.pitch)
-        station.yaw += station.yawVelocity
-        station.pitch += station.pitchVelocity
-        if (station.yawVelocity == 0f) station.yawVelocity = 0f
-        if (station.pitchVelocity == 0f) station.pitchVelocity = 0f
-        val slewed = DirectAimMath.limitSlew(previousYaw, previousPitch, station.yaw, station.pitch, yawSpeed, pitchSpeed)
-        station.yaw = slewed.yaw
-        station.pitch = slewed.pitch
-        station.clampAngles()
-        station.yawVelocity = clampStepToRemaining(station.yawVelocity, Mth.wrapDegrees(station.yaw - stabilizedYaw))
-        station.pitchVelocity = clampStepToRemaining(station.pitchVelocity, station.pitch - stabilizedPitch)
-        station.directCoast?.accept(mount, station.yaw, station.pitch)
-        station.directPreviousRotation = Matrix4d(mount)
-
-        if (!hasInput || aimClamped) {
-            val ty = Math.toRadians(station.yaw.toDouble())
-            val tx = Math.toRadians(station.pitch.toDouble())
-            val localDir = Vector3d(
-                Math.sin(ty) * Math.cos(tx), -Math.sin(tx), Math.cos(ty) * Math.cos(tx)
-            )
-            mount.transformDirection(localDir, station.directAimDir)
-            station.directAimDir.normalize()
-            upDot = station.directAimDir.dot(station.directAimUp)
-            station.directAimUp.set(
-                station.directAimUp.x - station.directAimDir.x * upDot,
-                station.directAimUp.y - station.directAimDir.y * upDot,
-                station.directAimUp.z - station.directAimDir.z * upDot
-            )
-            if (station.directAimUp.lengthSquared() < 1.0E-8) station.directAimUp.set(0.0, 1.0, 0.0) else station.directAimUp.normalize()
-        }
-    }
-
-    private fun syncLocalPlayerViewToWeaponStation(station: WeaponStationRuntime) {
-        val local = mc.player ?: return
-        val vec = getStationBarrelVectorById(station.def.id, 1f)
-        if (vec.lengthSqr() < 1.0E-8 || !vec.x.isFinite() || !vec.y.isFinite() || !vec.z.isFinite()) return
-        val yaw = -getYRotFromVector(vec).toFloat()
-        val pitch = -getXRotFromVector(vec).toFloat()
-        local.yRotO = yaw
-        local.yRot = yaw
-        local.xRotO = pitch
-        local.xRot = pitch
-    }
-
-    private fun aimWeaponStationAtPoint(station: WeaponStationRuntime, point: Vec3) {
-        val mount = buildStationTransform(station, 1f, false, false)
-        val origin = transformPosition(mount, 0.0, 0.0, 0.0)
-        val dir = Vec3(origin.x, origin.y, origin.z).vectorTo(point)
-        aimWeaponStationFromDirection(station, dir)
-    }
-
-    private fun approachAngleVelocity(current: Float, target: Float, accel: Float, maxSpeed: Float): Float {
+/** 武器站直接鼠标输入：与炮塔同一套 aim/惯性/限位/释放逻辑，只是坐标系换成武器站挂载架。 */
+private fun approachAngleVelocity(current: Float, target: Float, accel: Float, maxSpeed: Float): Float {
         if (!current.isFinite() || !target.isFinite() || !accel.isFinite() || !maxSpeed.isFinite()) return 0f
         val next = if (current < target) minOf(current + accel, target) else maxOf(current - accel, target)
         return Mth.clamp(next, -maxSpeed, maxSpeed)
@@ -1466,68 +1120,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         local.xRot = pitch
     }
 
-    private fun aimWeaponStationFromDirection(station: WeaponStationRuntime, worldDir: Vec3) {
-        if (!station.yaw.isFinite() || !station.pitch.isFinite()) {
-            station.yaw = station.def.defaultYaw
-            station.pitch = station.def.defaultPitch
-            station.yawVelocity = 0f
-            station.pitchVelocity = 0f
-        }
-        if (!worldDir.x.isFinite() || !worldDir.y.isFinite() || !worldDir.z.isFinite()) return
-        val mount = buildStationTransform(station, 1f, false, false)
-        mount.setTranslation(0.0, 0.0, 0.0)
-        val inv = mount.invert()
-        val local = inv.transformDirection(Vector3d(worldDir.x, worldDir.y, worldDir.z))
-        val targetYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
-        val targetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
-        val targetYawStep = Mth.clamp(
-            Mth.wrapDegrees(targetYaw - station.yaw), -station.yawSpeed, station.yawSpeed
-        )
-        val targetPitchStep = Mth.clamp(
-            targetPitch - station.pitch, -station.pitchSpeed, station.pitchSpeed
-        )
-        station.yawVelocity = approachAngleVelocity(
-            station.yawVelocity, targetYawStep, maxOf(station.yawSpeed * 0.18f, 0.02f), station.yawSpeed
-        )
-        station.pitchVelocity = approachAngleVelocity(
-            station.pitchVelocity, targetPitchStep, maxOf(station.pitchSpeed * 0.18f, 0.02f), station.pitchSpeed
-        )
-        val remainingYaw = Mth.wrapDegrees(targetYaw - station.yaw)
-        val remainingPitch = targetPitch - station.pitch
-        station.yawVelocity = clampStepToRemaining(station.yawVelocity, remainingYaw)
-        station.pitchVelocity = clampStepToRemaining(station.pitchVelocity, remainingPitch)
-        station.yaw += station.yawVelocity
-        station.pitch += station.pitchVelocity
-        station.clampAngles()
-    }
-
-    open fun saveWeaponStationStates(): CompoundTag {
-        val tag = CompoundTag()
-        for (station in weaponStations) {
-            val t = CompoundTag()
-            t.putFloat("Yaw", station.yaw)
-            t.putFloat("Pitch", station.pitch)
-            tag.put(station.def.id, t)
-        }
-        return tag
-    }
-
-    open fun loadWeaponStationStates(tag: CompoundTag?) {
-        if (tag == null) return
-        for (station in weaponStations) {
-            val t = tag.getCompound(station.def.id)
-            if (t.isEmpty) continue
-            val savedYaw = t.getFloat("Yaw")
-            val savedPitch = t.getFloat("Pitch")
-            station.yaw = if (savedYaw.isFinite()) savedYaw else station.def.defaultYaw
-            station.pitch = if (savedPitch.isFinite()) savedPitch else station.def.defaultPitch
-            station.yawO = station.yaw
-            station.pitchO = station.pitch
-            station.clampAngles()
-        }
-    }
-
-    open fun saveExtraTurretStates(): CompoundTag {
+open fun saveExtraTurretStates(): CompoundTag {
         val tag = CompoundTag()
         for (turret in turrets) {
             val t = CompoundTag()
@@ -2422,21 +2015,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         )
     }
 
-    /** 武器站独立音效（按武器站位置播放，读取 WeaponStationInfo 的 HasTurnSounds/TurnSounds） */
-    private fun weaponStationTurnSound(station: WeaponStationRuntime, diffX: Float, diffY: Float) {
-        if (!level().isClientSide) return
-        if (Math.abs(diffY) <= 0.5f && Math.abs(diffX) <= 0.5f) return
-        val sound = resolveTurnSound(station.def.hasTurnSounds, station.def.turnSounds) ?: return
-        val transform = getStationTransformById(station.def.id, 1f)
-        val position = transformPosition(transform, 0.0, 0.0, 0.0)
-        if (!position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite()) return
-        val volume = min(0.15 * (max(Mth.abs(diffX), Mth.abs(diffY))), 0.75).toFloat()
-        val soundPitch = random.nextFloat() * 0.05f + 0.95f
-        if (!volume.isFinite() || !soundPitch.isFinite()) return
-        level().playLocalSound(position.x, position.y, position.z, sound, this.soundSource, volume, soundPitch, false)
-    }
-
-    /**
+/**
      * 受击时是否出现粒子效果
      */
     open fun shouldSendHitParticles() = computed().sendHitParticles
@@ -2477,7 +2056,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
             define(TURRET_DAMAGED, false)
             define(TURRET_STATES, CompoundTag())
-            define(WEAPON_STATION_STATES, CompoundTag())
             define(L_WHEEL_DAMAGED, false)
             define(R_WHEEL_DAMAGED, false)
             define(MAIN_ENGINE_DAMAGED, false)
@@ -3176,7 +2754,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         loadExtraTurretStates(extraTurretTag)
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
-        loadWeaponStationStates(compound.getCompound("WeaponStationStates"))
         // 主炮 Health 以 ExtraTurrets 为权威；旧 TurretHealth 仅在没有新字段时兜底
         val mainTurretId = getTurretId(0)
         val extraMainHasHealth = mainTurretId != null && extraTurretTag.contains(mainTurretId, 10) &&
@@ -3342,7 +2919,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         // Save turret & gun orientation to NBT
         compound.put("ExtraTurrets", saveExtraTurretStates())
-        compound.put("WeaponStationStates", saveWeaponStationStates())
 
         // Save flight modes to NBT
         compound.putBoolean("HoverMode", hoverMode)
@@ -4010,9 +3586,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         for (turret in turrets) {
             turret.markPrevious()
         }
-        for (station in weaponStations) {
-            station.markPrevious()
-        }
 
 
         leftWheelRotO = this.leftWheelRot
@@ -4223,7 +3796,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
 
         this.tickTurrets()
-        this.tickWeaponStations()
 
         val deltaT = abs(getTurretYaw(0) - getTurretYawO(0))
         var normalizedYaw = getTurretYaw(0)
@@ -5037,12 +4609,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (string != null && string.startsWith("Barrel:")) {
             return getBarrelTransformById(string.substringAfter(':'), ticks)
         }
-        if (string != null && string.startsWith("StationBarrel:")) {
-            return getStationBarrelTransformById(string.substringAfter(':'), ticks)
-        }
-        if (string != null && string.startsWith("Station:")) {
-            return getStationTransformById(string.substringAfter(':'), ticks)
-        }
         return positionTransform
             .getOrDefault(string, positionTransform["Default"])!!
             .apply(ticks)
@@ -5058,12 +4624,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
         if (string != null && string.startsWith("Barrel:")) {
             return getBarrelVectorById(string.substringAfter(':'), ticks)
-        }
-        if (string != null && string.startsWith("StationBarrel:")) {
-            return getStationBarrelVectorById(string.substringAfter(':'), ticks)
-        }
-        if (string != null && string.startsWith("Station:")) {
-            return getStationVectorById(string.substringAfter(':'), ticks)
         }
         return vectorTransform
             .getOrDefault(string, vectorTransform["Default"])!!
@@ -5100,7 +4660,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     open fun getRotationFromString(string: String?, ticks: Float): Quaterniond {
-        if (string != null && (string.startsWith("Turret:") || string.startsWith("Barrel:") || string.startsWith("Station:") || string.startsWith("StationBarrel:"))) {
+        if (string != null && (string.startsWith("Turret:") || string.startsWith("Barrel:"))) {
             return Quaterniond().setFromUnnormalized(Matrix3d(getTransformFromString(string, ticks)))
         }
         return rotationTransform
@@ -5236,8 +4796,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val id = when {
             t.startsWith("Barrel:") -> t.substringAfter(':')
             t.startsWith("Turret:") -> t.substringAfter(':')
-            t.startsWith("StationBarrel:") -> weaponStation(t.substringAfter(':'))?.def?.turret ?: return 0
-            t.startsWith("Station:") -> weaponStation(t.substringAfter(':'))?.def?.turret ?: return 0
             else -> return 0
         }.trim()
         val index = turrets.indexOfFirst { it.def.id == id }
@@ -5623,15 +5181,39 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         return getTurretRotationById(id, partialTicks)
     }
 
-    open fun getTurretTransformById(id: String, partialTicks: Float): Matrix4d {
+    open fun getTurretTransformById(id: String, partialTicks: Float): Matrix4d =
+        turretTransformRecursive(id, partialTicks, HashSet(), true)
+
+    /** 炮塔安装架变换：父炮塔 yaw mount + 自身 Pivot，不含自身 yaw。 */
+    open fun getTurretMountTransformById(id: String, partialTicks: Float): Matrix4d =
+        turretTransformRecursive(id, partialTicks, HashSet(), false)
+
+    private fun turretTransformRecursive(
+        id: String,
+        partialTicks: Float,
+        visiting: MutableSet<String>,
+        includeYaw: Boolean
+    ): Matrix4d {
         if (id.isBlank()) return getVehicleTransformWithCustomPitch(partialTicks)
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        val transform = getVehicleTransformWithCustomPitch(partialTicks)
-        val yawPivot = turret.def.pivot
-        // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
-        transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
-        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
-        return transform
+        if (!visiting.add(id)) return getVehicleTransformWithCustomPitch(partialTicks)
+        try {
+            val parentId = turret.def.parent.trim()
+            val transform = if (parentId.isNotEmpty() && parentId != id) {
+                turretTransformRecursive(parentId, partialTicks, visiting, true)
+            } else {
+                getVehicleTransformWithCustomPitch(partialTicks)
+            }
+            val yawPivot = turret.def.pivot
+            transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
+            // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
+            if (includeYaw) {
+                transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+            }
+            return transform
+        } finally {
+            visiting.remove(id)
+        }
     }
 
     open fun getTurretVectorById(id: String, partialTicks: Float): Vec3 {
@@ -5646,9 +5228,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
         val yawPivot = turret.def.pivot
         val pitchPivot = turret.def.pitchPivot ?: yawPivot
-        val transform = getVehicleTransformWithCustomPitch(partialTicks)
-        transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
-        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+        val transform = getTurretTransformById(id, partialTicks)
         transform.translate(
             pitchPivot.x - yawPivot.x,
             pitchPivot.y - yawPivot.y,
@@ -5667,149 +5247,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     /** 按 Id 获取武器站炮管变换 */
-    open fun getStationBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
-        val station = weaponStation(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        // 先 yaw/安装角，再平移到炮管安装点，最后 pitch（与旧 barrel 语义一致）
-        val transform = buildStationTransform(station, partialTicks, true, false)
-        val pos = station.def.barrelPos
-        transform.translate(pos.x, pos.y, pos.z)
-        if (station.def.pitchBone != null) {
-            transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, station.pitchO, station.pitch)))
-        }
-        return transform
-    }
-
-    open fun getStationBarrelVectorById(id: String, partialTicks: Float): Vec3 {
-        val transform = getStationBarrelTransformById(id, partialTicks)
-        val root = transformPosition(transform, 0.0, 0.0, 0.0)
-        val target = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
-    }
-
-    /** 按 Id 获取炮塔/炮管/武器站/武器站炮管的旋转 */
+/** 按 Id 获取炮塔/炮管/武器站/武器站炮管的旋转 */
     open fun getTurretRotationById(id: String, partialTicks: Float): Quaterniond =
         Quaterniond().setFromUnnormalized(Matrix3d(getTurretTransformById(id, partialTicks)))
 
     open fun getBarrelRotationById(id: String, partialTicks: Float): Quaterniond =
         Quaterniond().setFromUnnormalized(Matrix3d(getBarrelTransformById(id, partialTicks)))
 
-    open fun getStationRotationById(id: String, partialTicks: Float): Quaterniond =
-        Quaterniond().setFromUnnormalized(Matrix3d(getStationTransformById(id, partialTicks)))
-
-    open fun getStationBarrelRotationById(id: String, partialTicks: Float): Quaterniond =
-        Quaterniond().setFromUnnormalized(Matrix3d(getStationBarrelTransformById(id, partialTicks)))
-
-    /** 按 Id 获取武器站变换（父炮塔/车体 + 固定安装角；独立轴暂由 station state 处理） */
-    private fun buildStationTransform(
-        station: WeaponStationRuntime,
-        partialTicks: Float,
-        includeYaw: Boolean,
-        includePitch: Boolean
-    ): Matrix4d {
-        val parentId = station.def.turret.trim()
-        // 武器站必须挂在炮塔下；无父炮塔的旧/非法数据回退车体（不会生成“车体固定站”语义）
-        val transform = if (parentId.isNotEmpty()) {
-            getTurretTransformById(parentId, partialTicks)
-        } else {
-            getVehicleTransformWithCustomPitch(partialTicks)
-        }
-        val pos = station.def.pivot
-        transform.translate(pos.x, pos.y, pos.z)
-        transform.rotate(Axis.YP.rotationDegrees(station.def.localYaw))
-        transform.rotate(Axis.XP.rotationDegrees(station.def.localPitch))
-        if (includeYaw && station.def.yawBone != null) {
-            transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, station.yawO, station.yaw)))
-        }
-        if (includePitch && station.def.pitchBone != null) {
-            transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, station.pitchO, station.pitch)))
-        }
-        return transform
-    }
-
-    open fun getWeaponStation(index: Int): WeaponStationRuntime? = weaponStations.getOrNull(index)
-
-    open fun getStationId(index: Int): String? = getWeaponStation(index)?.def?.id
-
-    open fun getStationYaw(index: Int): Float = getWeaponStation(index)?.yaw ?: 0f
-
-    open fun setStationYaw(index: Int, value: Float) {
-        if (value.isFinite()) getWeaponStation(index)?.yaw = value
-    }
-
-    open fun getStationPitch(index: Int): Float = getWeaponStation(index)?.pitch ?: 0f
-
-    open fun setStationPitch(index: Int, value: Float) {
-        if (value.isFinite()) getWeaponStation(index)?.pitch = value
-    }
-
-    open fun getStationYawO(index: Int): Float = getWeaponStation(index)?.yawO ?: 0f
-
-    open fun getStationYaw(index: Int, partialTicks: Float): Float {
-        val station = getWeaponStation(index) ?: return 0f
-        return Mth.lerp(partialTicks, station.yawO, station.yaw)
-    }
-
-    open fun getStationPitch(index: Int, partialTicks: Float): Float {
-        val station = getWeaponStation(index) ?: return 0f
-        return Mth.lerp(partialTicks, station.pitchO, station.pitch)
-    }
-
-    open fun setStationYawO(index: Int, value: Float) {
-        if (value.isFinite()) getWeaponStation(index)?.yawO = value
-    }
-
-    open fun getStationPitchO(index: Int): Float = getWeaponStation(index)?.pitchO ?: 0f
-
-    open fun setStationPitchO(index: Int, value: Float) {
-        if (value.isFinite()) getWeaponStation(index)?.pitchO = value
-    }
-
-    open fun getStationTransform(index: Int, partialTicks: Float): Matrix4d {
-        val id = getStationId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        return getStationTransformById(id, partialTicks)
-    }
-
-    open fun getStationVector(index: Int, partialTicks: Float): Vec3 {
-        val id = getStationId(index) ?: return getViewVector(partialTicks)
-        return getStationVectorById(id, partialTicks)
-    }
-
-    open fun getStationBarrelTransform(index: Int, partialTicks: Float): Matrix4d {
-        val id = getStationId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        return getStationBarrelTransformById(id, partialTicks)
-    }
-
-    open fun getStationBarrelVector(index: Int, partialTicks: Float): Vec3 {
-        val id = getStationId(index) ?: return getViewVector(partialTicks)
-        return getStationBarrelVectorById(id, partialTicks)
-    }
-
-    open fun getStationRotation(index: Int, partialTicks: Float): Quaterniond {
-        val id = getStationId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
-        return getStationRotationById(id, partialTicks)
-    }
-
-    open fun getStationBarrelRotation(index: Int, partialTicks: Float): Quaterniond {
-        val id = getStationId(index) ?: return Quaterniond().setFromUnnormalized(Matrix3d(getVehicleTransform(partialTicks)))
-        return getStationBarrelRotationById(id, partialTicks)
-    }
-
-    open fun getStationTransformById(id: String, partialTicks: Float): Matrix4d {
-        val station = weaponStation(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        return buildStationTransform(station, partialTicks, true, true)
-    }
-
-    open fun getStationVectorById(id: String, partialTicks: Float): Vec3 {
-        val transform = getStationTransformById(id, partialTicks)
-        val root = transformPosition(transform, 0.0, 0.0, 0.0)
-        val target = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
-    }
-
-
-
-
-    open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double): Vector4d {
+open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double): Vector4d {
         return transform.transform(Vector4d(x, y, z, 1.0))
     }
 
@@ -6659,8 +6104,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 额外炮塔同步状态：{id: {Yaw,Pitch,SyncedYaw,SyncedPitch}}；main 仍走旧字段 */
     open var turretStates by TURRET_STATES
-
-    open var weaponStationStates by WEAPON_STATION_STATES
 
     open var selectedWeapon by SELECTED_WEAPON
     open var chargeProgress by CHARGE_PROGRESS

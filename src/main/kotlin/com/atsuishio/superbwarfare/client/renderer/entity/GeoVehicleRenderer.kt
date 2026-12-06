@@ -703,33 +703,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        // 多武器站骨骼；按座位 HideWeaponStationsInFirstPerson/Aiming 隐藏
-        val hiddenWeaponStationIds = run {
-            val local = mc.player
-            val seatIndex = if (local == null) -1 else entity.getSeatIndex(local)
-            val seat = entity.computed().seats().getOrNull(seatIndex)
-            if (seat == null) emptySet() else buildSet {
-                if (mc.options.cameraType == CameraType.FIRST_PERSON) {
-                    addAll(seat.hideWeaponStationsInFirstPerson())
-                }
-                if (ClientEventHandler.zoomVehicle) {
-                    addAll(seat.hideWeaponStationsInAiming())
-                }
-            }
-        }
-        for (station in entity.weaponStations) {
-            val visible = !(entity.isWreck && entity.sympatheticDetonated) &&
-                    !hiddenWeaponStationIds.contains(station.def.id)
-            instance.getBone(station.def.yawBone)?.let {
-                it.rotation.rotationY(Mth.lerp(partialTicks, station.yawO, station.yaw) * Mth.DEG_TO_RAD)
-                it.visible = visible
-            }
-            instance.getBone(station.def.pitchBone)?.let {
-                it.rotation.rotationX(-Mth.lerp(partialTicks, station.pitchO, station.pitch) * Mth.DEG_TO_RAD)
-                it.visible = visible
-            }
-        }
-
         this.transformCustomModelPartByScript(entity, instance, poseStack, entityYaw, partialTicks)
     }
 
