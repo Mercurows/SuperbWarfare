@@ -56,11 +56,6 @@
   "Seats": [
     {
       "HidePassenger": true,
-      "CameraPos": {
-        "Transform": "Barrel:main",
-        "ZoomPosition": [0.1, 0.0517, 0],
-        "Direction": "Barrel:main"
-      },
       "CameraBone": {
         "Bone": "driver_camera",
         "Direction": "barrel",

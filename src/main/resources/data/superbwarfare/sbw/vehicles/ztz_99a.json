@@ -245,7 +245,7 @@
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "Transform": "Barrel:passenger",
-        "Positions": [[0, 0.124, 1.523]],
+        "Positions": [[-0.0063, 0.12826875, 1.57748125]],
         "Directions": ["Barrel:passenger"]
       },
       "Crosshair": "@VehicleCommonGun",
@@ -370,7 +370,7 @@
     {
       "Id": "passenger",
       "Pivot": [-0.918, 1.816, -1.336],
-      "BarrelPos": [0, 0, 0],
+      "BarrelPos": [0.00633125, -0.004475, -0.05425625],
       "TurnSpeed": [15, 15],
       "PitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",

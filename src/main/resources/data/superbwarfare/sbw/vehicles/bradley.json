@@ -47,13 +47,6 @@
       "CanRotateHead": false,
       "MinPitch": -10,
       "MaxPitch": 60,
-      "CameraPos": {
-        "Transform": "Turret:main",
-        "UseFixedCameraPos": true,
-        "Position": [-0.127, 0.893, 0.848],
-        "ZoomPosition": [-0.025, 0.645, 1.204],
-        "Direction": "Barrel:main"
-      },
       "CameraBone": {
         "Bone": "driver_camera",
         "Direction": "barrel",

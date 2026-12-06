@@ -41,12 +41,10 @@
       "Position": [0.338, 0.638, 0.75],
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "Position": [0.3375, 1.838, 0.75],
-        "UseFixedCameraPos": true,
-        "UseAircraftCamera": true,
-        "AircraftCameraPos": [-1.575, 1.838, -7.5]
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "driver_camera",
+        "ThirdPersonBone": "driver_3p_camera"
       },
       "CanRotateHead": false,
       "MinPitch": -80,

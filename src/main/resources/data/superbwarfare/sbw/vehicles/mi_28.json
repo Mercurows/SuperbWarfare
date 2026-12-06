@@ -60,12 +60,10 @@
       "Position": [0, 1.472, 1.69],
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
-      "CameraPos": {
-        "Transform": "Vehicle",
-        "Position": [0, 2.708, 1.913],
-        "UseFixedCameraPos": true,
-        "UseAircraftCamera": true,
-        "AircraftCameraPos": [-2.85, 2.625, -11.25]
+      "CameraBone": {
+        "Bone": "driver_camera",
+        "Direction": "driver_camera",
+        "ThirdPersonBone": "driver_3p_camera"
       },
       "CanRotateHead": false,
       "Weapons": ["Rocket", "DriverMissile", "DriverAAMissile"],
@@ -95,7 +93,8 @@
         "Position": [-1.875, 0.375, 2.672]
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     }
   ],
   "Weapons": {
