@@ -2580,22 +2580,21 @@ object ClientEventHandler {
     }
 
     fun clientShootVehicle(player: Player, vehicle: VehicleEntity, gunData: GunData) {
-        // 直接控制炮塔时，把当前渲染帧的炮管方向（与相机/准星同一插值源）一并发给服务端，
-        // 否则服务端用“当前刻”角生成子弹，会比玩家所见的炮管提前 0~1 tick（回摆时 15~20°）。
-        val shootDirection = if (vehicle.controlsAnyTurret(vehicle.getSeatIndex(player))) {
-            // 用客户端当前渲染帧解析出的真实开火方向（与相机/准星同一插值源；
-            // 包括 Barrel 字符串、向量方向、Turret 等）。服务端会做合法性与角度校验后使用。
-            val v = com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera
-                .renderedShootDirection(vehicle, player, mc.frameTime)
-            if (v.lengthSqr() > 1.0E-8) {
-                Vector3f(v.x.toFloat(), v.y.toFloat(), v.z.toFloat()).normalize()
-            } else null
+        // 同一渲染帧成对采样枪口世界位置和方向，包含骨骼及模型惯性姿态。
+        // 固定武器也需要视觉姿态修正，不仅限于直接控制炮塔的座位。
+        val shotPose = if (vehicle.getSeatIndex(player) >= 0) {
+            com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera
+                .renderedShotPose(vehicle, player, mc.frameTime, gunData)
         } else null
+        val shootDirection = shotPose?.direction?.let { v ->
+            Vector3f(v.x.toFloat(), v.y.toFloat(), v.z.toFloat()).normalize()
+        }
         sendPacketToServer(
             VehicleFireMessage(
                 if (lockingEntityVehicle != null) lockingEntityVehicle!!.uuid else null,
                 if (lockingPosVehicle != null) lockingPosVehicle!!.toVector3f() else (if (gunData.get(GunProp.SEEK_WEAPON_INFO)?.inputBlockPos == true) missileLockingPos?.center?.toVector3f() else null),
-                shootDirection = shootDirection
+                shootDirection = shootDirection,
+                shootPosition = shotPose?.position
             )
         )
         if (mc.options.cameraType == CameraType.FIRST_PERSON || zoomVehicle) {

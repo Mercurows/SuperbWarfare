@@ -2654,6 +2654,11 @@
 					"pivot": [-14.59476, 58.98148, 18.24854]
 				},
 				{
+					"name": "passenger_machine_gun_shoot_pos",
+					"parent": "passengerWeaponStationPitch",
+					"pivot": [-14.68751, 61.03759, -7.53503]
+				},
+				{
 					"name": "hmg",
 					"parent": "passengerWeaponStationPitch",
 					"pivot": [-13.6492, 60.43318, 13.35196],
@@ -3639,6 +3644,16 @@
 					"parent": "barrel",
 					"pivot": [0, 37.5, -25.58],
 					"rotation": [3, 0, 0]
+				},
+				{
+					"name": "machine_gun_shoot_pos",
+					"parent": "cannon",
+					"pivot": [-4.26073, 37.54339, -39.44128]
+				},
+				{
+					"name": "main_gun_shoot_pos",
+					"parent": "cannon",
+					"pivot": [0, 37.9572, -137.43424]
 				},
 				{
 					"name": "barrel_action",

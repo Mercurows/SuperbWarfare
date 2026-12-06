@@ -641,7 +641,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
                 shooter.deltaMovement.add(shooter.getViewVector(1f).scale(-data.get(GunProp.RECOIL)))
         }
 
-        val size = data.get(GunProp.SHOOT_POS).positions.size
+        val size = data.get(GunProp.SHOOT_POS).positionCount()
         if (size > 0 && !data.get(GunProp.SHOOT_POS).boundUpWithAmmoAmount) {
             data.fireIndex.set((data.fireIndex.get() + 1) % size)
         } else {

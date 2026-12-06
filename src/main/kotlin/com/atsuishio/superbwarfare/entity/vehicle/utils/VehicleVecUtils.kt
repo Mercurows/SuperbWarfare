@@ -325,6 +325,7 @@ object VehicleVecUtils {
     fun getShootVec(vehicle: VehicleEntity, entity: Entity?, partialTicks: Float): Vec3 {
         val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return vehicle.getViewVector(partialTicks)
 
+        vehicle.boneRuntime.shotDirection(data, partialTicks)?.let { return it }
         val stringOrVec3 = data.fireDirection()
 
         if (stringOrVec3.isString) {
@@ -356,6 +357,7 @@ object VehicleVecUtils {
     fun getShootVec(vehicle: VehicleEntity, weaponName: String, partialTicks: Float): Vec3 {
         val data = vehicle.getGunData(weaponName) ?: return vehicle.getViewVector(partialTicks)
 
+        vehicle.boneRuntime.shotDirection(data, partialTicks)?.let { return it }
         val stringOrVec3 = data.fireDirection()
 
         if (stringOrVec3.isString) {

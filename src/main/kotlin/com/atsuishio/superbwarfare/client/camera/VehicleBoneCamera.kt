@@ -1,6 +1,8 @@
 package com.atsuishio.superbwarfare.client.camera
 
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
+import com.atsuishio.superbwarfare.data.gun.GunData
+import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraBoneUtils
@@ -46,22 +48,85 @@ object VehicleBoneCamera {
 
     data class RigidView(val position: Vec3, val orientation: Quaternionf)
 
-    /** Convert a logical weapon direction using the same hull pose as the visible model. */
+    data class ShotPose(val position: Vec3, val direction: Vec3)
+
+    /** Sample the muzzle origin and forward axis together at the visible frame's time. */
     @JvmStatic
-    fun renderedShootDirection(vehicle: VehicleEntity, player: Player, partialTicks: Float): Vec3 {
-        val logical = vehicle.getShootVec(player, partialTicks)
-        val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*> ?: return logical
-        val local = vehicle.getVehicleTransform(partialTicks).invert().transformDirection(
-            Vector3d(logical.x, logical.y, logical.z)
-        )
-        // The model faces -Z; the logical vehicle faces +Z. Include the renderer's
-        // inertial pitch/roll here, just as the bone camera and visible barrel do.
+    fun renderedShotPose(
+        vehicle: VehicleEntity,
+        player: Player,
+        partialTicks: Float,
+        data: GunData? = vehicle.getGunData(vehicle.getSeatIndex(player))
+    ): ShotPose? {
+        if (!partialTicks.isFinite() || data == null) return null
+        val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*>
+        val point = data.get(GunProp.SHOOT_POS)
+        val boneName = point.boneAt(data.fireIndex.get(), data.ammo.get())
+        if (boneName != null && renderer != null) {
+            val instance = VehicleCameraBoneUtils.getMainModelInstance(vehicle)
+            if (instance != null) {
+                val yaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
+                // Use the visible SBM animation/custom-part pose, not the independent server skeleton.
+                // Like the bone camera, this reads animation state without ticking it again.
+                renderer.poseModelForCamera(vehicle, instance, partialTicks, yaw)
+                VehicleCameraBoneUtils.resolveBoneAnchor(instance, listOf(boneName))?.let { anchor ->
+                    val transform = Matrix4d(renderer.buildCameraModelTransform(vehicle, partialTicks, yaw))
+                        .mul(Matrix4d(anchor.transform))
+                    val position = transform.transformPosition(Vector3d(
+                        anchor.pivot.x.toDouble(), anchor.pivot.y.toDouble(), anchor.pivot.z.toDouble()
+                    )).add(
+                        Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
+                        Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
+                        Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
+                    )
+                    return validatedShotPose(position, transform.transformDirection(Vector3d(0.0, 0.0, -1.0)))
+                }
+            }
+        }
+        // Missing renderer/bone: retain the numeric skeleton and legacy compatibility fallbacks.
+        vehicle.boneRuntime.shotTransform(data, partialTicks)?.let { transform ->
+            // Bone world transforms already include render scale and inertial pitch/roll.
+            // Resolve both values from this one snapshot; do not apply the rendered hull again.
+            return validatedShotPose(
+                transform.transformPosition(Vector3d()),
+                transform.transformDirection(Vector3d(0.0, 0.0, -1.0))
+            )
+        }
+
+        val logicalPosition = vehicle.getShootPos(player, partialTicks)
+        val logicalDirection = vehicle.getShootVec(player, partialTicks)
+        val position = Vector3d(logicalPosition.x, logicalPosition.y, logicalPosition.z)
+        val direction = Vector3d(logicalDirection.x, logicalDirection.y, logicalDirection.z)
+        if (renderer == null) return validatedShotPose(position, direction)
+        val inverseHull = vehicle.getVehicleTransform(partialTicks).invert()
+        inverseHull.transformPosition(position)
+        inverseHull.transformDirection(direction)
+        // The renderer matrix is relative to the entity origin and the model faces -Z.
+        // Convert the logical +Z hull, then restore the same interpolated world origin
+        // used by the bone camera (not the entity's un-interpolated tick position).
         val renderedHull = Matrix4d(renderer.buildCameraModelTransform(
             vehicle, partialTicks, Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
         )).rotateY(Math.PI)
-        val direction = renderedHull.transformDirection(local).normalize()
-        return Vec3(direction.x, direction.y, direction.z)
+        renderedHull.transformPosition(position).add(
+            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
+            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
+            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
+        )
+        renderedHull.transformDirection(direction)
+        return validatedShotPose(position, direction)
     }
+
+    private fun validatedShotPose(position: Vector3d, direction: Vector3d): ShotPose? {
+        val lengthSquared = direction.lengthSquared()
+        if (!position.isFinite || !direction.isFinite || !lengthSquared.isFinite() || lengthSquared < 1e-12) return null
+        direction.normalize()
+        return ShotPose(Vec3(position.x, position.y, position.z), Vec3(direction.x, direction.y, direction.z))
+    }
+
+    /** Compatibility entry point for callers that only need the visible muzzle direction. */
+    @JvmStatic
+    fun renderedShootDirection(vehicle: VehicleEntity, player: Player, partialTicks: Float): Vec3 =
+        renderedShotPose(vehicle, player, partialTicks)?.direction ?: vehicle.getShootVec(player, partialTicks)
 
     @JvmStatic
     fun shouldNailCamera(vehicle: VehicleEntity?, player: Player?): Boolean {
