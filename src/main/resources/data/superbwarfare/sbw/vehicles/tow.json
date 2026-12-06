@@ -8,12 +8,6 @@
     "MinPitch": -40,
     "MaxPitch": 40,
     "Pose": "Tow",
-    "CameraPos": {
-      "Transform": "Turret:main",
-      "UseFixedCameraPos": true,
-      "Position": [0.2535875, 0.36360625, 0.121875],
-      "Direction": "Barrel:main"
-    },
     "CameraBone": {
       "Bone": "driver_camera",
       "Direction": "barrel"
