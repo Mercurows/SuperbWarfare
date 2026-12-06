@@ -41,6 +41,10 @@ class TurretInfo {
     @SerialName("CustomPitch")
     var customPitch: Float = 0f
 
+    /** 炮塔安装横滚角（度），会影响自身及所有子炮塔的旋转基准。 */
+    @SerialName("CustomRoll")
+    var customRoll: Float = 0f
+
     /** 独立俯仰轴枢轴（模型单位/数据坐标）；为空时退回 Pivot */
     @SerialName("PitchPivot")
     var pitchPivot: SerializedVec3? = null

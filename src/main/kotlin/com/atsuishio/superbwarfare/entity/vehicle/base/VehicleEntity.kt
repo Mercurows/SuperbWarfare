@@ -5065,7 +5065,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         val transform = Matrix4d()
         val worldPosition = transformPosition(transform, 0.0, -this.rotateOffsetHeight, 0.0)
         transformV.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        transformV.rotate(Axis.XP.rotationDegrees(turretCustomPitch))
         return transformV
     }
 
@@ -5146,12 +5145,8 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getTurretYawTransform(index: Int, partialTicks: Float): Matrix4d {
-        val turret = getTurret(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        val transform = getVehicleTransformWithCustomPitch(partialTicks)
-        val pivot = turret.def.pivot
-        transform.translate(pivot.x, pivot.y, pivot.z)
-        transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
-        return transform
+        val id = getTurretId(index) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        return getTurretTransformById(id, partialTicks)
     }
 
     open fun getBarrelTransform(index: Int, partialTicks: Float): Matrix4d {
@@ -5204,6 +5199,13 @@ open fun saveExtraTurretStates(): CompoundTag {
             }
             val yawPivot = turret.def.pivot
             transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
+            // 炮塔安装倾角：作用于自身及所有子炮塔的旋转基准。
+            if (turret.def.customPitch != 0f) {
+                transform.rotate(Axis.XP.rotationDegrees(turret.def.customPitch))
+            }
+            if (turret.def.customRoll != 0f) {
+                transform.rotate(Axis.ZP.rotationDegrees(turret.def.customRoll))
+            }
             // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
             if (includeYaw) {
                 transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
