@@ -40,7 +40,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
 import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.turret.WeaponStationRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftLoiter
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleWeaponUtils.releaseHandPayload
@@ -390,6 +389,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     /** 盘旋功能开关 */
     open var loiterActive by LOITER_ACTIVE
 
+    /** Local flight-control memory; client/server entities with the same ID must never share it. */
+    internal var aircraftTerrainAvoidanceCache: AircraftTerrainAvoidance.Cache? = null
+
     /** 便捷访问：盘旋中心 X */
     var loiterCenterX: Double
         get() = loiterParams.x().toDouble()
@@ -566,7 +568,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             return
         }
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
-            turret.yaw = turret.def.defaultYaw
+            turret.yaw = turret.initialYaw
             turret.pitch = turret.def.defaultPitch
             turret.directYawVelocity = 0f
             turret.directPitchVelocity = 0f
@@ -963,7 +965,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun clampTurretRuntime(turret: VehicleTurretRuntime) {
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
-            turret.yaw = turret.def.defaultYaw
+            turret.yaw = turret.initialYaw
             turret.pitch = turret.def.defaultPitch
             turret.directYawVelocity = 0f
             turret.directPitchVelocity = 0f
@@ -1544,7 +1546,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val t = tag.getCompound(turret.def.id)
             val savedYaw = t.getFloat("Yaw")
             val savedPitch = t.getFloat("Pitch")
-            turret.yaw = if (savedYaw.isFinite()) savedYaw else turret.def.defaultYaw
+            turret.yaw = if (savedYaw.isFinite()) savedYaw else turret.initialYaw
             turret.pitch = if (savedPitch.isFinite()) savedPitch else turret.def.defaultPitch
             turret.yawO = turret.yaw
             turret.pitchO = turret.pitch
@@ -1603,8 +1605,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open var flap2RRotO = 0f
     open var flap3Rot = 0f
     open var flap3RotO = 0f
-
-    open var gearRot = 0f
 
     open var engineStart = false
     open var engineStartOver = false
@@ -2187,6 +2187,12 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         bodyQuat.set(rotation).normalize()
         prevBodyQuat.set(bodyQuat)
         bodyQuatInitialized = true
+        syncEulerFromBody()
+    }
+
+    /** 直接写入本体四元数（保留上一 tick 朝向用于渲染插值）。 */
+    open fun setBodyRotationQuaternion(rotation: org.joml.Quaternionf) {
+        bodyQuat.set(rotation).normalize()
         syncEulerFromBody()
     }
 
@@ -4147,13 +4153,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         this.towingTick()
         vehicleRadar()
 
-        // 固定翼飞机自动盘旋：空中、引擎启动、有能量、未坠毁、有乘客、盘旋开关已开启
-        if (!onGround() && engineStartOver && energy > 1024 && !isWreck
-            && getPassengers().isNotEmpty() && computed.engineType == EngineType.AIRCRAFT
-            && loiterActive
-        ) {
-            aircraftLoiter()
-        }
+        // Fixed-wing loiter runs inside aircraftEngine, before aerodynamic forces, not afterwards.
 
         if (this.health <= computed.selfHurtPercent * this.getMaxHealth()) {
             // 血量过低时自动扣血
