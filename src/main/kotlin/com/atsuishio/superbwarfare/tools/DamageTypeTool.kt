@@ -65,4 +65,9 @@ object DamageTypeTool {
             Registries.DAMAGE_TYPE,
             Mod.rl("tacz", "bullet_void_ignore_armor")
         )
+
+    /** 载具撞击与碾压在击杀提示中共用同一个载具图标。 */
+    @JvmStatic
+    fun isVehicleImpactDamage(damageType: ResourceKey<DamageType>) =
+        damageType == ModDamageTypes.VEHICLE_STRIKE || damageType == ModDamageTypes.VEHICLE_CRUSH
 }

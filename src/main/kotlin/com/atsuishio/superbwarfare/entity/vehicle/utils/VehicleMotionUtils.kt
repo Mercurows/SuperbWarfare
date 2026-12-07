@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
+import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.projectile.C4Entity
 import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
 import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
@@ -51,6 +52,15 @@ import kotlin.math.max
 object VehicleMotionUtils {
     /** Safety cap for [isSearchBoxProvablyAirborne] column scanning; see its Javadoc. */
     private const val MAX_HEIGHTMAP_PROBE_COLUMNS = 400L
+
+    /** 玩家匍匐所需的最小車底净空（格）；低于该值且贴地时会被碾压。 */
+    private const val PLAYER_CRAWL_CLEARANCE = 0.6
+
+    /** 其他 livingEntity 的碾压判定净空（格）。 */
+    private const val LIVING_CRUSH_CLEARANCE = 0.5
+
+    /** 碾压伤害 = 载具 mass × 该系数（与载具重量成正比）。 */
+    private const val CRUSH_DAMAGE_PER_MASS = 1f
 
     /**
      * 防止载具堆叠
@@ -147,6 +157,21 @@ object VehicleMotionUtils {
                     vehicle.getOBBs(), entity.boundingBox, VehicleObbSpace.POSE_CLEARANCE
                 )
             ) return
+        }
+
+        // 车底净空连匍匐都放不下且实体贴地 → 被压住并持续受到碾压伤害，不再做 OBB 推挤
+        if (entity is LivingEntity) {
+            if (findCrushObb(vehicle, entity) != null) {
+                if (!vehicle.level().isClientSide) {
+                    applyCrushDamage(vehicle, entity)
+                }
+                // 冻结移动（"压住无法动弹"），避免被 OBB 推出车底导致碾压中断
+                OBBHitter.getInstance(entity).`sbw$pinForTicks`(3)
+                entity.setDeltaMovement(Vec3.ZERO)
+                return
+            }
+            // 不允许主动走进净空低于匍匐高度的缝隙
+            blockEntryIntoLowGap(vehicle, entity)
         }
 
         if (entity is TurretWreckEntity) {
@@ -280,6 +305,73 @@ object VehicleMotionUtils {
         } else {
             // 侧面碰撞：只截速度不调位置
             entity.deltaMovement = Vec3(clampedDx, clampedDy, clampedDz)
+        }
+    }
+
+    /**
+     * 车底净空不足时的碾压/压住判定。
+     *
+     * 玩家需要至少 0.6 格（匍匐姿势高度）的净空，其他 livingEntity 需要 0.5 格；实体必须贴地
+     * （[LivingEntity.onGround]）且载具占位 OBB 位于其脚底上方。返回压住实体的 OBB（没有则为 null）。
+     */
+    private fun findCrushObb(vehicle: VehicleEntity, entity: LivingEntity): OBB? {
+        if (!entity.isAlive || entity.isDeadOrDying || !entity.onGround()) return null
+        if (entity is Player && (entity.isCreative || entity.isSpectator)) return null
+        if (entity.hasEffect(ModMobEffects.STRIKE_PROTECTION.get())) return null
+
+        val requiredClearance = if (entity is Player) PLAYER_CRAWL_CLEARANCE else LIVING_CRUSH_CLEARANCE
+        for (obb in vehicle.getOBBs()) {
+            if (!VehicleObbSpace.isPoseBlocking(obb)) continue
+            if (!OBB.isColliding(obb, entity.boundingBox)) continue
+            val obbBottom = OBB.getWorldAABB(obb).minY
+            // OBB 必须在实体脚底上方（车底压着），且净空放不下该实体的「匍匐高度」
+            if (obbBottom <= entity.y) continue
+            if (obbBottom - entity.y >= requiredClearance) continue
+            // 只有水平方向也进入车底投影才算被压住（贴着车身侧面不算）
+            if (!VehicleObbSpace.horizontallyContains(obb, entity.x, entity.z)) continue
+            return obb
+        }
+        return null
+    }
+
+    /** 伤害 = 载具 `mass` × [CRUSH_DAMAGE_PER_MASS]，即与载具重量成正比。 */
+    private fun applyCrushDamage(vehicle: VehicleEntity, entity: LivingEntity) {
+        val damage = vehicle.mass * CRUSH_DAMAGE_PER_MASS
+        if (damage <= 0f || !damage.isFinite()) return
+        entity.forceHurt(
+            ModDamageTypes.causeVehicleCrushDamage(
+                vehicle.level().registryAccess(),
+                vehicle,
+                vehicle.getFirstPassenger() ?: vehicle
+            ),
+            damage
+        )
+    }
+
+    /**
+     * 不允许主动走进净空低于匍匐高度的 OBB 缝隙。
+     *
+     * 仅检查水平移动：若按当前水平位移探测到的位置会进入「车底低于 0.6 格（玩家）/0.5 格（其他生物）」
+     * 的 OBB，则取消本 tick 的水平位移，表现得像撞墙。
+     */
+    private fun blockEntryIntoLowGap(vehicle: VehicleEntity, entity: LivingEntity) {
+        if (!entity.onGround()) return
+        val movement = entity.deltaMovement
+        if (movement.x * movement.x + movement.z * movement.z < 1.0e-6) return
+        val requiredClearance = if (entity is Player) PLAYER_CRAWL_CLEARANCE else LIVING_CRUSH_CLEARANCE
+        val probe = entity.boundingBox.move(movement.x, 0.0, movement.z)
+        for (obb in vehicle.getOBBs()) {
+            if (!VehicleObbSpace.isPoseBlocking(obb)) continue
+            if (!OBB.isColliding(obb, probe)) continue
+            val obbBottom = OBB.getWorldAABB(obb).minY
+            if (obbBottom <= entity.y + 1.0e-3) continue
+            if (obbBottom - entity.y >= requiredClearance) continue
+            // 只拦「要钻进车底」的方向：目标位置的实体中心需进入车底投影
+            if (!VehicleObbSpace.horizontallyContains(obb, entity.x + movement.x, entity.z + movement.z)) continue
+            // 缝隙太低：像撞墙一样取消本 tick 及紧接着的移动（防止客户端/服务端 tick 顺序导致蹭进去）
+            entity.setDeltaMovement(Vec3(0.0, movement.y, 0.0))
+            OBBHitter.getInstance(entity).`sbw$pinForTicks`(2)
+            return
         }
     }
 

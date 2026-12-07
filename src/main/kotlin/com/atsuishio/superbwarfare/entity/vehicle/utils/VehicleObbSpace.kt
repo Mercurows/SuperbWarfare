@@ -48,6 +48,17 @@ object VehicleObbSpace {
         return intersectsPoseBlocker(obbs, test)
     }
 
+    /**
+     * 实体水平位置 (x, z) 是否位于 OBB 的水平投影范围内（用 OBB 的世界 AABB 近似）。
+     *
+     * 用于区分「在车底被压住」和「在车侧贴着车身」：只有水平中心进入车底投影才会触发碾压/压住。
+     */
+    @JvmStatic
+    fun horizontallyContains(obb: OBB, x: Double, z: Double): Boolean {
+        val box = OBB.getWorldAABB(obb)
+        return x >= box.minX && x <= box.maxX && z >= box.minZ && z <= box.maxZ
+    }
+
     /** 供不依赖 Minecraft 类路径的回归测试使用的原始坐标重载。 */
     @JvmStatic
     fun intersectsPoseBlocker(

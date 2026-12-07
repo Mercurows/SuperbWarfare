@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -48,6 +49,8 @@ public abstract class EntityMixin implements OBBHitter {
     public OBB.Part sbw$currentHitPart;
     @Unique
     public String sbw$currentHitTurretId;
+    @Unique
+    private int sbw$pinnedUntilTick = Integer.MIN_VALUE;
 
     @Override
     public OBB.Part sbw$getCurrentHitPart() {
@@ -67,6 +70,28 @@ public abstract class EntityMixin implements OBBHitter {
     @Override
     public void sbw$setCurrentHitTurretId(String turretId) {
         this.sbw$currentHitTurretId = turretId;
+    }
+
+    @Override
+    public boolean sbw$isPinned() {
+        return ((Entity) (Object) this).tickCount <= this.sbw$pinnedUntilTick;
+    }
+
+    @Override
+    public void sbw$pinForTicks(int ticks) {
+        this.sbw$pinnedUntilTick = ((Entity) (Object) this).tickCount + (ticks > 0 ? ticks : 1);
+    }
+
+    /**
+     * 被载具压住时冻结实体移动，避免 OBB 推挤把实体挤出去导致碾压中断（"压住无法动弹"）。
+     */
+    @Inject(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
+            at = @At("HEAD"), cancellable = true)
+    private void sbw$blockMoveWhilePinned(MoverType type, Vec3 movement, CallbackInfo ci) {
+        if (sbw$isPinned()) {
+            ((Entity) (Object) this).setDeltaMovement(Vec3.ZERO);
+            ci.cancel();
+        }
     }
 
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)

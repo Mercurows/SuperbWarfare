@@ -43,6 +43,7 @@ object ModDamageTypes {
     @JvmField val CUSTOM_EXPLOSION = registerDamageType("custom_explosion")
     @JvmField val LASER_STATIC = registerDamageType("laser_static")
     @JvmField val VEHICLE_STRIKE = registerDamageType("vehicle_strike")
+    @JvmField val VEHICLE_CRUSH = registerDamageType("vehicle_crush")
     @JvmField val AIR_CRASH = registerDamageType("air_crash")
     @JvmField val LUNGE_MINE = registerDamageType("lunge_mine")
     @JvmField val VEHICLE_EXPLOSION = registerDamageType("vehicle_explosion")
@@ -182,6 +183,12 @@ object ModDamageTypes {
     @JvmStatic
     fun causeVehicleStrikeDamage(registryAccess: RegistryAccess, directEntity: Entity?, attacker: Entity?): DamageSource {
         return DamageMessages(registryAccess.registry(Registries.DAMAGE_TYPE).get().getHolderOrThrow(VEHICLE_STRIKE), directEntity, attacker)
+    }
+
+    /** 载具车底空间不足时的碾压伤害（与载具重量成正比）。 */
+    @JvmStatic
+    fun causeVehicleCrushDamage(registryAccess: RegistryAccess, directEntity: Entity?, attacker: Entity?): DamageSource {
+        return DamageMessages(registryAccess.registry(Registries.DAMAGE_TYPE).get().getHolderOrThrow(VEHICLE_CRUSH), directEntity, attacker)
     }
 
     @JvmStatic
