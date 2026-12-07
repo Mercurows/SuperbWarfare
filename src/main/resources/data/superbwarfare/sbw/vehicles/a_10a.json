@@ -1,52 +1,31 @@
 {
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
+  "SyncedBones": ["gear", "gear2", "gear3"],
   "OBB": [
     {
-      "Size": [0.51, 0.82, 2.74],
-      "Position": [0, 2, 1.29]
+      "Part": "Body",
+      "Bone": "obb_body"
     },
     {
-      "Size": [6.6, 0.234, 1.05],
-      "Position": [0, 1.763, -0.35]
+      "Part": "Body",
+      "Bone": "obb_gear"
     },
     {
-      "Size": [2.39, 0.093, 0.726],
-      "Position": [0, 1.83, -5.04]
+      "Part": "Body",
+      "Bone": "obb_gear2"
     },
     {
-      "Size": [0.047, 0.82, 0.633],
-      "Position": [-2.34, 2.74, -5.04]
+      "Part": "Body",
+      "Bone": "obb_gear3"
     },
     {
-      "Size": [0.047, 0.82, 0.633],
-      "Position": [2.34, 2.74, -5.04]
+      "Bone": "obb_main_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [0.469, 0.586, 0.82],
-      "Position": [0, 1.758, 4.852]
-    },
-    {
-      "Size": [0.516, 0.5625, 2.2],
-      "Position": [0, 1.92, -3.66]
-    },
-    {
-      "Part": "MainEngine",
-      "Size": [0.5625, 0.5625, 1.5625],
-      "Position": [-1.22, 2.53, -2.625]
-    },
-    {
-      "Part": "SubEngine",
-      "Size": [0.5625, 0.5625, 1.5625],
-      "Position": [1.22, 2.53, -2.625]
-    },
-    {
-      "Size": [0.258, 0.27, 1.34],
-      "Position": [-2.03, 1.44, 0.023]
-    },
-    {
-      "Size": [0.258, 0.27, 1.34],
-      "Position": [2.03, 1.44, 0.023]
+      "Bone": "obb_sub_engine",
+      "Part": "SubEngine"
     }
   ],
   "MouseSensitivity": 0.25,
