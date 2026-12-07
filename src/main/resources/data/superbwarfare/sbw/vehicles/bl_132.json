@@ -3,6 +3,7 @@
   "MaxEnergy": 0,
   "Mass": 300,
   "Seats": {
+    "ThirdPersonCameraPos": [0, 1, 8],
     "HidePassenger": true,
     "Transform": "Turret:main",
     "Position": [0, 3.625, -2],
@@ -127,7 +128,6 @@
     "$entity.getSourceAngle(source, 0.1) * damage"
   ],
   "VehicleContainerType": "Mini",
-  "ThirdPersonCameraPos": [0, 1, 8],
   "EngineType": "Fixed",
   "DestroyInfo": {
     "ExplosionDamage": 160,

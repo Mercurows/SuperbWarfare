@@ -45,6 +45,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "CameraBone": {
         "Bone": "driver_camera",
@@ -63,6 +64,7 @@
       "HideTurretsInAiming": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Transform": "Vehicle",
@@ -74,6 +76,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Transform": "Vehicle",
@@ -85,6 +88,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Transform": "Vehicle",
@@ -96,6 +100,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Transform": "Vehicle",
@@ -217,7 +222,6 @@
     "Decrement": 0.02,
     "SteeringSpeed": 0.07
   },
-  "ThirdPersonCameraPos": [0, 1, 3],
   "HasDecoy": true,
   "UpStep": 1.5,
   "RotateOffsetHeight": 2.2,

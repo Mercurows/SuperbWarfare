@@ -3,6 +3,7 @@
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
   "Seats": {
+    "ThirdPersonCameraPos": [0, 0, 1.5],
     "IsEnclosed": true,
     "Transform": "Vehicle",
     "Position": [-0.4, -0.3, 0.2],
@@ -27,7 +28,6 @@
     "ExplodePassengers": false,
     "ExplodeBlocks": false
   },
-  "ThirdPersonCameraPos": [0, 0, 1.5],
   "RotateOffsetHeight": 0.5,
   "HasLowHealthWarning": false,
   "SelfHurtPercent": 0,

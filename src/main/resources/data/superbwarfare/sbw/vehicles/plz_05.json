@@ -4,6 +4,7 @@
   "UpStep": 2.1,
   "Seats": [
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "Transform": "Vehicle",
       "Position": [1, 0.8375, 2.656],
       "RotateWithVehicle": true,
@@ -17,6 +18,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "HidePassenger": true,
       "Transform": "Turret:main",
       "Position": [1.152, 0.234, 1.214],
@@ -37,6 +39,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "Transform": "Turret:main",
       "Position": [1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
@@ -49,6 +52,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "Transform": "Turret:main",
       "Position": [-1.1525, 0.75, -0.51145],
       "CanRotateBody": true,
@@ -192,7 +196,6 @@
     "EngineSoundVolume": 0.7
   },
   "EngineSound": "superbwarfare:plz_05_engine",
-  "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/plz_05_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/land.png",
   "VehicleContainerType": "Medium",

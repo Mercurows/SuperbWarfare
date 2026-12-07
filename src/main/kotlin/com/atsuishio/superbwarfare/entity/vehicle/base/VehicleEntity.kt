@@ -1836,11 +1836,11 @@ open fun saveExtraTurretStates(): CompoundTag {
      */
     open fun getTagSeatIndex(entity: Entity) = entity.persistentData.getInt(TAG_SEAT_INDEX)
 
-    open val thirdPersonCameraPosition: Vec3
-        get() {
-            val pos = computed().thirdPersonCameraPos
-            return Vec3(pos.z + ClientMouseHandler.custom3pDistanceLerp, pos.y, pos.x)
-        }
+    /** 指定座位的第三人称相机偏移；座位不存在时使用默认值。 */
+    open fun getThirdPersonCameraPosition(seatIndex: Int): Vec3 {
+        val pos = computed().seats().getOrNull(seatIndex)?.thirdPersonCameraPos ?: Vec3(0.0, 1.0, 3.0)
+        return Vec3(pos.z + ClientMouseHandler.custom3pDistanceLerp, pos.y, pos.x)
+    }
 
     open fun getRoll(tickDelta: Float) = Mth.lerp(tickDelta, prevRoll, roll)
     open fun getYaw(tickDelta: Float) = Mth.lerp(tickDelta, yRotO, yRot)

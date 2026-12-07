@@ -51,6 +51,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "IsEnclosed": false,
       "BanHand": true,

@@ -407,6 +407,28 @@ object VehicleSkeletonChecks {
                         "PartHealth in ${file.name} must not define Turret; use per-turret MaxHealth"
                     }
                 }
+                // 第三人称相机位置必须在座位层级，不能留在载具顶层被所有乘客共享。
+                check(!dataJson.has("ThirdPersonCameraPos")) {
+                    "Vehicle ${file.name} must not define top-level ThirdPersonCameraPos; move it into each seat"
+                }
+                dataJson.get("Seats")?.let { seats ->
+                    val seatObjects = when {
+                        seats.isJsonObject -> listOf(seats.asJsonObject)
+                        seats.isJsonArray -> seats.asJsonArray.map { it.asJsonObject }
+                        else -> emptyList()
+                    }
+                    for ((index, seat) in seatObjects.withIndex()) {
+                        val cameraPos = seat.getAsJsonArray("ThirdPersonCameraPos")
+                        check(cameraPos != null && cameraPos.size() == 3) {
+                            "Seat ${file.name}[$index] must define ThirdPersonCameraPos as [x, y, z]"
+                        }
+                        for (value in cameraPos) {
+                            check(value.asFloat.isFinite()) {
+                                "Seat ${file.name}[$index] has non-finite ThirdPersonCameraPos"
+                            }
+                        }
+                    }
+                }
                 // 炮塔几何全部从模型派生：不允许再出现手写坐标/安装角字段。
                 dataJson.getAsJsonArray("Turrets")?.let { turrets ->
                     for (element in turrets) {

@@ -3,6 +3,7 @@
   "MaxEnergy": 24000,
   "KeepChunkLoaded": false,
   "Seats": {
+    "ThirdPersonCameraPos": [0, 0, 0.1],
     "Transform": "Vehicle",
     "Position": [0, 0.35, 0],
     "MinYaw": -90,
@@ -32,7 +33,6 @@
     "ExplodeBlocks": false,
     "NoWreck": true
   },
-  "ThirdPersonCameraPos": [0, 0, 0.1],
   "HasLowHealthWarning": false,
   "SelfHurtPercent": 0,
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/wheel_chair_icon.png",

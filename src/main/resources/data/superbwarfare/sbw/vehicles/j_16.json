@@ -4,6 +4,7 @@
   "MouseSensitivity": 0.3,
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [0, 1.8375, 5.625],
@@ -29,6 +30,7 @@
       "Weapons": ["Cannon"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "Transform": "Vehicle",
       "Position": [0, 2.15, 4],
       "Sensitivity": [0.59, 0.8, 0.9],

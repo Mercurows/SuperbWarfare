@@ -3,6 +3,7 @@
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,
   "Seats": {
+    "ThirdPersonCameraPos": [-0.5, 0, 1],
     "Transform": "Vehicle",
     "Position": [0, 0.6, -0.4],
     "MinPitch": -60,
@@ -49,7 +50,6 @@
     "CrashPassengers": true,
     "NoWreck": true
   },
-  "ThirdPersonCameraPos": [-0.5, 0, 1],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/tom_6_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/aircraft.png",
   "Type": "Airplane",

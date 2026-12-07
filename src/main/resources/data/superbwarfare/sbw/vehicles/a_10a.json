@@ -31,6 +31,7 @@
   "MouseSensitivity": 0.25,
   "PassengerRenderScale": 0.75,
   "Seats": {
+    "ThirdPersonCameraPos": [0.0, 1.0, 3.0],
     "IsEnclosed": true,
     "Transform": "Vehicle",
     "Position": [0, 1.59, 2.775],
