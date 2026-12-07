@@ -22,7 +22,6 @@ import org.joml.Vector3d
 class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private var generation = Long.MIN_VALUE
     private var skeleton: VehicleSkeleton? = null
-    private var renderScale = 1f
     private val fireTimes = hashMapOf<String, Float>()
     private val warned = hashSetOf<String>()
 
@@ -40,8 +39,6 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             } else {
                 ServerVehicleModelResources.get(EntityType.getKey(vehicle.type))
             } ?: return null
-            require(loaded.renderScale.isFinite() && loaded.renderScale > 0f) { "Invalid model render scale" }
-            renderScale = loaded.renderScale
             skeleton = try {
                 VehicleSkeleton(loaded.geometry, loaded.animation)
             } catch (e: IllegalArgumentException) {
@@ -96,7 +93,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             if (warned.add(name)) Mod.LOGGER.warn("Vehicle {} has no gameplay bone {}; using position fallback", vehicle.type.descriptionId, name)
             return null
         }
-        return modelToWorld(vehicle, partialTick, renderScale).mul(anchor)
+        return modelToWorld(vehicle, partialTick).mul(anchor)
     }
 
     fun shotTransform(data: GunData, partialTick: Float): Matrix4d? {
@@ -127,7 +124,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         get() = if (vehicle.level().isClientSide) ClientVehicleSkeletonResources.generation
         else ServerVehicleModelResources.generation
 
-    /** 世界空间的有向盒（已含 RenderScale 与车体世界变换），用于跟随骨骼姿态的 OBB。 */
+    /** 世界空间的有向盒（已含车体世界变换），用于跟随骨骼姿态的 OBB。 */
     class WorldBox(val center: Vec3, val halfExtents: Vec3, val rotation: Quaterniond)
 
     /**
@@ -138,9 +135,8 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun worldCubes(names: Collection<String>, partialTick: Float = 1f): Map<String, List<WorldBox>> {
         if (names.isEmpty()) return emptyMap()
         val model = pose(partialTick) ?: return emptyMap()
-        val scale = renderScale.toDouble()
         // OBB/车体空间 = Ry(180) * 渲染模型空间，再由 modelToWorld 转到世界
-        val worldFromObb = Matrix4d(modelToWorld(vehicle, partialTick, renderScale))
+        val worldFromObb = Matrix4d(modelToWorld(vehicle, partialTick))
             .mul(Matrix4d().rotationY(Math.PI))
         val worldRotation = Quaterniond().setFromUnnormalized(Matrix3d(worldFromObb)).normalize()
         val result = HashMap<String, List<WorldBox>>(names.size)
@@ -150,11 +146,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                 val center = worldFromObb.transformPosition(Vector3d(cube.center))
                 WorldBox(
                     Vec3(center.x, center.y, center.z),
-                    Vec3(
-                        cube.halfExtents.x * scale,
-                        cube.halfExtents.y * scale,
-                        cube.halfExtents.z * scale
-                    ),
+                    Vec3(cube.halfExtents.x, cube.halfExtents.y, cube.halfExtents.z),
                     Quaterniond(worldRotation).mul(cube.rotation).normalize()
                 )
             }
@@ -169,7 +161,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     companion object {
         /** Same model axes/pivot/body rotation as the bone-camera renderer; no render classes involved. */
         @JvmStatic
-        fun modelToWorld(vehicle: VehicleEntity, partialTick: Float, scale: Float): Matrix4d {
+        fun modelToWorld(vehicle: VehicleEntity, partialTick: Float): Matrix4d {
             val transform = Matrix4d().translate(
                 Mth.lerp(partialTick.toDouble(), vehicle.xo, vehicle.x),
                 Mth.lerp(partialTick.toDouble(), vehicle.yo, vehicle.y),
@@ -189,7 +181,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                 transform.rotateX(Math.toRadians(-Mth.lerp(partialTick, vehicle.xRotO + vehicle.fakePitchO, vehicle.xRot + vehicle.fakePitch).toDouble()))
                 transform.rotateZ(Math.toRadians(-Mth.lerp(partialTick, vehicle.prevRoll + vehicle.fakeRollO, vehicle.roll + vehicle.fakeRoll).toDouble()))
             }
-            return transform.translate(0.0, -root, 0.0).scale(scale.toDouble())
+            return transform.translate(0.0, -root, 0.0)
         }
     }
 }

@@ -128,8 +128,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         poseStack.pushPose()
 
         this.rotateVehicleAxis(entity, poseStack, yaw, partialTick)
-        val renderScale = VehicleResource.compute(entity).renderScale
-        poseStack.scale(renderScale, renderScale, renderScale)
 
         this.poseModel(entity, instance, partialTick, yaw, poseStack, animate = true, isLOD = isLOD, tickAnimation = true)
 
@@ -762,14 +760,12 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     }
 
     /**
-     * 相机专用：与 render() 中 rotateVehicleAxis + scale 完全一致的「模型空间 → 世界」变换（不含实体自身位置）
+     * 相机专用：与 render() 中 rotateVehicleAxis 完全一致的「模型空间 → 世界」变换（不含实体自身位置）
      */
     @Suppress("UNCHECKED_CAST")
     fun buildCameraModelTransform(entity: VehicleEntity, partialTicks: Float, entityYaw: Float): Matrix4f {
         val poseStack = PoseStack()
         rotateVehicleAxis(entity as T, poseStack, entityYaw, partialTicks)
-        val scale = VehicleResource.compute(entity).renderScale
-        poseStack.scale(scale, scale, scale)
         return Matrix4f(poseStack.last().pose())
     }
 

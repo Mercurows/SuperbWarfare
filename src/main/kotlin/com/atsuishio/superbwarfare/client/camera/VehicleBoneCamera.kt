@@ -85,7 +85,7 @@ object VehicleBoneCamera {
         }
         // Missing renderer/bone: retain the numeric skeleton and legacy compatibility fallbacks.
         vehicle.boneRuntime.shotTransform(data, partialTicks)?.let { transform ->
-            // Bone world transforms already include render scale and inertial pitch/roll.
+            // Bone world transforms already include the body transform and inertial pitch/roll.
             // Resolve both values from this one snapshot; do not apply the rendered hull again.
             return validatedShotPose(
                 transform.transformPosition(Vector3d()),

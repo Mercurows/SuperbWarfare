@@ -6,6 +6,5 @@
       "Texture": "superbwarfare:textures/bedrock/vehicle/yx_100.png",
       "EmissiveTexture": "superbwarfare:textures/bedrock/vehicle/yx_100_e.png"
     }
-  ],
-  "RenderScale": 1.25
+  ]
 }

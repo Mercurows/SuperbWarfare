@@ -6,6 +6,5 @@
       "Texture": "superbwarfare:textures/bedrock/vehicle/t_90a.png",
       "EmissiveTexture": "superbwarfare:textures/bedrock/vehicle/t_90a_e.png"
     }
-  ],
-  "RenderScale": 1.1
+  ]
 }

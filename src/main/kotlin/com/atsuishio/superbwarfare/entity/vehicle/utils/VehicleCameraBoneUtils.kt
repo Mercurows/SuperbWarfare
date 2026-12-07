@@ -158,11 +158,10 @@ object VehicleCameraBoneUtils {
             return null
         }
         val modelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
-        val scale = getRenderScale(vehicle).toDouble()
         // 模型坐标 -> 数据坐标：data = C * model，C = Ry(180°) => (-x, y, -z)；再扣除 rotateOffsetHeight 枢轴
-        val dataX = -(modelPosition.x * scale)
-        val dataY = modelPosition.y * scale - vehicle.rotateOffsetHeight
-        val dataZ = -(modelPosition.z * scale)
+        val dataX = -modelPosition.x.toDouble()
+        val dataY = modelPosition.y.toDouble() - vehicle.rotateOffsetHeight
+        val dataZ = -modelPosition.z.toDouble()
         return Vec3(dataX, dataY, dataZ)
     }
 
@@ -338,14 +337,7 @@ object VehicleCameraBoneUtils {
         }
         transform.translate(0.0, -root, 0.0)
 
-        val scale = getRenderScale(vehicle).toDouble()
-        transform.scale(scale, scale, scale)
-
         return transform
-    }
-
-    internal fun getRenderScale(vehicle: VehicleEntity): Float {
-        return com.atsuishio.superbwarfare.resource.vehicle.VehicleResource.compute(vehicle).renderScale
     }
 
     private fun warnMissingBone(vehicle: VehicleEntity, boneName: String) {
