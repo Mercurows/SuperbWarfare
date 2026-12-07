@@ -580,7 +580,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
             turret.yaw = turret.initialYaw
-            turret.pitch = turret.def.defaultPitch
+            turret.pitch = turret.initialPitch
             turret.directYawVelocity = 0f
             turret.directPitchVelocity = 0f
             turret.directCoast = null
@@ -977,7 +977,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun clampTurretRuntime(turret: VehicleTurretRuntime) {
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
             turret.yaw = turret.initialYaw
-            turret.pitch = turret.def.defaultPitch
+            turret.pitch = turret.initialPitch
             turret.directYawVelocity = 0f
             turret.directPitchVelocity = 0f
             turret.directCoast = null
@@ -1198,7 +1198,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             val savedYaw = t.getFloat("Yaw")
             val savedPitch = t.getFloat("Pitch")
             turret.yaw = if (savedYaw.isFinite()) savedYaw else turret.initialYaw
-            turret.pitch = if (savedPitch.isFinite()) savedPitch else turret.def.defaultPitch
+            turret.pitch = if (savedPitch.isFinite()) savedPitch else turret.initialPitch
             turret.yawO = turret.yaw
             turret.pitchO = turret.pitch
             if (t.contains("Health")) turret.health = t.getFloat("Health").takeIf { it.isFinite() } ?: turret.maxHealth
@@ -5266,11 +5266,9 @@ open fun saveExtraTurretStates(): CompoundTag {
     open val barrelPosition: Vec3?
         get() = getTurret(0)?.def?.barrelPos
 
-    open val turretCustomPitch: Float
-        /**
-         * @return 炮塔自定义俯仰
-         */
-        get() = getTurret(0)?.def?.customPitch ?: 0f
+    /** 炮塔安装基座的静态俯仰角（度）。 */
+    open val turretMountPitch: Float
+        get() = getTurret(0)?.def?.mountPitch ?: 0f
 
     /** 按 Id 获取炮塔变换；main 走旧单炮塔路径 */
     open fun getTurretTransform(index: Int, partialTicks: Float): Matrix4d {
@@ -5334,11 +5332,11 @@ open fun saveExtraTurretStates(): CompoundTag {
             val yawPivot = turret.def.pivot
             transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
             // 炮塔安装倾角：作用于自身及所有子炮塔的旋转基准。
-            if (turret.def.customPitch != 0f) {
-                transform.rotate(Axis.XP.rotationDegrees(turret.def.customPitch))
+            if (turret.def.mountPitch != 0f) {
+                transform.rotate(Axis.XP.rotationDegrees(turret.def.mountPitch))
             }
-            if (turret.def.customRoll != 0f) {
-                transform.rotate(Axis.ZP.rotationDegrees(turret.def.customRoll))
+            if (turret.def.mountRoll != 0f) {
+                transform.rotate(Axis.ZP.rotationDegrees(turret.def.mountRoll))
             }
             // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
             if (includeYaw) {

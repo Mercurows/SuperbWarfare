@@ -37,13 +37,13 @@ class TurretInfo {
     @SerialName("BarrelPos")
     var barrelPos: SerializedVec3? = null
 
-    /** 车体/炮塔整体自定义俯仰补偿（旧 TurretCustomPitch） */
-    @SerialName("CustomPitch")
-    var customPitch: Float = 0f
+    /** 炮塔安装基座的静态俯仰角（度），在 pivot 处绕 X 轴先于 yaw 应用，影响自身与子炮塔。 */
+    @SerialName("MountPitch")
+    var mountPitch: Float = 0f
 
-    /** 炮塔安装横滚角（度），会影响自身及所有子炮塔的旋转基准。 */
-    @SerialName("CustomRoll")
-    var customRoll: Float = 0f
+    /** 炮塔安装基座的静态横滚角（度），在 pivot 处绕 Z 轴应用，影响自身与子炮塔。 */
+    @SerialName("MountRoll")
+    var mountRoll: Float = 0f
 
     /** 独立俯仰轴枢轴（模型单位/数据坐标）；为空时退回 Pivot */
     @SerialName("PitchPivot")
@@ -68,10 +68,7 @@ class TurretInfo {
     @SerialName("PitchRange")
     var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
 
-    @SerialName("DefaultPitch")
-    var defaultPitch: Float = 0f
-
-    /** [pitch, yaw]（度），以载具 lookAngle 为基准的初始炮管方向；未配置时回退 DefaultPitch */
+    /** 炮塔运行时的初始炮管方向 `[pitch, yaw]`（度，负 pitch = 抬头）。 */
     @SerialName("DefaultBarrelDirection")
     var defaultBarrelDirection: SerializedVec2? = null
 
