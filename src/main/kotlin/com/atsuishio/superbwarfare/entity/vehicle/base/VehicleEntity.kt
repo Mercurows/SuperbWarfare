@@ -4759,8 +4759,10 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getShootDirectionForHud(entity: Entity, partialTicks: Float): Vec3 {
         val data = getGunData(getSeatIndex(entity)) ?: return getViewVector(partialTicks)
 
-        if (data.get(GunProp.SHOOT_POS).shootDirectionForHud == null) {
-            boneRuntime.shotDirection(data, partialTicks)?.let { return it }
+        // A fixed HUD bone supplies both origin and default aim axis. Using the active muzzle's
+        // axis here would still move the reticle as differently angled firing slots cycle.
+        for (name in data.get(GunProp.SHOOT_POS).hudDirectionBones(data.fireIndex.get(), data.ammo.get())) {
+            getBoneDirection(name, partialTicks)?.let { return it }
         }
         val stringOrVec3 = data.fireDirectionForHud()
 
