@@ -56,4 +56,13 @@ data class ShootPos(
 
     fun boneAt(fireIndex: Int, ammo: Int): String? =
         positionAt(fireIndex, ammo)?.string?.takeIf { it.isNotBlank() }
+
+    /** Explicit HUD direction wins; otherwise use the HUD anchor's axis before the active muzzle's. */
+    fun hudDirectionBones(fireIndex: Int, ammo: Int): List<String> {
+        if (shootDirectionForHud != null) return emptyList()
+        return listOfNotNull(
+            shootPositionForHud?.string?.takeIf { it.isNotBlank() },
+            boneAt(fireIndex, ammo)
+        ).distinct()
+    }
 }
