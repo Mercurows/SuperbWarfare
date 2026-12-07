@@ -322,7 +322,7 @@ object KillMessageOverlay : CommonOverlay("kill_message") {
                     icon = BURN
                 } else if (record.damageType === ModDamageTypes.LASER_STATIC) {
                     icon = LASER
-                } else if (record.damageType === ModDamageTypes.VEHICLE_STRIKE) {
+                } else if (DamageTypeTool.isVehicleImpactDamage(record.damageType)) {
                     icon = VEHICLE
                 } else {
                     icon = GENERIC
@@ -380,7 +380,7 @@ object KillMessageOverlay : CommonOverlay("kill_message") {
         val item = record.stack.item
         if (vehicleEntity is VehicleEntity) {
             // 载具图标
-            if ((vehicleEntity.banHand(attacker)) || record.damageType === ModDamageTypes.VEHICLE_STRIKE) {
+            if ((vehicleEntity.banHand(attacker)) || DamageTypeTool.isVehicleImpactDamage(record.damageType)) {
                 return vehicleEntity.vehicleIcon
             } else {
                 if (item is GunItem) {
