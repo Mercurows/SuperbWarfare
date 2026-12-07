@@ -94,7 +94,8 @@ object VehicleMotionUtils {
      * 基于SAT(分离轴定理)计算OBB与实体AABB之间的MTV(最小平移向量)，
      * 根据MTV方向区分碰撞类型并施加对应的碰撞响应：
      * - 实体在OBB上方 → 支撑站在表面，跟随载具移动
-     * - 实体在OBB侧面/下方 → 推出OBB + 动量传递
+     * - 实体在OBB侧面/下方 → 推出OBB + 动量传递；不会把实体向下推，而是按原版姿势回退
+     *   （先蹲下、必要时匍匐，见 [VehicleEntityCollisionUtils.tryFitPlayerUnderVehicle]）或水平推出
      *
      * @param vehicle 载具
      */
@@ -137,6 +138,16 @@ object VehicleMotionUtils {
         if (entity is Projectile) return
         if (vehicle.enableAABB()) return
         if (entity.noPhysics || vehicle.noPhysics) return
+
+        // 载具 OBB 占住站立空间时，先模仿原版姿势回退：能蹲下就蹲下、蹲不下就匍匐。
+        // 这样低矮车身下的玩家不会被向下压进地面，而是像原版一样自动降低姿势。
+        if (entity is Player && VehicleEntityCollisionUtils.tryFitPlayerUnderVehicle(vehicle, entity)) {
+            // 姿势收缩后若已不再与该载具 OBB 重叠，本 tick 无需额外推挤
+            if (!VehicleObbSpace.intersectsPoseBlocker(
+                    vehicle.getOBBs(), entity.boundingBox, VehicleObbSpace.POSE_CLEARANCE
+                )
+            ) return
+        }
 
         if (entity is TurretWreckEntity) {
             if (entity.tickCount < 1) return
@@ -181,8 +192,9 @@ object VehicleMotionUtils {
             val pushX = -bestMtvX + pushNx * extra
             var pushY = -bestMtvY + pushNy * extra
             val pushZ = -bestMtvZ + pushNz * extra
-            // 站在地面上时不允许向下推，防止玩家被压进地里
-            if (pushY < 0 && entity.onGround()) pushY = 0.0
+            // 不允许把实体向下推：OBB 在实体上方时向下推会穿进地面/方块。
+            // 交给原版姿势回退（蹲下/匍匐）或水平/向上推出处理。
+            if (pushY < 0) pushY = 0.0
 
             if (bestOnTop) {
                 entity.setPos(

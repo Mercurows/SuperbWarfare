@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.mixins;
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils;
 import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import com.atsuishio.superbwarfare.item.gun.launcher.SuperStarShooterItem;
@@ -181,6 +182,20 @@ public abstract class EntityMixin implements OBBHitter {
             cir.cancel();
             var s = vehicle.getPassengerRenderScale();
             cir.setReturnValue(pDimensions.height * 0.85f * s);
+        }
+    }
+
+    /**
+     * 让原版「站不下就蹲下/匍匐」的姿势回退也能看到 OBB 模式载具：
+     * OBB 载具不是原版可碰撞实体，Entity#canEnterPose 原本只检查方块和 AABB 实体。
+     */
+    @Inject(method = "canEnterPose", at = @At("HEAD"), cancellable = true)
+    private void sbw$considerVehicleObbForPose(Pose pose, CallbackInfoReturnable<Boolean> cir) {
+        if (!((Object) this instanceof Player player)) return;
+        if (player.isPassenger() || player.isSpectator()) return;
+        var poseBox = player.getDimensions(pose).makeBoundingBox(player.position()).deflate(1.0E-7D);
+        if (VehicleEntityCollisionUtils.blocksPlayerPose(player, poseBox)) {
+            cir.setReturnValue(false);
         }
     }
 }
