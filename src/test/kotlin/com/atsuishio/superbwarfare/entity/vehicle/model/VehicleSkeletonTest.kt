@@ -338,6 +338,7 @@ object VehicleSkeletonChecks {
         var hudBones = 0
         var viewBones = 0
         var syncedBoneEntries = 0
+        var modelDerivedTurrets = 0
         for (file in manifests.listFiles().orEmpty().filter { it.extension == "json" }) {
             val manifest = json(file.readText())
             val definitions = manifest.get("Models") ?: continue
@@ -401,6 +402,63 @@ object VehicleSkeletonChecks {
                 walk(json(vehicleData.readText()), vehicleData.name)
                 // SyncedBones entries must exist in the main model and must not be gameplay turret bones.
                 val dataJson = json(vehicleData.readText())
+                dataJson.getAsJsonObject("PartHealth")?.let { partHealth ->
+                    check(!partHealth.has("Turret")) {
+                        "PartHealth in ${file.name} must not define Turret; use per-turret MaxHealth"
+                    }
+                }
+                // 炮塔几何全部从模型派生：不允许再出现手写坐标/安装角字段。
+                dataJson.getAsJsonArray("Turrets")?.let { turrets ->
+                    for (element in turrets) {
+                        val turret = element.asJsonObject
+                        val id = turret.get("Id")?.asString ?: "?"
+                        for (legacyKey in listOf("Pivot", "BarrelPos", "MountPitch", "MountRoll")) {
+                            check(!turret.has(legacyKey)) {
+                                "Turret ${file.name}:$id must not define $legacyKey; geometry comes from the model"
+                            }
+                        }
+                        val maxHealth = turret.get("MaxHealth")?.takeIf { it.isJsonPrimitive }?.asFloat
+                        check(maxHealth != null && maxHealth > 0f) {
+                            "Turret ${file.name}:$id must define a positive MaxHealth"
+                        }
+                        modelDerivedTurrets++
+                        val yawBone = turret.get("YawBone")?.asString?.trim().orEmpty()
+                        val pitchBone = turret.get("PitchBone")?.asString?.trim().orEmpty()
+                        check(yawBone.isNotEmpty()) {
+                            "Model-derived turret ${file.name}:$id needs YawBone"
+                        }
+                        val yawPivot = runtime.bindPivot(yawBone)
+                        check(yawPivot != null && yawPivot.isFinite) {
+                            "Model-derived turret ${file.name}:$id missing YawBone $yawBone in $modelPath"
+                        }
+                        check(runtime.bindRotation(yawBone)?.isFinite == true) {
+                            "Model-derived turret ${file.name}:$id has non-finite bind rotation for $yawBone"
+                        }
+                        if (pitchBone.isNotEmpty()) {
+                            val pitchPivot = runtime.bindPivot(pitchBone)
+                            check(pitchPivot != null && pitchPivot.isFinite) {
+                                "Model-derived turret ${file.name}:$id missing PitchBone $pitchBone in $modelPath"
+                            }
+                        }
+                    }
+                }
+                if (file.name == "ztz_99a.json") {
+                    // 验证数据坐标转换：数据坐标 = (-x, y, -z)，安装角 = -绑定欧拉角。
+                    val yaw = runtime.bindPivot("turret")!!
+                    check(abs(-yaw.x - 0.0) < 1e-4 && abs(yaw.y - 1.875) < 1e-4 && abs(-yaw.z - 0.25) < 1e-4) {
+                        "ZTZ-99A turret bind pivot did not convert to data coordinates: $yaw"
+                    }
+                    val pitch = runtime.bindPivot("barrel")!!
+                    check(
+                        abs(-pitch.x) < 1e-4 &&
+                            abs(pitch.y - yaw.y - 0.46875) < 1e-4 &&
+                            abs(-pitch.z + yaw.z - 1.34875) < 1e-4
+                    ) { "ZTZ-99A barrel bind pivot did not convert to data coordinates: $pitch" }
+                    val rotation = runtime.bindRotation("turret")!!
+                    check(abs(-Math.toDegrees(rotation.x) - 3.0) < 1e-4) {
+                        "ZTZ-99A turret mount pitch did not derive to 3 degrees: $rotation"
+                    }
+                }
                 val synced = dataJson.getAsJsonArray("SyncedBones")
                 if (synced != null) {
                     val turretBones = HashSet<String>()
@@ -527,6 +585,7 @@ object VehicleSkeletonChecks {
         println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud, $viewBones ViewPosition.")
         println("Packaged vehicle skeletons checked: $models ($animated animated, $bindOnly numeric-animation fallbacks).")
         println("Configured SyncedBones entries checked: $syncedBoneEntries.")
+        println("Model-derived turret definitions checked: $modelDerivedTurrets.")
 
         // Bone-driven OBB entries must resolve their geometry on the vehicle's first non-LOD model.
         val vehicleData = File("src/main/resources/data/superbwarfare/sbw/vehicles")

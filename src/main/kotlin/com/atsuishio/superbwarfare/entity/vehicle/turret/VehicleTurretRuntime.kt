@@ -2,11 +2,29 @@ package com.atsuishio.superbwarfare.entity.vehicle.turret
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
 import net.minecraft.util.Mth
+import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
 import org.joml.Vector3d
 
 /** 一个炮塔的运行时状态（所有炮塔同构）。 */
-class VehicleTurretRuntime(val def: TurretInfo) {
+class VehicleTurretRuntime(
+    val def: TurretInfo,
+    private val geometryResolver: (TurretInfo) -> TurretGeometry,
+) {
+    private fun geometry(): TurretGeometry = geometryResolver(def)
+
+    /** 炮塔 yaw 枢轴：取模型 `YawBone` 的绑定 pivot。 */
+    val pivot: Vec3 get() = geometry().pivot
+
+    /** 炮管安装点：取 `PitchBone` 与 `YawBone` 的 pivot 差值。 */
+    val barrelPos: Vec3? get() = geometry().barrelPos
+
+    /** 炮塔安装俯仰：取 `YawBone` 的绑定旋转。 */
+    val mountPitch: Float get() = geometry().mountPitch
+
+    /** 炮塔安装横滚：取 `YawBone` 的绑定旋转。 */
+    val mountRoll: Float get() = geometry().mountRoll
+
     val initialYaw: Float = def.defaultBarrelDirection?.y ?: 0f
     /** 运行时初始炮管俯仰（负 = 抬头），来自 `DefaultBarrelDirection.x`。 */
     val initialPitch: Float = def.defaultBarrelDirection?.x ?: 0f

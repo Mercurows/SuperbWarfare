@@ -272,11 +272,9 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [0, 1.93, -0.878],
-      "BarrelPos": [0, 0.878, 0.965],
       "TurnSpeed": [2, 1.5],
       "PitchRange": [-3, 65],
-      "MaxHealth": 0,
+      "MaxHealth": 50,
       "CanBurn": true
     }
   ]

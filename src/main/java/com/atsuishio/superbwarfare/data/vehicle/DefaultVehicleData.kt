@@ -310,6 +310,10 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
         this.collisionLevel.level = this.collisionLevel.level.coerceIn(0, 4)
 
+        for (turret in this.turrets) {
+            turret.maxHealth = if (turret.maxHealth.isFinite() && turret.maxHealth > 0f) turret.maxHealth else 50f
+        }
+
         if (this.syncedBones.isNotEmpty()) {
             // In-place sanitise: trim, drop blanks/duplicates, cap the list length.
             for (i in this.syncedBones.indices) {

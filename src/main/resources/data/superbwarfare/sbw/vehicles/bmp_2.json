@@ -492,10 +492,9 @@
   "Turrets": [
     {
       "Id": "main",
+      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [0, 2.25, -0.703333],
-      "BarrelPos": [0.362222, 0.293333, 1.181111],
       "TurnSpeed": [11.25, 9],
       "PitchRange": [-7.5, 74],
       "HasTurnSounds": true,

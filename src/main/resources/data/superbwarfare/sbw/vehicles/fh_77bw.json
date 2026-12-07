@@ -352,24 +352,20 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [0, 1.990975, -6.3822125],
       "TurnSpeed": [1.5, 1.5],
       "YawRange": [-225, 225],
       "PitchRange": [0, 55],
       "MaxHealth": 220,
-      "BarrelPos": [0, 0.32813125, -0.75793125],
       "CanBurn": true
     },
     {
       "Id": "hmg",
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
-      "Pivot": [0.739877, 4.501966, 4.651703],
       "TurnSpeed": [45, 45],
       "YawRange": [-100, 100],
       "PitchRange": [-20, 60],
-      "MaxHealth": 60,
-      "PitchPivot": [0.550601, 4.994372, 4.670381]
+      "MaxHealth": 60
     }
   ],
   "TerrainCompat": [

@@ -2,11 +2,9 @@ package com.atsuishio.superbwarfare.data.vehicle.subdata
 
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec2
-import net.minecraft.world.phys.Vec3
 
 /**
  * 一个可独立旋转/独立损伤的炮塔定义。
@@ -14,6 +12,9 @@ import net.minecraft.world.phys.Vec3
  * 只在载具数据里描述“结构与状态”，不持有武器。
  * 武器仍然属于座位（SeatInfo.Weapons），通过 ShootPos.Transform 引用
  * `Turret:<Id>` / `Station:<Id>` 来使用炮塔/武器站的朝向。
+ *
+ * 炮塔几何（yaw 枢轴、炮管安装点、安装俯仰/横滚）全部由 `YawBone`/`PitchBone`
+ * 的模型绑定骨骼推导，数据里不再提供坐标字段。
  */
 @Serializable
 class TurretInfo {
@@ -29,25 +30,6 @@ class TurretInfo {
     /** 父炮塔 Id；为空时挂在车体上。填写后本炮塔以父炮塔的 yaw mount 为基准。 */
     @SerialName("Parent")
     var parent: String = ""
-
-    @SerialName("Pivot")
-    var pivot: SerializedVec3 = Vec3.ZERO
-
-    /** 炮管安装点（相对 Turret 变换）；main 旧数据可省略，回退旧 BarrelPos */
-    @SerialName("BarrelPos")
-    var barrelPos: SerializedVec3? = null
-
-    /** 炮塔安装基座的静态俯仰角（度），在 pivot 处绕 X 轴先于 yaw 应用，影响自身与子炮塔。 */
-    @SerialName("MountPitch")
-    var mountPitch: Float = 0f
-
-    /** 炮塔安装基座的静态横滚角（度），在 pivot 处绕 Z 轴应用，影响自身与子炮塔。 */
-    @SerialName("MountRoll")
-    var mountRoll: Float = 0f
-
-    /** 独立俯仰轴枢轴（模型单位/数据坐标）；为空时退回 Pivot */
-    @SerialName("PitchPivot")
-    var pitchPivot: SerializedVec3? = null
 
     /** [pitchSpeed, yawSpeed]，度/tick */
     @SerialName("TurnSpeed")
@@ -72,9 +54,9 @@ class TurretInfo {
     @SerialName("DefaultBarrelDirection")
     var defaultBarrelDirection: SerializedVec2? = null
 
-    /** 0 = 不参与独立损伤 */
+    /** 该炮塔独立的最大血量；每个炮塔单独配置，缺省 50。 */
     @SerialName("MaxHealth")
-    var maxHealth: Float = 0f
+    var maxHealth: Float = 50f
 
     /** 是否播放默认转动音效 */
     @SerialName("HasTurnSounds")
