@@ -13,6 +13,7 @@ import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.lerpAngle
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.CRUSH_DAMAGE_PER_MASS
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.computeSupportedPosition
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.isSearchBoxProvablyAirborne
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.updateTerrainCompact
@@ -52,6 +53,9 @@ import kotlin.math.max
 object VehicleMotionUtils {
     /** Safety cap for [isSearchBoxProvablyAirborne] column scanning; see its Javadoc. */
     private const val MAX_HEIGHTMAP_PROBE_COLUMNS = 400L
+
+    /** 头顶圆锥的半角为 45°。 */
+    private const val CRUSH_CONE_COS = 0.7071067811865476
 
     /** 玩家匍匐所需的最小車底净空（格）；低于该值且贴地时会被碾压。 */
     private const val PLAYER_CRAWL_CLEARANCE = 0.6
@@ -375,6 +379,18 @@ object VehicleMotionUtils {
         }
     }
 
+    private fun isCrushingImpact(vehicle: VehicleEntity, target: LivingEntity): Boolean {
+        val movement = vehicle.deltaMovement
+        val speed = movement.length()
+        if (speed <= 1.0e-6) return false
+
+        val toTarget = vehicle.position().vectorTo(target.position())
+        val heightAboveHead = vehicle.y - target.boundingBox.maxY
+        val withinOverheadCone = heightAboveHead > 0.0 &&
+                toTarget.x * toTarget.x + toTarget.z * toTarget.z <= heightAboveHead * heightAboveHead
+        val divingDown = movement.y / speed <= -CRUSH_CONE_COS
+        return (withinOverheadCone || divingDown) && movement.dot(toTarget) > 0.0
+    }
 
     /**
      * Tests nearby entities for vehicle-crush collisions and applies damage and
@@ -447,6 +463,9 @@ object VehicleMotionUtils {
         if (entities.isEmpty()) return
 
         for (entity in entities) {
+            // 撞击保护同时跳过普通撞击和俯冲碾压
+            if (entity is LivingEntity && entity.hasEffect(ModMobEffects.STRIKE_PROTECTION.get())) continue
+
             val entitySize = entity.boundingBox.size
             val thisSize = vehicle.boundingBox.size
             val f: Double
@@ -456,10 +475,6 @@ object VehicleMotionUtils {
             if (v0.angleTo(vehicle.position().vectorTo(entity.position())) > 90) return
 
             if (vehicle.deltaMovement.lengthSqr() < 0.09) return
-
-            if (entity is LivingEntity && entity.hasEffect(ModMobEffects.STRIKE_PROTECTION.get())) {
-                continue
-            }
 
             if (entity is VehicleEntity) {
                 f = Mth.clamp((entity.mass / vehicle.mass).toDouble(), 0.25, 4.0)
@@ -479,11 +494,15 @@ object VehicleMotionUtils {
             )
 
             if (entity is LivingEntity) {
+                val registryAccess = vehicle.level().registryAccess()
+                val attacker = vehicle.getFirstPassenger() ?: vehicle
+                val source = if (isCrushingImpact(vehicle, entity)) {
+                    ModDamageTypes.causeVehicleCrushDamage(registryAccess, vehicle, attacker)
+                } else {
+                    ModDamageTypes.causeVehicleStrikeDamage(registryAccess, vehicle, attacker)
+                }
                 entity.forceHurt(
-                    ModDamageTypes.causeVehicleStrikeDamage(
-                        vehicle.level().registryAccess(), vehicle,
-                        vehicle.getFirstPassenger() ?: vehicle
-                    ),
+                    source,
                     (f1 * 80 * (Mth.abs(length) - 0.3) * (Mth.abs(length) - 0.3)).toFloat()
                 )
             } else {

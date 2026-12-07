@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.config.server.MiscConfig
 import com.atsuishio.superbwarfare.entity.mixin.DamageAccess
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier.ModifyResult
-import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.tools.DamageHandler.doDamage
 import com.atsuishio.superbwarfare.tools.FormatTool.format2D
@@ -22,56 +21,13 @@ import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.TamableAnimal
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.phys.Vec3
-
-/** cos(45°)：头顶 90° 圆锥的半角。 */
-private const val CRUSH_CONE_COS = 0.7071067811865476
 
 fun Entity?.forceHurt(source: DamageSource, damage: Float): Boolean {
-    if (this == null) return false
-    // 撞击来自头顶圆锥时改为碾压伤害
-    val effectiveSource = if (this is LivingEntity) DamageHandler.convertVehicleStrikeToCrush(this, source) else source
-    return doDamage(this, effectiveSource, damage)
+    return if (this == null) false
+    else doDamage(this, source, damage)
 }
 
 object DamageHandler {
-    /**
-     * 撞击实体从被撞击实体「头顶 90° 圆锥」范围内撞下来时，把 `vehicle_strike` 换成 `vehicle_crush`。
-     *
-     * 头顶圆锥以受害者头顶为顶点、竖直向上为轴（半角 45°）；如果撞击实体本来就是从上方俯冲
-     * （移动方向与竖直向下夹角 ≤45°）也视为碾压。要求撞击实体正在朝受害者移动，避免从头顶飞过误判。
-     */
-    @JvmStatic
-    fun convertVehicleStrikeToCrush(victim: Entity, source: DamageSource): DamageSource {
-        if (!source.`is`(ModDamageTypes.VEHICLE_STRIKE)) return source
-        if (victim !is LivingEntity) return source
-        val striker = source.directEntity ?: source.entity ?: return source
-        if (striker === victim) return source
-
-        val movement = striker.deltaMovement
-        val movementLen = movement.length()
-        if (movementLen <= 1.0e-6) return source
-
-        // 撞击实体位于受害者头顶上方、且在头顶 90° 圆锥内
-        val dy = striker.y - victim.boundingBox.maxY
-        val dx = striker.x - victim.x
-        val dz = striker.z - victim.z
-        val inOverheadCone = dy > 0.0 && dx * dx + dz * dz <= dy * dy
-        // 或者撞击实体的移动方向就是向下俯冲（与竖直向下夹角 ≤45°）
-        val divingDown = movement.y / movementLen <= -CRUSH_CONE_COS
-        if (!inOverheadCone && !divingDown) return source
-
-        // 必须朝受害者移动
-        val toVictim = Vec3(victim.x - striker.x, victim.y - striker.y, victim.z - striker.z)
-        if (movement.dot(toVictim) <= 0.0) return source
-
-        return ModDamageTypes.causeVehicleCrushDamage(
-            victim.level().registryAccess(),
-            source.directEntity,
-            source.entity
-        )
-    }
-
     @JvmStatic
     fun doDamage(entity: Entity, source: DamageSource, damage: Float): Boolean {
         var damage = damage
