@@ -356,8 +356,8 @@
       "BarrelPos": [0, 0.47, 1.35],
       "TurnSpeed": [3.3, 3.3],
       "PitchRange": [-5, 20],
-      "DefaultPitch": -3,
-      "CustomPitch": 3,
+      "MountPitch": 3,
+      "DefaultBarrelDirection": [-3, 0],
       "HasTurnSounds": true,
       "CanBurn": true
     },
