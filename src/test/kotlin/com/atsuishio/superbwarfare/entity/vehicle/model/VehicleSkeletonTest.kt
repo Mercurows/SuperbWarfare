@@ -263,6 +263,43 @@ object VehicleSkeletonChecks {
         check(!chain.isDescendantOf("root", listOf("child")))
         check(!chain.isDescendantOf("missing", listOf("root")))
 
+        // Client bone sync applies a local pose: bind-relative translation + absolute local rotation + scale.
+        val synced = skeleton("""[
+            {"name":"root"},
+            {"name":"wheel","parent":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16]}]},
+            {"name":"tip","parent":"wheel","pivot":[-16,0,0]}
+        ]""")
+        synced.pose(0f)
+        val angle = 0.5
+        val localPose = SyncedBonePose(
+            name = "wheel",
+            tx = 1.0, ty = 0.0, tz = 0.0,
+            qx = Math.sin(angle / 2.0), qy = 0.0, qz = 0.0, qw = Math.cos(angle / 2.0),
+            sx = 1.0, sy = 1.0, sz = 1.0
+        )
+        synced.setBoneLocalPose("wheel", localPose)
+        // wheel pivot is the origin, so the frame is T(1,0,0) * Rx(angle)
+        matrix(Matrix4d().translate(1.0, 0.0, 0.0).rotateX(angle), synced.anchor("wheel")!!)
+        matrix(Matrix4d().translate(1.0, 0.0, 0.0).rotateX(angle).translate(1.0, 0.0, 0.0), synced.anchor("tip")!!)
+        // Cube centre is rotated about the wheel pivot, then converted into OBB space (X mirrored => -angle).
+        val expectedModelCenter = Vector3d(-0.5, 0.5, 0.5).rotateX(angle).add(1.0, 0.0, 0.0)
+        cubeBox(
+            Vector3d(-expectedModelCenter.x, expectedModelCenter.y, -expectedModelCenter.z),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateX(-angle),
+            synced.posedCubes("wheel")!!.single()
+        )
+        synced.setBoneLocalPose("missing", localPose)
+        // pose() clears sync overrides, as VehicleBoneRuntime re-applies them after every pose.
+        synced.pose(0f)
+        matrix(Matrix4d(), synced.anchor("wheel")!!)
+
+        // Validate the synced pose payload before it is trusted.
+        check(SyncedBonePose("w", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0).isValid())
+        check(!SyncedBonePose("w", Double.NaN, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0).isValid())
+        check(!SyncedBonePose("w", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0).isValid())
+        check(!SyncedBonePose("w", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 1.0, 1.0).isValid())
+
         fails { skeleton("""[{"name":"a"},{"name":"a"}]""") }
         fails { skeleton("""[{"name":"a","parent":"missing"}]""") }
         fails { skeleton("""[{"name":"a","parent":"b"},{"name":"b","parent":"a"}]""") }
@@ -289,6 +326,7 @@ object VehicleSkeletonChecks {
         var positionBones = 0
         var hudBones = 0
         var viewBones = 0
+        var syncedBoneEntries = 0
         for (file in manifests.listFiles().orEmpty().filter { it.extension == "json" }) {
             val manifest = json(file.readText())
             val definitions = manifest.get("Models") ?: continue
@@ -350,6 +388,30 @@ object VehicleSkeletonChecks {
                     }
                 }
                 walk(json(vehicleData.readText()), vehicleData.name)
+                // SyncedBones entries must exist in the main model and must not be gameplay turret bones.
+                val dataJson = json(vehicleData.readText())
+                val synced = dataJson.getAsJsonArray("SyncedBones")
+                if (synced != null) {
+                    val turretBones = HashSet<String>()
+                    dataJson.getAsJsonArray("Turrets")?.forEach { element ->
+                        val turret = element.asJsonObject
+                        for (key in listOf("YawBone", "PitchBone")) {
+                            turret.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                                ?.asString?.trim()?.takeIf { it.isNotEmpty() }?.let { turretBones.add(it) }
+                        }
+                    }
+                    synced.forEachIndexed { index, element ->
+                        val name = element.asString.trim()
+                        check(name.isNotEmpty()) { "Empty SyncedBones entry in ${file.name} at [$index]" }
+                        check(runtime.anchor(name) != null) {
+                            "Missing SyncedBones entry ${file.name}:$name in $modelPath"
+                        }
+                        check(name !in turretBones) {
+                            "SyncedBones must not contain gameplay turret bone ${file.name}:$name"
+                        }
+                    }
+                    syncedBoneEntries += synced.size()
+                }
             }
             if (file.name == "lav_150.json") {
                 val weapons = json(File("src/main/resources/data/superbwarfare/sbw/vehicles/lav_150.json").readText()).getAsJsonObject("Weapons")
@@ -396,6 +458,56 @@ object VehicleSkeletonChecks {
                 val collision = obb.first().asJsonObject
                 check(collision.get("Part")?.asString == "Collision")
                 check(collision.get("Bone") == null) { "LAV-150 Collision OBB must stay hand-authored" }
+
+                // Client bone sync (server-side application): a synced local rotation on a wheel bone
+                // must rotate that wheel's child OBBs about the wheel pivot.
+                val lavData = json(File("src/main/resources/data/superbwarfare/sbw/vehicles/lav_150.json").readText())
+                val syncedWheels = lavData.getAsJsonArray("SyncedBones").map { it.asString }
+                val wheelObbs = listOf("obb_wheel_lf", "obb_wheel_lb", "obb_wheel_rf", "obb_wheel_rb")
+                runtime.pose(0f)
+                val baseWheelCubes = wheelObbs.associateWith { runtime.posedCubes(it)?.singleOrNull() }
+                val spinAngle = 0.5
+                val c3 = Matrix3d().rotateY(Math.PI)
+                val c3Inverse = Matrix3d(c3).invert()
+                var followed = 0
+                for (wheelBone in syncedWheels) {
+                    runtime.pose(0f)
+                    val baseAnchor = runtime.anchor(wheelBone) ?: continue
+                    // Same payload the client sends for a wheel spinning about its local X axis.
+                    runtime.setBoneLocalPose(
+                        wheelBone,
+                        SyncedBonePose(
+                            name = wheelBone,
+                            tx = 0.0, ty = 0.0, tz = 0.0,
+                            qx = Math.sin(spinAngle / 2.0), qy = 0.0, qz = 0.0, qw = Math.cos(spinAngle / 2.0),
+                            sx = 1.0, sy = 1.0, sz = 1.0
+                        )
+                    )
+                    val newAnchor = runtime.anchor(wheelBone) ?: continue
+                    // Model space delta of this bone (pivot frame) caused by the synced local pose.
+                    val delta = Matrix4d(newAnchor).mul(baseAnchor.invert(Matrix4d()))
+                    val deltaRotation = Matrix3d(delta)
+                    for ((name, baseCube) in baseWheelCubes) {
+                        if (baseCube == null) continue
+                        val spunCube = runtime.posedCubes(name)?.singleOrNull() ?: continue
+                        val moved = spunCube.center.distance(baseCube.center) > 1e-6 ||
+                                !spunCube.rotation.equals(baseCube.rotation, 1e-6)
+                        if (!moved) continue
+                        val baseModelCenter = c3.transform(Vector3d(baseCube.center))
+                        val expectedModelCenter = delta.transformPosition(baseModelCenter)
+                        val expectedCenter = c3.transform(expectedModelCenter)
+                        // OBB rotation = C * modelRotation * C^-1
+                        val expectedRotation = Matrix3d(c3)
+                            .mul(deltaRotation)
+                            .mul(c3Inverse)
+                            .mul(Matrix3d().rotation(baseCube.rotation))
+                        cubeBox(expectedCenter, baseCube.halfExtents, expectedRotation, spunCube)
+                        followed++
+                    }
+                }
+                runtime.pose(0f)
+                check(followed > 0) { "LAV-150 wheel OBB did not follow a synced wheel bone" }
+                println("LAV-150 wheel OBB follows client-synced wheel bones ($followed checks).")
             }
             models++
         }
@@ -403,6 +515,7 @@ object VehicleSkeletonChecks {
         check(positionBones > 0) { "No migrated firing-position bones checked" }
         println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud, $viewBones ViewPosition.")
         println("Packaged vehicle skeletons checked: $models ($animated animated, $bindOnly numeric-animation fallbacks).")
+        println("Configured SyncedBones entries checked: $syncedBoneEntries.")
 
         // Bone-driven OBB entries must resolve their geometry on the vehicle's first non-LOD model.
         val vehicleData = File("src/main/resources/data/superbwarfare/sbw/vehicles")

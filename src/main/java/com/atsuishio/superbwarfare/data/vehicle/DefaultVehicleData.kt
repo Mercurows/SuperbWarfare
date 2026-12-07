@@ -282,6 +282,16 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("TerrainCompatRotateRate")
     var terrainCompatRotateRate: Float = 1f
 
+    /**
+     * 需要在客户端/服务端之间同步姿态的骨骼名列表。
+     *
+     * 客户端会把这些骨骼在主模型**渲染姿态**中的模型空间全局变换发送到服务端；服务端把最新收到的
+     * 变换覆盖到自己的骨架姿态上，使服务端 OBB/挂点等跟随客户端看到的运动（例如车轮滚动/转向）。
+     * 只应填写纯视觉骨骼：炮塔/炮管、武器射击点位等 gameplay 骨骼会被自动过滤。
+     */
+    @SerialName("SyncedBones")
+    var syncedBones: MutableList<String> = mutableListOf()
+
     // 受惯性影响的旋转幅度
     @SerialName("InertiaRotateRate")
     var inertiaRotateRate: Float = 0f
@@ -299,6 +309,19 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         }
 
         this.collisionLevel.level = this.collisionLevel.level.coerceIn(0, 4)
+
+        if (this.syncedBones.isNotEmpty()) {
+            // In-place sanitise: trim, drop blanks/duplicates, cap the list length.
+            for (i in this.syncedBones.indices) {
+                this.syncedBones[i] = this.syncedBones[i].trim()
+            }
+            this.syncedBones.removeAll { it.isEmpty() }
+            val seen = HashSet<String>()
+            this.syncedBones.removeAll { !seen.add(it) }
+            while (this.syncedBones.size > 64) {
+                this.syncedBones.removeAt(this.syncedBones.size - 1)
+            }
+        }
     }
 
     companion object {
