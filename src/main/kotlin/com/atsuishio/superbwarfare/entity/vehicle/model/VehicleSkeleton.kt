@@ -11,17 +11,45 @@ import com.google.gson.FieldAttributes
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import org.joml.Matrix3d
 import org.joml.Matrix4d
+import org.joml.Quaterniond
 import org.joml.Vector3d
 import org.joml.Vector3f
 
 /**
- * Headless Bedrock skeleton: no cubes, render state, Minecraft client or global resource loaders.
- * Mutable per-entity pose; geometry/animation JSON is copied into independent runtime data.
+ * Headless Bedrock skeleton: no baked cube vertices, render state, Minecraft client or global resource
+ * loaders. Mutable per-entity pose; geometry/animation JSON is copied into independent runtime data.
  * Bedrock pivots are absolute model coordinates. [anchor] includes the pivot AND its orientation.
+ *
+ * Cube geometry is retained only as bind-pose data and exposed through [bindCubes], mirroring SBM's
+ * left-handed Bedrock to right-handed model-space conversion without baking a mesh.
  */
 class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
-    private class Bone(val name: String, val parentName: String?, val pivot: Vector3d, val bind: Vector3d) {
+    /**
+     * One bind-pose cube as an oriented box, in OBB/vehicle-space blocks before RenderScale is applied.
+     *
+     * [center] is the cube centre after its own rotation (about its pivot) and the bone bind transform;
+     * [halfExtents] are half-lengths along the cube's own axes; [rotation] is those axes' orientation.
+     */
+    class BindCube(val center: Vector3d, val halfExtents: Vector3d, val rotation: Quaterniond)
+
+    private class Cube(
+        /** Local AABB in bone space (blocks, relative to the bone pivot), already inflated. */
+        val min: Vector3d,
+        val max: Vector3d,
+        /** Cube rotation pivot in bone space (blocks, relative to the bone pivot), if rotated. */
+        val pivot: Vector3d?,
+        val rotation: Matrix3d?
+    )
+
+    private class Bone(
+        val name: String,
+        val parentName: String?,
+        val pivot: Vector3d,
+        val bind: Vector3d,
+        val cubes: List<Cube>
+    ) {
         var parent = -1
         val rotation = Vector3d()
         val translation = Vector3d()
@@ -36,6 +64,26 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     private val clips = linkedMapOf<String, Clip>()
     private val idles = linkedMapOf<String, Clip>()
 
+    /** Bind-pose model matrices (pivot chain + bind rotation only), built once and never mutated by [pose]. */
+    private val bindFrames: Array<Matrix4d> by lazy {
+        val matrices = ArrayList<Matrix4d>(bones.size)
+        repeat(bones.size) { matrices.add(Matrix4d()) }
+        for (index in order) {
+            val bone = bones[index]
+            val offset = Vector3d(bone.pivot)
+            val matrix = matrices[index]
+            if (bone.parent >= 0) {
+                offset.sub(bones[bone.parent].pivot)
+                matrix.set(matrices[bone.parent])
+            }
+            matrix.translate(offset).rotateZYX(bone.bind.z, bone.bind.y, bone.bind.x)
+        }
+        matrices.toTypedArray()
+    }
+
+    /** Cached bind-pose cubes per bone; a missing key has not been computed yet, null means no geometry. */
+    private val bindCubesCache = HashMap<Int, List<BindCube>?>()
+
     init {
         val definition = when {
             geometry.has("minecraft:geometry") -> geometry.getAsJsonArray("minecraft:geometry").first().asJsonObject
@@ -49,7 +97,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             val pivot = vector(bone.get("pivot"))
             pivot.mul(-1.0, 1.0, 1.0).div(16.0)
             val bind = vector(bone.get("rotation")).mul(-1.0, -1.0, 1.0).mul(Math.PI / 180.0)
-            Bone(name, bone.get("parent")?.asString, pivot, bind)
+            Bone(name, bone.get("parent")?.asString, pivot, bind, parseCubes(bone.get("cubes"), pivot))
         }
         indices = bones.mapIndexed { index, bone -> bone.name to index }.toMap()
         require(indices.size == bones.size) { "Duplicate bone names" }
@@ -179,6 +227,105 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         return null
     }
 
+    /**
+     * Bind-pose oriented boxes of [name]'s cubes, in OBB/vehicle space (blocks, before RenderScale).
+     *
+     * One entry per cube, so a single bone may produce several OBBs. Each entry uses the cube's own
+     * centre (after its rotation about its pivot), its own half-extents (not an AABB) and its own
+     * orientation (cube rotation times the bone bind rotation), converted into OBB space with
+     * `(x, y, z) -> (-x, y, -z)`. Computed once from the bind pose and cached, so it is independent of
+     * the current pose, animation and procedural turret yaw. Only the named bone's own cubes are
+     * considered, not its children's. Returns null for unknown bones and bones without cubes.
+     */
+    fun bindCubes(name: String): List<BindCube>? {
+        val index = indices[name] ?: return null
+        if (!bindCubesCache.containsKey(index)) {
+            bindCubesCache[index] = computeCubes(index, bindFrames[index])
+        }
+        val cubes = bindCubesCache[index] ?: return null
+        return cubes.map {
+            BindCube(Vector3d(it.center), Vector3d(it.halfExtents), Quaterniond(it.rotation))
+        }
+    }
+
+    /**
+     * [name] 的 cube 在有向盒形式下的**当前姿态**结果，坐标系与 [bindCubes] 相同
+     * （OBB/车体空间，未乘 RenderScale）。
+     *
+     * 与 [bindCubes] 不同，这里使用 `pose`/`rotateYaw`/`rotatePitch` 之后当前骨骼姿态（含父级动画、
+     * 炮塔 yaw/pitch 与缩放），因此可让命中判定盒跟随可动部件运动。调用前需保证已执行过 `pose`。
+     */
+    fun posedCubes(name: String): List<BindCube>? {
+        val index = indices[name] ?: return null
+        return computeCubes(index, currentFrame(index))
+    }
+
+    /** [name] 是否位于 [ancestors] 中任一骨骼（含自身）的子树中；骨骼名未知时返回 false。 */
+    fun isDescendantOf(name: String, ancestors: Collection<String>): Boolean {
+        var index = indices[name] ?: return false
+        val targets = ancestors.mapNotNullTo(HashSet()) { indices[it] }
+        while (index >= 0) {
+            if (index in targets) return true
+            index = bones[index].parent
+        }
+        return false
+    }
+
+    /** 当前姿态下 [index] 的模型空间矩阵（父级平移/旋转/缩放 + 自身的平移/旋转/缩放）。 */
+    private fun currentFrame(index: Int): Matrix4d {
+        val chain = ArrayList<Int>()
+        var current = index
+        while (current >= 0) {
+            chain.add(current)
+            current = bones[current].parent
+        }
+        val matrices = HashMap<Int, Matrix4d>(chain.size)
+        for (i in chain.indices.reversed()) {
+            val boneIndex = chain[i]
+            val bone = bones[boneIndex]
+            val offset = Vector3d(bone.pivot)
+            val matrix = if (bone.parent >= 0) {
+                offset.sub(bones[bone.parent].pivot)
+                Matrix4d(matrices[bone.parent]!!)
+            } else {
+                Matrix4d()
+            }
+            matrix.translate(offset.add(bone.translation))
+                .rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
+                .scale(bone.scale)
+            matrices[boneIndex] = matrix
+        }
+        return matrices[index]!!
+    }
+
+    private fun computeCubes(index: Int, matrix: Matrix4d): List<BindCube>? {
+        val cubes = bones[index].cubes
+        if (cubes.isEmpty()) return null
+        val boneRotation = Quaterniond().setFromUnnormalized(Matrix3d(matrix)).normalize()
+        return cubes.map { cube ->
+            val center = Vector3d(cube.min).add(cube.max).mul(0.5)
+            val half = Vector3d(cube.max).sub(cube.min).mul(0.5)
+            var rotation = Quaterniond()
+            val pivot = cube.pivot
+            val cubeRotation = cube.rotation
+            if (pivot != null && cubeRotation != null) {
+                // SBM rotates these cubes about their own pivot before the bone transform applies.
+                center.sub(pivot)
+                cubeRotation.transform(center)
+                center.add(pivot)
+                rotation.setFromNormalized(cubeRotation).normalize()
+            }
+            val modelCenter = matrix.transformPosition(center)
+            val modelRotation = Quaterniond(boneRotation).mul(rotation).normalize()
+            BindCube(
+                // Right-handed rendered model space -> OBB/vehicle space.
+                Vector3d(-modelCenter.x, modelCenter.y, -modelCenter.z),
+                Vector3d(Math.abs(half.x), Math.abs(half.y), Math.abs(half.z)),
+                Quaterniond(-modelRotation.x, modelRotation.y, -modelRotation.z, modelRotation.w).normalize()
+            )
+        }
+    }
+
     private companion object {
         val IDLE = Regex("^animation\\.(.+)\\.idle(?:\\.(\\d+))?$")
 
@@ -192,6 +339,55 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
                 it.asDouble
             }
             return Vector3d(values[0], values[1], values[2])
+        }
+
+        /**
+         * Retain a cube as bind-pose geometry only, matching SBM's `BedrockModel` conversion:
+         * the RH absolute cuboid is shifted to be relative to the bone's RH absolute pivot (blocks),
+         * `inflate` grows every face in that local space, and a cube `rotation`+`pivot` becomes a
+         * local frame at the conversion of the cube pivot (rotation applied after shifting).
+         */
+        fun parseCubes(element: JsonElement?, bonePivot: Vector3d): List<Cube> {
+            if (element == null || !element.isJsonArray) return emptyList()
+            return element.asJsonArray.map { item ->
+                val cube = item.asJsonObject
+                val originElement = cube.get("origin")
+                val sizeElement = cube.get("size")
+                require(originElement != null && !originElement.isJsonNull && sizeElement != null && !sizeElement.isJsonNull) {
+                    "Cube missing origin/size: $cube"
+                }
+                val origin = vector(originElement)
+                val size = vector(sizeElement)
+                val inflate = cube.get("inflate")?.takeIf { !it.isJsonNull }?.let {
+                    require(it.isJsonPrimitive && it.asJsonPrimitive.isNumber && it.asDouble.isFinite()) {
+                        "Unsupported expression/non-numeric inflate: $it"
+                    }
+                    it.asDouble
+                } ?: 0.0
+                // Bedrock cubes are absolute left-handed pixels; SBM's RH conversion is x -> -x.
+                // Normalize the possibly negative size first, then inflate grows every face outward.
+                val x0 = minOf(-(origin.x + size.x), -origin.x) - inflate
+                val x1 = maxOf(-(origin.x + size.x), -origin.x) + inflate
+                val y0 = minOf(origin.y, origin.y + size.y) - inflate
+                val y1 = maxOf(origin.y, origin.y + size.y) + inflate
+                val z0 = minOf(origin.z, origin.z + size.z) - inflate
+                val z1 = maxOf(origin.z, origin.z + size.z) + inflate
+                val min = Vector3d(x0, y0, z0).div(16.0).sub(bonePivot)
+                val max = Vector3d(x1, y1, z1).div(16.0).sub(bonePivot)
+                val pivotElement = cube.get("pivot")
+                val rotationElement = cube.get("rotation")
+                var pivot: Vector3d? = null
+                var rotation: Matrix3d? = null
+                if (rotationElement != null && !rotationElement.isJsonNull) {
+                    val cubeRotation = vector(rotationElement)
+                    val radians = Math.PI / 180.0
+                    rotation = Matrix3d().rotateZYX(cubeRotation.z * radians, -cubeRotation.y * radians, -cubeRotation.x * radians)
+                    // 与 SBM 烘焙一致：没有 pivot 时绕模型原点旋转
+                    val cubePivot = if (pivotElement != null && !pivotElement.isJsonNull) vector(pivotElement) else Vector3d()
+                    pivot = Vector3d(-cubePivot.x / 16.0, cubePivot.y / 16.0, cubePivot.z / 16.0).sub(bonePivot)
+                }
+                Cube(min, max, pivot, rotation)
+            }
         }
 
         fun validateChannels(bones: JsonObject, animation: String) {

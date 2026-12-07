@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.resource.model
 
+import com.atsuishio.superbwarfare.entity.vehicle.model.VEHICLE_OBB_BONE_PATTERN_REGEX
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.animation.BedrockAnimation
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.BedrockModelPOJO
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.BakedBedrockModel
@@ -32,6 +33,9 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         "^passengerWeaponStationPitch$",
         "^.*camera.*",
         "^mount_pos\\d*$",
+        // obb_ 前缀仅用于数据（如命中判定 OBB 几何）：保留为独立运行时骨骼，再由 VehicleModelInstance
+        // 强制隐藏；否则其 cube 会被静态合并进祖先骨骼的几何块而照常渲染。
+        VEHICLE_OBB_BONE_PATTERN_REGEX,
     )
 
     override fun apply(

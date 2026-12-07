@@ -34,6 +34,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.ENV_RATE_RECOMPUTE_INTERVAL
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.OBB_GROUND_CACHE_TICKS
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
@@ -348,6 +349,12 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     private var obbCache: MutableList<OBB>? = null
     private var combinedAabbCache: AABB? = null
     private var combinedAabbCacheTick: Int = -1
+
+    /** 骨骼 OBB 几何最近一次解析时的模型资源代际；`/reload` 后自动重新解析。 */
+    private var obbBoneGeneration: Long = Long.MIN_VALUE
+
+    /** 缺失/非法的骨骼 OBB 只按代际告警一次。 */
+    private val obbBoneWarned = HashSet<String>()
 
     /** Flat array of block AABB coords [x0,y0,z0,x1,y1,z1,...], reused across the tick. */
     @JvmField
@@ -1277,7 +1284,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         this.obbCache = null
         this.invalidateAABBCache()
         // Per-entity copies: the datapack default is shared, and each vehicle mutates its own OBB
-        // instances (OBBInfo.getOBB() lazily builds one per instance).
+        // instances (OBBInfo.getOBBs() lazily builds them per instance).
         this.obb = data().getDefault().obb.map { it.copy() }.toList()
     }
 
@@ -4153,39 +4160,112 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun updateOBB() {
+        // 骨骼驱动条目：每 tick 从骨架**当前姿态**取每个 cube 的世界空间盒子，
+        // 因此会跟随父级骨骼（炮塔 yaw、炮管 pitch、动画）一起运动。
+        val boneCubes = this.collectBoneObbCubes()
+
         // Deduplicate transform computation: if multiple OBBs share the same
         // transform string (e.g. several body panels under "Default"), we compute
         // the Matrix4d only once and reuse it for all of them.
         // Typical vehicle has 2–4 unique transform keys, so a small HashMap is ideal.
         val transformCache = HashMap<String?, Matrix4d>(4)
+        val rotationCache = HashMap<String, Quaterniond>(4)
+        // 殉爆/飞炮塔时，位于炮塔/炮管骨骼子树内的骨骼 OBB 一并失效
+        val detonatedTurretBones = if (hasTurret() && sympatheticDetonated) {
+            turrets.flatMap {
+                listOfNotNull(
+                    it.def.yawBone.takeIf { name -> name.isNotBlank() },
+                    it.def.pitchBone.takeIf { name -> name.isNotBlank() }
+                )
+            }
+        } else {
+            emptyList()
+        }
 
         this.obb.forEach { obbInfo ->
+            val bone = obbInfo.bone
+            if (bone != null) {
+                val boxes = boneCubes[bone]
+                if (!boxes.isNullOrEmpty()) {
+                    // 骨骼驱动：每个 cube 一个独立的世界空间有向盒，朝向/位置都来自当前骨架姿态
+                    val obbs = obbInfo.ensureOBBs(boxes.size)
+                    val zeroExtents = detonatedTurretBones.isNotEmpty() &&
+                            this.boneRuntime.isBoneUnder(bone, detonatedTurretBones)
+                    for (i in boxes.indices) {
+                        val box = boxes[i]
+                        val obb = obbs[i]
+                        if (zeroExtents) {
+                            obb.setExtents(Vector3d(0.0, 0.0, 0.0))
+                        } else {
+                            obb.setExtents(Vector3d(box.halfExtents.x, box.halfExtents.y, box.halfExtents.z))
+                        }
+                        obb.center.set(box.center.toVector3d())
+                        obb.updateRotation(box.rotation)
+                    }
+                    return@forEach
+                }
+                this.warnBoneObbMissing(bone)
+                // 模型/骨骼不可用：回退到下面数据中的 Size/Position 数值盒
+            }
+
             // Compute or retrieve cached transform for this key.
             val transform = transformCache.getOrPut(obbInfo.transform) {
                 this.getTransformFromString(obbInfo.transform)
             }
+            val baseRotation = rotationCache.getOrPut(obbInfo.rotation) {
+                this.getRotationFromString(obbInfo.rotation)
+            }
 
-            val obb = obbInfo.getOBB()
-            val worldPos = this.transformPosition(
-                transform, obbInfo.position.x, obbInfo.position.y, obbInfo.position.z
-            )
+            val rotate = obbInfo.customRotate
+            val customRotation = Quaterniond()
+                .mul(Quaterniond(Axis.YP.rotationDegrees(rotate.y.toFloat())))
+                .mul(Quaterniond(Axis.XP.rotationDegrees(rotate.x.toFloat())))
+                .mul(Quaterniond(Axis.ZP.rotationDegrees(rotate.z.toFloat())))
 
             // 只有载具殉爆/飞炮塔才让炮塔 OBB 失效；普通受损或车体低血不改变 OBB。
             val zeroExtents = hasTurret() && sympatheticDetonated
                     && (obbInfo.transform?.startsWith("Turret") == true || obbInfo.transform?.startsWith("Barrel") == true)
+
+            val obb = obbInfo.ensureOBBs(1)[0]
+            val worldPos = this.transformPosition(
+                transform, obbInfo.position.x, obbInfo.position.y, obbInfo.position.z
+            )
             if (zeroExtents) {
                 obb.setExtents(Vector3d(0.0, 0.0, 0.0))
             } else {
                 obb.setExtents(Vector3d(obbInfo.size.x, obbInfo.size.y, obbInfo.size.z))
             }
-
             obb.center.set(Vec3(worldPos.x, worldPos.y, worldPos.z).toVector3d())
-            obb.updateRotation(this.getRotationFromString(obbInfo.rotation))
+            obb.updateRotation(baseRotation)
+            obb.rotation.mul(customRotation)
+        }
 
-            val rotate = obbInfo.customRotate
-            obb.rotation.mul(Quaterniond(Axis.YP.rotationDegrees(rotate.y.toFloat())))
-            obb.rotation.mul(Quaterniond(Axis.XP.rotationDegrees(rotate.x.toFloat())))
-            obb.rotation.mul(Quaterniond(Axis.ZP.rotationDegrees(rotate.z.toFloat())))
+        // cube 数变化（模型替换、/reload）后，按条目展开的 OBB 缓存需要重建
+        val cached = this.obbCache
+        if (cached != null && cached.size != this.obb.sumOf { it.getOBBs().size }) {
+            this.obbCache = null
+            this.invalidateAABBCache()
+        }
+    }
+
+    /** 收集所有骨骼驱动条目需要的「骨骼名 -> 当前姿态世界空间盒子」。 */
+    private fun collectBoneObbCubes(): Map<String, List<VehicleBoneRuntime.WorldBox>> {
+        if (this.obb.none { it.bone != null }) return emptyMap()
+        return this.boneRuntime.worldCubes(this.obb.mapNotNull { it.bone }.toSet())
+    }
+
+    /** 模型/骨骼缺失时，每个模型资源代际只告警一次。 */
+    private fun warnBoneObbMissing(bone: String) {
+        val generation = this.boneRuntime.modelGeneration
+        if (generation != this.obbBoneGeneration) {
+            this.obbBoneGeneration = generation
+            this.obbBoneWarned.clear()
+        }
+        if (this.obbBoneWarned.add(bone)) {
+            Mod.LOGGER.warn(
+                "Vehicle {} has no model bone '{}' for its OBB geometry; using authored Size/Position fallback",
+                this.type.descriptionId, bone
+            )
         }
     }
 
@@ -6307,7 +6387,8 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     override fun getOBBs(): MutableList<OBB> {
         if (this.obbCache == null) {
-            this.obbCache = this.obb.asSequence().map { it.getOBB() }.toMutableList()
+            // 骨骼驱动条目按 cube 展开：一个数据条目可对应多个 OBB；数值条目仍是单盒
+            this.obbCache = this.obb.flatMap { it.getOBBs() }.toMutableList()
         }
         return this.obbCache!!
     }
