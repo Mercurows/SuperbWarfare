@@ -50,6 +50,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [0.6625, 1.025, 3.6375],
@@ -64,6 +65,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [-0.6625, 1.025, 3.6375],
@@ -131,7 +133,6 @@
     "ExplosionDamage": 120,
     "ExplosionRadius": 7
   },
-  "ThirdPersonCameraPos": [0, 1, 5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/truck_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
   "Type": "Car",

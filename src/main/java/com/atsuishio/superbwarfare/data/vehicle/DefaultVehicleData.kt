@@ -187,10 +187,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("HornSound")
     var hornSound: SerializedSoundEvent = SoundEvents.EMPTY
 
-    // 第三人称视角
-    @SerialName("ThirdPersonCameraPos")
-    var thirdPersonCameraPos: SerializedVec3 = Vec3(0.0, 1.0, 3.0)
-
     @SerialName("HasLowHealthWarning")
     var hasLowHealthWarning: Boolean = true
 

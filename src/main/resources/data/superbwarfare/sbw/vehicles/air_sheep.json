@@ -14,6 +14,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 4],
       "Transform": "Vehicle",
       "Position": [0, -0.45, -0.3],
       "RotateWithVehicle": true,
@@ -27,6 +28,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 4],
       "Transform": "Vehicle",
       "Position": [0, 4.7, -0.3],
       "RotateWithVehicle": true,
@@ -51,7 +53,6 @@
     "EngineSoundVolume": 0.2,
     "FloatHeight": 0.5
   },
-  "ThirdPersonCameraPos": [0, 1, 4],
   "UpStep": 1.1,
   "RotateOffsetHeight": 1,
   "Mass": 0.05,

@@ -41,6 +41,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Turret:main",
       "Position": [0.36, -0.427778, 0.56],
@@ -62,6 +63,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [1.803333, 0.5, -0.812222],
@@ -83,6 +85,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [-1.803333, 0.5, -0.812222],
@@ -104,6 +107,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [1.815556, 0.5, -2.187778],
@@ -125,6 +129,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [-1.815556, 0.5, -2.187778],
@@ -146,6 +151,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [0.687778, 0.5, -4.1],
@@ -167,6 +173,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [-1.506667, 0.5, -3.062222],
@@ -456,7 +463,6 @@
     "@superbwarfare:javelin_missile * 0.8",
     "$entity.getSourceAngle(source, 0.15) * damage"
   ],
-  "ThirdPersonCameraPos": [0, 1, 3],
   "VehicleContainerType": "Medium",
   "DestroyInfo": {
     "ExplosionDamage": 160,

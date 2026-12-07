@@ -141,6 +141,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 11, 44],
       "Transform": "Vehicle",
       "Position": [0, 7.7125, 14.6875],
       "RotateWithVehicle": true,
@@ -162,6 +163,7 @@
       "Weapons": ["Bomb"]
     },
     {
+      "ThirdPersonCameraPos": [0, 11, 44],
       "Transform": "Vehicle",
       "Position": [0, 7.7125, 13.6875],
       "IsEnclosed": true,
@@ -173,6 +175,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 11, 44],
       "Transform": "Vehicle",
       "Position": [1, 7.7125, 13.6875],
       "IsEnclosed": true,
@@ -184,6 +187,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 11, 44],
       "Transform": "Vehicle",
       "Position": [-1, 7.7125, 13.6875],
       "IsEnclosed": true,
@@ -264,7 +268,6 @@
     "FloatHeight": 3.5,
     "SprintMultiply": 3
   },
-  "ThirdPersonCameraPos": [0, 11, 44],
   "UpStep": 1.1,
   "RotateOffsetHeight": 24,
   "Mass": 400,

@@ -55,6 +55,7 @@
   "MouseSensitivity": 0.35,
   "Seats": [
     {
+      "ThirdPersonCameraPos": [2.025, 3, 9],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [0, 1.472, 1.69],
@@ -74,6 +75,7 @@
       "HasThermalImaging": true
     },
     {
+      "ThirdPersonCameraPos": [2.025, 3, 9],
       "Transform": "Vehicle",
       "Position": [0, 1.003, 2.859],
       "Sensitivity": [0.59, 0.8, 0.9],
@@ -382,7 +384,6 @@
     "EngineSoundVolume": 2
   },
   "EngineSound": "superbwarfare:mi_28_engine",
-  "ThirdPersonCameraPos": [2.025, 3, 9],
   "UpStep": 1.1,
   "RotateOffsetHeight": 1.35,
   "Mass": 12,

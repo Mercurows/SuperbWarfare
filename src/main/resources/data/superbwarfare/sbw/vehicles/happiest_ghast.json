@@ -15,6 +15,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [0, 3.5, 0.9375],
       "MinPitch": -80,
@@ -37,6 +38,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [-0.75, 3.5, 0.2125],
       "RotateWithVehicle": true,
@@ -48,6 +50,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [0.75, 3.5, 0.2125],
       "RotateWithVehicle": true,
@@ -59,6 +62,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [-0.75, 3.5, -0.7875],
       "RotateWithVehicle": true,
@@ -70,6 +74,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [0.75, 3.5, -0.7875],
       "RotateWithVehicle": true,
@@ -282,7 +287,6 @@
     "EngineSoundVolume": 0.3,
     "FloatHeight": 3.2
   },
-  "ThirdPersonCameraPos": [0, 1.5, 6],
   "UpStep": 1.1,
   "RotateOffsetHeight": 2,
   "Mass": 24,

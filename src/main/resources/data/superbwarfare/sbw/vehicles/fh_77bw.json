@@ -4,6 +4,7 @@
   "UpStep": 2.1,
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Transform": "Vehicle",
       "Position": [0, 2.275, 5.3125],
       "IsEnclosed": true,
@@ -18,6 +19,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "HidePassenger": true,
       "Transform": "Turret:main",
       "Position": [0, 1, 0],
@@ -39,6 +41,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Transform": "Vehicle",
       "Position": [0, 2.275, 4.195],
       "IsEnclosed": true,
@@ -62,6 +65,7 @@
       "HideTurretsInAiming": ["hmg"]
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Transform": "Vehicle",
       "Position": [0.797, 2.275, 4.195],
       "IsEnclosed": true,
@@ -76,6 +80,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Transform": "Vehicle",
       "Position": [-0.797, 2.275, 4.195],
       "IsEnclosed": true,
@@ -251,7 +256,6 @@
     "EngineSoundVolume": 0.7
   },
   "EngineSound": "superbwarfare:truck_engine",
-  "ThirdPersonCameraPos": [0, 1.5, 7],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/fh_77bw_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/land.png",
   "VehicleContainerType": "Medium",

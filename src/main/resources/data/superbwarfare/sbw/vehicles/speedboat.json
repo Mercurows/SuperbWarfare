@@ -26,6 +26,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Transform": "Vehicle",
       "Position": [0, 0.5875, 0],
       "RotateWithVehicle": true,
@@ -39,6 +40,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Transform": "Vehicle",
       "Position": [0, 0.5875, -0.842],
       "MinPitch": -20,
@@ -59,6 +61,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Transform": "Vehicle",
       "Position": [-0.875, 0.5625, -2.1875],
       "RotateWithVehicle": true,
@@ -71,6 +74,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Transform": "Vehicle",
       "Position": [0.875, 0.5625, -2.1875],
       "RotateWithVehicle": true,
@@ -83,6 +87,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Transform": "Vehicle",
       "Position": [0, 0.688, -3.188],
       "RotateWithVehicle": true,
@@ -179,7 +184,6 @@
     "BodyRollRate": 0.8
   },
   "VehicleContainerType": "Medium",
-  "ThirdPersonCameraPos": [-0.5, 1.5, 3],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/speedboat_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/water.png",
   "Type": "Boat",

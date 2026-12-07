@@ -42,6 +42,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [0.61, 0.11, 0.81],
@@ -56,6 +57,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [-0.61, 0.11, 0.81],
@@ -70,6 +72,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [1.05, 0.75, -0.7],
       "RotateWithVehicle": true,
@@ -82,6 +85,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [-1.05, 0.75, -0.7],
       "RotateWithVehicle": true,
@@ -94,6 +98,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [0.42, 0.125, -2.18],
       "RotateWithVehicle": true,
@@ -106,6 +111,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [-0.42, 0.125, -2.18],
       "RotateWithVehicle": true,
@@ -118,6 +124,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [0, 1.2, 0],
       "RotateWithVehicle": true,
@@ -132,6 +139,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Transform": "Vehicle",
       "Position": [0, 0.75, -2.75],
       "RotateWithVehicle": true,
@@ -196,7 +204,6 @@
     "ExplosionDamage": 40,
     "ExplosionRadius": 5
   },
-  "ThirdPersonCameraPos": [0, 0.5, 3],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/sodayo_pick_up_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
   "Type": "Car",

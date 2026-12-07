@@ -2,6 +2,7 @@
   "MaxHealth": 350,
   "MaxEnergy": 0,
   "Seats": {
+    "ThirdPersonCameraPos": [0, 1, 8],
     "HidePassenger": true,
     "Transform": "Turret:main",
     "Position": [0, 1.886875, 0],
@@ -124,7 +125,6 @@
     "@superbwarfare:gun_grenade * 1.5",
     "$entity.getSourceAngle(source, 0.25) * damage"
   ],
-  "ThirdPersonCameraPos": [0, 1, 8],
   "EngineType": "Fixed",
   "VehicleContainerType": "Mini",
   "DestroyInfo": {

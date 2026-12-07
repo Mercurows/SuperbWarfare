@@ -50,6 +50,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "HidePassenger": true,
       "CameraBone": {
         "Bone": "driver_camera",
@@ -72,6 +73,7 @@
       "HideTurretsInAiming": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "HidePassenger": true,
       "Transform": "Turret:main",
       "CameraBone": {
@@ -95,6 +97,7 @@
       "HideTurretsInAiming": ["passenger"]
     },
     {
+      "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "Transform": "Turret:main",
       "Position": [0.8624, 0.3904, -0.5696],
       "Weapons": ["SwarmDrone"],
@@ -108,6 +111,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "BanHand": true,
       "Transform": "Vehicle",
       "Position": [1.1248, 0.912, -4.96],
@@ -121,6 +125,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "BanHand": true,
       "Transform": "Vehicle",
       "Position": [-1.1248, 0.912, -4.96],
@@ -439,7 +444,6 @@
     "SympatheticDetonationForce": 1.6,
     "SympatheticDetonationChance": 0.2
   },
-  "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/yx_100_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/land.png",
   "VehicleContainerType": "Medium",

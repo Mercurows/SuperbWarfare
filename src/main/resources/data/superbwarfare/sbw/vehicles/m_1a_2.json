@@ -45,6 +45,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "HidePassenger": true,
       "CameraBone": {
         "Bone": "driver_camera",
@@ -67,6 +68,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "HidePassenger": true,
       "Transform": "Turret:main",
       "CameraBone": {
@@ -87,6 +89,7 @@
       "Turrets": ["passenger"]
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "Transform": "Turret:main",
       "Position": [0.61, -0.2, -0.783],
       "CanRotateBody": true,
@@ -99,6 +102,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "BanHand": true,
       "Transform": "Vehicle",
       "Position": [1.75, 0.587, -5.625],
@@ -112,6 +116,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "BanHand": true,
       "Transform": "Vehicle",
       "Position": [-1.75, 0.587, -5.625],
@@ -325,7 +330,6 @@
     "SympatheticDetonationForce": 1.8,
     "SympatheticDetonationChance": 0.2
   },
-  "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/m_1a_2_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/land.png",
   "VehicleContainerType": "Medium",

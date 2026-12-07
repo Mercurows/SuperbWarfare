@@ -134,6 +134,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [0.61, 0.11, 0.81],
@@ -149,6 +150,7 @@
       "Turrets": ["main"]
     },
     {
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Transform": "Vehicle",
       "Position": [-0.61, 0.11, 0.81],
@@ -259,7 +261,6 @@
     "ExplosionDamage": 40,
     "ExplosionRadius": 5
   },
-  "ThirdPersonCameraPos": [0, 0.5, 3],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/sodayo_pick_up_rocket_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
   "Type": "Car",

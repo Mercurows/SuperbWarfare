@@ -19,6 +19,7 @@
   "PassengerRenderScale": 0.75,
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 0.75, 5.25],
       "Transform": "Vehicle",
       "Position": [0.338, 0.638, 0.75],
       "Sensitivity": [0, 0, 0],
@@ -41,6 +42,7 @@
       "HasThermalImaging": true
     },
     {
+      "ThirdPersonCameraPos": [0, 0.75, 5.25],
       "Transform": "Vehicle",
       "Position": [-0.3375, 0.638, 0.75],
       "RotateWithVehicle": true,
@@ -54,6 +56,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.75, 5.25],
       "Transform": "Vehicle",
       "Position": [-1.05, 0.3, 0],
       "RotateWithVehicle": true,
@@ -66,6 +69,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 0.75, 5.25],
       "Transform": "Vehicle",
       "Position": [1.05, 0.3, 0],
       "RotateWithVehicle": true,
@@ -164,7 +168,6 @@
     "EngineSoundVolume": 2
   },
   "EngineSound": "superbwarfare:ah_6_engine",
-  "ThirdPersonCameraPos": [0, 0.75, 5.25],
   "UpStep": 1.1,
   "RotateOffsetHeight": 1.088,
   "Mass": 1.2,

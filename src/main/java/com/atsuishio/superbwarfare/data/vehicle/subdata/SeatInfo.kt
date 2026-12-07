@@ -82,6 +82,10 @@ class SeatInfo {
     @SerialName("CameraPos")
     var cameraPos: CameraPos? = null
 
+    /** 该座位第三人称相机位置 `[x, y, z]`。 */
+    @SerialName("ThirdPersonCameraPos")
+    var thirdPersonCameraPos: SerializedVec3 = Vec3(0.0, 1.0, 3.0)
+
     @SerialName("CameraBone")
     var cameraBone: CameraBone? = null
 

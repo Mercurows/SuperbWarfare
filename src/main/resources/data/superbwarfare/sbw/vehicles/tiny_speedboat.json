@@ -3,6 +3,7 @@
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,
   "Seats": {
+    "ThirdPersonCameraPos": [0, 0.5, 1.5],
     "Transform": "Vehicle",
     "Position": [0, -0.3, -0.0625],
     "RotateWithVehicle": true,
@@ -69,7 +70,6 @@
     "SteeringSpeed": 0.15,
     "BodyRollRate": 1.3
   },
-  "ThirdPersonCameraPos": [0, 0.5, 1.5],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/tiny_speedboat_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/water.png",
   "Type": "Boat",

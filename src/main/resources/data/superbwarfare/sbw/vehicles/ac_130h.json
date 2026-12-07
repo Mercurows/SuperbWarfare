@@ -103,6 +103,7 @@
   ],
   "Seats": [
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "IsEnclosed": true,
       "BanHand": true,
       "Transform": "Vehicle",
@@ -123,6 +124,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [2, 2.4, 8.4],
@@ -147,6 +149,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [2, 2.4, -3.344],
@@ -171,6 +174,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "HidePassenger": true,
       "Transform": "Vehicle",
       "Position": [2, 2.4, -4.7652625],
@@ -195,6 +199,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "Transform": "Vehicle",
       "Position": [-0.84375, 3.375, 14.0625],
       "RotateWithVehicle": true,
@@ -208,6 +213,7 @@
       }
     },
     {
+      "ThirdPersonCameraPos": [0, 4, 14],
       "Transform": "Vehicle",
       "Position": [0, 3.225, 12.961],
       "RotateWithVehicle": true,
@@ -406,7 +412,6 @@
     "ExplosionRadius": 36,
     "CrashPassengers": true
   },
-  "ThirdPersonCameraPos": [0, 4, 14],
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/ac_130h_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/aircraft.png",
   "VehicleContainerType": "Huge",
