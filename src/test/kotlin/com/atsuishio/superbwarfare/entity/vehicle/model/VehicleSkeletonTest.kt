@@ -1,10 +1,13 @@
 package com.atsuishio.superbwarfare.entity.vehicle.model
 
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleObbSpace
+import com.atsuishio.superbwarfare.tools.OBB
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import org.joml.Matrix3d
 import org.joml.Matrix4d
+import org.joml.Quaterniond
 import org.joml.Vector3d
 import java.io.File
 import java.net.URLClassLoader
@@ -307,6 +310,14 @@ object VehicleSkeletonChecks {
         fails { skeleton("""[{"name":"a","rotation":[0,"query.life_time",0]}]""") }
         fails { skeleton("""[{"name":"a"}]""", """{"animations":{"animation.x.idle":{"bones":{"a":{"rotation":[0,"query.life_time",0]}}}}}""") }
         fails { skeleton("""[{"name":"a"}]""", """{"animations":{"animation.x.idle":{"bones":{"a":{"position":{"0":{"pre":[0,0,0],"post":["math.sin(1)",0,0]}}}}}}}""") }
+        // 载具 OBB 占位过滤：COLLISION（物理外壳）/INTERACTIVE（交互区）不参与姿势占位。
+        val bodyObb = OBB(Vector3d(0.0, 2.1, 0.0), Vector3d(1.0, 0.6, 1.0), Quaterniond(), OBB.Part.BODY)
+        check(VehicleObbSpace.isPoseBlocking(bodyObb))
+        val collisionObb = OBB(Vector3d(0.0, 0.9, 0.0), Vector3d(1.0, 0.9, 1.0), Quaterniond(), OBB.Part.COLLISION)
+        check(!VehicleObbSpace.isPoseBlocking(collisionObb))
+        val interactiveObb = OBB(Vector3d(0.0, 0.9, 0.0), Vector3d(1.0, 0.9, 1.0), Quaterniond(), OBB.Part.INTERACTIVE)
+        check(!VehicleObbSpace.isPoseBlocking(interactiveObb))
+
         checkPackagedModels()
     }
 
