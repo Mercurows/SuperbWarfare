@@ -201,6 +201,19 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun isBoneUnder(name: String, ancestors: Collection<String>): Boolean =
         ensureLoaded()?.isDescendantOf(name, ancestors) ?: false
 
+    /** 绑定姿态下 [name] 骨骼的 pivot，转换为载具数据坐标（`(-x, y, -z)` 方块）。 */
+    fun bindPivotData(name: String): Vec3? {
+        val pivot = ensureLoaded()?.bindPivot(name) ?: return null
+        if (!pivot.isFinite) return null
+        return Vec3(-pivot.x, pivot.y, -pivot.z)
+    }
+
+    /** 绑定姿态下 [name] 骨骼的模型空间欧拉角（弧度，ZYX），供推导安装角使用。 */
+    fun bindRotationData(name: String): Vector3d? {
+        val rotation = ensureLoaded()?.bindRotation(name) ?: return null
+        return if (rotation.isFinite) rotation else null
+    }
+
     companion object {
         /** Same model axes/pivot/body rotation as the bone-camera renderer; no render classes involved. */
         @JvmStatic

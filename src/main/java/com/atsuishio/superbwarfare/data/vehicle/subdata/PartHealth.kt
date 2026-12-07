@@ -5,9 +5,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 class PartHealth {
-    @SerialName("Turret")
-    var turret: Float = 50f
-
     @SerialName("LeftWheel")
     var leftWheel: Float = 50f
 

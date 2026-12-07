@@ -686,7 +686,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         for (turretRuntime in entity.turrets) {
             val yawBone = instance.getBone(turretRuntime.def.yawBone)
             if (yawBone != null) {
-                yawBone.rotation.rotationY(
+                // 保留模型绑定旋转（如炮塔安装俯仰/横滚），再叠加 yaw；直接 rotationY 会丢掉 bind 角。
+                yawBone.rotation.set(yawBone.definition().bindRotation()).rotateY(
                     (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
                 )
                 yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
@@ -695,7 +696,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
             if (pitchBone != null) {
                 val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
-                pitchBone.rotation.rotationX(
+                pitchBone.rotation.set(pitchBone.definition().bindRotation()).rotateX(
                     Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
                 )
                 pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&

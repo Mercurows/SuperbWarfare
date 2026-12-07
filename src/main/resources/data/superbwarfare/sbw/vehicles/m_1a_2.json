@@ -353,7 +353,6 @@
     [-1.88, 0, -3.51]
   ],
   "PartHealth": {
-    "Turret": 100,
     "LeftWheel": 100,
     "RightWheel": 100,
     "MainEngine": 150,
@@ -362,10 +361,9 @@
   "Turrets": [
     {
       "Id": "main",
+      "MaxHealth": 100,
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "Pivot": [0, 1.89, 0],
-      "BarrelPos": [0, 0.308, 1.838],
       "TurnSpeed": [3.3, 3.3],
       "PitchRange": [-9, 20],
       "HasTurnSounds": true,
@@ -373,8 +371,7 @@
     },
     {
       "Id": "passenger",
-      "Pivot": [-0.881, 1.43, 0.43],
-      "BarrelPos": [0, 0.492, 0.018],
+      "MaxHealth": 100,
       "TurnSpeed": [15, 15],
       "PitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",

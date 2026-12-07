@@ -211,6 +211,16 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         indices[name]?.let { bones[it].rotation.set(radians.toDouble(), 0.0, 0.0) }
     }
 
+    /** 模型空间绑定姿态下 [name] 骨骼的绝对 pivot（RH，方块）；未知骨骼返回 null。 */
+    fun bindPivot(name: String): Vector3d? {
+        return indices[name]?.let { Vector3d(bones[it].pivot) }
+    }
+
+    /** 模型空间绑定姿态下 [name] 骨骼的 bind 欧拉角（弧度，ZYX 顺序）；未知骨骼返回 null。 */
+    fun bindRotation(name: String): Vector3d? {
+        return indices[name]?.let { Vector3d(bones[it].bind) }
+    }
+
     /** Fresh model-space pivot frame, including every ancestor's translation, ZYX rotation and scale. */
     fun anchor(name: String): Matrix4d? {
         val target = indices[name] ?: return null

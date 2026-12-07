@@ -431,9 +431,9 @@
   "Turrets": [
     {
       "Id": "m61a",
+      "MaxHealth": 50,
       "YawBone": "turret_m61a_yaw",
       "PitchBone": "turret_m61a_pitch",
-      "Pivot": [2.348, 2.52, 8.9375],
       "TurnSpeed": [12, 12],
       "YawRange": [-180, 180],
       "PitchRange": [-90, 90],
@@ -442,9 +442,9 @@
     },
     {
       "Id": "m61b",
+      "MaxHealth": 50,
       "YawBone": "turret_m61b_yaw",
       "PitchBone": "turret_m61b_pitch",
-      "Pivot": [2.348, 2.52, 7.875],
       "TurnSpeed": [12, 12],
       "YawRange": [-180, 180],
       "PitchRange": [-90, 90],
@@ -453,9 +453,9 @@
     },
     {
       "Id": "bofors",
+      "MaxHealth": 50,
       "YawBone": "turret_bofors_yaw",
       "PitchBone": "turret_bofors_pitch",
-      "Pivot": [2.536, 2.458, -3.344],
       "TurnSpeed": [12, 12],
       "YawRange": [-180, 180],
       "PitchRange": [-90, 90],
@@ -464,9 +464,9 @@
     },
     {
       "Id": "m102",
+      "MaxHealth": 50,
       "YawBone": "turret_m102_yaw",
       "PitchBone": "turret_m102_pitch",
-      "Pivot": [2.1024, 3.017, -6.702],
       "TurnSpeed": [12, 12],
       "YawRange": [-180, 180],
       "PitchRange": [-90, 90],

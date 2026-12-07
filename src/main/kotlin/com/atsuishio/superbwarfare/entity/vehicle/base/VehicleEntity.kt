@@ -39,6 +39,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
+import com.atsuishio.superbwarfare.entity.vehicle.turret.TurretGeometry
 import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
@@ -466,6 +467,50 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     // ===== 多炮塔运行时（main 也是普通炮塔） =====
     private var turretRuntimeCache: List<VehicleTurretRuntime>? = null
 
+    /** 炮塔几何的模型派生缓存（按模型资源代际失效）。 */
+    private var turretGeometryGeneration: Long = Long.MIN_VALUE
+    private val turretGeometryCache = HashMap<TurretInfo, TurretGeometry?>()
+
+    /**
+     * 从模型推导炮塔几何：`pivot` 取 `YawBone` 绑定 pivot，`barrelPos` 取 `PitchBone` 与
+     * `YawBone` 的 pivot 差值，安装俯仰/横滚取 `YawBone` 的绑定旋转；子炮塔相对父炮塔推导。
+     */
+    private fun resolveTurretGeometry(info: TurretInfo): TurretGeometry? {
+        val generation = boneRuntime.modelGeneration
+        if (generation != turretGeometryGeneration) {
+            turretGeometryCache.clear()
+            turretGeometryGeneration = generation
+        }
+        if (turretGeometryCache.containsKey(info)) return turretGeometryCache[info]
+
+        val yawBone = info.yawBone.trim()
+        val pitchBone = info.pitchBone.trim()
+        val yawPivot = if (yawBone.isEmpty()) null else boneRuntime.bindPivotData(yawBone)
+        val result = if (yawPivot == null) {
+            null
+        } else {
+            val pitchPivot = if (pitchBone.isEmpty()) null else boneRuntime.bindPivotData(pitchBone)
+            val yawRotation = boneRuntime.bindRotationData(yawBone)
+            // 子炮塔的 Pivot 是相对父炮塔的：模型里两者都是绝对 pivot，需要做差。
+            val parentId = info.parent.trim()
+            val parentPivot = if (parentId.isEmpty()) {
+                null
+            } else {
+                val parent = computed().turrets.firstOrNull { it.id.trim() == parentId }
+                val parentYawBone = parent?.yawBone?.trim()
+                if (parentYawBone.isNullOrEmpty()) null else boneRuntime.bindPivotData(parentYawBone)
+            }
+            TurretGeometry(
+                pivot = if (parentPivot == null) yawPivot else yawPivot.subtract(parentPivot),
+                barrelPos = pitchPivot?.subtract(yawPivot),
+                mountPitch = yawRotation?.let { (-Math.toDegrees(it.x)).toFloat() } ?: 0f,
+                mountRoll = yawRotation?.let { (-Math.toDegrees(it.z)).toFloat() } ?: 0f
+            )
+        }
+        turretGeometryCache[info] = result
+        return result
+    }
+
     /** 额外炮塔（数据 Turrets 中除 main 外的条目）；main 走旧字段 */
     open val turrets: List<VehicleTurretRuntime>
         get() {
@@ -475,10 +520,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 val id = info.id.trim()
                 if (id.isEmpty()) continue
                 if (list.any { it.def.id == id }) continue
-                val runtime = VehicleTurretRuntime(info)
-                if (info.maxHealth <= 0f) {
-                    runtime.maxHealth = getTurretMaxHealth()
-                    runtime.health = runtime.maxHealth
+                val runtime = VehicleTurretRuntime(info) {
+                    resolveTurretGeometry(it) ?: TurretGeometry(Vec3.ZERO, null, 0f, 0f)
                 }
                 list.add(runtime)
             }
@@ -3410,7 +3453,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     open fun getMaxHealth() = computed().maxHealth
     open fun getDecoyReloadTime() = computed().decoyReloadTime
-    open fun getTurretMaxHealth() = computed().partHealth.turret
     open fun getLeftWheelMaxHealth() = computed().partHealth.leftWheel
     open fun getRightWheelMaxHealth() = computed().partHealth.rightWheel
     open fun getMainEngineMaxHealth() = computed().partHealth.mainEngine
@@ -5224,7 +5266,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun hasTurret() = getTurret(0) != null
 
     open val turretPos: Vec3?
-        get() = getTurret(0)?.def?.pivot
+        get() = getTurret(0)?.pivot
 
 
     open val turretTurnXSpeed: Float
@@ -5264,11 +5306,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         get() = getTurret(0)?.def?.pitchRange?.y ?: 0f
 
     open val barrelPosition: Vec3?
-        get() = getTurret(0)?.def?.barrelPos
-
-    /** 炮塔安装基座的静态俯仰角（度）。 */
-    open val turretMountPitch: Float
-        get() = getTurret(0)?.def?.mountPitch ?: 0f
+        get() = getTurret(0)?.barrelPos
 
     /** 按 Id 获取炮塔变换；main 走旧单炮塔路径 */
     open fun getTurretTransform(index: Int, partialTicks: Float): Matrix4d {
@@ -5329,14 +5367,14 @@ open fun saveExtraTurretStates(): CompoundTag {
             } else {
                 getVehicleTransformWithCustomPitch(partialTicks)
             }
-            val yawPivot = turret.def.pivot
+            val yawPivot = turret.pivot
             transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
             // 炮塔安装倾角：作用于自身及所有子炮塔的旋转基准。
-            if (turret.def.mountPitch != 0f) {
-                transform.rotate(Axis.XP.rotationDegrees(turret.def.mountPitch))
+            if (turret.mountPitch != 0f) {
+                transform.rotate(Axis.XP.rotationDegrees(turret.mountPitch))
             }
-            if (turret.def.mountRoll != 0f) {
-                transform.rotate(Axis.ZP.rotationDegrees(turret.def.mountRoll))
+            if (turret.mountRoll != 0f) {
+                transform.rotate(Axis.ZP.rotationDegrees(turret.mountRoll))
             }
             // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
             if (includeYaw) {
@@ -5358,15 +5396,8 @@ open fun saveExtraTurretStates(): CompoundTag {
     /** 按 Id 获取炮管/炮口变换（多炮塔通用）：yaw → 炮管安装点 → pitch，保持旧炮口语义 */
     open fun getBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
-        val yawPivot = turret.def.pivot
-        val pitchPivot = turret.def.pitchPivot ?: yawPivot
         val transform = getTurretTransformById(id, partialTicks)
-        transform.translate(
-            pitchPivot.x - yawPivot.x,
-            pitchPivot.y - yawPivot.y,
-            pitchPivot.z - yawPivot.z
-        )
-        turret.def.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
+        turret.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
         transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, turret.pitchO, turret.pitch)))
         return transform
     }
