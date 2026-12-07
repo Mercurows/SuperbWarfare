@@ -101,10 +101,7 @@
       "Crosshair": "@AirCraftCommon",
       "CrosshairColor": "0x66FF00",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "Positions": [[0.1, 1.36, 5.9]],
-        "Directions": [[0, -0.02, 1]],
-        "ShootDirectionForHud": [0, -0.03, 1]
+        "Positions": ["cannon_shoot_pos"]
       }
     },
     "Rocket": {
@@ -118,7 +115,7 @@
       "Projectile": "superbwarfare:small_rocket",
       "Spread": 0.4,
       "Name": "weapon.superbwarfare.70mm_rocket",
-      "RPM": 450,
+      "RPM": 600,
       "Damage": 80,
       "ExplosionDamage": 40,
       "ExplosionRadius": 5,
@@ -126,11 +123,8 @@
       "ProjectileLife": 60,
       "Velocity": 11,
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 1.18, 0.1],
-        "ShootDirectionForHud": [0, -0.03, 1],
-        "Positions": [[2.95, 1.2, 0.1], [1.18, 1.16, 0.1], [-1.18, 1.16, 0.1], [-2.95, 1.2, 0.1]],
-        "Directions": [[-0.005, -0.03, 1], [-0.003, -0.03, 1], [0.003, -0.03, 1], [0.005, -0.03, 1]]
+        "Positions": ["rocket_shoot_pos_1", "rocket_shoot_pos_2", "rocket_shoot_pos_3", "rocket_shoot_pos_4"],
+        "ShootPositionForHud": "rocket_shoot_pos"
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -162,11 +156,8 @@
             "Name": "weapon.superbwarfare.mk_84_bomb",
             "Projectile": "superbwarfare:mk_84",
             "ShootPos": {
-              "Transform": "Vehicle",
-              "ShootPositionForHud": [0, 0.77, 0.047],
+              "Positions": ["bomb_shoot_pos_3"],
               "ShootDirectionForHud": "Bomb",
-              "Positions": [[0, 0.77, 0.047]],
-              "BoundUpWithAmmoAmount": true,
               "Directions": ["DeltaMovement"]
             },
             "ProjectileDummyInfo": {
@@ -196,10 +187,9 @@
       "AddShooterDeltaMovement": true,
       "Velocity": 0.95,
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.88, 0.047],
+        "Positions": ["bomb_shoot_pos_3", "bomb_shoot_pos_2", "bomb_shoot_pos_1"],
+        "ShootPositionForHud": "bomb_shoot_pos_3",
         "ShootDirectionForHud": "Bomb",
-        "Positions": [[0, 0.88, 0.047], [0.418, 0.88, 0.047], [-0.418, 0.88, 0.047]],
         "BoundUpWithAmmoAmount": true,
         "Directions": ["DeltaMovement"]
       },
@@ -283,9 +273,8 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 1.1475, 0],
-        "Positions": [[4.97, 1.19, 0], [3.96, 1.1166, 0], [-3.96, 1.1166, 0], [-4.97, 1.19, 0]],
+        "Positions": ["missile_shoot_pos_4", "missile_shoot_pos_3", "missile_shoot_pos_2", "missile_shoot_pos_1"],
+        "ShootPositionForHud": "missile_shoot_pos",
         "BoundUpWithAmmoAmount": true
       },
       "CameraBone": {

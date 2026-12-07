@@ -186,7 +186,7 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Bones": ["main_gun_shoot_pos"]
+        "Positions": ["main_gun_shoot_pos"]
       }
     },
     "MachineGun": {
@@ -206,7 +206,7 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Bones": ["machine_gun_shoot_pos"]
+        "Positions": ["machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0x66FF00",
@@ -240,7 +240,7 @@
       "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Bones": ["passenger_machine_gun_shoot_pos"]
+        "Positions": ["passenger_machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.50_cal_gun",

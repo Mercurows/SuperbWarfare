@@ -89,9 +89,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
 
     /** World-space anchor: origin at the bone pivot, local -Z as its default forward axis. */
     fun transform(name: String, partialTick: Float): Matrix4d? {
+        if (name.isBlank()) return null
         val anchor = pose(partialTick)?.anchor(name)
         if (anchor == null || !anchor.isFinite) {
-            if (warned.add(name)) Mod.LOGGER.warn("Vehicle {} has no gameplay bone {}; using legacy point", vehicle.type.descriptionId, name)
+            if (warned.add(name)) Mod.LOGGER.warn("Vehicle {} has no gameplay bone {}; using position fallback", vehicle.type.descriptionId, name)
             return null
         }
         return modelToWorld(vehicle, partialTick, renderScale).mul(anchor)
@@ -103,9 +104,15 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         return transform(name, partialTick)
     }
 
-    fun shotPosition(data: GunData, partialTick: Float): Vec3? {
-        val p = shotTransform(data, partialTick)?.transformPosition(Vector3d()) ?: return null
+    fun position(name: String, partialTick: Float): Vec3? {
+        val p = transform(name, partialTick)?.transformPosition(Vector3d()) ?: return null
         return Vec3(p.x, p.y, p.z)
+    }
+
+    fun shotPosition(data: GunData, partialTick: Float): Vec3? {
+        val config = data.get(GunProp.SHOOT_POS)
+        val name = config.boneAt(data.fireIndex.get(), data.ammo.get()) ?: return null
+        return position(name, partialTick)
     }
 
     fun shotDirection(data: GunData, partialTick: Float): Vec3? {

@@ -1435,25 +1435,13 @@ class GunData private constructor(
     val isShotgun: Boolean
         get() = get(PROJECTILE_AMOUNT) > 1
 
-    /** Returns current barrel fire offset position. */
-    fun firePosition(): Vec3 {
-        val list = get(SHOOT_POS).positions
-        val size = list.size
-        if (size == 0) {
-            return Vec3.ZERO
-        }
+    /** Returns the coordinate-slot offset; vehicle bone slots are resolved by VehicleBoneRuntime. */
+    fun firePosition(): Vec3 =
+        get(SHOOT_POS).positionAt(fireIndex.get(), ammo.get())?.vec3 ?: Vec3.ZERO
 
-        return if (get(SHOOT_POS).boundUpWithAmmoAmount) {
-            list.getOrNull(Mth.clamp(this.ammo.get() - 1, 0, size)) ?: Vec3.ZERO
-        } else {
-            list.getOrNull(this.fireIndex.get() % size) ?: Vec3.ZERO
-        }
-    }
-
-    /** Returns current HUD aiming position override or fire position. */
-    fun firePositionForHud(): Vec3 {
-        return get(SHOOT_POS).shootPositionForHud ?: firePosition()
-    }
+    /** Numeric HUD fallback for callers without a vehicle skeleton. */
+    fun firePositionForHud(): Vec3 =
+        get(SHOOT_POS).shootPositionForHud?.vec3 ?: firePosition()
 
     /** Returns fire direction vector definition. */
     fun fireDirection(): StringOrVec3 {

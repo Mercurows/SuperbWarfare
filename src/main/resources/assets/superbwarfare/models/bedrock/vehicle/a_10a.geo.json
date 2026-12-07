@@ -6903,47 +6903,90 @@
 				{
 					"name": "flare",
 					"parent": "root",
-					"pivot": [1.65001, 21.61482, -95.67799],
-					"cubes": [
-						{
-							"origin": [0.9225, 20.88732, -95.73986],
-							"size": [1.455, 1.455, 0],
-							"uv": {
-								"north": {"uv": [96, 0], "uv_size": [32, 32]},
-								"south": {"uv": [128, 0], "uv_size": [-32, 32]}
-							}
-						},
-						{
-							"origin": [-0.18, 21.00731, -96.52738],
-							"size": [3.66, 1.215, 0],
-							"pivot": [1.65, 21.61482, -96.52736],
-							"rotation": [0, -90, 0],
-							"uv": {
-								"north": {"uv": [128, 0], "uv_size": [-24.125, 32]},
-								"south": {"uv": [103.875, 0], "uv_size": [24.125, 32]}
-							}
-						},
-						{
-							"origin": [-0.18, 21.00731, -96.52738],
-							"size": [3.66, 1.215, 0],
-							"pivot": [1.65, 21.61482, -96.52736],
-							"rotation": [0, -90, 60],
-							"uv": {
-								"north": {"uv": [128, 0], "uv_size": [-24.125, 32]},
-								"south": {"uv": [103.875, 0], "uv_size": [24.125, 32]}
-							}
-						},
-						{
-							"origin": [-0.18, 21.00731, -96.52738],
-							"size": [3.66, 1.215, 0],
-							"pivot": [1.65, 21.61482, -96.52736],
-							"rotation": [0, -90, 120],
-							"uv": {
-								"north": {"uv": [128, 0], "uv_size": [-24.125, 32]},
-								"south": {"uv": [103.875, 0], "uv_size": [24.125, 32]}
-							}
-						}
-					]
+					"pivot": [1.65001, 21.61482, -95.67799]
+				},
+				{
+					"name": "cannon_shoot_pos",
+					"parent": "root",
+					"pivot": [1.65001, 21.76482, -94.42799]
+				},
+				{
+					"name": "rocket_shoot_pos",
+					"parent": "root",
+					"pivot": [0, 19.09725, -11.28438],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "rocket_shoot_pos_1",
+					"parent": "root",
+					"pivot": [18.84932, 18.59725, -11.28438],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "rocket_shoot_pos_2",
+					"parent": "root",
+					"pivot": [-18.84932, 18.59725, -11.28438],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "rocket_shoot_pos_3",
+					"parent": "root",
+					"pivot": [47.18448, 19.23414, -11.31218],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "rocket_shoot_pos_4",
+					"parent": "root",
+					"pivot": [-47.18448, 19.23414, -11.31218],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "bomb_shoot_pos_1",
+					"parent": "root",
+					"pivot": [-7, 16, 1],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "bomb_shoot_pos_2",
+					"parent": "root",
+					"pivot": [7, 16, 1],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "bomb_shoot_pos_3",
+					"parent": "root",
+					"pivot": [0, 16, 1],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos",
+					"parent": "root",
+					"pivot": [0, 23.35, 1],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_1",
+					"parent": "root",
+					"pivot": [-79.6, 22.6, 1],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_2",
+					"parent": "root",
+					"pivot": [-63.4, 21.7, 0],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_3",
+					"parent": "root",
+					"pivot": [63.4, 21.7, 0],
+					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_4",
+					"parent": "root",
+					"pivot": [79.6, 22.6, 1],
+					"rotation": [2.5, 0, 0]
 				},
 				{
 					"name": "guajia",

@@ -269,13 +269,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
 
             if (living != null) {
                 val shootPos = gunData.get(GunProp.SHOOT_POS)
-                val list = shootPos.positions
-                val size = list.size
-                val index: Int = if (shootPos.boundUpWithAmmoAmount) {
-                    Mth.clamp(gunData.ammo.get() - 1, 0, size)
-                } else {
-                    gunData.fireIndex.get() % size
-                }
+                val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
                 sendPacketToAll(VehicleShootClientMessage(living.uuid, this.uuid, index, "Main"))
             }
 

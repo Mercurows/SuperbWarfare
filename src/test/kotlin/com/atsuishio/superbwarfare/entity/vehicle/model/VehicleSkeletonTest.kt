@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.vehicle.model
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import org.joml.Matrix4d
@@ -136,6 +137,9 @@ object VehicleSkeletonChecks {
         var models = 0
         var animated = 0
         var bindOnly = 0
+        var positionBones = 0
+        var hudBones = 0
+        var viewBones = 0
         for (file in manifests.listFiles().orEmpty().filter { it.extension == "json" }) {
             val manifest = json(file.readText())
             val definitions = manifest.get("Models") ?: continue
@@ -160,11 +164,49 @@ object VehicleSkeletonChecks {
                     check(runtime.anchor(name)!!.isFinite) { "Non-finite shipped bone $modelPath/$name at $age" }
                 }
             }
+            // Walk weapon definitions and nested AmmoType/Override objects, without loading ShootPos
+            // or Minecraft classes into this deliberately client-free regression suite.
+            val vehicleData = File("src/main/resources/data/superbwarfare/sbw/vehicles", file.name)
+            if (vehicleData.isFile) {
+                runtime.pose(0f)
+                fun checkBone(value: JsonElement, path: String): Boolean {
+                    if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return false
+                    val name = value.asString
+                    check(name.isNotBlank() && runtime.anchor(name) != null) {
+                        "Missing configured firing/view bone ${file.name}:$path=$name in $modelPath"
+                    }
+                    return true
+                }
+                fun walk(value: JsonElement, path: String) {
+                    if (value.isJsonArray) {
+                        value.asJsonArray.forEachIndexed { index, child -> walk(child, "$path[$index]") }
+                    } else if (value.isJsonObject) {
+                        for ((key, child) in value.asJsonObject.entrySet()) {
+                            val childPath = "$path.$key"
+                            if (key == "ShootPos" && child.isJsonObject) {
+                                val config = child.asJsonObject
+                                config.get("Positions")?.takeIf { it.isJsonArray }?.asJsonArray
+                                    ?.forEachIndexed { index, point ->
+                                        if (checkBone(point, "$childPath.Positions[$index]")) positionBones++
+                                    }
+                                config.get("ShootPositionForHud")?.let {
+                                    if (checkBone(it, "$childPath.ShootPositionForHud")) hudBones++
+                                }
+                                config.get("ViewPosition")?.let {
+                                    if (checkBone(it, "$childPath.ViewPosition")) viewBones++
+                                }
+                            }
+                            walk(child, childPath)
+                        }
+                    }
+                }
+                walk(json(vehicleData.readText()), vehicleData.name)
+            }
             if (file.name == "lav_150.json") {
                 val weapons = json(File("src/main/resources/data/superbwarfare/sbw/vehicles/lav_150.json").readText()).getAsJsonObject("Weapons")
                 for ((weapon, marker) in mapOf("Cannon" to "main_gun_shoot_pos", "MachineGun" to "machine_gun_shoot_pos")) {
                     val shootPos = weapons.getAsJsonObject(weapon).getAsJsonObject("ShootPos")
-                    check(shootPos.getAsJsonArray("Bones").single().asString == marker)
+                    check(shootPos.getAsJsonArray("Positions").single().asString == marker)
                     runtime.pose(0f)
                     val before = runtime.anchor(marker)!!
                     runtime.rotatePitch("barrel", 0.4f)
@@ -178,6 +220,8 @@ object VehicleSkeletonChecks {
             models++
         }
         check(models > 0) { "No packaged vehicle models checked" }
+        check(positionBones > 0) { "No migrated firing-position bones checked" }
+        println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud, $viewBones ViewPosition.")
         println("Packaged vehicle skeletons checked: $models ($animated animated, $bindOnly numeric-animation fallbacks).")
     }
 }

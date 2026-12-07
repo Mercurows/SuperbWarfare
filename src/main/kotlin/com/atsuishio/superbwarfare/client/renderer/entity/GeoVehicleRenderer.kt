@@ -533,7 +533,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                             projectile.syncedTick = 1
                         }
 
-                        val size = data.get(GunProp.SHOOT_POS).positions.size
+                        // Coordinate and bone-name slots both count; dummy_* remains the visual anchor.
+                        val size = data.get(GunProp.SHOOT_POS).positionCount()
                         if (size <= 0) return@ifPresent
 
                         for (j in 0..<size) {

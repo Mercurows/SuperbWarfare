@@ -167,6 +167,16 @@
 					"pivot": [0, 23.98819, -24.33045]
 				},
 				{
+					"name": "shoot_pos_1",
+					"parent": "barrel",
+					"pivot": [-7.78837, 23.97392, -130.1215]
+				},
+				{
+					"name": "shoot_pos_2",
+					"parent": "barrel",
+					"pivot": [7.7884, 23.97392, -130.1215]
+				},
+				{
 					"name": "driver_zoom_camera",
 					"parent": "barrel",
 					"pivot": [0, 26.38824, -24.3304]

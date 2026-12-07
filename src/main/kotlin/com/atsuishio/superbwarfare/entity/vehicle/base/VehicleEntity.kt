@@ -174,8 +174,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     fun getBoneTransform(name: String, partialTick: Float = 1f): Matrix4d? = boneRuntime.transform(name, partialTick)
 
     @JvmOverloads
-    fun getBonePosition(name: String, partialTick: Float = 1f): Vec3? =
-        getBoneTransform(name, partialTick)?.transformPosition(Vector3d())?.let { Vec3(it.x, it.y, it.z) }
+    fun getBonePosition(name: String, partialTick: Float = 1f): Vec3? = boneRuntime.position(name, partialTick)
 
     @JvmOverloads
     fun getBoneDirection(name: String, partialTick: Float = 1f): Vec3? =
@@ -2292,7 +2291,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     private fun onWeaponBoneFire(living: LivingEntity?, name: String, index: Int, data: GunData) {
         boneRuntime.fire(name, index)
         // Bone-based client prediction must use the index of the actual delayed shot, not the next barrel.
-        if (living != null && data.get(GunProp.SHOOT_POS).bones.isNotEmpty()) {
+        if (living != null && data.get(GunProp.SHOOT_POS).hasBonePositions()) {
             sendPacketToAll(VehicleShootClientMessage(living.uuid, uuid, index, name))
         }
     }
@@ -2334,15 +2333,9 @@ open fun saveExtraTurretStates(): CompoundTag {
         afterShoot(gunData, shotDir)
         playShootSound3p(living, weaponName)
 
-        if (living != null && gunData.get(GunProp.SHOOT_POS).bones.isEmpty()) {
+        if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)
-            val size = shootPos.positionCount().coerceAtLeast(1)
-
-            val index: Int = if (shootPos.boundUpWithAmmoAmount) {
-                Mth.clamp(gunData.ammo.get() - 1, 0, size)
-            } else {
-                gunData.fireIndex.get() % size
-            }
+            val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
 
             sendPacketToAll(
                 VehicleShootClientMessage(
@@ -2383,14 +2376,9 @@ open fun saveExtraTurretStates(): CompoundTag {
         afterShoot(gunData, shotDir)
         playShootSound3p(living, weaponName)
 
-        if (living != null && gunData.get(GunProp.SHOOT_POS).bones.isEmpty()) {
+        if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)
-            val size = shootPos.positionCount().coerceAtLeast(1)
-            val index: Int = if (shootPos.boundUpWithAmmoAmount) {
-                Mth.clamp(gunData.ammo.get() - 1, 0, size)
-            } else {
-                gunData.fireIndex.get() % size
-            }
+            val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
             sendPacketToAll(VehicleShootClientMessage(living.uuid, this.uuid, index, weaponName))
         }
     }
@@ -2430,15 +2418,9 @@ open fun saveExtraTurretStates(): CompoundTag {
         afterShoot(gunData, shotDir)
         playShootSound3p(living, seatIndex)
 
-        if (living != null && gunData.get(GunProp.SHOOT_POS).bones.isEmpty()) {
+        if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)
-            val size = shootPos.positionCount().coerceAtLeast(1)
-
-            val index: Int = if (shootPos.boundUpWithAmmoAmount) {
-                Mth.clamp(gunData.ammo.get() - 1, 0, size)
-            } else {
-                gunData.fireIndex.get() % size
-            }
+            val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
 
             sendPacketToAll(
                 VehicleShootClientMessage(
@@ -4753,10 +4735,12 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getShootPosForHud(entity: Entity?, ticks: Float): Vec3 {
         val data = getGunData(getSeatIndex(entity))
         if (data != null) {
-            if (data.get(GunProp.SHOOT_POS).shootPositionForHud == null) {
-                boneRuntime.shotPosition(data, ticks)?.let { return it }
+            val point = data.get(GunProp.SHOOT_POS).shootPositionForHud
+                ?: return getShootPos(entity, ticks)
+            point.string?.let { name ->
+                return getBonePosition(name, ticks) ?: getShootPos(entity, ticks)
             }
-            val vec3 = data.firePositionForHud()
+            val vec3 = point.vec3 ?: return getShootPos(entity, ticks)
 
             val worldPosition = transformPosition(
                 this.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, ticks),

@@ -258,19 +258,20 @@ object VehicleVecUtils {
     fun getViewPos(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
         val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return entityEyePos(entity, partialTicks)
 
-        val vec3 = data.get(GunProp.SHOOT_POS).viewPosition
-
-        return if (vec3 == null) {
-            vehicle.getCameraPos(entity, partialTicks)
-        } else {
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-            Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
+        val point = data.get(GunProp.SHOOT_POS).viewPosition
+            ?: return vehicle.getCameraPos(entity, partialTicks)
+        point.string?.let { name ->
+            return vehicle.getBonePosition(name, partialTicks) ?: vehicle.getCameraPos(entity, partialTicks)
         }
+        val vec3 = point.vec3 ?: return vehicle.getCameraPos(entity, partialTicks)
+
+        val worldPosition = transformPosition(
+            vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
+            vec3.x,
+            vec3.y,
+            vec3.z
+        )
+        return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
     }
 
     /**
