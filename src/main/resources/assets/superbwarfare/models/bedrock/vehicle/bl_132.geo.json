@@ -159,9 +159,29 @@
 					"pivot": [0.009, 42, 6.3]
 				},
 				{
+					"name": "shoot_pos_1",
+					"parent": "barrel",
+					"pivot": [-20, 33.25, -113.7]
+				},
+				{
+					"name": "shoot_pos_2",
+					"parent": "barrel",
+					"pivot": [20, 33.25, -113.7]
+				},
+				{
+					"name": "shoot_pos_3",
+					"parent": "barrel",
+					"pivot": [-20, 51, -113.7]
+				},
+				{
+					"name": "shoot_pos_4",
+					"parent": "barrel",
+					"pivot": [20, 51, -113.7]
+				},
+				{
 					"name": "driver_zoom_camera",
 					"parent": "barrel",
-					"pivot": [0, 50, 6.3]
+					"pivot": [0, 42, 6.3]
 				},
 				{
 					"name": "xroll",

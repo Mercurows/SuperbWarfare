@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.data.gun
 
 import com.atsuishio.superbwarfare.data.StringOrVec3
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
@@ -13,17 +12,17 @@ data class ShootPos(
 
     // TODO 后续替换成kt序列化和kt List
 
-    // 注意这个是复数
+    // 每一项为旧式局部坐标，或主模型骨骼名（pivot 位置及局部 -Z 发射方向）。
     // TODO 允许普通枪使用Positions
     @SerialName("Positions")
-    val positions: java.util.ArrayList<SerializedVec3> = arrayListOf(Vec3.ZERO),
+    val positions: java.util.ArrayList<StringOrVec3> = arrayListOf(StringOrVec3(Vec3.ZERO)),
 
     // TODO 允许普通枪使用Directions
     @SerialName("Directions")
     val directions: java.util.ArrayList<StringOrVec3> = arrayListOf(StringOrVec3("Default")),
 
     @SerialName("ShootPositionForHud")
-    val shootPositionForHud: SerializedVec3? = null,
+    val shootPositionForHud: StringOrVec3? = null,
 
     @SerialName("ShootDirectionForHud")
     val shootDirectionForHud: StringOrVec3? = null,
@@ -32,19 +31,21 @@ data class ShootPos(
     val boundUpWithAmmoAmount: Boolean = false,
 
     @SerialName("ViewPosition")
-    val viewPosition: SerializedVec3? = null,
+    val viewPosition: StringOrVec3? = null,
 
     @SerialName("ViewDirection")
     val viewDirection: StringOrVec3? = null,
 
     @SerialName("DefaultTransform")
     val defaultTransform: String = "Default",
-
-    /** Main-model bone pivots and local -Z directions, cycled in firing order. */
-    @SerialName("Bones")
-    val bones: List<String> = emptyList(),
 ) {
-    fun positionCount(): Int = if (bones.isNotEmpty()) bones.size else positions.size
+    fun positionCount(): Int = positions.size
+
+    fun positionAt(fireIndex: Int, ammo: Int): StringOrVec3? =
+        positions.getOrNull(positionIndex(fireIndex, ammo))
+
+    /** Bone slots and coordinate slots share the same firing index, including mixed lists. */
+    fun hasBonePositions(): Boolean = positions.any { !it.string.isNullOrBlank() }
 
     fun positionIndex(fireIndex: Int, ammo: Int): Int {
         val count = positionCount()
@@ -54,5 +55,5 @@ data class ShootPos(
     }
 
     fun boneAt(fireIndex: Int, ammo: Int): String? =
-        bones.getOrNull(positionIndex(fireIndex, ammo))?.takeIf { it.isNotBlank() }
+        positionAt(fireIndex, ammo)?.string?.takeIf { it.isNotBlank() }
 }

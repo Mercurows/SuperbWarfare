@@ -179,7 +179,7 @@
         }
       ],
       "ShootPos": {
-        "Bones": ["main_gun_shoot_pos"]
+        "Positions": ["main_gun_shoot_pos"]
       }
     },
     "MachineGun": {
@@ -201,7 +201,7 @@
       "ShootAnimationTime": 2,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
-        "Bones": ["machine_gun_shoot_pos"]
+        "Positions": ["machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",

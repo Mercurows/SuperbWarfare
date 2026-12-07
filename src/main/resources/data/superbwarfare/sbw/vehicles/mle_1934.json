@@ -12,9 +12,10 @@
     },
     "MinPitch": -2.7,
     "MaxPitch": 30,
-    "Sensitivity": [0.42, 0.7, 0.9],
+    "Sensitivity": [0.42, 0.5, 0.9],
     "Weapons": ["Main"],
-    "Turrets": ["main"]
+    "Turrets": ["main"],
+    "HideTurretsInAiming": ["main"]
   },
   "Weapons": {
     "Main": {
@@ -91,10 +92,8 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[-0.489, 0, 6.53125], [0.489, 0, 6.53125]],
-        "BoundUpWithAmmoAmount": true,
-        "Directions": ["Barrel:main"]
+        "Positions": ["shoot_pos_1", "shoot_pos_2"],
+        "BoundUpWithAmmoAmount": true
       }
     }
   },
@@ -144,7 +143,7 @@
       "PitchBone": "barrel",
       "Pivot": [0, 0.196925, 0],
       "BarrelPos": [0, 1.30234, 1.52065],
-      "TurnSpeed": [1.25, 2],
+      "TurnSpeed": [2, 2],
       "PitchRange": [-5, 30],
       "HasTurnSounds": true
     }
