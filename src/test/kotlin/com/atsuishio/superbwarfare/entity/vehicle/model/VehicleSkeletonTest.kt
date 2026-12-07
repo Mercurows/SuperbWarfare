@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.model
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import org.joml.Matrix3d
 import org.joml.Matrix4d
 import org.joml.Vector3d
 import java.io.File
@@ -47,10 +48,24 @@ object VehicleSkeletonChecks {
     private fun matrix(expected: Matrix4d, actual: Matrix4d) {
         check(expected.equals(actual, 0.00001)) { "Expected $expected, got $actual" }
     }
+    private fun matrix3(expected: Matrix3d, actual: Matrix3d) {
+        check(expected.equals(actual, 0.00001)) { "Expected $expected, got $actual" }
+    }
     private fun fails(action: () -> Unit) {
         var failed = false
         try { action() } catch (_: IllegalArgumentException) { failed = true }
         check(failed) { "Expected invalid input rejection" }
+    }
+    private fun cubeBox(
+        expectedCenter: Vector3d,
+        expectedHalfExtents: Vector3d,
+        expectedRotation: Matrix3d,
+        actual: VehicleSkeleton.BindCube?,
+    ) {
+        check(actual != null) { "Expected a bind cube" }
+        vector(expectedCenter, actual!!.center)
+        vector(expectedHalfExtents, actual!!.halfExtents)
+        matrix3(expectedRotation, Matrix3d().rotation(actual.rotation))
     }
 
     @JvmStatic
@@ -113,6 +128,140 @@ object VehicleSkeletonChecks {
         matrix(Matrix4d(idle).translate(1.0, 0.0, 0.0), animated.anchor("muzzle")!!)
         animated.pose(1f, mapOf("gun" to 2f)) // future fire is not active
         matrix(idle, animated.anchor("root")!!)
+
+        // Bind-pose cubes -> per-cube oriented OBB: Bedrock px -> RH model -> OBB (x,y,z)->(-x,y,-z), /16.
+        val plain = skeleton("""[
+            {"name":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16]}]},
+            {"name":"empty","parent":"root"},
+            {"name":"emptyCubes","parent":"root","cubes":[]}
+        ]""")
+        val plainCubes = plain.bindCubes("root")
+        check(plainCubes != null && plainCubes.size == 1)
+        cubeBox(Vector3d(0.5, 0.5, -0.5), Vector3d(0.5, 0.5, 0.5), Matrix3d(), plainCubes!!.single())
+        check(plain.bindCubes("empty") == null)
+        check(plain.bindCubes("emptyCubes") == null)
+        check(plain.bindCubes("missing") == null)
+
+        // Every cube becomes its own oriented box; only the named bone's cubes count (child must not leak in).
+        val multi = skeleton("""[
+            {"name":"root","cubes":[
+                {"origin":[0,0,0],"size":[16,16,16]},
+                {"origin":[16,0,0],"size":[16,16,16]}
+            ]},
+            {"name":"child","parent":"root","pivot":[0,16,0],"cubes":[{"origin":[-32,-32,-32],"size":[128,128,128]}]}
+        ]""")
+        val multiCubes = multi.bindCubes("root")!!
+        check(multiCubes.size == 2) { "Expected one oriented box per cube" }
+        cubeBox(Vector3d(0.5, 0.5, -0.5), Vector3d(0.5, 0.5, 0.5), Matrix3d(), multiCubes[0])
+        cubeBox(Vector3d(1.5, 0.5, -0.5), Vector3d(0.5, 0.5, 0.5), Matrix3d(), multiCubes[1])
+
+        // Parent bind rotation rotates both the cube centre and the cube orientation.
+        val parentRotation = skeleton("""[
+            {"name":"root","rotation":[0,0,90]},
+            {"name":"child","parent":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16]}]}
+        ]""")
+        cubeBox(
+            Vector3d(0.5, -0.5, -0.5),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateZ(-Math.PI / 2.0),
+            parentRotation.bindCubes("child")!!.single()
+        )
+
+        // Rotated cube: the centre is rotated about its pivot, half extents stay the cube's own sizes
+        // (no conservative AABB), and orientation is the exact cube rotation converted into OBB space.
+        val rotatedCube = skeleton("""[{"name":"root","cubes":[
+            {"origin":[0,0,0],"size":[16,16,16],"pivot":[8,8,8],"rotation":[0,0,45]}
+        ]}]""")
+        cubeBox(
+            Vector3d(0.5, 0.5, -0.5),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateZ(-Math.PI / 4.0),
+            rotatedCube.bindCubes("root")!!.single()
+        )
+        // A Y-rotated cube about the model origin also moves the centre; OBB-space Y rotation keeps its sign.
+        val yRotatedCube = skeleton("""[{"name":"root","cubes":[
+            {"origin":[0,0,0],"size":[16,16,16],"pivot":[0,0,0],"rotation":[0,90,0]}
+        ]}]""")
+        cubeBox(
+            Vector3d(0.5, 0.5, 0.5),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateY(-Math.PI / 2.0),
+            yRotatedCube.bindCubes("root")!!.single()
+        )
+        // Same rotation without an explicit pivot rotates about the model origin (SBM bake behaviour).
+        val originRotatedCube = skeleton("""[{"name":"root","cubes":[
+            {"origin":[0,0,0],"size":[16,16,16],"rotation":[0,90,0]}
+        ]}]""")
+        cubeBox(
+            Vector3d(0.5, 0.5, 0.5),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateY(-Math.PI / 2.0),
+            originRotatedCube.bindCubes("root")!!.single()
+        )
+        val inflated = skeleton("""[{"name":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16],"inflate":2}]}]""")
+        cubeBox(
+            Vector3d(0.5, 0.5, -0.5),
+            Vector3d(0.625, 0.625, 0.625),
+            Matrix3d(),
+            inflated.bindCubes("root")!!.single()
+        )
+
+        // obb_ prefix is a data-only naming convention; the client hides those bones instead of
+        // baking their cubes (see VehicleModelInstance / VehicleModelReloadListener.PATTERNS).
+        check(isVehicleObbBoneName("obb_body"))
+        check(!isVehicleObbBoneName("obb"))
+        check(!isVehicleObbBoneName("body_obb"))
+        check(!isVehicleObbBoneName("OBB_body"))
+        val obbNamePattern = Regex(VEHICLE_OBB_BONE_PATTERN_REGEX)
+        check(obbNamePattern.matches("obb_body"))
+        check(obbNamePattern.matches("obb_turret"))
+        check(!obbNamePattern.matches("obb"))
+        check(!obbNamePattern.matches("body_obb"))
+
+        // bindCubes comes from the bind pose even when the skeleton is currently animated/posed.
+        val posed = skeleton("""[{"name":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16]}]}]""",
+            """{"animations":{"animation.test.idle":{"animation_length":2,"bones":{"root":{
+                "position":{"0":[0,0,0],"2":[32,16,0]}
+            }}}}}""")
+        posed.pose(1f)
+        check(!posed.anchor("root")!!.equals(Matrix4d(), 0.00001)) { "Animation did not move the posed root" }
+        cubeBox(Vector3d(0.5, 0.5, -0.5), Vector3d(0.5, 0.5, 0.5), Matrix3d(), posed.bindCubes("root")!!.single())
+        posed.rotateYaw("root", 1.2f)
+        cubeBox(Vector3d(0.5, 0.5, -0.5), Vector3d(0.5, 0.5, 0.5), Matrix3d(), posed.bindCubes("root")!!.single())
+
+        // posedCubes follows the current pose: idle translation (halfway through the 2s clip => -1, 0.5, 0;
+        // animation position X is mirrored) plus rotateYaw(1.2) rotate both the cube centre and orientation.
+        val posedCubes = posed.posedCubes("root")
+        check(posedCubes != null && posedCubes.size == 1)
+        val expectedRhCenter = Vector3d(-0.5, 0.5, 0.5).rotateY(1.2).add(-1.0, 0.5, 0.0)
+        cubeBox(
+            Vector3d(-expectedRhCenter.x, expectedRhCenter.y, -expectedRhCenter.z),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateY(1.2),
+            posedCubes!!.single()
+        )
+
+        // A cube on a child bone follows its parent's current rotation (Ry(-PI/2) here matches the
+        // bind-pose parent rotation case but now comes from procedural yaw).
+        val parentYaw = skeleton("""[
+            {"name":"root"},
+            {"name":"child","parent":"root","cubes":[{"origin":[0,0,0],"size":[16,16,16]}]}
+        ]""")
+        parentYaw.pose(0f)
+        parentYaw.rotateYaw("root", (Math.PI / 2.0).toFloat())
+        cubeBox(
+            Vector3d(-0.5, 0.5, -0.5),
+            Vector3d(0.5, 0.5, 0.5),
+            Matrix3d().rotateY(Math.PI / 2.0),
+            parentYaw.posedCubes("child")!!.single()
+        )
+
+        // Bone lineage used to invalidate OBBs when a detonated turret leaves the vehicle.
+        check(chain.isDescendantOf("child", listOf("root")))
+        check(chain.isDescendantOf("empty", listOf("root")))
+        check(chain.isDescendantOf("child", listOf("child")))
+        check(!chain.isDescendantOf("root", listOf("child")))
+        check(!chain.isDescendantOf("missing", listOf("root")))
 
         fails { skeleton("""[{"name":"a"},{"name":"a"}]""") }
         fails { skeleton("""[{"name":"a","parent":"missing"}]""") }
@@ -216,6 +365,37 @@ object VehicleSkeletonChecks {
                     check(forward.isFinite && abs(forward.y) > 0.1) { "LAV-150 $weapon muzzle direction did not follow barrel pitch" }
                 }
                 println("LAV-150 cannon and machine-gun bone configuration and barrel inheritance passed.")
+                // obb_body 的 cube 数量由 Blockbench 作者决定（可能多个、可带旋转），这里只检查每个
+                // cube 都能解析成有限的有向盒，并验证 bind/posed 两套接口的 cube 数量一致。
+                val bodyCubes = runtime.bindCubes("obb_body")
+                check(!bodyCubes.isNullOrEmpty()) { "LAV-150 obb_body bind cubes missing" }
+                for (cube in bodyCubes!!) {
+                    check(cube.center.isFinite && cube.halfExtents.isFinite && cube.rotation.isFinite) {
+                        "LAV-150 obb_body produced non-finite bind cube"
+                    }
+                    check(cube.halfExtents.x > 0.0 && cube.halfExtents.y > 0.0 && cube.halfExtents.z > 0.0) {
+                        "LAV-150 obb_body produced a degenerate bind cube"
+                    }
+                }
+                runtime.pose(0f)
+                val posedBodyCubes = runtime.posedCubes("obb_body")
+                check(posedBodyCubes != null && posedBodyCubes.size == bodyCubes.size) {
+                    "LAV-150 obb_body posed cubes do not match bind cubes"
+                }
+                println("LAV-150 obb_body bindCubes: ${bodyCubes.size} oriented boxes")
+                bodyCubes.forEachIndexed { index, cube ->
+                    println("  [$index] center=${cube.center} halfExtents=${cube.halfExtents} rotation=${cube.rotation}")
+                }
+                // obb_body is a NEW hit-detection OBB appended to the end; the physical Collision
+                // entry must stay hand-authored (that OBB type is being deprecated).
+                val obb = json(File("src/main/resources/data/superbwarfare/sbw/vehicles/lav_150.json").readText())
+                    .getAsJsonArray("OBB")
+                val last = obb.last().asJsonObject
+                check(last.get("Bone")?.asString == "obb_body") { "LAV-150 bone-driven OBB is not the last entry" }
+                check(last.get("Part")?.asString == "Body") { "LAV-150 bone-driven OBB should be Part=Body" }
+                val collision = obb.first().asJsonObject
+                check(collision.get("Part")?.asString == "Collision")
+                check(collision.get("Bone") == null) { "LAV-150 Collision OBB must stay hand-authored" }
             }
             models++
         }
@@ -223,5 +403,42 @@ object VehicleSkeletonChecks {
         check(positionBones > 0) { "No migrated firing-position bones checked" }
         println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud, $viewBones ViewPosition.")
         println("Packaged vehicle skeletons checked: $models ($animated animated, $bindOnly numeric-animation fallbacks).")
+
+        // Bone-driven OBB entries must resolve their geometry on the vehicle's first non-LOD model.
+        val vehicleData = File("src/main/resources/data/superbwarfare/sbw/vehicles")
+        var boneObbEntries = 0
+        var boneObbVehicles = 0
+        for (dataFile in vehicleData.listFiles().orEmpty().filter { it.extension == "json" }.sortedBy { it.name }) {
+            val obb = json(dataFile.readText()).get("OBB") ?: continue
+            val entries = if (obb.isJsonArray) obb.asJsonArray.toList() else listOf(obb)
+            val boneEntries = entries.mapNotNull { entry ->
+                if (!entry.isJsonObject) return@mapNotNull null
+                val bone = entry.asJsonObject.get("Bone") ?: return@mapNotNull null
+                if (!bone.isJsonPrimitive || !bone.asJsonPrimitive.isString) return@mapNotNull null
+                bone.asString.takeIf { it.isNotBlank() }
+            }
+            if (boneEntries.isEmpty()) continue
+            boneObbVehicles++
+            val manifestFile = File(assets, "superbwarfare/sbw/vehicles/${dataFile.name}")
+            check(manifestFile.isFile) { "Bone-driven OBB ${dataFile.name} has no asset manifest" }
+            val definitions = requireNotNull(json(manifestFile.readText()).get("Models")) {
+                "Manifest ${dataFile.name} has no Models"
+            }
+            val modelEntries = if (definitions.isJsonArray) definitions.asJsonArray.toList() else listOf(definitions)
+            val main = modelEntries.firstOrNull { (it.asJsonObject.get("LODDistance")?.asDouble ?: 0.0) <= 0.0 }
+                ?.asJsonObject ?: error("Manifest ${dataFile.name} has no non-LOD model")
+            val modelPath = main.get("Model")?.asString ?: error("Manifest ${dataFile.name} main model has no Model")
+            val skeleton = VehicleSkeleton(resource(modelPath), null)
+            for (bone in boneEntries) {
+                check(skeleton.anchor(bone) != null) { "OBB bone '$bone' of ${dataFile.name} missing from $modelPath" }
+                check(!skeleton.bindCubes(bone).isNullOrEmpty()) { "OBB bone '$bone' of ${dataFile.name} has no cubes in $modelPath" }
+                boneObbEntries++
+            }
+        }
+        if (boneObbEntries == 0) {
+            println("WARNING: no bone-driven OBB entries found yet (vehicle data task not landed).")
+        } else {
+            println("Bone-driven OBB entries checked: $boneObbEntries across $boneObbVehicles vehicles.")
+        }
     }
 }
