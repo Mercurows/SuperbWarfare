@@ -25,6 +25,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private val fireTimes = hashMapOf<String, Float>()
     private val warned = hashSetOf<String>()
 
+    private var allowedSyncedBonesCache: Set<String>? = null
+    private var allowedSyncedBonesGeneration = Long.MIN_VALUE
+    private var allowedSyncedBonesData: Any? = null
+
     private fun ensureLoaded(): VehicleSkeleton? {
         val current = if (vehicle.level().isClientSide) ClientVehicleSkeletonResources.generation
             else ServerVehicleModelResources.generation
@@ -68,6 +72,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                 model.rotatePitch(turret.def.pitchBone,
                     Mth.clamp(-Mth.lerp(partialTick, turret.pitchO, turret.pitch), turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD)
             }
+            applySyncedBoneOverrides(model)
             return model
         } catch (e: Exception) {
             Mod.LOGGER.error("Gameplay skeleton evaluation failed for {}; disabling until resource reload", vehicle.type.descriptionId, e)
@@ -77,6 +82,44 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     }
 
     private fun age(partialTick: Float) = (vehicle.tickCount.toFloat() + partialTick - 1f).coerceAtLeast(0f) / 20f
+
+    /**
+     * `SyncedBones` 经安全过滤后允许同步的骨骼集合；模型代际或载具数据变化时重新计算。
+     *
+     * 客户端发送前、服务端接收校验以及两端骨架姿态应用都走这份集合。
+     */
+    fun allowedSyncedBones(): Set<String> {
+        val data = vehicle.computed()
+        if (data.syncedBones.isEmpty()) return emptySet()
+        val currentGeneration = modelGeneration
+        val cached = allowedSyncedBonesCache
+        if (cached != null && currentGeneration == allowedSyncedBonesGeneration && data === allowedSyncedBonesData) {
+            return cached
+        }
+        val allowed = VehicleBoneSync.computeAllowedBones(vehicle, ensureLoaded())
+        allowedSyncedBonesCache = allowed
+        allowedSyncedBonesGeneration = currentGeneration
+        allowedSyncedBonesData = data
+        return allowed
+    }
+
+    /** 把当前端收到的最新客户端骨骼姿态覆盖到 [model] 上；过期或为空时回退到动画姿态。 */
+    private fun applySyncedBoneOverrides(model: VehicleSkeleton) {
+        val clientSide = vehicle.level().isClientSide
+        val snapshot: Map<String, SyncedBonePose> =
+            if (clientSide) vehicle.clientSyncedBones else vehicle.serverSyncedBones
+        if (snapshot.isEmpty()) return
+        val syncedAt = if (clientSide) vehicle.clientSyncedBoneTick else vehicle.serverSyncedBoneTick
+        val timeout = if (clientSide) VehicleBoneSync.CLIENT_TIMEOUT_TICKS else VehicleBoneSync.SERVER_TIMEOUT_TICKS
+        if (vehicle.tickCount - syncedAt > timeout) return
+        val allowed = allowedSyncedBones()
+        if (allowed.isEmpty()) return
+        for (entry in snapshot.entries) {
+            if (entry.key in allowed) {
+                model.setBoneLocalPose(entry.key, entry.value)
+            }
+        }
+    }
 
     fun fire(weaponName: String, index: Int) {
         ensureLoaded() ?: return

@@ -34,6 +34,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.ENV_RATE_RECOMPUTE_INTERVAL
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.OBB_GROUND_CACHE_TICKS
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
+import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
@@ -355,6 +356,28 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 缺失/非法的骨骼 OBB 只按代际告警一次。 */
     private val obbBoneWarned = HashSet<String>()
+
+    /**
+     * 客户端骨骼同步：客户端从主模型渲染姿态捕获的「骨骼名 → 局部姿态」。
+     *
+     * 渲染线程写入、客户端线程读取，故使用并发 Map；值为不可变快照。
+     */
+    val clientSyncedBones = java.util.concurrent.ConcurrentHashMap<String, SyncedBonePose>()
+
+    /** [clientSyncedBones] 最近一次捕获的游戏 tick；过期后客户端骨架回退到动画姿态。 */
+    @Volatile
+    var clientSyncedBoneTick: Int = Int.MIN_VALUE
+
+    /** 客户端同步列表经安全过滤后的骨骼名（渲染线程读取，客户端 tick 更新）。 */
+    @Volatile
+    var clientBoneSyncNames: List<String> = emptyList()
+
+    /** 服务端从客户端网络包接收的最新骨骼姿态；由 [com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneSync] 写入。 */
+    val serverSyncedBones = HashMap<String, SyncedBonePose>()
+
+    /** [serverSyncedBones] 最近一次更新的游戏 tick；过期后退回动画姿态。 */
+    @Volatile
+    var serverSyncedBoneTick: Int = Int.MIN_VALUE
 
     /** Flat array of block AABB coords [x0,y0,z0,x1,y1,z1,...], reused across the tick. */
     @JvmField

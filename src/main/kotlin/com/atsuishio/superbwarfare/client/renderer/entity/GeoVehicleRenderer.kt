@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.TextureBrightnessHandler
+import com.atsuishio.superbwarfare.client.vehicle.VehicleBoneSyncClient
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -746,6 +747,10 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         this.tickVariables(entity, entityYaw, partialTicks)
         this.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
+        // 主模型渲染姿态最终确定后，记录需要同步到服务端的骨骼全局变换（LOD 模型骨骼不同，不记录）。
+        if (!isLOD) {
+            VehicleBoneSyncClient.record(entity, instance)
+        }
     }
 
     /**

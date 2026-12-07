@@ -54,6 +54,9 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         val rotation = Vector3d()
         val translation = Vector3d()
         val scale = Vector3d(1.0)
+
+        /** 客户端骨骼同步得到的绝对局部旋转；非空时替换 [rotation]（每 tick pose 时清空后重新应用）。 */
+        var overrideRotation: Quaterniond? = null
     }
 
     private data class Clip(val animation: BedrockAnimation, val duration: Float)
@@ -169,6 +172,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.rotation.set(bone.bind)
             bone.translation.zero()
             bone.scale.set(1.0)
+            bone.overrideRotation = null
         }
         for (key in idles.keys + fireTimes.keys) {
             val firedAt = fireTimes[key]
@@ -219,8 +223,13 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
                 Matrix4d(matrices[bone.parent]!!)
             } else Matrix4d()
             matrix.translate(offset.add(bone.translation))
-                .rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
-                .scale(bone.scale)
+            val override = bone.overrideRotation
+            if (override != null) {
+                matrix.rotate(override)
+            } else {
+                matrix.rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
+            }
+            matrix.scale(bone.scale)
             matrices[index] = matrix
             if (index == target) return matrix
         }
@@ -271,6 +280,22 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         return false
     }
 
+    /**
+     * 用客户端同步的局部姿态覆盖 [name] 的当前姿态：平移增量为方块、旋转为绝对局部旋转、缩放为绝对值。
+     *
+     * 每次 [pose] 都会先清空覆盖，因此调用方需在 pose 之后每 tick 重新应用。
+     */
+    fun setBoneLocalPose(name: String, pose: SyncedBonePose) {
+        val index = indices[name] ?: return
+        val bone = bones[index]
+        bone.translation.set(pose.tx, pose.ty, pose.tz)
+        val quaternion = Quaterniond(pose.qx, pose.qy, pose.qz, pose.qw)
+        if (quaternion.lengthSquared() > 1.0e-6) {
+            bone.overrideRotation = quaternion.normalize()
+        }
+        bone.scale.set(pose.sx, pose.sy, pose.sz)
+    }
+
     /** 当前姿态下 [index] 的模型空间矩阵（父级平移/旋转/缩放 + 自身的平移/旋转/缩放）。 */
     private fun currentFrame(index: Int): Matrix4d {
         val chain = ArrayList<Int>()
@@ -291,8 +316,13 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
                 Matrix4d()
             }
             matrix.translate(offset.add(bone.translation))
-                .rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
-                .scale(bone.scale)
+            val override = bone.overrideRotation
+            if (override != null) {
+                matrix.rotate(override)
+            } else {
+                matrix.rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
+            }
+            matrix.scale(bone.scale)
             matrices[boneIndex] = matrix
         }
         return matrices[index]!!
