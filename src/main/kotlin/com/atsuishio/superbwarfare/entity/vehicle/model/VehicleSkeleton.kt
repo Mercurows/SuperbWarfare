@@ -27,7 +27,7 @@ import org.joml.Vector3f
  */
 class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     /**
-     * One bind-pose cube as an oriented box, in OBB/vehicle-space blocks before RenderScale is applied.
+     * One bind-pose cube as an oriented box, in OBB/vehicle-space blocks (model units / 16).
      *
      * [center] is the cube centre after its own rotation (about its pivot) and the bone bind transform;
      * [halfExtents] are half-lengths along the cube's own axes; [rotation] is those axes' orientation.
@@ -228,7 +228,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     /**
-     * Bind-pose oriented boxes of [name]'s cubes, in OBB/vehicle space (blocks, before RenderScale).
+     * Bind-pose oriented boxes of [name]'s cubes, in OBB/vehicle space (model units / 16).
      *
      * One entry per cube, so a single bone may produce several OBBs. Each entry uses the cube's own
      * centre (after its rotation about its pivot), its own half-extents (not an AABB) and its own
@@ -250,7 +250,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
 
     /**
      * [name] 的 cube 在有向盒形式下的**当前姿态**结果，坐标系与 [bindCubes] 相同
-     * （OBB/车体空间，未乘 RenderScale）。
+     * （OBB/车体空间，模型单位 / 16）。
      *
      * 与 [bindCubes] 不同，这里使用 `pose`/`rotateYaw`/`rotatePitch` 之后当前骨骼姿态（含父级动画、
      * 炮塔 yaw/pitch 与缩放），因此可让命中判定盒跟随可动部件运动。调用前需保证已执行过 `pose`。

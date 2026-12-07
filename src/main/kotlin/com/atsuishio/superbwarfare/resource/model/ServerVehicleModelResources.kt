@@ -37,9 +37,9 @@ import java.nio.file.Files
  */
 object ServerVehicleModelResources {
     /** Treat these cached documents as read-only; derived per-entity poses must be separate. */
-    data class LoadedModel(val geometry: JsonObject, val animation: JsonObject?, val renderScale: Float = 1f)
+    data class LoadedModel(val geometry: JsonObject, val animation: JsonObject?)
 
-    private data class Key(val model: ResourceLocation, val animation: ResourceLocation?, val renderScale: Float)
+    private data class Key(val model: ResourceLocation, val animation: ResourceLocation?)
 
     private val cache = hashMapOf<Key, LoadedModel?>()
     private val vehicleCache = hashMapOf<ResourceLocation, LoadedModel?>()
@@ -90,7 +90,7 @@ object ServerVehicleModelResources {
     fun get(resource: DefaultVehicleResource): LoadedModel? {
         val manager = resourceManager ?: return null
         val modelPath = resource.getModels().firstOrNull { !it.isLOD() }?.model ?: return null
-        val key = Key(modelPath, resource.animation, resource.renderScale)
+        val key = Key(modelPath, resource.animation)
         if (cache.containsKey(key)) return cache[key]
 
         val loaded = try {
@@ -104,7 +104,7 @@ object ServerVehicleModelResources {
                         if (it == null) Mod.LOGGER.warn("Server vehicle animation not found or invalid: {}", path)
                     }
                 }
-                LoadedModel(geometry, animation, resource.renderScale)
+                LoadedModel(geometry, animation)
             }
         } catch (e: Exception) {
             Mod.LOGGER.error("Failed to load server vehicle model {}", modelPath, e)

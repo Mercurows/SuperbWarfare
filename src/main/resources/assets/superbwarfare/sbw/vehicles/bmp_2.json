@@ -15,6 +15,5 @@
       "Texture": "superbwarfare:textures/bedrock/vehicle_lod/bmp_2.lod.png",
       "LODDistance": 64
     }
-  ],
-  "RenderScale": 0.9
+  ]
 }
