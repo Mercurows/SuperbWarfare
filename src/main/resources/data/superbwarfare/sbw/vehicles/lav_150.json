@@ -1,7 +1,6 @@
 {
   "MaxHealth": 270,
   "MaxEnergy": 5000000,
-  "SyncedBones": ["wheelL0Turn", "wheelL1", "wheelR0Turn", "wheelR1"],
   "OBB": [
     {
       "Part": "Collision",
