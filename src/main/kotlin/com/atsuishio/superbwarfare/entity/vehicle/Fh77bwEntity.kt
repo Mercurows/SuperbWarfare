@@ -40,7 +40,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
 
         if (getNthEntity(turretControllerSeatFor(0)) == null) {
             if ((deltaMovement.horizontalDistanceSqr() > 0.007 || tryMove) && !lockTurret) {
-                shootVec = getViewVec(this, 1f).toVector3f()
+                shootVec = getShootVec(this, 1f).toVector3f()
                 if (shootVec.toVec3().angleTo(getShootVec("Main", 1f)) < 0.5) {
                     close = true
                     Mod.queueServerWork(3) {
@@ -130,7 +130,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
         get() = if (lockTurret) 0f else super.turretTurnYSpeed
 
     override val customTurretMinPitch: Float
-        get() = if (Mth.abs(wrappedTurretYRot) < 18 && !lockTurret && shootVec != getViewVec(this, 1f).toVector3f()) 10f * Mth.clamp((18 - Mth.abs(wrappedTurretYRot)) * 0.4f, 0f, 1f) else 0f
+        get() = if (Mth.abs(wrappedTurretYRot) < 18 && !lockTurret && shootVec != getShootVec(this, 1f).toVector3f()) 10f * Mth.clamp((18 - Mth.abs(wrappedTurretYRot)) * 0.4f, 0f, 1f) else 0f
 
     override fun canShoot(living: LivingEntity?): Boolean {
         if (living == getNthEntity(1)) {

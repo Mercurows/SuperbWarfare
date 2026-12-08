@@ -369,7 +369,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [3.3, 3.3],
-      "PitchRange": [-9, 20],
+      "BarrelPitchRange": [-9, 20],
       "HasTurnSounds": true,
       "CanBurn": true
     },
@@ -377,7 +377,7 @@
       "Id": "passenger",
       "MaxHealth": 100,
       "TurnSpeed": [15, 15],
-      "PitchRange": [-10, 66],
+      "BarrelPitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
       "Parent": "main"

@@ -336,7 +336,6 @@ object VehicleSkeletonChecks {
         var bindOnly = 0
         var positionBones = 0
         var hudBones = 0
-        var viewBones = 0
         var syncedBoneEntries = 0
         var modelDerivedTurrets = 0
         for (file in manifests.listFiles().orEmpty().filter { it.extension == "json" }) {
@@ -391,8 +390,8 @@ object VehicleSkeletonChecks {
                                 config.get("ShootPositionForHud")?.let {
                                     if (checkBone(it, "$childPath.ShootPositionForHud")) hudBones++
                                 }
-                                config.get("ViewPosition")?.let {
-                                    if (checkBone(it, "$childPath.ViewPosition")) viewBones++
+                                check(!config.has("ViewPosition") && !config.has("ViewDirection")) {
+                                    "ShootPos in ${file.name} must not define ViewPosition/ViewDirection"
                                 }
                             }
                             walk(child, childPath)
@@ -456,9 +455,10 @@ object VehicleSkeletonChecks {
                                 "Turret ${file.name}:$id must not define $legacyKey; geometry comes from the model"
                             }
                         }
+                        // 省略 MaxHealth 时使用 TurretInfo 默认值 50；显式配置则必须为正。
                         val maxHealth = turret.get("MaxHealth")?.takeIf { it.isJsonPrimitive }?.asFloat
-                        check(maxHealth != null && maxHealth > 0f) {
-                            "Turret ${file.name}:$id must define a positive MaxHealth"
+                        check(maxHealth == null || maxHealth > 0f) {
+                            "Turret ${file.name}:$id MaxHealth must be positive when defined"
                         }
                         modelDerivedTurrets++
                         val yawBone = turret.get("YawBone")?.asString?.trim().orEmpty()
@@ -621,7 +621,7 @@ object VehicleSkeletonChecks {
         }
         check(models > 0) { "No packaged vehicle models checked" }
         check(positionBones > 0) { "No migrated firing-position bones checked" }
-        println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud, $viewBones ViewPosition.")
+        println("Configured bone references checked: $positionBones Positions, $hudBones ShootPositionForHud.")
         println("Packaged vehicle skeletons checked: $models ($animated animated, $bindOnly numeric-animation fallbacks).")
         println("Configured SyncedBones entries checked: $syncedBoneEntries.")
         println("Model-derived turret definitions checked: $modelDerivedTurrets.")

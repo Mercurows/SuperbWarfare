@@ -120,8 +120,7 @@
       "ShootPos": {
         "Transform": "Barrel:main",
         "Positions": [[0, 0.047, 1]],
-        "Directions": ["Barrel:main"],
-        "ViewPosition": [0, 0.047, 1]
+        "Directions": ["Barrel:main"]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -196,11 +195,10 @@
   "Turrets": [
     {
       "Id": "main",
-      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [25, 25],
-      "PitchRange": [-20, 60]
+      "BarrelPitchRange": [-20, 60]
     }
   ]
 }

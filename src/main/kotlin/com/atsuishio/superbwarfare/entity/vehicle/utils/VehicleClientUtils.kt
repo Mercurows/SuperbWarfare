@@ -62,12 +62,6 @@ object VehicleClientUtils {
 
             val data = seat.cameraPos
             if (data != null) {
-                if (zoom && gunData != null && gunData.get(GunProp.SHOOT_POS).viewDirection != null) {
-                    return Vec2(
-                        -getYRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat(),
-                        -getXRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat()
-                    )
-                }
                 if (zoom || isFirstPerson) {
                     if (vehicle.controlsAnyTurret(index)) {
                         val barrelVector = vehicle.getBarrelVector(0, partialTicks)
@@ -127,15 +121,10 @@ object VehicleClientUtils {
             if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) return null
 
             val data = seat.cameraPos
-            val gunData = vehicle.getGunData(player)
             if (data != null) {
                 if (zoom || isFirstPerson) {
                     return if (zoom) {
-                        if (gunData != null && gunData.get(GunProp.SHOOT_POS).viewPosition != null) {
-                            vehicle.getViewPos(player, partialTicks)
-                        } else {
-                            vehicle.getZoomPos(player, partialTicks)
-                        }
+                        vehicle.getZoomPos(player, partialTicks)
                     } else {
                         vehicle.getCameraPos(player, partialTicks)
                     }

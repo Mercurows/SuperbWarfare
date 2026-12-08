@@ -35,9 +35,9 @@ class TurretInfo {
     @SerialName("TurnSpeed")
     var turnSpeed: SerializedVec2 = Vec2(5f, 5f)
 
-    /** 默认无水平旋转限制（显式 YawRange 仍可覆盖） */
-    @SerialName("YawRange")
-    var yawRange: SerializedVec2 = Vec2(-Float.MAX_VALUE, Float.MAX_VALUE)
+    /** 炮塔本体水平旋转（yaw）限位，以 `DefaultBarrelDirection.y` 为基准；默认不限。 */
+    @SerialName("TurretYawRange")
+    var turretYawRange: SerializedVec2 = Vec2(-Float.MAX_VALUE, Float.MAX_VALUE)
 
     /** 是否允许在载具濒毁时独立起火。默认关闭，仅地面装甲主炮塔开启。 */
     @SerialName("CanBurn")
@@ -47,8 +47,9 @@ class TurretInfo {
     @SerialName("Stabilized")
     var stabilized: Boolean = true
 
-    @SerialName("PitchRange")
-    var pitchRange: SerializedVec2 = Vec2(-10f, 30f)
+    /** 炮管俯仰（pitch）限位，`[min, max]` 为仰角范围。 */
+    @SerialName("BarrelPitchRange")
+    var barrelPitchRange: SerializedVec2 = Vec2(-10f, 30f)
 
     /** 炮塔运行时的初始炮管方向 `[pitch, yaw]`（度，负 pitch = 抬头）。 */
     @SerialName("DefaultBarrelDirection")

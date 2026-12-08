@@ -344,7 +344,7 @@
         "BoundUpWithAmmoAmount": true,
         "Directions": [[0, 1, 0]],
         "ShootPositionForHud": [0.8624, 1.6704, -0.5696],
-        "ViewDirection": "Passenger"
+        "ShootDirectionForHud": "Passenger"
       },
       "SeekWeaponInfo": {
         "SeekDirection": "Passenger",
@@ -484,7 +484,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [7, 6],
-      "PitchRange": [-4, 30],
+      "BarrelPitchRange": [-4, 30],
       "HasTurnSounds": true,
       "CanBurn": true
     },
@@ -492,7 +492,7 @@
       "Id": "passenger",
       "MaxHealth": 200,
       "TurnSpeed": [15, 15],
-      "PitchRange": [-10, 60],
+      "BarrelPitchRange": [-10, 60],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
       "Parent": "main"

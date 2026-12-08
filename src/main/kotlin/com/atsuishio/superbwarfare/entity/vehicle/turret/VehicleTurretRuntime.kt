@@ -29,6 +29,12 @@ class VehicleTurretRuntime(
     /** 运行时初始炮管俯仰（负 = 抬头），来自 `DefaultBarrelDirection.x`。 */
     val initialPitch: Float = def.defaultBarrelDirection?.x ?: 0f
 
+    /** 炮塔 yaw 限位以 [initialYaw] 为基准：数据范围相对初始朝向，而不是父级正前方。 */
+    private fun offsetYawLimit(limit: Float): Float {
+        if (limit <= -Float.MAX_VALUE / 2f || limit >= Float.MAX_VALUE / 2f) return limit
+        return (if (initialYaw.isFinite()) initialYaw else 0f) + limit
+    }
+
     var yaw: Float = initialYaw
     var yawO: Float = initialYaw
     var pitch: Float = initialPitch
@@ -68,16 +74,16 @@ class VehicleTurretRuntime(
 
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x
-    val minYaw: Float get() = def.yawRange.x
-    val maxYaw: Float get() = def.yawRange.y
+    val minYaw: Float get() = offsetYawLimit(def.turretYawRange.x)
+    val maxYaw: Float get() = offsetYawLimit(def.turretYawRange.y)
     // 状态 pitch 沿用旧 getTurretPitch(0) 约定：负 = 抬头，正 = 低头。
-    // 数据 PitchRange 与旧 TurretPitchRange 一致（min/max 仰角），因此状态范围取反。
-    val minPitch: Float get() = -def.pitchRange.y
-    val maxPitch: Float get() = -def.pitchRange.x
+    // 数据 BarrelPitchRange 与旧 TurretPitchRange 一致（min/max 仰角），因此状态范围取反。
+    val minPitch: Float get() = -def.barrelPitchRange.y
+    val maxPitch: Float get() = -def.barrelPitchRange.x
 
     /** 渲染骨骼时使用数据约定（-pitch 的限位） */
-    val renderMinPitch: Float get() = def.pitchRange.x
-    val renderMaxPitch: Float get() = def.pitchRange.y
+    val renderMinPitch: Float get() = def.barrelPitchRange.x
+    val renderMaxPitch: Float get() = def.barrelPitchRange.y
 
     fun clampAngles() {
         if (!yaw.isFinite()) yaw = initialYaw
