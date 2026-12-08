@@ -128,12 +128,6 @@ public abstract class GameRendererMixin {
             // rotate camera
             float a = Mth.wrapDegrees(mainCamera.getYRot() - Mth.lerp(tickDelta, vehicle.yRotO, vehicle.getYRot()));
 
-            var seat = seats.get(index);
-
-            if (seat.transform.equals("VehicleFlat")) {
-                a = 0;
-            }
-
             float r = (Mth.abs(a) - 90f) / 90f;
             float r2;
             if (Mth.abs(a) <= 90f) {

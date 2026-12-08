@@ -18,8 +18,7 @@
   ],
   "Seats": {
     "ThirdPersonCameraPos": [0.0, 1.0, 3.0],
-    "Transform": "Vehicle",
-    "Position": [0, -0.0875, -0.4375],
+    "Position": "seat_1",
     "CanRotateHead": false,
     "Sensitivity": [0, 0, 0],
     "Pose": "Pilot",

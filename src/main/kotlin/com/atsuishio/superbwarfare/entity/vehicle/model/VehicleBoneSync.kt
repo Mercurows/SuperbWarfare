@@ -124,9 +124,12 @@ object VehicleBoneSync {
         }
     }
 
-    /** gameplay 骨骼：炮塔 yaw/pitch + 所有武器射击点/方向/HUD/视角引用的骨骼。 */
+    /** Authoritative anchors: seats, turret yaw/pitch, and weapon position/direction/HUD bones. */
     private fun collectGameplayBones(vehicle: VehicleEntity): Set<String> {
         val bones = LinkedHashSet<String>()
+        for (seat in vehicle.computed().seats()) {
+            seat.position.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+        }
         for (turret in vehicle.turrets) {
             turret.def.yawBone.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
             turret.def.pitchBone.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }

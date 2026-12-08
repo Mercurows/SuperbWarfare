@@ -17,8 +17,7 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0, 1.4, 1.25],
+      "Position": "seat_1",
       "CanRotateHead": false,
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
@@ -40,9 +39,7 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0, 1.4, 0.375],
-      "Orientation": 180,
+      "Position": "seat_2",
       "MinYaw": -55,
       "MaxYaw": 55,
       "MinPitch": -10,

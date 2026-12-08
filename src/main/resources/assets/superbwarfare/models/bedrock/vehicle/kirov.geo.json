@@ -35876,6 +35876,26 @@
 				{
 					"name": "dummy_0_0_7",
 					"pivot": [11, 178, -27]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [0, 123.4, -235]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [0, 123.4, -219]
+				},
+				{
+					"name": "seat_3",
+					"parent": "root",
+					"pivot": [16, 123.4, -219]
+				},
+				{
+					"name": "seat_4",
+					"parent": "root",
+					"pivot": [-16, 123.4, -219]
 				}
 			]
 		}

@@ -6,8 +6,7 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0, 1.8375, 5.625],
+      "Position": "seat_1",
       "CanRotateHead": false,
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
@@ -29,8 +28,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1, 3],
-      "Transform": "Vehicle",
-      "Position": [0, 2.15, 4],
+      "Position": "seat_2",
       "Sensitivity": [0.59, 0.8, 0.9],
       "CameraPos": {
         "Transform": "Vehicle",

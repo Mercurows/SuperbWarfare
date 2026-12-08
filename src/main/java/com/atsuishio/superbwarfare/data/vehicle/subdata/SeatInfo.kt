@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
 import com.atsuishio.superbwarfare.data.SingleOrList
+import com.atsuishio.superbwarfare.serialization.kserializer.BoneNameSerializer
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -15,18 +16,13 @@ class SeatInfo {
     var isEnclosed: Boolean? = null
 
     @JvmField
-    @SerialName("Transform")
-    var transform: String = "Default"
-
-    @JvmField
     @SerialName("Pose")
     var pose: String = "Default"
 
+    /** Main-model bone pivot; its local -Z axis supplies the passenger's default facing. */
     @SerialName("Position")
-    var position: SerializedVec3 = Vec3.ZERO
-
-    @SerialName("Orientation")
-    var orientation: Float = 0f
+    @Serializable(with = BoneNameSerializer::class)
+    var position: String = ""
 
     @SerialName("CanRotateBody")
     var canRotateBody: Boolean = false

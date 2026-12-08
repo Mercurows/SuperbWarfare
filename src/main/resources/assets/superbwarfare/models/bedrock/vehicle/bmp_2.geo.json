@@ -12195,6 +12195,53 @@
 					"name": "move_port7_pitch",
 					"parent": "move_port7_yaw",
 					"pivot": [11, 25.625, 64.94999]
+				},
+				{
+					"name": "seat_1",
+					"parent": "turret",
+					"pivot": [5.76, 29.155552, 2.29]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [28.853328, 8, 12.995552],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_3",
+					"parent": "root",
+					"pivot": [-28.853328, 8, 12.995552],
+					"rotation": [0, 90, 0]
+				},
+				{
+					"name": "seat_4",
+					"parent": "root",
+					"pivot": [29.048896, 8, 35.004448],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_5",
+					"parent": "root",
+					"pivot": [-29.048896, 8, 35.004448],
+					"rotation": [0, 90, 0]
+				},
+				{
+					"name": "seat_6",
+					"parent": "root",
+					"pivot": [24.106672, 8, 48.995552],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_7",
+					"parent": "root",
+					"pivot": [-24.106672, 8, 48.995552],
+					"rotation": [0, 90, 0]
+				},
+				{
+					"name": "seat_8",
+					"parent": "root",
+					"pivot": [11.004448, 8, 65.6],
+					"rotation": [0, 180, 0]
 				}
 			]
 		}

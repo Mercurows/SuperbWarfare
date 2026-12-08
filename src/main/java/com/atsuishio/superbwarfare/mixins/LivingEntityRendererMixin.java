@@ -38,12 +38,15 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
             if (index < 0 || index >= seats.size()) return;
 
             ci.cancel();
-            var seat = seats.get(index);
-
-            float transformYaw = (float) VehicleVecUtils.getYRotFromVector(vehicle.getTransformDirectionNoOrientation(partialTick, entity));
+            float transformYaw = (float) VehicleVecUtils.getYRotFromVector(vehicle.getTransformDirection(partialTick, entity));
             var passengerWeaponStationYawRot = Axis.YP.rotationDegrees(-transformYaw);
 
-            Quaterniond quaterniond = vehicle.getRotationFromString(seat.transform, partialTick).mul(new Quaterniond(passengerWeaponStationYawRot));
+            // Keep the seat bone's pitch/roll while vanilla supplies interpolated body yaw.
+            Quaterniond quaterniond = new Quaterniond().setFromUnnormalized(vehicle.getSeatTransform(index, partialTick));
+            if (!quaterniond.isFinite() || quaterniond.lengthSquared() < 1.0E-12) {
+                quaterniond = vehicle.getRotationFromString("Default", partialTick);
+            }
+            quaterniond.normalize().mul(new Quaterniond(passengerWeaponStationYawRot));
             Quaternionf quaternionf = new Quaternionf(quaterniond.x, quaterniond.y, quaterniond.z, quaterniond.w);
 
             poseStack.mulPose(quaternionf);

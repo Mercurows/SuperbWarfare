@@ -7668,6 +7668,16 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [0, 29.4, -90]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [0, 34.4, -64]
 				}
 			]
 		}

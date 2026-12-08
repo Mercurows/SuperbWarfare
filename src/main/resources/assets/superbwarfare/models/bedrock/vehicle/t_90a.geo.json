@@ -12913,6 +12913,21 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "seat_1",
+					"parent": "turret",
+					"pivot": [9.5, 18.32128, -17]
+				},
+				{
+					"name": "seat_2",
+					"parent": "turret",
+					"pivot": [-11.328, 28.431824, 4.592]
+				},
+				{
+					"name": "seat_3",
+					"parent": "turret",
+					"pivot": [8.528, 24.795456, 6.196368]
 				}
 			]
 		}

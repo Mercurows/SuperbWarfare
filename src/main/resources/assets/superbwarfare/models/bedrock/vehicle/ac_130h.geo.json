@@ -25865,6 +25865,39 @@
 					"name": "camera_m102",
 					"parent": "root",
 					"pivot": [52.5544, 16.5324, 76.2442]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [13.5, 54, -225]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [32, 38.4, -134.4],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_3",
+					"parent": "root",
+					"pivot": [32, 38.4, 53.504],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_4",
+					"parent": "root",
+					"pivot": [32, 38.4, 76.2442],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_5",
+					"parent": "root",
+					"pivot": [-13.5, 54, -225]
+				},
+				{
+					"name": "seat_6",
+					"parent": "root",
+					"pivot": [0, 51.6, -207.376]
 				}
 			]
 		}

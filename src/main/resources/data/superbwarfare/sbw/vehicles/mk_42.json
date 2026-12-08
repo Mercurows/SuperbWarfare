@@ -4,8 +4,7 @@
   "Seats": {
     "ThirdPersonCameraPos": [0, 1, 8],
     "HidePassenger": true,
-    "Transform": "Turret:main",
-    "Position": [0, 1.886875, 0],
+    "Position": "seat_1",
     "CameraPos": {
       "Position": "driver_camera",
       "ZoomPosition": "driver_zoom_camera",

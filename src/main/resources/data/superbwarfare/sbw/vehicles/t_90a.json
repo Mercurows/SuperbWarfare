@@ -44,8 +44,7 @@
         "ZoomPosition": "driver_zoom_camera",
         "Direction": "barrel"
       },
-      "Transform": "Turret:main",
-      "Position": [0.59375, -0.495545, 1.0625],
+      "Position": "seat_1",
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
       "MinPitch": -5,
@@ -62,12 +61,11 @@
     {
       "ThirdPersonCameraPos": [-0.788148, 1.363636, 4.545455],
       "HidePassenger": true,
-      "Transform": "Turret:main",
       "CameraPos": {
         "Position": "gunner_camera",
         "Direction": "passengerWeaponStationPitch"
       },
-      "Position": [-0.708, 0.136364, -0.287],
+      "Position": "seat_2",
       "Weapons": ["PassengerMachineGun"],
       "CanRotateHead": false,
       "MinPitch": -10,
@@ -82,8 +80,7 @@
     },
     {
       "ThirdPersonCameraPos": [-0.788148, 1.363636, 4.545455],
-      "Transform": "Turret:main",
-      "Position": [0.533, -0.090909, -0.387273],
+      "Position": "seat_3",
       "CanRotateBody": true,
       "RotateWithVehicle": true,
       "MinPitch": -45,

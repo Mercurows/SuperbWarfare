@@ -3102,6 +3102,11 @@
 					"name": "weidinghu",
 					"parent": "top",
 					"pivot": [38.94187, 47.54648, 59.49116]
+				},
+				{
+					"name": "seat_1",
+					"parent": "turret",
+					"pivot": [0, 32, -8]
 				}
 			]
 		}

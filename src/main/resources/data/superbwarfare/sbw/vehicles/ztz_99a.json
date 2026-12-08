@@ -48,8 +48,7 @@
         "ZoomPosition": "driver_zoom_camera",
         "Direction": "Barrel:main"
       },
-      "Transform": "Turret:main",
-      "Position": [0.625, -0.413, 1.063],
+      "Position": "seat_1",
       "Weapons": ["Cannon", "MachineGun"],
       "CanRotateHead": false,
       "MinPitch": -5,
@@ -66,12 +65,11 @@
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "HidePassenger": true,
-      "Transform": "Turret:main",
       "CameraPos": {
         "Position": "gunner_camera",
         "Direction": "passengerWeaponStationPitch"
       },
-      "Position": [-0.918, 0, -0.9],
+      "Position": "seat_2",
       "Weapons": ["PassengerMachineGun"],
       "CanRotateHead": false,
       "MinPitch": -10,
@@ -86,8 +84,7 @@
     },
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
-      "Transform": "Turret:main",
-      "Position": [0.75, 0.15, -0.5],
+      "Position": "seat_3",
       "CanRotateBody": true,
       "RotateWithVehicle": true,
       "MinPitch": -45,
@@ -100,8 +97,7 @@
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "BanHand": true,
-      "Transform": "Vehicle",
-      "Position": [1.75, 0.6, -4.98],
+      "Position": "seat_4",
       "RotateWithVehicle": true,
       "MinYaw": -95,
       "MaxYaw": 95,
@@ -114,8 +110,7 @@
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
       "BanHand": true,
-      "Transform": "Vehicle",
-      "Position": [-1.75, 0.6, -4.98],
+      "Position": "seat_5",
       "RotateWithVehicle": true,
       "MinYaw": -95,
       "MaxYaw": 95,
@@ -231,7 +226,6 @@
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Spread": 0.25,
-      "CrosshairColor": "0xFFC700",
       "Projectile": "superbwarfare:projectile",
       "DefaultZoom": 3,
       "RPM": 450,
