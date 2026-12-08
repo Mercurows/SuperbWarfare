@@ -239,7 +239,7 @@
         ],
         "BoundUpWithAmmoAmount": true,
         "Directions": ["Barrel:main"],
-        "ViewDirection": "Barrel:main"
+        "ShootDirectionForHud": "Barrel:main"
       }
     },
     "SeekMissile": {
@@ -306,7 +306,7 @@
         "ShootPositionForHud": [0, 0.797, 4.219],
         "Positions": [[-1.98, 0.89, 0], [1.98, 0.89, 0]],
         "Directions": ["Barrel:main"],
-        "ViewDirection": "Barrel:main",
+        "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
@@ -438,11 +438,10 @@
   "Turrets": [
     {
       "Id": "main",
-      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [15, 15],
-      "PitchRange": [-60, 10],
+      "BarrelPitchRange": [-60, 10],
       "HasTurnSounds": true
     }
   ]

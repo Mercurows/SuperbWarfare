@@ -61,8 +61,7 @@
       "ShootPos": {
         "Transform": "Barrel:main",
         "Positions": [[0, 0.3, 2.578025]],
-        "Directions": ["Barrel:main"],
-        "ViewPosition": [0, 0.45, 2.0]
+        "Directions": ["Barrel:main"]
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -113,11 +112,10 @@
   "Turrets": [
     {
       "Id": "main",
-      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [20, 15],
-      "PitchRange": [-32.5, 90],
+      "BarrelPitchRange": [-32.5, 90],
       "HasTurnSounds": true
     }
   ]

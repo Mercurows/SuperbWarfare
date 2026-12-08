@@ -4517,7 +4517,9 @@ open fun saveExtraTurretStates(): CompoundTag {
      * active=true（第一人称/瞄准）时角度由客户端直接写入；active=false（第三人称）时走旧视线追随。
      */
     open fun clampTurretAngles() {
-        setTurretYaw(0, Mth.clamp(getTurretYaw(0), -turretMaxYaw, -turretMinYaw))
+        val turret = getTurret(0) ?: return
+        val (minYaw, maxYaw) = turretYawRangeFor(turret)
+        setTurretYaw(0, Mth.clamp(getTurretYaw(0), minYaw, maxYaw))
         setTurretPitch(
             0,
             Mth.clamp(
@@ -4914,7 +4916,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         val stringOrVec3 = data.fireDirectionForHud()
 
         if (stringOrVec3 == null) {
-            return getViewVec(entity, partialTicks)
+            return getShootVec(entity, partialTicks)
         } else if (stringOrVec3.isString) {
             return getVectorFromString(stringOrVec3.string!!, partialTicks, getSeatIndex(entity))
         } else {
@@ -4982,14 +4984,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         return VehicleVecUtils.getShootVec(this, weaponName, partialTicks)
     }
 
-    open fun getViewVec(entity: Entity, partialTicks: Float): Vec3 {
-        return VehicleVecUtils.getViewVec(this, entity, partialTicks)
-    }
-
-    open fun getViewPos(entity: Entity, partialTicks: Float): Vec3? {
-        return VehicleVecUtils.getViewPos(this, entity, partialTicks)
-    }
-
     open fun getSeekVec(entity: Entity?, partialTicks: Float): Vec3? {
         return VehicleVecUtils.getSeekVec(this, entity, partialTicks)
     }
@@ -5003,7 +4997,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         val distance = entityReach * entityReach
         var hitResult = TraceTool.pickNew(eye, 512.0, this)
 
-        val viewVec = getViewVec(shooter, partialTick)
+        val viewVec = getShootVec(shooter, partialTick)
         val toVec = eye.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
         val aabb = boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(1.0)
         val entityHitResult = ProjectileUtil.getEntityHitResult(
@@ -5287,25 +5281,25 @@ open fun saveExtraTurretStates(): CompoundTag {
         /**
          * @return 炮塔最小偏航
          */
-        get() = getTurret(0)?.def?.yawRange?.x ?: 0f
+        get() = getTurret(0)?.def?.turretYawRange?.x ?: 0f
 
     open val turretMaxYaw: Float
         /**
          * @return 炮塔最大偏航
          */
-        get() = getTurret(0)?.def?.yawRange?.y ?: 0f
+        get() = getTurret(0)?.def?.turretYawRange?.y ?: 0f
 
     open val turretMinPitch: Float
         /**
          * @return 炮塔最小俯角
          */
-        get() = getTurret(0)?.def?.pitchRange?.x ?: 0f
+        get() = getTurret(0)?.def?.barrelPitchRange?.x ?: 0f
 
     open val turretMaxPitch: Float
         /**
          * @return 炮塔最大仰角
          */
-        get() = getTurret(0)?.def?.pitchRange?.y ?: 0f
+        get() = getTurret(0)?.def?.barrelPitchRange?.y ?: 0f
 
     open val barrelPosition: Vec3?
         get() = getTurret(0)?.barrelPos

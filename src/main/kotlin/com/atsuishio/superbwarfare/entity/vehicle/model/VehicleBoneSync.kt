@@ -141,8 +141,6 @@ object VehicleBoneSync {
             }
             shootPos.shootPositionForHud?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
             shootPos.shootDirectionForHud?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
-            shootPos.viewPosition?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
-            shootPos.viewDirection?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
         }
         return bones
     }

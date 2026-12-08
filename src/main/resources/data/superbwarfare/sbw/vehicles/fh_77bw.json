@@ -196,8 +196,7 @@
       "ShootPos": {
         "Transform": "Barrel:hmg",
         "Positions": [[0.189274, -0.000372, -0.018681]],
-        "Directions": ["Barrel:hmg"],
-        "ViewPosition": [0.739875, 4.994, 4.6517]
+        "Directions": ["Barrel:hmg"]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -357,8 +356,8 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [1.5, 1.5],
-      "YawRange": [-225, 225],
-      "PitchRange": [0, 55],
+      "TurretYawRange": [-225, 225],
+      "BarrelPitchRange": [0, 55],
       "MaxHealth": 220,
       "CanBurn": true
     },
@@ -367,8 +366,8 @@
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
       "TurnSpeed": [45, 45],
-      "YawRange": [-100, 100],
-      "PitchRange": [-20, 60],
+      "TurretYawRange": [-100, 100],
+      "BarrelPitchRange": [-20, 60],
       "MaxHealth": 60
     }
   ],

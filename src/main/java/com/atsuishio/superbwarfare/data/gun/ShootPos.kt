@@ -30,12 +30,6 @@ data class ShootPos(
     @SerialName("BoundUpWithAmmoAmount")
     val boundUpWithAmmoAmount: Boolean = false,
 
-    @SerialName("ViewPosition")
-    val viewPosition: StringOrVec3? = null,
-
-    @SerialName("ViewDirection")
-    val viewDirection: StringOrVec3? = null,
-
     @SerialName("DefaultTransform")
     val defaultTransform: String = "Default",
 ) {

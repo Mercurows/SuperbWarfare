@@ -516,3 +516,18 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 - `Direction`、`ZoomDirection`、`ThirdPersonDirection` 支持骨骼名/方向名；`Direction` 为 `Bone` 时使用位置骨骼自身旋转。
 - 完全移除 `UseAircraftCamera` 和 `AircraftCameraPos`；武器相机配置使用 `CameraPos`（`DefaultGunData.CameraPos`）。
 
+## 当前炮塔限位字段更名
+
+- `YawRange` → `TurretYawRange`：炮塔本体水平旋转（yaw）限位。
+- `PitchRange` → `BarrelPitchRange`：炮管俯仰（pitch）限位。
+
+## 当前炮塔 yaw 限位基准
+
+- `TurretYawRange` 现在以 `DefaultBarrelDirection.y`（炮塔初始 yaw）为基准，而不是父级正前方。
+- 例如 `DefaultBarrelDirection: [0, 90]`、`TurretYawRange: [-50, 50]` 的有效范围是 `[40, 140]`。
+
+## 当前 ShootPos 清理
+
+- 移除 `ShootPos.ViewPosition` 与 `ShootPos.ViewDirection`。
+- 移除 `VehicleEntity.getViewVec` / `getViewPos` 及对应的 `VehicleVecUtils` 实现；相关调用改用 `getShootVec` / `getZoomPos` / `getCameraPos`。
+

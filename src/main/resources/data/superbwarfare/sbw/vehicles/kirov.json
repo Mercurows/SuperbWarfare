@@ -231,9 +231,7 @@
           [0, 2.875, 1.6875]
         ],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["DeltaMovement"],
-        "ViewPosition": [0, 0.75, -4],
-        "ViewDirection": "Bomb"
+        "Directions": ["DeltaMovement"]
       },
       "ProjectileDummyInfo": {
         "Offset": [0, 0, 0],

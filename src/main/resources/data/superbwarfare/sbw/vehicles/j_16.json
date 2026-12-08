@@ -148,9 +148,7 @@
         "Transform": "Vehicle",
         "ShootPositionForHud": [1.234, 0.5625, 0],
         "Positions": [[4.97, 1.19, 0], [3.96, 1.1166, 0], [-3.96, 1.1166, 0], [-4.97, 1.19, 0]],
-        "BoundUpWithAmmoAmount": true,
-        "ViewPosition": [1.234, 0.5625, 0],
-        "ViewDirection": "Passenger"
+        "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",

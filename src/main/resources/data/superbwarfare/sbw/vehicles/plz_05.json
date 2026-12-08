@@ -276,8 +276,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [2, 1.5],
-      "PitchRange": [-3, 65],
-      "MaxHealth": 50,
+      "BarrelPitchRange": [-3, 65],
       "CanBurn": true
     }
   ]

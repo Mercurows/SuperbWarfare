@@ -342,11 +342,10 @@
   "Turrets": [
     {
       "Id": "nacelle",
-      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [20, 20],
-      "PitchRange": [-75, 5],
+      "BarrelPitchRange": [-75, 5],
       "HasTurnSounds": false,
       "Stabilized": false
     }

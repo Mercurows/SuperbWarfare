@@ -100,7 +100,7 @@ object TraceTool {
         val distance = entityReach * entityReach
         var hitResult = pickNew(eye, 512.0, vehicle)
 
-        val viewVec = vehicle.getViewVec(shooter, partialTick)
+        val viewVec = vehicle.getShootVec(shooter, partialTick)
         val toVec = eye.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
         val aabb = vehicle.boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(1.0)
         val entityHitResult = ProjectileUtil.getEntityHitResult(

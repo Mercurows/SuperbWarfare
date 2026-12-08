@@ -434,45 +434,41 @@
   "Turrets": [
     {
       "Id": "m61a",
-      "MaxHealth": 50,
       "YawBone": "turret_m61a_yaw",
       "PitchBone": "turret_m61a_pitch",
       "TurnSpeed": [12, 12],
-      "YawRange": [-180, 180],
-      "PitchRange": [-90, 90],
+      "TurretYawRange": [-15, 15],
+      "BarrelPitchRange": [-40, -15],
       "DefaultBarrelDirection": [31.49996717099726, 90],
       "Stabilized": false
     },
     {
       "Id": "m61b",
-      "MaxHealth": 50,
       "YawBone": "turret_m61b_yaw",
       "PitchBone": "turret_m61b_pitch",
       "TurnSpeed": [12, 12],
-      "YawRange": [-180, 180],
-      "PitchRange": [-90, 90],
+      "TurretYawRange": [-15, 15],
+      "BarrelPitchRange": [-40, -15],
       "DefaultBarrelDirection": [31.49996717099726, 90],
       "Stabilized": false
     },
     {
       "Id": "bofors",
-      "MaxHealth": 50,
       "YawBone": "turret_bofors_yaw",
       "PitchBone": "turret_bofors_pitch",
       "TurnSpeed": [12, 12],
-      "YawRange": [-180, 180],
-      "PitchRange": [-90, 90],
+      "TurretYawRange": [-15, 15],
+      "BarrelPitchRange": [-60, 5],
       "DefaultBarrelDirection": [25.000110212743436, 90],
       "Stabilized": false
     },
     {
       "Id": "m102",
-      "MaxHealth": 50,
       "YawBone": "turret_m102_yaw",
       "PitchBone": "turret_m102_pitch",
       "TurnSpeed": [12, 12],
-      "YawRange": [-180, 180],
-      "PitchRange": [-90, 90],
+      "TurretYawRange": [-180, 180],
+      "BarrelPitchRange": [-35, -5],
       "DefaultBarrelDirection": [19.99998814766453, 90],
       "Stabilized": false
     }

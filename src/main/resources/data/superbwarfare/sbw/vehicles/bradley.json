@@ -280,7 +280,7 @@
         "Transform": "Turret:main",
         "Positions": [[1.795, 1.122, 0.218], [1.451, 0.465, 0.218]],
         "Directions": ["Barrel:main"],
-        "ViewDirection": "Barrel:main"
+        "ShootDirectionForHud": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
       "SoundInfo": {
@@ -425,11 +425,10 @@
   "Turrets": [
     {
       "Id": "main",
-      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [12.5, 10],
-      "PitchRange": [-10, 60],
+      "BarrelPitchRange": [-10, 60],
       "HasTurnSounds": true,
       "CanBurn": true
     }

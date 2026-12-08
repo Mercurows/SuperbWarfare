@@ -15,7 +15,7 @@ open class Plz05Entity(type: EntityType<Plz05Entity>, world: Level) : SpArtiller
 
         if (getNthEntity(turretControllerSeatFor(0)) == null) {
             if (deltaMovement.horizontalDistanceSqr() > 0.007) {
-                shootVec = getViewVec(this, 1f).toVector3f()
+                shootVec = getShootVec(this, 1f).toVector3f()
                 if (shootVec.toVec3().angleTo(getShootVec("Main", 1f)) < 0.1) {
                     lockTurret = true
                 }
