@@ -45,12 +45,12 @@ object VehicleClientUtils {
         val seat = vehicle.computed().seats().getOrNull(index)
         val gunData = vehicle.getGunData(player)
         if (seat != null) {
-            // 新第三人称：使用骨骼位置，但旋转仍按旧 UseAircraftCamera（yaw/pitch + 自由视角，不带 roll）
+            // 新第三人称：使用骨骼位置，旋转仍按载具 yaw/pitch + 自由视角，不带 roll
             if (!isFirstPerson && !zoom &&
-                VehicleCameraBoneUtils.getThirdPersonBone(vehicle, index) != null &&
-                VehicleCameraBoneUtils.getThirdPersonBoneOffset(vehicle, partialTicks, index) != null
+                VehicleCameraUtils.getThirdPersonBone(vehicle, index) != null &&
+                VehicleCameraUtils.getThirdPersonBoneOffset(vehicle, partialTicks, index) != null
             ) {
-                val allowFree = VehicleCameraBoneUtils.hasThirdPersonFreeCamera(vehicle, index)
+                val allowFree = VehicleCameraUtils.hasThirdPersonFreeCamera(vehicle, index)
                 return Vec2(
                     (vehicle.getYaw(partialTicks) - if (allowFree) ClientMouseHandler.freeCameraYaw else 0.0).toFloat(),
                     (vehicle.getPitch(partialTicks) + if (allowFree) ClientMouseHandler.freeCameraPitch else 0.0).toFloat()
@@ -58,7 +58,7 @@ object VehicleClientUtils {
             }
             // 骨骼视角（新系统）：由 VehicleBoneCamera 在更底层直接接管 Camera 的位置与四元数朝向，
             // 这里不再返回任何欧拉角/手写相机数据，避免旧链路参与
-            if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) return null
+            if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) return null
 
             val data = seat.cameraPos
             if (data != null) {
@@ -66,17 +66,6 @@ object VehicleClientUtils {
                     return Vec2(
                         -getYRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat(),
                         -getXRotFromVector(vehicle.getViewVec(player, partialTicks)).toFloat()
-                    )
-                }
-                if (vehicle.useAircraftCamera(index)) {
-                    val allowFree = if (isFirstPerson || zoom) {
-                        VehicleCameraBoneUtils.hasFirstPersonFreeCamera(vehicle, index)
-                    } else {
-                        VehicleCameraBoneUtils.hasThirdPersonFreeCamera(vehicle, index)
-                    }
-                    return Vec2(
-                        (vehicle.getYaw(partialTicks) - if (allowFree) ClientMouseHandler.freeCameraYaw else 0.0).toFloat(),
-                        (vehicle.getPitch(partialTicks) + if (allowFree) ClientMouseHandler.freeCameraPitch else 0.0).toFloat()
                     )
                 }
                 if (zoom || isFirstPerson) {
@@ -123,8 +112,8 @@ object VehicleClientUtils {
         val index = vehicle.getSeatIndex(player)
         val seat = vehicle.computed().seats().getOrNull(index)
         if (seat != null) {
-            if (!isFirstPerson && !zoom && VehicleCameraBoneUtils.getThirdPersonBone(vehicle, index) != null) {
-                val offset = VehicleCameraBoneUtils.getThirdPersonBoneOffset(vehicle, partialTicks, index) ?: return null
+            if (!isFirstPerson && !zoom && VehicleCameraUtils.getThirdPersonBone(vehicle, index) != null) {
+                val offset = VehicleCameraUtils.getThirdPersonBoneOffset(vehicle, partialTicks, index) ?: return null
                 val transform = vehicle.getClientVehicleTransform(partialTicks)
                 val maxCameraPosition = transformPosition(
                     transform,
@@ -135,7 +124,7 @@ object VehicleClientUtils {
                 return maxCameraPosition.maxZoom(transform)
             }
             // 骨骼视角（新系统）：由 VehicleBoneCamera 底层接管，这里直接交给原版/旧链路
-            if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) return null
+            if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) return null
 
             val data = seat.cameraPos
             val gunData = vehicle.getGunData(player)
@@ -150,15 +139,6 @@ object VehicleClientUtils {
                     } else {
                         vehicle.getCameraPos(player, partialTicks)
                     }
-                } else if (vehicle.useAircraftCamera(index)) {
-                    val transform = vehicle.getClientVehicleTransform(partialTicks)
-                    val maxCameraPosition = transformPosition(
-                        transform,
-                        data.aircraftCameraPos.x,
-                        data.aircraftCameraPos.y + 0.1 * ClientMouseHandler.custom3pDistanceLerp,
-                        data.aircraftCameraPos.z - ClientMouseHandler.custom3pDistanceLerp
-                    )
-                    return maxCameraPosition.maxZoom(transform)
                 }
             }
             return null

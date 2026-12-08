@@ -2,75 +2,39 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
-import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
-import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.data.StringOrVec3
 import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
+import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import org.joml.Matrix4d
+import org.joml.Matrix4f
 import org.joml.Quaterniond
 import org.joml.Quaternionf
-import org.joml.Matrix4f
 import org.joml.Vector3d
 import org.joml.Vector3f
 import org.joml.Vector4d
 import java.lang.Math
 
 @OnlyIn(Dist.CLIENT)
-object VehicleCameraBoneUtils {
+object VehicleCameraUtils {
 
     private val warnedMissingBones = HashSet<String>()
     internal class BoneAnchor(val transform: Matrix4f, val pivot: Vector3f)
 
-    @JvmStatic
-    fun getCameraBone(seat: SeatInfo?): CameraBone? {
-        val data = seat?.cameraBone ?: return null
-        return if (data.bone.isBlank()) null else data
-    }
-
     /**
-     * 当前选中武器自带的 CameraBone（如投弹睞准镜）。
-     * 武器未配置时返回 null。
+     * 合并后的座位 CameraPos；只有配置了骨骼位置（Position/ZoomPosition/ThirdPersonPosition）
+     * 时才视为骨骼相机。
      */
     @JvmStatic
-    fun getWeaponCameraBone(vehicle: VehicleEntity, seatIndex: Int): CameraBone? {
-        return vehicle.getGunData(seatIndex)?.get(GunProp.CAMERA_BONE)
-    }
-
-    /**
-     * 将武器 CameraBone 覆盖到座位 CameraBone 上：
-     * - Bone / Direction / ZoomBone / ZoomDirection / ThirdPersonBone 逐项非空则覆盖，否则继承座位；
-     * - 因为武器常只配 ZoomBone/ZoomDirection，这样可在保留座位基础跟踪的同时覆盖瞄准鏅。
-     */
-    @JvmStatic
-    fun mergeCameraBone(base: CameraBone?, override: CameraBone?): CameraBone? {
-        if (override == null) return base
-        if (base == null) return override
-        val merged = CameraBone()
-        merged.bone = override.bone.ifBlank { base.bone }
-        merged.direction = if (override.direction.isNotBlank() && override.direction != CameraBone.DIRECTION_BONE) {
-            override.direction
-        } else {
-            base.direction
-        }
-        merged.zoomBone = override.zoomBone?.takeIf { it.isNotBlank() } ?: base.zoomBone
-        merged.zoomDirection = override.zoomDirection?.takeIf { it.isNotBlank() } ?: base.zoomDirection
-        merged.thirdPersonBone = override.thirdPersonBone?.takeIf { it.isNotBlank() } ?: base.thirdPersonBone
-        merged.thirdPersonDirection = override.thirdPersonDirection?.takeIf { it.isNotBlank() } ?: base.thirdPersonDirection
-        merged.hasFirstPersonFreeCamera = override.hasFirstPersonFreeCamera ?: base.hasFirstPersonFreeCamera
-        merged.hasThirdPersonFreeCamera = override.hasThirdPersonFreeCamera ?: base.hasThirdPersonFreeCamera
-        return merged
-    }
-
-    @JvmStatic
-    fun getCameraBone(vehicle: VehicleEntity, seatIndex: Int): CameraBone? {
+    fun getBoneCameraPos(vehicle: VehicleEntity, seatIndex: Int): CameraPos? {
         // 吊舱模式：当前武器 UseNacelleCamera 且正在瞄准时切换到模型里的 nacelle_camera。
         val local = mc.player
         if (local != null && local.vehicle === vehicle && vehicle.getSeatIndex(local) == seatIndex &&
@@ -78,53 +42,125 @@ object VehicleCameraBoneUtils {
         ) {
             val instance = getMainModelInstance(vehicle)
             if (instance?.getBone("nacelle_camera") != null) {
-                val nacelle = CameraBone()
-                nacelle.bone = "nacelle_camera"
-                nacelle.direction = CameraBone.DIRECTION_BONE
-                nacelle.thirdPersonBone = "nacelle_camera"
-                nacelle.thirdPersonDirection = "nacelle_camera"
-                nacelle.hasFirstPersonFreeCamera = false
-                nacelle.hasThirdPersonFreeCamera = false
-                return nacelle
+                return CameraPos().apply {
+                    position = StringOrVec3("nacelle_camera")
+                    direction = StringOrVec3(CameraPos.DIRECTION_BONE)
+                    thirdPersonPosition = StringOrVec3("nacelle_camera")
+                    thirdPersonDirection = StringOrVec3("nacelle_camera")
+                    hasFirstPersonFreeCamera = false
+                    hasThirdPersonFreeCamera = false
+                }
             }
         }
         val seat = vehicle.computed().seats().getOrNull(seatIndex)
-        val merged = mergeCameraBone(seat?.cameraBone, getWeaponCameraBone(vehicle, seatIndex))
+        val merged = mergeCameraPos(seat?.cameraPos, getWeaponCameraPos(vehicle, seatIndex))
             ?: return null
-        return if (merged.bone.isBlank()) null else merged
+        return if (hasBonePosition(merged)) merged else null
+    }
+
+    @JvmStatic
+    fun hasBoneCamera(vehicle: VehicleEntity, seatIndex: Int): Boolean {
+        val cameraPos = getBoneCameraPos(vehicle, seatIndex) ?: return false
+        return getBoneNames(cameraPos, false).isNotEmpty()
+    }
+
+    /** 当前选中武器自带的 CameraPos（如投弹瞄准镜），未配置时返回 null。 */
+    @JvmStatic
+    fun getWeaponCameraPos(vehicle: VehicleEntity, seatIndex: Int): CameraPos? {
+        return vehicle.getGunData(seatIndex)?.get(GunProp.CAMERA_POS)
     }
 
     /**
-     * 当前座位在第一人称（含载具瞄准）视角下是否允许自由视角。
-     * 由座位 CameraBone 的 HasFirstPersonFreeCamera 决定，未配置时保持旧行为（允许）。
+     * 将武器 CameraPos 覆盖到座位 CameraPos 上：
+     * 位置/方向/第三人称/自由视角开关逐项非空则覆盖，否则继承座位。
      */
+    @JvmStatic
+    fun mergeCameraPos(base: CameraPos?, override: CameraPos?): CameraPos? {
+        if (override == null) return base
+        if (base == null) return override
+        fun StringOrVec3?.isNormalValue(): Boolean {
+            if (this == null) return false
+            if (isVec3) return true
+            return !string.isNullOrBlank()
+        }
+        return CameraPos().apply {
+            transform = base.transform
+            position = if (override.position.isNormalValue()) override.position else base.position
+            zoomPosition = if (override.zoomPosition.isNormalValue()) override.zoomPosition else base.zoomPosition
+            // 旧 CameraBone 的默认 Direction 是 "Bone"：作为覆盖值时表示继承座位方向，
+            // 只有明确写了骨骼名/方向名时才覆盖。
+            val overrideDirection = override.direction
+            val overrideDirectionExplicit = overrideDirection != null && (
+                overrideDirection.isVec3 ||
+                    (!overrideDirection.string.isNullOrBlank() && overrideDirection.string != CameraPos.DIRECTION_BONE)
+                )
+            direction = if (overrideDirectionExplicit) overrideDirection else base.direction
+            zoomDirection = if (override.zoomDirection.isNormalValue()) override.zoomDirection else base.zoomDirection
+            thirdPersonPosition =
+                if (override.thirdPersonPosition.isNormalValue()) override.thirdPersonPosition else base.thirdPersonPosition
+            thirdPersonDirection =
+                if (override.thirdPersonDirection.isNormalValue()) override.thirdPersonDirection else base.thirdPersonDirection
+            hasFirstPersonFreeCamera =
+                override.hasFirstPersonFreeCamera ?: base.hasFirstPersonFreeCamera
+            hasThirdPersonFreeCamera =
+                override.hasThirdPersonFreeCamera ?: base.hasThirdPersonFreeCamera
+            useFixedCameraPos = base.useFixedCameraPos
+            useSimulate3P = base.useSimulate3P
+            simulate3PPos = base.simulate3PPos
+        }
+    }
+
+    /**
+     * 是否至少有一个位置字段是骨骼名（字符串）。
+     * 只有这种情况下才走骨骼相机；坐标形式的 CameraPos 仍走旧式相机链路。
+     */
+    @JvmStatic
+    fun hasBonePosition(cameraPos: CameraPos?): Boolean {
+        if (cameraPos == null) return false
+        return cameraPos.position?.isString == true ||
+                cameraPos.zoomPosition?.isString == true ||
+                cameraPos.thirdPersonPosition?.isString == true
+    }
+
     @JvmStatic
     fun hasFirstPersonFreeCamera(vehicle: VehicleEntity, seatIndex: Int): Boolean {
         val seat = vehicle.computed().seats().getOrNull(seatIndex) ?: return true
-        return seat.cameraBone?.hasFirstPersonFreeCamera ?: true
+        val merged = mergeCameraPos(seat.cameraPos, getWeaponCameraPos(vehicle, seatIndex))
+        return merged?.hasFirstPersonFreeCamera ?: true
     }
 
-    /**
-     * 当前座位在第三人称视角下是否允许自由视角。
-     * 由座位 CameraBone 的 HasThirdPersonFreeCamera 决定，未配置时保持旧行为（允许）。
-     */
     @JvmStatic
     fun hasThirdPersonFreeCamera(vehicle: VehicleEntity, seatIndex: Int): Boolean {
         val seat = vehicle.computed().seats().getOrNull(seatIndex) ?: return true
-        return seat.cameraBone?.hasThirdPersonFreeCamera ?: true
+        val merged = mergeCameraPos(seat.cameraPos, getWeaponCameraPos(vehicle, seatIndex))
+        return merged?.hasThirdPersonFreeCamera ?: true
     }
 
-    /** 当前生效的第三人称骨骼（座位与当前武器 CameraBone 合并后） */
+    /** 当前生效的第三人称位置骨骼（座位与当前武器 CameraPos 合并后）。 */
     @JvmStatic
     fun getThirdPersonBone(vehicle: VehicleEntity, seatIndex: Int): String? {
-        return getCameraBone(vehicle, seatIndex)?.thirdPersonBone?.takeIf { it.isNotBlank() }
+        return getBoneCameraPos(vehicle, seatIndex)
+            ?.thirdPersonPosition?.takeIf { it.isString }?.string?.takeIf { it.isNotBlank() }
+    }
+
+    /** 第三人称位置骨骼名（未合并的座位配置）。 */
+    @JvmStatic
+    fun getThirdPersonBone(seat: SeatInfo?): String? {
+        return seat?.cameraPos?.thirdPersonPosition?.takeIf { it.isString }?.string?.takeIf { it.isNotBlank() }
+    }
+
+    /** 第三人称方向配置（骨骼名/方向名）。 */
+    @JvmStatic
+    fun getThirdPersonDirection(vehicle: VehicleEntity, seatIndex: Int): StringOrVec3? {
+        return getBoneCameraPos(vehicle, seatIndex)?.thirdPersonDirection
     }
 
     @JvmStatic
     fun getCameraPosition(vehicle: VehicleEntity, partialTicks: Float, zoom: Boolean, seatIndex: Int): Vec3? {
-        val cameraBone = getCameraBone(vehicle, seatIndex) ?: return null
+        val cameraPos = getBoneCameraPos(vehicle, seatIndex) ?: return null
         val instance = getMainModelInstance(vehicle) ?: return null
-        val boneNames = getBoneNames(cameraBone, zoom)
+        val boneNames = getBoneNames(cameraPos, zoom)
+        if (boneNames.isEmpty()) return null
 
         applyVehicleBonePose(vehicle, instance, partialTicks)
 
@@ -136,20 +172,11 @@ object VehicleCameraBoneUtils {
         return bonePositionToWorld(vehicle, partialTicks, anchor)
     }
 
-    /** 第三人称位置骨骼名（如 ju_87 驾驶员的 driver_3p_camera） */
-    @JvmStatic
-    fun getThirdPersonBone(seat: SeatInfo?): String? {
-        val data = seat?.cameraBone ?: return null
-        return data.thirdPersonBone?.takeIf { it.isNotBlank() }
-    }
-
     /**
      * 计算第三人称骨骼在载具逻辑（数据）坐标系中的偏移（相对 rotateOffsetHeight 枢轴）。
-     * 与旧 CameraPos.AircraftCameraPos 同一坐标系，供 getClientVehicleTransform + 旧式环视/滚轮公式复现 UseAircraftCamera。
      */
     @JvmStatic
     fun getThirdPersonBoneOffset(vehicle: VehicleEntity, partialTicks: Float, seatIndex: Int): Vec3? {
-        val seat = vehicle.computed().seats().getOrNull(seatIndex) ?: return null
         val boneName = getThirdPersonBone(vehicle, seatIndex) ?: return null
         val instance = getMainModelInstance(vehicle) ?: return null
         applyVehicleBonePose(vehicle, instance, partialTicks)
@@ -167,9 +194,10 @@ object VehicleCameraBoneUtils {
 
     @JvmStatic
     fun getCameraDirection(vehicle: VehicleEntity, partialTicks: Float, zoom: Boolean, seatIndex: Int): Vec3? {
-        val cameraBone = getCameraBone(vehicle, seatIndex) ?: return null
+        val cameraPos = getBoneCameraPos(vehicle, seatIndex) ?: return null
         val instance = getMainModelInstance(vehicle) ?: return null
-        val boneNames = getBoneNames(cameraBone, zoom)
+        val boneNames = getBoneNames(cameraPos, zoom)
+        if (boneNames.isEmpty()) return null
 
         applyVehicleBonePose(vehicle, instance, partialTicks)
 
@@ -178,26 +206,38 @@ object VehicleCameraBoneUtils {
             return null
         }
 
-        val directionSource = if (zoom) (cameraBone.zoomDirection ?: cameraBone.direction) else cameraBone.direction
-        if (!directionSource.isNullOrBlank() && directionSource != CameraBone.DIRECTION_BONE) {
-            val boneRotation = resolveBoneRotation(instance, directionSource)
-            if (boneRotation != null) {
-                return boneDirectionToWorld(vehicle, partialTicks, boneRotation)
+        val source = getDirectionSource(cameraPos, zoom)
+        if (source != null && source.isString) {
+            val directionName = source.string?.trim().orEmpty()
+            if (directionName.isNotEmpty() && directionName != CameraPos.DIRECTION_BONE) {
+                val boneRotation = resolveBoneRotation(instance, directionName)
+                if (boneRotation != null) {
+                    return boneDirectionToWorld(vehicle, partialTicks, boneRotation)
+                }
+                return vehicle.getVectorFromString(directionName, partialTicks, seatIndex)
             }
-            return vehicle.getVectorFromString(directionSource, partialTicks, seatIndex)
         }
 
         return boneDirectionToWorld(vehicle, partialTicks, anchor.transform)
     }
 
-    internal fun getBoneNames(cameraBone: CameraBone, zoom: Boolean): List<String> {
-        if (!zoom) return listOf(cameraBone.bone)
+    /** 当前生效的方向配置：瞄准时优先 ZoomDirection，否则 Direction。 */
+    @JvmStatic
+    fun getDirectionSource(cameraPos: CameraPos?, zoom: Boolean): StringOrVec3? {
+        if (cameraPos == null) return null
+        return if (zoom) (cameraPos.zoomDirection ?: cameraPos.direction) else cameraPos.direction
+    }
 
-        val zoomBone = cameraBone.zoomBone
-        return if (zoomBone.isNullOrBlank() || zoomBone == cameraBone.bone) {
-            listOf(cameraBone.bone)
+    internal fun getBoneNames(cameraPos: CameraPos, zoom: Boolean): List<String> {
+        val baseBone = cameraPos.position?.takeIf { it.isString }?.string?.takeIf { it.isNotBlank() }
+            ?: return emptyList()
+        if (!zoom) return listOf(baseBone)
+
+        val zoomBone = cameraPos.zoomPosition?.takeIf { it.isString }?.string?.takeIf { it.isNotBlank() }
+        return if (zoomBone.isNullOrBlank() || zoomBone == baseBone) {
+            listOf(baseBone)
         } else {
-            listOf(zoomBone, cameraBone.bone)
+            listOf(zoomBone, baseBone)
         }
     }
 
@@ -211,12 +251,7 @@ object VehicleCameraBoneUtils {
     private fun applyVehicleBonePose(vehicle: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float) {
         instance.resetPose()
 
-        val turretYaw = Mth.lerp(partialTicks, vehicle.getTurretYawO(0), vehicle.getTurretYaw(0))
-        val turretPitch = Mth.lerp(partialTicks, vehicle.getTurretPitchO(0), vehicle.getTurretPitch(0))
-
-
-
-        // 额外炮塔（hmg 等）也必须同步到骨骼；否则 HUD/旧 CameraBoneUtils 路径会拿到静态骨骼
+        // 额外炮塔（hmg 等）也必须同步到骨骼；否则 HUD/相机路径会拿到静态骨骼
         for (turret in vehicle.turrets) {
             val extraYaw = Mth.lerp(partialTicks, turret.yawO, turret.yaw)
             instance.getBone(turret.def.yawBone)?.rotation?.rotationY(
@@ -344,7 +379,7 @@ object VehicleCameraBoneUtils {
         val key = "position#" + vehicle.type.descriptionId + "#" + boneName
         if (warnedMissingBones.add(key)) {
             Mod.LOGGER.warn(
-                "[CameraBone] 载具 {} 的模型里找不到可用的摄像机骨骼 {}" +
+                "[CameraPos] 载具 {} 的模型里找不到可用的摄像机骨骼 {}" +
                         "（骨骼需要在主模型里存在，且名字包含 camera 以便烘焙时保留为运行时骨骼），已回退到旧的手写视角系统",
                 vehicle.type.descriptionId, boneName
             )

@@ -3,9 +3,9 @@ package com.atsuishio.superbwarfare.client.camera
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone
+import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraBoneUtils
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.tools.getMaxZoom
@@ -63,13 +63,13 @@ object VehicleBoneCamera {
         val point = data.get(GunProp.SHOOT_POS)
         val boneName = point.boneAt(data.fireIndex.get(), data.ammo.get())
         if (boneName != null && renderer != null) {
-            val instance = VehicleCameraBoneUtils.getMainModelInstance(vehicle)
+            val instance = VehicleCameraUtils.getMainModelInstance(vehicle)
             if (instance != null) {
                 val yaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
                 // Use the visible SBM animation/custom-part pose, not the independent server skeleton.
                 // Like the bone camera, this reads animation state without ticking it again.
                 renderer.poseModelForCamera(vehicle, instance, partialTicks, yaw)
-                VehicleCameraBoneUtils.resolveBoneAnchor(instance, listOf(boneName))?.let { anchor ->
+                VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName))?.let { anchor ->
                     val transform = Matrix4d(renderer.buildCameraModelTransform(vehicle, partialTicks, yaw))
                         .mul(Matrix4d(anchor.transform))
                     val position = transform.transformPosition(Vector3d(
@@ -133,7 +133,7 @@ object VehicleBoneCamera {
         if (vehicle == null || player == null) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return false
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, seatIndex) == null) return false
+        if (!VehicleCameraUtils.hasBoneCamera(vehicle, seatIndex)) return false
         return ClientEventHandler.zoomVehicle || mc.options.cameraType == CameraType.FIRST_PERSON
     }
 
@@ -145,8 +145,8 @@ object VehicleBoneCamera {
         if (mc.options.cameraType == CameraType.FIRST_PERSON) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return false
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, seatIndex) == null) return false
-        return VehicleCameraBoneUtils.getThirdPersonBone(vehicle, seatIndex) != null
+        if (!VehicleCameraUtils.hasBoneCamera(vehicle, seatIndex)) return false
+        return VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) != null
     }
 
     /**
@@ -154,18 +154,18 @@ object VehicleBoneCamera {
      * - 位置直接绑定到 ThirdPersonBone 的世界位置（含 body roll）；
      * - 基础朝向 = 载具本体朝向（含 roll）；
      * - 自由视角 = 在本体局部轴上叠加 freeYaw/freePitch（保留旧方向感）；
-     * - 滚轮距离沿本体后方/上方平移（与旧 UseAircraftCamera 的 z-/y+ 方向一致，但随 body roll 旋转）。
+     * - 滚轮距离沿本体后方/上方平移（与载具后方/上方方向一致，但随 body roll 旋转）。
      */
     @JvmStatic
     fun resolveThirdPerson(vehicle: VehicleEntity, seatIndex: Int, partialTicks: Float): RigidView? {
-        val boneName = VehicleCameraBoneUtils.getThirdPersonBone(vehicle, seatIndex) ?: return null
-        val instance = VehicleCameraBoneUtils.getMainModelInstance(vehicle) ?: return null
+        val boneName = VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) ?: return null
+        val instance = VehicleCameraUtils.getMainModelInstance(vehicle) ?: return null
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*> ?: return null
         val entityYaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
 
         renderer.poseModelForCamera(vehicle, instance, partialTicks, entityYaw)
 
-        val anchor = VehicleCameraBoneUtils.resolveBoneAnchor(instance, listOf(boneName)) ?: return null
+        val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName)) ?: return null
         val modelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
@@ -178,10 +178,11 @@ object VehicleBoneCamera {
 
         // 基础朝向：默认使用第三人称定位点自身的世界旋转；
         // 若配置 ThirdPersonDirection，则位置仍用 ThirdPersonBone，旋转改用指定方向骨骼。
-        val cameraBone = VehicleCameraBoneUtils.getCameraBone(vehicle, seatIndex)
-        val thirdDirection = cameraBone?.thirdPersonDirection?.takeIf { it.isNotBlank() }
+        val cameraPos = VehicleCameraUtils.getBoneCameraPos(vehicle, seatIndex)
+        val thirdDirection = cameraPos?.thirdPersonDirection?.takeIf { it.isString }
+            ?.string?.takeIf { it.isNotBlank() }
         val directionRotation = if (thirdDirection != null) {
-            VehicleCameraBoneUtils.resolveBoneRotation(instance, thirdDirection)
+            VehicleCameraUtils.resolveBoneRotation(instance, thirdDirection)
         } else {
             null
         }
@@ -209,9 +210,9 @@ object VehicleBoneCamera {
                 .mul(CAMERA_TO_MODEL)
         }
 
-        // 自由视角：与旧 UseAircraftCamera 一致的“世界 Y yaw + 相机局部 pitch”；roll=0 时严格等价 (yaw-freeYaw, pitch+freePitch)
-        // 座位 CameraBone 的 HasThirdPersonFreeCamera 关闭时，第三人称相机固定跟随本体朝向
-        val allowFree = VehicleCameraBoneUtils.hasThirdPersonFreeCamera(vehicle, seatIndex)
+        // 自由视角：与载具本体朝向一致的“世界 Y yaw + 相机局部 pitch”；roll=0 时严格等价 (yaw-freeYaw, pitch+freePitch)
+        // 座位 CameraPos 的 HasThirdPersonFreeCamera 关闭时，第三人称相机固定跟随本体朝向
+        val allowFree = VehicleCameraUtils.hasThirdPersonFreeCamera(vehicle, seatIndex)
         val qFree = if (allowFree) {
             Quaternionf()
                 .rotationY(ClientMouseHandler.freeCameraYaw.toFloat() * Mth.DEG_TO_RAD)
@@ -254,7 +255,7 @@ object VehicleBoneCamera {
         rotationDelta.transform(rootOffset)
         position = Vec3(root.x + rootOffset.x, root.y + rootOffset.y, root.z + rootOffset.z)
 
-        // 保留旧 UseAircraftCamera 的遮挡裁剪：从载具枢轴向目标相机位置做连线检测
+        // 保留第三人称遮挡裁剪：从载具枢轴向目标相机位置做连线检测
         position = getMaxZoom(
             vehicle.getClientVehicleTransform(partialTicks),
             Vector4d(position.x, position.y, position.z, 1.0)
@@ -265,15 +266,16 @@ object VehicleBoneCamera {
 
     @JvmStatic
     fun resolve(vehicle: VehicleEntity, seatIndex: Int, partialTicks: Float, zoom: Boolean): RigidView? {
-        val cameraBone = VehicleCameraBoneUtils.getCameraBone(vehicle, seatIndex) ?: return null
-        val instance = VehicleCameraBoneUtils.getMainModelInstance(vehicle) ?: return null
+        val cameraPos = VehicleCameraUtils.getBoneCameraPos(vehicle, seatIndex) ?: return null
+        val instance = VehicleCameraUtils.getMainModelInstance(vehicle) ?: return null
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*> ?: return null
         val entityYaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
 
         renderer.poseModelForCamera(vehicle, instance, partialTicks, entityYaw)
 
-        val boneNames = VehicleCameraBoneUtils.getBoneNames(cameraBone, zoom)
-        val anchor = VehicleCameraBoneUtils.resolveBoneAnchor(instance, boneNames) ?: return null
+        val boneNames = VehicleCameraUtils.getBoneNames(cameraPos, zoom)
+        if (boneNames.isEmpty()) return null
+        val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, boneNames) ?: return null
         val modelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
@@ -284,14 +286,15 @@ object VehicleBoneCamera {
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z) + offset.z
         )
 
-        val directionSource = if (zoom) (cameraBone.zoomDirection ?: cameraBone.direction) else cameraBone.direction
+        val directionSource = VehicleCameraUtils.getDirectionSource(cameraPos, zoom)
+        val directionName = directionSource?.takeIf { it.isString }?.string?.trim().orEmpty()
         val boneWorldRotation = Quaternionf(modelToWorldRotation)
             .mul(Quaternionf().setFromUnnormalized(Matrix3f(anchor.transform)))
 
-        val orientation = if (directionSource.isNullOrBlank() || directionSource == CameraBone.DIRECTION_BONE) {
+        val orientation = if (directionName.isEmpty() || directionName == CameraPos.DIRECTION_BONE) {
             Quaternionf(boneWorldRotation).mul(CAMERA_TO_MODEL)
         } else {
-            val directionBone = VehicleCameraBoneUtils.resolveBoneRotation(instance, directionSource)
+            val directionBone = VehicleCameraUtils.resolveBoneRotation(instance, directionName)
             var directionWorld: Quaternionf? = null
             val forward = if (directionBone != null) {
                 directionWorld = Quaternionf(modelToWorldRotation)
@@ -299,7 +302,7 @@ object VehicleBoneCamera {
                 val f = directionWorld!!.transform(Vector3f(0f, 0f, -1f))
                 Vec3(f.x.toDouble(), f.y.toDouble(), f.z.toDouble())
             } else {
-                vehicle.getVectorFromString(directionSource, partialTicks, seatIndex)
+                vehicle.getVectorFromString(directionName, partialTicks, seatIndex)
             }
             var upHint = boneWorldRotation.transform(Vector3f(0f, 1f, 0f))
             val verticalDot = forward.x * upHint.x + forward.y * upHint.y + forward.z * upHint.z
@@ -310,10 +313,10 @@ object VehicleBoneCamera {
         }
 
         // 主驾飞行员第一人称/瞄准也保留自由视角（基于骨骼基础朝向；第三人称由 resolveThirdPerson 处理）。
-        // 仅 ThirdPersonBone 存在的驾驶员座位启用，避免影响炮手/旧骨骼座位。
+        // 仅配置了第三人称位置的座位启用，避免影响炮手/旧骨骼座位。
         var finalOrientation = orientation
-        if (cameraBone.thirdPersonBone != null &&
-            VehicleCameraBoneUtils.hasFirstPersonFreeCamera(vehicle, seatIndex) &&
+        if (cameraPos.thirdPersonPosition != null &&
+            VehicleCameraUtils.hasFirstPersonFreeCamera(vehicle, seatIndex) &&
             (ClientMouseHandler.freeCameraYaw != 0.0 || ClientMouseHandler.freeCameraPitch != 0.0)
         ) {
             finalOrientation = Quaternionf()

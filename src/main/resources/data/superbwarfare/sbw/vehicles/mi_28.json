@@ -61,10 +61,10 @@
       "Position": [0, 1.472, 1.69],
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
-      "CameraBone": {
-        "Bone": "driver_camera",
+      "CameraPos": {
+        "Position": "driver_camera",
         "Direction": "driver_camera",
-        "ThirdPersonBone": "driver_3p_camera"
+        "ThirdPersonPosition": "driver_3p_camera"
       },
       "CanRotateHead": false,
       "Weapons": ["Rocket", "DriverMissile", "DriverAAMissile"],
@@ -79,9 +79,9 @@
       "Transform": "Vehicle",
       "Position": [0, 1.003, 2.859],
       "Sensitivity": [0.59, 0.8, 0.9],
-      "CameraBone": {
-        "Bone": "gunner_camera",
-        "ZoomBone": "gunner_zoom_camera",
+      "CameraPos": {
+        "Position": "gunner_camera",
+        "ZoomPosition": "gunner_zoom_camera",
         "Direction": "barrel",
         "ZoomDirection": "barrel"
       },

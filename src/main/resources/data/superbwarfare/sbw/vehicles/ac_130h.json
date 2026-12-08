@@ -114,9 +114,7 @@
       "CameraPos": {
         "Transform": "Vehicle",
         "Position": [0.84375, 4.975, 14.0625],
-        "UseFixedCameraPos": true,
-        "UseAircraftCamera": true,
-        "AircraftCameraPos": [0, 8, -36]
+        "UseFixedCameraPos": true
       },
       "DismountInfo": {
         "Transform": "Vehicle",
@@ -142,8 +140,8 @@
       },
       "HasThermalImaging": true,
       "Turrets": ["m61a", "m61b"],
-      "CameraBone": {
-        "Bone": "camera_m61",
+      "CameraPos": {
+        "Position": "camera_m61",
         "Direction": "move_m61a",
         "HasFirstPersonFreeCamera": false
       }
@@ -167,8 +165,8 @@
       },
       "HasThermalImaging": true,
       "Turrets": ["bofors"],
-      "CameraBone": {
-        "Bone": "camera_bofors",
+      "CameraPos": {
+        "Position": "camera_bofors",
         "Direction": "move_bofors",
         "HasFirstPersonFreeCamera": false
       }
@@ -192,8 +190,8 @@
       },
       "HasThermalImaging": true,
       "Turrets": ["m102"],
-      "CameraBone": {
-        "Bone": "camera_m102",
+      "CameraPos": {
+        "Position": "camera_m102",
         "Direction": "move_m102",
         "HasFirstPersonFreeCamera": false
       }

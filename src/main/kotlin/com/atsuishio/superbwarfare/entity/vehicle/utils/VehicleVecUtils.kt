@@ -399,8 +399,8 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
 
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
-            VehicleCameraBoneUtils.getCameraPosition(vehicle, partialTicks, false, index)?.let { return it }
+        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
+            VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, false, index)?.let { return it }
         }
 
         val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
@@ -410,9 +410,9 @@ object VehicleVecUtils {
             return simulate3P(entity, partialTicks, simulate3PPos.x.toDouble(), simulate3PPos.y.toDouble())
         }
         if (data.useFixedCameraPos) {
-            val vec3 = data.position
+            val position = data.position?.vec3 ?: return entityEyePos(entity, partialTicks)
             val worldPosition =
-                transformPosition(vehicle.getTransformFromString(data.transform, partialTicks), vec3.x, vec3.y, vec3.z)
+                transformPosition(vehicle.getTransformFromString(data.transform, partialTicks), position.x, position.y, position.z)
             return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
         }
 
@@ -432,8 +432,8 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
 
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
-            VehicleCameraBoneUtils.getCameraDirection(vehicle, partialTicks, ClientEventHandler.zoomVehicle, index)
+        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
+            VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, ClientEventHandler.zoomVehicle, index)
                 ?.let { return it }
         }
 
@@ -444,6 +444,13 @@ object VehicleVecUtils {
         }
 
         val stringOrVec3 = data.direction
+        if (stringOrVec3 == null) {
+            return if (ClientEventHandler.zoomVehicle) {
+                vehicle.getZoomDirection(entity, partialTicks)
+            } else {
+                entity.getViewVector(partialTicks)
+            }
+        }
         if (stringOrVec3.isString) {
             return if (stringOrVec3.string == "Default") {
                 if (ClientEventHandler.zoomVehicle) {
@@ -455,13 +462,12 @@ object VehicleVecUtils {
                 vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
             }
         } else {
-            val vec3 = data.position
-
+            val position = data.position?.vec3 ?: return entity.getViewVector(partialTicks)
             val worldPosition = transformPosition(
                 vehicle.getTransformFromString(data.transform, partialTicks),
-                vec3.x + stringOrVec3.vec3!!.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
+                position.x + stringOrVec3.vec3!!.x,
+                position.y + stringOrVec3.vec3.y,
+                position.z + stringOrVec3.vec3.z
             )
 
             val startPos = getCameraPos(vehicle, entity, partialTicks)
@@ -483,16 +489,19 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
 
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
-            VehicleCameraBoneUtils.getCameraPosition(vehicle, partialTicks, true, index)?.let { return it }
+        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
+            VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, true, index)?.let { return it }
         }
 
         val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
 
-        val vec3 = data.zoomPosition
-        return if (vec3 != null) {
+        val zoomPosition = data.zoomPosition?.vec3
+        return if (zoomPosition != null) {
             val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.transform, partialTicks), vec3.x, vec3.y, vec3.z
+                vehicle.getTransformFromString(data.transform, partialTicks),
+                zoomPosition.x,
+                zoomPosition.y,
+                zoomPosition.z
             )
             Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
         } else {
@@ -513,23 +522,23 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
 
-        if (VehicleCameraBoneUtils.getCameraBone(vehicle, index) != null) {
-            VehicleCameraBoneUtils.getCameraDirection(vehicle, partialTicks, true, index)?.let { return it }
+        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
+            VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, true, index)?.let { return it }
         }
 
         val data = seat.cameraPos ?: return entity.getViewVector(partialTicks)
 
-        val stringOrVec3 = data.zoomDirection
-        if (stringOrVec3 != null) {
-            return if (stringOrVec3.isString) {
-                vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
+        val zoomDirection = data.zoomDirection
+        if (zoomDirection != null) {
+            return if (zoomDirection.isString) {
+                vehicle.getVectorFromString(zoomDirection.string!!, partialTicks, vehicle.getSeatIndex(entity))
             } else {
-                val vec3 = data.zoomPosition ?: Vec3.ZERO
+                val position = data.zoomPosition?.vec3 ?: Vec3.ZERO
                 val worldPosition = transformPosition(
                     vehicle.getTransformFromString(data.transform, partialTicks),
-                    vec3.x + stringOrVec3.vec3!!.x,
-                    vec3.y + stringOrVec3.vec3.y,
-                    vec3.z + stringOrVec3.vec3.z
+                    position.x + zoomDirection.vec3!!.x,
+                    position.y + zoomDirection.vec3.y,
+                    position.z + zoomDirection.vec3.z
                 )
 
                 val startPos = vehicle.getShootPos(entity, partialTicks)

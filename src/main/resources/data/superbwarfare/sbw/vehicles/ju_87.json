@@ -22,10 +22,10 @@
       "CanRotateHead": false,
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
-      "CameraBone": {
-        "Bone": "driver_camera",
+      "CameraPos": {
+        "Position": "driver_camera",
         "Direction": "driver_camera",
-        "ThirdPersonBone": "driver_3p_camera"
+        "ThirdPersonPosition": "driver_3p_camera"
       },
       "DismountInfo": {
         "Transform": "Vehicle",
@@ -47,10 +47,10 @@
       "MaxYaw": 55,
       "MinPitch": -10,
       "MaxPitch": 55,
-      "CameraBone": {
-        "Bone": "gunner_camera",
-        "Direction": "barrel",
-        "ZoomBone": "gunner_zoom_camera"
+      "CameraPos": {
+        "Position": "gunner_camera",
+        "ZoomPosition": "gunner_zoom_camera",
+        "Direction": "barrel"
       },
       "DismountInfo": {
         "Transform": "Vehicle",
@@ -135,8 +135,9 @@
       "ExplosionRadius": 24,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.98,
-      "CameraBone": {
-        "ZoomBone": "driver_boom_camera",
+      "CameraPos": {
+        "ZoomPosition": "driver_boom_camera",
+        "Direction": "Bone",
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {
@@ -179,8 +180,9 @@
       "ExplosionRadius": 10,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.98,
-      "CameraBone": {
-        "ZoomBone": "driver_boom_camera",
+      "CameraPos": {
+        "ZoomPosition": "driver_boom_camera",
+        "Direction": "Bone",
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {

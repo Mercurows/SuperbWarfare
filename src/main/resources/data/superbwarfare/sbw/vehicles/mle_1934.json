@@ -6,10 +6,10 @@
     "HidePassenger": true,
     "Transform": "Turret:main",
     "Position": [0, 1.803075, 0.5],
-    "CameraBone": {
-      "Bone": "driver_camera",
-      "Direction": "barrel",
-      "ZoomBone": "driver_zoom_camera"
+    "CameraPos": {
+      "Position": "driver_camera",
+      "ZoomPosition": "driver_zoom_camera",
+      "Direction": "barrel"
     },
     "MinPitch": -2.7,
     "MaxPitch": 30,

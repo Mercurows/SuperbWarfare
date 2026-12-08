@@ -14,11 +14,6 @@
     "MinYaw": -45,
     "MaxYaw": 45,
     "CameraPos": {
-      "AircraftCameraPos": [
-        -0.5,
-        2.2,
-        -5
-      ]
     }
   },
   "HandLoadedPayload": {

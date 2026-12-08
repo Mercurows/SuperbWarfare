@@ -484,7 +484,7 @@ class GunProp<T, R>(
         val SHOOT_POS = complexProp(DefaultGunData::shootPos) { it }
 
         @JvmField
-        val CAMERA_BONE = plainProp(DefaultGunData::cameraBone)
+        val CAMERA_POS = plainProp(DefaultGunData::cameraPos)
 
         @JvmField
         val SEEK_WEAPON_INFO = plainProp(DefaultGunData::seekWeaponInfo)

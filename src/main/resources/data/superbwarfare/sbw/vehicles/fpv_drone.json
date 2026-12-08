@@ -52,11 +52,11 @@
       "CanRotateHead": false,
       "Position": [0, 0, 0],
       "Sensitivity": [0, 0, 0],
-      "CameraBone": {
-        "HasFirstPersonFreeCamera": false,
-        "Bone": "driver_camera",
+      "CameraPos": {
+        "Position": "driver_camera",
         "Direction": "driver_camera",
-        "ThirdPersonBone": "driver_3p_camera"
+        "ThirdPersonPosition": "driver_3p_camera",
+        "HasFirstPersonFreeCamera": false
       }
     }
   ],

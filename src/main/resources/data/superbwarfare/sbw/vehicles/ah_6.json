@@ -24,10 +24,10 @@
       "Position": [0.338, 0.638, 0.75],
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
-      "CameraBone": {
-        "Bone": "driver_camera",
+      "CameraPos": {
+        "Position": "driver_camera",
         "Direction": "driver_camera",
-        "ThirdPersonBone": "driver_3p_camera"
+        "ThirdPersonPosition": "driver_3p_camera"
       },
       "CanRotateHead": false,
       "MinPitch": -80,

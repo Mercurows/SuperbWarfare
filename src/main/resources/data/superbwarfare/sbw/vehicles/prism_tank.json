@@ -51,10 +51,10 @@
       "HidePassenger": true,
       "Transform": "Turret:main",
       "Position": [0, -0.6, 0],
-      "CameraBone": {
-        "Bone": "driver_camera",
-        "Direction": "barrel",
-        "ZoomBone": "driver_zoom_camera"
+      "CameraPos": {
+        "Position": "driver_camera",
+        "ZoomPosition": "driver_zoom_camera",
+        "Direction": "barrel"
       },
       "CanRotateHead": false,
       "MinPitch": -15,

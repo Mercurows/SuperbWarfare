@@ -31,7 +31,7 @@ import com.atsuishio.superbwarfare.data.attachment.SubWeaponInfo
 import com.atsuishio.superbwarfare.data.gun.*
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraBoneUtils
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.item.LungeMine
 import com.atsuishio.superbwarfare.item.attachment.SubWeaponItem
@@ -843,17 +843,17 @@ object ClientEventHandler {
         if (vehicle !is VehicleEntity || !vehicle.allowFreeCam() || !ModKeyMappings.FREE_CAMERA.isDown) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return true
-        // 第一人称（含载具瞄准）与第三人称的自由视角能力分别由座位 CameraBone 的开关控制
+        // 第一人称（含载具瞄准）与第三人称的自由视角能力分别由座位 CameraPos 的开关控制
         return if (mc.options.cameraType == CameraType.FIRST_PERSON || zoomVehicle) {
-            VehicleCameraBoneUtils.hasFirstPersonFreeCamera(vehicle, seatIndex)
+            VehicleCameraUtils.hasFirstPersonFreeCamera(vehicle, seatIndex)
         } else {
-            VehicleCameraBoneUtils.hasThirdPersonFreeCamera(vehicle, seatIndex)
+            VehicleCameraUtils.hasThirdPersonFreeCamera(vehicle, seatIndex)
         }
     }
 
     /**
      * 是否允许按自由视角键调整相机距离：
-     * - 配置了自由视角的载具（AllowFreeCam）遵循座位 CameraBone 的视角开关；
+     * - 配置了自由视角的载具（AllowFreeCam）遵循座位 CameraPos 的视角开关；
      * - 未配置自由视角的载具保留旧的“按 C + 滚轮调整第三人称距离”行为。
      */
     @JvmStatic

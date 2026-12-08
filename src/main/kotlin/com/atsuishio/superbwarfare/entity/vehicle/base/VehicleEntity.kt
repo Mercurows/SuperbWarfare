@@ -574,8 +574,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     /** 该座位是否配置了第三人称视角定位骨（用于决定第三人称是否鼠标直接控制炮塔） */
     open fun seatHasThirdPersonBone(seatIndex: Int): Boolean {
         if (seatIndex < 0) return false
-        val bone = computed().seats().getOrNull(seatIndex)?.cameraBone?.thirdPersonBone
-        return !bone.isNullOrBlank()
+        val position = computed().seats().getOrNull(seatIndex)
+            ?.cameraPos?.thirdPersonPosition
+        return position?.isString == true && !position.string.isNullOrBlank()
     }
 
     open fun turretIds(): List<String> = turrets.map { it.def.id }
@@ -4631,7 +4632,8 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         // 相机已经由炮管骨骼驱动时，玩家视角不需要再被硬夹到 turret ±16°；
         // 否则高灵敏度快速转视角会形成“视角撞墙、炮塔继续走”的反向观感。
-        val cameraFollowsBarrel = seat.cameraBone?.direction?.equals("barrel", ignoreCase = true) == true
+        val cameraFollowsBarrel = seat.cameraPos?.direction?.takeIf { it.isString }
+            ?.string?.equals("barrel", ignoreCase = true) == true
         if (!cameraFollowsBarrel && seat.transform.startsWith("Turret") && controlsAnyTurret(getSeatIndex(entity))) {
             if (!entity.level().isClientSide) return
             if (mc.options.cameraType != CameraType.FIRST_PERSON) return
@@ -5791,20 +5793,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             return this.getRetrieveItems().firstOrNull()
         }
         return ContainerBlockItem.createInstance(this.type)
-    }
-
-    open fun useAircraftCamera(seatIndex: Int): Boolean {
-        val data = computed()
-        if (data.engineType == EngineType.TOM6) {
-            return ModKeyMappings.FREE_CAMERA.isDown && !ClientEventHandler.zoom
-        }
-        val seat = data.seats().getOrNull(seatIndex)
-        if (seat != null) {
-            val data = seat.cameraPos
-            return data?.useAircraftCamera ?: false
-        } else {
-            return false
-        }
     }
 
     /**
