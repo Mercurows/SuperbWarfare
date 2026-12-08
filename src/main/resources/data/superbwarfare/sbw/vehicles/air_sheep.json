@@ -22,8 +22,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [2, 0.5, 0]
+        "Position": "dismount_1"
       }
     },
     {
@@ -32,8 +31,7 @@
       "RotateWithVehicle": true,
       "CanRotateBody": true,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 5.5, 0]
+        "Position": "dismount_2"
       }
     }
   ],

@@ -5445,6 +5445,16 @@
 					"parent": "root",
 					"pivot": [0, 22.4, -6],
 					"rotation": [0, 180, 0]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [20, 6, 24]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [19.2, 6, -6]
 				}
 			]
 		}

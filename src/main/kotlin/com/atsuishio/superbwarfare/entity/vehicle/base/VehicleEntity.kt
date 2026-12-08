@@ -5507,31 +5507,21 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     }
 
     /**
-     * 获取第N个乘客的坐下位置
+     * 获取第N个乘客的下车位置；骨骼不可用时使用原有地面/碰撞检查回退。
      *
      * @param passenger 乘客
      * @param index     座位
      * @return 下车的位置
      */
     open fun getDismountLocationForIndex(passenger: LivingEntity, index: Int): Vec3 {
-        val seats = this.computed().seats()
-        if (index >= seats.size) return dismount(passenger)
-
-        val dismountInfo = seats[index].dismountInfo
-        if (dismountInfo != null) {
-            val vec3 = dismountInfo.position
-            if (vec3 != null) {
-                val worldPosition = transformPosition(
-                    this.getTransformFromString(dismountInfo.transform),
-                    vec3.x, vec3.y, vec3.z
-                )
-                return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            } else {
-                return dismount(passenger)
+        val name = computed().seats().getOrNull(index)?.dismountInfo?.position
+        if (!name.isNullOrBlank()) {
+            val position = getBonePosition(name, 1f)
+            if (position != null && position.x.isFinite() && position.y.isFinite() && position.z.isFinite()) {
+                return position
             }
-        } else {
-            return dismount(passenger)
         }
+        return dismount(passenger)
     }
 
     open fun dismount(passenger: LivingEntity): Vec3 {
@@ -5566,20 +5556,11 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     }
 
     open fun getEjectionPosition(passenger: LivingEntity, index: Int): Vec3 {
-        val seats = this.computed().seats()
-        if (index >= seats.size) return passenger.position()
-
-        val dismountInfo = seats[index].dismountInfo
-        if (dismountInfo != null) {
-            val vec3 = dismountInfo.ejectPosition ?: return passenger.position()
-            val worldPosition = transformPosition(
-                this.getTransformFromString(dismountInfo.transform),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-        }
-        return passenger.position()
+        val dismountInfo = computed().seats().getOrNull(index)?.dismountInfo
+        val position = dismountInfo?.ejectPosition ?: return passenger.position()
+        // EjectPosition is a separate vehicle-local offset, not relative to the dismount anchor.
+        val worldPosition = transformPosition(getVehicleTransform(1f), position.x, position.y, position.z)
+        return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
     }
 
     open fun allowEjection(seatIndex: Int) =
@@ -5607,23 +5588,9 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             )
         } else {
             val vec3 = stringOrVec3.vec3!!
-            val worldPosition = transformPosition(
-                getTransformFromString(dismountInfo.transform),
-                vec3.x + stringOrVec3.vec3.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                getTransformFromString(dismountInfo.transform),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return deltaMovement.add(startPos.vectorTo(endPos).normalize().scale(force))
+            // Numeric ejection directions remain vehicle-local; translation must not affect them.
+            val direction = getVehicleTransform(1f).transformDirection(Vector3d(vec3.x, vec3.y, vec3.z))
+            return deltaMovement.add(Vec3(direction.x, direction.y, direction.z).normalize().scale(force))
         }
     }
 

@@ -156,8 +156,7 @@
         "UseFixedCameraPos": true
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.5, 0]
+        "Position": "dismount_1"
       },
       "Weapons": ["Bomb"]
     },
@@ -168,8 +167,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.5, 0]
+        "Position": "dismount_2"
       }
     },
     {
@@ -179,8 +177,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.5, 0]
+        "Position": "dismount_3"
       }
     },
     {
@@ -190,8 +187,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.5, 0]
+        "Position": "dismount_4"
       }
     }
   ],

@@ -51,8 +51,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.5, 0.11, 0.81]
+        "Position": "dismount_1"
       }
     },
     {
@@ -65,8 +64,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.5, 0.11, 0.81]
+        "Position": "dismount_2"
       }
     },
     {
@@ -76,8 +74,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.5, 0.75, -0.7]
+        "Position": "dismount_3"
       }
     },
     {
@@ -87,8 +84,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.5, 0.75, -0.7]
+        "Position": "dismount_4"
       }
     },
     {
@@ -98,8 +94,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.5, 0.75, -2.18]
+        "Position": "dismount_5"
       }
     },
     {
@@ -109,8 +104,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.5, 0.75, -2.18]
+        "Position": "dismount_6"
       }
     },
     {
@@ -123,8 +117,7 @@
       "MaxPitch": 90,
       "Pose": "Stand",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.75, -3]
+        "Position": "dismount_7"
       }
     },
     {
@@ -134,8 +127,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.75, -3]
+        "Position": "dismount_8"
       }
     }
   ],

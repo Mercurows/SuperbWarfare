@@ -143,8 +143,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.5, 0.11, 0.81]
+        "Position": "dismount_1"
       },
       "Turrets": ["main"]
     },
@@ -158,8 +157,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.5, 0.11, 0.81]
+        "Position": "dismount_2"
       }
     }
   ],

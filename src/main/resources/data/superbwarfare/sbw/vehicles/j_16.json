@@ -16,8 +16,7 @@
         "UseFixedCameraPos": true
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.2, 0.375, 2.85],
+        "Position": "dismount_1",
         "CanEject": true,
         "EjectPosition": [0, 3.15, 2.775],
         "EjectDirection": "Up",
@@ -42,8 +41,7 @@
       "MaxYaw": 100,
       "Weapons": ["Missile"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.875, 0.375, 2.672]
+        "Position": "dismount_2"
       },
       "HasThermalImaging": true
     }

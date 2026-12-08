@@ -15,8 +15,7 @@
     "Weapons": ["Missile"],
     "Sensitivity": [0.55, 0.75, 1],
     "DismountInfo": {
-      "Transform": "Turret:main",
-      "Position": [0.3, -0.8, -0.6]
+      "Position": "dismount_1"
     },
     "Turrets": ["main"]
   },

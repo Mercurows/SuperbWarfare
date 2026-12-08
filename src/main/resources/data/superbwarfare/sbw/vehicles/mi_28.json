@@ -68,8 +68,7 @@
       "CanRotateHead": false,
       "Weapons": ["Rocket", "DriverMissile", "DriverAAMissile"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.875, 0.375, 1.875]
+        "Position": "dismount_1"
       },
       "HasThermalImaging": true
     },
@@ -89,8 +88,7 @@
       "MaxYaw": 110,
       "Weapons": ["Cannon", "PassengerMissile", "SeekMissile"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.875, 0.375, 2.672]
+        "Position": "dismount_2"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"],

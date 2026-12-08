@@ -5787,6 +5787,26 @@
 					"parent": "root",
 					"pivot": [16.8, 4.8, 0],
 					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [24, 14.4, -12]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [-24, 14.4, -12]
+				},
+				{
+					"name": "dismount_3",
+					"parent": "root",
+					"pivot": [-24, 14.4, 0]
+				},
+				{
+					"name": "dismount_4",
+					"parent": "root",
+					"pivot": [24, 14.4, 0]
 				}
 			]
 		}

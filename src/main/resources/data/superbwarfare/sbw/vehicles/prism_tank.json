@@ -61,8 +61,7 @@
       "Weapons": ["Laser"],
       "Sensitivity": [0.6, 0.78, 1],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3.2, 0.375, 0]
+        "Position": "dismount_1"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"]
@@ -76,8 +75,7 @@
       "MinYaw": -105,
       "MaxYaw": 105,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-3.2, 0.375, 3.0625]
+        "Position": "dismount_2"
       }
     }
   ],

@@ -64,8 +64,7 @@
       "MaxPitch": 30,
       "Sensitivity": [0.52, 0.72, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3, 0.3, 0]
+        "Position": "dismount_1"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"],
@@ -87,8 +86,7 @@
       "MaxPitch": 60,
       "Sensitivity": [0.57, 0.75, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-3, 0.3, 0]
+        "Position": "dismount_2"
       },
       "HasThermalImaging": true,
       "Turrets": ["passenger"],
@@ -103,8 +101,7 @@
       "MaxPitch": 90,
       "Sensitivity": [0.6, 1, 1],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3, 0.3, -0.8]
+        "Position": "dismount_3"
       }
     },
     {
@@ -116,8 +113,7 @@
       "MaxYaw": 95,
       "Pose": "Climb",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [1.1248, 0.3, -5]
+        "Position": "dismount_4"
       }
     },
     {
@@ -129,8 +125,7 @@
       "MaxYaw": 95,
       "Pose": "Climb",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-1.1248, 0.3, -5]
+        "Position": "dismount_5"
       }
     }
   ],
