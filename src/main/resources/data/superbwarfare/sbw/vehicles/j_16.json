@@ -14,9 +14,7 @@
       "CameraPos": {
         "Transform": "Vehicle",
         "Position": [0, 3.4375, 5.625],
-        "UseFixedCameraPos": true,
-        "UseAircraftCamera": true,
-        "AircraftCameraPos": [0, 3, -10.5]
+        "UseFixedCameraPos": true
       },
       "DismountInfo": {
         "Transform": "Vehicle",

@@ -48,10 +48,10 @@
     },
     "HasThermalImaging": true,
     "Weapons": ["Cannon", "Rocket", "Bomb", "Missile"],
-    "CameraBone": {
-      "Bone": "driver_camera",
+    "CameraPos": {
+      "Position": "driver_camera",
       "Direction": "driver_camera",
-      "ThirdPersonBone": "driver_3p_camera"
+      "ThirdPersonPosition": "driver_3p_camera"
     },
     "Turrets": ["nacelle"]
   },
@@ -119,8 +119,9 @@
     },
     "Bomb": {
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/mk_82.png",
-      "CameraBone": {
-        "ZoomBone": "driver_boom_camera",
+      "CameraPos": {
+        "ZoomPosition": "driver_boom_camera",
+        "Direction": "Bone",
         "ZoomDirection": "Bomb"
       },
       "AmmoType": [
@@ -257,8 +258,9 @@
         "ShootPositionForHud": "missile_shoot_pos",
         "BoundUpWithAmmoAmount": true
       },
-      "CameraBone": {
-        "ZoomBone": "nacelle_camera",
+      "CameraPos": {
+        "ZoomPosition": "nacelle_camera",
+        "Direction": "Bone",
         "ZoomDirection": "barrel"
       },
       "SoundInfo": {

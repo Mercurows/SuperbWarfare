@@ -9,10 +9,10 @@
     "MinPitch": -32.5,
     "MaxPitch": 90,
     "Sensitivity": [0.6, 0.8, 1],
-    "CameraBone": {
-      "Bone": "driver_camera",
-      "Direction": "barrel",
-      "ZoomBone": "driver_zoom_camera"
+    "CameraPos": {
+      "Position": "driver_camera",
+      "ZoomPosition": "driver_zoom_camera",
+      "Direction": "barrel"
     },
     "Weapons": ["Main"],
     "HasThermalImaging": true,

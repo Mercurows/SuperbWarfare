@@ -9,8 +9,8 @@
     "MinPitch": -40,
     "MaxPitch": 40,
     "Pose": "Tow",
-    "CameraBone": {
-      "Bone": "driver_camera",
+    "CameraPos": {
+      "Position": "driver_camera",
       "Direction": "barrel"
     },
     "Weapons": ["Missile"],

@@ -427,6 +427,23 @@ object VehicleSkeletonChecks {
                                 "Seat ${file.name}[$index] has non-finite ThirdPersonCameraPos"
                             }
                         }
+                        check(!seat.has("CameraBone")) {
+                            "Seat ${file.name}[$index] must not define CameraBone; use CameraPos"
+                        }
+                        seat.get("CameraPos")?.takeIf { it.isJsonObject }?.asJsonObject?.let { camera ->
+                            check(!camera.has("UseAircraftCamera") && !camera.has("AircraftCameraPos")) {
+                                "Seat ${file.name}[$index] CameraPos must not define aircraft camera fields"
+                            }
+                            for (key in listOf(
+                                "Position", "ZoomPosition", "ThirdPersonPosition",
+                                "Direction", "ZoomDirection", "ThirdPersonDirection"
+                            )) {
+                                val value = camera.get(key) ?: continue
+                                check(value.isJsonPrimitive || (value.isJsonArray && value.asJsonArray.size() == 3)) {
+                                    "Seat ${file.name}[$index] CameraPos.$key must be a bone name or [x, y, z]"
+                                }
+                            }
+                        }
                     }
                 }
                 // 炮塔几何全部从模型派生：不允许再出现手写坐标/安装角字段。

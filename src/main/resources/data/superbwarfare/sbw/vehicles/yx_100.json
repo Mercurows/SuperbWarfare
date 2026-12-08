@@ -52,10 +52,10 @@
     {
       "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "HidePassenger": true,
-      "CameraBone": {
-        "Bone": "driver_camera",
-        "Direction": "barrel",
-        "ZoomBone": "driver_zoom_camera"
+      "CameraPos": {
+        "Position": "driver_camera",
+        "ZoomPosition": "driver_zoom_camera",
+        "Direction": "barrel"
       },
       "Transform": "Turret:main",
       "Position": [0.8128, -0.136, 0.9312],
@@ -76,10 +76,10 @@
       "ThirdPersonCameraPos": [-0.8672, 1.5, 5],
       "HidePassenger": true,
       "Transform": "Turret:main",
-      "CameraBone": {
-        "Bone": "gunner_camera",
+      "CameraPos": {
+        "Position": "gunner_camera",
+        "ZoomPosition": "gunner_zoom_camera",
         "Direction": "passengerWeaponStationPitch",
-        "ZoomBone": "gunner_zoom_camera",
         "ZoomDirection": "passengerWeaponStationPitch"
       },
       "Position": [-0.7584, 0.62, -0.5728],

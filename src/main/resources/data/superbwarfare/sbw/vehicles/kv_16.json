@@ -23,10 +23,10 @@
     "CanRotateHead": false,
     "Sensitivity": [0, 0, 0],
     "Pose": "Pilot",
-    "CameraBone": {
-      "Bone": "driver_camera",
+    "CameraPos": {
+      "Position": "driver_camera",
       "Direction": "driver_camera",
-      "ThirdPersonBone": "driver_3p_camera"
+      "ThirdPersonPosition": "driver_3p_camera"
     },
     "DismountInfo": {
       "Transform": "Vehicle",
@@ -89,8 +89,9 @@
       "ExplosionRadius": 8,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.8,
-      "CameraBone": {
-        "ZoomBone": "driver_boom_camera",
+      "CameraPos": {
+        "ZoomPosition": "driver_boom_camera",
+        "Direction": "Bone",
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {

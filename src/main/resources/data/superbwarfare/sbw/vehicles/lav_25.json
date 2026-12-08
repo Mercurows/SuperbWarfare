@@ -83,10 +83,10 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
-      "CameraBone": {
-        "Bone": "driver_camera",
-        "Direction": "barrel",
-        "ZoomBone": "driver_zoom_camera"
+      "CameraPos": {
+        "Position": "driver_camera",
+        "ZoomPosition": "driver_zoom_camera",
+        "Direction": "barrel"
       },
       "Weapons": ["Cannon", "MachineGun", "Missile"],
       "Transform": "Turret:main",

@@ -86,9 +86,6 @@ class SeatInfo {
     @SerialName("ThirdPersonCameraPos")
     var thirdPersonCameraPos: SerializedVec3 = Vec3(0.0, 1.0, 3.0)
 
-    @SerialName("CameraBone")
-    var cameraBone: CameraBone? = null
-
     @SerialName("BanHand")
     var banHand: Boolean = false
 

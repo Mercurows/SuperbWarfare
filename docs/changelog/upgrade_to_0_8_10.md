@@ -436,13 +436,13 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 
     Removed `boundBones`, `boundBonesYaw`, and `boundBonesPitch` from `com.atsuishio.superbwarfare.data.gun.DefaultGunData` and `BOUND_BONES`, `BOUND_BONES_YAW`, and `BOUND_BONES_PITCH` from `com.atsuishio.superbwarfare.data.gun.GunProp`. Migrate the old `BoundBones`, `BoundBonesYaw`, and `BoundBonesPitch` settings to turret `YawBone` and `PitchBone` definitions and reference the turret in the firing transform.
 
-- **相机与模型。** `com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone` 新增 `thirdPersonDirection`（`ThirdPersonDirection`）。`com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera.resolveThirdPerson` 从 `ThirdPersonBone` 取位置，可从另一个骨骼或方向名取朝向。`hasFirstPersonFreeCamera` 和 `hasThirdPersonFreeCamera` 的默认值由 `true` 改为 `null`。`com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraBoneUtils.mergeCameraBone` 逐字段合并座位与武器的相机设置，自由视角许可检查读取座位设置，缺省时允许。
+- **相机与模型。** `com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone` 新增 `thirdPersonDirection`（`ThirdPersonDirection`）。`com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera.resolveThirdPerson` 从 `ThirdPersonBone` 取位置，可从另一个骨骼或方向名取朝向。`hasFirstPersonFreeCamera` 和 `hasThirdPersonFreeCamera` 的默认值由 `true` 改为 `null`。`com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils.mergeCameraBone` 逐字段合并座位与武器的相机设置，自由视角许可检查读取座位设置，缺省时允许。
 
-  **Cameras and models.** `com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone` adds `thirdPersonDirection` (`ThirdPersonDirection`). `com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera.resolveThirdPerson` takes the position from `ThirdPersonBone` and can take the orientation from a separate bone or named direction. The defaults for `hasFirstPersonFreeCamera` and `hasThirdPersonFreeCamera` change from `true` to `null`. `com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraBoneUtils.mergeCameraBone` merges seat and weapon camera settings field by field. Free-look permission checks read the seat settings and allow free look by default.
+  **Cameras and models.** `com.atsuishio.superbwarfare.data.vehicle.subdata.CameraBone` adds `thirdPersonDirection` (`ThirdPersonDirection`). `com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera.resolveThirdPerson` takes the position from `ThirdPersonBone` and can take the orientation from a separate bone or named direction. The defaults for `hasFirstPersonFreeCamera` and `hasThirdPersonFreeCamera` change from `true` to `null`. `com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils.mergeCameraBone` merges seat and weapon camera settings field by field. Free-look permission checks read the seat settings and allow free look by default.
 
-  - `com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer` 和 `VehicleCameraBoneUtils.applyVehicleBonePose` 改为逐个应用炮塔的偏航与俯仰骨骼。渲染器按本地座位配置隐藏炮塔，新增私有方法 `isFlareInHiddenTurret` 检查火光所在的骨骼子树。FH-77BW 为机枪位新增相机骨骼，并把原先在 `fh_77bw.js` 中控制的机枪和火光隐藏迁到座位数据。`com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener` 增加对 `turret_` 前缀骨骼的匹配。
+  - `com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer` 和 `VehicleCameraUtils.applyVehicleBonePose` 改为逐个应用炮塔的偏航与俯仰骨骼。渲染器按本地座位配置隐藏炮塔，新增私有方法 `isFlareInHiddenTurret` 检查火光所在的骨骼子树。FH-77BW 为机枪位新增相机骨骼，并把原先在 `fh_77bw.js` 中控制的机枪和火光隐藏迁到座位数据。`com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener` 增加对 `turret_` 前缀骨骼的匹配。
 
-    `com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer` and `VehicleCameraBoneUtils.applyVehicleBonePose` now apply each turret's yaw and pitch to its configured bones. The renderer hides turrets according to the local seat's settings and uses the new private `isFlareInHiddenTurret` method to check the muzzle flash's bone hierarchy. The FH-77BW gains machine-gunner camera bones and moves machine gun and muzzle flash visibility from `fh_77bw.js` to seat data. `com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener` now matches bones with the `turret_` prefix.
+    `com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer` and `VehicleCameraUtils.applyVehicleBonePose` now apply each turret's yaw and pitch to its configured bones. The renderer hides turrets according to the local seat's settings and uses the new private `isFlareInHiddenTurret` method to check the muzzle flash's bone hierarchy. The FH-77BW gains machine-gunner camera bones and moves machine gun and muzzle flash visibility from `fh_77bw.js` to seat data. `com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener` now matches bones with the `turret_` prefix.
 
   - **AC-130H。** 新增 `m61a`、`m61b`、`bofors`、`m102` 四个炮塔定义及对应的偏航、俯仰骨骼。M61 座位同时控制两个炮塔，使用 `Turret:m61a` 变换下的两个局部发射点。Bofors 和 M102 各用自己的炮塔变换。三个武器座位从固定 `CameraPos` 改为 `CameraBone`。
 
@@ -507,3 +507,12 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 - **构建与依赖。** 构建从 ForgeGradle 切换到 ModDevGradle LegacyForge 2.0.91，Gradle Wrapper 从 8.14.2 更新到 8.14.5，并新增 `:ksp` 子模块。Simple Bedrock Model 从 2.5.1 升至 2.6.0，加入 ApricityUI 1.3.0 和 MixinExtras。`mods.toml` 仍声明 GeckoLib 依赖。新增 `@com.atsuishio.superbwarfare.init.RegistryName` 与开发用 `loaderTest` source set，便于物品注册及低代码内容加载测试。
 
   **Build and dependencies.** Migrated from ForgeGradle to ModDevGradle LegacyForge 2.0.91, updated the Gradle Wrapper from 8.14.2 to 8.14.5, and added the `:ksp` submodule. Updated Simple Bedrock Model from 2.5.1 to 2.6.0 and added ApricityUI 1.3.0 and MixinExtras. `mods.toml` still declares GeckoLib as a dependency. Added `@com.atsuishio.superbwarfare.init.RegistryName` and the development `loaderTest` source set for item registration and low-code content loading tests.
+
+## 当前相机字段合并（CameraPos）
+
+- 座位 `CameraBone` 已删除，功能并入 `CameraPos`。
+- `Bone` → `Position`，`ZoomBone` → `ZoomPosition`，`ThirdPersonBone` → `ThirdPersonPosition`。
+- `Position`/`ZoomPosition`/`ThirdPersonPosition` 可以写骨骼名字符串或 `[x, y, z]` 坐标。
+- `Direction`、`ZoomDirection`、`ThirdPersonDirection` 支持骨骼名/方向名；`Direction` 为 `Bone` 时使用位置骨骼自身旋转。
+- 完全移除 `UseAircraftCamera` 和 `AircraftCameraPos`；武器相机配置使用 `CameraPos`（`DefaultGunData.CameraPos`）。
+

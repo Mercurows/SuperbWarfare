@@ -24,10 +24,10 @@
       "Transform": "Turret:main",
       "Position": [0, 1, 0],
       "IsEnclosed": true,
-      "CameraBone": {
-        "Bone": "driver_camera",
-        "Direction": "barrel",
-        "ZoomBone": "driver_zoom_camera"
+      "CameraPos": {
+        "Position": "driver_camera",
+        "ZoomPosition": "driver_zoom_camera",
+        "Direction": "barrel"
       },
       "MinPitch": 0,
       "MaxPitch": 55,
@@ -56,10 +56,10 @@
       },
       "HasThermalImaging": true,
       "Turrets": ["hmg"],
-      "CameraBone": {
-        "Bone": "hmg_camera",
+      "CameraPos": {
+        "Position": "hmg_camera",
+        "ZoomPosition": "hmg_camera",
         "Direction": "move_hmgPitch",
-        "ZoomBone": "hmg_camera",
         "ZoomDirection": "move_hmgPitch"
       },
       "HideTurretsInAiming": ["hmg"]

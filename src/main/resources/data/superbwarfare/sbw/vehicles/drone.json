@@ -60,13 +60,13 @@
       "MinPitch": -90,
       "MaxPitch": 10,
       "Sensitivity": [0.8, 0.8, 0.8],
-      "CameraBone": {
-        "HasFirstPersonFreeCamera": false,
-        "Bone": "driver_camera",
+      "CameraPos": {
+        "Position": "driver_camera",
+        "ZoomPosition": "driver_zoom_camera",
         "Direction": "driver_camera",
-        "ZoomBone": "driver_zoom_camera",
         "ZoomDirection": "driver_zoom_camera",
-        "ThirdPersonBone": "driver_3p_camera"
+        "ThirdPersonPosition": "driver_3p_camera",
+        "HasFirstPersonFreeCamera": false
       },
       "Turrets": ["main"]
     }
