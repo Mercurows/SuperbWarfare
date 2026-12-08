@@ -23,6 +23,9 @@ import net.minecraft.world.phys.Vec3
 open class HappiestGhastEntity(type: EntityType<HappiestGhastEntity>, world: Level) : ArtilleryEntity(type, world) {
     open var wasOpen = false
 
+    /** 主驾驶用键盘驾驶飞艇，鼠标用于直接瞄准主/副炮塔。 */
+    override val pilotCanControlTurrets: Boolean = true
+
     override fun baseTick() {
         super.baseTick()
 

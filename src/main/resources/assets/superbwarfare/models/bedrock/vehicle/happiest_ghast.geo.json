@@ -16,6 +16,28 @@
 					"pivot": [0, 32, 0]
 				},
 				{
+					"name": "driver_camera_pos",
+					"parent": "root",
+					"pivot": [0, 81.6, -15]
+				},
+				{
+					"name": "driver_zoom_pos",
+					"parent": "root",
+					"pivot": [0, 45, -34]
+				},
+				{
+					"name": "obb_body",
+					"parent": "root",
+					"pivot": [0, 32.00149, -0.00172],
+					"cubes": [
+						{
+							"origin": [-32, 0, -32],
+							"size": [64, 64, 64],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "barrel",
 					"parent": "root",
 					"pivot": [0, 32.00149, -0.00172]
@@ -791,7 +813,18 @@
 				{
 					"name": "turret",
 					"parent": "barrel",
-					"pivot": [42.90479, 27.5181, 0.757]
+					"pivot": [42.90479, 27.5181, 0.757],
+					"rotation": [0, 0.5, 0]
+				},
+				{
+					"name": "shoot_pos",
+					"parent": "turret",
+					"pivot": [0, 32, 0]
+				},
+				{
+					"name": "shoot_pos_1",
+					"parent": "turret",
+					"pivot": [41.4, 31.99, -49.83133]
 				},
 				{
 					"name": "flare2",
@@ -1116,7 +1149,8 @@
 				{
 					"name": "move_turret_right",
 					"parent": "barrel",
-					"pivot": [-42.90479, 27.5181, 0.757]
+					"pivot": [-42.90479, 27.5181, 0.757],
+					"rotation": [0, -0.5, 0]
 				},
 				{
 					"name": "flare3",
@@ -1178,6 +1212,11 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "shoot_pos_2",
+					"parent": "move_turret_right",
+					"pivot": [-41.4, 31.99, -49.83133]
 				},
 				{
 					"name": "cannon5",
@@ -1437,6 +1476,59 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "missile_shoot_pos",
+					"parent": "root",
+					"pivot": [0, 8, 0]
+				},
+				{
+					"name": "missile_shoot_pos_1",
+					"parent": "missile_shoot_pos",
+					"pivot": [-24, 8, -23],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_2",
+					"parent": "missile_shoot_pos",
+					"pivot": [24, 8, -23],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_3",
+					"parent": "missile_shoot_pos",
+					"pivot": [-24, 8, -7.75],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_4",
+					"parent": "missile_shoot_pos",
+					"pivot": [24, 8, -7.75],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_5",
+					"parent": "missile_shoot_pos",
+					"pivot": [-24, 8, 7.75],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_6",
+					"parent": "missile_shoot_pos",
+					"pivot": [24, 8, 7.75],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_7",
+					"parent": "missile_shoot_pos",
+					"pivot": [-24, 8, 23],
+					"rotation": [-90, 0, 0]
+				},
+				{
+					"name": "missile_shoot_pos_8",
+					"parent": "missile_shoot_pos",
+					"pivot": [24, 8, 23],
+					"rotation": [-90, 0, 0]
 				},
 				{
 					"name": "Door",
@@ -2452,6 +2544,18 @@
 					]
 				},
 				{
+					"name": "obb_tentacles_0",
+					"parent": "tentacles_0",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-19.2, -32, -24],
+							"size": [8, 36, 8],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "tentacles_1",
 					"parent": "root",
 					"pivot": [5.2, 4, -20],
@@ -2466,6 +2570,18 @@
 								"west": {"uv": [36, 40], "uv_size": [2, 11]},
 								"down": {"uv": [26, 55], "uv_size": [2, -2]}
 							}
+						}
+					]
+				},
+				{
+					"name": "obb_tentacles_1",
+					"parent": "tentacles_1",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [1.2, -40, -24],
+							"size": [8, 44, 8],
+							"uv": {}
 						}
 					]
 				},
@@ -2488,6 +2604,18 @@
 					]
 				},
 				{
+					"name": "obb_tentacles_2",
+					"parent": "tentacles_2",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [21.2, -28, -24],
+							"size": [8, 32, 8],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "tentacles_3",
 					"parent": "root",
 					"pivot": [-25.2, 4, 0],
@@ -2502,6 +2630,18 @@
 								"west": {"uv": [18, 45], "uv_size": [2, 9]},
 								"down": {"uv": [53, 60], "uv_size": [2, -2]}
 							}
+						}
+					]
+				},
+				{
+					"name": "obb_tentacles_3",
+					"parent": "tentacles_3",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-29.2, -32, -4],
+							"size": [8, 36, 8],
+							"uv": {}
 						}
 					]
 				},
@@ -2524,6 +2664,18 @@
 					]
 				},
 				{
+					"name": "obb_tentacles_4",
+					"parent": "tentacles_4",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-9.2, -48, -4],
+							"size": [8, 52, 8],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "tentacles_5",
 					"parent": "root",
 					"pivot": [15.2, 4, 0],
@@ -2538,6 +2690,18 @@
 								"west": {"uv": [42, 33], "uv_size": [2, 11]},
 								"down": {"uv": [55, 60], "uv_size": [2, -2]}
 							}
+						}
+					]
+				},
+				{
+					"name": "obb_tentacles_5",
+					"parent": "tentacles_5",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [11.2, -40, -4],
+							"size": [8, 44, 8],
+							"uv": {}
 						}
 					]
 				},
@@ -2560,6 +2724,18 @@
 					]
 				},
 				{
+					"name": "obb_tentacles_6",
+					"parent": "tentacles_6",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-19.2, -44, 16],
+							"size": [8, 48, 8],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "tentacles_7",
 					"parent": "root",
 					"pivot": [5.2, 4, 20],
@@ -2578,6 +2754,18 @@
 					]
 				},
 				{
+					"name": "obb_tentacles_7",
+					"parent": "tentacles_7",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [1.2, -44, 16],
+							"size": [8, 48, 8],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "tentacles_8",
 					"parent": "root",
 					"pivot": [25.2, 4, 20],
@@ -2592,6 +2780,18 @@
 								"west": {"uv": [28, 32], "uv_size": [2, 13]},
 								"down": {"uv": [8, 61], "uv_size": [2, -2]}
 							}
+						}
+					]
+				},
+				{
+					"name": "obb_tentacles_8",
+					"parent": "tentacles_8",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [21.2, -48, 16],
+							"size": [8, 52, 8],
+							"uv": {}
 						}
 					]
 				}

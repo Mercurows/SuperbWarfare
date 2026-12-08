@@ -568,9 +568,12 @@ object VehicleSkeletonChecks {
                 check(collision.get("Bone") == null) { "LAV-150 Collision OBB must stay hand-authored" }
 
                 // Client bone sync (server-side application): a synced local rotation on a wheel bone
-                // must rotate that wheel's child OBBs about the wheel pivot.
+                // must rotate that wheel's child OBBs about the wheel pivot. SyncedBones is optional
+                // data, so use the model's wheel bones directly rather than requiring lav_150 to
+                // keep a data entry solely for this test.
                 val lavData = json(File("src/main/resources/data/superbwarfare/sbw/vehicles/lav_150.json").readText())
-                val syncedWheels = lavData.getAsJsonArray("SyncedBones").map { it.asString }
+                val syncedWheels = lavData.getAsJsonArray("SyncedBones")?.map { it.asString }
+                    ?: listOf("wheelL0Turn", "wheelL1", "wheelR0Turn", "wheelR1")
                 val wheelObbs = listOf("obb_wheel_lf", "obb_wheel_lb", "obb_wheel_rf", "obb_wheel_rb")
                 runtime.pose(0f)
                 val baseWheelCubes = wheelObbs.associateWith { runtime.posedCubes(it)?.singleOrNull() }
@@ -615,7 +618,7 @@ object VehicleSkeletonChecks {
                 }
                 runtime.pose(0f)
                 check(followed > 0) { "LAV-150 wheel OBB did not follow a synced wheel bone" }
-                println("LAV-150 wheel OBB follows client-synced wheel bones ($followed checks).")
+                println("LAV-150 wheel OBB follows synced local rotation ($followed checks).")
             }
             models++
         }
