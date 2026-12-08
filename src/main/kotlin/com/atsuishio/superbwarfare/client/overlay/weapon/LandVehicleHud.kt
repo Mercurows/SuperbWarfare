@@ -153,11 +153,7 @@ object LandVehicleHud {
             poseStack.pushPose()
             poseStack.rotateAround(
                 Axis.ZP.rotationDegrees(
-                    Mth.lerp(
-                        partialTick,
-                        turret.yawO,
-                        turret.yaw
-                    )
+                    vehicle.getTurretBodyYaw(turret, partialTick)
                 ), screenWidth / 2f + 112, (screenHeight - 56).toFloat(), 0f
             )
             val bodyHeal = (100 - (100 * vehicle.health / vehicle.getMaxHealth())).toInt()

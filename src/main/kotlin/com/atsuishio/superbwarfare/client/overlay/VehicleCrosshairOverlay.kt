@@ -357,10 +357,11 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
             val seekInfo = data.get(GunProp.SEEK_WEAPON_INFO)
             val flag = seekInfo != null && seekInfo.inputBlockPos
             // 渲染第三人称
-            if (!flag && pos.canBeSeen() &&
-                !((entity.isAerialVehicle || data.get(GunProp.CROSSHAIR) == "@AirBomb")
-                        && player === entity.getFirstPassenger())
-            ) {
+            // 飞行器主驾驶默认不显示第三人称准星（鼠标操控本体）；允许主驾驶控炮塔的载具除外。
+            val hidePilotThirdPersonCrosshair =
+                ((entity.isAerialVehicle && !entity.pilotCanControlTurrets) || data.get(GunProp.CROSSHAIR) == "@AirBomb") &&
+                        player === entity.getFirstPassenger()
+            if (!flag && pos.canBeSeen() && !hidePilotThirdPersonCrosshair) {
                 val x = p.x.toFloat()
                 val y = p.y.toFloat()
 

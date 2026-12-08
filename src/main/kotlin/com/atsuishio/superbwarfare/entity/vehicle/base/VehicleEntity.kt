@@ -535,6 +535,23 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun getTurretYaw(index: Int): Float = getTurret(index)?.yaw ?: 0f
 
+    /**
+     * 炮塔相对车体的 yaw：沿 [TurretInfo.Parent] 链累加父炮塔的 yaw。
+     *
+     * 子炮塔的运行时 yaw 是相对父炮塔的，HUD/罗盘等需要车体基准时应使用这个值。
+     */
+    open fun getTurretBodyYaw(turret: VehicleTurretRuntime, partialTicks: Float): Float {
+        var yaw = Mth.lerp(partialTicks, turret.yawO, turret.yaw)
+        val visited = HashSet<String>()
+        var parentId = turret.def.parent.trim()
+        while (parentId.isNotEmpty() && visited.add(parentId)) {
+            val parent = turretRuntime(parentId) ?: break
+            yaw += Mth.lerp(partialTicks, parent.yawO, parent.yaw)
+            parentId = parent.def.parent.trim()
+        }
+        return Mth.wrapDegrees(yaw)
+    }
+
     open fun setTurretYaw(index: Int, value: Float) {
         if (value.isFinite()) getTurret(index)?.yaw = value
     }
@@ -1063,7 +1080,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     seatHasThirdPersonBone(seatIndex)
             val canDirect = directMode && local != null &&
                     !ClientEventHandler.isFreeCam(local)
-            val pilotSeat = !isDroneEngine && seatIndex == 0 && isAerialVehicle
+            val pilotSeat = !isDroneEngine && seatIndex == 0 && isAerialVehicle && !pilotCanControlTurrets
             val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
             val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
@@ -1143,7 +1160,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     turretAutoAimFromUuid(target, controller, turret.def.id)
                 }
             }
-            val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle
+            val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle && !pilotCanControlTurrets
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
                 val hull = Matrix4d(getTurretMountTransformById(id, 1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
@@ -6405,6 +6422,14 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             EngineType.TOM6 -> true
             else -> false
         }
+
+    /**
+     * 飞行器主驾驶是否允许鼠标直接控制座位炮塔。
+     *
+     * 默认关闭：飞机/直升机的主驾驶鼠标用于操控本体。像 HappiestGhast 这种
+     * 使用键盘驾驶、同时由主驾驶瞄准炮塔的载具可以覆盖为 true。
+     */
+    open val pilotCanControlTurrets: Boolean = false
 
     open val isAmphibious: Boolean
         get() = VehicleMiscUtils.isAmphibious(this)

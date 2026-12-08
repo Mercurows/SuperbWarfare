@@ -89,7 +89,8 @@ object ClientMouseHandler {
             val directVehicle = player.vehicle as? VehicleEntity
             if (directVehicle != null) {
                 val seatIndex = directVehicle.getSeatIndex(player)
-                val pilot = !directVehicle.isDroneEngine && seatIndex == 0 && directVehicle.isAerialVehicle
+                val pilot = !directVehicle.isDroneEngine && seatIndex == 0 && directVehicle.isAerialVehicle &&
+                        !directVehicle.pilotCanControlTurrets
                 val nacelleControl = ClientEventHandler.isNacelleControl(player)
                 val canUseTurrets = !pilot || nacelleControl
                 val controlled = if (seatIndex >= 0 && canUseTurrets) directVehicle.controlledTurretIds(seatIndex) else emptyList()
@@ -161,7 +162,8 @@ object ClientMouseHandler {
         val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
                 ClientEventHandler.zoomVehicle ||
                 (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
-        val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle
+        val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle &&
+                !vehicle.pilotCanControlTurrets
         val canUseTurrets = !pilot || (vehicle != null && ClientEventHandler.isNacelleControl(player))
         val controlledIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledTurretIds(seatIndex) else emptyList()
         val extraControlled = if (vehicle != null) {

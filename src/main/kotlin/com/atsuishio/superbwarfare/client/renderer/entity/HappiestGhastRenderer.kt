@@ -26,11 +26,6 @@ class HappiestGhastRenderer(manager: EntityRendererProvider.Context) : BasicVehi
         partialTicks: Float
     ) {
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
-        val turretRight = instance.getBone("move_turret_right")
-        if (turretRight != null) {
-            turretRight.rotation.rotationY(entity.getTurretYaw(0, partialTicks) * Mth.DEG_TO_RAD)
-            turretRight.visible = !(entity.isWreck && entity.hasTurret() && entity.sympatheticDetonated)
-        }
 
         val controlP = instance.getBone("move_controlP")
         controlP?.rotation?.rotationX(Mth.clamp(-entity.power * 40, -20f, 20f) * Mth.DEG_TO_RAD)

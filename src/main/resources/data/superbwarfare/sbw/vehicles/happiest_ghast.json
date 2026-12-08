@@ -2,15 +2,51 @@
   "MaxHealth": 350,
   "MaxEnergy": 5000000,
   "Gravity": 0,
+  "SyncedBones": ["tentacles_0", "tentacles_1", "tentacles_2", "tentacles_3", "tentacles_4", "tentacles_5", "tentacles_6", "tentacles_7", "tentacles_8"],
   "OBB": [
     {
       "Part": "Collision",
-      "Size": [2, 2, 2],
-      "Position": [0, 2, 0]
+      "Bone": "obb_body"
     },
     {
-      "Size": [2, 2, 2],
-      "Position": [0, 2, 0]
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_0"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_1"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_2"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_3"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_4"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_5"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_6"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_7"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_tentacles_8"
     }
   ],
   "Seats": [
@@ -18,24 +54,22 @@
       "ThirdPersonCameraPos": [0, 1.5, 6],
       "Transform": "Vehicle",
       "Position": [0, 3.5, 0.9375],
-      "MinPitch": -80,
-      "MaxPitch": 80,
+      "MinPitch": -85,
+      "MaxPitch": 85,
       "MinYaw": -90,
       "MaxYaw": 90,
       "Weapons": ["Cannon", "Main", "AAMissile"],
       "Sensitivity": [0.55, 0.8, 0.9],
       "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [0, 5.1, 0.9375],
-        "ZoomPosition": [0, 3, 2.1],
-        "ZoomDirection": "Barrel:main"
+        "Position": "driver_camera_pos",
+        "Direction": "Barrel:main",
+        "ZoomPosition": "driver_zoom_pos"
       },
       "DismountInfo": {
         "Transform": "Vehicle",
         "Position": [0, 4.5, 0.9375]
       },
-      "Turrets": ["main"]
+      "Turrets": ["main", "sub"]
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
@@ -130,11 +164,9 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "ShootPositionForHud": [0, -0.125, 3],
-        "ShootDirectionForHud": [0, 0, 1],
-        "Positions": [[-2.578, -0.125, 3], [2.578, -0.125, 3]],
-        "Directions": [[0.005, 0, 1], [-0.005, 0, 1]]
+        "Positions": ["shoot_pos_1", "shoot_pos_2"],
+        "ShootPositionForHud": "shoot_pos",
+        "ShootDirectionForHud": "Barrel:main"
       }
     },
     "Main": {
@@ -178,18 +210,16 @@
         "OnlyLockBlock": true
       },
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 5.1, 0.9375],
         "Positions": [
-          [-1.5, 0.5, 1.4375],
-          [1.5, 0.5, 1.4375],
-          [-1.5, 0.5, 0.475],
-          [1.5, 0.5, 0.475],
-          [-1.5, 0.5, -0.475],
-          [1.5, 0.5, -0.475]
+          "missile_shoot_pos_1",
+          "missile_shoot_pos_2",
+          "missile_shoot_pos_3",
+          "missile_shoot_pos_4",
+          "missile_shoot_pos_5",
+          "missile_shoot_pos_6"
         ],
-        "Directions": [[0, 1, 0]],
-        "ShootDirectionForHud": "Passenger",
+        "ShootPositionForHud": "shoot_pos",
+        "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
@@ -240,20 +270,18 @@
         "OnlyLockEntity": true
       },
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 5.1, 0.9375],
         "Positions": [
-          [-1.3125, 0.5, -1.25],
-          [-1.6875, 0.5, -1.25],
-          [-1.3125, 0.5, -1.625],
-          [-1.6875, 0.5, -1.625],
-          [1.3125, 0.5, -1.25],
-          [1.6875, 0.5, -1.25],
-          [1.3125, 0.5, -1.625],
-          [1.6875, 0.5, -1.625]
+          "missile_shoot_pos_7",
+          "missile_shoot_pos_7",
+          "missile_shoot_pos_7",
+          "missile_shoot_pos_7",
+          "missile_shoot_pos_8",
+          "missile_shoot_pos_8",
+          "missile_shoot_pos_8",
+          "missile_shoot_pos_8"
         ],
-        "Directions": [[0, 1, 0]],
-        "ShootDirectionForHud": "Passenger",
+        "ShootPositionForHud": "shoot_pos",
+        "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
@@ -289,7 +317,7 @@
   },
   "UpStep": 1.1,
   "RotateOffsetHeight": 2,
-  "Mass": 24,
+  "Mass": 4,
   "TowForceFactor": 8.0,
   "HasDecoy": true,
   "SmokeDecoy": false,
@@ -329,7 +357,7 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/airship.png",
   "VehicleContainerType": "Medium",
   "Type": "AirShip",
-  "HudType": "@Helicopter",
+  "HudType": "@Land",
   "HUDColor": "0xFFC700",
   "TerrainCompat": [[2, 0, 2], [-2, 0, 2], [2, 0, -2], [-2, 0, -2]],
   "Turrets": [
@@ -339,7 +367,16 @@
       "PitchBone": "barrel",
       "TurnSpeed": [10, 10],
       "TurretYawRange": [-12, 12],
-      "BarrelPitchRange": [-80, 80],
+      "BarrelPitchRange": [-85, 85],
+      "HasTurnSounds": true
+    },
+    {
+      "Id": "sub",
+      "YawBone": "move_turret_right",
+      "PitchBone": "barrel",
+      "TurnSpeed": [10, 10],
+      "TurretYawRange": [-12, 12],
+      "BarrelPitchRange": [-85, 85],
       "HasTurnSounds": true
     }
   ]
