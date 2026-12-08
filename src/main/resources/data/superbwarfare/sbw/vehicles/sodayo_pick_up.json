@@ -44,8 +44,7 @@
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0.61, 0.11, 0.81],
+      "Position": "seat_1",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -59,8 +58,7 @@
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [-0.61, 0.11, 0.81],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -73,10 +71,8 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [1.05, 0.75, -0.7],
+      "Position": "seat_3",
       "RotateWithVehicle": true,
-      "Orientation": 45,
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
@@ -86,10 +82,8 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [-1.05, 0.75, -0.7],
+      "Position": "seat_4",
       "RotateWithVehicle": true,
-      "Orientation": -45,
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
@@ -99,10 +93,8 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [0.42, 0.125, -2.18],
+      "Position": "seat_5",
       "RotateWithVehicle": true,
-      "Orientation": -90,
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
@@ -112,10 +104,8 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [-0.42, 0.125, -2.18],
+      "Position": "seat_6",
       "RotateWithVehicle": true,
-      "Orientation": 90,
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
@@ -125,8 +115,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [0, 1.2, 0],
+      "Position": "seat_7",
       "RotateWithVehicle": true,
       "MinYaw": -70,
       "MaxYaw": 70,
@@ -140,10 +129,8 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Vehicle",
-      "Position": [0, 0.75, -2.75],
+      "Position": "seat_8",
       "RotateWithVehicle": true,
-      "Orientation": 180,
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {

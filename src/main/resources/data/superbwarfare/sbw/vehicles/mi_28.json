@@ -57,8 +57,7 @@
     {
       "ThirdPersonCameraPos": [2.025, 3, 9],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0, 1.472, 1.69],
+      "Position": "seat_1",
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
       "CameraPos": {
@@ -76,8 +75,7 @@
     },
     {
       "ThirdPersonCameraPos": [2.025, 3, 9],
-      "Transform": "Vehicle",
-      "Position": [0, 1.003, 2.859],
+      "Position": "seat_2",
       "Sensitivity": [0.59, 0.8, 0.9],
       "CameraPos": {
         "Position": "gunner_camera",

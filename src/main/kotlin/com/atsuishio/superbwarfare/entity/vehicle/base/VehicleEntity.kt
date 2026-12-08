@@ -966,7 +966,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val seatIndex = turretControllerSeat(turret.def.id)
         val seat = computed().seats().getOrNull(seatIndex)
         if (seat != null && (seat.minYaw > -514f || seat.maxYaw < 514f) &&
-            (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
+            getSeatMount(seat) == null
         ) {
             val controller = getNthEntity(seatIndex)
             if (controller != null) {
@@ -1011,7 +1011,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // 座位 Pitch 限制（-seat.maxPitch .. -seat.minPitch）与数据范围取交集
         val seat = computed().seats().getOrNull(turretControllerSeat(turret.def.id))
         if (seat != null && (seat.minPitch > -90f || seat.maxPitch < 90f) &&
-            (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
+            getSeatMount(seat) == null
         ) {
             // 统一使用 getTurretPitch(0) 状态约定：正=低头，座位范围取 [-maxPitch, -minPitch]
             val seatLow = -seat.maxPitch + customMax
@@ -4550,8 +4550,8 @@ open fun saveExtraTurretStates(): CompoundTag {
     /**
      * 控制炮塔的玩家座位对应的有效水平偏航范围（已对齐到当前 getTurretYaw(0) 附近）。
      *
-     * 若坐位显式配置了 MinYaw/MaxYaw（非默认 ±514）且坐位固定在车体坐标系
-     * （Vehicle / VehicleFlat），则把“坐位朝向 + 视角偏航限位”映射到炮塔本地偏航：
+     * 若坐位显式配置了 MinYaw/MaxYaw（非默认 ±514）且骨骼不在炮塔/炮管子树中，
+     * 则把“坐位朝向 + 视角偏航限位”映射到炮塔本地偏航：
      * centerYaw = 坐位朝向在车体坐标系下的 local yaw，
      * 炮塔目标偏航 = centerYaw - 视角偏航，所以范围为 [centerYaw - maxYaw, centerYaw - minYaw]。
      * 然后与数据 TurretYawRange 求交，并对齐到当前角度附近。
@@ -4564,7 +4564,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         val controllerSeat = turretControllerSeatFor(0)
         val seat = computed().seats().getOrNull(controllerSeat)
         if (seat != null && (seat.minYaw > -514f || seat.maxYaw < 514f) &&
-            (seat.transform == "Vehicle" || seat.transform == "VehicleFlat")
+            getSeatMount(seat) == null
         ) {
             val controller = getNthEntity(controllerSeat)
             if (controller != null) {
@@ -4623,16 +4623,41 @@ open fun saveExtraTurretStates(): CompoundTag {
          */
         get() = 0f
 
+    private data class SeatMount(val turret: VehicleTurretRuntime, val followsPitch: Boolean)
+
+    /** Infer attachment from the actual model hierarchy; nested turrets use the nearest mount. */
+    private fun getSeatMount(seat: SeatInfo): SeatMount? {
+        val candidates = turrets
+        if (candidates.isEmpty()) return null
+        val bone = boneRuntime.closestBoneAncestor(seat.position,
+            candidates.flatMap { listOf(it.def.yawBone, it.def.pitchBone) }) ?: return null
+        val turret = candidates.firstOrNull { it.def.yawBone == bone || it.def.pitchBone == bone } ?: return null
+        return SeatMount(turret, bone == turret.def.pitchBone)
+    }
+
     private fun clampRotation(entity: Entity) {
         val index = getSeatIndex(entity)
         val seats = computed().seats()
         if (index < 0 || index >= seats.size) return
         val seat = seats[index]
 
+        val mount = getSeatMount(seat)
         var vec3 = getTransformDirection(1f, entity)
-
-        if (seat.transform.startsWith("Barrel") && controlsAnyTurret(getSeatIndex(entity))) {
-            vec3 = getTransformDirectionFromString(1f, entity, "Turret:" + (getTurretId(0) ?: "main"))
+        if (mount?.followsPitch == true && controlsAnyTurret(index)) {
+            // A controller's pitch limits must not chase the barrel it is currently aiming.
+            // Strip only the barrel mount, preserving the seat's own installation rotation.
+            val turret = mount.turret
+            val yawFrame = getBoneTransform(turret.def.yawBone, 1f)?.rotateY(Math.PI)
+            val pitchFrame = getBoneTransform(turret.def.pitchBone, 1f)?.rotateY(Math.PI)
+            val direction = if (yawFrame != null && pitchFrame != null &&
+                kotlin.math.abs(pitchFrame.determinant()) > 1e-12
+            ) {
+                yawFrame.mul(pitchFrame.invert()).mul(getSeatTransform(index, 1f))
+                    .transformDirection(Vector3d(0.0, 0.0, 1.0))
+            } else null
+            vec3 = if (direction != null && direction.isFinite && direction.lengthSquared() > 1e-12) {
+                Vec3(direction.x, direction.y, direction.z).normalize()
+            } else getTurretVectorById(turret.def.id, 1f)
         }
 
         val minPitch = -seat.maxPitch + customTurretMaxPitch
@@ -4653,7 +4678,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         // 否则高灵敏度快速转视角会形成“视角撞墙、炮塔继续走”的反向观感。
         val cameraFollowsBarrel = seat.cameraPos?.direction?.takeIf { it.isString }
             ?.string?.equals("barrel", ignoreCase = true) == true
-        if (!cameraFollowsBarrel && seat.transform.startsWith("Turret") && controlsAnyTurret(getSeatIndex(entity))) {
+        if (!cameraFollowsBarrel && mount != null && !mount.followsPitch && controlsAnyTurret(index)) {
             if (!entity.level().isClientSide) return
             if (mc.options.cameraType != CameraType.FIRST_PERSON) return
 
@@ -4672,14 +4697,14 @@ open fun saveExtraTurretStates(): CompoundTag {
         val yaw = -getYRotFromVector(vec3).toFloat()
 
         if (seat.rotateWithVehicle) {
-            val vehicleYawDelta = Mth.wrapDegrees(this.yRot - this.yRotO)
-            entity.yRot += vehicleYawDelta
+            // Follow the attachment frame, including a rotating parent bone, not just hull yaw.
+            val previousYaw = -getYRotFromVector(getTransformDirection(0f, entity)).toFloat()
+            entity.yRot += Mth.wrapDegrees(yaw - previousYaw)
         }
 
-        if (seat.transform == "Vehicle" || seat.transform == "VehicleFlat") {
-            if (!seat.canRotateHead) {
-                entity.yRot = yaw
-            }
+        // A hull-mounted passenger can be locked to the seat; turret controllers must still aim.
+        if (getSeatMount(seat) == null && !seat.canRotateHead) {
+            entity.yRot = yaw
         }
 
         if (!seat.canRotateBody) {
@@ -4687,33 +4712,23 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
     }
 
+    /** World-space passenger frame: origin at the main-model bone pivot, forward along +Z.
+     * Model anchors face local -Z, so the half-turn changes only the frame, never its origin.
+     * A missing marker falls back to the hull origin/rotation, not legacy coordinate offsets.
+     */
+    open fun getSeatTransform(seatIndex: Int, ticks: Float): Matrix4d {
+        val bone = computed().seats().getOrNull(seatIndex)?.position
+        if (!bone.isNullOrBlank()) {
+            getBoneTransform(bone, ticks)?.let { return it.rotateY(Math.PI) }
+        }
+        return getVehicleTransform(ticks)
+    }
+
     open fun getTransformDirection(ticks: Float, entity: Entity): Vec3 {
-        val index = getSeatIndex(entity)
-        val seat = computed().seats()[index]
-        val passengerRot = seat.orientation
-        val transform = getTransformFromString(seat.transform, ticks).rotate(Axis.YP.rotationDegrees(-passengerRot))
-        val posO = transformPosition(transform, 0.0, 0.0, 0.0)
-        val pos = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(posO.x, posO.y, posO.z).vectorTo(Vec3(pos.x, pos.y, pos.z))
-    }
-
-    open fun getTransformDirectionNoOrientation(ticks: Float, entity: Entity): Vec3 {
-        val index = getSeatIndex(entity)
-        val seat = computed().seats()[index]
-        val transform = getTransformFromString(seat.transform, ticks)
-        val posO = transformPosition(transform, 0.0, 0.0, 0.0)
-        val pos = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(posO.x, posO.y, posO.z).vectorTo(Vec3(pos.x, pos.y, pos.z))
-    }
-
-    open fun getTransformDirectionFromString(ticks: Float, entity: Entity, string: String): Vec3 {
-        val index = getSeatIndex(entity)
-        val seat = computed().seats()[index]
-        val passengerRot = seat.orientation
-        val transform = getTransformFromString(string, ticks).rotate(Axis.YP.rotationDegrees(-passengerRot))
-        val posO = transformPosition(transform, 0.0, 0.0, 0.0)
-        val pos = transformPosition(transform, 0.0, 0.0, 1.0)
-        return Vec3(posO.x, posO.y, posO.z).vectorTo(Vec3(pos.x, pos.y, pos.z))
+        val direction = getSeatTransform(getSeatIndex(entity), ticks).transformDirection(Vector3d(0.0, 0.0, 1.0))
+        return if (direction.isFinite && direction.lengthSquared() > 1e-12) {
+            Vec3(direction.x, direction.y, direction.z).normalize()
+        } else getViewVector(ticks)
     }
 
     public override fun positionRider(passenger: Entity, callback: MoveFunction) {
@@ -4725,12 +4740,11 @@ open fun saveExtraTurretStates(): CompoundTag {
         val seats = computed().seats()
         if (index < 0 || index >= seats.size) return
 
-        val seat = seats[index]
-        passengerPos(passenger, callback, seat.position, seat.transform)
+        passengerPos(passenger, callback, getSeatTransform(index, 1f))
     }
 
-    open fun passengerPos(passenger: Entity, callback: MoveFunction, vec3: Vec3, string: String?) {
-        val worldPosition = transformPosition(getTransformFromString(string), vec3.x, vec3.y, vec3.z)
+    open fun passengerPos(passenger: Entity, callback: MoveFunction, transform: Matrix4d) {
+        val worldPosition = transform.getTranslation(Vector3d())
         val passengerType = if (passenger is RCOperatorBodyEntity) EntityType.PLAYER else passenger.type
         val yOffset = VehicleConfig.getPassengerYOffset(passengerType)
         passenger.setPos(worldPosition.x, worldPosition.y + yOffset, worldPosition.z)

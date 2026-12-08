@@ -4,8 +4,7 @@
   "KeepChunkLoaded": false,
   "Seats": {
     "ThirdPersonCameraPos": [-0.3, 1, -1],
-    "Transform": "Turret:main",
-    "Position": [0.3, -1.3689, -0.6],
+    "Position": "seat_1",
     "MinPitch": -40,
     "MaxPitch": 40,
     "Pose": "Tow",

@@ -53,10 +53,10 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
-      "IsEnclosed": false,
+      "IsEnclosed": true,
       "BanHand": true,
-      "CanRotateHead": false,
-      "Position": [0, 0, 0],
+      "CanRotateHead": true,
+      "Position": "seat_1",
       "MinPitch": -90,
       "MaxPitch": 10,
       "Sensitivity": [0.8, 0.8, 0.8],

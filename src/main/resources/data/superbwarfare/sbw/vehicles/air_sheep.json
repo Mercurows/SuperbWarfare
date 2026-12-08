@@ -15,8 +15,7 @@
   "Seats": [
     {
       "ThirdPersonCameraPos": [0, 1, 4],
-      "Transform": "Vehicle",
-      "Position": [0, -0.45, -0.3],
+      "Position": "seat_1",
       "RotateWithVehicle": true,
       "MinPitch": -80,
       "MaxPitch": 80,
@@ -29,8 +28,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1, 4],
-      "Transform": "Vehicle",
-      "Position": [0, 4.7, -0.3],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "CanRotateBody": true,
       "DismountInfo": {

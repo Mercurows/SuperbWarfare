@@ -49,8 +49,7 @@
     {
       "ThirdPersonCameraPos": [1, 1, 4],
       "HidePassenger": true,
-      "Transform": "Turret:main",
-      "Position": [0, -0.6, 0],
+      "Position": "seat_1",
       "CameraPos": {
         "Position": "driver_camera",
         "ZoomPosition": "driver_zoom_camera",
@@ -70,8 +69,7 @@
     },
     {
       "ThirdPersonCameraPos": [1, 1, 4],
-      "Transform": "Vehicle",
-      "Position": [-0.59375, 1, 3.0625],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "MinPitch": -25,
       "MaxPitch": 80,

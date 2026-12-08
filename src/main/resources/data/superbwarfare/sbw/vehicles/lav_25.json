@@ -89,8 +89,7 @@
         "Direction": "barrel"
       },
       "Weapons": ["Cannon", "MachineGun", "Missile"],
-      "Transform": "Turret:main",
-      "Position": [0.554, -1.236, -0.09],
+      "Position": "seat_1",
       "CanRotateHead": false,
       "MinPitch": -6,
       "MaxPitch": 27,
@@ -106,8 +105,7 @@
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
-      "Transform": "Vehicle",
-      "Position": [0, 1, 0],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
@@ -122,9 +120,8 @@
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
-      "Transform": "Vehicle",
       "RotateWithVehicle": true,
-      "Position": [0, 1, 0],
+      "Position": "seat_3",
       "CameraPos": {
         "UseSimulate3P": true,
         "Simulate3PPos": [6, 1]
@@ -138,9 +135,8 @@
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
-      "Transform": "Vehicle",
       "RotateWithVehicle": true,
-      "Position": [0, 1, 0],
+      "Position": "seat_4",
       "CameraPos": {
         "UseSimulate3P": true,
         "Simulate3PPos": [6, 1]
@@ -154,9 +150,8 @@
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
-      "Transform": "Vehicle",
       "RotateWithVehicle": true,
-      "Position": [0, 1, 0],
+      "Position": "seat_5",
       "CameraPos": {
         "UseSimulate3P": true,
         "Simulate3PPos": [6, 1]

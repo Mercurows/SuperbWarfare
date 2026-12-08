@@ -201,6 +201,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun isBoneUnder(name: String, ancestors: Collection<String>): Boolean =
         ensureLoaded()?.isDescendantOf(name, ancestors) ?: false
 
+    /** Closest attachment ancestor, without evaluating animation or turret state. */
+    fun closestBoneAncestor(name: String, ancestors: Collection<String>): String? =
+        ensureLoaded()?.closestAncestor(name, ancestors)
+
     /** 绑定姿态下 [name] 骨骼的 pivot，转换为载具数据坐标（`(-x, y, -z)` 方块）。 */
     fun bindPivotData(name: String): Vec3? {
         val pivot = ensureLoaded()?.bindPivot(name) ?: return null

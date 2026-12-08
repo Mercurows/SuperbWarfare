@@ -7531,6 +7531,11 @@
 					"name": "driver_boom_camera",
 					"parent": "root",
 					"pivot": [0, 15.4, 0]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [0, 25.44, -44.4]
 				}
 			]
 		}

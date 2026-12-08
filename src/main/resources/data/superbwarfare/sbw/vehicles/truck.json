@@ -52,8 +52,7 @@
     {
       "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0.6625, 1.025, 3.6375],
+      "Position": "seat_1",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -67,8 +66,7 @@
     {
       "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [-0.6625, 1.025, 3.6375],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,

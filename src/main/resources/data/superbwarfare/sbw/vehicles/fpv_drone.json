@@ -47,10 +47,10 @@
     {
       "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
-      "IsEnclosed": false,
+      "IsEnclosed": true,
       "BanHand": true,
-      "CanRotateHead": false,
-      "Position": [0, 0, 0],
+      "CanRotateHead": true,
+      "Position": "seat_1",
       "Sensitivity": [0, 0, 0],
       "CameraPos": {
         "Position": "driver_camera",

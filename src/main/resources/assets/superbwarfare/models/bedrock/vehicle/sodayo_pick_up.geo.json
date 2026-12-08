@@ -4161,6 +4161,51 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [9.76, 1.76, -12.96]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [-9.76, 1.76, -12.96]
+				},
+				{
+					"name": "seat_3",
+					"parent": "root",
+					"pivot": [16.8, 12, 11.2],
+					"rotation": [0, 45, 0]
+				},
+				{
+					"name": "seat_4",
+					"parent": "root",
+					"pivot": [-16.8, 12, 11.2],
+					"rotation": [0, -45, 0]
+				},
+				{
+					"name": "seat_5",
+					"parent": "root",
+					"pivot": [6.72, 2, 34.88],
+					"rotation": [0, -90, 0]
+				},
+				{
+					"name": "seat_6",
+					"parent": "root",
+					"pivot": [-6.72, 2, 34.88],
+					"rotation": [0, 90, 0]
+				},
+				{
+					"name": "seat_7",
+					"parent": "root",
+					"pivot": [0, 19.2, 0]
+				},
+				{
+					"name": "seat_8",
+					"parent": "root",
+					"pivot": [0, 12, 44],
+					"rotation": [0, 180, 0]
 				}
 			]
 		}

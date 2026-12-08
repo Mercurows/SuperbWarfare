@@ -44,8 +44,7 @@
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [0.61, 0.11, 0.81],
+      "Position": "seat_1",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -59,8 +58,7 @@
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
-      "Transform": "Vehicle",
-      "Position": [-0.61, 0.11, 0.81],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "MinPitch": -60,
       "MaxPitch": 60,
@@ -73,8 +71,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
-      "Transform": "Turret:main",
-      "Position": [0.3, -1.3689, -0.6],
+      "Position": "seat_3",
       "MinPitch": -20,
       "MaxPitch": 40,
       "Pose": "Tow",

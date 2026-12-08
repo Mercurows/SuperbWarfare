@@ -9115,6 +9115,43 @@
 							]
 						]
 					}
+				},
+				{
+					"name": "seat_1",
+					"parent": "turret",
+					"pivot": [9.95448, 28.896, 2.04492]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [7.248, 2.512, 52.8],
+					"rotation": [0, 180, 0]
+				},
+				{
+					"name": "seat_3",
+					"parent": "root",
+					"pivot": [-7.248, 2.512, 52.8],
+					"rotation": [0, 180, 0]
+				},
+				{
+					"name": "seat_4",
+					"parent": "root",
+					"pivot": [0, 16, 0]
+				},
+				{
+					"name": "seat_5",
+					"parent": "root",
+					"pivot": [0, 16, 0]
+				},
+				{
+					"name": "seat_6",
+					"parent": "root",
+					"pivot": [0, 16, 0]
+				},
+				{
+					"name": "seat_7",
+					"parent": "root",
+					"pivot": [0, 16, 0]
 				}
 			]
 		}

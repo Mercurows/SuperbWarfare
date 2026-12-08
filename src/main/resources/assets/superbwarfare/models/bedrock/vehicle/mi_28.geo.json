@@ -9801,6 +9801,16 @@
 					"name": "gunner_camera",
 					"parent": "root",
 					"pivot": [0, 35.248, -45.744]
+				},
+				{
+					"name": "seat_1",
+					"parent": "root",
+					"pivot": [0, 23.552, -27.04]
+				},
+				{
+					"name": "seat_2",
+					"parent": "root",
+					"pivot": [0, 16.048, -45.744]
 				}
 			]
 		}

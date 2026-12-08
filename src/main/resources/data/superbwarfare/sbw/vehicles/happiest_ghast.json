@@ -52,8 +52,7 @@
   "Seats": [
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
-      "Transform": "Vehicle",
-      "Position": [0, 3.5, 0.9375],
+      "Position": "seat_1",
       "MinPitch": -85,
       "MaxPitch": 85,
       "MinYaw": -90,
@@ -73,8 +72,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
-      "Transform": "Vehicle",
-      "Position": [-0.75, 3.5, 0.2125],
+      "Position": "seat_2",
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
@@ -85,8 +83,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
-      "Transform": "Vehicle",
-      "Position": [0.75, 3.5, 0.2125],
+      "Position": "seat_3",
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
@@ -97,8 +94,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
-      "Transform": "Vehicle",
-      "Position": [-0.75, 3.5, -0.7875],
+      "Position": "seat_4",
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,
@@ -109,8 +105,7 @@
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 6],
-      "Transform": "Vehicle",
-      "Position": [0.75, 3.5, -0.7875],
+      "Position": "seat_5",
       "RotateWithVehicle": true,
       "MinYaw": -90,
       "MaxYaw": 90,

@@ -119,12 +119,6 @@ public class GameRendererMixin {
             int index = vehicle.getSeatIndex(entity);
             if (index < 0 || index >= seats.size()) return;
 
-            var seat = seats.get(index);
-
-            if (seat.transform.equals("VehicleFlat")) {
-                a = 0;
-            }
-
             float r = (Mth.abs(a) - 90f) / 90f;
             float r2;
             if (Mth.abs(a) <= 90f) {

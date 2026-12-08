@@ -4,8 +4,7 @@
   "KeepChunkLoaded": false,
   "Seats": {
     "ThirdPersonCameraPos": [-0.5, 0, 1],
-    "Transform": "Vehicle",
-    "Position": [0, 0.6, -0.4],
+    "Position": "seat_1",
     "MinPitch": -60,
     "MaxPitch": 85,
     "MinYaw": -45,

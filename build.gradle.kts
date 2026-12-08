@@ -424,6 +424,14 @@ val checkVehicleShotPose by tasks.registering(JavaExec::class) {
 }
 tasks.check { dependsOn(checkVehicleShotPose) }
 
+val checkVehicleSeatBone by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSeatBoneTestKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+tasks.check { dependsOn(checkVehicleSeatBone) }
+
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
 // （ModDevGradle 会把 source set 的输出目录整体塞进 MOD_CLASSES）。
 tasks.matching { it.name in listOf("runClient", "runServer", "runData") }

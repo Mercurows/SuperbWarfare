@@ -279,16 +279,20 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         return computeCubes(index, currentFrame(index))
     }
 
-    /** [name] 是否位于 [ancestors] 中任一骨骼（含自身）的子树中；骨骼名未知时返回 false。 */
-    fun isDescendantOf(name: String, ancestors: Collection<String>): Boolean {
-        var index = indices[name] ?: return false
+    /** Closest matching ancestor (including self), independent of candidate order and current pose. */
+    fun closestAncestor(name: String, ancestors: Collection<String>): String? {
+        var index = indices[name] ?: return null
         val targets = ancestors.mapNotNullTo(HashSet()) { indices[it] }
         while (index >= 0) {
-            if (index in targets) return true
+            if (index in targets) return bones[index].name
             index = bones[index].parent
         }
-        return false
+        return null
     }
+
+    /** [name] 是否位于 [ancestors] 中任一骨骼（含自身）的子树中；骨骼名未知时返回 false。 */
+    fun isDescendantOf(name: String, ancestors: Collection<String>): Boolean =
+        closestAncestor(name, ancestors) != null
 
     /**
      * 用客户端同步的局部姿态覆盖 [name] 的当前姿态：平移增量为方块、旋转为绝对局部旋转、缩放为绝对值。

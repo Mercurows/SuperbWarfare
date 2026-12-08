@@ -4,8 +4,7 @@
   "Seats": {
     "ThirdPersonCameraPos": [0, 1, 2],
     "HidePassenger": true,
-    "Transform": "Vehicle",
-    "Position": [0, 0, 0],
+    "Position": "seat_1",
     "MinPitch": -32.5,
     "MaxPitch": 90,
     "Sensitivity": [0.6, 0.8, 1],
