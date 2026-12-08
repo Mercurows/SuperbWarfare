@@ -8,8 +8,7 @@
     "MinYaw": -90,
     "MaxYaw": 90,
     "DismountInfo": {
-      "Transform": "Vehicle",
-      "Position": [0, 0.375, 1.5]
+      "Position": "dismount_1"
     }
   },
   "UpStep": 1.1,

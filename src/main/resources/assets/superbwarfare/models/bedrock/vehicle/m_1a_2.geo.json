@@ -9753,6 +9753,31 @@
 					"name": "seat_5",
 					"parent": "root",
 					"pivot": [-28, 9.392, 90]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [56, 6, 0]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [-56, 6, 0]
+				},
+				{
+					"name": "dismount_3",
+					"parent": "root",
+					"pivot": [52.8, 6, 17.6]
+				},
+				{
+					"name": "dismount_4",
+					"parent": "root",
+					"pivot": [28, 6, 90]
+				},
+				{
+					"name": "dismount_5",
+					"parent": "root",
+					"pivot": [-28, 6, 90]
 				}
 			]
 		}

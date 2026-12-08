@@ -4206,6 +4206,46 @@
 					"parent": "root",
 					"pivot": [0, 12, 44],
 					"rotation": [0, 180, 0]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [24, 1.76, -12.96]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [-24, 1.76, -12.96]
+				},
+				{
+					"name": "dismount_3",
+					"parent": "root",
+					"pivot": [24, 12, 11.2]
+				},
+				{
+					"name": "dismount_4",
+					"parent": "root",
+					"pivot": [-24, 12, 11.2]
+				},
+				{
+					"name": "dismount_5",
+					"parent": "root",
+					"pivot": [24, 12, 34.88]
+				},
+				{
+					"name": "dismount_6",
+					"parent": "root",
+					"pivot": [-24, 12, 34.88]
+				},
+				{
+					"name": "dismount_7",
+					"parent": "root",
+					"pivot": [0, 12, 48]
+				},
+				{
+					"name": "dismount_8",
+					"parent": "root",
+					"pivot": [0, 12, 48]
 				}
 			]
 		}

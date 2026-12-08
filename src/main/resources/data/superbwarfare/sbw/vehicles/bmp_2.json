@@ -52,8 +52,7 @@
       "Weapons": ["Cannon", "MachineGun", "Missile"],
       "Sensitivity": [0.53, 0.71, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_1"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"],
@@ -75,8 +74,7 @@
       "Weapons": "MG1",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_2"
       }
     },
     {
@@ -95,8 +93,7 @@
       "Weapons": "MG2",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_3"
       }
     },
     {
@@ -115,8 +112,7 @@
       "Weapons": "MG3",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_4"
       }
     },
     {
@@ -135,8 +131,7 @@
       "Weapons": "MG4",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_5"
       }
     },
     {
@@ -155,8 +150,7 @@
       "Weapons": "MG5",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_6"
       }
     },
     {
@@ -175,8 +169,7 @@
       "Weapons": "MG6",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_7"
       }
     },
     {
@@ -195,8 +188,7 @@
       "Weapons": "MG7",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375556, -5]
+        "Position": "dismount_8"
       }
     }
   ],

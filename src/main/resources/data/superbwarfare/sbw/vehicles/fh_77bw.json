@@ -13,8 +13,7 @@
       "MinYaw": -95,
       "MaxYaw": 95,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3.2, 0.375, 4]
+        "Position": "dismount_1"
       }
     },
     {
@@ -32,8 +31,7 @@
       "Sensitivity": [0.42, 0.55, 0.9],
       "Weapons": ["Main"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3.2, 0.375, 4]
+        "Position": "dismount_2"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"]
@@ -48,8 +46,7 @@
       "Sensitivity": [0.57, 0.75, 0.9],
       "Weapons": ["MachineGun"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3.2, 0.375, 4]
+        "Position": "dismount_3"
       },
       "HasThermalImaging": true,
       "Turrets": ["hmg"],
@@ -71,8 +68,7 @@
       "MaxYaw": 95,
       "Sensitivity": [0.42, 0.55, 0.9],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [3.2, 0.375, 4]
+        "Position": "dismount_4"
       }
     },
     {
@@ -85,8 +81,7 @@
       "MinYaw": -95,
       "MaxYaw": 95,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [-3.2, 0.375, 4]
+        "Position": "dismount_5"
       }
     }
   ],

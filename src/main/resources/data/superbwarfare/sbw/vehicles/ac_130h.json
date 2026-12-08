@@ -116,8 +116,7 @@
         "UseFixedCameraPos": true
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [4, 0.5, 11.4375]
+        "Position": "dismount_1"
       }
     },
     {
@@ -132,8 +131,7 @@
       "Sensitivity": [0.58, 0.77, 0.9],
       "Weapons": "M61",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [9.833, 0.5, 11.4375]
+        "Position": "dismount_2"
       },
       "HasThermalImaging": true,
       "Turrets": ["m61a", "m61b"],
@@ -155,8 +153,7 @@
       "Sensitivity": [0.58, 0.77, 0.9],
       "Weapons": "Bofors",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [4, 0.5, 11.4375]
+        "Position": "dismount_3"
       },
       "HasThermalImaging": true,
       "Turrets": ["bofors"],
@@ -178,8 +175,7 @@
       "Sensitivity": [0.58, 0.77, 0.9],
       "Weapons": "M102",
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [4, 0.5, 11.4375]
+        "Position": "dismount_4"
       },
       "HasThermalImaging": true,
       "Turrets": ["m102"],
@@ -198,8 +194,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [4, 0.5, 11.4375]
+        "Position": "dismount_5"
       }
     },
     {
@@ -211,8 +206,7 @@
       "MinYaw": -80,
       "MaxYaw": 80,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [4, 0.5, 11.4375]
+        "Position": "dismount_6"
       }
     }
   ],

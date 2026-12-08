@@ -25898,6 +25898,36 @@
 					"name": "seat_6",
 					"parent": "root",
 					"pivot": [0, 51.6, -207.376]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [64, 8, -183]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [157.328, 8, -183]
+				},
+				{
+					"name": "dismount_3",
+					"parent": "root",
+					"pivot": [64, 8, -183]
+				},
+				{
+					"name": "dismount_4",
+					"parent": "root",
+					"pivot": [64, 8, -183]
+				},
+				{
+					"name": "dismount_5",
+					"parent": "root",
+					"pivot": [64, 8, -183]
+				},
+				{
+					"name": "dismount_6",
+					"parent": "root",
+					"pivot": [64, 8, -183]
 				}
 			]
 		}

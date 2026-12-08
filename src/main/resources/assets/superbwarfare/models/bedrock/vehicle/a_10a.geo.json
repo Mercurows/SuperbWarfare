@@ -7536,6 +7536,11 @@
 					"name": "seat_1",
 					"parent": "root",
 					"pivot": [0, 25.44, -44.4]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [19.2, 6, -45.6]
 				}
 			]
 		}

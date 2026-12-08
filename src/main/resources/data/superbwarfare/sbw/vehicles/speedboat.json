@@ -34,8 +34,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": "dismount_1"
       }
     },
     {
@@ -53,8 +52,7 @@
       },
       "Weapons": ["MachineGun"],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": "dismount_2"
       },
       "Turrets": ["main"],
       "HideTurretsInAiming": ["main"]
@@ -66,8 +64,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": "dismount_3"
       }
     },
     {
@@ -77,8 +74,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": "dismount_4"
       }
     },
     {
@@ -88,8 +84,7 @@
       "MinYaw": -90,
       "MaxYaw": 90,
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -4.2]
+        "Position": "dismount_5"
       }
     }
   ],

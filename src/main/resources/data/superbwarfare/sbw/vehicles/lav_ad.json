@@ -107,8 +107,7 @@
       "MaxPitch": 60,
       "Sensitivity": [0.55, 0.73, 1],
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -5]
+        "Position": "dismount_1"
       },
       "HasThermalImaging": true,
       "Turrets": ["main"]
@@ -124,8 +123,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -5]
+        "Position": "dismount_2"
       }
     },
     {
@@ -139,8 +137,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -5]
+        "Position": "dismount_3"
       }
     },
     {
@@ -154,8 +151,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -5]
+        "Position": "dismount_4"
       }
     },
     {
@@ -169,8 +165,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Transform": "Vehicle",
-        "Position": [0, 0.375, -5]
+        "Position": "dismount_5"
       }
     }
   ],

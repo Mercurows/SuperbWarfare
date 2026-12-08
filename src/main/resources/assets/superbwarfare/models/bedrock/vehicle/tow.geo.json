@@ -1782,6 +1782,11 @@
 					"name": "seat_1",
 					"parent": "turret",
 					"pivot": [4.8, -6.3999, 9.6]
+				},
+				{
+					"name": "dismount_1",
+					"parent": "turret",
+					"pivot": [4.8, 2.7025, 9.6]
 				}
 			]
 		}
