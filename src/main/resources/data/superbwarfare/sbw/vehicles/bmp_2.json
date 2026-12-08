@@ -8,14 +8,6 @@
       "Position": [0, 1.180556, 0.416667]
     },
     {
-      "Size": [2.187778, 0.875556, 3.906667],
-      "Position": [0, 1.5, -0.281111]
-    },
-    {
-      "Size": [2.187778, 0.5, 0.656667],
-      "Position": [0, 1.562222, 4.281111]
-    },
-    {
       "Size": [0.375556, 0.781111, 3.468889],
       "Position": [1.937778, 0.843333, 0.156667],
       "Part": "WheelLeft"
@@ -26,17 +18,22 @@
       "Part": "WheelRight"
     },
     {
-      "Size": [1.156667, 0.375556, 1.125556],
-      "Position": [-1.093333, 2.062222, 1.75],
+      "Bone": "obb_engine",
       "Part": "MainEngine"
     },
     {
-      "Size": [1.5, 0.343333, 1.5],
-      "Position": [0, 0.468889, 0],
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [

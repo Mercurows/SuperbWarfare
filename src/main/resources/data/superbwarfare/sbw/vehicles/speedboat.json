@@ -58,7 +58,8 @@
         "Transform": "Vehicle",
         "Position": [0, 0.375, -4.2]
       },
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "ThirdPersonCameraPos": [-0.5, 1.5, 3],
