@@ -69,9 +69,8 @@
       "MinYaw": -50,
       "MaxYaw": 50,
       "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [0.453, 1.757, -3.3]
+        "Direction": "Passenger",
+        "Position": "camera_seat_2"
       },
       "Weapons": "MG1",
       "Sensitivity": [0.58, 0.77, 0.9],
@@ -88,9 +87,8 @@
       "MinYaw": -50,
       "MaxYaw": 50,
       "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [-0.453, 1.757, -3.3]
+        "Direction": "Passenger",
+        "Position": "camera_seat_3"
       },
       "Weapons": "MG2",
       "Sensitivity": [0.58, 0.77, 0.9],

@@ -48,6 +48,15 @@ object VehicleBoneCamera {
 
     data class RigidView(val position: Vec3, val orientation: Quaternionf)
 
+    private fun validatedRigidView(position: Vec3, orientation: Quaternionf): RigidView? {
+        val lengthSquared = orientation.lengthSquared()
+        if (!position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite() ||
+            !orientation.x.isFinite() || !orientation.y.isFinite() || !orientation.z.isFinite() ||
+            !orientation.w.isFinite() || !lengthSquared.isFinite() || lengthSquared < 1.0e-12f
+        ) return null
+        return RigidView(position, orientation.normalize())
+    }
+
     data class ShotPose(val position: Vec3, val direction: Vec3)
 
     /** Sample the muzzle origin and forward axis together at the visible frame's time. */
@@ -133,7 +142,7 @@ object VehicleBoneCamera {
         if (vehicle == null || player == null) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return false
-        if (!VehicleCameraUtils.hasBoneCamera(vehicle, seatIndex)) return false
+        if (!VehicleCameraUtils.hasBoneCamera(vehicle, seatIndex, ClientEventHandler.zoomVehicle)) return false
         return ClientEventHandler.zoomVehicle || mc.options.cameraType == CameraType.FIRST_PERSON
     }
 
@@ -145,7 +154,6 @@ object VehicleBoneCamera {
         if (mc.options.cameraType == CameraType.FIRST_PERSON) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return false
-        if (!VehicleCameraUtils.hasBoneCamera(vehicle, seatIndex)) return false
         return VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) != null
     }
 
@@ -178,9 +186,8 @@ object VehicleBoneCamera {
 
         // 基础朝向：默认使用第三人称定位点自身的世界旋转；
         // 若配置 ThirdPersonDirection，则位置仍用 ThirdPersonBone，旋转改用指定方向骨骼。
-        val cameraPos = VehicleCameraUtils.getBoneCameraPos(vehicle, seatIndex)
-        val thirdDirection = cameraPos?.thirdPersonDirection?.takeIf { it.isString }
-            ?.string?.takeIf { it.isNotBlank() }
+        val thirdDirection = VehicleCameraUtils.getThirdPersonDirection(vehicle, seatIndex)
+            ?.takeUnless { it == CameraPos.DIRECTION_BONE }
         val directionRotation = if (thirdDirection != null) {
             VehicleCameraUtils.resolveBoneRotation(instance, thirdDirection)
         } else {
@@ -237,7 +244,7 @@ object VehicleBoneCamera {
         // 自由视角环视：保持相机到载具 root（载具位置 + rotateOffsetHeight）的远离，
         // 用“自由视观旋转相对基础姿态的差异”去旋转该偏移，而不是固定骨骼位置原地转头。
         if (!allowFree || (ClientMouseHandler.freeCameraYaw == 0.0 && ClientMouseHandler.freeCameraPitch == 0.0)) {
-            return RigidView(position, baseOrientation)
+            return validatedRigidView(position, baseOrientation)
         }
         val rotationDelta = Quaternionf(qFree)
             .mul(Quaternionf(baseOrientation).conjugate())
@@ -261,7 +268,7 @@ object VehicleBoneCamera {
             Vector4d(position.x, position.y, position.z, 1.0)
         )
 
-        return RigidView(position, qFree)
+        return validatedRigidView(position, qFree)
     }
 
     @JvmStatic
@@ -286,8 +293,7 @@ object VehicleBoneCamera {
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z) + offset.z
         )
 
-        val directionSource = VehicleCameraUtils.getDirectionSource(cameraPos, zoom)
-        val directionName = directionSource?.takeIf { it.isString }?.string?.trim().orEmpty()
+        val directionName = VehicleCameraUtils.getDirectionSource(cameraPos, zoom).orEmpty()
         val boneWorldRotation = Quaternionf(modelToWorldRotation)
             .mul(Quaternionf().setFromUnnormalized(Matrix3f(anchor.transform)))
 
@@ -315,7 +321,7 @@ object VehicleBoneCamera {
         // 主驾飞行员第一人称/瞄准也保留自由视角（基于骨骼基础朝向；第三人称由 resolveThirdPerson 处理）。
         // 仅配置了第三人称位置的座位启用，避免影响炮手/旧骨骼座位。
         var finalOrientation = orientation
-        if (cameraPos.thirdPersonPosition != null &&
+        if (cameraPos.thirdPersonPosition.isNotBlank() &&
             VehicleCameraUtils.hasFirstPersonFreeCamera(vehicle, seatIndex) &&
             (ClientMouseHandler.freeCameraYaw != 0.0 || ClientMouseHandler.freeCameraPitch != 0.0)
         ) {
@@ -325,7 +331,7 @@ object VehicleBoneCamera {
                 .rotateX(ClientMouseHandler.freeCameraPitch.toFloat() * Mth.DEG_TO_RAD)
         }
 
-        return RigidView(position, finalOrientation)
+        return validatedRigidView(position, finalOrientation)
     }
 
     @JvmStatic

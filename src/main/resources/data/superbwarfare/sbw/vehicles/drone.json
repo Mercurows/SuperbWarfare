@@ -62,9 +62,7 @@
       "Sensitivity": [0.8, 0.8, 0.8],
       "CameraPos": {
         "Position": "driver_camera",
-        "ZoomPosition": "driver_zoom_camera",
         "Direction": "driver_camera",
-        "ZoomDirection": "driver_zoom_camera",
         "ThirdPersonPosition": "driver_3p_camera",
         "HasFirstPersonFreeCamera": false
       },

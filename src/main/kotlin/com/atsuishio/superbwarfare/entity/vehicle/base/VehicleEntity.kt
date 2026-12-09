@@ -593,7 +593,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (seatIndex < 0) return false
         val position = computed().seats().getOrNull(seatIndex)
             ?.cameraPos?.thirdPersonPosition
-        return position?.isString == true && !position.string.isNullOrBlank()
+        return !position.isNullOrBlank()
     }
 
     open fun turretIds(): List<String> = turrets.map { it.def.id }
@@ -4676,8 +4676,7 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         // 相机已经由炮管骨骼驱动时，玩家视角不需要再被硬夹到 turret ±16°；
         // 否则高灵敏度快速转视角会形成“视角撞墙、炮塔继续走”的反向观感。
-        val cameraFollowsBarrel = seat.cameraPos?.direction?.takeIf { it.isString }
-            ?.string?.equals("barrel", ignoreCase = true) == true
+        val cameraFollowsBarrel = seat.cameraPos?.direction?.equals("barrel", ignoreCase = true) == true
         if (!cameraFollowsBarrel && mount != null && !mount.followsPitch && controlsAnyTurret(index)) {
             if (!entity.level().isClientSide) return
             if (mc.options.cameraType != CameraType.FIRST_PERSON) return
@@ -5807,14 +5806,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     @OnlyIn(Dist.CLIENT)
     open fun getCameraPosition(partialTicks: Float, player: Player, zoom: Boolean, isFirstPerson: Boolean): Vec3? {
         return VehicleClientUtils.getCameraPosition(this, partialTicks, player, zoom, isFirstPerson)
-    }
-
-    /**
-     * 是否使用载具固定视角
-     */
-    @OnlyIn(Dist.CLIENT)
-    open fun useFixedCameraPos(entity: Entity?): Boolean {
-        return VehicleClientUtils.useFixedCameraPos(this, entity)
     }
 
     override fun <T> getCapability(cap: Capability<T?>, side: Direction?): LazyOptional<T?> {

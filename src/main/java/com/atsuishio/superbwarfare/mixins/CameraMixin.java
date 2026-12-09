@@ -132,7 +132,7 @@ public abstract class CameraMixin {
         }
 
         if (!thirdPerson || !(entity.getVehicle() instanceof VehicleEntity vehicle)) return;
-        if (VehicleBoneCamera.shouldNailThirdPersonCamera(vehicle, Minecraft.getInstance().player)) return;
+        if (VehicleBoneCamera.activeThisFrame) return;
 
         var cameraPosition = vehicle.getThirdPersonCameraPosition(vehicle.getSeatIndex(entity));
         move(-getMaxZoom(cameraPosition.x()), cameraPosition.y(), cameraPosition.z());

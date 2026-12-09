@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
+import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
@@ -10,7 +11,6 @@ import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.tools.maxZoom
 import net.minecraft.network.chat.Component
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
@@ -43,7 +43,6 @@ object VehicleClientUtils {
     ): Vec2? {
         val index = vehicle.getSeatIndex(player)
         val seat = vehicle.computed().seats().getOrNull(index)
-        val gunData = vehicle.getGunData(player)
         if (seat != null) {
             // 新第三人称：使用骨骼位置，旋转仍按载具 yaw/pitch + 自由视角，不带 roll
             if (!isFirstPerson && !zoom &&
@@ -56,14 +55,15 @@ object VehicleClientUtils {
                     (vehicle.getPitch(partialTicks) + if (allowFree) ClientMouseHandler.freeCameraPitch else 0.0).toFloat()
                 )
             }
-            // 骨骼视角（新系统）：由 VehicleBoneCamera 在更底层直接接管 Camera 的位置与四元数朝向，
-            // 这里不再返回任何欧拉角/手写相机数据，避免旧链路参与
-            if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) return null
-
-            val data = seat.cameraPos
+            // A successful rigid bone camera has already cancelled Camera.setup. Failed anchors
+            // must continue through the normal eye/simulated camera fallback here.
+            val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
             if (data != null) {
                 if (zoom || isFirstPerson) {
-                    if (vehicle.controlsAnyTurret(index)) {
+                    val directionName = VehicleCameraUtils.getDirectionSource(data, zoom).orEmpty()
+                    val hasExplicitDirection = directionName.isNotEmpty() &&
+                        directionName != "Default" && directionName != CameraPos.DIRECTION_BONE
+                    if (!hasExplicitDirection && vehicle.controlsAnyTurret(index)) {
                         val barrelVector = vehicle.getBarrelVector(0, partialTicks)
                         if (barrelVector.lengthSqr() > 1.0E-8) {
                             return Vec2(
@@ -117,10 +117,8 @@ object VehicleClientUtils {
                 )
                 return maxCameraPosition.maxZoom(transform)
             }
-            // 骨骼视角（新系统）：由 VehicleBoneCamera 底层接管，这里直接交给原版/旧链路
-            if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) return null
-
-            val data = seat.cameraPos
+            // Missing bone anchors retain the ordinary first-person/zoom fallback.
+            val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
             if (data != null) {
                 if (zoom || isFirstPerson) {
                     return if (zoom) {
@@ -133,22 +131,6 @@ object VehicleClientUtils {
             return null
         }
         return null
-    }
-
-    /**
-     * 是否使用载具固定视角
-     *
-     * @param vehicle 载具
-     * @param entity  乘客实体
-     * @return 是否使用固定视角
-     */
-    @OnlyIn(Dist.CLIENT)
-    @JvmStatic
-    fun useFixedCameraPos(vehicle: VehicleEntity, entity: Entity?): Boolean {
-        val index = vehicle.getSeatIndex(entity)
-        val seat = vehicle.computed().seats().getOrNull(index) ?: return false
-        val data = seat.cameraPos ?: return false
-        return data.useFixedCameraPos
     }
 
     /**

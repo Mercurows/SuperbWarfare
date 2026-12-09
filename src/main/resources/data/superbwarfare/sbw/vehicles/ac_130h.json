@@ -111,9 +111,8 @@
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
       "CameraPos": {
-        "Transform": "Vehicle",
-        "Position": [0.84375, 4.975, 14.0625],
-        "UseFixedCameraPos": true
+        "Position": "camera_seat_1",
+        "Direction": "Passenger"
       },
       "DismountInfo": {
         "Position": "dismount_1"

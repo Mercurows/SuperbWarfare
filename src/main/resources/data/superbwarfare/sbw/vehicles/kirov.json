@@ -151,9 +151,8 @@
       "MaxYaw": 90,
       "Sensitivity": [0.55, 0.8, 0.9],
       "CameraPos": {
-        "Transform": "Vehicle",
-        "Position": [0, 9.3125, 14.6875],
-        "UseFixedCameraPos": true
+        "Position": "camera_seat_1",
+        "Direction": "Passenger"
       },
       "DismountInfo": {
         "Position": "dismount_1"

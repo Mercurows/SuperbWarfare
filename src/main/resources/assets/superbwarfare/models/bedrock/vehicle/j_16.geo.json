@@ -7688,6 +7688,21 @@
 					"name": "dismount_2",
 					"parent": "root",
 					"pivot": [-30, 6, -42.752]
+				},
+				{
+					"name": "camera_seat_1",
+					"parent": "root",
+					"pivot": [0, 55, -90]
+				},
+				{
+					"name": "camera_seat_2",
+					"parent": "root",
+					"pivot": [0, 60, -64]
+				},
+				{
+					"name": "zoom_camera_seat_2",
+					"parent": "root",
+					"pivot": [19.744, 9, 0]
 				}
 			]
 		}

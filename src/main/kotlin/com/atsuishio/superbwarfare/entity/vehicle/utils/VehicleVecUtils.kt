@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.data.gun.GunProp
+import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
@@ -335,21 +336,14 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
 
-        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
-            VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, false, index)?.let { return it }
-        }
+        VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, false, index)?.let { return it }
 
-        val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
+        val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
+            ?: return entityEyePos(entity, partialTicks)
 
         if (data.useSimulate3P) {
             val simulate3PPos = data.simulate3PPos
             return simulate3P(entity, partialTicks, simulate3PPos.x.toDouble(), simulate3PPos.y.toDouble())
-        }
-        if (data.useFixedCameraPos) {
-            val position = data.position?.vec3 ?: return entityEyePos(entity, partialTicks)
-            val worldPosition =
-                transformPosition(vehicle.getTransformFromString(data.transform, partialTicks), position.x, position.y, position.z)
-            return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
         }
 
         return entityEyePos(entity, partialTicks)
@@ -365,51 +359,16 @@ object VehicleVecUtils {
      */
     @JvmStatic
     fun getCameraDirection(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
+        if (ClientEventHandler.zoomVehicle) return vehicle.getZoomDirection(entity, partialTicks)
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
 
-        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
-            VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, ClientEventHandler.zoomVehicle, index)
-                ?.let { return it }
-        }
+        VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, false, index)?.let { return it }
 
-        val data = seat.cameraPos ?: return entity.getViewVector(partialTicks)
-
-        if (data.useSimulate3P) {
-            return entity.getViewVector(partialTicks)
-        }
-
-        val stringOrVec3 = data.direction
-        if (stringOrVec3 == null) {
-            return if (ClientEventHandler.zoomVehicle) {
-                vehicle.getZoomDirection(entity, partialTicks)
-            } else {
-                entity.getViewVector(partialTicks)
-            }
-        }
-        if (stringOrVec3.isString) {
-            return if (stringOrVec3.string == "Default") {
-                if (ClientEventHandler.zoomVehicle) {
-                    vehicle.getZoomDirection(entity, partialTicks)
-                } else {
-                    entity.getViewVector(partialTicks)
-                }
-            } else {
-                vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
-            }
-        } else {
-            val position = data.position?.vec3 ?: return entity.getViewVector(partialTicks)
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.transform, partialTicks),
-                position.x + stringOrVec3.vec3!!.x,
-                position.y + stringOrVec3.vec3.y,
-                position.z + stringOrVec3.vec3.z
-            )
-
-            val startPos = getCameraPos(vehicle, entity, partialTicks)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
+        val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
+            ?: return entity.getViewVector(partialTicks)
+        if (data.useSimulate3P) return entity.getViewVector(partialTicks)
+        return cameraDirectionFallback(vehicle, entity, partialTicks, data.direction)
     }
 
     /**
@@ -423,26 +382,8 @@ object VehicleVecUtils {
     @JvmStatic
     fun getZoomPos(vehicle: VehicleEntity, entity: Entity, partialTicks: Float): Vec3 {
         val index = vehicle.getSeatIndex(entity)
-        val seat = vehicle.computed().seats().getOrNull(index) ?: return entityEyePos(entity, partialTicks)
-
-        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
-            VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, true, index)?.let { return it }
-        }
-
-        val data = seat.cameraPos ?: return entityEyePos(entity, partialTicks)
-
-        val zoomPosition = data.zoomPosition?.vec3
-        return if (zoomPosition != null) {
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.transform, partialTicks),
-                zoomPosition.x,
-                zoomPosition.y,
-                zoomPosition.z
-            )
-            Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-        } else {
-            getCameraPos(vehicle, entity, partialTicks)
-        }
+        VehicleCameraUtils.getCameraPosition(vehicle, partialTicks, true, index)?.let { return it }
+        return getCameraPos(vehicle, entity, partialTicks)
     }
 
     /**
@@ -458,31 +399,27 @@ object VehicleVecUtils {
         val index = vehicle.getSeatIndex(entity)
         val seat = vehicle.computed().seats().getOrNull(index) ?: return entity.getViewVector(partialTicks)
 
-        if (VehicleCameraUtils.hasBoneCamera(vehicle, index)) {
-            VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, true, index)?.let { return it }
+        VehicleCameraUtils.getCameraDirection(vehicle, partialTicks, true, index)?.let { return it }
+
+        val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
+            ?: return entity.getViewVector(partialTicks)
+        if (data.useSimulate3P) return entity.getViewVector(partialTicks)
+        return cameraDirectionFallback(vehicle, entity, partialTicks, VehicleCameraUtils.getDirectionSource(data, true))
+    }
+
+    /** Named directions remain independent of the camera's position anchor. */
+    private fun cameraDirectionFallback(
+        vehicle: VehicleEntity,
+        entity: Entity,
+        partialTicks: Float,
+        direction: String?
+    ): Vec3 {
+        val name = direction?.trim().orEmpty()
+        // Bone is resolved only by the bone-camera API; missing anchors use the entity view.
+        if (name.isEmpty() || name == "Default" || name == CameraPos.DIRECTION_BONE) {
+            return entity.getViewVector(partialTicks)
         }
-
-        val data = seat.cameraPos ?: return entity.getViewVector(partialTicks)
-
-        val zoomDirection = data.zoomDirection
-        if (zoomDirection != null) {
-            return if (zoomDirection.isString) {
-                vehicle.getVectorFromString(zoomDirection.string!!, partialTicks, vehicle.getSeatIndex(entity))
-            } else {
-                val position = data.zoomPosition?.vec3 ?: Vec3.ZERO
-                val worldPosition = transformPosition(
-                    vehicle.getTransformFromString(data.transform, partialTicks),
-                    position.x + zoomDirection.vec3!!.x,
-                    position.y + zoomDirection.vec3.y,
-                    position.z + zoomDirection.vec3.z
-                )
-
-                val startPos = vehicle.getShootPos(entity, partialTicks)
-                val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-                startPos.vectorTo(endPos).normalize()
-            }
-        }
-        return entity.getViewVector(partialTicks)
+        return vehicle.getVectorFromString(name, partialTicks, vehicle.getSeatIndex(entity))
     }
 
     // From Immersive_Aircraft
