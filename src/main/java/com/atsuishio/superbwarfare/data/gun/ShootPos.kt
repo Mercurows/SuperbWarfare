@@ -1,45 +1,39 @@
 package com.atsuishio.superbwarfare.data.gun
 
-import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.serialization.kserializer.BoneNameSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import net.minecraft.world.phys.Vec3
 
 @Serializable
 data class ShootPos(
-    @SerialName("Transform")
-    val transform: String = "Default",
-
-    // TODO 后续替换成kt序列化和kt List
-
-    // 每一项为旧式局部坐标，或主模型骨骼名（pivot 位置及局部 -Z 发射方向）。
+    // 每一项仅为主模型骨骼名（pivot 位置及局部 -Z 发射方向），不接受坐标。
     // TODO 允许普通枪使用Positions
     @SerialName("Positions")
-    val positions: java.util.ArrayList<StringOrVec3> = arrayListOf(StringOrVec3(Vec3.ZERO)),
+    val positions: java.util.ArrayList<@Serializable(with = BoneNameSerializer::class) String> = arrayListOf(),
 
-    // TODO 允许普通枪使用Directions
+    // 空列表使用发射位置骨骼方向；非空时命名方向或方向骨骼优先。
     @SerialName("Directions")
-    val directions: java.util.ArrayList<StringOrVec3> = arrayListOf(StringOrVec3("Default")),
+    val directions: java.util.ArrayList<@Serializable(with = BoneNameSerializer::class) String> = arrayListOf(),
 
     @SerialName("ShootPositionForHud")
-    val shootPositionForHud: StringOrVec3? = null,
+    @Serializable(with = BoneNameSerializer::class)
+    val shootPositionForHud: String = "",
 
     @SerialName("ShootDirectionForHud")
-    val shootDirectionForHud: StringOrVec3? = null,
+    @Serializable(with = BoneNameSerializer::class)
+    val shootDirectionForHud: String = "",
 
     @SerialName("BoundUpWithAmmoAmount")
     val boundUpWithAmmoAmount: Boolean = false,
 
-    @SerialName("DefaultTransform")
-    val defaultTransform: String = "Default",
 ) {
     fun positionCount(): Int = positions.size
 
-    fun positionAt(fireIndex: Int, ammo: Int): StringOrVec3? =
+    fun positionAt(fireIndex: Int, ammo: Int): String? =
         positions.getOrNull(positionIndex(fireIndex, ammo))
 
-    /** Bone slots and coordinate slots share the same firing index, including mixed lists. */
-    fun hasBonePositions(): Boolean = positions.any { !it.string.isNullOrBlank() }
+    /** Empty/unconfigured slots do not enable model-derived shooting. */
+    fun hasBonePositions(): Boolean = positions.any { it.isNotBlank() }
 
     fun positionIndex(fireIndex: Int, ammo: Int): Int {
         val count = positionCount()
@@ -49,14 +43,31 @@ data class ShootPos(
     }
 
     fun boneAt(fireIndex: Int, ammo: Int): String? =
-        positionAt(fireIndex, ammo)?.string?.takeIf { it.isNotBlank() }
+        positionAt(fireIndex, ammo)?.trim()?.takeIf { it.isNotEmpty() }
 
-    /** Explicit HUD direction wins; otherwise use the HUD anchor's axis before the active muzzle's. */
+    /** Directions cycle by firing index, independently of ammo-bound position slots. */
+    fun directionAt(fireIndex: Int): String? =
+        if (directions.isEmpty()) null
+        else directions[Math.floorMod(fireIndex, directions.size)].trim().takeIf { it.isNotEmpty() }
+
+    /** Explicit HUD/weapon directions win; otherwise use the HUD anchor before the active muzzle. */
     fun hudDirectionBones(fireIndex: Int, ammo: Int): List<String> {
-        if (shootDirectionForHud != null) return emptyList()
+        if (shootDirectionForHud.isNotBlank() || directions.isNotEmpty()) return emptyList()
         return listOfNotNull(
-            shootPositionForHud?.string?.takeIf { it.isNotBlank() },
+            shootPositionForHud.trim().takeIf { it.isNotEmpty() },
             boneAt(fireIndex, ammo)
         ).distinct()
+    }
+
+    companion object {
+        private val NAMED_DIRECTIONS = setOf("Default", "Up", "DeltaMovement", "Bomb", "Passenger", "ClientCamera")
+
+        /** Built-in named directions retain priority over equally named model bones. */
+        fun directionBone(source: String): String? {
+            val name = source.trim()
+            if (name.isEmpty() || name in NAMED_DIRECTIONS ||
+                name.startsWith("Barrel:") || name.startsWith("Turret:")) return null
+            return name
+        }
     }
 }

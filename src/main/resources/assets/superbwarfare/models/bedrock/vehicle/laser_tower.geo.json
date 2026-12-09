@@ -2178,6 +2178,11 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "muzzle_main_1",
+					"parent": "barrel",
+					"pivot": [0, 22.25, 0]
 				}
 			]
 		}

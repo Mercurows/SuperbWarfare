@@ -58,8 +58,7 @@
         "CalculateTrajectory": true
       },
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0.3, 2.578025]],
+        "Positions": ["muzzle_main_1"],
         "Directions": ["Barrel:main"]
       },
       "SoundInfo": {

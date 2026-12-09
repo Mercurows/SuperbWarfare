@@ -10,8 +10,8 @@ import net.minecraft.world.phys.Vec2
  * 一个可独立旋转/独立损伤的炮塔定义。
  *
  * 只在载具数据里描述“结构与状态”，不持有武器。
- * 武器仍然属于座位（SeatInfo.Weapons），通过 ShootPos.Transform 引用
- * `Turret:<Id>` / `Station:<Id>` 来使用炮塔/武器站的朝向。
+ * 武器仍然属于座位（SeatInfo.Weapons），其发射骨骼通过模型父级关联最近的炮塔。
+ * 显式射向也可使用 `Turret:<Id>` / `Barrel:<Id>`；不再需要额外的发射变换字段。
  *
  * 炮塔几何（yaw 枢轴、炮管安装点、安装俯仰/横滚）全部由 `YawBone`/`PitchBone`
  * 的模型绑定骨骼推导，数据里不再提供坐标字段。

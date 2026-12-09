@@ -4899,6 +4899,11 @@
 					"name": "camera_seat_3",
 					"parent": "barrel",
 					"pivot": [0, 44.41119, 39.16768]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "barrel",
+					"pivot": [0, 42.01119, 3.16768]
 				}
 			]
 		}

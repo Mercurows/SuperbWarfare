@@ -132,8 +132,7 @@
       },
       "SoundRadius": 12,
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0.5, 0]],
+        "Positions": ["muzzle_laser_1"],
         "Directions": ["Barrel:main"]
       }
     }

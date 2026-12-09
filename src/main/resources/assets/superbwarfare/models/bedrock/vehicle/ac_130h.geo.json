@@ -25933,6 +25933,41 @@
 					"name": "camera_seat_1",
 					"parent": "root",
 					"pivot": [13.5, 79.6, -225]
+				},
+				{
+					"name": "muzzle_m61_1",
+					"parent": "turret_m61a_pitch",
+					"pivot": [37.57422, 40.32734, -143]
+				},
+				{
+					"name": "muzzle_m61_2",
+					"parent": "turret_m61a_pitch",
+					"pivot": [37.57422, 40.32734, -126]
+				},
+				{
+					"name": "shoot_hud_m61",
+					"parent": "turret_m61a_pitch",
+					"pivot": [37.57422, 40.32734, -143]
+				},
+				{
+					"name": "muzzle_bofors_1",
+					"parent": "turret_bofors_pitch",
+					"pivot": [40.57422, 39.32734, 53.5]
+				},
+				{
+					"name": "shoot_hud_bofors",
+					"parent": "turret_bofors_pitch",
+					"pivot": [40.57422, 39.32734, 53.5]
+				},
+				{
+					"name": "muzzle_m102_1",
+					"parent": "turret_m102_pitch",
+					"pivot": [33.6383, 48.27205, 107.23047]
+				},
+				{
+					"name": "shoot_hud_m102",
+					"parent": "turret_m102_pitch",
+					"pivot": [33.6383, 48.27205, 107.23047]
 				}
 			]
 		}

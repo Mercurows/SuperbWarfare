@@ -27,5 +27,50 @@ fun main() {
     check(!accepts(speed = Double.NaN))
     check(!accepts(speed = -1.0))
     check(!VehicleShotPoseValidation.isPlausible(muzzle, forward, muzzle, Vector3d(), hull, 0.0))
-    println("Vehicle render-frame shot pose checks passed (14 scenarios).")
+    checkRenderedShotDirections()
+    println("Vehicle render-frame shot pose and world-velocity direction checks passed.")
+}
+
+/** Exercise the same pure helper that VehicleBoneCamera calls, not a separate production formula. */
+private fun checkRenderedShotDirections() {
+    val logicalHull = Matrix4d().translation(150.0, 80.0, -320.0).rotateYXZ(0.73, -0.31, 0.22)
+    // Different yaw plus visual pitch/roll: the nose and travel axis deliberately disagree.
+    val renderedHull = Matrix4d().translation(-420.0, 15.0, 210.0).rotateYXZ(0.91, 0.42, -0.37)
+    val logicalSnapshot = Matrix4d(logicalHull)
+    val renderedSnapshot = Matrix4d(renderedHull)
+    val shiftedLogical = Matrix4d(logicalHull).setTranslation(30_000_000.0, -200.0, 900.0)
+    val shiftedRendered = Matrix4d(renderedHull).setTranslation(-30_000_000.0, 400.0, -600.0)
+    val velocities = listOf(
+        Vector3d(0.8, -0.2, 0.3),
+        Vector3d(-0.1, 0.4, -0.9),
+        Vector3d(0.0, -0.75, 0.0),
+    )
+    for (velocity in velocities) {
+        val direction = Vector3d(velocity).normalize()
+        val snapshot = Vector3d(direction)
+        val output = VehicleShotDirection.toRenderedWorld("DeltaMovement", direction, logicalHull, renderedHull)
+        check(output !== direction && output == snapshot) { "Velocity must remain exactly world-aligned in a fresh vector" }
+        check(output.dot(Vector3d(velocity).normalize()) > 1.0 - 1e-12)
+        check(output == VehicleShotDirection.toRenderedWorld("DeltaMovement", direction, shiftedLogical, shiftedRendered)) {
+            "World velocity must be independent of either hull's translation"
+        }
+        val compensated = renderedHull.transformDirection(
+            Matrix4d(logicalHull).invert().transformDirection(Vector3d(direction))
+        )
+        check(compensated.distance(direction) > 0.01) { "The test pose must detect unwanted inertia compensation" }
+        for (source in listOf("Default", "Barrel:main", "Bomb")) {
+            val mapped = VehicleShotDirection.toRenderedWorld(source, direction, logicalHull, renderedHull)
+            check(mapped.distance(compensated) < 1e-12) { "$source must retain the original hull mapping" }
+            check(mapped.distance(VehicleShotDirection.toRenderedWorld(source, direction, shiftedLogical, shiftedRendered)) < 1e-12) {
+                "Translations must not affect $source direction transforms"
+            }
+            check(direction == snapshot) { "Direction inputs must not be modified for $source" }
+        }
+        check(direction == snapshot)
+        check(logicalHull == logicalSnapshot && renderedHull == renderedSnapshot) { "Hull inputs must not be modified" }
+    }
+    val rawVelocity = Vector3d(2.4, -0.6, 0.9)
+    check(VehicleShotDirection.toRenderedWorld("DeltaMovement", rawVelocity, logicalHull, renderedHull) == rawVelocity) {
+        "The helper must not normalize or rescale a supplied world direction"
+    }
 }

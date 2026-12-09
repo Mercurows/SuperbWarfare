@@ -70,10 +70,9 @@
       "Crosshair": "@AirCraftCommon",
       "CrosshairColor": "0x66FF00",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "Positions": [[0.1, 1.36, 5.9]],
-        "Directions": [[0, -0.02, 1]],
-        "ShootDirectionForHud": [0, -0.03, 1]
+        "Positions": ["muzzle_cannon_1"],
+        "Directions": ["shoot_dir_cannon_1"],
+        "ShootDirectionForHud": "shoot_hud_dir_cannon"
       }
     },
     "Missile": {
@@ -139,10 +138,10 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [1.234, 0.5625, 0],
-        "Positions": [[4.97, 1.19, 0], [3.96, 1.1166, 0], [-3.96, 1.1166, 0], [-4.97, 1.19, 0]],
-        "BoundUpWithAmmoAmount": true
+        "ShootPositionForHud": "shoot_hud_missile",
+        "Positions": ["muzzle_missile_1", "muzzle_missile_2", "muzzle_missile_3", "muzzle_missile_4"],
+        "BoundUpWithAmmoAmount": true,
+        "Directions": ["Default"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",

@@ -138,13 +138,14 @@ object VehicleBoneSync {
         for (gunData in vehicle.gunDataMap.values) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)
             for (position in shootPos.positions) {
-                position.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+                position.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
             }
             for (direction in shootPos.directions) {
-                direction.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+                direction.trim().takeIf { it.isNotEmpty() && !vehicle.isNamedShootDirection(it) }?.let { bones.add(it) }
             }
-            shootPos.shootPositionForHud?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
-            shootPos.shootDirectionForHud?.string?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+            shootPos.shootPositionForHud.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+            shootPos.shootDirectionForHud.trim()
+                .takeIf { it.isNotEmpty() && !vehicle.isNamedShootDirection(it) }?.let { bones.add(it) }
         }
         return bones
     }

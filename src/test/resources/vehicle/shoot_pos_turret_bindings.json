@@ -1,0 +1,488 @@
+[
+  {
+    "vehicle": "ac_130h",
+    "path": [
+      "Weapons",
+      "M61",
+      "ShootPos"
+    ],
+    "expectedTurret": "m61a"
+  },
+  {
+    "vehicle": "ac_130h",
+    "path": [
+      "Weapons",
+      "Bofors",
+      "ShootPos"
+    ],
+    "expectedTurret": "bofors"
+  },
+  {
+    "vehicle": "ac_130h",
+    "path": [
+      "Weapons",
+      "M102",
+      "ShootPos"
+    ],
+    "expectedTurret": "m102"
+  },
+  {
+    "vehicle": "ah_6",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "ah_6",
+    "path": [
+      "Weapons",
+      "Rocket",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "annihilator",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "Missile",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "@MG",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "MG1",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "bradley",
+    "path": [
+      "Weapons",
+      "MG2",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "fh_77bw",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "fh_77bw",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "hmg"
+  },
+  {
+    "vehicle": "hpj_11",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "j_16",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "j_16",
+    "path": [
+      "Weapons",
+      "Missile",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "ju_87",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "ju_87",
+    "path": [
+      "Weapons",
+      "PassengerGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "ju_87",
+    "path": [
+      "Weapons",
+      "Bomb",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "ju_87",
+    "path": [
+      "Weapons",
+      "BombSmall",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "kirov",
+    "path": [
+      "Weapons",
+      "Bomb",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "kv_16",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "kv_16",
+    "path": [
+      "Weapons",
+      "Bomb",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "laser_tower",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "lav_25",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "lav_25",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "lav_25",
+    "path": [
+      "Weapons",
+      "Missile",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "lav_ad",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "lav_ad",
+    "path": [
+      "Weapons",
+      "FimMissile",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "m_1a_2",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "m_1a_2",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "m_1a_2",
+    "path": [
+      "Weapons",
+      "PassengerMachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "passenger"
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "Rocket",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "DriverMissile",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "PassengerMissile",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "SeekMissile",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "mi_28",
+    "path": [
+      "Weapons",
+      "DriverAAMissile",
+      "ShootPos"
+    ],
+    "expectedTurret": null
+  },
+  {
+    "vehicle": "plz_05",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "prism_tank",
+    "path": [
+      "Weapons",
+      "Laser",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "sodayo_pick_up_hmg",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "sodayo_pick_up_rocket",
+    "path": [
+      "Weapons",
+      "@Rocket",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "sodayo_pick_up_tow",
+    "path": [
+      "Weapons",
+      "Missile",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "speedboat",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "t_90a",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "t_90a",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "t_90a",
+    "path": [
+      "Weapons",
+      "PassengerMachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "passenger"
+  },
+  {
+    "vehicle": "tow",
+    "path": [
+      "Weapons",
+      "Missile",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "waveforce_tower",
+    "path": [
+      "Weapons",
+      "Main",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "yx_100",
+    "path": [
+      "Weapons",
+      "Cannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "yx_100",
+    "path": [
+      "Weapons",
+      "MachineGun",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  },
+  {
+    "vehicle": "yx_100",
+    "path": [
+      "Weapons",
+      "PassengerCannon",
+      "ShootPos"
+    ],
+    "expectedTurret": "passenger"
+  },
+  {
+    "vehicle": "yx_100",
+    "path": [
+      "Weapons",
+      "SwarmDrone",
+      "ShootPos"
+    ],
+    "expectedTurret": "main"
+  }
+]

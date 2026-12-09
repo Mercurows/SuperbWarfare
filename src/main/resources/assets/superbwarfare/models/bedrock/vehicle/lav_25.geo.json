@@ -10165,6 +10165,21 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [0, 6, 80]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [3.84748, 45.9092, -39.766]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "barrel",
+					"pivot": [-4.36052, 47.9572, -8.582]
+				},
+				{
+					"name": "muzzle_missile_1",
+					"parent": "turret",
+					"pivot": [20.783, 53.4709, 20.534]
 				}
 			]
 		}

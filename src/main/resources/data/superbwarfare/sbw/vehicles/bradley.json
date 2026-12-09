@@ -203,8 +203,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0.287, 0, 2.628]],
+        "Positions": ["muzzle_cannon_1"],
         "Directions": ["Barrel:main"]
       }
     },
@@ -226,8 +225,7 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[-0.226, 0.128, 0.679]],
+        "Positions": ["muzzle_machinegun_1"],
         "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
@@ -263,8 +261,7 @@
       "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Transform": "Turret:main",
-        "Positions": [[1.795, 1.122, 0.218], [1.451, 0.465, 0.218]],
+        "Positions": ["muzzle_missile_1", "muzzle_missile_2"],
         "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main"
       },
@@ -302,8 +299,7 @@
       "SoundRadius": 12,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "Positions": [[1.803125, 1.9765625, -0.8125]],
+        "Positions": ["muzzle__mg_1"],
         "Directions": ["Passenger"]
       },
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_7_62mm.png"
@@ -311,16 +307,14 @@
     "MG1": {
       "Template": "@MG",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "Positions": [[0.453, 1.757, -3.3]],
+        "Positions": ["muzzle_mg1_1"],
         "Directions": ["Passenger"]
       }
     },
     "MG2": {
       "Template": "@MG",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "Positions": [[-0.453, 1.757, -3.3]],
+        "Positions": ["muzzle_mg2_1"],
         "Directions": ["Passenger"]
       }
     }

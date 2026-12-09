@@ -9778,6 +9778,21 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [-28, 6, 90]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [0, 37.255, -104.6]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "barrel",
+					"pivot": [-2.224, 39.095, -45.112]
+				},
+				{
+					"name": "muzzle_passengermachinegun_1",
+					"parent": "passengerWeaponStationPitch",
+					"pivot": [-17.13639, 61.80693, -49.98474]
 				}
 			]
 		}

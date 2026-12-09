@@ -10590,6 +10590,102 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [-17.9968, 4.8, 80]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [0.14616, 42.71022, -83.46343]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "barrel",
+					"pivot": [-1.77384, 45.11662, -3.46343]
+				},
+				{
+					"name": "muzzle_passengercannon_1",
+					"parent": "passengerWeaponStationPitch",
+					"pivot": [-12.10492, 57.93391, -13.61262]
+				},
+				{
+					"name": "muzzle_swarmdrone_1",
+					"parent": "turret",
+					"pivot": [-26.0608, 45.7782, 35.1624]
+				},
+				{
+					"name": "muzzle_swarmdrone_2",
+					"parent": "turret",
+					"pivot": [26.0608, 45.7782, 35.1624]
+				},
+				{
+					"name": "muzzle_swarmdrone_3",
+					"parent": "turret",
+					"pivot": [-28.5184, 45.7782, 37.6072]
+				},
+				{
+					"name": "muzzle_swarmdrone_4",
+					"parent": "turret",
+					"pivot": [28.5184, 45.7782, 37.6072]
+				},
+				{
+					"name": "muzzle_swarmdrone_5",
+					"parent": "turret",
+					"pivot": [-26.0608, 45.7782, 40.0648]
+				},
+				{
+					"name": "muzzle_swarmdrone_6",
+					"parent": "turret",
+					"pivot": [26.0608, 45.7782, 40.0648]
+				},
+				{
+					"name": "muzzle_swarmdrone_7",
+					"parent": "turret",
+					"pivot": [-28.5184, 45.7782, 42.5096]
+				},
+				{
+					"name": "muzzle_swarmdrone_8",
+					"parent": "turret",
+					"pivot": [28.5184, 45.7782, 42.5096]
+				},
+				{
+					"name": "muzzle_swarmdrone_9",
+					"parent": "turret",
+					"pivot": [-26.0608, 45.7782, 44.9544]
+				},
+				{
+					"name": "muzzle_swarmdrone_10",
+					"parent": "turret",
+					"pivot": [26.0608, 45.7782, 44.9544]
+				},
+				{
+					"name": "muzzle_swarmdrone_11",
+					"parent": "turret",
+					"pivot": [-28.5184, 45.7782, 47.412]
+				},
+				{
+					"name": "muzzle_swarmdrone_12",
+					"parent": "turret",
+					"pivot": [28.5184, 45.7782, 47.412]
+				},
+				{
+					"name": "muzzle_swarmdrone_13",
+					"parent": "turret",
+					"pivot": [-26.0608, 45.7782, 49.8568]
+				},
+				{
+					"name": "muzzle_swarmdrone_14",
+					"parent": "turret",
+					"pivot": [26.0608, 45.7782, 49.8568]
+				},
+				{
+					"name": "shoot_hud_swarmdrone",
+					"parent": "turret",
+					"pivot": [13.7984, 60.4214, 16.0136]
+				},
+				{
+					"name": "shoot_dir_swarmdrone_1",
+					"parent": "turret",
+					"pivot": [0, 33.695, 6.9],
+					"rotation": [-90, 0, 0]
 				}
 			]
 		}

@@ -15308,6 +15308,11 @@
 					"name": "dismount_4",
 					"parent": "root",
 					"pivot": [0, 6, 80]
+				},
+				{
+					"name": "muzzle_main_1",
+					"parent": "barrel",
+					"pivot": [0, 44.928, -155.164]
 				}
 			]
 		}

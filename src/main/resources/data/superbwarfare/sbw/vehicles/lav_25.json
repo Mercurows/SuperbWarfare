@@ -219,8 +219,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0.287, 0, 2.628]],
+        "Positions": ["muzzle_cannon_1"],
         "Directions": ["Barrel:main"]
       }
     },
@@ -242,8 +241,7 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[-0.226, 0.128, 0.679]],
+        "Positions": ["muzzle_machinegun_1"],
         "Directions": ["Barrel:main"]
       },
       "Crosshair": "@VehicleCommonGun",
@@ -277,8 +275,7 @@
       "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Transform": "Turret:main",
-        "Positions": [[1.178, 0.831, -0.124]],
+        "Positions": ["muzzle_missile_1"],
         "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main"
       },

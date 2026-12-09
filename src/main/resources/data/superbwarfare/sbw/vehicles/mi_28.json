@@ -139,8 +139,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0.077, 2.26]],
+        "Positions": ["muzzle_cannon_1"],
         "Directions": ["Barrel:main"]
       }
     },
@@ -163,11 +162,10 @@
       "Velocity": 9,
       "ProjectileLife": 60,
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 1.161, -0.113],
-        "ShootDirectionForHud": [0, 0.018, 1],
-        "Positions": [[-1.34, 1.161, -0.113], [1.34, 1.161, -0.113]],
-        "Directions": [[0.003, 0.025, 1], [-0.003, 0.025, 1]]
+        "ShootPositionForHud": "shoot_hud_rocket",
+        "ShootDirectionForHud": "shoot_hud_dir_rocket",
+        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"],
+        "Directions": ["shoot_dir_rocket_1", "shoot_dir_rocket_2"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -209,10 +207,10 @@
       "Crosshair": "@AirCraftMissile",
       "Template": "@Missile",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 2.708, 1.913],
-        "Positions": [[-1.694, 1.449, 0], [-1.694, 1.253, 0], [-1.835, 1.449, 0], [-1.835, 1.253, 0]],
-        "BoundUpWithAmmoAmount": true
+        "ShootPositionForHud": "shoot_hud_drivermissile",
+        "Positions": ["muzzle_drivermissile_1", "muzzle_drivermissile_2", "muzzle_drivermissile_3", "muzzle_drivermissile_4"],
+        "BoundUpWithAmmoAmount": true,
+        "Directions": ["Default"]
       }
     },
     "PassengerMissile": {
@@ -221,17 +219,16 @@
       "Template": "@Missile",
       "Crosshair": "@VehicleCommonMissile",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.797, 4.219],
+        "ShootPositionForHud": "shoot_hud_passengermissile",
         "Positions": [
-          [1.694, 1.449, 0],
-          [1.694, 1.253, 0],
-          [1.834, 1.449, 0],
-          [1.834, 1.253, 0],
-          [2.105, 1.449, 0],
-          [2.105, 1.253, 0],
-          [2.245, 1.449, 0],
-          [2.245, 1.253, 0]
+          "muzzle_passengermissile_1",
+          "muzzle_passengermissile_2",
+          "muzzle_passengermissile_3",
+          "muzzle_passengermissile_4",
+          "muzzle_passengermissile_5",
+          "muzzle_passengermissile_6",
+          "muzzle_passengermissile_7",
+          "muzzle_passengermissile_8"
         ],
         "BoundUpWithAmmoAmount": true,
         "Directions": ["Barrel:main"],
@@ -298,9 +295,8 @@
         "Scale": [0.75, 0.75, 0.75]
       },
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.797, 4.219],
-        "Positions": [[-1.98, 0.89, 0], [1.98, 0.89, 0]],
+        "ShootPositionForHud": "shoot_hud_seekmissile",
+        "Positions": ["muzzle_seekmissile_1", "muzzle_seekmissile_2"],
         "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
@@ -347,10 +343,10 @@
         "OnlyLockEntity": true
       },
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 2.708, 1.913],
-        "Positions": [[-2.104, 1.449, 0], [-2.104, 1.253, 0], [-2.245, 1.449, 0], [-2.245, 1.253, 0]],
-        "BoundUpWithAmmoAmount": true
+        "ShootPositionForHud": "shoot_hud_driveraamissile",
+        "Positions": ["muzzle_driveraamissile_1", "muzzle_driveraamissile_2", "muzzle_driveraamissile_3", "muzzle_driveraamissile_4"],
+        "BoundUpWithAmmoAmount": true,
+        "Directions": ["Default"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",

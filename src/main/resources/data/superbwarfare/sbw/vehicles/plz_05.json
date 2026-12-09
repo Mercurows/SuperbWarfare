@@ -131,8 +131,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0, 9.61]],
+        "Positions": ["muzzle_main_1"],
         "Directions": ["Barrel:main"]
       }
     }

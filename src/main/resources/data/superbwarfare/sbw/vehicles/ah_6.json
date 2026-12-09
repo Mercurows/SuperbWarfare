@@ -100,11 +100,10 @@
       "SoundRadius": 24,
       "AmmoType": "superbwarfare:small_shell_he",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.465, 0.6],
-        "ShootDirectionForHud": [0, 0.018, 1],
-        "Positions": [[-0.863, 0.465, 0.6], [0.863, 0.465, 0.6]],
-        "Directions": [[0.003, 0.025, 1], [-0.003, 0.025, 1]]
+        "ShootPositionForHud": "shoot_hud_cannon",
+        "ShootDirectionForHud": "shoot_hud_dir_cannon",
+        "Positions": ["muzzle_cannon_1", "muzzle_cannon_2"],
+        "Directions": ["shoot_dir_cannon_1", "shoot_dir_cannon_2"]
       }
     },
     "Rocket": {
@@ -127,11 +126,10 @@
       "Velocity": 9,
       "ProjectileLife": 60,
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.465, 0.6],
-        "ShootDirectionForHud": [0, 0.018, 1],
-        "Positions": [[-1.275, 0.465, 0.6], [1.275, 0.465, 0.6]],
-        "Directions": [[0.003, 0.025, 1], [-0.003, 0.025, 1]]
+        "ShootPositionForHud": "shoot_hud_rocket",
+        "ShootDirectionForHud": "shoot_hud_dir_rocket",
+        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"],
+        "Directions": ["shoot_dir_rocket_1", "shoot_dir_rocket_2"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
