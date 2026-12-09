@@ -74,9 +74,7 @@
       "MaxPitch": 85,
       "Pose": "MachineGunStand",
       "CameraPos": {
-        "Transform": "Barrel:main",
-        "UseFixedCameraPos": true,
-        "Position": [0, 0.35, -1.25],
+        "Position": "camera_seat_3",
         "Direction": "Barrel:main"
       },
       "Weapons": ["MachineGun"],

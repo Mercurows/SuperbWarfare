@@ -97,14 +97,10 @@ public abstract class GameRendererMixin {
     public void superbWarfare$renderWorld(PoseStack matrices, float tickDelta, CallbackInfo ci) {
         // Reset pushed stack from previous frame in case hand event didn't fire
         ClientEventHandler.vehiclePoseStack = null;
-        if (VehicleBoneCamera.activeThisFrame) return;
 
         Entity entity = mainCamera.getEntity();
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player != null && minecraft.player == entity
-                && entity.getVehicle() instanceof VehicleEntity boneVehicle
-                && (VehicleBoneCamera.shouldNailCamera(boneVehicle, minecraft.player)
-                    || VehicleBoneCamera.shouldNailThirdPersonCamera(boneVehicle, minecraft.player))) {
+        // Only a successfully resolved bone camera suppresses the ordinary eye correction.
+        if (VehicleBoneCamera.activeThisFrame) {
             return;
         }
 
@@ -142,25 +138,23 @@ public abstract class GameRendererMixin {
 
             matrices.mulPose(Axis.ZP.rotationDegrees(-r * vehicle.getRoll(tickDelta) - r2 * vehicle.getViewXRot(tickDelta)));
 
-            if (!vehicle.useFixedCameraPos(entity)) {
-                // fetch eye offset
-                float eye = entity.getEyeHeight();
+            // fetch eye offset (the actual bone-camera path returned above)
+            float eye = entity.getEyeHeight();
 
-                // transform eye offset to match aircraft rotation
-                Vector3f offset = new Vector3f(0, -eye, 0);
-                Quaternionf quaternion = Axis.XP.rotationDegrees(0.0f);
-                quaternion.mul(Axis.YP.rotationDegrees(-vehicle.getViewYRot(tickDelta)));
-                quaternion.mul(Axis.XP.rotationDegrees(vehicle.getViewXRot(tickDelta)));
-                quaternion.mul(Axis.ZP.rotationDegrees(vehicle.getRoll(tickDelta)));
-                offset.rotate(quaternion);
+            // transform eye offset to match aircraft rotation
+            Vector3f offset = new Vector3f(0, -eye, 0);
+            Quaternionf quaternion = Axis.XP.rotationDegrees(0.0f);
+            quaternion.mul(Axis.YP.rotationDegrees(-vehicle.getViewYRot(tickDelta)));
+            quaternion.mul(Axis.XP.rotationDegrees(vehicle.getViewXRot(tickDelta)));
+            quaternion.mul(Axis.ZP.rotationDegrees(vehicle.getRoll(tickDelta)));
+            offset.rotate(quaternion);
 
-                // apply camera offset
-                matrices.mulPose(Axis.XP.rotationDegrees(mainCamera.getXRot()));
-                matrices.mulPose(Axis.YP.rotationDegrees(mainCamera.getYRot() + 180.0f));
-                matrices.translate(offset.x(), offset.y() + eye, offset.z());
-                matrices.mulPose(Axis.YP.rotationDegrees(-mainCamera.getYRot() - 180.0f));
-                matrices.mulPose(Axis.XP.rotationDegrees(-mainCamera.getXRot()));
-            }
+            // apply camera offset
+            matrices.mulPose(Axis.XP.rotationDegrees(mainCamera.getXRot()));
+            matrices.mulPose(Axis.YP.rotationDegrees(mainCamera.getYRot() + 180.0f));
+            matrices.translate(offset.x(), offset.y() + eye, offset.z());
+            matrices.mulPose(Axis.YP.rotationDegrees(-mainCamera.getYRot() - 180.0f));
+            matrices.mulPose(Axis.XP.rotationDegrees(-mainCamera.getXRot()));
         }
     }
 

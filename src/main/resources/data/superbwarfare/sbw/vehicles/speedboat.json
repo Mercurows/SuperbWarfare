@@ -45,9 +45,7 @@
       "CanRotateBody": true,
       "Sensitivity": [0.57, 0.75, 0.9],
       "CameraPos": {
-        "Transform": "Turret:main",
-        "UseFixedCameraPos": true,
-        "Position": [0, 0.30811875, 0.492],
+        "Position": "camera_seat_2",
         "Direction": "Barrel:main"
       },
       "Weapons": ["MachineGun"],

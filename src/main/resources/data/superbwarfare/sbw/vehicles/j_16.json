@@ -11,9 +11,8 @@
       "Sensitivity": [0, 0, 0],
       "Pose": "Pilot",
       "CameraPos": {
-        "Transform": "Vehicle",
-        "Position": [0, 3.4375, 5.625],
-        "UseFixedCameraPos": true
+        "Position": "camera_seat_1",
+        "Direction": "Passenger"
       },
       "DismountInfo": {
         "Position": "dismount_1",
@@ -30,10 +29,9 @@
       "Position": "seat_2",
       "Sensitivity": [0.59, 0.8, 0.9],
       "CameraPos": {
-        "Transform": "Vehicle",
-        "UseFixedCameraPos": true,
-        "Position": [0, 3.75, 4],
-        "ZoomPosition": [1.234, 0.5625, 0]
+        "Direction": "Passenger",
+        "Position": "camera_seat_2",
+        "ZoomPosition": "zoom_camera_seat_2"
       },
       "MinPitch": -60,
       "MaxPitch": 80,

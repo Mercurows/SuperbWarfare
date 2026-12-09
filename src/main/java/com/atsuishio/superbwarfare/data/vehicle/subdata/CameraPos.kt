@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
-import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.serialization.kserializer.BoneNameSerializer
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -9,37 +9,40 @@ import net.minecraft.world.phys.Vec2
 /**
  * 一个座位的视角配置。
  *
- * 位置类字段既可以是骨骼名（字符串），也可以是相对 [transform] 的坐标（`[x, y, z]`）；
- * 方向类字段既可以是骨骼名/方向名（字符串），也可以是坐标偏移。
+ * Position / ZoomPosition 仅接受主模型骨骼名；空值或不可用骨骼回退到乘客视角。
+ * 方向类字段仅接受骨骼名/命名方向字符串，第三人称位置仅接受骨骼名；均不支持坐标。
  */
 @Serializable
 class CameraPos {
-    @SerialName("Transform")
-    var transform: String = "Default"
-
-    /** 第一人称/固定视角位置：骨骼名或坐标。 */
+    /** 第一人称位置骨骼；不配置时保留乘客眼位 / 模拟第三人称。 */
     @SerialName("Position")
-    var position: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var position: String = ""
 
-    /** 瞄准位置：骨骼名或坐标；缺省时使用 [position] / 默认视角。 */
+    /** 瞄准位置骨骼；缺省或不可用时使用 [position] / 默认视角。 */
     @SerialName("ZoomPosition")
-    var zoomPosition: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var zoomPosition: String = ""
 
-    /** 视角方向：骨骼名、`Bone`（跟随位置骨骼）、方向名或坐标偏移。 */
+    /** 视角方向：骨骼名、`Bone`（跟随位置骨骼）或命名方向。 */
     @SerialName("Direction")
-    var direction: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var direction: String = ""
 
-    /** 瞄准方向：骨骼名、方向名或坐标偏移。 */
+    /** 瞄准方向：骨骼名或命名方向；缺省时使用 [direction]。 */
     @SerialName("ZoomDirection")
-    var zoomDirection: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var zoomDirection: String = ""
 
-    /** 第三人称位置：骨骼名或坐标；字符串时绑定该骨骼位置。 */
+    /** 第三人称位置骨骼。 */
     @SerialName("ThirdPersonPosition")
-    var thirdPersonPosition: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var thirdPersonPosition: String = ""
 
-    /** 第三人称方向：骨骼名或方向名；缺省时使用第三人称位置骨骼自身旋转。 */
+    /** 第三人称方向：骨骼名或命名方向；缺省时使用第三人称位置骨骼自身旋转。 */
     @SerialName("ThirdPersonDirection")
-    var thirdPersonDirection: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var thirdPersonDirection: String = ""
 
     @SerialName("HasFirstPersonFreeCamera")
     var hasFirstPersonFreeCamera: Boolean? = null
@@ -47,17 +50,40 @@ class CameraPos {
     @SerialName("HasThirdPersonFreeCamera")
     var hasThirdPersonFreeCamera: Boolean? = null
 
-    @SerialName("UseFixedCameraPos")
-    var useFixedCameraPos: Boolean = false
-
     @SerialName("UseSimulate3P")
     var useSimulate3P: Boolean = false
 
     @SerialName("Simulate3PPos")
     var simulate3PPos: SerializedVec2 = Vec2(6f, 1f)
 
+    /** 当前模式的位置候选；允许只配置瞄准点，缺失瞄准骨骼时再尝试普通骨骼。 */
+    fun positionBones(zoom: Boolean): List<String> =
+        (if (zoom) listOf(zoomPosition, position) else listOf(position))
+            .map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    fun hasBonePosition(): Boolean = position.isNotBlank() || zoomPosition.isNotBlank() || thirdPersonPosition.isNotBlank()
+
     companion object {
         /** [direction] 的特殊值：使用位置骨骼自身的旋转。 */
         const val DIRECTION_BONE = "Bone"
+
+        /** 武器相机逐项覆盖座位相机；空位置继承，模拟第三人称仍由座位决定。 */
+        @JvmStatic
+        fun merge(base: CameraPos?, override: CameraPos?): CameraPos? {
+            if (override == null) return base
+            if (base == null) return override
+            return CameraPos().apply {
+                position = override.position.takeIf { it.isNotBlank() } ?: base.position
+                zoomPosition = override.zoomPosition.takeIf { it.isNotBlank() } ?: base.zoomPosition
+                direction = override.direction.takeIf { it.isNotBlank() && it.trim() != DIRECTION_BONE } ?: base.direction
+                zoomDirection = override.zoomDirection.takeIf { it.isNotBlank() } ?: base.zoomDirection
+                thirdPersonPosition = override.thirdPersonPosition.takeIf { it.isNotBlank() } ?: base.thirdPersonPosition
+                thirdPersonDirection = override.thirdPersonDirection.takeIf { it.isNotBlank() } ?: base.thirdPersonDirection
+                hasFirstPersonFreeCamera = override.hasFirstPersonFreeCamera ?: base.hasFirstPersonFreeCamera
+                hasThirdPersonFreeCamera = override.hasThirdPersonFreeCamera ?: base.hasThirdPersonFreeCamera
+                useSimulate3P = base.useSimulate3P
+                simulate3PPos = base.simulate3PPos
+            }
+        }
     }
 }

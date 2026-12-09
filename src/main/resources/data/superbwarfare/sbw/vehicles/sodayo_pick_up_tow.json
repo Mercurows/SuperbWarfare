@@ -74,9 +74,7 @@
       "MaxPitch": 40,
       "Pose": "Tow",
       "CameraPos": {
-        "Transform": "Turret:main",
-        "UseFixedCameraPos": true,
-        "Position": [0.2535875, 0.36360625, 0.121875],
+        "Position": "camera_seat_3",
         "Direction": "Barrel:main"
       },
       "Weapons": ["Missile"],

@@ -25928,6 +25928,11 @@
 					"name": "dismount_6",
 					"parent": "root",
 					"pivot": [64, 8, -183]
+				},
+				{
+					"name": "camera_seat_1",
+					"parent": "root",
+					"pivot": [13.5, 79.6, -225]
 				}
 			]
 		}

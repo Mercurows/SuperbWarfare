@@ -433,13 +433,15 @@ object VehicleSkeletonChecks {
                             check(!camera.has("UseAircraftCamera") && !camera.has("AircraftCameraPos")) {
                                 "Seat ${file.name}[$index] CameraPos must not define aircraft camera fields"
                             }
+                            check(!camera.has("Transform") && !camera.has("UseFixedCameraPos")) {
+                                "Seat ${file.name}[$index] CameraPos must not define legacy camera fields"
+                            }
                             for (key in listOf(
-                                "Position", "ZoomPosition", "ThirdPersonPosition",
-                                "Direction", "ZoomDirection", "ThirdPersonDirection"
+                                "Position", "ZoomPosition", "ThirdPersonPosition", "Direction", "ZoomDirection", "ThirdPersonDirection"
                             )) {
                                 val value = camera.get(key) ?: continue
-                                check(value.isJsonPrimitive || (value.isJsonArray && value.asJsonArray.size() == 3)) {
-                                    "Seat ${file.name}[$index] CameraPos.$key must be a bone name or [x, y, z]"
+                                check(value.isJsonPrimitive && value.asJsonPrimitive.isString) {
+                                    "Seat ${file.name}[$index] CameraPos.$key must be a string"
                                 }
                             }
                         }

@@ -4377,6 +4377,11 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [0, 6, 67.2]
+				},
+				{
+					"name": "camera_seat_2",
+					"parent": "turret",
+					"pivot": [0, 54.7294, -2.0379]
 				}
 			]
 		}
