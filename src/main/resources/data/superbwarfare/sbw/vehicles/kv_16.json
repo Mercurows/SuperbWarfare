@@ -63,11 +63,10 @@
       "SoundRadius": 16,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.256, 0.98],
-        "ShootDirectionForHud": [0, 0, 1],
-        "Positions": [[-0.64, 0.256, 0.98], [0.64, 0.256, 0.98]],
-        "Directions": [[0.004, 0.005, 1], [-0.004, 0.005, 1]]
+        "ShootPositionForHud": "shoot_hud_machinegun",
+        "ShootDirectionForHud": "shoot_hud_dir_machinegun",
+        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"],
+        "Directions": ["shoot_dir_machinegun_1", "shoot_dir_machinegun_2"]
       }
     },
     "Bomb": {
@@ -93,10 +92,9 @@
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 0.156, 0.45],
+        "ShootPositionForHud": "shoot_hud_bomb",
         "ShootDirectionForHud": "Bomb",
-        "Positions": [[-0.234, 0.156, 0.45], [0, 0.156, 0.45], [0.234, 0.156, 0.45]],
+        "Positions": ["muzzle_bomb_1", "muzzle_bomb_2", "muzzle_bomb_3"],
         "BoundUpWithAmmoAmount": true,
         "Directions": ["DeltaMovement"]
       },

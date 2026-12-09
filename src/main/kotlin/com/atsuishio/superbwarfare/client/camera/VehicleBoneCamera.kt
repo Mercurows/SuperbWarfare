@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotDirection
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.tools.getMaxZoom
@@ -70,40 +71,62 @@ object VehicleBoneCamera {
         if (!partialTicks.isFinite() || data == null) return null
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*>
         val point = data.get(GunProp.SHOOT_POS)
+        val seatIndex = vehicle.getSeatIndex(player)
+        // Use the supplied weapon/index, not the player's potentially changed selection.
+        val source = data.fireDirection()
+        val logicalDirection = vehicle.boneRuntime.shotDirection(data, partialTicks)
+            ?: vehicle.resolveShootDirection(source, partialTicks, seatIndex)
+            ?: vehicle.getVectorFromString("Default", partialTicks, seatIndex)
+        val hasExplicitDirection = point.directions.isNotEmpty()
+        val directionBone = source.takeIf { hasExplicitDirection && !vehicle.isNamedShootDirection(it) }
         val boneName = point.boneAt(data.fireIndex.get(), data.ammo.get())
-        if (boneName != null && renderer != null) {
+        var renderedPosition: Vector3d? = null
+        var renderedAutoDirection: Vector3d? = null
+        var renderedBoneDirection: Vector3d? = null
+        if ((boneName != null || directionBone != null) && renderer != null) {
             val instance = VehicleCameraUtils.getMainModelInstance(vehicle)
             if (instance != null) {
                 val yaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
-                // Use the visible SBM animation/custom-part pose, not the independent server skeleton.
-                // Like the bone camera, this reads animation state without ticking it again.
+                // Pose once: direction and origin may reference different animated/custom-part bones.
                 renderer.poseModelForCamera(vehicle, instance, partialTicks, yaw)
-                VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName))?.let { anchor ->
-                    val transform = Matrix4d(renderer.buildCameraModelTransform(vehicle, partialTicks, yaw))
-                        .mul(Matrix4d(anchor.transform))
-                    val position = transform.transformPosition(Vector3d(
-                        anchor.pivot.x.toDouble(), anchor.pivot.y.toDouble(), anchor.pivot.z.toDouble()
-                    )).add(
-                        Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-                        Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
-                        Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
-                    )
-                    return validatedShotPose(position, transform.transformDirection(Vector3d(0.0, 0.0, -1.0)))
+                val modelTransform = Matrix4d(renderer.buildCameraModelTransform(vehicle, partialTicks, yaw))
+                if (directionBone != null) {
+                    VehicleCameraUtils.resolveBoneAnchor(instance, listOf(directionBone))?.let { anchor ->
+                        renderedBoneDirection = Matrix4d(modelTransform).mul(Matrix4d(anchor.transform))
+                            .transformDirection(Vector3d(0.0, 0.0, -1.0))
+                            .takeIf { it.isFinite && it.lengthSquared().isFinite() && it.lengthSquared() >= 1e-12 }
+                    }
+                }
+                if (boneName != null) {
+                    VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName))?.let { anchor ->
+                        val transform = Matrix4d(modelTransform).mul(Matrix4d(anchor.transform))
+                        renderedPosition = transform.transformPosition(Vector3d(
+                            anchor.pivot.x.toDouble(), anchor.pivot.y.toDouble(), anchor.pivot.z.toDouble()
+                        )).add(
+                            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
+                            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
+                            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
+                        )
+                        renderedAutoDirection = transform.transformDirection(Vector3d(0.0, 0.0, -1.0))
+                    }
                 }
             }
         }
-        // Missing renderer/bone: retain the numeric skeleton and legacy compatibility fallbacks.
+        // Velocity stays world-aligned; other named/missing bone directions retain hull compensation.
+        val explicitDirection = if (hasExplicitDirection) renderedBoneDirection
+            ?: renderedLogicalDirection(vehicle, renderer, partialTicks, source, logicalDirection) else null
+        renderedPosition?.let { position ->
+            return validatedShotPose(position, explicitDirection ?: renderedAutoDirection!!)
+        }
+        // An independently resolved rendered direction remains usable even if the muzzle is missing.
         vehicle.boneRuntime.shotTransform(data, partialTicks)?.let { transform ->
-            // Bone world transforms already include the body transform and inertial pitch/roll.
-            // Resolve both values from this one snapshot; do not apply the rendered hull again.
             return validatedShotPose(
                 transform.transformPosition(Vector3d()),
-                transform.transformDirection(Vector3d(0.0, 0.0, -1.0))
+                explicitDirection ?: transform.transformDirection(Vector3d(0.0, 0.0, -1.0))
             )
         }
 
-        val logicalPosition = vehicle.getShootPos(player, partialTicks)
-        val logicalDirection = vehicle.getShootVec(player, partialTicks)
+        val logicalPosition = vehicle.boneRuntime.shotPosition(data, partialTicks) ?: vehicle.getEyePosition(partialTicks)
         val position = Vector3d(logicalPosition.x, logicalPosition.y, logicalPosition.z)
         val direction = Vector3d(logicalDirection.x, logicalDirection.y, logicalDirection.z)
         if (renderer == null) return validatedShotPose(position, direction)
@@ -122,7 +145,23 @@ object VehicleBoneCamera {
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
         renderedHull.transformDirection(direction)
-        return validatedShotPose(position, direction)
+        return validatedShotPose(position, explicitDirection ?: direction)
+    }
+
+    /** Compensate hull-local aim without rotating world-space velocity along visual inertia. */
+    private fun renderedLogicalDirection(
+        vehicle: VehicleEntity,
+        renderer: GeoVehicleRenderer<*>?,
+        partialTicks: Float,
+        source: String,
+        logicalDirection: Vec3
+    ): Vector3d {
+        val direction = Vector3d(logicalDirection.x, logicalDirection.y, logicalDirection.z)
+        if (renderer == null) return direction
+        val renderedHull = Matrix4d(renderer.buildCameraModelTransform(
+            vehicle, partialTicks, Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
+        )).rotateY(Math.PI)
+        return VehicleShotDirection.toRenderedWorld(source, direction, vehicle.getVehicleTransform(partialTicks), renderedHull)
     }
 
     private fun validatedShotPose(position: Vector3d, direction: Vector3d): ShotPose? {

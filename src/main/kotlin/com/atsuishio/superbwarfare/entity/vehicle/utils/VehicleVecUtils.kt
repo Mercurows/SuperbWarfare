@@ -231,23 +231,12 @@ object VehicleVecUtils {
             return vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
         } else {
             val vec3 = stringOrVec3.vec3!!
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x + stringOrVec3.vec3.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
+            // Numeric seeker axes retain data-space +Z forward, attached to the actual muzzle.
+            val direction = VehicleShotDirection.fromMuzzleLocal(
+                Vector3d(vec3.x, vec3.y, vec3.z),
+                vehicle.boneRuntime.shotTransform(data, partialTicks), vehicle.getVehicleTransform(partialTicks)
             )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
+            return Vec3(direction.x, direction.y, direction.z).normalize()
         }
     }
 
@@ -264,31 +253,9 @@ object VehicleVecUtils {
         val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return vehicle.getViewVector(partialTicks)
 
         vehicle.boneRuntime.shotDirection(data, partialTicks)?.let { return it }
-        val stringOrVec3 = data.fireDirection()
-
-        if (stringOrVec3.isString) {
-            return vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
-        } else {
-            val vec3 = data.firePosition()
-
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x + stringOrVec3.vec3!!.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
+        val seatIndex = vehicle.getSeatIndex(entity)
+        return vehicle.resolveShootDirection(data.fireDirection(), partialTicks, seatIndex)
+            ?: vehicle.getVectorFromString("Default", partialTicks, seatIndex)
     }
 
     @JvmStatic
@@ -296,31 +263,8 @@ object VehicleVecUtils {
         val data = vehicle.getGunData(weaponName) ?: return vehicle.getViewVector(partialTicks)
 
         vehicle.boneRuntime.shotDirection(data, partialTicks)?.let { return it }
-        val stringOrVec3 = data.fireDirection()
-
-        if (stringOrVec3.isString) {
-            return vehicle.getVectorFromString(stringOrVec3.string, partialTicks)
-        } else {
-            val vec3 = data.firePosition()
-
-            val worldPosition = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x + stringOrVec3.vec3!!.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                vehicle.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
+        return vehicle.resolveShootDirection(data.fireDirection(), partialTicks)
+            ?: vehicle.getVectorFromString("Default", partialTicks)
     }
 
     /**

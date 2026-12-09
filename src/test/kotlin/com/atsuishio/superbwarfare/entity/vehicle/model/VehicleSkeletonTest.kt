@@ -367,13 +367,23 @@ object VehicleSkeletonChecks {
             val vehicleData = File("src/main/resources/data/superbwarfare/sbw/vehicles", file.name)
             if (vehicleData.isFile) {
                 runtime.pose(0f)
-                fun checkBone(value: JsonElement, path: String): Boolean {
-                    if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return false
-                    val name = value.asString
+                fun checkBone(value: JsonElement, path: String, allowBlank: Boolean = false): Boolean {
+                    check(value.isJsonPrimitive && value.asJsonPrimitive.isString) {
+                        "Configured firing/HUD position ${file.name}:$path must be a bone-name string"
+                    }
+                    val name = value.asString.trim()
+                    if (allowBlank && name.isEmpty()) return false
                     check(name.isNotBlank() && runtime.anchor(name) != null) {
                         "Missing configured firing/view bone ${file.name}:$path=$name in $modelPath"
                     }
                     return true
+                }
+                fun checkDirection(value: JsonElement, path: String) {
+                    check(value.isJsonPrimitive && value.asJsonPrimitive.isString) { "$path must be a direction string" }
+                    val name = value.asString.trim()
+                    if (name in setOf("Default", "Up", "DeltaMovement", "Bomb", "Passenger", "ClientCamera") ||
+                        name.startsWith("Turret:") || name.startsWith("Barrel:")) return
+                    checkBone(value, path, allowBlank = true)
                 }
                 fun walk(value: JsonElement, path: String) {
                     if (value.isJsonArray) {
@@ -383,13 +393,23 @@ object VehicleSkeletonChecks {
                             val childPath = "$path.$key"
                             if (key == "ShootPos" && child.isJsonObject) {
                                 val config = child.asJsonObject
-                                config.get("Positions")?.takeIf { it.isJsonArray }?.asJsonArray
-                                    ?.forEachIndexed { index, point ->
+                                check(!config.has("Transform")) { "$childPath must not define removed ShootPos.Transform" }
+                                config.get("Positions")?.let { positions ->
+                                    check(positions.isJsonArray) { "$childPath.Positions must be a bone-name string array" }
+                                    positions.asJsonArray.forEachIndexed { index, point ->
                                         if (checkBone(point, "$childPath.Positions[$index]")) positionBones++
                                     }
-                                config.get("ShootPositionForHud")?.let {
-                                    if (checkBone(it, "$childPath.ShootPositionForHud")) hudBones++
                                 }
+                                config.get("ShootPositionForHud")?.let {
+                                    if (checkBone(it, "$childPath.ShootPositionForHud", allowBlank = true)) hudBones++
+                                }
+                                config.get("Directions")?.let { directions ->
+                                    check(directions.isJsonArray) { "$childPath.Directions must be a string array" }
+                                    directions.asJsonArray.forEachIndexed { index, direction ->
+                                        checkDirection(direction, "$childPath.Directions[$index]")
+                                    }
+                                }
+                                config.get("ShootDirectionForHud")?.let { checkDirection(it, "$childPath.ShootDirectionForHud") }
                                 check(!config.has("ViewPosition") && !config.has("ViewDirection")) {
                                     "ShootPos in ${file.name} must not define ViewPosition/ViewDirection"
                                 }

@@ -160,8 +160,7 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0.56175625, 9.195]],
+        "Positions": ["muzzle_main_1"],
         "Directions": ["Barrel:main"]
       }
     },
@@ -184,8 +183,7 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Barrel:hmg",
-        "Positions": [[0.189274, -0.000372, -0.018681]],
+        "Positions": ["muzzle_machinegun_1"],
         "Directions": ["Barrel:hmg"]
       },
       "CrosshairColor": "0x66FF00",

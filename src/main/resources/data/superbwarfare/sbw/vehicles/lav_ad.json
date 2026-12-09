@@ -198,8 +198,7 @@
       },
       "AmmoType": "superbwarfare:small_shell_aa",
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0, 1.96]],
+        "Positions": ["muzzle_cannon_1"],
         "Directions": ["Barrel:main"]
       }
     },
@@ -229,18 +228,17 @@
         "OnlyLockEntity": true
       },
       "ShootPos": {
-        "Transform": "Barrel:main",
         "Directions": ["Barrel:main"],
-        "ShootPositionForHud": [-0.8125, 0.64, 1.3125],
+        "ShootPositionForHud": "shoot_hud_fimmissile",
         "Positions": [
-          [0.068, 0.76, 1.3125],
-          [-0.18, 0.76, 1.3125],
-          [0.068, 0.525, 1.3125],
-          [-0.18, 0.525, 1.3125],
-          [-1.52, 0.72, 1.3125],
-          [-1.77, 0.72, 1.3125],
-          [-1.52, 0.488, 1.3125],
-          [-1.77, 0.488, 1.3125]
+          "muzzle_fimmissile_1",
+          "muzzle_fimmissile_2",
+          "muzzle_fimmissile_3",
+          "muzzle_fimmissile_4",
+          "muzzle_fimmissile_5",
+          "muzzle_fimmissile_6",
+          "muzzle_fimmissile_7",
+          "muzzle_fimmissile_8"
         ],
         "BoundUpWithAmmoAmount": true
       },

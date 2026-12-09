@@ -157,6 +157,8 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     }
 
     fun shotDirection(data: GunData, partialTick: Float): Vec3? {
+        // Explicit named/bone directions are resolved by the normal weapon direction path.
+        if (data.get(GunProp.SHOOT_POS).directions.isNotEmpty()) return null
         val d = shotTransform(data, partialTick)?.transformDirection(Vector3d(0.0, 0.0, -1.0)) ?: return null
         if (!d.isFinite || d.lengthSquared() < 1e-12) return null
         return Vec3(d.x, d.y, d.z).normalize()

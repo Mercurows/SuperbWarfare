@@ -12587,6 +12587,11 @@
 					"name": "dismount_2",
 					"parent": "root",
 					"pivot": [-24, 1.76, -12.96]
+				},
+				{
+					"name": "muzzle__rocket_1",
+					"parent": "barrel",
+					"pivot": [0, 39.9625, 30.99]
 				}
 			]
 		}

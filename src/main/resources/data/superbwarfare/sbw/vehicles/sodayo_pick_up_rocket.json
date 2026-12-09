@@ -173,8 +173,7 @@
         "VehicleReload3p": "ty63_reload"
       },
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0, -0.44625]],
+        "Positions": ["muzzle__rocket_1"],
         "Directions": ["Barrel:main"]
       },
       "SoundRadius": 8

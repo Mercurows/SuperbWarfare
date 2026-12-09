@@ -9177,6 +9177,41 @@
 					"name": "camera_seat_3",
 					"parent": "root",
 					"pivot": [-7.248, 28.112, 52.8]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [2.16248, 42.7592, -49.616]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "barrel",
+					"pivot": [-6.04552, 44.8072, -18.432]
+				},
+				{
+					"name": "muzzle_missile_1",
+					"parent": "turret",
+					"pivot": [26.29048, 53.728, -1.44308]
+				},
+				{
+					"name": "muzzle_missile_2",
+					"parent": "turret",
+					"pivot": [20.78648, 43.216, -1.44308]
+				},
+				{
+					"name": "muzzle__mg_1",
+					"parent": "root",
+					"pivot": [28.85, 31.625, 13]
+				},
+				{
+					"name": "muzzle_mg1_1",
+					"parent": "root",
+					"pivot": [7.248, 28.112, 52.8]
+				},
+				{
+					"name": "muzzle_mg2_1",
+					"parent": "root",
+					"pivot": [-7.248, 28.112, 52.8]
 				}
 			]
 		}

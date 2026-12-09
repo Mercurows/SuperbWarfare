@@ -11256,6 +11256,56 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [0, 6, 80]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [3.6845, 47.29, -7.51]
+				},
+				{
+					"name": "muzzle_fimmissile_1",
+					"parent": "barrel",
+					"pivot": [4.7725, 59.45, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_2",
+					"parent": "barrel",
+					"pivot": [0.8045, 59.45, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_3",
+					"parent": "barrel",
+					"pivot": [4.7725, 55.69, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_4",
+					"parent": "barrel",
+					"pivot": [0.8045, 55.69, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_5",
+					"parent": "barrel",
+					"pivot": [-20.6355, 58.81, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_6",
+					"parent": "barrel",
+					"pivot": [-24.6355, 58.81, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_7",
+					"parent": "barrel",
+					"pivot": [-20.6355, 55.098, 2.85]
+				},
+				{
+					"name": "muzzle_fimmissile_8",
+					"parent": "barrel",
+					"pivot": [-24.6355, 55.098, 2.85]
+				},
+				{
+					"name": "shoot_hud_fimmissile",
+					"parent": "barrel",
+					"pivot": [-9.3155, 57.53, 2.85]
 				}
 			]
 		}

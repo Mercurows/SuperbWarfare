@@ -9821,6 +9821,154 @@
 					"name": "dismount_2",
 					"parent": "root",
 					"pivot": [-30, 6, -42.752]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "barrel",
+					"pivot": [0, 7.9235, -86.09672]
+				},
+				{
+					"name": "muzzle_rocket_1",
+					"parent": "root",
+					"pivot": [-21.44, 18.576, 1.808]
+				},
+				{
+					"name": "muzzle_rocket_2",
+					"parent": "root",
+					"pivot": [21.44, 18.576, 1.808]
+				},
+				{
+					"name": "shoot_hud_rocket",
+					"parent": "root",
+					"pivot": [0, 18.576, 1.808]
+				},
+				{
+					"name": "muzzle_drivermissile_1",
+					"parent": "root",
+					"pivot": [-27.104, 23.184, 0]
+				},
+				{
+					"name": "muzzle_drivermissile_2",
+					"parent": "root",
+					"pivot": [-27.104, 20.048, 0]
+				},
+				{
+					"name": "muzzle_drivermissile_3",
+					"parent": "root",
+					"pivot": [-29.36, 23.184, 0]
+				},
+				{
+					"name": "muzzle_drivermissile_4",
+					"parent": "root",
+					"pivot": [-29.36, 20.048, 0]
+				},
+				{
+					"name": "shoot_hud_drivermissile",
+					"parent": "root",
+					"pivot": [0, 43.328, -30.608]
+				},
+				{
+					"name": "muzzle_passengermissile_1",
+					"parent": "root",
+					"pivot": [27.104, 23.184, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_2",
+					"parent": "root",
+					"pivot": [27.104, 20.048, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_3",
+					"parent": "root",
+					"pivot": [29.344, 23.184, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_4",
+					"parent": "root",
+					"pivot": [29.344, 20.048, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_5",
+					"parent": "root",
+					"pivot": [33.68, 23.184, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_6",
+					"parent": "root",
+					"pivot": [33.68, 20.048, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_7",
+					"parent": "root",
+					"pivot": [35.92, 23.184, 0]
+				},
+				{
+					"name": "muzzle_passengermissile_8",
+					"parent": "root",
+					"pivot": [35.92, 20.048, 0]
+				},
+				{
+					"name": "shoot_hud_passengermissile",
+					"parent": "root",
+					"pivot": [0, 12.752, -67.504]
+				},
+				{
+					"name": "muzzle_seekmissile_1",
+					"parent": "root",
+					"pivot": [-31.68, 14.24, 0]
+				},
+				{
+					"name": "muzzle_seekmissile_2",
+					"parent": "root",
+					"pivot": [31.68, 14.24, 0]
+				},
+				{
+					"name": "shoot_hud_seekmissile",
+					"parent": "root",
+					"pivot": [0, 12.752, -67.504]
+				},
+				{
+					"name": "muzzle_driveraamissile_1",
+					"parent": "root",
+					"pivot": [-33.664, 23.184, 0]
+				},
+				{
+					"name": "muzzle_driveraamissile_2",
+					"parent": "root",
+					"pivot": [-33.664, 20.048, 0]
+				},
+				{
+					"name": "muzzle_driveraamissile_3",
+					"parent": "root",
+					"pivot": [-35.92, 23.184, 0]
+				},
+				{
+					"name": "muzzle_driveraamissile_4",
+					"parent": "root",
+					"pivot": [-35.92, 20.048, 0]
+				},
+				{
+					"name": "shoot_hud_driveraamissile",
+					"parent": "root",
+					"pivot": [0, 43.328, -30.608]
+				},
+				{
+					"name": "shoot_dir_rocket_1",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [-1.432089742459, -0.17188682288, 0]
+				},
+				{
+					"name": "shoot_dir_rocket_2",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [-1.432089742459, 0.17188682288, 0]
+				},
+				{
+					"name": "shoot_hud_dir_rocket",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [-1.031212669888, 0, 0]
 				}
 			]
 		}

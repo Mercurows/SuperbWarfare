@@ -27,8 +27,7 @@
       "AmmoType": "FE",
       "AmmoCostPerShoot": 4500,
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0, 0]],
+        "Positions": ["muzzle_main_1"],
         "Directions": ["Barrel:main"]
       },
       "SoundRadius": 6,

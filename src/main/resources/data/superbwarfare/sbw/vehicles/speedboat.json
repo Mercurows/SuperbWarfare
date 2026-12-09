@@ -105,8 +105,7 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Transform": "Barrel:main",
-        "Positions": [[0, 0.047, 1]],
+        "Positions": ["muzzle_machinegun_1"],
         "Directions": ["Barrel:main"]
       },
       "CrosshairColor": "0x66FF00",

@@ -18708,6 +18708,16 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [-51.2, 6, -64]
+				},
+				{
+					"name": "muzzle_main_1",
+					"parent": "barrel",
+					"pivot": [0, 46.09378, -32.8777]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "move_hmgPitch",
+					"pivot": [11.838004, 79.903998, -74.427204]
 				}
 			]
 		}

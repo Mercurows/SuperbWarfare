@@ -35921,6 +35921,46 @@
 					"name": "camera_seat_1",
 					"parent": "root",
 					"pivot": [0, 149, -235]
+				},
+				{
+					"name": "muzzle_bomb_1",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_2",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_3",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_4",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_5",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_6",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "muzzle_bomb_7",
+					"parent": "root",
+					"pivot": [0, 46, -27]
+				},
+				{
+					"name": "shoot_hud_bomb",
+					"parent": "root",
+					"pivot": [0, 46, -27]
 				}
 			]
 		}

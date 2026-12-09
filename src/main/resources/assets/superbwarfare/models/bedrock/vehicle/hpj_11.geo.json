@@ -3280,6 +3280,11 @@
 					"name": "seat_1",
 					"parent": "root",
 					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "muzzle_main_1",
+					"parent": "barrel",
+					"pivot": [0, 26.8, -45.2484]
 				}
 			]
 		}

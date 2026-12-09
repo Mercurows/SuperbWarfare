@@ -10733,6 +10733,11 @@
 					"name": "dismount_2",
 					"parent": "root",
 					"pivot": [-51.2, 6, -49]
+				},
+				{
+					"name": "muzzle_laser_1",
+					"parent": "barrel",
+					"pivot": [0, 66, -8]
 				}
 			]
 		}

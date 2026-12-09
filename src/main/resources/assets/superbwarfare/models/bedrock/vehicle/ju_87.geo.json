@@ -5455,6 +5455,79 @@
 					"name": "dismount_2",
 					"parent": "root",
 					"pivot": [19.2, 6, -6]
+				},
+				{
+					"name": "muzzle_machinegun_1",
+					"parent": "root",
+					"pivot": [-30.144, 21.232, -41.392]
+				},
+				{
+					"name": "muzzle_machinegun_2",
+					"parent": "root",
+					"pivot": [30.144, 21.232, -41.392]
+				},
+				{
+					"name": "shoot_hud_machinegun",
+					"parent": "root",
+					"pivot": [0, 4.096, -15.68]
+				},
+				{
+					"name": "muzzle_passengergun_1",
+					"parent": "barrel",
+					"pivot": [0, 37.51343, -12.64762]
+				},
+				{
+					"name": "muzzle_bomb_1",
+					"parent": "root",
+					"pivot": [0, 12, -24]
+				},
+				{
+					"name": "shoot_hud_bomb",
+					"parent": "root",
+					"pivot": [0, 12, -24]
+				},
+				{
+					"name": "muzzle_bombsmall_1",
+					"parent": "root",
+					"pivot": [-64, 2.08, -24.8]
+				},
+				{
+					"name": "muzzle_bombsmall_2",
+					"parent": "root",
+					"pivot": [-59.2, 2.08, -24.8]
+				},
+				{
+					"name": "muzzle_bombsmall_3",
+					"parent": "root",
+					"pivot": [59.2, 2.08, -24.8]
+				},
+				{
+					"name": "muzzle_bombsmall_4",
+					"parent": "root",
+					"pivot": [64, 2.08, -24.8]
+				},
+				{
+					"name": "shoot_hud_bombsmall",
+					"parent": "root",
+					"pivot": [0, 2.08, -24.8]
+				},
+				{
+					"name": "shoot_dir_machinegun_1",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [-0.2864694919775, -0.4010639059667, 0]
+				},
+				{
+					"name": "shoot_dir_machinegun_2",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [-0.2864694919775, 0.4010639059667, 0]
+				},
+				{
+					"name": "shoot_hud_dir_machinegun",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [0, 0, 0]
 				}
 			]
 		}

@@ -7703,6 +7703,48 @@
 					"name": "zoom_camera_seat_2",
 					"parent": "root",
 					"pivot": [19.744, 9, 0]
+				},
+				{
+					"name": "muzzle_cannon_1",
+					"parent": "root",
+					"pivot": [1.6, 21.76, -94.4]
+				},
+				{
+					"name": "muzzle_missile_1",
+					"parent": "root",
+					"pivot": [79.52, 19.04, 0]
+				},
+				{
+					"name": "muzzle_missile_2",
+					"parent": "root",
+					"pivot": [63.36, 17.8656, 0]
+				},
+				{
+					"name": "muzzle_missile_3",
+					"parent": "root",
+					"pivot": [-63.36, 17.8656, 0]
+				},
+				{
+					"name": "muzzle_missile_4",
+					"parent": "root",
+					"pivot": [-79.52, 19.04, 0]
+				},
+				{
+					"name": "shoot_hud_missile",
+					"parent": "root",
+					"pivot": [19.744, 9, 0]
+				},
+				{
+					"name": "shoot_dir_cannon_1",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [1.1457628381751, 0, 0]
+				},
+				{
+					"name": "shoot_hud_dir_cannon",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"rotation": [1.7183580016555, 0, 0]
 				}
 			]
 		}

@@ -209,17 +209,16 @@
       "Velocity": 1.0,
       "Projectile": "superbwarfare:bor_57",
       "ShootPos": {
-        "Transform": "Vehicle",
-        "ShootPositionForHud": [0, 2.875, 1.6875],
+        "ShootPositionForHud": "shoot_hud_bomb",
         "ShootDirectionForHud": "Bomb",
         "Positions": [
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875],
-          [0, 2.875, 1.6875]
+          "muzzle_bomb_1",
+          "muzzle_bomb_2",
+          "muzzle_bomb_3",
+          "muzzle_bomb_4",
+          "muzzle_bomb_5",
+          "muzzle_bomb_6",
+          "muzzle_bomb_7"
         ],
         "BoundUpWithAmmoAmount": true,
         "Directions": ["DeltaMovement"]

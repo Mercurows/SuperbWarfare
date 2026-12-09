@@ -36,6 +36,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.O
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
 import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBinding
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
@@ -4832,6 +4833,21 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
     }
 
+    /** Keep registered/special direction tokens ahead of identically named model bones. */
+    open fun isNamedShootDirection(source: String): Boolean =
+        vectorTransform.containsKey(source) || source == "Bomb" || source == "Passenger" ||
+            source == "ClientCamera" || source.startsWith("Barrel:") || source.startsWith("Turret:")
+
+    /** Shooting-only resolver: unrelated vector consumers retain their existing token semantics. */
+    open fun resolveShootDirection(source: String, ticks: Float, seatIndex: Int? = null): Vec3? {
+        val direction = source.trim().ifEmpty { "Default" }
+        if (isNamedShootDirection(direction)) {
+            return if (seatIndex == null) getVectorFromString(direction, ticks)
+            else getVectorFromString(direction, ticks, seatIndex)
+        }
+        return getBoneDirection(direction, ticks)
+    }
+
     open fun cameraDirection(): Vec3 {
         return Vec3(mc.gameRenderer.mainCamera.lookVector)
     }
@@ -4877,34 +4893,12 @@ open fun saveExtraTurretStates(): CompoundTag {
      */
     open fun getShootPos(entity: Entity?, ticks: Float): Vec3 {
         val data = getGunData(getSeatIndex(entity))
-        if (data != null) {
-            boneRuntime.shotPosition(data, ticks)?.let { return it }
-            val vec3 = data.firePosition()
-
-            val worldPosition = transformPosition(
-                this.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, ticks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-        }
-        return getEyePosition(ticks)
+        return data?.let { boneRuntime.shotPosition(it, ticks) } ?: getEyePosition(ticks)
     }
 
     open fun getShootPos(weaponName: String, ticks: Float): Vec3 {
         val data = getGunData(weaponName)
-        if (data != null) {
-            boneRuntime.shotPosition(data, ticks)?.let { return it }
-            val vec3 = data.firePosition()
-
-            val worldPosition = transformPosition(
-                this.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, ticks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-        }
-        return getEyePosition(ticks)
+        return data?.let { boneRuntime.shotPosition(it, ticks) } ?: getEyePosition(ticks)
     }
 
     /**
@@ -4912,23 +4906,10 @@ open fun saveExtraTurretStates(): CompoundTag {
      * @return 所有炮弹发射位置的中心点，用于HUD瞄准
      */
     open fun getShootPosForHud(entity: Entity?, ticks: Float): Vec3 {
-        val data = getGunData(getSeatIndex(entity))
-        if (data != null) {
-            val point = data.get(GunProp.SHOOT_POS).shootPositionForHud
-                ?: return getShootPos(entity, ticks)
-            point.string?.let { name ->
-                return getBonePosition(name, ticks) ?: getShootPos(entity, ticks)
-            }
-            val vec3 = point.vec3 ?: return getShootPos(entity, ticks)
-
-            val worldPosition = transformPosition(
-                this.getTransformFromString(data.get(GunProp.SHOOT_POS).transform, ticks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-        }
-        return getEyePosition(ticks)
+        val data = getGunData(getSeatIndex(entity)) ?: return getShootPos(entity, ticks)
+        val name = data.get(GunProp.SHOOT_POS).shootPositionForHud.trim()
+        return if (name.isNotEmpty()) getBonePosition(name, ticks) ?: getShootPos(entity, ticks)
+        else getShootPos(entity, ticks)
     }
 
     /**
@@ -4938,35 +4919,15 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getShootDirectionForHud(entity: Entity, partialTicks: Float): Vec3 {
         val data = getGunData(getSeatIndex(entity)) ?: return getViewVector(partialTicks)
 
-        // A fixed HUD bone supplies both origin and default aim axis. Using the active muzzle's
-        // axis here would still move the reticle as differently angled firing slots cycle.
+        data.fireDirectionForHud()?.let { source ->
+            return resolveShootDirection(source, partialTicks, getSeatIndex(entity))
+                ?: getShootVec(entity, partialTicks)
+        }
+        // In auto mode a fixed HUD bone supplies its stable axis before the active muzzle.
         for (name in data.get(GunProp.SHOOT_POS).hudDirectionBones(data.fireIndex.get(), data.ammo.get())) {
             getBoneDirection(name, partialTicks)?.let { return it }
         }
-        val stringOrVec3 = data.fireDirectionForHud()
-
-        if (stringOrVec3 == null) {
-            return getShootVec(entity, partialTicks)
-        } else if (stringOrVec3.isString) {
-            return getVectorFromString(stringOrVec3.string!!, partialTicks, getSeatIndex(entity))
-        } else {
-            val vec3 = stringOrVec3.vec3!!
-            val worldPosition = transformPosition(
-                getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x + stringOrVec3.vec3.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
-            )
-
-            val worldPositionO = transformPosition(
-                getTransformFromString(data.get(GunProp.SHOOT_POS).transform, partialTicks),
-                vec3.x, vec3.y, vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
+        return getShootVec(entity, partialTicks)
     }
 
 
@@ -4978,36 +4939,28 @@ open fun saveExtraTurretStates(): CompoundTag {
         return VehicleVecUtils.getShootVec(this, entity, partialTicks)
     }
 
-    /** 当前武器 ShootPos.Transform 对应的炮塔序号；找不到时回退 0。 */
-    open fun getTurretIndexForGun(passenger: Entity?): Int {
-        val data = getGunData(passenger) ?: return 0
-        return getTurretIndexForTransform(data.get(GunProp.SHOOT_POS).transform)
-    }
+    /** 当前发射骨骼最近的炮塔；显式射向与 HUD 不改变实际挂载归属。 */
+    private fun turretIndexForGun(data: GunData): Int? = VehicleShootPosBinding.turretIndex(
+        data.get(GunProp.SHOOT_POS), data.fireIndex.get(), data.ammo.get(),
+        turrets.map { VehicleShootPosBinding.TurretBones(it.def.id, it.def.yawBone, it.def.pitchBone) },
+        boneRuntime::closestBoneAncestor
+    )
 
-    /** 找出 ShootPos 引用指定炮塔的武器名，供该炮塔独立弹道解算。 */
+    /** 供线导导弹选择当前武器的炮塔；无法关联时保留主炮塔回退。 */
+    open fun getTurretIndexForGun(passenger: Entity?): Int =
+        getGunData(passenger)?.let { turretIndexForGun(it) } ?: 0
+
+    /** 按实际骨骼挂接找出该炮塔的武器，供独立弹道解算；车体武器不冒充主炮塔。 */
     open fun weaponNameForTurret(turretId: String): String? {
-        if (turretId.isBlank()) return null
+        val index = turrets.indexOfFirst { it.def.id == turretId }
+        if (index < 0) return null
         for (seat in computed().seats()) {
             for (name in seat.weapons()) {
                 val data = getGunData(name) ?: continue
-                val transform = data.get(GunProp.SHOOT_POS).transform
-                if (transform == "Barrel:$turretId" || transform == "Turret:$turretId") {
-                    return name
-                }
+                if (turretIndexForGun(data) == index) return name
             }
         }
         return null
-    }
-
-    open fun getTurretIndexForTransform(transform: String?): Int {
-        val t = transform?.trim() ?: return 0
-        val id = when {
-            t.startsWith("Barrel:") -> t.substringAfter(':')
-            t.startsWith("Turret:") -> t.substringAfter(':')
-            else -> return 0
-        }.trim()
-        val index = turrets.indexOfFirst { it.def.id == id }
-        return if (index >= 0) index else 0
     }
 
     open fun getShootVec(weaponName: String, partialTicks: Float): Vec3 {

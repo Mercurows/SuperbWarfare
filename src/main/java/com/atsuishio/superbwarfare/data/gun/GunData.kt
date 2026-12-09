@@ -1435,29 +1435,12 @@ class GunData private constructor(
     val isShotgun: Boolean
         get() = get(PROJECTILE_AMOUNT) > 1
 
-    /** Returns the coordinate-slot offset; vehicle bone slots are resolved by VehicleBoneRuntime. */
-    fun firePosition(): Vec3 =
-        get(SHOOT_POS).positionAt(fireIndex.get(), ammo.get())?.vec3 ?: Vec3.ZERO
+    /** Named direction or bone name; empty/unconfigured slots use the normal default. */
+    fun fireDirection(): String = get(SHOOT_POS).directionAt(fireIndex.get()) ?: "Default"
 
-    /** Numeric HUD fallback for callers without a vehicle skeleton. */
-    fun firePositionForHud(): Vec3 =
-        get(SHOOT_POS).shootPositionForHud?.vec3 ?: firePosition()
-
-    /** Returns fire direction vector definition. */
-    fun fireDirection(): StringOrVec3 {
-        val list = get(SHOOT_POS).directions
-        val size = list.size
-        if (size == 0) {
-            return StringOrVec3("Default")
-        }
-
-        return list.getOrNull(this.fireIndex.get() % size) ?: StringOrVec3("Default")
-    }
-
-    /** Returns HUD fire direction vector override. */
-    fun fireDirectionForHud(): StringOrVec3? {
-        return get(SHOOT_POS).shootDirectionForHud
-    }
+    /** Blank HUD direction inherits the active weapon direction. */
+    fun fireDirectionForHud(): String? =
+        get(SHOOT_POS).shootDirectionForHud.trim().takeIf { it.isNotEmpty() }
 
     /** Returns energy capability provider for energy-based weapons. */
     fun getEnergyProvider(ammoSupplier: Entity?): LazyOptional<IEnergyStorage> {

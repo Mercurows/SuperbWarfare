@@ -243,9 +243,8 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:m61a",
-        "ShootPositionForHud": [0, 0, 0],
-        "Positions": [[0, 0, 0], [0, 0, -1.0625]],
+        "ShootPositionForHud": "shoot_hud_m61",
+        "Positions": ["muzzle_m61_1", "muzzle_m61_2"],
         "Directions": ["Barrel:m61a"]
       },
       "SoundInfo": {
@@ -293,9 +292,8 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:bofors",
-        "ShootPositionForHud": [0, 0, 0],
-        "Positions": [[0, 0, 0]],
+        "ShootPositionForHud": "shoot_hud_bofors",
+        "Positions": ["muzzle_bofors_1"],
         "Directions": ["Barrel:bofors"]
       }
     },
@@ -344,9 +342,8 @@
         }
       ],
       "ShootPos": {
-        "Transform": "Barrel:m102",
-        "ShootPositionForHud": [0, 0, 0],
-        "Positions": [[0, 0, 0]],
+        "ShootPositionForHud": "shoot_hud_m102",
+        "Positions": ["muzzle_m102_1"],
         "Directions": ["Barrel:m102"]
       }
     }
