@@ -2594,7 +2594,8 @@ object ClientEventHandler {
                 if (lockingEntityVehicle != null) lockingEntityVehicle!!.uuid else null,
                 if (lockingPosVehicle != null) lockingPosVehicle!!.toVector3f() else (if (gunData.get(GunProp.SEEK_WEAPON_INFO)?.inputBlockPos == true) missileLockingPos?.center?.toVector3f() else null),
                 shootDirection = shootDirection,
-                shootPosition = shotPose?.position
+                shootPosition = shotPose?.position,
+                shootVelocity = vehicle.getShotVelocityCorrection().toVector3f()
             )
         )
         if (mc.options.cameraType == CameraType.FIRST_PERSON || zoomVehicle) {

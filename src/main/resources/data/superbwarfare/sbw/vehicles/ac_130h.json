@@ -4,106 +4,31 @@
   "MouseSensitivity": 0.2,
   "DecoyMagazineSize": 32,
   "DecoyReloadTime": 600,
+  "SyncedBones": ["wheel1", "wheel2"],
   "OBB": [
     {
-      "Size": [28.0625, 0.625, 3.531],
-      "Position": [0, 6, -1.094]
+      "Part": "Body",
+      "Bone": "obb_body"
     },
     {
-      "Size": [3.1875, 2.75, 10.625],
-      "Position": [0, 3.75, 3.5]
+      "Part": "Body",
+      "Bone": "obb_wheel_1"
     },
     {
-      "Size": [2.4375, 2.25, 1],
-      "Position": [0, 3.625, 15.125]
+      "Part": "Body",
+      "Bone": "obb_wheel_2"
     },
     {
-      "Size": [1.4375, 1.28125, 1.0625],
-      "Position": [0, 2.969, 17.188]
+      "Bone": "obb_main_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [3.1875, 1.094, 4.5],
-      "Position": [0, 5.348, -11.625]
-    },
-    {
-      "Size": [3.1875, 0.53125, 3.5],
-      "Position": [0, 5.969, -19.625]
-    },
-    {
-      "Size": [3.1875, 1.0938, 1.4375],
-      "Position": [0, 3.219, -8.563]
-    },
-    {
-      "Size": [3.1875, 0.5625, 1.5313],
-      "Position": [0, 3.75, -11.5313]
-    },
-    {
-      "Size": [3.1875, 0.5313, 6.5625],
-      "Position": [0, 3.7698, -13.098],
-      "CustomRotate": [20.25, 0, 0]
-    },
-    {
-      "Size": [0.375, 4.96875, 1.8125],
-      "Position": [0, 11.469, -22.188]
-    },
-    {
-      "Size": [0.375, 1.125, 7.21875],
-      "Position": [0, 6.518, -13.459],
-      "CustomRotate": [9, 0, 0]
-    },
-    {
-      "Size": [0.375, 5.031, 1.9063],
-      "Position": [0, 11.113, -19.603],
-      "CustomRotate": [-29, 0, 0]
-    },
-    {
-      "Size": [1.625, 0.3125, 1.5313],
-      "Position": [0, 6.188, -24.6563]
-    },
-    {
-      "Size": [11.25, 0.28125, 2.75],
-      "Position": [0, 6.15625, -20.25]
-    },
-    {
-      "Size": [0.875, 0.875, 5.375],
-      "Position": [10.859, 4.234, -1.125]
-    },
-    {
-      "Size": [0.875, 0.875, 5.375],
-      "Position": [19.3906, 4.718, -1.125]
-    },
-    {
-      "Size": [0.875, 0.875, 5.375],
-      "Position": [-10.859, 4.234, -1.125]
-    },
-    {
-      "Size": [0.875, 0.875, 5.375],
-      "Position": [-19.3906, 4.718, -1.125]
-    },
-    {
-      "Part": "MainEngine",
-      "Size": [1, 1.125, 3.625],
-      "Position": [7.1875, 5.25, 1.5]
-    },
-    {
-      "Part": "MainEngine",
-      "Size": [1, 1.125, 3.625],
-      "Position": [14.5, 5.4375, 1.5]
-    },
-    {
-      "Part": "SubEngine",
-      "Size": [1, 1.125, 3.625],
-      "Position": [-7.1875, 5.25, 1.5]
-    },
-    {
-      "Part": "SubEngine",
-      "Size": [1, 1.125, 3.625],
-      "Position": [-14.5, 5.4375, 1.5]
+      "Bone": "obb_sub_engine",
+      "Part": "SubEngine"
     }
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 4, 14],
       "IsEnclosed": true,
       "BanHand": true,
       "Position": "seat_1",
@@ -112,7 +37,8 @@
       "Pose": "Pilot",
       "CameraPos": {
         "Position": "camera_seat_1",
-        "Direction": "Passenger"
+        "Direction": "camera_seat_1",
+        "ThirdPersonPosition": "driver_3p_camera"
       },
       "DismountInfo": {
         "Position": "dismount_1"
@@ -243,9 +169,10 @@
         }
       ],
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_m61",
         "Positions": ["muzzle_m61_1", "muzzle_m61_2"],
-        "Directions": ["Barrel:m61a"]
+        "ShootPositionForHud": "shoot_hud_m61",
+        "ShootDirectionForHud": "Barrel:m61a"
+
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -292,9 +219,7 @@
         }
       ],
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_bofors",
-        "Positions": ["muzzle_bofors_1"],
-        "Directions": ["Barrel:bofors"]
+        "Positions": ["muzzle_bofors_1"]
       }
     },
     "M102": {
@@ -342,9 +267,7 @@
         }
       ],
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_m102",
-        "Positions": ["muzzle_m102_1"],
-        "Directions": ["Barrel:m102"]
+        "Positions": ["muzzle_m102_1"]
       }
     }
   },
@@ -448,7 +371,7 @@
       "YawBone": "turret_m102_yaw",
       "PitchBone": "turret_m102_pitch",
       "TurnSpeed": [12, 12],
-      "TurretYawRange": [-180, 180],
+      "TurretYawRange": [-15, 15],
       "BarrelPitchRange": [-35, -5],
       "DefaultBarrelDirection": [19.99998814766453, 90],
       "Stabilized": false

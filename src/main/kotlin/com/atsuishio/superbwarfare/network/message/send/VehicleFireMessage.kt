@@ -23,6 +23,8 @@ data class VehicleFireMessage(
     val shootDirection: SerializedVector3f? = null,
     // World coordinates need double precision, especially far from the world origin.
     val shootPosition: SerializedVec3? = null,
+    /** 客户端载具用于修正视觉滞后的速度（方块/tick），y 轴已去掉重力分量。 */
+    val shootVelocity: SerializedVector3f? = null,
 ) : ServerPacketPayload() {
     override fun PayloadContext.handler() {
         val player = sender()
@@ -68,6 +70,27 @@ data class VehicleFireMessage(
                 vector(vehicle.position()), vehicle.deltaMovement.length()
             )
         ) return null
-        return VehicleEntity.ClientShotPose(player.uuid, selectedWeapon, pos, direction.normalize())
+
+        // Velocity is used only to offset the spawn origin; validate it against the server vehicle
+        // so a modified client cannot teleport the projectile origin arbitrarily far.
+        val expectedVelocity = Vec3(
+            vehicle.deltaMovement.x,
+            vehicle.deltaMovement.y + vehicle.computed().gravity,
+            vehicle.deltaMovement.z
+        ).scale(2.0)
+        val rawVelocity = shootVelocity?.let {
+            Vec3(it.x.toDouble(), it.y.toDouble(), it.z.toDouble())
+        }
+        val velocity = if (rawVelocity != null &&
+            rawVelocity.x.isFinite() && rawVelocity.y.isFinite() && rawVelocity.z.isFinite() &&
+            rawVelocity.distanceToSqr(expectedVelocity) <= 16.0
+        ) {
+            rawVelocity
+        } else {
+            expectedVelocity
+        }
+        return VehicleEntity.ClientShotPose(
+            player.uuid, selectedWeapon, pos, direction.normalize(), velocity
+        )
     }
 }

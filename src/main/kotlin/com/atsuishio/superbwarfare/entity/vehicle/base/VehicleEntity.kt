@@ -1454,7 +1454,16 @@ open fun saveExtraTurretStates(): CompoundTag {
     open var mouseMoveSpeedY by MOUSE_SPEED_Y
 
     /** Packet-scoped, validated render-frame sample. Delayed shots capture this immutable value. */
-    data class ClientShotPose(val shooter: UUID, val weaponName: String, val position: Vec3, val direction: Vec3)
+    data class ClientShotPose(
+        val shooter: UUID,
+        val weaponName: String,
+        val position: Vec3,
+        val direction: Vec3,
+        /** 客户端载具的修正速度（方块/tick），用于补偿移动射击的视觉滞后。 */
+        val velocity: Vec3 = Vec3.ZERO
+    ) {
+        fun spawnPosition(): Vec3 = position.add(velocity)
+    }
 
     @JvmField
     var clientShotPose: ClientShotPose? = null
@@ -2409,7 +2418,7 @@ open fun saveExtraTurretStates(): CompoundTag {
                         this.ammoSupplier,
                         living,
                         this.level() as ServerLevel,
-                        clientShot?.position ?: getShootPos(weaponName, 1f),
+                        clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f),
                         actualShotDir,
                         data,
                         data.get(GunProp.SPREAD),
@@ -2456,7 +2465,7 @@ open fun saveExtraTurretStates(): CompoundTag {
                 data.shoot(
                     ShootParameters(
                         this.ammoSupplier, living, this.level() as ServerLevel,
-                        clientShot?.position ?: getShootPos(weaponName, 1f), actualShotDir,
+                        clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f), actualShotDir,
                         data, data.get(GunProp.SPREAD), true,
                         uuid, targetPos
                     )
@@ -2494,7 +2503,7 @@ open fun saveExtraTurretStates(): CompoundTag {
                         this.ammoSupplier,
                         living,
                         this.level() as ServerLevel,
-                        clientShot?.position ?: getShootPos(living, 1f),
+                        clientShot?.spawnPosition() ?: getShootPos(living, 1f),
                         actualShotDir,
                         data,
                         data.get(GunProp.SPREAD),
@@ -5071,6 +5080,17 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getProjectileGravity(gunData: GunData?): Float {
         if (gunData == null) return 0f
         return gunData.get(GunProp.GRAVITY).toFloat()
+    }
+
+    /**
+     * 客户端射击位置视觉补偿用的载具速度（方块/tick）。
+     *
+     * [deltaMovement] 在载具 tick 中已经叠加了 `-Gravity`，这里把重力分量加回来，
+     * 只保留实际机动带来的位移，避免移动/悬停时被重力额外拉偏。
+     */
+    open fun getShotVelocityCorrection(): Vec3 {
+        val gravity = computed().gravity
+        return Vec3(deltaMovement.x, deltaMovement.y + gravity, deltaMovement.z)
     }
 
     /**
