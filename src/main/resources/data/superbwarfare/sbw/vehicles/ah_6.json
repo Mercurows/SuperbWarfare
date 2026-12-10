@@ -101,9 +101,8 @@
       "AmmoType": "superbwarfare:small_shell_he",
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_cannon",
-        "ShootDirectionForHud": "shoot_hud_dir_cannon",
-        "Positions": ["muzzle_cannon_1", "muzzle_cannon_2"],
-        "Directions": ["shoot_dir_cannon_1", "shoot_dir_cannon_2"]
+        "ShootDirectionForHud": "shoot_hud_cannon",
+        "Positions": ["muzzle_cannon_1", "muzzle_cannon_2"]
       }
     },
     "Rocket": {
@@ -127,9 +126,8 @@
       "ProjectileLife": 60,
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_rocket",
-        "ShootDirectionForHud": "shoot_hud_dir_rocket",
-        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"],
-        "Directions": ["shoot_dir_rocket_1", "shoot_dir_rocket_2"]
+        "ShootDirectionForHud": "shoot_hud_rocket",
+        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",

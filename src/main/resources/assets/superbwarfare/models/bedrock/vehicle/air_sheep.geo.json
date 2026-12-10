@@ -7,13 +7,82 @@
 				"texture_width": 256,
 				"texture_height": 256,
 				"visible_bounds_width": 6,
-				"visible_bounds_height": 6.5,
-				"visible_bounds_offset": [0, 2.75, 0]
+				"visible_bounds_height": 7,
+				"visible_bounds_offset": [0, 2.5, 0]
 			},
 			"bones": [
 				{
 					"name": "root",
 					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "obb_body",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-27, 41, -20.25],
+							"size": [54, 34, 40],
+							"uv": {}
+						},
+						{
+							"origin": [-23, 36, -26.25],
+							"size": [46, 44, 52],
+							"uv": {}
+						},
+						{
+							"origin": [-18, 80, -20.25],
+							"size": [36, 4, 40],
+							"uv": {}
+						},
+						{
+							"origin": [-16, 34, -16.25],
+							"size": [32, 2, 32],
+							"uv": {}
+						},
+						{
+							"origin": [-18, 41, -30.25],
+							"size": [36, 34, 60],
+							"uv": {}
+						},
+						{
+							"origin": [-3, 62, 28.6],
+							"size": [6, 2, 8],
+							"pivot": [0, 62, 28.6],
+							"rotation": [-30, 0, 0],
+							"uv": {}
+						},
+						{
+							"origin": [-11, 0, -11],
+							"size": [22, 8, 22],
+							"uv": {}
+						},
+						{
+							"origin": [-20, 28, -20.25],
+							"size": [8, 8, 8],
+							"uv": {}
+						},
+						{
+							"origin": [-20, 28, 12.25],
+							"size": [8, 8, 8],
+							"uv": {}
+						},
+						{
+							"origin": [12, 28, 12.25],
+							"size": [8, 8, 8],
+							"uv": {}
+						},
+						{
+							"origin": [12, 28, -20.25],
+							"size": [8, 8, 8],
+							"uv": {}
+						},
+						{
+							"origin": [-6, 46, -40.25],
+							"size": [12, 12, 12],
+							"uv": {}
+						}
+					]
 				},
 				{
 					"name": "sheep",
