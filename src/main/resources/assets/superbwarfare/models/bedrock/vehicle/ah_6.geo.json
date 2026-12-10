@@ -47,60 +47,27 @@
 						{
 							"origin": [-20.23003, 10.61861, -14.71361],
 							"size": [4.3875, 1.09688, 27.7875],
-							"uv": {
-								"north": {"uv": [69, 83], "uv_size": [3, 1]},
-								"east": {"uv": [62, 47], "uv_size": [19, 1]},
-								"south": {"uv": [72, 83], "uv_size": [3, 1]},
-								"west": {"uv": [62, 51], "uv_size": [19, 1]},
-								"up": {"uv": [3, 41], "uv_size": [3, 19]},
-								"down": {"uv": [6, 60], "uv_size": [3, -19]}
-							}
+							"uv": {}
 						},
 						{
 							"origin": [-23.08003, 5.21861, -14.71361],
 							"size": [5, 5, 27.0375],
-							"uv": {
-								"north": {"uv": [69, 83], "uv_size": [3, 1]},
-								"east": {"uv": [62, 47], "uv_size": [19, 1]},
-								"south": {"uv": [72, 83], "uv_size": [3, 1]},
-								"west": {"uv": [62, 51], "uv_size": [19, 1]},
-								"up": {"uv": [3, 41], "uv_size": [3, 19]},
-								"down": {"uv": [6, 60], "uv_size": [3, -19]}
-							}
+							"uv": {}
 						},
 						{
 							"origin": [18.08003, 5.21861, -14.71361],
 							"size": [5, 5, 27.0375],
-							"uv": {
-								"north": {"uv": [72, 83], "uv_size": [-3, 1]},
-								"east": {"uv": [81, 51], "uv_size": [-19, 1]},
-								"south": {"uv": [75, 83], "uv_size": [-3, 1]},
-								"west": {"uv": [81, 47], "uv_size": [-19, 1]},
-								"up": {"uv": [6, 41], "uv_size": [-3, 19]},
-								"down": {"uv": [9, 60], "uv_size": [-3, -19]}
-							}
+							"uv": {}
 						},
 						{
 							"origin": [-15.84253, 10.61861, -4.47611],
 							"size": [31.68506, 1.09688, 8.775],
-							"uv": {
-								"north": {"uv": [60, 18], "uv_size": [22, 1]},
-								"south": {"uv": [60, 19], "uv_size": [22, 1]},
-								"up": {"uv": [24, 0], "uv_size": [22, 6]},
-								"down": {"uv": [24, 12], "uv_size": [22, -6]}
-							}
+							"uv": {}
 						},
 						{
 							"origin": [15.84253, 10.61861, -14.71361],
 							"size": [4.3875, 1.09688, 27.7875],
-							"uv": {
-								"north": {"uv": [83, 64], "uv_size": [3, 1]},
-								"east": {"uv": [60, 20], "uv_size": [19, 1]},
-								"south": {"uv": [66, 83], "uv_size": [3, 1]},
-								"west": {"uv": [61, 42], "uv_size": [19, 1]},
-								"up": {"uv": [20, 35], "uv_size": [3, 19]},
-								"down": {"uv": [0, 60], "uv_size": [3, -19]}
-							}
+							"uv": {}
 						},
 						{
 							"origin": [13.1625, 0, -23.4],
@@ -5791,88 +5758,52 @@
 				{
 					"name": "dismount_1",
 					"parent": "root",
-					"pivot": [24, 14.4, -12]
+					"pivot": [32, 14.4, -12]
 				},
 				{
 					"name": "dismount_2",
 					"parent": "root",
-					"pivot": [-24, 14.4, -12]
+					"pivot": [-32, 14.4, -12]
 				},
 				{
 					"name": "dismount_3",
 					"parent": "root",
-					"pivot": [-24, 14.4, 0]
+					"pivot": [-32, 14.4, 0]
 				},
 				{
 					"name": "dismount_4",
 					"parent": "root",
-					"pivot": [24, 14.4, 0]
+					"pivot": [32, 14.4, 0]
 				},
 				{
 					"name": "muzzle_cannon_1",
 					"parent": "root",
-					"pivot": [-13.808, 7.44, -9.6]
+					"pivot": [-13.258, 9.19, -9.6]
 				},
 				{
 					"name": "muzzle_cannon_2",
 					"parent": "root",
-					"pivot": [13.808, 7.44, -9.6]
+					"pivot": [13.258, 9.19, -9.6]
 				},
 				{
 					"name": "shoot_hud_cannon",
 					"parent": "root",
-					"pivot": [0, 7.44, -9.6]
+					"pivot": [0, 9.19, -9.6]
 				},
 				{
 					"name": "muzzle_rocket_1",
 					"parent": "root",
-					"pivot": [-20.4, 7.44, -9.6]
+					"pivot": [-20.55, 7.72516, -9.6]
 				},
 				{
 					"name": "muzzle_rocket_2",
 					"parent": "root",
-					"pivot": [20.4, 7.44, -9.6]
+					"pivot": [20.55, 7.72516, -9.6]
 				},
 				{
 					"name": "shoot_hud_rocket",
 					"parent": "root",
-					"pivot": [0, 7.44, -9.6]
-				},
-				{
-					"name": "shoot_dir_cannon_1",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.432089742459, -0.17188682288, 0]
-				},
-				{
-					"name": "shoot_dir_cannon_2",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.432089742459, 0.17188682288, 0]
-				},
-				{
-					"name": "shoot_hud_dir_cannon",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.031212669888, 0, 0]
-				},
-				{
-					"name": "shoot_dir_rocket_1",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.432089742459, -0.17188682288, 0]
-				},
-				{
-					"name": "shoot_dir_rocket_2",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.432089742459, 0.17188682288, 0]
-				},
-				{
-					"name": "shoot_hud_dir_rocket",
-					"parent": "root",
-					"pivot": [0, 0, 0],
-					"rotation": [-1.031212669888, 0, 0]
+					"pivot": [0, 7.7252, -9.6]
 				}
 			]
 		}

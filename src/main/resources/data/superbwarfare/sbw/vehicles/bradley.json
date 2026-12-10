@@ -8,35 +8,22 @@
       "Position": [0, 1.0938, 0.25]
     },
     {
-      "Size": [1.563, 0.875, 2.938],
-      "Position": [0, 1.375, -0.625]
-    },
-    {
-      "Size": [1.563, 0.719, 0.906],
-      "Position": [0, 1.281, 3.219]
-    },
-    {
-      "Size": [0.281, 0.594, 3.531],
-      "Position": [1.344, 0.594, 0.156],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.281, 0.594, 3.531],
-      "Position": [-1.344, 0.594, 0.156],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [0.906, 0.563, 0.625],
-      "Position": [-0.719, 1.75, 1.75],
+      "Bone": "obb_engine",
       "Part": "MainEngine"
     },
     {
-      "Size": [1.25, 0.438, 1.719],
-      "Position": [0.027, 0.452, -0.528],
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -58,7 +45,8 @@
         "Position": "dismount_1"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "ThirdPersonCameraPos": [0, 1, 3],
@@ -69,9 +57,10 @@
       "MinYaw": -50,
       "MaxYaw": 50,
       "CameraPos": {
-        "Direction": "Passenger",
-        "Position": "camera_seat_2"
+        "Position": "move_port1_pitch",
+        "Direction": "move_port1_pitch"
       },
+      "Turrets": ["move_port1"],
       "Weapons": "MG1",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
@@ -87,9 +76,10 @@
       "MinYaw": -50,
       "MaxYaw": 50,
       "CameraPos": {
-        "Direction": "Passenger",
-        "Position": "camera_seat_3"
+        "Position": "move_port2_pitch",
+        "Direction": "move_port2_pitch"
       },
+      "Turrets": ["move_port2"],
       "Weapons": "MG2",
       "Sensitivity": [0.58, 0.77, 0.9],
       "DismountInfo": {
@@ -203,8 +193,7 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_cannon_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["cannon_shoot_pos"]
       }
     },
     "MachineGun": {
@@ -225,8 +214,7 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -262,7 +250,6 @@
       "RecoilForce": 0.05,
       "ShootPos": {
         "Positions": ["muzzle_missile_1", "muzzle_missile_2"],
-        "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
@@ -287,7 +274,7 @@
       "BypassesArmor": 0.3,
       "Velocity": 30,
       "Crosshair": "@VehicleCommonGun",
-      "CrosshairColor": "0xFFC700",
+      "CrosshairColor": "0x66FF00",
       "HeatPerShoot": 4,
       "NaturalCooldown": 1,
       "SoundInfo": {
@@ -298,24 +285,22 @@
       },
       "SoundRadius": 12,
       "AmmoType": "@RifleAmmo",
+      "Name": "weapon.superbwarfare.7_62mm_mg",
       "ShootPos": {
-        "Positions": ["muzzle__mg_1"],
-        "Directions": ["Passenger"]
+        "Positions": ["move_port1_pitch"]
       },
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_7_62mm.png"
     },
     "MG1": {
       "Template": "@MG",
       "ShootPos": {
-        "Positions": ["muzzle_mg1_1"],
-        "Directions": ["Passenger"]
+        "Positions": ["move_port1_pitch"]
       }
     },
     "MG2": {
       "Template": "@MG",
       "ShootPos": {
-        "Positions": ["muzzle_mg2_1"],
-        "Directions": ["Passenger"]
+        "Positions": ["move_port2_pitch"]
       }
     }
   },
@@ -411,6 +396,30 @@
       "BarrelPitchRange": [-10, 60],
       "HasTurnSounds": true,
       "CanBurn": true
+    },
+    {
+      "Id": "move_port1",
+      "YawBone": "move_port1_yaw",
+      "PitchBone": "move_port1_pitch",
+      "TurnSpeed": [20, 20],
+      "TurretYawRange": [-50, 50],
+      "BarrelPitchRange": [-40, 40],
+      "DefaultBarrelDirection": [0, 180],
+      "HasTurnSounds": false,
+      "CanBurn": false,
+      "Stabilized": false
+    },
+    {
+      "Id": "move_port2",
+      "YawBone": "move_port2_yaw",
+      "PitchBone": "move_port2_pitch",
+      "DefaultBarrelDirection": [0, 180],
+      "TurnSpeed": [20, 20],
+      "TurretYawRange": [-50, 50],
+      "BarrelPitchRange": [-40, 40],
+      "HasTurnSounds": false,
+      "CanBurn": false,
+      "Stabilized": false
     }
   ]
 }
