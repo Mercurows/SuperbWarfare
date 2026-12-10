@@ -1,6 +1,12 @@
 {
   "MaxHealth": 5,
   "MaxEnergy": 24000,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Type": "RC",
   "EngineType": "FpvDrone",
   "EngineInfo": {
