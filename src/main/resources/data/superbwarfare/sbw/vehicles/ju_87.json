@@ -89,10 +89,8 @@
       },
       "SoundRadius": 24,
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_machinegun",
-        "ShootDirectionForHud": "shoot_hud_dir_machinegun",
         "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"],
-        "Directions": ["shoot_dir_machinegun_1", "shoot_dir_machinegun_2"]
+        "ShootPositionForHud": "shoot_hud_machinegun"
       }
     },
     "PassengerGun": {
@@ -108,8 +106,7 @@
         "Change": "superbwarfare:into_cannon"
       },
       "ShootPos": {
-        "Positions": ["muzzle_passengergun_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_passengergun_1"]
       }
     },
     "Bomb": {
@@ -134,7 +131,7 @@
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_bomb",
+        "ShootPositionForHud": "muzzle_bomb_1",
         "ShootDirectionForHud": "Bomb",
         "Positions": ["muzzle_bomb_1"],
         "BoundUpWithAmmoAmount": true,
@@ -178,7 +175,7 @@
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_bombsmall",
+        "ShootPositionForHud": "muzzle_bomb_1",
         "ShootDirectionForHud": "Bomb",
         "Positions": ["muzzle_bombsmall_1", "muzzle_bombsmall_2", "muzzle_bombsmall_3", "muzzle_bombsmall_4"],
         "BoundUpWithAmmoAmount": true,

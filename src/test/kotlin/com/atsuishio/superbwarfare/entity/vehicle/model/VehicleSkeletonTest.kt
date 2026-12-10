@@ -73,6 +73,7 @@ object VehicleSkeletonChecks {
 
     @JvmStatic
     fun run() {
+        VehicleKirovObbChecks.run()
         // Out-of-order parents, nonzero absolute pivots, empty/cubeless bones all survive.
         val chain = skeleton("""[
             {"name":"child","parent":"root","pivot":[-32,16,0]},

@@ -1,6 +1,25 @@
 {
   "MaxHealth": 350,
   "MaxEnergy": 5000000,
+  "SyncedBones": ["move_rdr2"],
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_turret"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_barrel"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_radar"
+    }
+  ],
   "Seats": {
     "ThirdPersonCameraPos": [0, 1, 2],
     "HidePassenger": true,
@@ -10,8 +29,8 @@
     "Sensitivity": [0.6, 0.8, 1],
     "CameraPos": {
       "Position": "driver_camera",
-      "ZoomPosition": "driver_zoom_camera",
-      "Direction": "barrel"
+      "Direction": "driver_camera",
+      "ZoomPosition": "driver_zoom_camera"
     },
     "Weapons": ["Main"],
     "HasThermalImaging": true,
@@ -58,8 +77,7 @@
         "CalculateTrajectory": true
       },
       "ShootPos": {
-        "Positions": ["muzzle_main_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["cannon_shoot_pos"]
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
@@ -113,7 +131,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [20, 15],
-      "BarrelPitchRange": [-32.5, 90],
+      "BarrelPitchRange": [-32.5, 89.9],
       "HasTurnSounds": true
     }
   ]
