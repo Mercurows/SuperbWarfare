@@ -160,8 +160,7 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_main_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_main_1"]
       }
     },
     "MachineGun": {
@@ -183,8 +182,7 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"],
-        "Directions": ["Barrel:hmg"]
+        "Positions": ["muzzle_machinegun_1"]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -261,6 +259,7 @@
   "HudType": "@Land",
   "InertiaRotateRate": 0.2,
   "HasDecoy": true,
+  "SyncedBones": ["hoe"],
   "OBB": [
     {
       "Part": "Collision",
@@ -268,74 +267,34 @@
       "Position": [0, 2.1875, 1]
     },
     {
-      "Size": [2.3125, 0.84375, 2.8125],
-      "Position": [0, 1.78125, 6.5]
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [1.4375, 0.375, 2.8125],
-      "Position": [0, 3, 6.5]
-    },
-    {
-      "Size": [1.4375, 0.5, 1.59375],
-      "Position": [0, 3.875, 5.28125]
-    },
-    {
-      "Size": [1, 0.78125, 5.09375],
-      "Position": [0, 1.78125, -2.21875]
-    },
-    {
-      "Size": [1.625, 0.6875, 1.78125],
-      "Position": [0, 1.6875, 1.03125]
-    },
-    {
-      "Size": [0.5, 0.3125, 2.59375],
-      "Position": [0, 2.875, 0.34375]
-    },
-    {
-      "Part": "WheelLeft",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [1.8125, 0.96875, 5.723]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [-1.8125, 0.96875, 5.723]
-    },
-    {
-      "Part": "WheelLeft",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [1.8125, 0.96875, -2.574]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [-1.8125, 0.96875, -2.574]
-    },
-    {
-      "Part": "WheelLeft",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [1.8125, 0.96875, -4.637]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [0.53125, 0.96875, 0.96875],
-      "Position": [-1.8125, 0.96875, -4.637]
-    },
-    {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [2.25, 1.09375, 2.28125],
-      "Position": [0, 1.09375, -0.65625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main",
       "Turret": "main"
     },
     {
+      "Bone": "obb_barrel",
       "Part": "Turret",
-      "Size": [0.9375, 0.53125, 1.59375],
-      "Position": [0, 0.78125, 3.21875],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main",
       "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Bone": "obb_head",
+      "Part": "Body"
+    },
+    {
+      "Bone": "obb_hoe",
+      "Part": "Body"
+    },
+    {
+      "Bone": "obb_hmg",
+      "Part": "Body"
     }
   ],
   "Turrets": [
@@ -350,13 +309,22 @@
       "CanBurn": true
     },
     {
+      "Id": "head",
+      "YawBone": "head_yaw",
+      "PitchBone": "head_pitch",
+      "TurnSpeed": [5, 5],
+      "TurretYawRange": [-10, 10],
+      "BarrelPitchRange": [-10, 10]
+    },
+    {
       "Id": "hmg",
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
       "TurnSpeed": [45, 45],
       "TurretYawRange": [-100, 100],
       "BarrelPitchRange": [-20, 60],
-      "MaxHealth": 60
+      "MaxHealth": 60,
+      "Parent": "head"
     }
   ],
   "TerrainCompat": [
