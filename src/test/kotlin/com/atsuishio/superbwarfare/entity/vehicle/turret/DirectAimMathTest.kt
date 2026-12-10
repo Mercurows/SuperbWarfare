@@ -24,6 +24,7 @@ fun main() {
         `rolled mount stop preserves unblocked motor inertia`()
     }
     println("Direct aim regression checks passed (14 scenarios).")
+    DirectAimPoleSimulationChecks.run()
 }
 
 private class DirectAimMathTest {

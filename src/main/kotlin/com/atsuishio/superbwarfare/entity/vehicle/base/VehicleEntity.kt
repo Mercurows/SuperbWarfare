@@ -669,7 +669,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
         val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, 1f))
         hullRot.setTranslation(0.0, 0.0, 0.0)
-        val invHull = Matrix4d(hullRot).invert()
         val hullUp = hullRot.transformDirection(Vector3d(0.0, 1.0, 0.0))
 
         // 先把上一 tick 实际炮管方向与用户转速搬到当前车体坐标系。
@@ -679,9 +678,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (!turret.def.stabilized) {
             val previousHull = turret.directPreviousRotation
             if (previousHull != null && turret.directAimInitialized) {
-                val delta = Matrix4d(hullRot).mul(Matrix4d(previousHull).invert())
-                delta.transformDirection(turret.directAimDir)
-                delta.transformDirection(turret.directAimUp)
+                DirectAimMath.followMount(turret.directAimRotation, previousHull, hullRot)
             }
         }
         val previousYaw = turret.yaw
@@ -708,171 +705,40 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // 否则第一人称抬头/低头时绕倾斜的相机 up 旋转会把水平鼠标输入变成炮塔自旋。
         val useCameraFrame = isAerialVehicle
         var inputUp = hullUp
+        var inputRight: Vector3d? = null
         if (useCameraFrame) {
-            val camUp = mc.gameRenderer.mainCamera.upVector
+            val camera = mc.gameRenderer.mainCamera
+            val camUp = camera.upVector
             if (camUp.lengthSquared() > 1.0E-8f) {
                 inputUp = Vector3d(camUp.x.toDouble(), camUp.y.toDouble(), camUp.z.toDouble()).normalize()
+            }
+            // 相机直接提供完整屏幕轴，不能用 up × 滞后的目标方向替代屏幕 right。
+            val camRight = camera.leftVector
+            if (camRight.lengthSquared() > 1.0E-8f) {
+                inputRight = Vector3d(camRight.x.toDouble(), camRight.y.toDouble(), camRight.z.toDouble()).normalize()
             }
         }
 
         if (!turret.directAimInitialized) {
-            // 必须用含 pitch 的炮管方向初始化；用 yaw-only 的 turret 向量会在
-            // 鼠标释放重初始化时把瞄准方向拉回水平，造成俯仰自动回正。
-            val vector = getBarrelVectorById(turret.def.id, 1f)
-            if (vector.lengthSqr() > 1.0E-8) {
-                turret.directAimDir.set(vector.x, vector.y, vector.z).normalize()
-            } else {
-                turret.directAimDir.set(0.0, 0.0, 1.0)
-            }
-            val dotRef = turret.directAimDir.dot(inputUp)
-            turret.directAimUp.set(inputUp).sub(
-                turret.directAimDir.x * dotRef,
-                turret.directAimDir.y * dotRef,
-                turret.directAimDir.z * dotRef
-            )
-            if (turret.directAimUp.lengthSquared() < 1.0E-8) {
-                val localRight = Vector3d(
-                    Math.cos(Math.toRadians(turret.yaw.toDouble())),
-                    0.0,
-                    -Math.sin(Math.toRadians(turret.yaw.toDouble()))
-                )
-                val axisWorld = hullRot.transformDirection(localRight)
-                turret.directAimUp.set(turret.directAimDir).cross(axisWorld)
-                if (turret.directAimUp.lengthSquared() < 1.0E-8) {
-                    turret.directAimUp.set(0.0, 1.0, 0.0)
-                } else {
-                    turret.directAimUp.normalize()
-                }
-            } else {
-                turret.directAimUp.normalize()
-            }
+            // 完整 yaw/pitch 姿态保留极点处的 right/up，不从平行的 up/forward 重建。
+            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, turret.yaw, turret.pitch))
+            turret.directTargetAngles = DirectAimMath.Angles(turret.yaw, turret.pitch)
             turret.directAimInitialized = true
         }
-
-        if (useCameraFrame) {
-            val screenDot = turret.directAimDir.dot(inputUp)
-            val projectedUp = Vector3d(
-                inputUp.x - turret.directAimDir.x * screenDot,
-                inputUp.y - turret.directAimDir.y * screenDot,
-                inputUp.z - turret.directAimDir.z * screenDot
-            )
-            if (projectedUp.lengthSquared() > 1.0E-8) {
-                turret.directAimUp.set(projectedUp).normalize()
-            }
-        }
-
-        val aimBeforeInput = invHull.transformDirection(Vector3d(turret.directAimDir))
-        val aimYawBeforeInput = Math.toDegrees(Math.atan2(aimBeforeInput.x, aimBeforeInput.z)).toFloat()
-        if (yawInput != 0f) {
-            val yawRad = -Math.toRadians(yawInput.toDouble())
-            turret.directAimDir.rotateAxis(yawRad, inputUp.x, inputUp.y, inputUp.z)
-            turret.directAimUp.rotateAxis(yawRad, inputUp.x, inputUp.y, inputUp.z)
-        }
-
-        if (pitchInput != 0f) {
-            val localAim = invHull.transformDirection(Vector3d(turret.directAimDir))
-            val currentLocalPitch = Math.toDegrees(
-                Math.asin((-localAim.y).coerceIn(-1.0, 1.0))
-            ).toFloat()
-            val (minPitch, maxPitch) = turretPitchRangeFor(turret)
-            val deltaPitch = pitchInput.coerceIn(minPitch - currentLocalPitch, maxPitch - currentLocalPitch)
-            if (deltaPitch != 0f) {
-                val upForPitch = if (useCameraFrame) inputUp else turret.directAimUp
-                val pitchAxis = Vector3d(upForPitch).cross(turret.directAimDir)
-                if (pitchAxis.lengthSquared() < 1.0E-8) {
-                    val camLeft = mc.gameRenderer.mainCamera.leftVector
-                    pitchAxis.set(camLeft.x.toDouble(), camLeft.y.toDouble(), camLeft.z.toDouble())
-                    if (pitchAxis.lengthSquared() < 1.0E-8) {
-                        pitchAxis.set(
-                            Math.cos(Math.toRadians(turret.yaw.toDouble())),
-                            0.0,
-                            -Math.sin(Math.toRadians(turret.yaw.toDouble()))
-                        )
-                        hullRot.transformDirection(pitchAxis, pitchAxis)
-                    }
-                }
-                if (pitchAxis.lengthSquared() > 1.0E-8) {
-                    pitchAxis.normalize()
-                    turret.directAimDir.rotateAxis(
-                        Math.toRadians(deltaPitch.toDouble()),
-                        pitchAxis.x, pitchAxis.y, pitchAxis.z
-                    )
-                    turret.directAimUp.rotateAxis(
-                        Math.toRadians(deltaPitch.toDouble()),
-                        pitchAxis.x, pitchAxis.y, pitchAxis.z
-                    )
-                }
-            }
-        }
-
-        turret.directAimDir.normalize()
-        var upDot = turret.directAimDir.dot(turret.directAimUp)
-        turret.directAimUp.set(
-            turret.directAimUp.x - turret.directAimDir.x * upDot,
-            turret.directAimUp.y - turret.directAimDir.y * upDot,
-            turret.directAimUp.z - turret.directAimDir.z * upDot
-        )
-        if (turret.directAimUp.lengthSquared() < 1.0E-8) {
-            turret.directAimUp.set(0.0, 1.0, 0.0)
-        } else {
-            turret.directAimUp.normalize()
-        }
-
-        // 输入目标相对当前炮塔方向最多领先 179°；到上限后保持同向，
-        // 由炮塔继续按转速追赶，而不是重置 aim 导致“转不动”。
-        if (yawInput != 0f) {
-            val checkLocal = invHull.transformDirection(Vector3d(turret.directAimDir))
-            val checkRaw = Math.toDegrees(Math.atan2(checkLocal.x, checkLocal.z)).toFloat()
-            // 车体补偿可能与鼠标反向，不能按鼠标符号判断是否绕过半圈。
-            // 分别展开已有误差与本次输入，只有实际越过领先上限才截断。
-            val checkDelta = DirectAimMath.yawLead(aimYawBeforeInput, checkRaw, turret.yaw)
-            val desiredSign = Math.signum(checkDelta)
-            if (Mth.abs(checkDelta) >= 179f) {
-                val pitchAngle = Math.asin((-checkLocal.y).coerceIn(-1.0, 1.0))
-                val ty = Math.toRadians((turret.yaw + desiredSign * 179f).toDouble())
-                val localDir = Vector3d(
-                    Math.sin(ty) * Math.cos(pitchAngle),
-                    -Math.sin(pitchAngle),
-                    Math.cos(ty) * Math.cos(pitchAngle)
-                )
-                hullRot.transformDirection(localDir, turret.directAimDir)
-                turret.directAimDir.normalize()
-                var clampUpDot = turret.directAimDir.dot(turret.directAimUp)
-                turret.directAimUp.set(
-                    turret.directAimUp.x - turret.directAimDir.x * clampUpDot,
-                    turret.directAimUp.y - turret.directAimDir.y * clampUpDot,
-                    turret.directAimUp.z - turret.directAimDir.z * clampUpDot
-                )
-                if (turret.directAimUp.lengthSquared() < 1.0E-8) turret.directAimUp.set(0.0, 1.0, 0.0) else turret.directAimUp.normalize()
-            }
-        }
-
-        val local = invHull.transformDirection(Vector3d(turret.directAimDir))
-        val horizontal = Math.sqrt(local.x * local.x + local.z * local.z)
-
-        if (horizontal <= 1.0E-4 && yawInput != 0f) {
-            val yawSpeed = turretYawSpeedFor(turret)
-            turret.yaw -= Mth.clamp(yawInput, -yawSpeed, yawSpeed)
-        }
-
         val (yawMin, yawMax) = turretYawRangeFor(turret)
         val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
-        var aimClamped = false
-        var targetYaw = turret.yaw
-        var targetPitch = turret.pitch
-
-        if (horizontal > 1.0E-4) {
-            val rawTargetYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
-            val continuousTargetYaw = turret.yaw + Mth.wrapDegrees(rawTargetYaw - turret.yaw)
-            targetYaw = Mth.clamp(continuousTargetYaw, yawMin, yawMax)
-            if (targetYaw != continuousTargetYaw) aimClamped = true
-        }
-        val rawTargetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
-        targetPitch = Mth.clamp(rawTargetPitch, pitchMin, pitchMax)
-        if (targetPitch != rawTargetPitch) aimClamped = true
-
         val yawSpeed = turretYawSpeedFor(turret)
         val pitchSpeed = turretPitchSpeedFor(turret)
+        val target = DirectAimMath.applyInput(
+            turret.directAimRotation, hullRot, DirectAimMath.Angles(turret.yaw, turret.pitch),
+            yawInput, pitchInput, inputUp, useCameraFrame,
+            DirectAimMath.Limits(yawMin, yawMax, pitchMin, pitchMax), inputRight, turret.directTargetAngles,
+            maxCameraStep = kotlin.math.hypot(yawSpeed.toDouble(), pitchSpeed.toDouble()).toFloat()
+        )
+        turret.directTargetAngles = target.angles
+        var targetYaw = target.angles.yaw
+        var targetPitch = target.angles.pitch
+
         val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
         val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
 
@@ -881,13 +747,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val coast = turret.directCoast ?: DirectAimCoast(
                 hullRot, turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
             ).also { turret.directCoast = it }
-            val next = coast.step(hullRot, turret.yaw, yawAccel, pitchAccel)
+            val next = coast.step(hullRot, turret.yaw, yawAccel, pitchAccel, turret.pitch)
             targetYaw = Mth.clamp(next.yaw, yawMin, yawMax)
             targetPitch = Mth.clamp(next.pitch, pitchMin, pitchMax)
-            turret.directYawVelocity = Mth.wrapDegrees(next.yaw - turret.yaw)
+            turret.directYawVelocity = next.yaw - turret.yaw
             turret.directPitchVelocity = next.pitch - turret.pitch
         } else {
-            val targetYawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - turret.yaw), -yawSpeed, yawSpeed)
+            val targetYawStep = Mth.clamp(targetYaw - turret.yaw, -yawSpeed, yawSpeed)
             val targetPitchStep = Mth.clamp(targetPitch - turret.pitch, -pitchSpeed, pitchSpeed)
             turret.directYawVelocity = approachAngleVelocity(
                 turret.directYawVelocity, targetYawStep, yawAccel, yawSpeed
@@ -897,7 +763,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             )
         }
 
-        val remainingYaw = Mth.wrapDegrees(targetYaw - turret.yaw)
+        val remainingYaw = targetYaw - turret.yaw
         val remainingPitch = targetPitch - turret.pitch
         val appliedYaw = clampStepToRemaining(turret.directYawVelocity, remainingYaw)
         val appliedPitch = clampStepToRemaining(turret.directPitchVelocity, remainingPitch)
@@ -907,40 +773,27 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         turret.pitch += appliedPitch
         if (appliedYaw == 0f) turret.directYawVelocity = 0f
         if (appliedPitch == 0f) turret.directPitchVelocity = 0f
-        val slewed = DirectAimMath.limitSlew(previousYaw, previousPitch, turret.yaw, turret.pitch, yawSpeed, pitchSpeed)
+        val slewed = DirectAimMath.limitSlew(
+            previousYaw, previousPitch, turret.yaw, turret.pitch, yawSpeed, pitchSpeed, continuousYaw = true
+        )
         turret.yaw = slewed.yaw
         turret.pitch = slewed.pitch
         clampTurretRuntime(turret)
         turret.directYawVelocity = clampStepToRemaining(
-            turret.directYawVelocity, Mth.wrapDegrees(turret.yaw - stabilizedYaw)
+            turret.directYawVelocity, turret.yaw - stabilizedYaw
         )
         turret.directPitchVelocity = clampStepToRemaining(turret.directPitchVelocity, turret.pitch - stabilizedPitch)
+        // 达到硬限位时立即清除该轴向外的惯性，不把越极点预测带入下一 tick。
+        turret.directYawVelocity = DirectAimMath.stopAtLimits(turret.yaw, turret.directYawVelocity, yawMin, yawMax)
+        turret.directPitchVelocity = DirectAimMath.stopAtLimits(turret.pitch, turret.directPitchVelocity, pitchMin, pitchMax)
         turret.directCoast?.accept(hullRot, turret.yaw, turret.pitch)
         turret.directPreviousRotation = Matrix4d(hullRot)
 
         // 滑行每 tick 更新世界 aim，结束后仍保留最终世界方向，既不回弹也不重新带入车体转动。
         // 限位时投影，避免越限累积。
-        if (!hasInput || aimClamped) {
-            val tyRad = Math.toRadians(turret.yaw.toDouble())
-            val txRad = Math.toRadians(turret.pitch.toDouble())
-            val localDir = Vector3d(
-                Math.sin(tyRad) * Math.cos(txRad),
-                -Math.sin(txRad),
-                Math.cos(tyRad) * Math.cos(txRad)
-            )
-            hullRot.transformDirection(localDir, turret.directAimDir)
-            turret.directAimDir.normalize()
-            upDot = turret.directAimDir.dot(turret.directAimUp)
-            turret.directAimUp.set(
-                turret.directAimUp.x - turret.directAimDir.x * upDot,
-                turret.directAimUp.y - turret.directAimDir.y * upDot,
-                turret.directAimUp.z - turret.directAimDir.z * upDot
-            )
-            if (turret.directAimUp.lengthSquared() < 1.0E-8) {
-                turret.directAimUp.set(0.0, 1.0, 0.0)
-            } else {
-                turret.directAimUp.normalize()
-            }
+        if (!hasInput || target.clamped) {
+            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, turret.yaw, turret.pitch))
+            turret.directTargetAngles = DirectAimMath.Angles(turret.yaw, turret.pitch)
         }
     }
 
