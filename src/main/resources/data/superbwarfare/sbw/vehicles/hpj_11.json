@@ -34,7 +34,8 @@
     },
     "Weapons": ["Main"],
     "HasThermalImaging": true,
-    "Turrets": ["main"]
+    "Turrets": ["main"],
+    "HideTurretsInAiming": ["main"]
   },
   "SeekInfo": {
     "MinSeekRange": 3,
@@ -131,7 +132,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [20, 15],
-      "BarrelPitchRange": [-32.5, 89.9],
+      "BarrelPitchRange": [-32.5, 90],
       "HasTurnSounds": true
     }
   ]

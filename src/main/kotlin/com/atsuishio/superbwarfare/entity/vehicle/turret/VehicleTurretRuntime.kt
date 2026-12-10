@@ -4,7 +4,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
-import org.joml.Vector3d
+import org.joml.Quaterniond
 
 /** 一个炮塔的运行时状态（所有炮塔同构）。 */
 class VehicleTurretRuntime(
@@ -57,8 +57,10 @@ class VehicleTurretRuntime(
     /** 上一 tick 是否有鼠标直接输入（用于识别释放瞬间，丢弃慢炮塔积压目标） */
     var directInputHeld: Boolean = false
     var directAimInitialized: Boolean = false
-    var directAimDir: Vector3d = Vector3d(0.0, 0.0, 1.0)
-    var directAimUp: Vector3d = Vector3d(0.0, 1.0, 0.0)
+    /** 完整世界瞄准姿态；极点处仍保留 right/up，不能仅从方向反解。 */
+    internal val directAimRotation: Quaterniond = Quaterniond()
+    /** 瞄准目标有独立的连续关节分支，不可用滞后的实际电机角度替代。 */
+    internal var directTargetAngles = DirectAimMath.Angles(initialYaw, initialPitch)
     /** 鼠标输入累计（不重置 aim 的情况下防止超过半圈） */
     var directAimAccumYaw: Float = 0f
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */

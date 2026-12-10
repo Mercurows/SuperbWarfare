@@ -35,7 +35,7 @@
     "IsEnclosed": true,
     "Position": "seat_1",
     "CanRotateHead": false,
-    "Sensitivity": [0, 0, 0],
+    "Sensitivity": [0.3, 0, 0],
     "Pose": "Pilot",
     "DismountInfo": {
       "Position": "dismount_1",
@@ -258,8 +258,7 @@
       },
       "CameraPos": {
         "ZoomPosition": "nacelle_camera",
-        "Direction": "Bone",
-        "ZoomDirection": "barrel"
+        "ZoomDirection": "nacelle_camera"
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",
@@ -342,8 +341,8 @@
       "Id": "nacelle",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [20, 20],
-      "BarrelPitchRange": [-75, 5],
+      "TurnSpeed": [10, 10],
+      "BarrelPitchRange": [-90, 5],
       "HasTurnSounds": false,
       "Stabilized": false
     }
