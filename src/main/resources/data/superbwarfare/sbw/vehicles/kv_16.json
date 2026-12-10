@@ -4,16 +4,8 @@
   "MouseSensitivity": 0.25,
   "OBB": [
     {
-      "Size": [0.4375, 0.4375, 0.734],
-      "Position": [0, 0.6875, -0.15625]
-    },
-    {
-      "Size": [0.84375, 0.03125, 0.2344],
-      "Position": [0, 1.15, 0.4375]
-    },
-    {
-      "Size": [0.84375, 0.03125, 0.2344],
-      "Position": [0, 0.253, 0.4375]
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": {
@@ -64,9 +56,7 @@
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_machinegun",
-        "ShootDirectionForHud": "shoot_hud_dir_machinegun",
-        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"],
-        "Directions": ["shoot_dir_machinegun_1", "shoot_dir_machinegun_2"]
+        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"]
       }
     },
     "Bomb": {
@@ -92,7 +82,7 @@
         "ZoomDirection": "Bomb"
       },
       "ShootPos": {
-        "ShootPositionForHud": "shoot_hud_bomb",
+        "ShootPositionForHud": "muzzle_bomb_2",
         "ShootDirectionForHud": "Bomb",
         "Positions": ["muzzle_bomb_1", "muzzle_bomb_2", "muzzle_bomb_3"],
         "BoundUpWithAmmoAmount": true,

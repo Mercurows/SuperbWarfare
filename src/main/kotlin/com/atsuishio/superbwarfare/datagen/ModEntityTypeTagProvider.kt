@@ -147,7 +147,6 @@ class ModEntityTypeTagProvider(
             ModEntities.KV_16.get(),
             ModEntities.JU_87.get(),
             ModEntities.A_10A.get(),
-            ModEntities.J_16.get(),
             ModEntities.AC_130H.get(),
             ModEntities.AIR_SHEEP.get(),
             ModEntities.HAPPIEST_GHAST.get(),

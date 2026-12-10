@@ -25,11 +25,6 @@ class Hpj11Renderer(manager: EntityRendererProvider.Context) : BasicAutoAimableR
     ) {
         super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
 
-        val radar2 = instance.getBone("move_radar2")
-
-        radar2?.visible =
-            !(entity.controlsAnyTurret(entity.getSeatIndex(localPlayer)) && (options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle))
-
         val rdr = instance.getBone("move_rdr")
         val rdr2 = instance.getBone("move_rdr2")
 

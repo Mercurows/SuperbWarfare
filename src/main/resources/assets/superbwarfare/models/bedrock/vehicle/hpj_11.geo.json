@@ -114,14 +114,108 @@
 					]
 				},
 				{
+					"name": "obb_body",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-7.29016, 0, -17.6],
+							"size": [14.58032, 4, 35.2],
+							"uv": {}
+						},
+						{
+							"origin": [-7.29016, 0.004, -17.6],
+							"size": [14.58032, 4, 35.2],
+							"pivot": [0, 0, 0],
+							"rotation": [0, 45, 0],
+							"uv": {}
+						},
+						{
+							"origin": [-7.29016, 0.008, -17.6],
+							"size": [14.58032, 4, 35.2],
+							"pivot": [0, 0, 0],
+							"rotation": [0, 90, 0],
+							"uv": {}
+						},
+						{
+							"origin": [-7.29016, 0.012, -17.6],
+							"size": [14.58032, 4, 35.2],
+							"pivot": [0, 0, 0],
+							"rotation": [0, 135, 0],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "turret",
 					"parent": "root",
 					"pivot": [0, 0, 0]
 				},
 				{
-					"name": "driver_camera",
+					"name": "obb_turret",
 					"parent": "turret",
-					"pivot": [-17, 52, 17]
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-26, 4, -20],
+							"size": [52, 6, 41],
+							"uv": {}
+						},
+						{
+							"origin": [9, 10, -3],
+							"size": [17, 28, 24],
+							"uv": {}
+						},
+						{
+							"origin": [26.25, 37, 14.75],
+							"size": [4.5, 14.5, 4.5],
+							"uv": {}
+						},
+						{
+							"origin": [7.75, 37, 14.75],
+							"size": [18.5, 3, 4.5],
+							"uv": {}
+						},
+						{
+							"origin": [3.25, 37, 14.75],
+							"size": [4.5, 14.5, 4.5],
+							"uv": {}
+						},
+						{
+							"origin": [-26, 10, -3],
+							"size": [17, 28, 24],
+							"uv": {}
+						},
+						{
+							"origin": [-26, 10, -20],
+							"size": [17, 19, 17],
+							"uv": {}
+						},
+						{
+							"origin": [-26, 21.04591, -20],
+							"size": [17, 7.95409, 19.23538],
+							"pivot": [-26, 29, -20],
+							"rotation": [27.89727, 0, 0],
+							"uv": {}
+						},
+						{
+							"origin": [9, 10, -20],
+							"size": [17, 19, 17],
+							"uv": {}
+						},
+						{
+							"origin": [9, 21.04591, -20],
+							"size": [17, 7.95409, 19.23538],
+							"pivot": [26, 29, -20],
+							"rotation": [27.89727, 0, 0],
+							"uv": {}
+						},
+						{
+							"origin": [-23, 38, 13],
+							"size": [12, 19, 8],
+							"uv": {}
+						}
+					]
 				},
 				{
 					"name": "guding",
@@ -703,6 +797,18 @@
 					]
 				},
 				{
+					"name": "obb_radar",
+					"parent": "move_rdr",
+					"pivot": [17, 50, 17],
+					"cubes": [
+						{
+							"origin": [7.75, 40, 15],
+							"size": [18.5, 20, 4],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "radarbase1",
 					"parent": "rightmain",
 					"pivot": [17, 31.6, 17],
@@ -1238,7 +1344,7 @@
 					]
 				},
 				{
-					"name": "move_radar2",
+					"name": "radar2",
 					"parent": "leftmain",
 					"pivot": [-16.99886, 48.45694, 17.02402],
 					"cubes": [
@@ -1318,8 +1424,13 @@
 				},
 				{
 					"name": "move_rdr2",
-					"parent": "move_radar2",
+					"parent": "radar2",
 					"pivot": [-17, 52, 17]
+				},
+				{
+					"name": "driver_camera",
+					"parent": "move_rdr2",
+					"pivot": [-17, 52, 12.75]
 				},
 				{
 					"name": "bone35",
@@ -1610,6 +1721,28 @@
 					"name": "barrel",
 					"parent": "turret",
 					"pivot": [0, 22, -4]
+				},
+				{
+					"name": "obb_barrel",
+					"parent": "barrel",
+					"pivot": [0, 22, -4],
+					"cubes": [
+						{
+							"origin": [-9, 14, -13],
+							"size": [18, 19, 25],
+							"uv": {}
+						},
+						{
+							"origin": [-6, 20, -31],
+							"size": [12, 12, 18],
+							"uv": {}
+						},
+						{
+							"origin": [-3, 23, -46],
+							"size": [6, 6, 15],
+							"uv": {}
+						}
+					]
 				},
 				{
 					"name": "driver_zoom_camera",
@@ -3277,14 +3410,14 @@
 					]
 				},
 				{
+					"name": "cannon_shoot_pos",
+					"parent": "barrel",
+					"pivot": [0, 28.4, -45.2484]
+				},
+				{
 					"name": "seat_1",
 					"parent": "root",
 					"pivot": [0, 0, 0]
-				},
-				{
-					"name": "muzzle_main_1",
-					"parent": "barrel",
-					"pivot": [0, 26.8, -45.2484]
 				}
 			]
 		}

@@ -229,8 +229,6 @@ private fun checkMigratedDirectionAxes() {
         Sample("ah_6", "Rocket", 0, "shoot_dir_rocket_1", 0.003, 0.025, 1.0),
         Sample("ah_6", "Rocket", 1, "shoot_dir_rocket_2", -0.003, 0.025, 1.0),
         Sample("ah_6", "Rocket", null, "shoot_hud_dir_rocket", 0.0, 0.018, 1.0),
-        Sample("j_16", "Cannon", 0, "shoot_dir_cannon_1", 0.0, -0.02, 1.0),
-        Sample("j_16", "Cannon", null, "shoot_hud_dir_cannon", 0.0, -0.03, 1.0),
         Sample("ju_87", "MachineGun", 0, "shoot_dir_machinegun_1", 0.007, 0.005, 1.0),
         Sample("ju_87", "MachineGun", 1, "shoot_dir_machinegun_2", -0.007, 0.005, 1.0),
         Sample("ju_87", "MachineGun", null, "shoot_hud_dir_machinegun", 0.0, 0.0, 1.0),

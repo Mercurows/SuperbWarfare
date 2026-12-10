@@ -130,7 +130,6 @@ object ModEntityRenderers {
             registerEntityRenderer(ModEntities.ZTZ_99A.get(), ::Ztz99aRenderer)
             registerEntityRenderer(ModEntities.EDD.get(), ::EDDRenderer)
             registerEntityRenderer(ModEntities.AC_130H.get(), ::BasicVehicleRenderer)
-            registerEntityRenderer(ModEntities.J_16.get(), ::BasicVehicleRenderer)
             registerEntityRenderer(ModEntities.FIM_92_MISSILE.get(), ::BasicProjectileRenderer)
             registerEntityRenderer(ModEntities.FOOD_RAIN_ATOM_BOMB.get()) {
                 BasicProjectileRenderer(it, modelScale = 4f)

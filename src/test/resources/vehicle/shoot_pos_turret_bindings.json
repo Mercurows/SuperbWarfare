@@ -135,24 +135,6 @@
     "expectedTurret": "main"
   },
   {
-    "vehicle": "j_16",
-    "path": [
-      "Weapons",
-      "Cannon",
-      "ShootPos"
-    ],
-    "expectedTurret": null
-  },
-  {
-    "vehicle": "j_16",
-    "path": [
-      "Weapons",
-      "Missile",
-      "ShootPos"
-    ],
-    "expectedTurret": null
-  },
-  {
     "vehicle": "ju_87",
     "path": [
       "Weapons",
