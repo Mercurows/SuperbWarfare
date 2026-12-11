@@ -1,0 +1,272 @@
+package com.atsuishio.superbwarfare.network.turret
+
+import com.atsuishio.superbwarfare.data.vehicle.subdata.SeekInfo
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingLimits
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingValidation
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
+import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
+import com.atsuishio.superbwarfare.network.message.receive.OpenTurretTargetingMessage
+import com.atsuishio.superbwarfare.network.message.receive.TurretTargetingResultMessage
+import com.atsuishio.superbwarfare.serialization.decodeFromCompoundTag
+import com.atsuishio.superbwarfare.serialization.encodeToCompoundTag
+import com.atsuishio.superbwarfare.tools.sendPacket
+import net.minecraft.nbt.CompoundTag
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.InteractionHand
+import net.minecraftforge.event.TickEvent
+import net.minecraftforge.eventbus.api.SubscribeEvent
+import net.minecraftforge.fml.common.Mod
+import java.util.*
+
+@Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE)
+object TurretTargetingService {
+    const val INTERACT_DISTANCE = 6.0
+
+    private const val RATE_LIMIT_TICKS = 10L
+
+    private const val CATALOG_PAGE_SIZE = 8
+
+    private val sessions = HashMap<UUID, TurretTargetingSession>()
+
+    private val byPlayer = HashMap<UUID, UUID>()
+
+    private val byTower = HashMap<UUID, UUID>()
+
+    @JvmStatic
+    fun resolveTower(player: ServerPlayer, towerUUID: UUID): AutoAimableEntity? {
+        val level = player.level() as? ServerLevel ?: return null
+        return level.getEntity(towerUUID) as? AutoAimableEntity
+    }
+
+    @JvmStatic
+    fun supportsTargeting(tower: AutoAimableEntity): Boolean =
+        tower.getGunData("Main")?.let { tower.data().compute().seekInfo } != null
+
+    @JvmStatic
+    fun canEdit(player: ServerPlayer, tower: AutoAimableEntity): Boolean {
+        if (tower.level() !== player.level()) return false
+        if (tower.isWreck || tower.locked || !tower.isAlive) return false
+        if (tower.ownerUUID != player.uuid) return false
+        if (tower.distanceTo(player) > INTERACT_DISTANCE) return false
+        if (player.mainHandItem.item !is TurretConfiguratorItem) return false
+        return supportsTargeting(tower)
+    }
+
+    @JvmStatic
+    fun open(player: ServerPlayer, tower: AutoAimableEntity): Boolean {
+        if (!canEdit(player, tower)) return false
+        val now = player.server.tickCount.toLong()
+        closeForPlayer(player.uuid)
+        closeForTower(tower.uuid)
+        val session = TurretTargetingSession(
+            UUID.randomUUID(),
+            player.uuid,
+            tower.uuid,
+            player.level().dimension(),
+            InteractionHand.MAIN_HAND,
+            now + TurretTargetingSession.LIFETIME_TICKS,
+        )
+        this.sessions[session.id] = session
+        this.byPlayer[player.uuid] = session.id
+        this.byTower[tower.uuid] = session.id
+        sendOpen(player, tower, session)
+        return true
+    }
+
+    @JvmStatic
+    fun sendSnapshot(player: ServerPlayer, tower: AutoAimableEntity, session: TurretTargetingSession) {
+        sendOpen(player, tower, session)
+    }
+    @JvmStatic
+    fun apply(
+        player: ServerPlayer,
+        sessionId: UUID,
+        requestId: Int,
+        reset: Boolean,
+        tag: CompoundTag?,
+    ): TurretTargetingResult {
+        val now = player.server.tickCount.toLong()
+        val session = activeSession(player, sessionId, now)
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.SESSION_EXPIRED, null, "", "session_expired"))
+        val repeated = session.lastResult
+        if (repeated != null && requestId == session.lastRequestId) return repeated
+        if (!session.allowsRequest(now, RATE_LIMIT_TICKS)) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.INVALID_FIELD, null, "", "rate_limited"))
+        }
+        session.markRequest(now)
+        session.lastRequestId = requestId
+        val tower = resolveTower(player, session.towerUUID)
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        if (!canEdit(player, tower)) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        }
+        if (reset) {
+            tower.resetTargeting()
+            val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+            val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
+            session.lastResult = outcome
+            return outcome
+        }
+        val decoded = try {
+            if ((tag?.sizeInBytes() ?: 0) > TargetingLimits.MAX_CLIENT_TO_SERVER_BYTES) {
+                return respond(
+                    player,
+                    result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure")
+                )
+            }
+            decodeFromCompoundTag(TargetingConfig.serializer(), tag ?: CompoundTag())
+        } catch (_: Throwable) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure"))
+        }
+        val errors = TargetingValidation.validate(decoded)
+        if (errors.isNotEmpty()) {
+            val error = errors.first()
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.INVALID_FIELD, null, error.path, error.key))
+        }
+        if (!tower.applyTargeting(decoded)) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure"))
+        }
+        val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+        val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
+        session.lastResult = outcome
+        return outcome
+    }
+
+    @JvmStatic
+    fun copy(player: ServerPlayer, sessionId: UUID, requestId: Int): TurretTargetingResult {
+        val now = player.server.tickCount.toLong()
+        val session = activeSession(player, sessionId, now)
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.SESSION_EXPIRED, null, "", "session_expired"))
+        val stack = player.mainHandItem
+        if (stack.item !is TurretConfiguratorItem) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        }
+        if (!session.allowsRequest(now, RATE_LIMIT_TICKS)) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.INVALID_FIELD, null, "", "rate_limited"))
+        }
+        session.markRequest(now)
+        session.lastRequestId = requestId
+        val tower = resolveTower(player, session.towerUUID)
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        if (!canEdit(player, tower)) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        }
+        TurretConfiguratorItem.writeCopiedConfig(stack, tower.targetingConfig)
+        val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, null, "", ""))
+        session.lastResult = outcome
+        return outcome
+    }
+
+    @JvmStatic
+    fun close(player: ServerPlayer, sessionId: UUID) {
+        val session = this.sessions[sessionId] ?: return
+        if (session.playerUUID != player.uuid) return
+        remove(session)
+    }
+
+    @JvmStatic
+    fun closeForPlayer(playerUUID: UUID) {
+        val id = this.byPlayer[playerUUID] ?: return
+        this.sessions[id]?.let { remove(it) }
+    }
+
+    @JvmStatic
+    fun closeForTower(towerUUID: UUID) {
+        val id = this.byTower[towerUUID] ?: return
+        this.sessions[id]?.let { remove(it) }
+    }
+
+    @JvmStatic
+    fun findSession(id: UUID): TurretTargetingSession? = this.sessions[id]
+
+    @JvmStatic
+    fun sessionCount(): Int = this.sessions.size
+
+    private fun activeSession(player: ServerPlayer, sessionId: UUID, now: Long): TurretTargetingSession? {
+        val session = this.sessions[sessionId] ?: return null
+        if (session.playerUUID != player.uuid) return null
+        if (session.dimension != player.level().dimension()) {
+            remove(session)
+            return null
+        }
+        if (session.isExpired(now)) {
+            remove(session)
+            return null
+        }
+        session.renew(now)
+        return session
+    }
+
+    private fun remove(session: TurretTargetingSession) {
+        this.sessions.remove(session.id)
+        if (this.byPlayer[session.playerUUID] == session.id) this.byPlayer.remove(session.playerUUID)
+        if (this.byTower[session.towerUUID] == session.id) this.byTower.remove(session.towerUUID)
+    }
+
+    private fun result(
+        sessionId: UUID,
+        requestId: Int,
+        status: TurretTargetingStatus,
+        snapshot: CompoundTag?,
+        fieldPath: String,
+        errorKey: String,
+    ): TurretTargetingResult = TurretTargetingResult(sessionId, requestId, status, snapshot, fieldPath, errorKey)
+
+    private fun respond(player: ServerPlayer, result: TurretTargetingResult): TurretTargetingResult {
+        player.sendPacket(TurretTargetingResultMessage(result))
+        return result
+    }
+
+    private fun sendOpen(player: ServerPlayer, tower: AutoAimableEntity, session: TurretTargetingSession) {
+        val catalog = TurretTargetConditionRegistry.all().map { ConditionTypeDto.of(it) }
+        val pages = maxOf(1, (catalog.size + CATALOG_PAGE_SIZE - 1) / CATALOG_PAGE_SIZE)
+        val limits = seekLimits(tower)
+        val sessionId = session.id
+        for (page in 0 until pages) {
+            val slice = catalog.drop(page * CATALOG_PAGE_SIZE).take(CATALOG_PAGE_SIZE)
+            val config = if (page == 0) {
+                encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+            } else {
+                CompoundTag()
+            }
+            player.sendPacket(
+                OpenTurretTargetingMessage(
+                    TurretTargetingOpenData(
+                        sessionId,
+                        tower.stringUUID,
+                        tower.displayName.string,
+                        limits,
+                        config,
+                        slice,
+                        page,
+                        pages,
+                    )
+                )
+            )
+        }
+    }
+
+    private fun seekLimits(tower: AutoAimableEntity): TurretSeekLimits {
+        val info = tower.data().compute().seekInfo ?: SeekInfo()
+        return TurretSeekLimits(
+            info.minSeekRange,
+            info.maxSeekRange,
+            tower.turretMinPitch.toDouble(),
+            tower.turretMaxPitch.toDouble(),
+            info.minTargetSize,
+        )
+    }
+
+    @JvmStatic
+    @SubscribeEvent
+    fun onServerTick(event: TickEvent.ServerTickEvent) {
+        if (event.phase != TickEvent.Phase.END) return
+        if (this.sessions.isEmpty()) return
+        val now = event.server.tickCount.toLong()
+        val expired = this.sessions.values.filter { it.isExpired(now) }
+        expired.forEach { remove(it) }
+    }
+}

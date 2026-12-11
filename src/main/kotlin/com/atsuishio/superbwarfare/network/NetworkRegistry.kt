@@ -1,8 +1,9 @@
 package com.atsuishio.superbwarfare.network
 
-import com.atsuishio.superbwarfare.network.message.receive.CapabilitySyncMessage
-import com.atsuishio.superbwarfare.network.message.receive.GunMuzzleFxMessage
-import com.atsuishio.superbwarfare.network.message.receive.MountedGunSoundMessage
+import com.atsuishio.superbwarfare.network.message.receive.*
+import com.atsuishio.superbwarfare.network.message.send.ApplyTurretTargetingMessage
+import com.atsuishio.superbwarfare.network.message.send.CloseTurretTargetingMessage
+import com.atsuishio.superbwarfare.network.message.send.CopyTurretTargetingMessage
 import com.atsuishio.superbwarfare.serialization.ByteBufDecoder
 import com.atsuishio.superbwarfare.serialization.ByteBufEncoder
 import kotlinx.serialization.serializer
@@ -51,6 +52,54 @@ fun initializeNetwork() {
     // Append packets to preserve the existing packet IDs.
     playToClient<GunMuzzleFxMessage>()
     playToClient<MountedGunSoundMessage>()
+    registerTurretTargetingPayloads()
+}
+
+private fun <T : PacketPayload> registerManualPayload(
+    type: Class<T>,
+    encoder: BiConsumer<T, FriendlyByteBuf>,
+    decoder: Function<FriendlyByteBuf, T>,
+    toServer: Boolean,
+) {
+    val handler = BiConsumer<T, PayloadContext> { msg, context -> msg.handleInternal(msg, context) }
+    if (toServer) {
+        NetworkRegistry.playToServer(type, encoder, decoder, handler)
+    } else {
+        NetworkRegistry.playToClient(type, encoder, decoder, handler)
+    }
+}
+
+private fun registerTurretTargetingPayloads() {
+    registerManualPayload(
+        ApplyTurretTargetingMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> ApplyTurretTargetingMessage.readFrom(buf) },
+        true,
+    )
+    registerManualPayload(
+        CopyTurretTargetingMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> CopyTurretTargetingMessage.readFrom(buf) },
+        true,
+    )
+    registerManualPayload(
+        CloseTurretTargetingMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> CloseTurretTargetingMessage.readFrom(buf) },
+        true,
+    )
+    registerManualPayload(
+        OpenTurretTargetingMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> OpenTurretTargetingMessage.readFrom(buf) },
+        false,
+    )
+    registerManualPayload(
+        TurretTargetingResultMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> TurretTargetingResultMessage.readFrom(buf) },
+        false,
+    )
 }
 
 /**

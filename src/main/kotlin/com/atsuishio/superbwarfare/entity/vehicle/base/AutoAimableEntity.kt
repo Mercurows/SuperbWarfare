@@ -9,18 +9,29 @@ import com.atsuishio.superbwarfare.entity.projectile.DestroyableProjectile
 import com.atsuishio.superbwarfare.entity.projectile.SmallCannonShellEntity
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.ai.TowerAI
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.CompiledTargeting
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingCompileException
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingCompiler
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.container.ContainerBlockItem
+import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
-import com.atsuishio.superbwarfare.tools.*
+import com.atsuishio.superbwarfare.serialization.decodeFromCompoundTag
+import com.atsuishio.superbwarfare.serialization.encodeToCompoundTag
+import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
+import com.atsuishio.superbwarfare.tools.SeekTool
 import com.atsuishio.superbwarfare.tools.VectorTool.calculateAngle
+import com.atsuishio.superbwarfare.tools.forceHurt
+import com.atsuishio.superbwarfare.tools.sendPacket
 import net.minecraft.core.Holder
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.Tag
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -66,7 +77,118 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
     open val threatConfig: TowerAI.ThreatConfig
         get() = TowerAI.ThreatConfig()
 
+    private var targetingConfigValue: TargetingConfig = TargetingConfig.defaults()
+
+    private var compiledTargeting: CompiledTargeting? = null
+
+    private var targetingRawTag: CompoundTag? = null
+
+    private var targetingUnavailable = false
+
+    private var targetingInitialized = false
+
+    val targetingConfig: TargetingConfig
+        get() = this.targetingConfigValue
+
+    val targeting: CompiledTargeting?
+        get() = this.compiledTargeting
+
+    val isTargetingAvailable: Boolean
+        get() = this.compiledTargeting != null
+
+    val isTargetingUnavailable: Boolean
+        get() = this.targetingUnavailable
+
+    fun ensureTargetingReady() {
+        if (this.targetingInitialized) return
+        this.targetingInitialized = true
+        if (this.compiledTargeting == null) {
+            this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
+        }
+    }
+
+    fun applyTargeting(config: TargetingConfig): Boolean {
+        val compiled = try {
+            TargetingCompiler.compile(config)
+        } catch (_: TargetingCompileException) {
+            return false
+        }
+        this.targetingConfigValue = config.deepCopy()
+        this.compiledTargeting = compiled
+        this.targetingRawTag = null
+        this.targetingUnavailable = false
+        this.targetingInitialized = true
+        this.revalidateTargeting()
+        return true
+    }
+
+    fun resetTargeting() {
+        this.targetingConfigValue = TargetingConfig.defaults()
+        this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
+        this.targetingRawTag = null
+        this.targetingUnavailable = false
+        this.targetingInitialized = true
+        this.revalidateTargeting()
+    }
+
+    fun tryAcceptRadarTarget(target: Entity): Boolean {
+        if (this.level() !is ServerLevel) return false
+        ensureTargetingReady()
+        if (this.targeting == null) return false
+        if (this.isWreck || !this.active || this.getFirstPassenger() != null) return false
+        val seekInfo = this.getGunData("Main")?.let { this.data().compute().seekInfo } ?: return false
+        val origin = this.getShootPos("Main", 1f)
+        return this.towerAI.tracker.trySetRadarTarget(target, origin, seekInfo, seekInfo.minTargetSize)
+    }
+
+    fun revalidateTargeting() {
+        if (this.level() !is ServerLevel) return
+        val seekInfo = this.getGunData("Main")?.let { this.data().compute().seekInfo }
+        if (seekInfo == null || this.isWreck || !this.active || this.getFirstPassenger() != null) {
+            this.towerAI.tracker.clearTarget()
+            return
+        }
+        this.towerAI.tracker.refreshTarget(this.getShootPos("Main", 1f), seekInfo, seekInfo.minTargetSize)
+    }
+
+    fun readTargetingTag(tag: CompoundTag) {
+        this.targetingRawTag = tag.copy()
+        this.targetingInitialized = true
+        val decoded = try {
+            decodeFromCompoundTag(TargetingConfig.serializer(), tag)
+        } catch (_: Throwable) {
+            null
+        }
+        if (decoded == null) {
+            this.compiledTargeting = null
+            this.targetingUnavailable = true
+            return
+        }
+        this.targetingConfigValue = decoded
+        val compiled = TargetingCompiler.compileOrDefault(decoded)
+        this.compiledTargeting = compiled
+        this.targetingUnavailable = compiled == null
+        if (compiled != null) this.targetingRawTag = null
+    }
+
+    fun writeTargetingTag(compound: CompoundTag) {
+        val raw = this.targetingRawTag
+        if (raw != null) {
+            compound.put(TARGETING_CONFIG_KEY, raw.copy())
+            return
+        }
+        if (this.targetingConfigValue.isDefault()) return
+        compound.put(
+            TARGETING_CONFIG_KEY,
+            encodeToCompoundTag(TargetingConfig.serializer(), this.targetingConfigValue)
+        )
+    }
+
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+        if (hand == InteractionHand.MAIN_HAND && player.mainHandItem.item is TurretConfiguratorItem) {
+            return TurretConfiguratorItem.handleTurretInteraction(this, player, player.mainHandItem)
+        }
+
         val stack = player.mainHandItem
         if (player.isCrouching && !isWreck && !this.locked && !stack.`is`(ModTags.Items.TOOLS_CROWBAR)) {
             if (this.optionalOwnerUUID.isEmpty) {
@@ -137,6 +259,7 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
         if (optionalOwnerUUID.isPresent) {
             compound.putUUID("Owner", optionalOwnerUUID.get())
         }
+        writeTargetingTag(compound)
     }
 
     override fun readAdditionalSaveData(compound: CompoundTag) {
@@ -168,6 +291,16 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
             } catch (_: Throwable) {
             }
         }
+
+        if (compound.contains(TARGETING_CONFIG_KEY, Tag.TAG_COMPOUND.toInt())) {
+            readTargetingTag(compound.getCompound(TARGETING_CONFIG_KEY))
+        } else {
+            this.targetingRawTag = null
+            this.targetingConfigValue = TargetingConfig.defaults()
+            this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
+            this.targetingUnavailable = this.compiledTargeting == null
+            this.targetingInitialized = true
+        }
     }
 
     override fun baseTick() {
@@ -182,8 +315,12 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
     }
 
     open fun autoAim() {
-        if (isWreck) return
+        if (isWreck) {
+            towerAI.tracker.clearTarget()
+            return
+        }
         if (this.getFirstPassenger() != null || !active) {
+            towerAI.tracker.clearTarget()
             return
         }
 
@@ -217,57 +354,24 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
 
         val barrelRootPos = getShootPos(weaponName, 1f)
 
-        // ---- 使用 TowerAI 系统进行目标管理与获取 ----
-
-        // 1. 验证当前目标是否仍有效（含视线检查）
-        val targetValid = towerAI.tracker.validateCurrentTarget(barrelRootPos)
-
-        // 2. 尝试获取新目标（含优先切换逻辑）
-        if (!targetValid || targetUUID.isEmpty()) {
-            towerAI.tracker.acquireTarget(
-                barrelRootPos,
-                turretMinPitch.toDouble(),
-                turretMaxPitch.toDouble(),
-                minSeekRange,
-                maxSeekRange,
-                minTargetSize,
-                seekIterative,
-            )
-        } else {
-            // 即使当前目标有效，也定期扫描是否有更高优先级目标
-            if (tickCount % seekIterative == 0) {
-                towerAI.tracker.acquireTarget(
-                    barrelRootPos,
-                    turretMinPitch.toDouble(),
-                    turretMaxPitch.toDouble(),
-                    minSeekRange,
-                    maxSeekRange,
-                    minTargetSize,
-                    seekIterative,
-                )
-            }
-        }
-
-        // 3. 获取当前锁定的目标
-        val target = EntityFindUtil.findEntity(level(), targetUUID)
-        if (target == null || !target.isAlive) {
-            targetUUID = ""
+        ensureTargetingReady()
+        if (this.targeting == null) {
+            towerAI.tracker.clearTarget()
             return
         }
 
-        // 烟雾中丢失目标
-        if (!SeekTool.NOT_IN_SMOKE.test(target)) {
-            targetUUID = ""
-            return
-        }
+        val tracker = towerAI.tracker
+        val targetValid = tracker.validateCurrentTarget(barrelRootPos, seekInfo, minTargetSize)
+        tracker.acquireTarget(
+            barrelRootPos,
+            seekInfo,
+            minTargetSize,
+            seekIterative,
+            forced = !targetValid || tracker.hasPendingResort(),
+        )
 
-        // 目标骑到了其他载具上则跟踪该载具
-        val targetVehicle = target.vehicle
-        if (targetVehicle != null) {
-            targetUUID = targetVehicle.stringUUID
-        }
+        val target = tracker.currentTarget() ?: return
 
-        // 4. 计算瞄准向量并执行攻击
         val targetPos = target.boundingBox.center
         val targetVel = target.deltaMovement
 
@@ -296,16 +400,12 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
                             changeTargetTimer = 0
                         }
                     }
-                } else {
-                    // 目标被遮挡，立即清除并让下个 tick 重新索敌
-                    towerAI.tracker.clearTarget()
                 }
             }
         }
 
-        // 5. 超时切换（保底机制，处理持续无法瞄准的边缘情况）
         if (changeTargetTimer > changeTargetTime) {
-            towerAI.tracker.clearTarget()
+            tracker.clearTarget()
         }
     }
 
@@ -506,6 +606,8 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
     }
 
     companion object {
+        const val TARGETING_CONFIG_KEY = "TargetingConfig"
+
         @JvmField
         val ACTIVE: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(AutoAimableEntity::class.java, EntityDataSerializers.BOOLEAN)

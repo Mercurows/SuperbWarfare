@@ -14,6 +14,7 @@ import com.atsuishio.superbwarfare.config.CLIENT_CONFIG
 import com.atsuishio.superbwarfare.config.COMMON_CONFIG
 import com.atsuishio.superbwarfare.config.SERVER_CONFIG
 import com.atsuishio.superbwarfare.data.CustomData
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.network.NetworkRegistry
 import com.atsuishio.superbwarfare.sound.SoundLimit
@@ -129,6 +130,7 @@ class Mod {
         ModSyncedCapabilities.register()
         MOD_BUS.post(RegisterContainersEvent())
         event.enqueueWork { ModGameRules.bootstrap() }
+        event.enqueueWork { TurretTargetConditionRegistry.bootstrap() }
     }
 
     private fun onClientSetup(event: FMLClientSetupEvent) {

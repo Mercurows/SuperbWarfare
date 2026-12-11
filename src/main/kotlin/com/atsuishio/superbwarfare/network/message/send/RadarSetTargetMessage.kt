@@ -8,23 +8,32 @@ import com.atsuishio.superbwarfare.network.ServerPacketPayload
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import kotlinx.serialization.Serializable
+import net.minecraft.server.level.ServerLevel
 
 @RegisterPacket
 @Serializable
 data class RadarSetTargetMessage(val target: SerializedUUID) : ServerPacketPayload() {
     override fun PayloadContext.handler() {
         val player = sender()
+        val serverLevel = player.level() as? ServerLevel ?: return
 
         val menu = player.containerMenu as? FuMO25Menu ?: return
         if (!menu.stillValid(player)) return
-        val entities = EntityFindUtil.getEntities(player.level()) ?: return
+
+        val targetEntity = EntityFindUtil.findEntity(serverLevel, target.toString()) ?: return
+
+        val entities = EntityFindUtil.getEntities(serverLevel) ?: return
 
         menu.selfPos.ifPresent {
             entities.getAll()
                 .asSequence()
                 .filterIsInstance<AutoAimableEntity>()
-                .filter { it.getOwner() === player && it.distanceTo(player) <= 24 }
-                .forEach { it.targetUUID = target.toString() }
+                .filter { it.getOwner() === player && it.distanceTo(player) <= RADAR_INTERACT_DISTANCE }
+                .forEach { it.tryAcceptRadarTarget(targetEntity) }
         }
+    }
+
+    companion object {
+        private const val RADAR_INTERACT_DISTANCE = 24.0
     }
 }
