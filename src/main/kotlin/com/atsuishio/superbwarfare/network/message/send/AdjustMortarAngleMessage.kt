@@ -20,7 +20,7 @@ data class AdjustMortarAngleMessage(val scroll: Double) : ServerPacketPayload() 
         looking.lockTurret = true
 
         val (pitchLow, pitchHigh) = looking.turretPitchRangeFor(turret)
-        turret.pitch = Mth.clamp(turret.pitch + 0.5f * scroll.toFloat(), pitchLow, pitchHigh)
+        turret.pitch = Mth.clamp(turret.pitch - 0.5f * scroll.toFloat(), pitchLow, pitchHigh)
         SoundTool.playLocalSound(player, ModSounds.ADJUST_FOV.get(), 1f, 0.7f)
     }
 }

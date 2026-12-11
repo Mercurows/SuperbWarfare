@@ -125,7 +125,18 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                 )
             }
             if (shooter != null) {
-                sendPacketToAll(VehicleShootClientMessage(shooter!!.uuid, this.getUUID(), 0, weaponName))
+                // 这里只是开始装填，炮弹要等 FIRE_TIME 归零前的 baseTick 里才真正出膛，
+                // 因此只让客户端播放装填动画，不派发开火事件（否则装填时就会错误地产生枪口闪光）。
+                // 真实发射的闪光由 MortarShellEntity 加入世界时的发射闪光负责。
+                sendPacketToAll(
+                    VehicleShootClientMessage(
+                        shooter!!.uuid,
+                        this.getUUID(),
+                        0,
+                        weaponName,
+                        animationOnly = true
+                    )
+                )
             }
         }
     }
@@ -302,7 +313,7 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
 
         val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
         val (yawLow, yawHigh) = turretYawRangeFor(turret)
-        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.5f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
+        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.25f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }
 
     override fun destroy() {
