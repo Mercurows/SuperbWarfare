@@ -2,6 +2,25 @@
   "MaxHealth": 40,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
+  "SyncedBones": ["move_jiaojia"],
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_turret"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_barrel"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_jia"
+    }
+  ],
   "Weapons": {
     "Main": {
       "AmmoType": "superbwarfare:mortar_shell",
@@ -13,6 +32,10 @@
       "Spread": 0.5,
       "ProjectileLife": 1200,
       "ShootShake": [8, 6, 14],
+      "ShootPos": {
+        "Positions": ["shoot_pos"],
+        "BoundUpWithAmmoAmount": true
+      },
       "SoundInfo": {
         "Fire3P": "superbwarfare:mortar_fire",
         "Fire3PFar": "superbwarfare:mortar_distant",
@@ -27,5 +50,16 @@
   "SelfHurtPercent": 0,
   "VehicleContainerType": "One",
   "SendHitParticles": false,
-  "Type": "Artillery"
+  "Type": "Artillery",
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "TurnSpeed": [10, 10],
+      "BarrelPitchRange": [20, 89],
+      "DefaultBarrelDirection": [-70, 0],
+      "HasTurnSounds": false
+    }
+  ]
 }

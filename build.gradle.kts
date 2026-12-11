@@ -456,6 +456,22 @@ val checkVehicleShootPosBone by tasks.registering(JavaExec::class) {
 }
 tasks.check { dependsOn(checkVehicleShootPosBone) }
 
+val checkVehicleCrawlSpace by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrawlSpaceTestKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+tasks.check { dependsOn(checkVehicleCrawlSpace) }
+
+val checkVehicleCrushResponse by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushResponseTestKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+tasks.check { dependsOn(checkVehicleCrushResponse) }
+
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
 // （ModDevGradle 会把 source set 的输出目录整体塞进 MOD_CLASSES）。
 tasks.matching { it.name in listOf("runClient", "runServer", "runData") }

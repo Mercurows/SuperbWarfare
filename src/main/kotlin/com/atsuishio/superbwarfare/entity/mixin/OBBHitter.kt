@@ -19,12 +19,7 @@ interface OBBHitter {
 
     fun `sbw$setCurrentHitTurretId`(turretId: String?)
 
-    /**
-     * 被载具压住时冻结移动若干 tick，防止实体被 OBB 推挤出去、无法持续受到碾压伤害。
-     */
-    fun `sbw$pinForTicks`(ticks: Int)
-
-    /** 当前是否处于被压住（冻结移动）状态。 */
+    /** 当前净空和重量加权是否达到完全禁锢阈值（无固定延时）。 */
     fun `sbw$isPinned`(): Boolean
 
     companion object {

@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.init.ModTags;
 import net.minecraft.sounds.SoundEvent;
@@ -78,6 +79,11 @@ public abstract class LivingEntityMixin implements ICustomKnockback, DamageAcces
     @Override
     public double superbWarfare$getKnockbackStrength() {
         return this.superbwarfare$knockbackStrength;
+    }
+
+    @Inject(method = "tick()V", at = @At("HEAD"))
+    private void sbw$updateCrushMovementRestriction(CallbackInfo ci) {
+        VehicleCrushUtils.updateMovementRestriction((LivingEntity) (Object) this);
     }
 
     @Inject(method = "setSprinting(Z)V", at = @At("HEAD"), cancellable = true)

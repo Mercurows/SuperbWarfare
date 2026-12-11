@@ -85,7 +85,7 @@ object VehicleWeaponUtils {
         val (yawLow, yawHigh) = vehicle.turretYawRangeFor(turret)
         val (pitchLow, pitchHigh) = vehicle.turretPitchRangeFor(turret)
         turret.pitch = Mth.clamp(turret.pitch + Mth.clamp(0.75f * diffX, -xSpeed, xSpeed), pitchLow, pitchHigh)
-        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(diffY, -ySpeed, ySpeed), yawLow, yawHigh)
+        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.75f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }
 
     /**
