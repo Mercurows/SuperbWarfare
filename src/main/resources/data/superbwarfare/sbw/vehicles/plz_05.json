@@ -42,6 +42,7 @@
       },
       "Position": "seat_3",
       "Weapons": ["PassengerMachineGun"],
+      "Pose": "MachineGunStand",
       "CanRotateHead": false,
       "MinPitch": -10,
       "MaxPitch": 66,

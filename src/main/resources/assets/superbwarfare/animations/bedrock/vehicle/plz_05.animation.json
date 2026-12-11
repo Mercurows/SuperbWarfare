@@ -113,6 +113,12 @@
 			"loop": true,
 			"animation_length": 0.4,
 			"bones": {
+				"seat_3": {
+					"position": {
+						"0.0": [0, 0, 0],
+						"0.325": [0, -10, 0]
+					}
+				},
 				"gunner_camera": {
 					"rotation": {
 						"0.0": [0, 0, 0],
