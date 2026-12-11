@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -271,12 +270,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
     @SerialName("Gravity")
     var gravity: Double = 0.06
-
-    @SerialName("TerrainCompat")
-    var terrainCompat: MutableList<SerializedVec3> = mutableListOf()
-
-    @SerialName("TerrainCompatRotateRate")
-    var terrainCompatRotateRate: Float = 1f
 
     /**
      * 需要在客户端/服务端之间同步姿态的骨骼名列表。

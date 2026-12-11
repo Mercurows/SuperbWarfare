@@ -3785,13 +3785,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             }
         }
 
-        val terrainCompat = computed.terrainCompat
-        if (terrainCompat.isNotEmpty()) {
-            if (!(isAerialVehicle && isWreck)) {
-                this.terrainCompact(terrainCompat)
-            }
-        }
-
         if (this.leftTrack < 0) {
             this.leftTrackO = this.getTrackAnimationLength().toFloat()
             this.leftTrack = this.getTrackAnimationLength().toFloat()
@@ -5603,14 +5596,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         } else {
             InventoryTool.countItem(this, ModItems.FLYING_FLARE_AMMO.get())
         }
-    }
-
-    open fun terrainCompact(positions: MutableList<Vec3>) {
-        VehicleMotionUtils.terrainCompact(this, positions)
-    }
-
-    open fun getWheelsTransform(partialTicks: Float): Matrix4d {
-        return VehicleMotionUtils.getWheelsTransform(this, partialTicks)
     }
 
     open fun moveOnDragonTeeth() {

@@ -345,7 +345,7 @@
   "Type": "AirShip",
   "HudType": "@Land",
   "HUDColor": "0xFFC700",
-  "TerrainCompat": [[2, 0, 2], [-2, 0, 2], [2, 0, -2], [-2, 0, -2]],
+
   "Turrets": [
     {
       "Id": "main",

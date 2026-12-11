@@ -62,7 +62,7 @@
     "LiftSpeed": 1,
     "SpeedRate": 1
   },
-  "TerrainCompat": [[0.562, 0, 0.6375], [-0.562, 0, 0.6375], [0.562, 0, -0.6375], [-0.562, 0, -0.6375]],
-  "TerrainCompatRotateRate": 6,
+
+
   "SelfHurtPercent": 0
 }

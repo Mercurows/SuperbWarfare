@@ -201,6 +201,6 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/helicopter.png",
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
-  "TerrainCompat": [[0.867, 0, 1.406], [-0.867, 0, 1.406], [0.867, 0, 0.656], [-0.867, 0, 0.656], [0.867, 0, -0.656], [-0.867, 0, -0.656]],
+
   "HudType": "@Helicopter"
 }

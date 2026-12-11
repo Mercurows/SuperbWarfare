@@ -76,6 +76,6 @@
     "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
   },
   "EngineSound": "superbwarfare:tiny_speedboat_engine",
-  "TerrainCompat": [[1.156, 0, 1.875], [-1.156, 0, 1.875], [1.156, 0, 0.875], [-1.156, 0, 0.875], [1.156, 0, -0.875], [-1.156, 0, -0.875]],
+
   "InertiaRotateRate": 2
 }

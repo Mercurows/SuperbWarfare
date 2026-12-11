@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
-import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.Ac130hEntity
@@ -297,25 +296,6 @@ object VehicleEngineUtils {
                     ), 1f, level(), 0f, (2 + 10 * deltaMovement.length()).toInt()
                 )
 
-            }
-
-            if (upInputDown && onGround() && deltaMovement.horizontalDistanceSqr() > 0.01) {
-                for (pos in computed().terrainCompat) {
-                    val worldPosition = transformPosition(
-                        getVehicleTransform(1f),
-                        pos.x, pos.y, pos.z
-                    )
-
-                    val option = CustomCloudOption(0x000000, 200, 1.5f, 0f, cooldown = false, light = false)
-
-                    level().addParticle(
-                        option,
-                        worldPosition.x,
-                        worldPosition.y,
-                        worldPosition.z,
-                        0.0, 0.0, 0.0
-                    )
-                }
             }
         }
 
