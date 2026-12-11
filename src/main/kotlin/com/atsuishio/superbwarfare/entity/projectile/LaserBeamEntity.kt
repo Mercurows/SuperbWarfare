@@ -224,7 +224,6 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
         val hit: BeamIntersection
         if (target is OBBEntity && !target.enableAABB()) {
             hit = target.getOBBs().asSequence()
-                .filter { it.part != OBB.Part.COLLISION }
                 .mapNotNull { intersectBeam(it, start, end, beamRadius) }
                 .minByOrNull { start.distanceToSqr(it.axis) } ?: return null
         } else {

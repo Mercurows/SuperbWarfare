@@ -394,10 +394,7 @@ data class OBB(
         BODY,
 
         @SerialName("Interactive")
-        INTERACTIVE,
-
-        @SerialName("Collision")
-        COLLISION
+        INTERACTIVE
     }
 
     //
@@ -515,13 +512,9 @@ data class OBB(
          *
          * The convenience overload [computeObbAabbMtv] re-derives the OBB's three
          * world-space axes via [OBB.getAxes] on **every single call**. Iterative collision
-         * resolution (see `VehicleMotionUtils.resolveObbWorldCollision`) tests the same OBB
-         * against dozens of candidate world AABBs, across three separate movement axes,
-         * every single game tick. Because translating an OBB never changes its orientation,
-         * repeatedly re-deriving its axes for each of those calls wastes CPU cycles on redundant
-         * quaternion-vector transforms and short-lived [Vector3d] allocations — this was
-         * measured to be one of the largest self-time contributors in production server profiling
-         * of vehicle physics (~1.5ms/tick under load).
+         * resolution tests the same OBB against dozens of candidate world AABBs, across
+         * three separate movement axes, every single game tick. Because translating an OBB
+         * never changes its orientation, repeatedly re-deriving its axes for each of those
          *
          * Callers that already hold the OBB's axes (because they call [OBB.getAxes] once per
          * tick and then only translate the OBB's center) should use this overload instead,
@@ -832,8 +825,8 @@ data class OBB(
          * Returns the OBB that [player]'s line-of-sight intersects within [range], if any.
          *
          * Finds the entity the player is looking at via [TraceTool.findLookingEntity], then
-         * performs precise ray–OBB intersection tests against all of that entity's OBBs
-         * (excluding [Part.COLLISION] parts). The closest intersected OBB is returned.
+         * performs precise ray–OBB intersection tests against all of that entity's OBBs.
+         * The closest intersected OBB is returned.
          *
          * @param player player performing the look-up
          * @param range  maximum ray distance in blocks
@@ -852,7 +845,6 @@ data class OBB(
             var minDistanceSq = Double.MAX_VALUE
 
             for (obb in lookingEntity.getOBBs()) {
-                if (obb.part == Part.COLLISION) continue
                 val hitPos: Vec3 = rayIntersect(obb, eyePos, lookEnd) ?: continue
                 val distanceSq = eyePos.distanceToSqr(hitPos)
                 if (distanceSq < minDistanceSq) {

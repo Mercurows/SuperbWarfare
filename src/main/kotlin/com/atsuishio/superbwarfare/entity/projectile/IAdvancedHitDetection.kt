@@ -120,29 +120,18 @@ interface IAdvancedHitDetection {
             var closestDistSqr = Double.MAX_VALUE
             var closestHitPos: Vec3? = null
             var closestHitPart: OBB.Part? = null
-            var collisionHitPos: Vec3? = null
-            var collisionDistSqr = Double.MAX_VALUE
 
             for (obb in entity.getOBBs()) {
                 val obbVec = obb.clip(startVec.toVector3d(), endVec.toVector3d()).orElse(null) ?: continue
                 val vec = obbVec.toVec3()
                 val distSqr = startVec.distanceToSqr(vec)
-
-                if (obb.part == OBB.Part.COLLISION) {
-                    if (distSqr < collisionDistSqr) {
-                        collisionDistSqr = distSqr
-                        collisionHitPos = vec
-                    }
-                } else {
-                    if (distSqr < closestDistSqr) {
-                        closestDistSqr = distSqr
-                        closestHitPos = vec
-                        closestHitPart = obb.part
-                    }
+                if (distSqr < closestDistSqr) {
+                    closestDistSqr = distSqr
+                    closestHitPos = vec
+                    closestHitPart = obb.part
                 }
             }
 
-            // 优先使用非 COLLISION 命中，否则回退到 COLLISION（覆盖大型载具的间隙）
             if (closestHitPos != null) {
                 hitPos = closestHitPos
                 val acc = OBBHitter.getInstance(this)
@@ -158,8 +147,6 @@ interface IAdvancedHitDetection {
                         1f
                     )
                 }
-            } else if (collisionHitPos != null) {
-                hitPos = collisionHitPos
             }
         } else {
             var boundingBox = HitboxHelper.getCompensatedBoundingBox(entity, this.owner)
@@ -302,7 +289,7 @@ interface IAdvancedHitDetection {
             Predicate { input: Entity? -> input != null && input.isPickable && !input.isSpectator && input.isAlive }
 
         /**
-         * 静态 OBB raycast —— 返回世界空间的命中位置，若射线不与任何非COLLISION OBB相交则返回null。
+         * 静态 OBB raycast —— 返回世界空间的命中位置，若射线不与任何 OBB 相交则返回 null。
          * 供 FastThrowableProjectile 子类绕过原版命中检测时使用。
          */
         @JvmStatic
@@ -311,25 +298,15 @@ interface IAdvancedHitDetection {
                 var closestDistSqr = Double.MAX_VALUE
                 var closestHitPos: Vec3? = null
                 var closestHitPart: OBB.Part? = null
-                var collisionHitPos: Vec3? = null
-                var collisionDistSqr = Double.MAX_VALUE
 
                 for (obb in entity.getOBBs()) {
                     val obbVec = obb.clip(vec3ToVector3d(startVec), vec3ToVector3d(endVec)).orElse(null) ?: continue
                     val hitPos = vector3dToVec3(obbVec)
                     val distSqr = startVec.distanceToSqr(hitPos)
-
-                    if (obb.part == OBB.Part.COLLISION) {
-                        if (distSqr < collisionDistSqr) {
-                            collisionDistSqr = distSqr
-                            collisionHitPos = hitPos
-                        }
-                    } else {
-                        if (distSqr < closestDistSqr) {
-                            closestDistSqr = distSqr
-                            closestHitPos = hitPos
-                            closestHitPart = obb.part
-                        }
+                    if (distSqr < closestDistSqr) {
+                        closestDistSqr = distSqr
+                        closestHitPos = hitPos
+                        closestHitPart = obb.part
                     }
                 }
 
@@ -337,8 +314,6 @@ interface IAdvancedHitDetection {
                     OBBHitter.getInstance(projectile).`sbw$setCurrentHitPart`(closestHitPart!!)
                     return closestHitPos
                 }
-                // Fallback: use COLLISION OBB if no non-COLLISION OBB was hit (covers gaps on large vehicles)
-                return collisionHitPos
             }
             return null
         }

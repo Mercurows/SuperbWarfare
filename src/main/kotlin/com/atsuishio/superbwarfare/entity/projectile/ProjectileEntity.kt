@@ -312,7 +312,6 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
             val start = startVec.toVector3d()
             val end = endVec.toVector3d()
             for (obb in boxes) {
-                if (obb.part == OBB.Part.COLLISION) continue
                 val bounds = if (margin < 0.0) {
                     val extents = obb.extents
                     if (minOf(extents.x, extents.y, extents.z) <= -margin) continue
@@ -326,7 +325,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
                 var closestDistance = Double.POSITIVE_INFINITY
                 var closestPart: OBB.Part? = null
                 for (obb in boxes) {
-                    if (obb.part == OBB.Part.COLLISION || obb.inflate(margin).clip(start, end).isEmpty) continue
+                    if (obb.inflate(margin).clip(start, end).isEmpty) continue
                     val hit = LaserBeamEntity.intersectBeam(obb, startVec, endVec, margin) ?: continue
                     val distance = startVec.distanceToSqr(hit.axis)
                     if (distance >= closestDistance || !canReachAssistedHit(hit)) continue

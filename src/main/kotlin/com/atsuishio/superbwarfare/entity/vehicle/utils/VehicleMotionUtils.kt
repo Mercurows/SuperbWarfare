@@ -187,7 +187,7 @@ object VehicleMotionUtils {
             var bestOnTop = false
 
             for (obb in vehicle.getOBBs()) {
-                if (obb.part == OBB.Part.COLLISION || obb.part == OBB.Part.INTERACTIVE) continue
+                if (obb.part == OBB.Part.INTERACTIVE) continue
                 val curMtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
                 val curLenSq = curMtv.x * curMtv.x + curMtv.y * curMtv.y + curMtv.z * curMtv.z
                 if (curLenSq < minPenetration * minPenetration) continue
@@ -257,7 +257,7 @@ object VehicleMotionUtils {
         repeat(4) {
             var clippedAny = false
             for (obb in vehicle.getOBBs()) {
-                if (obb.part == OBB.Part.COLLISION || obb.part == OBB.Part.INTERACTIVE) continue
+                if (obb.part == OBB.Part.INTERACTIVE) continue
 
                 val probeAabb = entity.boundingBox.move(clampedDx, clampedDy, clampedDz)
                 val mtv = OBB.computeObbAabbMtv(obb, probeAabb) ?: continue
@@ -354,7 +354,7 @@ object VehicleMotionUtils {
         val candidates: List<Entity> = if (!vehicle.enableAABB()) {
             vehicle.level().getEntities(
                 EntityTypeTest.forClass(Entity::class.java),
-                vehicle.getCombinedAABB()
+                vehicle.boundingBox
             ) { entity ->
                 entity !== vehicle
                         && entity !== vehicle.getFirstPassenger()
@@ -516,17 +516,21 @@ object VehicleMotionUtils {
     @JvmStatic
     fun calculateCombinedAABBOptimized(vehicle: VehicleEntity): AABB {
         if (vehicle.enableAABB()) return vehicle.boundingBox
+        return calculateCombinedAABB(vehicle.getOBBs()) ?: vehicle.boundingBox
+    }
 
-        val obbList = vehicle.getOBBs()
-        if (obbList.isEmpty()) return vehicle.boundingBox
-
+    /** 计算任意 OBB 集合的最小外接 AABB；集合为空时返回 null。 */
+    @JvmStatic
+    fun calculateCombinedAABB(obbList: Iterable<OBB>): AABB? {
         val min = Vector3d(Double.MAX_VALUE, Double.MAX_VALUE, Double.MAX_VALUE)
         val max = Vector3d(-Double.MAX_VALUE, -Double.MAX_VALUE, -Double.MAX_VALUE)
+        var any = false
 
         // Reuse a single TL axes buffer across the loop — no per-OBB allocation.
         val axes = OBB.AXES_A.get()
 
         for (obb in obbList) {
+            any = true
             obb.getAxesInto(axes)           // zero-allocation fill
             val c = obb.center
             val e = obb.extents
@@ -543,6 +547,7 @@ object VehicleMotionUtils {
             if (c.z + halfZ > max.z) max.z = c.z + halfZ
         }
 
+        if (!any) return null
         return AABB(OBB.vector3dToVec3(min), OBB.vector3dToVec3(max))
     }
 
@@ -581,7 +586,7 @@ object VehicleMotionUtils {
         }
 
         if (!vehicle.enableAABB()) {
-            val aabb = vehicle.getCombinedAABB().inflate(0.25, 0.0, 0.25).move(vehicle.deltaMovement)
+            val aabb = vehicle.boundingBox.inflate(0.25, 0.0, 0.25).move(vehicle.deltaMovement)
                 .move(0.0, 0.5, 0.0)
             BlockPos.betweenClosedStream(aabb).forEach { pos ->
                 val state = vehicle.level().getBlockState(pos)
@@ -671,218 +676,7 @@ object VehicleMotionUtils {
 
     @JvmStatic
     fun terrainCompact(vehicle: VehicleEntity, positions: MutableList<Vec3>) {
-        if (vehicle.vehicleType == VehicleType.AIRSHIP) return
-
-        val level = vehicle.level()
-        val chunkX = vehicle.blockX shr 4
-        val chunkZ = vehicle.blockZ shr 4
-        if (!level.hasChunk(chunkX, chunkZ)) return
-        val groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, vehicle.blockX, vehicle.blockZ).toDouble()
-
-        val collisionInfo = vehicle.getCollisionOBBInfo()
-
-        if (collisionInfo == null) {
-            terrainCompactAABB(vehicle, positions)
-            return
-        }
-
-        val maxHalfExtent = run {
-            val s = collisionInfo.size
-            max(max(s.x, s.y), s.z)
-        }
-
-        // 有碰撞OBB时检测整个OBB底部离地高度，无OBB时检测自身AABB底部离地高度
-        // 若离地超过阈值则认为悬空，不处理地形贴合
-        val heightAboveGround = (vehicle.y + collisionInfo.position.y - collisionInfo.size.y) - groundY
-        if (heightAboveGround > maxHalfExtent) {
-            if (vehicle.isInFluidType) {
-                if (vehicle.usesQuaternionBody()) {
-                    if (!vehicle.level().isClientSide) {
-                        vehicle.levelBodyToward(0f, 0f, 0.1f)
-                    }
-                } else {
-                    vehicle.xRot *= 0.9f; vehicle.setZRot(vehicle.roll * 0.9f)
-                }
-            }
-            return
-        }
-
-        if (getHeightAboveGround(vehicle) > 4) {
-            return
-        }
-
-        // 仅含yaw的水平参考系：用它构建采样点的(x,z)世界坐标和搜索窗口中心Y，
-        // 使地形采样位置与车身pitch/roll解耦，避免"上一tick的倾角影响这一tick的采样位置"造成的角度自反馈与抖动
-        val flatTransform = vehicle.getWheelsTransform(1f)
-
-        // 含pitch/roll的完整参考系：用于计算采样点处OBB底面的实际世界Y坐标，
-        // 使heightY能够反映当前车身倾角（如机头抬高时后方采样点Y更低），从而驱动地形贴合修正
-        val fullTransform = Matrix4d()
-        fullTransform.translate(vehicle.x, vehicle.y, vehicle.z)
-        fullTransform.rotate(Axis.YP.rotationDegrees(-vehicle.yRot))
-        fullTransform.rotate(Axis.XP.rotationDegrees(vehicle.xRot))
-        fullTransform.rotate(Axis.ZP.rotationDegrees(vehicle.roll))
-
-        // 采样列（载具局部坐标，X=右，Z=前）及该列处碰撞OBB底面的局部高度ly
-        val sampleLx = ArrayList<Double>()
-        val sampleLz = ArrayList<Double>()
-        val sampleLy = ArrayList<Double>()
-
-        if (collisionInfo != null) {
-            // 用碰撞OBB底面footprint采样：cols列(左右,决定roll) × rows排(前后,决定pitch)
-            val cx = collisionInfo.position.x
-            val cz = collisionInfo.position.z
-            val hx = collisionInfo.size.x
-            val hz = collisionInfo.size.z
-            val bottomY = collisionInfo.position.y - collisionInfo.size.y
-            val cols = 3
-            val rows = 5
-            for (ci in 0 until cols) {
-                val lx = cx - hx + 2.0 * hx * ci / (cols - 1)
-                for (ri in 0 until rows) {
-                    val lz = cz - hz + 2.0 * hz * ri / (rows - 1)
-                    sampleLx.add(lx)
-                    sampleLz.add(lz)
-                    sampleLy.add(bottomY)
-                }
-            }
-        } else {
-            // 回退：无碰撞OBB时用预设接地点（轮位/起落架）
-            for (p in positions) {
-                sampleLx.add(p.x)
-                sampleLz.add(p.z)
-                sampleLy.add(p.y)
-            }
-        }
-        val count = sampleLx.size
-        if (count == 0) return
-
-        // 容差/坑洞参数（单位：方块）
-        val embedTolerance = 0.25    // 横向嵌入容差：地面与OBB底相差不超过此值视为贴合，不产生倾角
-        val searchUp = vehicle.stepHeight.toDouble()           // 上坡探测上限：检测高出OBB底的地形（爬坡），同时限制最大抬头幅度
-        val searchDown = maxHalfExtent         // 下坡/坑洞探测下限：检测低于OBB底的地形，同时限制最大低头幅度
-        val potholeDepth = 0.6       // 采样列地面低于OBB底超过此值视为"坑"
-        val potholeIgnoreRatio = 0.4 // 坑采样占比不超过此值时忽略其影响（保持水平，不栽进小坑）
-
-        // 第一遍：对每个采样列做精确AABB探测，求地面相对OBB底的高度差
-        // heightY 约定：正=地面在OBB底下方(悬空/坑)，负=地面嵌入OBB(上坡)
-        val heightY = DoubleArray(count)
-        val isPit = BooleanArray(count)
-        for (i in 0 until count) {
-            val worldFlat = transformPosition(flatTransform, sampleLx[i], sampleLy[i], sampleLz[i])
-            val worldFull = transformPosition(fullTransform, sampleLx[i], sampleLy[i], sampleLz[i])
-            // 使用flat投影的(x,z)采样地形列，保证采样网格稳定不受pitch/roll影响；
-            // 使用flat投影的Y作为搜索窗口中心（与searchUp/searchDown配合），
-            // 使用full投影的Y作为OBB底面的实际高度，使heightY正确反映车身倾角
-            val top = sampleTerrainTop(level, worldFlat.x, worldFlat.y, worldFlat.z, searchUp, searchDown)
-            if (top == null) {
-                // 垂直窗口内无地形支撑（深坑/悬崖外）
-                isPit[i] = true
-                heightY[i] = searchDown
-            } else {
-                val rawPre = worldFull.y - top
-                isPit[i] = rawPre > potholeDepth
-                // 容差：极小的嵌入/悬空都吸附为贴合(0)，避免体素噪声造成的细碎抖动；
-                // 超出容差后线性响应——上坡(负)允许少量横向嵌入，爬坡时车身抬头
-                var h = rawPre
-                h = if (h in -embedTolerance..embedTolerance) 0.0
-                else if (h > 0) h - embedTolerance else h + embedTolerance
-                heightY[i] = h.coerceIn(-searchUp, searchDown)
-            }
-        }
-
-        // 坑洞忽略：坑占比不大时剔除坑采样点，避免少数坑洞把车身往下拽
-        val pitCount = isPit.count { it }
-        val ignorePits = pitCount in 1..(potholeIgnoreRatio * count).toInt()
-
-        // 第二遍：对保留点做去中心化最小二乘平面拟合
-        // （去中心化保证"剔除部分采样点后"残余的均匀高度偏移不会污染斜率）
-        var n = 0
-        var meanLx = 0.0
-        var meanLz = 0.0
-        var meanH = 0.0
-        for (i in 0 until count) {
-            if (ignorePits && isPit[i]) continue
-            meanLx += sampleLx[i]
-            meanLz += sampleLz[i]
-            meanH += heightY[i]
-            n++
-        }
-        if (n == 0) return
-        meanLx /= n
-        meanLz /= n
-        meanH /= n
-
-        var sumXH = 0.0
-        var sumZH = 0.0
-        var sumX2 = 0.0
-        var sumZ2 = 0.0
-        for (i in 0 until count) {
-            if (ignorePits && isPit[i]) continue
-            val dx = sampleLx[i] - meanLx
-            val dz = sampleLz[i] - meanLz
-            val dh = heightY[i] - meanH
-            sumXH += dx * dh
-            sumX2 += dx * dx
-            sumZH += dz * dh
-            sumZ2 += dz * dz
-        }
-
-        if (sumX2 > 1e-6 || sumZ2 > 1e-6) {
-            updateTerrainCompact(vehicle, sumXH, sumZH, sumX2, sumZ2)
-        }
-
-        // 粒子特效：使用预设轮位
-        if (level.isClientSide && vehicle.deltaMovement.horizontalDistanceSqr() > 0.01) {
-            for (vec3 in positions) {
-                val v = transformPosition(flatTransform, vec3.x, vec3.y - 0.02, vec3.z)
-                val p = Vec3(v.x, v.y, v.z)
-                val blockPos = BlockPos.containing(p.add(0.0, -0.3, 0.0))
-                val state = level.getBlockState(blockPos)
-                if (state.isAir) continue
-                if (state.`is`(BlockTags.SAND) || state.`is`(BlockTags.SNOW)) {
-                    val model = Minecraft.getInstance().modelManager.blockModelShaper.getBlockModel(state)
-                    val sprite = model.particleIcon
-                    val color = SpritePixelHelper.getRandomPixelRGB(sprite, 0)
-                    val speed = Math.min(vehicle.deltaMovement.length(), 0.5).toFloat()
-                    vehicle.addRandomParticle(
-                        CustomCloudOption(
-                            color,
-                            70,
-                            1f + 7f * speed + Math.random().toFloat() * 2,
-                            Math.random().toFloat() * -0.12f,
-                            false,
-                            light = false
-                        ),
-                        p.add(0.0, 0.2, 0.0).subtract(vehicle.deltaMovement.scale(1.5)),
-                        speed,
-                        level,
-                        1,
-                        vehicle.deltaMovement.scale(1.0)
-                    )
-                } else {
-                    vehicle.addRandomParticle(
-                        BlockParticleOption(ParticleTypes.BLOCK, state),
-                        p.add(0.0, 0.1, 0.0),
-                        0.2f,
-                        level,
-                        0f,
-                        1
-                    )
-                    if (vehicle.engineInfo is EngineInfo.Track && vehicle.drift() && vehicle.deltaMovement.horizontalDistanceSqr() > 0.0004
-                        && state.`is`(BlockTags.MINEABLE_WITH_PICKAXE)
-                    )
-                        vehicle.addRandomParticle(
-                            ModParticleTypes.FIRE_STAR.get(),
-                            p.add(0.0, 0.1, 0.0),
-                            0.25f,
-                            level,
-                            0.08f,
-                            1
-                        )
-                }
-            }
-        }
+        terrainCompactAABB(vehicle, positions)
     }
 
     fun terrainCompactAABB(vehicle: VehicleEntity, positions: MutableList<Vec3>) {
@@ -1128,110 +922,6 @@ object VehicleMotionUtils {
         }
     }
 
-    /**
-     * 检查载具的任意OBB是否接触地面
-     * 将每个OBB向下偏移微小距离后检测与方块的碰撞
-     *
-     * @param vehicle 载具
-     * @return 是否有OBB接触地面
-     */
-    @JvmStatic
-    fun checkObbOnGround(vehicle: VehicleEntity): Boolean {
-        val obb = vehicle.getCollisionOBB() ?: return vehicle.onGround()
-
-        val testObb = obb.move(Vec3(0.0, -0.02, 0.0))
-        val axes = testObb.getAxes()
-        val ext = testObb.extents
-        val halfX = Math.abs(axes[0].x) * ext.x + Math.abs(axes[1].x) * ext.y + Math.abs(axes[2].x) * ext.z
-        val halfY = Math.abs(axes[0].y) * ext.x + Math.abs(axes[1].y) * ext.y + Math.abs(axes[2].y) * ext.z
-        val halfZ = Math.abs(axes[0].z) * ext.x + Math.abs(axes[1].z) * ext.y + Math.abs(axes[2].z) * ext.z
-        val searchAABB = AABB(
-            testObb.center.x - halfX - 0.15, testObb.center.y - halfY - 0.15, testObb.center.z - halfZ - 0.15,
-            testObb.center.x + halfX + 0.15, testObb.center.y + halfY + 0.15, testObb.center.z + halfZ + 0.15
-        )
-        for (pos in BlockPos.betweenClosedStream(searchAABB)) {
-            val state = vehicle.level().getBlockState(pos)
-            if (state.isAir) continue
-            val shape = state.getCollisionShape(vehicle.level(), pos)
-            if (shape.isEmpty) continue
-            for (aabb in shape.toAabbs()) {
-                if (OBB.isColliding(testObb, aabb.move(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble()))) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    /**
-     * 检查OBB底面支撑比例，用于防止载具步进下落时卡入小坑洞
-     * 采样底面5个点（四角+中心），检查各点正下方是否有方块支撑
-     *
-     * @param vehicle 载具
-     * @param obb 位于目标位置的OBB
-     * @return Pair<支撑比例(0.0~1.0), 需要的向上修正量>
-     *         修正量 > 0 表示OBB有部分陷入地表以下，需要向上推
-     */
-    @JvmStatic
-    fun checkBottomSupportRatio(vehicle: VehicleEntity, obb: OBB): Pair<Double, Double> {
-        val level = vehicle.level()
-        val axes = obb.getAxes()
-        val center = obb.center
-        val ex = obb.extents.x
-        val ey = obb.extents.y
-        val ez = obb.extents.z
-
-        // 底面5个采样点：四角 + 中心
-        val sampleOffsets = listOf(
-            Pair(-1.0, -1.0), Pair(-1.0, 1.0), Pair(1.0, -1.0), Pair(1.0, 1.0), Pair(0.0, 0.0)
-        )
-
-        val closeThreshold = 1.5  // 方块表面0.5格内视为"接触地表"
-        var onSurfaceCount = 0
-        var maxPenetration = 0.0  // 采样点低于方块表面的最大深度
-
-        for ((fx, fz) in sampleOffsets) {
-            val lx = fx * ex
-            val lz = fz * ez
-
-            // 计算底面采样点的世界坐标: center + lx*axis0 + (-ey)*axis1 + lz*axis2
-            val wx = center.x + axes[0].x * lx + axes[1].x * (-ey) + axes[2].x * lz
-            val wy = center.y + axes[0].y * lx + axes[1].y * (-ey) + axes[2].y * lz
-            val wz = center.z + axes[0].z * lx + axes[1].z * (-ey) + axes[2].z * lz
-
-            val p = Vec3(wx, wy, wz)
-            val blockPos = BlockPos.containing(p)
-            val blockPosBelow = BlockPos.containing(p.add(0.0, -0.02, 0.0))
-            var state = level.getBlockState(blockPosBelow)
-            var shape = state.getCollisionShape(level, blockPosBelow)
-
-            // 如果正下方没有碰撞，检查当前方块位置
-            if (shape.isEmpty) {
-                state = level.getBlockState(blockPos)
-                shape = state.getCollisionShape(level, blockPos)
-            }
-
-            if (!shape.isEmpty) {
-                // 使用正确的blockPos（与shape对应的）
-                val shapeBlockPos = if (!level.getBlockState(blockPosBelow)
-                        .getCollisionShape(level, blockPosBelow).isEmpty
-                ) blockPosBelow else blockPos
-                val blockTopY = shapeBlockPos.y + shape.max(Direction.Axis.Y)
-                val dist = wy - blockTopY  // >0=在地表上方, <0=陷入地表
-
-                if (Math.abs(dist) <= closeThreshold) {
-                    onSurfaceCount++
-                    if (dist < 0) {
-                        maxPenetration = Math.max(maxPenetration, -dist)
-                    }
-                }
-            }
-        }
-
-        val ratio = onSurfaceCount.toDouble() / sampleOffsets.size
-        return Pair(ratio, maxPenetration)
-    }
-
     @JvmStatic
     fun getWheelsTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
         val transform = Matrix4d()
@@ -1244,223 +934,6 @@ object VehicleMotionUtils {
         return transform
     }
 
-    /**
-     * Resolves OBB-vs-world collisions for [vehicle] using Separating Axis Theorem (SAT).
-     *
-     * Convenience overload that uses the vehicle's single {@link OBB.Part#COLLISION} OBB.
-     * Falls back to vanilla AABB collision when no collision OBB is defined.
-     *
-     * @param vehicle  the vehicle entity
-     * @param movement intended movement vector (gravity already applied by caller)
-     * @return corrected movement vector after collision clipping
-     */
-    @JvmStatic
-    fun resolveObbWorldCollision(vehicle: VehicleEntity, movement: Vec3): Vec3 {
-        vehicle.updateOBB()
-
-        val collisionObb = vehicle.getCollisionOBB()
-        if (collisionObb == null) {
-            val aabb = vehicle.boundingBox
-            val list = vehicle.level().getEntityCollisions(vehicle, aabb.expandTowards(movement))
-            return Entity.collideBoundingBox(vehicle, movement, aabb, vehicle.level(), list)
-        }
-
-        return resolveObbWorldCollision(vehicle, movement, listOf(collisionObb))
-    }
-
-    /**
-     * Resolves OBB-vs-world collisions along Y → X → Z axes using SAT clipping.
-     *
-     * @param vehicle  the vehicle entity performing collision resolution
-     * @param movement the intended movement vector (including gravity) prior to clipping
-     * @param obbs     the OBBs to test; must not be empty (caller should handle that)
-     * @return the clipped movement vector; components are reduced but never reversed
-     *         beyond zero (no bouncing)
-     */
-    @JvmStatic
-    fun resolveObbWorldCollision(vehicle: VehicleEntity, movement: Vec3, obbs: List<OBB>): Vec3 {
-        if (movement.lengthSqr() < 1e-7) return movement
-        if (obbs.isEmpty()) return Entity.collideBoundingBox(
-            vehicle, movement, vehicle.boundingBox, vehicle.level(),
-            vehicle.level().getEntityCollisions(vehicle, vehicle.boundingBox.expandTowards(movement))
-        )
-
-        // Derive world-space axes once per OBB per tick; orientation is invariant
-        // under translation, so this array is reused across all three axis passes.
-        val obbsWithAxes = obbs.map { it to it.getAxes() }
-
-        // Build search box: union of all OBB world-AABBs expanded toward movement
-        var sMinX = Double.MAX_VALUE;
-        var sMinY = Double.MAX_VALUE;
-        var sMinZ = Double.MAX_VALUE
-        var sMaxX = -Double.MAX_VALUE;
-        var sMaxY = -Double.MAX_VALUE;
-        var sMaxZ = -Double.MAX_VALUE
-        for (obb in obbs) {
-            val a = OBB.getWorldAABB(obb).expandTowards(movement)
-            if (a.minX < sMinX) sMinX = a.minX; if (a.minY < sMinY) sMinY = a.minY
-            if (a.minZ < sMinZ) sMinZ = a.minZ; if (a.maxX > sMaxX) sMaxX = a.maxX
-            if (a.maxY > sMaxY) sMaxY = a.maxY; if (a.maxZ > sMaxZ) sMaxZ = a.maxZ
-        }
-        val searchBox = AABB(sMinX, sMinY, sMinZ, sMaxX, sMaxY, sMaxZ)
-            .inflate(0.5)
-            .expandTowards(0.0, vehicle.stepHeight.toDouble() + 0.5, 0.0)
-
-        // Collect candidate AABBs
-        //
-        // Block AABBs: tick-level cache stored as a flat DoubleArray
-        // (6 doubles per AABB: x0,y0,z0,x1,y1,z1).  The cache is valid for the
-        // entire vCollide call sequence (base + step-up + step-down) because the
-        // world does not change between these sub-calls within a single tick.
-        //
-        // Entity AABBs: always fresh — cheap (few candidates) and position-sensitive.
-        val cachedCoords: DoubleArray
-        val cachedCount: Int
-        if (vehicle.blockCollisionCacheTick == vehicle.tickCount) {
-            cachedCoords = vehicle.blockCollisionCoords
-            cachedCount = vehicle.blockCollisionCount
-        } else {
-            var buf = if (vehicle.blockCollisionCoords.size >= 1200) vehicle.blockCollisionCoords
-            else DoubleArray(1200)
-            var n = 0
-            if (!isSearchBoxProvablyAirborne(vehicle.level(), searchBox)) {
-                for (shape in vehicle.level().getBlockCollisions(vehicle, searchBox)) {
-                    shape.forAllBoxes { x0, y0, z0, x1, y1, z1 ->
-                        if (n + 6 > buf.size) buf = buf.copyOf(buf.size * 2)
-                        buf[n] = x0; buf[n + 1] = y0; buf[n + 2] = z0
-                        buf[n + 3] = x1; buf[n + 4] = y1; buf[n + 5] = z1
-                        n += 6
-                    }
-                }
-            }
-            vehicle.blockCollisionCoords = buf
-            vehicle.blockCollisionCount = n
-            vehicle.blockCollisionCacheTick = vehicle.tickCount
-            cachedCoords = buf
-            cachedCount = n
-        }
-
-        // Combine block cache + fresh entity collisions into a single AABB list.
-        val allAabbs = ArrayList<AABB>(cachedCount / 6 + 4)
-        var ci = 0
-        while (ci < cachedCount) {
-            allAabbs.add(
-                AABB(
-                    cachedCoords[ci], cachedCoords[ci + 1], cachedCoords[ci + 2],
-                    cachedCoords[ci + 3], cachedCoords[ci + 4], cachedCoords[ci + 5]
-                )
-            )
-            ci += 6
-        }
-        for (shape in vehicle.level().getEntityCollisions(vehicle, searchBox)) {
-            shape.forAllBoxes { x0, y0, z0, x1, y1, z1 ->
-                allAabbs.add(AABB(x0, y0, z0, x1, y1, z1))
-            }
-        }
-        if (allAabbs.isEmpty()) return movement
-
-        var rx = movement.x
-        var ry = movement.y
-        var rz = movement.z
-
-        // Ignore penetrations smaller than this; suppresses floating-point noise.
-        val minPenetration = 0.005
-        // Base allowed penetration along the tangential direction (parallel to surface).
-        // The normal direction is always strict to prevent sinking or flying.
-        val maxPenetration = 0.1
-
-        // Y-axis pass
-        // Translate each OBB by (0, ry, 0) and SAT-test against all candidates.
-        for ((obb, axes) in obbsWithAxes) {
-            val obbAabb = OBB.getTranslatedWorldAABB(obb, axes, Vec3(0.0, ry, 0.0))
-            val testCenter = Vector3d(obb.center.x, obb.center.y + ry, obb.center.z)
-            for (aabb in allAabbs) {
-                // Coarse rejection: skip AABBs with no XZ overlap (non-resolving axes).
-                if (obbAabb.maxX <= aabb.minX || obbAabb.minX >= aabb.maxX) continue
-                if (obbAabb.maxZ <= aabb.minZ || obbAabb.minZ >= aabb.maxZ) continue
-
-                val mtv = OBB.computeObbAabbMtv(testCenter, axes, obb.extents, aabb) ?: continue
-                if (Math.abs(mtv.y) < minPenetration) continue
-
-                val mtvLen = Math.sqrt(mtv.x * mtv.x + mtv.y * mtv.y + mtv.z * mtv.z)
-                // nY: how much the MTV points in the Y direction.
-                // • nY → 1: flat ground contact → strict tolerance, full Y response.
-                // • nY → 0: wall contact       → loose tolerance, minimal Y response.
-                val nY = Math.abs(mtv.y) / mtvLen
-                val effectiveMaxPen = maxPenetration * (1.0 - nY * 0.85)
-
-                if (ry > 0 && mtv.y < 0) {
-                    val excess = -mtv.y - effectiveMaxPen
-                    if (excess > 0) ry = Math.max(0.0, ry - excess * nY)
-                } else if (ry < 0 && mtv.y > 0) {
-                    val excess = mtv.y - effectiveMaxPen
-                    if (excess > 0) ry = Math.min(0.0, ry + excess * nY)
-                } else if (ry <= 0 && mtv.y > 0) {
-                    if (mtv.y > effectiveMaxPen) {
-                        ry = Math.min(0.0, ry + (mtv.y - effectiveMaxPen) * 0.5 * nY)
-                    }
-                }
-            }
-        }
-
-        // X-axis pass
-        // Translate each OBB by (rx, ry, 0) and SAT-test against all candidates.
-        for ((obb, axes) in obbsWithAxes) {
-            val obbAabb = OBB.getTranslatedWorldAABB(obb, axes, Vec3(rx, ry, 0.0))
-            val testCenter = Vector3d(obb.center.x + rx, obb.center.y + ry, obb.center.z)
-            for (aabb in allAabbs) {
-                // Coarse rejection: skip AABBs with no YZ overlap.
-                if (obbAabb.maxY <= aabb.minY || obbAabb.minY >= aabb.maxY) continue
-                if (obbAabb.maxZ <= aabb.minZ || obbAabb.minZ >= aabb.maxZ) continue
-
-                val mtv = OBB.computeObbAabbMtv(testCenter, axes, obb.extents, aabb) ?: continue
-                if (Math.abs(mtv.x) < minPenetration) continue
-
-                val mtvLen = Math.sqrt(mtv.x * mtv.x + mtv.y * mtv.y + mtv.z * mtv.z)
-                val nX = Math.abs(mtv.x) / mtvLen
-                val effectiveMaxPen = maxPenetration * (1.0 - nX)
-
-                if (rx > 0 && mtv.x < 0) {
-                    val excess = -mtv.x - effectiveMaxPen
-                    if (excess > 0) rx = Math.max(0.0, rx - excess * nX)
-                } else if (rx < 0 && mtv.x > 0) {
-                    val excess = mtv.x - effectiveMaxPen
-                    if (excess > 0) rx = Math.min(0.0, rx + excess * nX)
-                }
-            }
-        }
-
-        // Z-axis pass
-        // Translate each OBB by (rx, ry, rz) and SAT-test against all candidates.
-        for ((obb, axes) in obbsWithAxes) {
-            val obbAabb = OBB.getTranslatedWorldAABB(obb, axes, Vec3(rx, ry, rz))
-            val testCenter = Vector3d(obb.center.x + rx, obb.center.y + ry, obb.center.z + rz)
-            for (aabb in allAabbs) {
-                // Coarse rejection: skip AABBs with no XY overlap.
-                if (obbAabb.maxX <= aabb.minX || obbAabb.minX >= aabb.maxX) continue
-                if (obbAabb.maxY <= aabb.minY || obbAabb.minY >= aabb.maxY) continue
-
-                val mtv = OBB.computeObbAabbMtv(testCenter, axes, obb.extents, aabb) ?: continue
-                if (Math.abs(mtv.z) < minPenetration) continue
-
-                val mtvLen = Math.sqrt(mtv.x * mtv.x + mtv.y * mtv.y + mtv.z * mtv.z)
-                val nZ = Math.abs(mtv.z) / mtvLen
-                val effectiveMaxPen = maxPenetration * (1.0 - nZ)
-
-                if (rz > 0 && mtv.z < 0) {
-                    val excess = -mtv.z - effectiveMaxPen
-                    if (excess > 0) rz = Math.max(0.0, rz - excess * nZ)
-                } else if (rz < 0 && mtv.z > 0) {
-                    val excess = mtv.z - effectiveMaxPen
-                    if (excess > 0) rz = Math.min(0.0, rz + excess * nZ)
-                }
-            }
-        }
-
-        return Vec3(rx, ry, rz)
-    }
-
-    // Code based on Dragon Rise
     @JvmStatic
     fun towedTick(vehicle: VehicleEntity) {
         if (vehicle.towedByUUID.isBlank()) return
@@ -1589,15 +1062,7 @@ object VehicleMotionUtils {
     @JvmStatic
     fun calculateLongestSide(entity: Entity): Double {
         val bb = entity.boundingBox
-        if (entity !is VehicleEntity) {
-            return maxOf(bb.xsize, bb.ysize, bb.zsize)
-        }
-
-        val obb = entity.getCollisionOBB()
-        if (obb == null || entity.enableAABB()) {
-            return maxOf(bb.xsize, bb.ysize, bb.zsize)
-        }
-        return maxOf(obb.extents.x, obb.extents.y, obb.extents.z)
+        return maxOf(bb.xsize, bb.ysize, bb.zsize)
     }
 
     /**

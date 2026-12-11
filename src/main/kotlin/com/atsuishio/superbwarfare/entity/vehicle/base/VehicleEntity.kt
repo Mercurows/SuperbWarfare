@@ -32,7 +32,6 @@ import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.ENV_RATE_RECOMPUTE_INTERVAL
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.OBB_GROUND_CACHE_TICKS
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
 import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
@@ -57,7 +56,6 @@ import com.atsuishio.superbwarfare.inventory.menu.*
 import com.atsuishio.superbwarfare.item.IVehicleInteract
 import com.atsuishio.superbwarfare.item.container.ContainerBlockItem
 import com.atsuishio.superbwarfare.item.misc.VehicleKeyItem
-import com.atsuishio.superbwarfare.mixins.EntityOnGroundAccessor
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.network.message.receive.ClientVehicleItemMessage
 import com.atsuishio.superbwarfare.network.message.receive.EntityRelationSyncMessage
@@ -130,14 +128,12 @@ import net.minecraftforge.common.util.FakePlayer
 import net.minecraftforge.common.util.LazyOptional
 import net.minecraftforge.energy.IEnergyStorage
 import net.minecraftforge.entity.IEntityAdditionalSpawnData
-import net.minecraftforge.fluids.FluidType
 import net.minecraftforge.items.ItemHandlerHelper
 import net.minecraftforge.network.NetworkHooks
 import net.minecraftforge.registries.ForgeRegistries
 import org.joml.*
 import java.util.*
 import java.util.function.BiConsumer
-import java.util.function.BiPredicate
 import java.util.function.Consumer
 import java.util.function.Function
 import javax.annotation.ParametersAreNonnullByDefault
@@ -350,8 +346,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     private var obbCache: MutableList<OBB>? = null
-    private var combinedAabbCache: AABB? = null
-    private var combinedAabbCacheTick: Int = -1
 
     /** 骨骼 OBB 几何最近一次解析时的模型资源代际；`/reload` 后自动重新解析。 */
     private var obbBoneGeneration: Long = Long.MIN_VALUE
@@ -381,26 +375,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     @Volatile
     var serverSyncedBoneTick: Int = Int.MIN_VALUE
 
-    /** Flat array of block AABB coords [x0,y0,z0,x1,y1,z1,...], reused across the tick. */
-    @JvmField
-    internal var blockCollisionCoords: DoubleArray = DoubleArray(0)
-
-    /** Number of valid entries (each = 6 doubles) in [blockCollisionCoords]. */
-    @JvmField
-    internal var blockCollisionCount: Int = 0
-
-    @JvmField
-    internal var blockCollisionCacheTick: Int = -1
-
     /** Holding a strong reference here prevents premature GC */
     @JvmField
     internal var vehicleDataStrong: VehicleData? = null
-
-    /** Cached result of [VehicleMotionUtils.checkObbOnGround] for this vehicle. */
-    private var cachedObbOnGround: Boolean = false
-
-    /** Tick on which [cachedObbOnGround] was last computed. */
-    private var obbOnGroundCacheTick: Int = Int.MIN_VALUE
 
     open var obb = listOf<OBBInfo>()
         protected set
@@ -1220,7 +1197,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     private fun initOBB() {
         this.obbCache = null
-        this.invalidateAABBCache()
         // Per-entity copies: the datapack default is shared, and each vehicle mutates its own OBB
         // instances (OBBInfo.getOBBs() lazily builds them per instance).
         this.obb = data().getDefault().obb.map { it.copy() }.toList()
@@ -3276,56 +3252,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         return super.updateInWaterStateAndDoFluidPushing()
     }
 
-    override fun isInFluidType(predicate: BiPredicate<FluidType, Double>): Boolean {
-        val collisionOBB = getCollisionOBB() ?: return super.isInFluidType(predicate)
-
-        // 对于有碰撞OBB的载具，只有当OBB接触到流体时才判定为处于流体中
-        val obbAABB = OBB.getWorldAABB(collisionOBB).deflate(0.001)
-        if (obbAABB.hasNaN() || obbAABB.size <= 0.0) {
-            return super.isInFluidType(predicate)
-        }
-
-        val level = level()
-        val minX = Mth.floor(obbAABB.minX)
-        val maxX = Mth.ceil(obbAABB.maxX)
-        val minY = Mth.floor(obbAABB.minY)
-        val maxY = Mth.ceil(obbAABB.maxY)
-        val minZ = Mth.floor(obbAABB.minZ)
-        val maxZ = Mth.ceil(obbAABB.maxZ)
-
-        for (x in minX until maxX) {
-            for (z in minZ until maxZ) {
-                if (!level.hasChunk(x shr 4, z shr 4)) continue
-                for (y in minY until maxY) {
-                    val pos = BlockPos(x, y, z)
-                    val fluidState = level.getFluidState(pos)
-                    if (!fluidState.isEmpty) {
-                        val height = (y + fluidState.getHeight(level, pos)).toDouble()
-                        if (height >= obbAABB.minY) {
-                            val blockAABB = AABB(
-                                x.toDouble(), y.toDouble(), z.toDouble(),
-                                (x + 1).toDouble(), height, (z + 1).toDouble()
-                            )
-                            if (OBB.isColliding(collisionOBB, blockAABB)) {
-                                if (predicate.test(fluidState.fluidType, height)) {
-                                    return true
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        return false
-    }
-
-    override fun isInLava(): Boolean {
-        if (getCollisionOBB() == null) return super.isInLava()
-        return isInFluidType { type, _ ->
-            type === ForgeRegistries.FLUID_TYPES.get().getValue(Mod.mcloc("lava"))
-        }
-    }
-
     open var health: Float
         get() = this.entityData.get(HEALTH)
         set(value) {
@@ -3953,7 +3879,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             // 处理部件血量
             this.handlePartHealth()
             this.updateOBB()
-            this.refreshBoundingBoxFromOBBs()
         }
 
         if (level() is ServerLevel && VehicleConfig.VEHICLE_CHUNK_LOADING.get() && computed.keepChunkLoaded) {
@@ -4086,25 +4011,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     override fun canFreeze() = false
 
-    /**
-     * Returns whether any OBB of this vehicle is currently in contact with the
-     * ground, using a **short-lived tick cache** to amortise the cost of the
-     * block-collision iteration in [VehicleMotionUtils.checkObbOnGround].
-     *
-     * The result is refreshed at most every [OBB_GROUND_CACHE_TICKS] ticks.
-     * For large vehicles (e.g. KirovEntity) this halves the number of expensive
-     * block-state lookups caused by the OBB ground-check.
-     *
-     * @return `true` if any OBB is touching the ground
-     */
-    fun checkObbOnGroundCached(): Boolean {
-        if (tickCount - obbOnGroundCacheTick >= OBB_GROUND_CACHE_TICKS) {
-            cachedObbOnGround = VehicleMotionUtils.checkObbOnGround(this)
-            obbOnGroundCacheTick = tickCount
-        }
-        return cachedObbOnGround
-    }
-
     open fun updateOBB() {
         // 骨骼驱动条目：每 tick 从骨架**当前姿态**取每个 cube 的世界空间盒子，
         // 因此会跟随父级骨骼（炮塔 yaw、炮管 pitch、动画）一起运动。
@@ -4190,7 +4096,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         val cached = this.obbCache
         if (cached != null && cached.size != this.obb.sumOf { it.getOBBs().size }) {
             this.obbCache = null
-            this.invalidateAABBCache()
         }
     }
 
@@ -5722,166 +5627,11 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open val lastAttacker: Entity?
         get() = EntityFindUtil.findEntity(level(), lastAttackerUUID)
 
-    open fun vCollide(pVec: Vec3): Vec3 {
-        // Invalidate block collision cache
-        this.blockCollisionCacheTick = -1
-
-        // Compute effective ground state for the step-up check below without
-        // calling the expensive setOnGround(true) which triggers findSupportingBlock
-        // via checkSupportingBlock.
-        val effectiveOnGround = if (ignoreEntityGroundCheckStepping) {
-            ignoreEntityGroundCheckStepping = false
-            true
-        } else {
-            this.onGround()
-        }
-
-        // Use OBB collision resolution instead of vanilla AABB collision
-        val vec3 = VehicleMotionUtils.resolveObbWorldCollision(this, pVec)
-        val flag = pVec.x != vec3.x
-        val flag1 = pVec.y != vec3.y
-        val flag2 = pVec.z != vec3.z
-        val flag3 = effectiveOnGround || flag1 && pVec.y < 0.0
-        val stepHeight = stepHeight
-
-        if (stepHeight > 0.0f && flag3 && (flag || flag2)) {
-            // Try step-up
-            var vec31 = VehicleMotionUtils.resolveObbWorldCollision(
-                this, Vec3(pVec.x, stepHeight.toDouble(), pVec.z)
-            )
-            val vec32 = VehicleMotionUtils.resolveObbWorldCollision(
-                this, Vec3(0.0, stepHeight.toDouble(), 0.0)
-            )
-            if (vec32.y < stepHeight.toDouble()) {
-                // Ceiling obstruction — try moving up by vec32, then horizontally
-                val collisionObb = this.getCollisionOBB()
-                val horizPart: Vec3
-                if (collisionObb != null) {
-                    val stepUpObbs = listOf(collisionObb.move(Vec3(vec32.x, vec32.y, vec32.z)))
-                    horizPart = VehicleMotionUtils.resolveObbWorldCollision(this, Vec3(pVec.x, 0.0, pVec.z), stepUpObbs)
-                } else {
-                    val movedBox = this.boundingBox.move(vec32)
-                    val list = level().getEntityCollisions(this, movedBox.expandTowards(pVec.x, 0.0, pVec.z))
-                    horizPart = collideBoundingBox(this, Vec3(pVec.x, 0.0, pVec.z), movedBox, level(), list)
-                }
-                val vec33 = horizPart.add(vec32)
-                if (vec33.horizontalDistanceSqr() > vec31.horizontalDistanceSqr()) {
-                    vec31 = vec33
-                }
-            }
-
-            if (vec31.horizontalDistanceSqr() > vec3.horizontalDistanceSqr()) {
-                // Step-up succeeded — handle vertical step-down
-                val collisionObb = this.getCollisionOBB()
-                var stepDown: Vec3
-                if (collisionObb != null) {
-                    val stepUpObbs = listOf(collisionObb.move(Vec3(vec31.x, vec31.y, vec31.z)))
-                    stepDown = VehicleMotionUtils.resolveObbWorldCollision(
-                        this, Vec3(0.0, -vec31.y + pVec.y, 0.0), stepUpObbs
-                    )
-
-                    // Support-aware: prevent OBB step-down from clipping into small potholes.
-                    // When most of the OBB bottom has block support, limit the sink amount.
-                    val steppedObb = stepUpObbs[0].move(stepDown)
-                    val (supportRatio, correction) = VehicleMotionUtils.checkBottomSupportRatio(this, steppedObb)
-                    if (supportRatio >= 0.75 && correction > 0) {
-                        // Most of the bottom has support but the OBB partially sank — correct upward
-                        stepDown = Vec3(stepDown.x, stepDown.y + correction, stepDown.z)
-                    }
-                } else {
-                    // No OBB: simulate step-up position using offset AABB
-                    val movedBox = this.boundingBox.move(vec31)
-                    val list = level().getEntityCollisions(this, movedBox.expandTowards(0.0, -vec31.y + pVec.y, 0.0))
-                    stepDown = collideBoundingBox(this, Vec3(0.0, -vec31.y + pVec.y, 0.0), movedBox, level(), list)
-                }
-                return if (!ValkyrienSkiesCompat.hasMod()) vec31.add(stepDown)
-                else ValkyrienSkiesCompat.adjustMovementForShipCollisions(
-                    this, vec31.add(stepDown), this.boundingBox, this.level()
-                )
-            }
-        }
-
-        return if (!ValkyrienSkiesCompat.hasMod()) vec3
-        else ValkyrienSkiesCompat.adjustMovementForShipCollisions(
-            this, vec3, this.boundingBox, this.level()
-        )
-    }
-
-    open fun vMove(pType: MoverType, pPos: Vec3) {
-        var pPos = pPos
-
-        level().profiler.push("move")
-
-        pPos = this.maybeBackOffFromEdge(pPos, pType)
-        val vec3 = this.vCollide(pPos)
-        val d0 = vec3.lengthSqr()
-        if (d0 > 1.0E-7) {
-            this.setPos(this.x + vec3.x, this.y + vec3.y, this.z + vec3.z)
-        }
-
-        level().profiler.pop()
-        level().profiler.push("rest")
-        val flag4 = !Mth.equal(pPos.x, vec3.x)
-        val flag = !Mth.equal(pPos.z, vec3.z)
-        this.horizontalCollision = flag4 || flag
-        this.verticalCollision = pPos.y != vec3.y
-        this.verticalCollisionBelow = this.verticalCollision && pPos.y < 0.0
-        if (this.horizontalCollision) {
-            this.minorHorizontalCollision = this.isHorizontalCollisionMinor(vec3)
-        } else {
-            this.minorHorizontalCollision = false
-        }
-
-        this.setOnGroundWithKnownMovement(this.verticalCollisionBelow, vec3)
-        // Use the tick-cached variant — avoids re-iterating block collision shapes
-        // on every vMove() call for vehicles with large OBBs (e.g. KirovEntity).
-        if (!this.onGround() && this.checkObbOnGroundCached()) {
-            this.setOnGround(true)
-        }
-        val blockpos = this.getOnPos(0.2f)
-        val blockstate = level().getBlockState(blockpos)
-        if (this.isRemoved) {
-            level().profiler.pop()
-        } else {
-            if (this.horizontalCollision) {
-                val vec31 = this.deltaMovement
-                if (this.minorHorizontalCollision) {
-                    // Minor collision: slow down instead of full stop
-                    this.setDeltaMovement(
-                        if (flag4) vec31.x * 0.3 else vec31.x,
-                        vec31.y,
-                        if (flag) vec31.z * 0.3 else vec31.z
-                    )
-                } else {
-                    this.setDeltaMovement(if (flag4) 0.0 else vec31.x, vec31.y, if (flag) 0.0 else vec31.z)
-                }
-            }
-
-            val block = blockstate.block
-            if (pPos.y != vec3.y) {
-                block.updateEntityAfterFallOn(this.level(), this)
-            }
-
-            if (this.onGround()) {
-                block.stepOn(this.level(), blockpos, blockstate, this)
-            }
-
-            level().profiler.pop()
-        }
-    }
-
     override fun move(movementType: MoverType, movement: Vec3) {
         val impactOrigin = if (!level().isClientSide && movementType == MoverType.SELF &&
             !entityData.get(MOUNT_STATE).isEmpty) position() else null
-        if (!this.level().isClientSide()) {
-            ignoreEntityGroundCheckStepping = true
-        }
 
-        if (getCollisionOBBInfo() != null) {
-            vMove(movementType, movement)
-        } else {
-            super.move(movementType, movement)
-        }
+        super.move(movementType, movement)
 
         if (impactOrigin != null) {
             mounts.onImpact(impactOrigin, movement)
@@ -5953,24 +5703,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             collisionCoolDown = 4
             crash = true
             power *= 0.8f
-        }
-    }
-
-    /**
-     * Overrides the vanilla method to skip the expensive [findSupportingBlock] scan
-     * for OBB-equipped vehicles.
-     *
-     * @param onGround whether the entity should be considered on the ground
-     * @param movement the movement vector that led to this ground state
-     */
-    override fun setOnGroundWithKnownMovement(onGround: Boolean, movement: Vec3) {
-        if (getCollisionOBBInfo() != null) {
-            // Direct field write via Mixin @Accessor — bypasses Entity.setOnGround()
-            // which would call the private checkSupportingBlock() and trigger a full
-            // block-collision iteration.
-            (this as EntityOnGroundAccessor).`sbw$setOnGroundRaw`(onGround)
-        } else {
-            super.setOnGroundWithKnownMovement(onGround, movement)
         }
     }
 
@@ -6250,60 +5982,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         return this.obbCache!!
     }
 
-    /**
-     * 获取当前tick缓存的组合AABB（所有OBB的最小外接AABB）
-     * 如果缓存未命中则实时计算
-     */
-    open fun getCombinedAABB(): AABB {
-        if (this.enableAABB() || this.getCollisionOBBInfo() == null) {
-            return this.boundingBox
-        }
-        if (combinedAabbCache != null && combinedAabbCacheTick == this.tickCount) {
-            return combinedAabbCache!!
-        }
-        combinedAabbCache = VehicleMotionUtils.calculateCombinedAABBOptimized(this)
-        combinedAabbCacheTick = this.tickCount
-        return combinedAabbCache!!
-    }
-
-    /**
-     * 使AABB缓存失效，下次调用[getCombinedAABB]时将重新计算
-     */
-    open fun invalidateAABBCache() {
-        combinedAabbCache = null
-        combinedAabbCacheTick = -1
-    }
-
-    /**
-     * 根据当前OBB状态更新entity的boundingBox
-     * 应在 [updateOBB] 之后调用，使entity的碰撞箱与OBB保持一致
-     */
-    open fun refreshBoundingBoxFromOBBs() {
-        if (enableAABB()) return
-        invalidateAABBCache()
-        val aabb = getCombinedAABB()
-        if (!aabb.hasNaN() && aabb.size > 0.0) {
-            this.boundingBox = aabb
-        }
-    }
-
-    /**
-     * 获取用于碰撞和旋转物理的单个COLLISION类型OBB
-     */
-    open fun getCollisionOBB(): OBB? {
-        return getOBBs().firstOrNull { it.part == COLLISION }
-    }
-
-    /**
-     * 获取COLLISION类型OBB的定义信息（局部中心位置与半长）
-     *
-     * 与[getCollisionOBB]不同，这里返回的是数据定义而非世界空间实例，
-     * 因此其局部位置/半长不受车身pitch/roll影响，可用于构建稳定的地形采样footprint
-     */
-    open fun getCollisionOBBInfo(): OBBInfo? {
-        return obb.firstOrNull { it.part == COLLISION }
-    }
-
     open fun getEnergyDataAccessor() = ENERGY
 
     open fun generateWreckageLoot() {
@@ -6323,16 +6001,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
          * which is imperceptible during gameplay.
          */
         private const val ENV_RATE_RECOMPUTE_INTERVAL = 4
-
-        /**
-         * How many ticks the [cachedObbOnGround] result is considered valid.
-         *
-         * Ground contact changes at most once every physics step; a 2-tick window
-         * eliminates ~50% of the expensive [VehicleMotionUtils.checkObbOnGround] calls
-         * (which iterate block collision shapes over a full OBB search box) while
-         * remaining responsive to sudden terrain transitions.
-         */
-        private const val OBB_GROUND_CACHE_TICKS = 2
 
         /**
          * Frequency divisor for the periodic backup-ammo safety-net scan.
@@ -6480,9 +6148,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
         @JvmField
         var playFireSound: BiConsumer<VehicleEntity, String>? = BiConsumer { _, _ -> }
-
-        @JvmField
-        var ignoreEntityGroundCheckStepping = false
 
         @JvmField
         val SERVER_YAW: EntityDataAccessor<Float> =

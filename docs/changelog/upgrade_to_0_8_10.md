@@ -534,3 +534,9 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 - 移除 `ShootPos.ViewPosition` 与 `ShootPos.ViewDirection`。
 - 移除 `VehicleEntity.getViewVec` / `getViewPos` 及对应的 `VehicleVecUtils` 实现；相关调用改用 `getShootVec` / `getZoomPos` / `getCameraPos`。
 
+## 移除 Collision 类型 OBB
+
+- `OBB.Part.COLLISION` 已删除，载具数据不再支持 `"Part": "Collision"`。
+- 物理碰撞、接地、地形贴合、流体判定全部回退到原版 AABB；OBB 只用于命中判定等非物理世界碰撞逻辑。
+- 删除 `VehicleEntity.getCollisionOBB` / `getCollisionOBBInfo`、OBB 世界碰撞与接地辅助以及相关缓存。
+

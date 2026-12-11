@@ -81,7 +81,6 @@ open class SwordWaveEntity(type: EntityType<out SwordWaveEntity>, level: Level) 
 
         val axisHit = if (entity is OBBEntity && !entity.enableAABB()) {
             val (hit, part) = entity.getOBBs().asSequence()
-                .filter { it.part != OBB.Part.COLLISION }
                 .mapNotNull { box ->
                     val intersection = LaserBeamEntity.intersectBeam(box, startVec, endVec, HIT_RADIUS)
                     intersection?.takeIf(::canReachContact)?.let { it to box.part }

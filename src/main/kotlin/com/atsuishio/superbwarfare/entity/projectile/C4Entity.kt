@@ -561,7 +561,6 @@ open class C4Entity : Entity, OwnableEntity {
             var closestHit: Triple<OBB, Vec3, Double>? = null
 
             for (obb in obbs) {
-                if (obb.part == OBB.Part.COLLISION) continue
                 val hitPos = OBB.rayIntersect(obb, rayStart, rayEnd)
                 if (hitPos != null) {
                     val distSqr = rayStart.distanceToSqr(hitPos)
