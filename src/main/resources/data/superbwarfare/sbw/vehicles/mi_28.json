@@ -3,53 +3,22 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Size": [0.938, 0.563, 2.06],
-      "Position": [0, 1.312, -0.422]
+      "Part": "Body",
+      "Bone": "obb_body"
     },
     {
-      "Size": [0.703, 0.492, 1.406],
-      "Position": [0, 1.383, 3.047]
+      "Part": "Body",
+      "Bone": "obb_turret"
     },
     {
-      "Size": [0.563, 0.492, 2.766],
-      "Position": [0, 2.367, -0.234375]
-    },
-    {
-      "Size": [0.563, 0.305, 0.727],
-      "Position": [0, 2.18, 3.258]
-    },
-    {
-      "Size": [1.438, 0.469, 1.75],
-      "Position": [0, 2.281, -0.563]
-    },
-    {
-      "Size": [0.625, 0.68, 3.281],
-      "Position": [0, 1.43, -5.766]
-    },
-    {
-      "Size": [0.563, 0.281, 0.422],
-      "Position": [0, 0.609, 3.14],
-      "Part": "Turret",
-      "Turret": "main"
-    },
-    {
-      "Size": [0.727, 0.656, 0.89],
-      "Position": [1.851, 1.593, -0.047]
-    },
-    {
-      "Size": [0.727, 0.656, 0.89],
-      "Position": [-1.851, 1.593, -0.047]
-    },
-    {
-      "Size": [0.281, 0.422, 0.82],
-      "Position": [0, 2.742, -8.789],
-      "Part": "SubEngine"
-    },
-    {
-      "Size": [0.469, 0.609, 0.469],
-      "Position": [0, 3.469, 0.375],
+      "Bone": "obb_main_engine",
       "Part": "MainEngine"
+    },
+    {
+      "Bone": "obb_sub_engine",
+      "Part": "SubEngine"
     }
+
   ],
   "PassengerRenderScale": 0.75,
   "MouseSensitivity": 0.35,
@@ -139,8 +108,7 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_cannon_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_cannon_1"]
       }
     },
     "Rocket": {
@@ -163,9 +131,7 @@
       "ProjectileLife": 60,
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_rocket",
-        "ShootDirectionForHud": "shoot_hud_dir_rocket",
-        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"],
-        "Directions": ["shoot_dir_rocket_1", "shoot_dir_rocket_2"]
+        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -209,8 +175,7 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_drivermissile",
         "Positions": ["muzzle_drivermissile_1", "muzzle_drivermissile_2", "muzzle_drivermissile_3", "muzzle_drivermissile_4"],
-        "BoundUpWithAmmoAmount": true,
-        "Directions": ["Default"]
+        "BoundUpWithAmmoAmount": true
       }
     },
     "PassengerMissile": {
@@ -231,7 +196,6 @@
           "muzzle_passengermissile_8"
         ],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main"
       }
     },
@@ -297,7 +261,6 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_seekmissile",
         "Positions": ["muzzle_seekmissile_1", "muzzle_seekmissile_2"],
-        "Directions": ["Barrel:main"],
         "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
@@ -345,8 +308,7 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_driveraamissile",
         "Positions": ["muzzle_driveraamissile_1", "muzzle_driveraamissile_2", "muzzle_driveraamissile_3", "muzzle_driveraamissile_4"],
-        "BoundUpWithAmmoAmount": true,
-        "Directions": ["Default"]
+        "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",
@@ -425,8 +387,6 @@
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
   "HudType": "@Helicopter",
-  "TerrainCompat": [[-0.963, 0, 1.296], [0.963, 0, 1.296], [0, 0.435, -8.325]],
-  "TerrainCompatRotateRate": 0.18,
   "Turrets": [
     {
       "Id": "main",

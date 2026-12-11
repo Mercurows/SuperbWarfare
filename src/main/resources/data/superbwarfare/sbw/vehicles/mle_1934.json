@@ -1,6 +1,20 @@
 {
   "MaxHealth": 350,
   "MaxEnergy": 0,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_turret"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_barrel"
+    }
+  ],
   "Seats": {
     "ThirdPersonCameraPos": [0, 1.3, 10],
     "HidePassenger": true,
