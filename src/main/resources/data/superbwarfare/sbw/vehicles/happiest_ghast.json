@@ -5,10 +5,6 @@
   "SyncedBones": ["tentacles_0", "tentacles_1", "tentacles_2", "tentacles_3", "tentacles_4", "tentacles_5", "tentacles_6", "tentacles_7", "tentacles_8"],
   "OBB": [
     {
-      "Part": "Collision",
-      "Bone": "obb_body"
-    },
-    {
       "Part": "Body",
       "Bone": "obb_body"
     },
