@@ -3,7 +3,7 @@
   "category": "equipment",
   "ingredients": [
     {
-      "item": "superbwarfare:m18_smoke_grenade"
+      "item": "superbwarfare:smoke_gun_grenade"
     }
   ],
   "result": {

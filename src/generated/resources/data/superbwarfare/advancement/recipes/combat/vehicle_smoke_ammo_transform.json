@@ -1,11 +1,13 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_m18_smoke_grenade": {
+    "has_smoke_gun_grenade": {
       "conditions": {
         "items": [
           {
-            "items": "superbwarfare:m18_smoke_grenade"
+            "items": [
+              "superbwarfare:smoke_gun_grenade"
+            ]
           }
         ]
       },
@@ -13,20 +15,21 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "superbwarfare:smoke_gun_grenade"
+        "recipe": "superbwarfare:vehicle_smoke_ammo_transform"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
   },
   "requirements": [
     [
-      "has_the_recipe",
-      "has_m18_smoke_grenade"
+      "has_smoke_gun_grenade",
+      "has_the_recipe"
     ]
   ],
   "rewards": {
     "recipes": [
-      "superbwarfare:smoke_gun_grenade"
+      "superbwarfare:vehicle_smoke_ammo_transform"
     ]
-  }
+  },
+  "sends_telemetry_event": false
 }
