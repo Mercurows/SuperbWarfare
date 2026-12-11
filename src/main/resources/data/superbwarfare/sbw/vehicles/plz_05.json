@@ -35,12 +35,18 @@
       "Turrets": ["main"]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 3],
+      "CameraPos": {
+        "Position": "gunner_camera",
+        "Direction": "passengerWeaponStationPitch"
+      },
       "Position": "seat_3",
-      "CanRotateBody": true,
-      "RotateWithVehicle": true,
-      "MinPitch": -50,
-      "MaxPitch": 90,
+      "Weapons": ["PassengerMachineGun"],
+      "CanRotateHead": false,
+      "MinPitch": -10,
+      "MaxPitch": 66,
+      "Sensitivity": [0.57, 0.75, 0.9],
+      "Turrets": ["passenger"],
       "DismountInfo": {
         "Position": "dismount_3"
       }
@@ -134,6 +140,38 @@
         "Positions": ["muzzle_main_1"],
         "Directions": ["Barrel:main"]
       }
+    },
+    "PassengerMachineGun": {
+      "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
+      "DefaultFireMode": "Auto",
+      "AvailableFireModes": "Auto",
+      "Spread": 0.25,
+      "Projectile": "superbwarfare:projectile",
+      "DefaultZoom": 3,
+      "RPM": 450,
+      "Damage": 40,
+      "BypassesArmor": 0.6,
+      "Velocity": 25,
+      "RecoilTime": 16,
+      "RecoilForce": 0.05,
+      "HeatPerShoot": 5,
+      "NaturalCooldown": 1,
+      "ShootAnimationTime": 1,
+      "AmmoType": "@HeavyAmmo",
+      "ShootPos": {
+        "Positions": ["passenger_machine_gun_shoot_pos"]
+      },
+      "Crosshair": "@VehicleCommonGun",
+      "CrosshairColor": "0x00ff66",
+      "Name": "weapon.superbwarfare.50_cal_gun",
+      "SoundInfo": {
+        "Fire1P": "superbwarfare:m_2_hb_fire_1p",
+        "Fire3P": "superbwarfare:m_2_hb_fire_3p",
+        "Fire3PFar": "superbwarfare:m_2_hb_far",
+        "Fire3PVeryFar": "superbwarfare:m_2_hb_veryfar",
+        "Change": "superbwarfare:into_cannon"
+      },
+      "SoundRadius": 16
     }
   },
   "Mass": 45,
@@ -264,6 +302,14 @@
       "TurnSpeed": [2, 1.5],
       "BarrelPitchRange": [-3, 65],
       "CanBurn": true
+    },
+    {
+      "Id": "passenger",
+      "TurnSpeed": [15, 15],
+      "BarrelPitchRange": [-10, 66],
+      "YawBone": "passengerWeaponStationYaw",
+      "PitchBone": "passengerWeaponStationPitch",
+      "Parent": "main"
     }
   ]
 }
