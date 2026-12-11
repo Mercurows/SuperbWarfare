@@ -2,9 +2,12 @@ package com.atsuishio.superbwarfare.entity.vehicle
 
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.entity.vehicle.base.SpArtilleryEntity
+import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.angleTo
 import com.atsuishio.superbwarfare.tools.toVec3
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.EntityType
+import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.level.Level
 
 open class Plz05Entity(type: EntityType<Plz05Entity>, world: Level) : SpArtilleryEntity(type, world) {
@@ -34,6 +37,13 @@ open class Plz05Entity(type: EntityType<Plz05Entity>, world: Level) : SpArtiller
                     fadeOutTicks = 80)
             }
             wasLockTurret = lockTurret
+        }
+    }
+
+    override fun beforeShoot(living: LivingEntity?, weaponName: String?) {
+        val level = living?.level()
+        if (level is ServerLevel && weaponName == "Main") {
+            ParticleTool.spawnBigCannonMuzzleParticles(getShootVec("Main", 1f), getShootPos("Main", 1f), level, this)
         }
     }
 }

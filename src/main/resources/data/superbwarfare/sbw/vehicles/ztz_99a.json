@@ -57,7 +57,7 @@
       "HideTurretsInAiming": ["main"]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [-0.8669625, 1.5, 3],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "gunner_camera",
@@ -232,6 +232,7 @@
         "Positions": ["passenger_machine_gun_shoot_pos"]
       },
       "Crosshair": "@VehicleCommonGun",
+      "CrosshairColor": "0x00ff66",
       "Name": "weapon.superbwarfare.50_cal_gun",
       "SoundInfo": {
         "Fire1P": "superbwarfare:m_2_hb_fire_1p",
@@ -348,7 +349,6 @@
     },
     {
       "Id": "passenger",
-      "MaxHealth": 100,
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",
