@@ -8,11 +8,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.AABB
-import java.util.UUID
+import com.atsuishio.superbwarfare.Mod.Companion.loc
 
 /** Shared geometry/response for damage, movement attributes and authoritative packet pinning. */
 object VehicleCrushUtils {
-    private val SPEED_MODIFIER = UUID.fromString("68764e3d-4f19-47ac-9e3f-90cb14392e31")
+    private val SPEED_MODIFIER = loc("vehicle_crush_pressure")
     private val UNRESTRICTED = VehicleCrushResponse.evaluate(1.0, 1.0, 0.0)
 
     private fun canBeCrushed(entity: LivingEntity): Boolean {
@@ -86,6 +86,6 @@ object VehicleCrushUtils {
         if (previous != null && kotlin.math.abs(previous.amount - amount) < 1.0e-6) return
         if (previous != null) attribute.removeModifier(SPEED_MODIFIER)
         if (amount < -1.0e-6) attribute.addTransientModifier(AttributeModifier(
-            SPEED_MODIFIER, "Vehicle crush pressure", amount, AttributeModifier.Operation.MULTIPLY_TOTAL))
+            SPEED_MODIFIER, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL))
     }
 }
