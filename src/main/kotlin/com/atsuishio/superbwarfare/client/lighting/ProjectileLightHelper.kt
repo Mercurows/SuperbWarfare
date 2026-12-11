@@ -65,11 +65,6 @@ object ProjectileLightHelper {
         // Small cannon shells
         is SmallCannonShellEntity -> TrailLight(11, 7, 5)
 
-        // Mortar shells — visible hot trajectory
-        is MortarShellEntity -> TrailLight(12, 8, 6)
-
-        is GrapeshotEntity -> TrailLight(8, 6, 3)
-
         // Bullets, grenades, mines — no visible glow in flight
         else -> null
     }
