@@ -70,7 +70,7 @@ abstract class AbstractVehicleContainerMenu(type: MenuType<*>?, id: Int, invento
 
     override fun stillValid(pPlayer: Player): Boolean {
         if (vehicle == null) return false
-        return vehicle.isAlive && pPlayer.canReach(this.vehicle, 3.0)
+        return vehicle.isAlive && (pPlayer.canReach(this.vehicle, 3.0) || pPlayer.vehicle == vehicle)
     }
 
     class VehicleSlot(private val vehicle: VehicleEntity?, val index: Int, x: Int, y: Int) :
