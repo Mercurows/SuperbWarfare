@@ -20,12 +20,11 @@ object VehicleObbSpace {
     /**
      * 参与实体占位判定的 OBB。
      *
-     * `COLLISION` 是载具对世界碰撞用的物理外壳，`INTERACTIVE` 是交互区域，两者都不应阻挡实体或
-     * 影响玩家姿势（与原有实体推挤逻辑保持一致）。
+     * `INTERACTIVE` 是交互区域，不应阻挡实体或影响玩家姿势。
      */
     @JvmStatic
     fun isPoseBlocking(obb: OBB): Boolean {
-        return obb.part != OBB.Part.COLLISION && obb.part != OBB.Part.INTERACTIVE
+        return obb.part != OBB.Part.INTERACTIVE
     }
 
     /** [box] 是否与任意占位 OBB 相交。 */

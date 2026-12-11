@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.OBBEntity;
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModParticleTypes;
 import com.atsuishio.superbwarfare.init.ModSounds;
 import com.atsuishio.superbwarfare.tools.OBB;
@@ -36,7 +35,6 @@ public class ProjectileUtilMixin {
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("TAIL"), cancellable = true)
     private static void getEntityHitResult(Level pLevel, Entity pProjectile, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, float pInflationAmount, CallbackInfoReturnable<EntityHitResult> cir) {
-        EntityHitResult vanillaResult = cir.getReturnValue();
         double pDistance = pStartVec.distanceToSqr(pEndVec);
         Vector3d startVec = OBB.vec3ToVector3d(pStartVec);
         Vector3d endVec = OBB.vec3ToVector3d(pEndVec);
@@ -45,20 +43,15 @@ public class ProjectileUtilMixin {
         double bestDistanceSqr = Double.MAX_VALUE;
         OBB.Part bestPart = null;
         String bestTurretId = null;
-        boolean vanillaHitCollisionObbVehicle = false;
 
         for (var entity : pLevel.getEntities(pProjectile, pBoundingBox.inflate(8), pFilter)) {
             if (entity instanceof OBBEntity obbEntity && !obbEntity.enableAABB()) {
-                boolean isCollisionObbVehicle = entity instanceof VehicleEntity vehicle
-                        && vehicle.getCollisionOBB() != null;
-
                 if (pProjectile instanceof Projectile projectile &&
                         (projectile.getOwner() == entity || entity.getPassengers().contains(projectile.getOwner()))) {
                     continue;
                 }
                 var obbList = obbEntity.getOBBs();
                 for (var obb : obbList) {
-                    if (obb.part == OBB.Part.COLLISION) continue;
                     obb = obb.inflate(entity.getPickRadius() * 2);
                     Optional<Vector3d> optional = obb.clip(startVec, endVec);
                     if (obb.contains(pStartVec)) {
@@ -88,10 +81,6 @@ public class ProjectileUtilMixin {
                     }
                 }
 
-                // Track if vanilla AABB hit a collision-OBB vehicle
-                if (isCollisionObbVehicle && vanillaResult != null && vanillaResult.getEntity() == entity) {
-                    vanillaHitCollisionObbVehicle = true;
-                }
             }
         }
 
@@ -108,18 +97,11 @@ public class ProjectileUtilMixin {
             }
             return;
         }
-
-        // For collision-OBB vehicles, AABB detection is not allowed.
-        // If vanilla hit one but OBB didn't confirm → invalidate the AABB result.
-        if (vanillaHitCollisionObbVehicle) {
-            cir.setReturnValue(null);
-        }
     }
 
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
             at = @At("TAIL"), cancellable = true)
     private static void getEntityHitResult(Entity pShooter, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, double pDistance, CallbackInfoReturnable<EntityHitResult> cir) {
-        EntityHitResult vanillaResult = cir.getReturnValue();
         Level level = pShooter.level();
         var entities = level.getEntities(pShooter, pBoundingBox.inflate(8), pFilter);
         Vector3d startVec = OBB.vec3ToVector3d(pStartVec);
@@ -129,15 +111,11 @@ public class ProjectileUtilMixin {
         double bestDistanceSqr = Double.MAX_VALUE;
         OBB.Part bestPart = null;
         String bestTurretId = null;
-        boolean vanillaHitCollisionObbVehicle = false;
 
         for (Entity entity : entities) {
             if (!(entity instanceof OBBEntity obbEntity) || obbEntity.enableAABB()) {
                 continue;
             }
-
-            boolean isCollisionObbVehicle = entity instanceof VehicleEntity vehicle
-                    && vehicle.getCollisionOBB() != null;
 
             if (entity.getPassengers().contains(pShooter)) {
                 continue;
@@ -145,7 +123,6 @@ public class ProjectileUtilMixin {
 
             var obbList = obbEntity.getOBBs();
             for (var obb : obbList) {
-                if (obb.part == OBB.Part.COLLISION) continue;
                 obb = obb.inflate(entity.getPickRadius() * 2);
                 Optional<Vector3d> optional = obb.clip(startVec, endVec);
                 if (obb.contains(pStartVec)) {
@@ -179,10 +156,6 @@ public class ProjectileUtilMixin {
                 }
             }
 
-            // Track if vanilla AABB hit a collision-OBB vehicle
-            if (isCollisionObbVehicle && vanillaResult != null && vanillaResult.getEntity() == entity) {
-                vanillaHitCollisionObbVehicle = true;
-            }
         }
 
         if (bestHit != null) {
@@ -191,12 +164,6 @@ public class ProjectileUtilMixin {
             acc.sbw$setCurrentHitTurretId(bestTurretId);
             cir.setReturnValue(bestHit);
             return;
-        }
-
-        // For collision-OBB vehicles, AABB detection is not allowed.
-        // If vanilla hit one but OBB didn't confirm → invalidate the AABB result.
-        if (vanillaHitCollisionObbVehicle) {
-            cir.setReturnValue(null);
         }
     }
 }
