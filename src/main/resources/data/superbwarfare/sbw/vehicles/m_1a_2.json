@@ -49,7 +49,7 @@
       "Turrets": ["main"]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [0, 1.5, 3],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "gunner_camera",
@@ -68,18 +68,25 @@
       "Turrets": ["passenger"]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [0, 1.5, 3],
       "Position": "seat_3",
-      "CanRotateBody": true,
-      "RotateWithVehicle": true,
-      "MinPitch": -45,
-      "MaxPitch": 90,
+      "Weapons": ["LMG"],
+      "CanRotateHead": false,
+      "MinYaw": -90,
+      "MaxYaw": 90,
+      "MinPitch": -20,
+      "MaxPitch": 70,
+      "Turrets": ["lmg"],
+      "CameraPos": {
+        "Position": "lmg_camera",
+        "Direction": "move_lmg_pitch"
+      },
       "DismountInfo": {
         "Position": "dismount_3"
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [0, 1.5, 5],
       "BanHand": true,
       "Position": "seat_4",
       "RotateWithVehicle": true,
@@ -91,7 +98,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [0, 1.5, 5],
       "BanHand": true,
       "Position": "seat_5",
       "RotateWithVehicle": true,
@@ -234,6 +241,20 @@
         "Change": "superbwarfare:into_cannon"
       },
       "SoundRadius": 16
+    },
+    "LMG": {
+      "Template": "MachineGun",
+      "ShootPos": {
+        "Positions": ["lmg_shoot_pos"]
+      },
+      "Name": "weapon.superbwarfare.7_62mm_mg",
+      "SoundInfo": {
+        "Fire1P": "superbwarfare:m_60_fire_1p",
+        "Fire3P": "superbwarfare:m_60_fire_3p",
+        "Fire3PFar": "superbwarfare:m_60_far",
+        "Fire3PVeryFar": "superbwarfare:m_60_veryfar",
+        "Change": "superbwarfare:into_cannon"
+      }
     }
   },
   "InertiaRotateRate": 1.2,
@@ -342,11 +363,20 @@
     },
     {
       "Id": "passenger",
-      "MaxHealth": 100,
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
+      "Parent": "main"
+    },
+    {
+      "Id": "lmg",
+      "TurnSpeed": [15, 15],
+      "TurretYawRange": [-90, 90],
+      "BarrelPitchRange": [-20, 70],
+      "DefaultBarrelDirection": [0, 45],
+      "YawBone": "move_lmg_yaw",
+      "PitchBone": "move_lmg_pitch",
       "Parent": "main"
     }
   ]
