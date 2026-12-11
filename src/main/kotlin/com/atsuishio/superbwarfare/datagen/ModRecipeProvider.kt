@@ -2602,7 +2602,7 @@ class ModRecipeProvider(output: PackOutput, registries: CompletableFuture<Holder
                 .require(Items.DISPENSER)
                 .require(ModItems.MORTAR_BARREL.get())
                 .require(ModItems.ARTILLERY_INDICATOR.get())
-                .require(ModItems.MORTAR_BIPOD.get())
+                .require(ModItems.TRIPOD.get())
                 .unlockedBy(getHasName(ModItems.LARGE_MOTOR.get()), has(ModItems.LARGE_MOTOR.get()))
                 .save(writer, loc(getEntityTypeName(ModEntities.SODAYO_PICK_UP_TOW.get())))
             VehicleAssemblingRecipeBuilder.entity(ModEntities.MI_28.get(), VehicleAssemblingRecipe.Category.AIRCRAFT)
