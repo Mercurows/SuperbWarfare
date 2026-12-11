@@ -9,7 +9,7 @@
     "minecraft:dispenser",
     "superbwarfare:mortar_barrel",
     "superbwarfare:artillery_indicator",
-    "superbwarfare:mortar_bipod"
+    "superbwarfare:tripod"
   ],
   "result": {
     "entity": "superbwarfare:sodayo_pick_up_tow"
