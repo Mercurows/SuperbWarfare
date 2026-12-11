@@ -169,6 +169,5 @@
   "VehicleContainerType": "Huge",
   "Type": "AirShip",
   "HudType": "@Kirov",
-  "HUDColor": "0xFFC700",
-  "TerrainCompat": [[2, 0, 2], [-2, 0, 2], [2, 0, -2], [-2, 0, -2]]
+  "HUDColor": "0xFFC700"
 }

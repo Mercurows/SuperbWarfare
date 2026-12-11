@@ -537,6 +537,12 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 ## 移除 Collision 类型 OBB
 
 - `OBB.Part.COLLISION` 已删除，载具数据不再支持 `"Part": "Collision"`。
-- 物理碰撞、接地、地形贴合、流体判定全部回退到原版 AABB；OBB 只用于命中判定等非物理世界碰撞逻辑。
+- 物理碰撞、接地、流体判定全部回退到原版 AABB；OBB 只用于命中判定等非物理世界碰撞逻辑。
 - 删除 `VehicleEntity.getCollisionOBB` / `getCollisionOBBInfo`、OBB 世界碰撞与接地辅助以及相关缓存。
+
+## 移除载具地形适应
+
+- 删除 `DefaultVehicleData.TerrainCompat` / `TerrainCompatRotateRate` 及所有内置载具的地形适应点配置。
+- 删除 `VehicleMotionUtils.terrainCompact` / `terrainCompactAABB` / `updateTerrainCompact` / `computeSupportedPosition` / `sampleTerrainTop` 等地形贴合与姿态修正代码。
+- 删除 `VehicleEntity.terrainCompact` 调用与基于 `TerrainCompat` 点的扬尘粒子。
 

@@ -259,8 +259,8 @@
     "EngineStartSound": "superbwarfare:kv_16_engine_start",
     "EngineSoundVolume": 0.8
   },
-  "TerrainCompat": [[-1.388, 0, 2.414], [1.388, 0, 2.414], [0, 1.1, -4.544]],
-  "TerrainCompatRotateRate": 0.9,
+
+
   "EngineSound": "superbwarfare:ju_87_engine",
   "Turrets": [
     {

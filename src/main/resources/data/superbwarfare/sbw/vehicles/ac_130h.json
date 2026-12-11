@@ -333,7 +333,7 @@
     "EngineStartSound": "superbwarfare:ac_130h_engine_start",
     "EngineSoundVolume": 1.3
   },
-  "TerrainCompat": [[0, 0, 13.875], [-2.898, 0, -1.0475], [2.898, 0, -1.0475]],
+
   "EngineSound": "superbwarfare:ac_130h_engine",
   "Turrets": [
     {
