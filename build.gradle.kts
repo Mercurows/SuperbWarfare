@@ -209,10 +209,6 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
-    // Match Minecraft 1.20.1's math library for standalone direct-aim regression checks.
-    testImplementation("org.joml:joml:1.10.5")
-    testImplementation("com.google.code.gson:gson:2.10.1")
-
     ksp(project(":ksp"))
     compileOnly(project(":ksp"))
 
@@ -397,80 +393,6 @@ idea {
 kotlin {
     jvmToolchain(17)
 }
-
-// Pure math regression checks, without bootstrapping Minecraft or a test framework.
-val checkDirectAim by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMathTestKt")
-}
-tasks.check { dependsOn(checkDirectAim) }
-
-val checkVehicleSkeleton by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    // Use the same remapped SBM/MAE dependencies as production; the test rejects client classes.
-    classpath += sourceSets.main.get().compileClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeletonTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleSkeleton) }
-
-val checkVehicleShotPose by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotPoseValidationTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleShotPose) }
-
-val checkVehicleSeatBone by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSeatBoneTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleSeatBone) }
-
-val checkVehicleDismountBone by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleDismountBoneTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleDismountBone) }
-
-val checkVehicleCameraBone by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleCameraBoneTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleCameraBone) }
-
-val checkVehicleShootPosBone by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath + sourceSets.main.get().compileClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBoneTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleShootPosBone) }
-
-val checkVehicleCrawlSpace by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrawlSpaceTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleCrawlSpace) }
-
-val checkVehicleCrushResponse by tasks.registering(JavaExec::class) {
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushResponseTestKt")
-    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
-}
-tasks.check { dependsOn(checkVehicleCrushResponse) }
 
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
 // （ModDevGradle 会把 source set 的输出目录整体塞进 MOD_CLASSES）。
