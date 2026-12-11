@@ -23,6 +23,7 @@
   "GunType": "DirectLauncher",
   "Projectile": "superbwarfare:javelin_missile",
   "ProjectileLife": 300,
+  "NoHitTicks": 3,
   "AvailableFireModes": [
     "Dir",
     "Top"

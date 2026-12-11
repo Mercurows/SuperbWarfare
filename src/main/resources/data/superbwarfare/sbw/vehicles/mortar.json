@@ -31,6 +31,8 @@
       "Gravity": 0.13,
       "Spread": 0.5,
       "ProjectileLife": 1200,
+      "NoHitTicks": 1,
+      "SafeTicks": 1,
       "ShootShake": [8, 6, 14],
       "ShootPos": {
         "Positions": ["shoot_pos"],

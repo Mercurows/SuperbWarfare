@@ -10,6 +10,7 @@
   "Velocity": 3.75,
   "Magazine": 1,
   "Weight": 4,
+  "SafeTicks": 1,
   "MeleeDamage": 5,
   "MeleeDuration": 16,
   "MeleeComboReset": 15,

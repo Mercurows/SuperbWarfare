@@ -97,6 +97,10 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
     override fun afterHitBlock(result: BlockHitResult) {
         val level = this.level()
         if (level !is ServerLevel) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
 
         if (type == Type.WP && this.owner != null) {
             causeWPEffect(result.location, owner!!)
@@ -192,6 +196,10 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
     override fun afterHitEntity(result: EntityHitResult) {
         val level = this.level()
         if (level !is ServerLevel) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
         val entity = result.entity
         if (this.owner != null && entity == this.owner!!.vehicle) return
 
@@ -269,7 +277,7 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
 
         shellTrail()
 
-        if ((type == Type.CM || type == Type.WP) && tickCount > 3) {
+        if ((type == Type.CM || type == Type.WP) && tickCount > 3 && !isInSafeTicks()) {
             // 使用Minecraft内置的光线追踪进行碰撞检测
             val spreadTime = 8
             val hitResult = level().clip(

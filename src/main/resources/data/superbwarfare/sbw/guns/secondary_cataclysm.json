@@ -11,6 +11,7 @@
   "Velocity": 3.75,
   "Magazine": 8,
   "Weight": 9,
+  "SafeTicks": 1,
   "DrawTime": 17,
   "ZoomTime": 11,
   "ReloadTypes": [

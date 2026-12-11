@@ -27,6 +27,7 @@
       "Name": "weapon.superbwarfare.tow_missile",
       "AmmoType": "superbwarfare:medium_anti_ground_missile",
       "Projectile": "superbwarfare:wire_guide_missile",
+      "NoHitTicks": 3,
       "DefaultZoom": 3,
       "Magazine": 1,
       "Damage": 600,

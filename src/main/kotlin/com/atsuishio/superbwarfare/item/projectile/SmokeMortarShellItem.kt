@@ -61,7 +61,10 @@ class SmokeMortarShellItem : MortarShellItem(), IDyeableSmokeItem {
                     position.z(),
                     level,
                     0.13f
-                )
+                ).also {
+                    it.setNoHitTicks(1)
+                    it.setSafeTicks(1)
+                }
                 shell.setType(MortarShellEntity.Type.SMOKE)
                 shell.setRGB(
                     floatArrayOf(

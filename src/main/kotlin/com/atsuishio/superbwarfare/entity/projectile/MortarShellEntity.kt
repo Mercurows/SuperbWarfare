@@ -153,7 +153,10 @@ open class MortarShellEntity : FastThrowableProjectile, BasicGeoProjectileEntity
     }
 
     override fun afterHitEntity(result: EntityHitResult) {
-        if (this.tickCount <= 1) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
         if (this.owner == null) return
 
         if (!this.level().isClientSide()) {
@@ -170,6 +173,10 @@ open class MortarShellEntity : FastThrowableProjectile, BasicGeoProjectileEntity
     }
 
     override fun afterHitBlock(result: BlockHitResult) {
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
         if (!this.level().isClientSide() && this.owner != null) {
             when (type) {
                 Type.WP -> causeWPEffect(result.getLocation(), this.owner!!)
@@ -179,10 +186,8 @@ open class MortarShellEntity : FastThrowableProjectile, BasicGeoProjectileEntity
         }
 
         if (!this.level().isClientSide()) {
-            if (this.tickCount > 1) {
-                causeExplode(result.getLocation())
-                this.createAreaCloud(this.level(), position())
-            }
+            causeExplode(result.getLocation())
+            this.createAreaCloud(this.level(), result.getLocation())
         }
         this.discard()
     }
@@ -243,7 +248,7 @@ open class MortarShellEntity : FastThrowableProjectile, BasicGeoProjectileEntity
             mediumTrail()
         }
 
-        if (type == Type.WP) {
+        if (type == Type.WP && !isInSafeTicks()) {
             val hitResult = level().clip(
                 ClipContext(
                     position(),
@@ -304,9 +309,5 @@ open class MortarShellEntity : FastThrowableProjectile, BasicGeoProjectileEntity
 
     override fun getVolume(): Float {
         return 0.06f
-    }
-
-    override fun getNoHitTicks(): Int {
-        return 1
     }
 }

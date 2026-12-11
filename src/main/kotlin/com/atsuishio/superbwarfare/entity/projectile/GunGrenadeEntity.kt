@@ -24,7 +24,7 @@ open class GunGrenadeEntity : FastThrowableProjectile, BasicGeoProjectileEntity 
     }
 
     override fun afterHitEntity(result: EntityHitResult) {
-        if (this.tickCount > 0) {
+        if (!isInSafeTicks()) {
             super.afterHitEntity(result)
         }
         this.discard()

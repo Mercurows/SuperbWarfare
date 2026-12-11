@@ -34,7 +34,10 @@ open class MortarShellItem : Item(Properties().stacksTo(8)), DispenserLaunchable
                     position.z(),
                     level,
                     0.13f
-                )
+                ).also {
+                    it.setNoHitTicks(1)
+                    it.setSafeTicks(1)
+                }
             }
 
             override fun playSound(source: BlockSource) {

@@ -185,6 +185,7 @@
       "ExplosionDamage": 1500,
       "ExplosionRadius": 31,
       "ProjectileLife": 48000,
+      "NoHitTicks": 9,
       "ShootDelayTime": 10,
       "Velocity": 2.3,
       "SeekWeaponInfo": {
@@ -238,6 +239,7 @@
       "Projectile": "superbwarfare:ru_9m100_missile",
       "Name": "weapon.superbwarfare.9m_100_missile",
       "ProjectileLife": 1600,
+      "NoHitTicks": 9,
       "Damage": 800,
       "ExplosionDamage": 320,
       "ExplosionRadius": 11,

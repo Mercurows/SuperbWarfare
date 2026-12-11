@@ -301,6 +301,7 @@
       "CrosshairColor": "0x00ff66",
       "Projectile": "superbwarfare:swarm_drone",
       "ProjectileLife": 600,
+      "NoHitTicks": 3,
       "RPM": 600,
       "ExplosionDamage": 150,
       "ExplosionRadius": 5,

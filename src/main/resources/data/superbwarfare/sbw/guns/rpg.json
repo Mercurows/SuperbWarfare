@@ -7,7 +7,7 @@
   "ExplosionDamage": 150,
   "ExplosionRadius": 11,
   "ZoomReload": false,
-  "Headshot": 0,
+  "Headshot": 2,
   "Velocity": 4,
   "Magazine": 1,
   "Weight": 7,
@@ -63,6 +63,7 @@
   ],
   "Gravity": 0.03,
   "ProjectileLife": 100,
+  "SafeTicks": 1,
   "GunType": "DirectLauncher",
   "AmmoType": [
     "superbwarfare:rpg_rocket_tbg",
