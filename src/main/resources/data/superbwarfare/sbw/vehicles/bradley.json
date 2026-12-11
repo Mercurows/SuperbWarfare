@@ -3,11 +3,6 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [1.75, 1.0938, 3.875],
-      "Position": [0, 1.0938, 0.25]
-    },
-    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },

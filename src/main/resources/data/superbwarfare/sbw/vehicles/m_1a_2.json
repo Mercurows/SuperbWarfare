@@ -3,43 +3,26 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [2.25, 1.031, 4.969],
-      "Position": [0, 1.03125, -0.53125]
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [2.25, 0.8125, 2.531],
-      "Position": [0, 1.25, -2.594]
-    },
-    {
-      "Size": [2.25, 0.656, 1.063],
-      "Position": [0, 1.093, 1]
-    },
-    {
-      "Size": [2.25, 0.531, 1.128],
-      "Position": [0, 1.15625, 3.188]
-    },
-    {
-      "Part": "WheelLeft",
-      "Size": [0.468, 0.813, 4.125],
-      "Position": [1.844, 0.8123, -0.375]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [0.468, 0.813, 4.125],
-      "Position": [-1.844, 0.813, -0.375]
-    },
-    {
-      "Part": "MainEngine",
-      "Size": [1.438, 0.531, 0.781],
-      "Position": [0, 1.593, -4.844]
-    },
-    {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [2.063, 0.5625, 3.0625],
-      "Position": [0, 0.485, -0.875],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
+      "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Bone": "obb_hmg",
+      "Part": "Turret",
       "Turret": "main"
     }
   ],
@@ -185,8 +168,7 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Positions": ["muzzle_cannon_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_cannon_1"]
       }
     },
     "MachineGun": {
@@ -207,8 +189,7 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_machinegun_1"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -241,8 +222,7 @@
       "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["muzzle_passengermachinegun_1"],
-        "Directions": ["Barrel:passenger"]
+        "Positions": ["muzzle_passengermachinegun_1"]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.50_cal_gun",

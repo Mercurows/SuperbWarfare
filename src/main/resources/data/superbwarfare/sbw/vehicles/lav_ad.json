@@ -3,92 +3,22 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [1.563, 1.219, 3.938],
-      "Position": [0, 1.219, 0.25]
-    },
-    {
-      "Size": [1.5625, 0.46875, 3.1875],
-      "Position": [0, 1.96875, -0.5625]
-    },
-    {
-      "Size": [1.0625, 0.40625, 3.46875],
-      "Position": [0, 1.09375, -0.03125]
-    },
-    {
-      "Size": [1.5625, 0.4375, 0.58125],
-      "Position": [0, 1.625, 3.30625]
-    },
-    {
-      "Size": [0.8125, 0.375, 0.875],
-      "Position": [-0.8125, 2.125, 1.40625],
+      "Bone": "obb_engine",
       "Part": "MainEngine"
     },
     {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [1.367, 0.625, 2.21],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [1.367, 0.625, 0.843],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [1.367, 0.625, -0.85],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [1.367, 0.625, -2.27],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [-1.367, 0.625, 2.21],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [-1.367, 0.625, 0.843],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [-1.367, 0.625, -0.85],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [0.273, 0.625, 0.625],
-      "Position": [-1.367, 0.625, -2.27],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [1.34375, 0.375, 1.0625],
-      "Position": [0, 0.1875, 0.125],
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
     },
     {
-      "Size": [0.406, 0.25, 0.3125],
-      "Position": [0.984, 1, -0.5625],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
-      "Size": [0.273, 0.304, 1.008],
-      "Position": [-0.055, 0.648, 0.336],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Size": [0.273, 0.304, 1.008],
-      "Position": [-1.648, 0.617, 0.336],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -107,10 +37,11 @@
       "MaxPitch": 60,
       "Sensitivity": [0.55, 0.73, 1],
       "DismountInfo": {
-        "Position": "dismount_1"
+        "Position": "dismount_pos"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "ThirdPersonCameraPos": [0, 1, 3],
@@ -123,7 +54,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_2"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -137,7 +68,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_3"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -151,7 +82,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_4"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -165,7 +96,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_5"
+        "Position": "dismount_pos"
       }
     }
   ],
@@ -198,8 +129,7 @@
       },
       "AmmoType": "superbwarfare:small_shell_aa",
       "ShootPos": {
-        "Positions": ["muzzle_cannon_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["cannon_shoot_pos"]
       }
     },
     "FimMissile": {
@@ -228,7 +158,6 @@
         "OnlyLockEntity": true
       },
       "ShootPos": {
-        "Directions": ["Barrel:main"],
         "ShootPositionForHud": "shoot_hud_fimmissile",
         "Positions": [
           "muzzle_fimmissile_1",

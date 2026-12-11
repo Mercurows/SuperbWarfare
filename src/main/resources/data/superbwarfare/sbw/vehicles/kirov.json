@@ -4,11 +4,6 @@
   "Gravity": 0,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [7.125, 7.125, 31.9375],
-      "Position": [0, 18.667, 0]
-    },
-    {
       "Bone": "obb_body"
     }
   ],

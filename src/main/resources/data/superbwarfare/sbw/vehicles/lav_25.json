@@ -3,11 +3,6 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [1.563, 1.219, 3.938],
-      "Position": [0, 1.219, 0.25]
-    },
-    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -59,7 +54,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_2"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -73,7 +68,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_3"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -87,7 +82,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_4"
+        "Position": "dismount_pos"
       }
     },
     {
@@ -101,7 +96,7 @@
         "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
-        "Position": "dismount_5"
+        "Position": "dismount_pos"
       }
     }
   ],

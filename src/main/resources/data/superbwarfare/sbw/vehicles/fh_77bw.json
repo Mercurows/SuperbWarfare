@@ -262,11 +262,6 @@
   "SyncedBones": ["hoe"],
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [2.3125, 2.1875, 8.3125],
-      "Position": [0, 2.1875, 1]
-    },
-    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
