@@ -1,9 +1,12 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
+import org.joml.Vector3d
 
 /**
  * 载具 OBB 对玩家姿势空间的影响。
@@ -52,6 +55,53 @@ object VehicleEntityCollisionUtils {
             return true
         }
         return false
+    }
+
+    /**
+     * Clip the actual requested move before it commits a position, not a stale tick velocity.
+     * Only new entry is blocked; existing penetration still reaches the vehicle's crush handler.
+     * No pinning: gravity, backing out and subsequent safe moves remain possible.
+     */
+    @JvmStatic
+    fun clipPlayerCrawlMovement(player: Player, movement: Vec3): Vec3 {
+        if (player.noPhysics || player.isPassenger || player.isSpectator || player.isDeadOrDying) return movement
+        // Server packets may otherwise overwrite a move() cancelled by a full crush pin.
+        // Partial pressure is handled once by MOVEMENT_SPEED, never rescaled per packet.
+        if (VehicleCrushUtils.response(player).pinned) return Vec3.ZERO
+        if (!player.onGround() || movement.horizontalDistanceSqr() < 1.0e-12) return movement
+        val bounds = player.boundingBox
+        val height = player.getDimensions(Pose.SWIMMING).height.toDouble()
+        val probe = AABB(bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.minY + height, bounds.maxZ)
+            .deflate(1.0e-4)
+        val center = Vector3d((probe.minX + probe.maxX) * 0.5, (probe.minY + probe.maxY) * 0.5, (probe.minZ + probe.maxZ) * 0.5)
+        val half = Vector3d(probe.xsize * 0.5, probe.ysize * 0.5, probe.zsize * 0.5)
+        val obstacles = mutableListOf<VehicleCrawlSpace.Obstacle>()
+        val search = probe.expandTowards(movement).inflate(SEARCH_INFLATE)
+        for (vehicle in player.level().getEntitiesOfClass(VehicleEntity::class.java, search)) {
+            if (!isPoseBlocker(vehicle, player)) continue
+            for (obb in vehicle.getOBBs()) {
+                if (!VehicleObbSpace.isPoseBlocking(obb)) continue
+                obstacles.add(VehicleCrawlSpace.Obstacle(obb.center, obb.extents, obb.rotation))
+            }
+        }
+        if (obstacles.isEmpty()) return movement
+        val clipped = VehicleCrawlSpace.slideMovement(center, half, Vector3d(movement.x, movement.y, movement.z), obstacles)
+        val slide = Vec3(clipped.x, clipped.y, clipped.z)
+        if (slide.distanceToSqr(movement) < 1.0e-20) return movement
+        // A rotated face can redirect motion into terrain that vanilla did not check on its
+        // original path. If that happens, conservatively retain only the original safe approach.
+        val terrain = Entity.collideBoundingBox(player, slide, bounds, player.level(),
+            player.level().getEntityCollisions(player, bounds.expandTowards(slide)))
+        if (kotlin.math.abs(terrain.x - slide.x) > 1.0e-8 || kotlin.math.abs(terrain.z - slide.z) > 1.0e-8 ||
+            terrain.y + 1.0e-8 < slide.y && slide.y > 0.0) {
+            val sweep = Vector3d(movement.x, movement.y.coerceAtLeast(0.0), movement.z)
+            var fraction = 1.0
+            for (obstacle in obstacles) fraction = kotlin.math.min(fraction, VehicleCrawlSpace.safeFraction(
+                center, half, sweep, obstacle.center, obstacle.half, obstacle.rotation))
+            val approach = VehicleCrawlSpace.clippedMovement(Vector3d(movement.x, movement.y, movement.z), fraction)
+            return Vec3(approach.x, approach.y, approach.z)
+        }
+        return slide
     }
 
     private fun isPoseBlocker(vehicle: VehicleEntity, player: Player): Boolean {

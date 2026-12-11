@@ -4,7 +4,8 @@ import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModTags
@@ -37,22 +38,26 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
+import net.neoforged.neoforge.items.ItemHandlerHelper
+import org.joml.Matrix4d
+import org.joml.Vector3d
+import kotlin.math.atan2
+import kotlin.math.sqrt
 
 open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : ArtilleryEntity(type, level) {
     private var shooter: LivingEntity? = null
     var intelligent by INTELLIGENT
+    var targetYaw by TARGET_YAW
 
-    constructor(level: Level, yRot: Float) : this(ModEntities.MORTAR.get(), level) {
-        this.yRot = yRot
-        this.entityData.set(TARGET_YAW, yRot)
+    constructor(level: Level, entity: Entity) : this(ModEntities.MORTAR.get(), level) {
+        this.entityData.set(TARGET_YAW, adjustTurretYawFromVector(entity))
     }
 
     override fun defineSynchedData(builder: SynchedEntityData.Builder) {
         super.defineSynchedData(builder)
         with(builder) {
             define(INTELLIGENT, false)
-            define(TARGET_PITCH, -70f)
-            define(TARGET_YAW, yRot)
+            define(TARGET_YAW, 0f)
             define(FIRE_TIME, 0)
             define(NEED_RESET_TARGET, true)
         }
@@ -60,16 +65,12 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
 
     override fun addAdditionalSaveData(compound: CompoundTag) {
         super.addAdditionalSaveData(compound)
-        compound.putFloat("TargetPitch", this.entityData.get(TARGET_PITCH))
         compound.putFloat("TargetYaw", this.entityData.get(TARGET_YAW))
         compound.putBoolean("Intelligent", this.entityData.get(INTELLIGENT))
     }
 
     public override fun readAdditionalSaveData(compound: CompoundTag) {
         super.readAdditionalSaveData(compound)
-        if (compound.contains("TargetPitch")) {
-            this.entityData.set(TARGET_PITCH, compound.getFloat("TargetPitch"))
-        }
         if (compound.contains("TargetYaw")) {
             this.entityData.set(TARGET_YAW, compound.getFloat("TargetYaw"))
         }
@@ -129,6 +130,22 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         }
     }
 
+    fun adjustTurretYawFromVector(entity: Entity): Float {
+        if (isWreck) return 0f
+        val turret = turretRuntime("main")?: return 0f
+
+        val targetVec = entity.lookAngle.multiply(1.0, 0.0, 1.0).normalize()
+
+        val mount = getTurretMountTransformById(turret.def.id, 1f)
+        mount.setTranslation(0.0, 0.0, 0.0)
+        val local = Matrix4d(mount).invert().transformDirection(
+            Vector3d(targetVec.x, targetVec.y, targetVec.z)
+        )
+        val targetYaw = Math.toDegrees(atan2(local.x, local.z)).toFloat()
+
+        return targetYaw
+    }
+
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
         val result = super.interact(player, hand)
         if (result != InteractionResult.PASS) return result
@@ -181,7 +198,8 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         }
 
         if (player.isShiftKeyDown) {
-            entityData.set(TARGET_YAW, player.yRot)
+            lockTurret = true
+            targetYaw = adjustTurretYawFromVector(player)
         }
 
         return InteractionResult.FAIL
@@ -212,6 +230,10 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
             val level = this.level()
             val gunData = getGunData("Main")
             if (level is ServerLevel && gunData != null) {
+
+                val shootVec = getShootVec("Main", 1f)
+                val shootPos = getShootPos("Main", 1f)
+
                 val entityToSpawn = MortarShellItem.createShell(
                     shooter,
                     level,
@@ -221,11 +243,11 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                     gunData.get(GunProp.EXPLOSION_DAMAGE).toFloat(),
                     gunData.get(GunProp.EXPLOSION_RADIUS).toFloat()
                 )
-                entityToSpawn.setPos(this.x, this.eyeY, this.z)
+                entityToSpawn.setPos(shootPos.x, shootPos.y, shootPos.z)
                 entityToSpawn.shoot(
-                    this.lookAngle.x,
-                    this.lookAngle.y,
-                    this.lookAngle.z,
+                    shootVec.x,
+                    shootVec.y,
+                    shootVec.z,
                     getProjectileVelocity("Main"),
                     getProjectileSpread("Main")
                 )
@@ -233,8 +255,8 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                 level.addFreshEntity(entityToSpawn)
 
                 ParticleTool.spawnMediumCannonMuzzleParticles(
-                    lookAngle,
-                    Vec3(this.x, this.eyeY, this.z).add(lookAngle.scale(1.5)),
+                    shootVec,
+                    Vec3(shootPos.x, shootPos.y, shootPos.z),
                     level,
                     this
                 )
@@ -261,107 +283,19 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         if (this.onGround()) {
             this.deltaMovement = this.deltaMovement.multiply(1.0, -0.9, 1.0)
         }
+
+        turn()
     }
 
-    override fun setTarget(stack: ItemStack, entity: Entity?, weaponName: String) {
-        val parameters = stack.firingParameters
-        var canAim = true
+    fun turn() {
+        if (isWreck) return
+        if (!lockTurret) return
+        val turret = turretRuntime("main")?: return
+        val ySpeed = turret.yawSpeed
 
-        targetPos = parameters.pos
-        depressed = !parameters.isDepressed
-        radius = parameters.radius
-        val randomPos = targetPos.center.randomPos(radius).add(0.0, -1.0, 0.0)
-        val flatTrajectory = TrajectoryCalculator.calculateLaunchVector(
-            eyePosition,
-            randomPos,
-            getProjectileVelocity(weaponName).toDouble(),
-            getProjectileGravity(weaponName).toDouble(),
-            depressed
-        )
-        val highTrajectory = TrajectoryCalculator.calculateLaunchVector(
-            eyePosition,
-            randomPos,
-            getProjectileVelocity(weaponName).toDouble(),
-            getProjectileGravity(weaponName).toDouble(),
-            !depressed
-        )
-
-        var component: Component = Component.literal("")
-        val location: Component = Component.translatable(
-            "tips.superbwarfare.mortar.position",
-            this.displayName,
-            "[${format0D(x)}, ${format0D(y)}, ${format0D(z)}]"
-        )
-        var angle = xRot
-
-        if (flatTrajectory == null || highTrajectory == null) {
-            canAim = false
-            component = Component.translatable("tips.superbwarfare.mortar.out_of_range")
-        } else {
-            angle = -VehicleVecUtils.getXRotFromVector(flatTrajectory).toFloat()
-            val angle2 = -VehicleVecUtils.getXRotFromVector(highTrajectory).toFloat()
-            if (angle < -turretMaxPitch || angle > -turretMinPitch) {
-                if (angle2 > -turretMaxPitch && angle2 < -turretMinPitch) {
-                    component = Component.translatable("tips.superbwarfare.ballistics.warn2")
-                    canAim = false
-                } else {
-                    if (entity is Player) {
-                        entity.displayClientMessage(
-                            location.copy().append(component).withStyle(ChatFormatting.RED),
-                            false
-                        )
-                    }
-                    return
-                }
-            }
-
-            if (angle < -turretMaxPitch) {
-                component = Component.translatable("tips.superbwarfare.ballistics.warn")
-                canAim = false
-            }
-        }
-
-        if (canAim) {
-            this.look(randomPos)
-            entityData.set(TARGET_PITCH, angle)
-        } else if (entity is Player) {
-            entity.displayClientMessage(location.copy().append(component).withStyle(ChatFormatting.RED), false)
-        }
-    }
-
-    override fun resetTarget(weaponName: String) {
-        val randomPos = targetPos.center.randomPos(radius).add(0.0, -1.0, 0.0)
-        val launchVector = TrajectoryCalculator.calculateLaunchVector(
-            eyePosition,
-            randomPos,
-            getProjectileVelocity(weaponName).toDouble(),
-            getProjectileGravity(weaponName).toDouble(),
-            depressed
-        )
-        this.look(randomPos)
-
-        if (launchVector == null) {
-            return
-        }
-        val angle = -VehicleVecUtils.getXRotFromVector(launchVector).toFloat()
-        if (angle > -turretMaxPitch && angle < -turretMinPitch) {
-            entityData.set(TARGET_PITCH, angle)
-        }
-    }
-
-    fun look(pTarget: Vec3) {
-        val vec3 = EntityAnchorArgument.Anchor.EYES.apply(this)
-        val d0 = (pTarget.x - vec3.x) * 0.2
-        val d2 = (pTarget.z - vec3.z) * 0.2
-        entityData.set(TARGET_YAW, Mth.wrapDegrees((Mth.atan2(d2, d0) * 57.2957763671875).toFloat() - 90f))
-    }
-
-    override fun travel() {
-        val diffY = Mth.wrapDegrees(entityData.get(TARGET_YAW) - this.yRot)
-        val diffX = Mth.wrapDegrees(entityData.get(TARGET_PITCH) - this.xRot)
-
-        this.yRot += Mth.clamp(0.5f * diffY, -20f, 20f)
-        this.xRot = Mth.clamp(this.xRot + Mth.clamp(0.5f * diffX, -20f, 20f), -turretMaxPitch, -turretMinPitch)
+        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
+        val (yawLow, yawHigh) = turretYawRangeFor(turret)
+        turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.5f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }
 
     override fun destroy() {
@@ -409,10 +343,6 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         @JvmField
         val FIRE_TIME: EntityDataAccessor<Int> =
             SynchedEntityData.defineId(MortarEntity::class.java, EntityDataSerializers.INT)
-
-        @JvmField
-        val TARGET_PITCH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(MortarEntity::class.java, EntityDataSerializers.FLOAT)
 
         @JvmField
         val TARGET_YAW: EntityDataAccessor<Float> =

@@ -18,23 +18,15 @@ class MortarRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRend
         entityYaw: Float,
         partialTicks: Float
     ) {
-        val paoguan = instance.getBone("move_paoguan")
+        super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
         val monitor = instance.getBone("move_monitor")
-        val jiaojia = instance.getBone("move_jiaojia")
-        val headPitch = -Mth.lerp(partialTicks, entity.xRotO, entity.xRot)
 
-        paoguan?.rotation?.rotationX(headPitch * Mth.DEG_TO_RAD)
-        jiaojia?.rotation?.rotationX(-2 * ((headPitch - (10 - headPitch * 0.1f)) * Mth.DEG_TO_RAD))
         monitor?.visible = entity.entityData.get(MortarEntity.INTELLIGENT)
-    }
 
-    override fun rotateVehicleAxis(entity: VehicleEntity, poseStack: PoseStack, entityYaw: Float, partialTicks: Float) {
-        val root = Vec3(0.0, entity.rotateOffsetHeight, 0.0)
-        poseStack.rotateAround(
-            Axis.YP.rotationDegrees(-entityYaw + 180),
-            root.x.toFloat(),
-            root.y.toFloat(),
-            root.z.toFloat()
-        )
+        val turret = entity.turretRuntime("main") ?: return
+        val jiaojia = instance.getBone("move_jiaojia")
+        val pitch = -Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
+
+        jiaojia?.rotation?.rotationX(-2 * ((pitch - (10 - pitch * 0.1f)) * Mth.DEG_TO_RAD))
     }
 }

@@ -16,12 +16,11 @@ data class AdjustMortarAngleMessage(val scroll: Double) : ServerPacketPayload() 
     override fun PayloadContext.handler() {
         val player = sender()
         val looking = TraceTool.findLookingEntity(player, 6.0) as? MortarEntity ?: return
+        val turret = looking.turretRuntime("main") ?: return
+        looking.lockTurret = true
 
-        looking.getEntityData().set(
-            MortarEntity.TARGET_PITCH,
-            Mth.clamp(looking.getEntityData().get(MortarEntity.TARGET_PITCH) + 0.5 * scroll, -89.0, -20.0).toFloat()
-        )
-
+        val (pitchLow, pitchHigh) = looking.turretPitchRangeFor(turret)
+        turret.pitch = Mth.clamp(turret.pitch + 0.5f * scroll.toFloat(), pitchLow, pitchHigh)
         SoundTool.playLocalSound(player, ModSounds.ADJUST_FOV.get(), 1f, 0.7f)
     }
 }

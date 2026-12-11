@@ -18,7 +18,7 @@ class MortarDeployerItem : AbstractDeployerItem(Properties().rarity(Rarity.RARE)
         level: Level,
         player: Player
     ): Entity {
-        return MortarEntity(level, player.yRot)
+        return MortarEntity(level, player)
     }
 
     @ParametersAreNonnullByDefault

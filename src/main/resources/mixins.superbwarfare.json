@@ -20,6 +20,7 @@
     "NearestAttackableTargetGoalMixin",
     "PlayerMixin",
     "ProjectileUtilMixin",
+    "ServerGamePacketListenerMixin",
     "ServerPlayerMixin",
     "SteelPipeFallMixin",
     "VillagerMixin",
