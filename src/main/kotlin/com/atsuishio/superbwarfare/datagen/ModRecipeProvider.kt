@@ -697,13 +697,28 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .unlockedBy(getHasName(ModItems.MISSILE_ENGINE.get()), has(ModItems.MISSILE_ENGINE.get()))
                 .save(writer, loc(getItemName(ModItems.MEDIUM_ANTI_AIR_MISSILE.get())))
 
+            // vehicle_smoke_ammo -> m18_smoke_grenade -> smoke_gun_grenade
             ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.SMOKE_GUN_GRENADE.get())
                 .requires(ModItems.M18_SMOKE_GRENADE.get())
                 .unlockedBy(
                     getHasName(ModItems.M18_SMOKE_GRENADE.get()),
                     has(ModItems.M18_SMOKE_GRENADE.get())
                 )
-                .save(writer, loc(getItemName(ModItems.SMOKE_GUN_GRENADE.get())))
+                .save(writer, loc(getItemName(ModItems.SMOKE_GUN_GRENADE.get()) + "_transform"))
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.VEHICLE_SMOKE_AMMO.get())
+                .requires(ModItems.SMOKE_GUN_GRENADE.get())
+                .unlockedBy(
+                    getHasName(ModItems.SMOKE_GUN_GRENADE.get()),
+                    has(ModItems.SMOKE_GUN_GRENADE.get())
+                )
+                .save(writer, loc(getItemName(ModItems.VEHICLE_SMOKE_AMMO.get()) + "_transform"))
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.M18_SMOKE_GRENADE.get())
+                .requires(ModItems.VEHICLE_SMOKE_AMMO.get(), 1)
+                .unlockedBy(
+                    getHasName(ModItems.VEHICLE_SMOKE_AMMO.get()),
+                    has(ModItems.VEHICLE_SMOKE_AMMO.get())
+                )
+                .save(writer, loc(getItemName(ModItems.M18_SMOKE_GRENADE.get()) + "_transform"))
 
             ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.LARGE_ANTI_AIR_MISSILE.get())
                 .requires(ModItems.MEDIUM_ANTI_AIR_MISSILE.get(), 2)
@@ -768,21 +783,6 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .unlockedBy(getHasName(Items.TRIPWIRE_HOOK), has(Items.TRIPWIRE_HOOK))
                 .save(writer, loc(getItemName(ModItems.M18_SMOKE_GRENADE.get())))
 
-            // vehicle_smoke_ammo <-> m18_smoke_grenade
-            ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.VEHICLE_SMOKE_AMMO.get(), 1)
-                .requires(ModItems.M18_SMOKE_GRENADE.get(), 1)
-                .unlockedBy(
-                    getHasName(ModItems.M18_SMOKE_GRENADE.get()),
-                    has(ModItems.M18_SMOKE_GRENADE.get())
-                )
-                .save(writer, loc(getItemName(ModItems.VEHICLE_SMOKE_AMMO.get()) + "_from_m18_smoke_grenade"))
-            ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.M18_SMOKE_GRENADE.get(), 1)
-                .requires(ModItems.VEHICLE_SMOKE_AMMO.get(), 1)
-                .unlockedBy(
-                    getHasName(ModItems.VEHICLE_SMOKE_AMMO.get()),
-                    has(ModItems.VEHICLE_SMOKE_AMMO.get())
-                )
-                .save(writer, loc(getItemName(ModItems.M18_SMOKE_GRENADE.get()) + "_from_vehicle_smoke_ammo"))
             ShapelessRecipeBuilder.shapeless(RecipeCategory.COMBAT, ModItems.FLYING_FLARE_AMMO.get(), 16)
                 .requires(Items.BLAZE_POWDER)
                 .requires(Items.GUNPOWDER)

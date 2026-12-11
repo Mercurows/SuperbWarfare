@@ -15,7 +15,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "superbwarfare:smoke_gun_grenade"
+        "recipe": "superbwarfare:smoke_gun_grenade_transform"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -28,7 +28,7 @@
   ],
   "rewards": {
     "recipes": [
-      "superbwarfare:smoke_gun_grenade"
+      "superbwarfare:smoke_gun_grenade_transform"
     ]
   },
   "sends_telemetry_event": false
