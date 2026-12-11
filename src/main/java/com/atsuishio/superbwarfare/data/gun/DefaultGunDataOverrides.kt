@@ -89,6 +89,8 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         allyHealRatio = num(GunProp.ALLY_HEAL_RATIO, allyHealRatio),
         projectileSplitCount = int(GunProp.PROJECTILE_SPLIT_COUNT, projectileSplitCount),
         projectileSplitAmount = int(GunProp.PROJECTILE_SPLIT_AMOUNT, projectileSplitAmount),
+        noHitTicks = int(GunProp.NO_HIT_TICKS, noHitTicks),
+        safeTicks = int(GunProp.SAFE_TICKS, safeTicks),
         spreadPattern = if (diff.containsKey(GunProp.SPREAD_PATTERN)) {
             diff[GunProp.SPREAD_PATTERN] as? ProjectileSpreadPattern
         } else {

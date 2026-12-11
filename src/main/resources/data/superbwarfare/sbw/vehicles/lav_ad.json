@@ -147,6 +147,7 @@
       "ExplosionDamage": 90,
       "ExplosionRadius": 6,
       "Velocity": 3,
+      "NoHitTicks": 3,
       "SeekWeaponInfo": {
         "SeekDirection": "Barrel:main",
         "CanGuidedByRadar": false,

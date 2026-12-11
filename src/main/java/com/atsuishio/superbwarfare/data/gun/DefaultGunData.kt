@@ -342,6 +342,11 @@ data class DefaultGunData(
     // 每次分裂出的产物个数
     @SerialName("ProjectileSplitAmount")
     val projectileSplitAmount: Int = 4,
+    @SerialName("NoHitTicks")
+    val noHitTicks: Int = 0,
+    // 投射物发射后的前 SafeTicks 个 tick 内不爆炸，但仍会进行命中判定
+    @SerialName("SafeTicks")
+    val safeTicks: Int = 0,
     @SerialName("AddShooterDeltaMovement")
     val addShooterDeltaMovement: Boolean = false,
     @SerialName("Icon")
@@ -438,8 +443,10 @@ data class DefaultGunData(
             maxDurability = max(0, maxDurability),
             durabilityPerShoot = max(0, durabilityPerShoot),
             maxEnergy = clampedMaxEnergy,
-            maxReceiveEnergy = maxReceiveEnergy.coerceIn(-1, clampedMaxEnergy).let { if (it < 0) clampedMaxEnergy else it },
-            maxExtractEnergy = maxExtractEnergy.coerceIn(-1, clampedMaxEnergy).let { if (it < 0) clampedMaxEnergy else it },
+            maxReceiveEnergy = maxReceiveEnergy.coerceIn(-1, clampedMaxEnergy)
+                .let { if (it < 0) clampedMaxEnergy else it },
+            maxExtractEnergy = maxExtractEnergy.coerceIn(-1, clampedMaxEnergy)
+                .let { if (it < 0) clampedMaxEnergy else it },
             meleeDuration = clampedMeleeDuration,
             meleeAngle = meleeAngle.coerceIn(1, 180),
             meleeComboReset = max(0, meleeComboReset),
@@ -465,6 +472,8 @@ data class DefaultGunData(
             expMultiplier = max(0.0, expMultiplier),
             projectileLifesteal = max(0.0, projectileLifesteal),
             meleeLifesteal = max(0.0, meleeLifesteal),
+            noHitTicks = max(0, noHitTicks),
+            safeTicks = max(0, safeTicks),
         )
     }
 

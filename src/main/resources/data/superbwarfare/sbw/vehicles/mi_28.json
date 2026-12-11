@@ -157,6 +157,7 @@
       "ExplosionDamage": 80,
       "ExplosionRadius": 8,
       "Velocity": 3,
+      "NoHitTicks": 3,
       "CrosshairColor": "0xFFC700",
       "SoundInfo": {
         "Fire1P": "superbwarfare:bomb_release",
@@ -242,6 +243,7 @@
       "ExplosionDamage": 180,
       "ExplosionRadius": 12,
       "ProjectileLife": 3600,
+      "NoHitTicks": 3,
       "Velocity": 3,
       "SeekWeaponInfo": {
         "SeekDirection": "Barrel:main",
@@ -294,6 +296,7 @@
       "ExplosionDamage": 90,
       "ExplosionRadius": 6,
       "Velocity": 3,
+      "NoHitTicks": 3,
       "SeekWeaponInfo": {
         "SeekDirection": "Default",
         "CanGuidedByRadar": false,

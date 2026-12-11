@@ -1094,6 +1094,8 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
                     setExplosionDestroy(data.get(GunProp.EXPLOSION_DESTROY))
                     setProjectileSplitCount(data.get(GunProp.PROJECTILE_SPLIT_COUNT))
                     setProjectileSplitAmount(data.get(GunProp.PROJECTILE_SPLIT_AMOUNT))
+                    setNoHitTicks(data.get(GunProp.NO_HIT_TICKS))
+                    setSafeTicks(data.get(GunProp.SAFE_TICKS))
                 }
             }
 

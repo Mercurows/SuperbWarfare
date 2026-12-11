@@ -28,6 +28,10 @@ open class MelonBombEntity(type: EntityType<out MelonBombEntity>, level: Level) 
 
     override fun afterHitEntity(result: EntityHitResult) {
         if (result.entity is MelonBombEntity) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
 
         val level = this.level()
         if (level is ServerLevel) {
@@ -51,6 +55,10 @@ open class MelonBombEntity(type: EntityType<out MelonBombEntity>, level: Level) 
     }
 
     override fun afterHitBlock(result: BlockHitResult) {
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
         val level = this.level()
         if (level is ServerLevel) {
             if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {

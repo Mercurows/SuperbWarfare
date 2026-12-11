@@ -92,6 +92,8 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
     protected var velocityValue = 20f
     protected var forceKnockbackValue = false
     protected var lifeValue = 40
+    protected var noHitTicksValue = 0
+    protected var safeTicksValue = 0
 
     // 子弹的穿甲比例
     protected var bypassArmorRateValue = 0.0f
@@ -186,6 +188,16 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
     override fun getLife(): Int = lifeValue
     override fun setLife(value: Int) {
         lifeValue = value
+    }
+
+    override fun getNoHitTicks(): Int = noHitTicksValue
+    override fun setNoHitTicks(value: Int) {
+        noHitTicksValue = value
+    }
+
+    override fun getSafeTicks(): Int = safeTicksValue
+    override fun setSafeTicks(value: Int) {
+        safeTicksValue = value
     }
 
     override fun getBypassArmorRate(): Float = bypassArmorRateValue
@@ -288,11 +300,23 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
             tag.putDouble("HomingTurn", Math.toDegrees(homingTurn))
             tag.putDouble("HomingCone", Math.toDegrees(homingCone))
         }
+        if (this.noHitTicksValue > 0) {
+            tag.putInt("NoHitTicks", this.noHitTicksValue)
+        }
+        if (this.safeTicksValue > 0) {
+            tag.putInt("SafeTicks", this.safeTicksValue)
+        }
     }
 
     override fun readAdditionalSaveData(tag: CompoundTag) {
         super.readAdditionalSaveData(tag)
         setHoming(tag.getDouble("HomingRange"), tag.getDouble("HomingTurn"), tag.getDouble("HomingCone"))
+        if (tag.contains("NoHitTicks")) {
+            this.noHitTicksValue = tag.getInt("NoHitTicks")
+        }
+        if (tag.contains("SafeTicks")) {
+            this.safeTicksValue = tag.getInt("SafeTicks")
+        }
     }
 
     init {
@@ -457,63 +481,65 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
 
         val level = this.level()
         if (!level.isClientSide()) {
-            val startVec = this.position()
-            var endVec = startVec.add(this.deltaMovement)
-            val (blockHitResult, fluidResult) =
-                rayTraceBlocksWithFluid(
-                    level,
-                    ClipContext(startVec, endVec, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this),
-                    blockIgnorePredicate()
-                )
-            var result: HitResult? = blockHitResult
+            if (this.tickCount > this.getNoHitTicks()) {
+                val startVec = this.position()
+                var endVec = startVec.add(this.deltaMovement)
+                val (blockHitResult, fluidResult) =
+                    rayTraceBlocksWithFluid(
+                        level,
+                        ClipContext(startVec, endVec, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this),
+                        blockIgnorePredicate()
+                    )
+                var result: HitResult? = blockHitResult
 
-            if (result != null && result.type != HitResult.Type.MISS) {
-                endVec = result.getLocation()
-            }
+                if (result != null && result.type != HitResult.Type.MISS) {
+                    endVec = result.getLocation()
+                }
 
-            val searchRadius = entityHitMargin
-            val entityResults = if (searchRadius > 0.0) {
-                findEntitiesOnPath(startVec, endVec, searchRadius, includeCompensatedPlayers = true)
-            } else {
-                findEntitiesOnPath(startVec, endVec)
-            }
-            if (this.owner != null) {
-                entityResults.sortBy { it.hitVec.distanceTo(this.owner!!.position()) }
-            }
+                val searchRadius = entityHitMargin
+                val entityResults = if (searchRadius > 0.0) {
+                    findEntitiesOnPath(startVec, endVec, searchRadius, includeCompensatedPlayers = true)
+                } else {
+                    findEntitiesOnPath(startVec, endVec)
+                }
+                if (this.owner != null) {
+                    entityResults.sortBy { it.hitVec.distanceTo(this.owner!!.position()) }
+                }
 
-            for (entityResult in entityResults) {
-                if (tryHealAlly(entityResult)) return
+                for (entityResult in entityResults) {
+                    if (tryHealAlly(entityResult)) return
 
-                result = ExtendedEntityRayTraceResult(entityResult)
-                val resEntity = result.entity
-                val shooter = this.owner
-                if (resEntity is Player) {
-                    if (shooter is Player && !shooter.canHarmPlayer(resEntity)) {
-                        result = null
+                    result = ExtendedEntityRayTraceResult(entityResult)
+                    val resEntity = result.entity
+                    val shooter = this.owner
+                    if (resEntity is Player) {
+                        if (shooter is Player && !shooter.canHarmPlayer(resEntity)) {
+                            result = null
+                        }
                     }
-                }
-                if (result != null) {
-                    this.onHit(result)
-                }
+                    if (result != null) {
+                        this.onHit(result)
+                    }
 
-                if (!this.isBeast()) {
-                    this.bypassArmorRateValue -= 0.2f
-                    if (this.bypassArmorRateValue < 0.8f) {
-                        if (result != null && !(resEntity is TargetEntity && resEntity.getEntityData()
-                                .get(TargetEntity.DOWN_TIME) > 0)
-                            && !(resEntity is DPSGeneratorEntity && resEntity.getEntityData()
-                                .get(DPSGeneratorEntity.DOWN_TIME) > 0)
-                        ) {
-                            break
+                    if (!this.isBeast()) {
+                        this.bypassArmorRateValue -= 0.2f
+                        if (this.bypassArmorRateValue < 0.8f) {
+                            if (result != null && !(resEntity is TargetEntity && resEntity.getEntityData()
+                                    .get(TargetEntity.DOWN_TIME) > 0)
+                                && !(resEntity is DPSGeneratorEntity && resEntity.getEntityData()
+                                    .get(DPSGeneratorEntity.DOWN_TIME) > 0)
+                            ) {
+                                break
+                            }
                         }
                     }
                 }
-            }
-            if (entityResults.isEmpty() && result != null) {
-                this.onHit(result)
-            }
+                if (entityResults.isEmpty() && result != null) {
+                    this.onHit(result)
+                }
 
-            this.onHitWater(fluidResult.getLocation(), fluidResult)
+                this.onHitWater(fluidResult.getLocation(), fluidResult)
+            }
             this.setPos(this.x + vec.x, this.y + vec.y, this.z + vec.z)
 
         } else {
@@ -655,7 +681,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
         state.onProjectileHit(level, state, result, this)
 
         if (level is ServerLevel) {
-            if (this.explosionDamageValue > 0) {
+            if (this.explosionDamageValue > 0 && this.tickCount > this.getSafeTicks()) {
                 CustomExplosion.Builder(this)
                     .attacker(this.owner)
                     .damage(this.explosionDamageValue)
@@ -907,6 +933,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
     }
 
     private fun causeImpact(location: Vec3) {
+        if (this.tickCount <= this.getSafeTicks()) return
         if (this.explosionDamageValue > 0) {
             CustomExplosion.Builder(this)
                 .attacker(this.owner)

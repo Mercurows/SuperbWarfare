@@ -5,6 +5,9 @@
   "Capacity": 1,
   "Action": {
     "Type": "Detonate",
+    "Data": {
+      "SafeTicks": 1
+    },
     "ImpactSpeed": 0.25,
     "OnDestroyed": true,
     "Damage": 250,

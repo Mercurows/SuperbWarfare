@@ -4,25 +4,16 @@ import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.item.misc.MonitorItem
-import com.atsuishio.superbwarfare.item.misc.firingParameters
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem.Companion.createShell
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
-import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.ParticleTool.spawnMediumCannonMuzzleParticles
 import com.atsuishio.superbwarfare.tools.SoundTool
-import com.atsuishio.superbwarfare.tools.TrajectoryCalculator.calculateLaunchVector
-import com.atsuishio.superbwarfare.tools.randomPos
 import com.atsuishio.superbwarfare.tools.sendPacketToAll
-import net.minecraft.ChatFormatting
-import net.minecraft.commands.arguments.EntityAnchorArgument
 import net.minecraft.nbt.CompoundTag
-import net.minecraft.network.chat.Component
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
@@ -43,7 +34,6 @@ import net.minecraftforge.items.ItemHandlerHelper
 import org.joml.Matrix4d
 import org.joml.Vector3d
 import kotlin.math.atan2
-import kotlin.math.sqrt
 
 open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : ArtilleryEntity(type, level) {
     private var shooter: LivingEntity? = null
@@ -270,6 +260,8 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                     getProjectileSpread("Main")
                 )
                 entityToSpawn.setLife(gunData.get(GunProp.PROJECTILE_LIFE))
+                entityToSpawn.setNoHitTicks(gunData.get(GunProp.NO_HIT_TICKS))
+                entityToSpawn.setSafeTicks(gunData.get(GunProp.SAFE_TICKS))
                 level.addFreshEntity(entityToSpawn)
 
                 spawnMediumCannonMuzzleParticles(

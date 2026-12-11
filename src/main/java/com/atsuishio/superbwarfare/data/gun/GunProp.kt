@@ -541,6 +541,12 @@ class GunProp<T, R>(
         val PROJECTILE_SPLIT_AMOUNT = plainProp(DefaultGunData::projectileSplitAmount)
 
         @JvmField
+        val NO_HIT_TICKS = plainProp(DefaultGunData::noHitTicks)
+
+        @JvmField
+        val SAFE_TICKS = plainProp(DefaultGunData::safeTicks)
+
+        @JvmField
         val AP_DURABILITY = plainProp(DefaultGunData::apDurability)
 
         @JvmField
@@ -604,7 +610,8 @@ class GunProp<T, R>(
             modify(MELEE_HEADSHOT) { it.coerceAtLeast(0.0) }
             modify(MELEE_LEGSHOT) { it.coerceAtLeast(0.0) }
             modify(ZOOM_SPREAD_RATE) { it.coerceIn(0.0, 1.0) }
-
+            modify(NO_HIT_TICKS) { it.coerceAtLeast(0) }
+            modify(SAFE_TICKS) { it.coerceAtLeast(0) }
             modify(RANGE) { it.coerceAtLeast(1) }
             modify(MELEE_DAMAGE_TIME) { min(modifier[MELEE_DURATION] - 1, it) }
             modify(AMMO_COST_PER_SHOOT) { it.coerceAtLeast(0) }

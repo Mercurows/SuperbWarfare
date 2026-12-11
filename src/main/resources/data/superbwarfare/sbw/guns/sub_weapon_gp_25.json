@@ -12,6 +12,7 @@
   "Weight": 1.5,
   "DrawTime": 1,
   "ZoomTime": 1,
+  "SafeTicks": 1,
   "EmptyReloadTime": 30,
   "SoundRadius": 12,
   "RPM": 120,

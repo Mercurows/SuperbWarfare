@@ -96,6 +96,10 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
     override fun afterHitBlock(result: BlockHitResult) {
         val level = this.level()
         if (level !is ServerLevel) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
 
         if (type != Type.AP) {
             causeExplode(result.location)
@@ -190,6 +194,10 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
     override fun afterHitEntity(result: EntityHitResult) {
         val level = this.level()
         if (level !is ServerLevel) return
+        if (isInSafeTicks()) {
+            this.discard()
+            return
+        }
 
         val entity = result.entity
         val owner = this.owner
@@ -236,7 +244,7 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
         super.tick()
         largeTrail()
 
-        if (type == Type.CM) {
+        if (type == Type.CM && !isInSafeTicks()) {
             // 使用Minecraft内置的光线追踪进行碰撞检测
             val hitResult = level().clip(
                 ClipContext(

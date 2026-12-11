@@ -39,17 +39,15 @@ open class SmallCannonShellEntity(type: EntityType<out SmallCannonShellEntity>, 
     }
 
     override fun afterHitEntity(result: EntityHitResult) {
-        if (this.level() is ServerLevel) {
-            if (this.tickCount > 0) {
-                this.causeExplode(result.getLocation(), true)
-            }
+        if (this.level() is ServerLevel && !isInSafeTicks()) {
+            this.causeExplode(result.getLocation(), true)
         }
         this.discard()
     }
 
     override fun afterHitBlock(result: BlockHitResult) {
         val resultPos = result.blockPos
-        if (this.level() is ServerLevel) {
+        if (this.level() is ServerLevel && !isInSafeTicks()) {
             val hardness = this.level().getBlockState(resultPos).block.defaultDestroyTime()
             if (hardness != -1f) {
                 if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
@@ -65,6 +63,7 @@ open class SmallCannonShellEntity(type: EntityType<out SmallCannonShellEntity>, 
     }
 
     private fun causeExplode(vec3: Vec3, hitEntity: Boolean) {
+        if (isInSafeTicks()) return
         CustomExplosion.Builder(this)
             .attacker(this.owner)
             .damage(explosionDamageValue)

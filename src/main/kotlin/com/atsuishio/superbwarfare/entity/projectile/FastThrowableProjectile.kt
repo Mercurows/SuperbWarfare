@@ -83,6 +83,8 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
     protected var explosionDestroyValue = true
     protected var projectileSplitCountValue = 0
     protected var projectileSplitAmountValue = DEFAULT_SPLIT_AMOUNT
+    protected var noHitTicksValue: Int = 0
+    protected var safeTicksValue: Int = 0
 
     override fun getDamage(): Float = damageValue
     override fun setDamage(value: Float) {
@@ -159,6 +161,16 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
         projectileSplitAmountValue = value
     }
 
+    override fun getNoHitTicks(): Int = noHitTicksValue
+    override fun setNoHitTicks(value: Int) {
+        noHitTicksValue = value
+    }
+
+    override fun getSafeTicks(): Int = safeTicksValue
+    override fun setSafeTicks(value: Int) {
+        safeTicksValue = value
+    }
+
     private var isFastMoving = false
 
     var exploded: Boolean = false
@@ -222,6 +234,12 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
         if (compound.contains("ProjectileSplitAmount")) {
             this.projectileSplitAmountValue = compound.getInt("ProjectileSplitAmount")
         }
+        if (compound.contains("NoHitTicks")) {
+            this.noHitTicksValue = compound.getInt("NoHitTicks")
+        }
+        if (compound.contains("SafeTicks")) {
+            this.safeTicksValue = compound.getInt("SafeTicks")
+        }
 
         this.effectsValue.addAll(PotionUtils.getCustomEffects(compound))
     }
@@ -260,6 +278,12 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
         }
         if (this.projectileSplitAmountValue > 0) {
             compound.putInt("ProjectileSplitAmount", this.projectileSplitAmountValue)
+        }
+        if (this.noHitTicksValue > 0) {
+            compound.putInt("NoHitTicks", this.noHitTicksValue)
+        }
+        if (this.safeTicksValue > 0) {
+            compound.putInt("SafeTicks", this.safeTicksValue)
         }
 
         if (!this.effectsValue.isEmpty()) {
@@ -361,6 +385,8 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
             }
         }
     }
+
+    open fun isInSafeTicks(): Boolean = this.tickCount <= this.getSafeTicks()
 
     open fun projectileMove(level: Level) {
         // 客户端位置由 ClientMotionSyncMessage 每 tick 同步，不再自行推算
@@ -629,6 +655,7 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
     }
 
     open fun causeRangedEffects(vec3: Vec3) {
+        if (isInSafeTicks()) return
         if (this.owner == null) return
         if (this.level() is ServerLevel) {
             val entities = SeekTool.Builder(this.owner!!)
@@ -661,6 +688,7 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
 
     @JvmOverloads
     open fun causeExplode(vec3: Vec3, splitNormal: Vec3? = null) {
+        if (isInSafeTicks()) return
         if (!exploded) {
             exploded = true
             buildExplosion(vec3).explode()

@@ -52,7 +52,10 @@ class PotionMortarShellItem : MortarShellItem(), DispenserLaunchable {
                     pPosition.z(),
                     pLevel,
                     0.13f
-                )
+                ).also {
+                    it.setNoHitTicks(1)
+                    it.setSafeTicks(1)
+                }
                 shell.setEffectsFromItem(pStack)
                 return shell
             }

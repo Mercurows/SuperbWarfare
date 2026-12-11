@@ -105,6 +105,11 @@ interface IBulletProperties {
 
     // tickCount 小于这个值时，不触发 onHit 判定
     fun getNoHitTicks(): Int = 0
+    fun setNoHitTicks(value: Int) {}
+
+    // 发射后的前 SafeTicks 个 tick 内不会爆炸，但仍会进行正常的命中判定
+    fun getSafeTicks(): Int = 0
+    fun setSafeTicks(value: Int) {}
 
     companion object {
         const val DEFAULT_R: Float = 1.0f

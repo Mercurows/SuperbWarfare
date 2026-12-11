@@ -76,6 +76,8 @@
       "ExplosionRadius": 8,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.8,
+      "NoHitTicks": 1,
+      "SafeTicks": 1,
       "CameraPos": {
         "ZoomPosition": "driver_boom_camera",
         "Direction": "Bone",
