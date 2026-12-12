@@ -1,13 +1,14 @@
 package com.atsuishio.superbwarfare.data.gun
 
-import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.serialization.kserializer.BoneNameSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class SeekWeaponInfo(
     @SerialName("SeekDirection")
-    val seekDirection: StringOrVec3 = StringOrVec3("Default"),
+    @Serializable(with = BoneNameSerializer::class)
+    val seekDirection: String = "Default",
 
     @SerialName("SeekRange")
     val seekRange: Double = 384.0,

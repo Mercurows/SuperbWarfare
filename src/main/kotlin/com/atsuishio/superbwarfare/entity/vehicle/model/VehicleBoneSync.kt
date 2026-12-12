@@ -150,6 +150,8 @@ object VehicleBoneSync {
             shootPos.shootPositionForHud.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
             shootPos.shootDirectionForHud.trim()
                 .takeIf { it.isNotEmpty() && !vehicle.isNamedShootDirection(it) }?.let { bones.add(it) }
+            gunData.get(GunProp.SEEK_WEAPON_INFO)?.seekDirection?.trim()
+                ?.takeIf { it.isNotEmpty() && !vehicle.isNamedShootDirection(it) }?.let { bones.add(it) }
         }
         return bones
     }
