@@ -42,8 +42,9 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     private var statusText = ""
     private var statusError = false
     private var statusSuccess = false
-    private var activeGroup = 0
-    private var activeTypeId = ""
+    private var pickerGroup: Int? = null
+    private var scrollToLastGroup = false
+    private var showingWhitelist = true
     private var copyRequestPending = false
 
     override fun isPauseScreen() = false
@@ -61,11 +62,15 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
         syncPage()
         super.render(graphics, mouseX, mouseY, partialTick)
+        if (scrollToLastGroup) {
+            linkedDocument?.getElementById("tt-editor")?.let { it.setScrollTop(it.scrollHeight) }
+            scrollToLastGroup = false
+        }
     }
 
     override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            requestClose()
+            if (pickerGroup != null) closePicker() else requestClose()
             return true
         }
         return super.keyPressed(keyCode, scanCode, modifiers)
@@ -126,6 +131,8 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     }
 
     private fun requestClose() {
+        collectDraft()
+        syncPriority()
         if (!hasChanges() || this.confirmCancel) {
             finish()
             return
@@ -158,72 +165,113 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
                 ?: return@addEventListener
             if (this.pending && action != "tt-cancel") return@addEventListener
             when (action) {
-                "tt-add-group" -> {
-                    collectDraft()
-                    this.draft.groups.add(mutableListOf())
-                    this.activeGroup = this.draft.groups.size - 1
-                    renderGroups(doc)
-                    renderSummary(doc)
+                "tt-add-group" -> openPicker(doc, draft.groups.size)
+                "tt-close-picker" -> closePicker()
+                "tt-whitelist-title", "tt-blacklist-title" -> {
+                    showingWhitelist = action == "tt-whitelist-title"
+                    renderLists(doc)
                 }
-
-                "tt-add-condition" -> addSelectedCondition(doc)
                 "tt-whitelist-enabled" -> {
                     collectDraft()
                     this.draft.whitelistEnabled = !this.draft.whitelistEnabled
                     this.resetPreview = false
                     renderLists(doc)
+                    renderFooter(doc)
                 }
 
                 "tt-whitelist-add" -> addListEntry(doc, true)
                 "tt-blacklist-add" -> addListEntry(doc, false)
-                "tt-cancel" -> requestClose()
+                "tt-cancel" -> if (pickerGroup != null) closePicker() else requestClose()
                 "tt-copy" -> copyToTool()
                 "tt-reset" -> previewDefaults(doc)
                 "tt-apply" -> submit()
             }
         }, true)
-        doc.addEventListener("change", { event ->
-            val isConditionMenu = event.composedPath()
-                .filterIsInstance<Element>()
-                .any { it.id == "tt-new-condition" }
-            if (!isConditionMenu) return@addEventListener
-            val value = doc.getElementById("tt-new-condition")?.getValue()?.trim().orEmpty()
-            if (value.isNotEmpty()) this.activeTypeId = value
-        }, true)
+        doc.getElementById("tt-search")?.addEventListener("input") { renderChoices(doc) }
+        doc.getElementById("tt-groups")?.addEventListener("input") {
+            if (resetPreview) {
+                resetPreview = false
+                renderFooter(doc)
+            }
+        }
+        doc.getElementById("tt-priority-select")?.addEventListener("change") {
+            syncPriority()
+            renderFooter(doc)
+        }
     }
 
-    private fun addSelectedCondition(doc: Document) {
-        collectDraft()
-        val select = doc.getElementById("tt-new-condition")
-        val selected = select?.getValue()?.trim().orEmpty()
-        val typeId = if (selected in this.conditionTypes) {
-            selected
-        } else if (this.activeTypeId in this.conditionTypes) {
-            this.activeTypeId
-        } else {
-            this.conditionTypes.keys.firstOrNull().orEmpty()
+    private fun openPicker(doc: Document, index: Int) {
+        val error = when {
+            index >= TargetingLimits.MAX_GROUPS -> "error.too_many_groups"
+            draft.totalRuleCount() >= TargetingLimits.MAX_RULES_TOTAL -> "error.too_many_rules"
+            (draft.groups.getOrNull(index)?.size ?: 0) >= TargetingLimits.MAX_RULES_PER_GROUP -> "group_full"
+            else -> null
         }
-        val type = this.conditionTypes[typeId]
-        if (type == null) {
-            setStatus(tr("turret_targeting.superbwarfare.invalid"), true, false)
-            renderFooter()
+        if (error != null) {
+            setStatus(tr("turret_targeting.superbwarfare.$error"), true, false)
+            renderFooter(doc)
             return
         }
-        if (this.draft.groups.isEmpty()) this.draft.groups.add(mutableListOf())
-        val index = this.activeGroup.coerceIn(0, this.draft.groups.size - 1)
-        val group = this.draft.groups[index]
-        if (group.size >= MAX_RULES_PER_GROUP) {
-            setStatus(tr("turret_targeting.superbwarfare.group_full"), true, false)
-            renderFooter()
-            return
+        pickerGroup = index
+        doc.getElementById("tt-picker-title")?.textContent = tr("turret_targeting.superbwarfare.picker", index + 1)
+        doc.getElementById("tt-picker")?.setInlineStyleProperty("display", "block")
+        val search = doc.getElementById("tt-search")
+        search?.setValue("")
+        renderChoices(doc)
+        search?.focus()
+    }
+
+    private fun closePicker() {
+        if (pickerGroup == null) return
+        pickerGroup = null
+        linkedDocument?.getElementById("tt-search")?.blur()
+        linkedDocument?.getElementById("tt-picker")?.setInlineStyleProperty("display", "none")
+    }
+
+    private fun renderChoices(doc: Document) {
+        val index = pickerGroup ?: return
+        val container = doc.getElementById("tt-choices") ?: return
+        val query = doc.getElementById("tt-search")?.getValue().orEmpty().trim()
+        container.innerHTML = ""
+        container.setScrollTop(0.0)
+        val matches = conditionTypes.values.filter {
+            it.id.contains(query, true) || tr(it.titleKey).contains(query, true)
         }
-        group.add(newRule(type))
-        this.activeGroup = index
-        this.resetPreview = false
-        renderGroups(doc)
-        renderSummary(doc)
-        setStatus(tr("turret_targeting.superbwarfare.list_added"), false, true)
-        renderFooter()
+        if (matches.isEmpty()) container.textContent = tr("turret_targeting.superbwarfare.no_results")
+        for ((category, types) in matches.groupBy { conditionCategory(it) }) {
+            val heading = doc.createElement("div")
+            heading.setAttribute("class", "tt-category")
+            heading.textContent = category
+            container.appendChild(heading)
+            for (type in types) {
+                val choice = doc.createElement("button")
+                choice.setAttribute("class", "tt-choice")
+                choice.textContent = tr(type.titleKey)
+                choice.addEventListener("click") {
+                    if (pending || pickerGroup != index) return@addEventListener
+                    collectDraft()
+                    if (index == draft.groups.size) draft.groups.add(mutableListOf())
+                    draft.groups[index].add(newRule(type))
+                    resetPreview = false
+                    closePicker()
+                    renderGroups(doc)
+                    renderFooter(doc)
+                    scrollToLastGroup = index == draft.groups.lastIndex
+                }
+                container.appendChild(choice)
+            }
+        }
+    }
+
+    private fun conditionCategory(type: ConditionTypeDto): String {
+        val namespace = type.id.substringBefore(':')
+        if (namespace != "superbwarfare") return namespace
+        val category = when {
+            type.fields.any { it.kind == ConditionFieldKind.NUMBER_RANGE } -> "ranges"
+            type.id.substringAfter(':') in STATE_CONDITIONS -> "states"
+            else -> "identity"
+        }
+        return tr("turret_targeting.superbwarfare.$category")
     }
 
     private fun newRule(type: ConditionTypeDto): TargetingRule {
@@ -267,13 +315,11 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     }
 
     private fun renderAll(doc: Document) {
-        this.bindings.clear()
+        closePicker()
         renderHeader(doc)
-        renderConditionMenu(doc)
         renderGroups(doc)
         renderLists(doc)
         renderPriority(doc)
-        renderSummary(doc)
         renderFooter(doc)
     }
 
@@ -283,53 +329,32 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     }
 
     private fun renderHeader(doc: Document) {
-        doc.getElementById("tt-state")?.textContent = if (this.baseline.isDefault()) {
-            tr("turret_targeting.superbwarfare.state_default")
-        } else {
-            tr("turret_targeting.superbwarfare.state_custom")
+        doc.getElementById("tt-distance-label")?.textContent = tr("turret_targeting.superbwarfare.condition.lock_distance")
+        doc.getElementById("tt-pitch-label")?.textContent = tr("turret_targeting.superbwarfare.pitch_range")
+        doc.getElementById("tt-distance")?.textContent =
+            "${format(limits.minSeekRange)}–${format(limits.maxSeekRange)} ${tr("turret_targeting.superbwarfare.unit.blocks")}"
+        doc.getElementById("tt-pitch")?.textContent = "${format(limits.minPitch)}° ~ ${format(limits.maxPitch)}°"
+        doc.getElementById("tt-search")?.setAttribute("placeholder", tr("turret_targeting.superbwarfare.search"))
+        for (id in listOf("tt-whitelist-input", "tt-blacklist-input")) {
+            doc.getElementById(id)?.setAttribute("placeholder", tr("turret_targeting.superbwarfare.entry"))
         }
-        doc.getElementById("tt-limits")?.textContent = tr(
-            "turret_targeting.superbwarfare.limits",
-            format(this.limits.minSeekRange),
-            format(this.limits.maxSeekRange),
-            format(this.limits.minPitch),
-            format(this.limits.maxPitch),
-        )
         doc.getElementById("tt-conditions-title")?.textContent = tr("turret_targeting.superbwarfare.conditions_title")
         doc.getElementById("tt-lists-title")?.textContent = tr("turret_targeting.superbwarfare.lists_title")
-        doc.getElementById("tt-whitelist-title")?.textContent = tr("turret_targeting.superbwarfare.whitelist")
-        doc.getElementById("tt-blacklist-title")?.textContent = tr("turret_targeting.superbwarfare.blacklist")
         doc.getElementById("tt-whitelist-add")?.textContent = tr("turret_targeting.superbwarfare.list_add")
         doc.getElementById("tt-blacklist-add")?.textContent = tr("turret_targeting.superbwarfare.list_add")
-        doc.getElementById("tt-add-group")?.textContent = tr("turret_targeting.superbwarfare.add_group")
-        doc.getElementById("tt-add-condition")?.textContent = tr("turret_targeting.superbwarfare.add_condition")
+        doc.getElementById("tt-add-group")?.textContent = "+ " + tr("turret_targeting.superbwarfare.add_group")
         doc.getElementById("tt-priority-title")?.textContent = tr("turret_targeting.superbwarfare.priority_title")
-    }
-
-    private fun renderConditionMenu(doc: Document) {
-        val select = doc.getElementById("tt-new-condition") ?: return
-        if (select.getAttribute("data-tt-built") == "true") return
-        select.innerHTML = ""
-        val sorted = this.conditionTypes.values.sortedBy { Component.translatable(it.titleKey).string }
-        for (type in sorted) {
-            val option = doc.createElement("option")
-            option.setAttribute("value", type.id)
-            option.textContent = Component.translatable(type.titleKey).string
-            select.appendChild(option)
-        }
-        select.setAttribute("data-tt-built", "true")
-        this.activeTypeId = sorted.firstOrNull()?.id.orEmpty()
-        select.setValue(this.activeTypeId)
     }
 
     private fun renderGroups(doc: Document) {
         val container = doc.getElementById("tt-groups") ?: return
+        bindings.clear()
         container.innerHTML = ""
         this.draft.groups.forEachIndexed { groupIndex, group ->
             if (groupIndex > 0) {
                 val separator = doc.createElement("div")
-                separator.setAttribute("class", "tt-hint")
-                separator.textContent = tr("turret_targeting.superbwarfare.any_group")
+                separator.setAttribute("class", "tt-or")
+                separator.textContent = tr("turret_targeting.superbwarfare.or")
                 container.appendChild(separator)
             }
             val card = doc.createElement("div")
@@ -337,24 +362,32 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
             val head = doc.createElement("div")
             head.setAttribute("class", "tt-group-head")
             val label = doc.createElement("span")
-            label.textContent = tr("turret_targeting.superbwarfare.all_conditions") + " · " + tr(
-                "turret_targeting.superbwarfare.group_index", groupIndex + 1
-            )
+            label.textContent = tr("turret_targeting.superbwarfare.group_index", groupIndex + 1)
             head.appendChild(label)
+            val actions = doc.createElement("div")
+            actions.setAttribute("class", "tt-actions")
+            val add = doc.createElement("button")
+            add.setAttribute("class", "tt-add")
+            add.textContent = "+ " + tr("turret_targeting.superbwarfare.add_condition")
+            add.addEventListener("click") {
+                if (!pending) openPicker(doc, groupIndex)
+            }
+            actions.appendChild(add)
             val remove = doc.createElement("button")
-            remove.setAttribute("class", "tt-button")
+            remove.setAttribute("class", "tt-remove")
             remove.setAttribute("type", "button")
-            remove.textContent = tr("turret_targeting.superbwarfare.remove_group")
+            remove.textContent = "×"
+            remove.setAttribute("title", tr("turret_targeting.superbwarfare.remove_group"))
             remove.addEventListener("click") {
                 if (this.pending) return@addEventListener
                 collectDraft()
-                if (this.draft.groups.size > 1) this.draft.groups.removeAt(groupIndex)
-                else this.draft.groups.clear()
+                this.draft.groups.removeAt(groupIndex)
                 this.resetPreview = false
                 renderGroups(doc)
-                renderSummary(doc)
+                renderFooter(doc)
             }
-            head.appendChild(remove)
+            actions.appendChild(remove)
+            head.appendChild(actions)
             card.appendChild(head)
             if (group.isEmpty()) {
                 val empty = doc.createElement("div")
@@ -362,10 +395,15 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
                 empty.textContent = tr("turret_targeting.superbwarfare.empty_group")
                 card.appendChild(empty)
             }
-            for (rule in group) {
-                card.appendChild(createRuleRow(doc, group, rule))
+            group.forEachIndexed { index, rule ->
+                if (index > 0) {
+                    val and = doc.createElement("div")
+                    and.setAttribute("class", "tt-and")
+                    and.textContent = tr("turret_targeting.superbwarfare.and")
+                    card.appendChild(and)
+                }
+                card.appendChild(createRuleRow(doc, group, index))
             }
-            card.addEventListener("click") { this.activeGroup = groupIndex }
             container.appendChild(card)
         }
         val emptyHint = doc.getElementById("tt-empty-groups") ?: return
@@ -373,7 +411,8 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
         emptyHint.setInlineStyleProperty("display", if (this.draft.groups.isEmpty()) "block" else "none")
     }
 
-    private fun createRuleRow(doc: Document, group: MutableList<TargetingRule>, rule: TargetingRule): Element {
+    private fun createRuleRow(doc: Document, group: MutableList<TargetingRule>, index: Int): Element {
+        val rule = group[index]
         val row = doc.createElement("div")
         row.setAttribute("class", "tt-rule")
         val type = this.conditionTypes[rule.type]
@@ -381,45 +420,48 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
         name.setAttribute("class", "tt-rule-name")
         name.textContent = type?.let { Component.translatable(it.titleKey).string } ?: rule.type
         row.appendChild(name)
-        val description = doc.createElement("span")
-        description.setAttribute("class", "tt-rule-desc")
-        description.textContent = type?.let { Component.translatable(it.descriptionKey).string }.orEmpty()
-        row.appendChild(description)
-        val toggle = doc.createElement("button")
-        toggle.setAttribute("type", "button")
-        toggle.setAttribute("class", "tt-button tt-rule-toggle" + if (rule.negated) " tt-negated" else "")
-        toggle.textContent =
-            if (rule.negated) tr("turret_targeting.superbwarfare.negated") else tr("turret_targeting.superbwarfare.affirmed")
-        toggle.addEventListener("click") {
-            if (this.pending) return@addEventListener
-            collectDraft()
-            rule.negated = !rule.negated
-            this.resetPreview = false
-            renderGroups(doc)
-            renderSummary(doc)
+        val actions = doc.createElement("div")
+        actions.setAttribute("class", "tt-actions")
+        val toggle = doc.createElement("div")
+        toggle.setAttribute("class", "tt-switch")
+        for (negated in listOf(false, true)) {
+            val option = doc.createElement("button")
+            option.textContent = tr(if (negated) "turret_targeting.superbwarfare.negated" else "turret_targeting.superbwarfare.affirmed")
+            if (rule.negated == negated) option.setAttribute("class", if (negated) "tt-negated" else "tt-affirmed")
+            option.addEventListener("click") {
+                if (pending || rule.negated == negated) return@addEventListener
+                collectDraft()
+                rule.negated = negated
+                resetPreview = false
+                renderGroups(doc)
+                renderFooter(doc)
+            }
+            toggle.appendChild(option)
         }
-        row.appendChild(toggle)
-        val params = doc.createElement("div")
-        params.setAttribute("class", "tt-rule-params")
-        if (type != null) {
+        actions.appendChild(toggle)
+        if (type != null && type.fields.isNotEmpty()) {
+            val params = doc.createElement("div")
+            params.setAttribute("class", "tt-rule-params")
             for (field in type.fields) {
                 createFieldControl(doc, params, field, rule)
             }
+            row.appendChild(params)
         }
-        row.appendChild(params)
         val remove = doc.createElement("button")
-        remove.setAttribute("class", "tt-button tt-rule-remove")
+        remove.setAttribute("class", "tt-remove")
         remove.setAttribute("type", "button")
-        remove.textContent = tr("turret_targeting.superbwarfare.remove_rule")
+        remove.textContent = "×"
+        remove.setAttribute("title", tr("turret_targeting.superbwarfare.remove_rule"))
         remove.addEventListener("click") {
             if (this.pending) return@addEventListener
             collectDraft()
-            group.remove(rule)
+            group.removeAt(index)
             this.resetPreview = false
             renderGroups(doc)
-            renderSummary(doc)
+            renderFooter(doc)
         }
-        row.appendChild(remove)
+        actions.appendChild(remove)
+        row.appendChild(actions)
         return row
     }
 
@@ -543,24 +585,22 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     }
 
     private fun renderLists(doc: Document) {
-        val toggle = doc.getElementById("tt-whitelist-enabled")
-        toggle?.textContent = if (this.draft.whitelistEnabled) {
-            tr("turret_targeting.superbwarfare.whitelist_on")
-        } else {
-            tr("turret_targeting.superbwarfare.whitelist_off")
+        for (whitelist in listOf(true, false)) {
+            val name = if (whitelist) "whitelist" else "blacklist"
+            val entries = if (whitelist) draft.whitelist else draft.blacklist
+            val selected = showingWhitelist == whitelist
+            val tab = doc.getElementById("tt-$name-title")
+            tab?.textContent = tr("turret_targeting.superbwarfare.$name") + "  " + entries.size
+            tab?.setAttribute("class", if (selected) "tt-selected" else "tt-tab")
+            doc.getElementById("tt-$name-panel")?.setInlineStyleProperty("display", if (selected) "block" else "none")
+            if (selected) renderListEntries(doc, "tt-$name", entries)
         }
-        toggle?.setAttribute(
-            "class",
-            "tt-button tt-whitelist-toggle" + if (this.draft.whitelistEnabled) " tt-primary" else ""
-        )
-        renderListEntries(doc, "tt-whitelist", this.draft.whitelist)
-        renderListEntries(doc, "tt-blacklist", this.draft.blacklist)
-        doc.getElementById("tt-list-hint")?.textContent =
-            if (this.draft.whitelistEnabled && this.draft.whitelist.isEmpty()) {
-                tr("turret_targeting.superbwarfare.whitelist_empty")
-            } else {
-                tr("turret_targeting.superbwarfare.list_hint")
-            }
+        val toggle = doc.getElementById("tt-whitelist-enabled")
+        toggle?.textContent = tr(if (draft.whitelistEnabled) "turret_targeting.superbwarfare.whitelist_on" else "turret_targeting.superbwarfare.whitelist_off")
+        toggle?.setAttribute("class", if (draft.whitelistEnabled) "tt-affirmed" else "tt-tab")
+        doc.getElementById("tt-list-hint")?.textContent = if (draft.whitelistEnabled && draft.whitelist.isEmpty()) {
+            tr("turret_targeting.superbwarfare.whitelist_empty")
+        } else ""
     }
 
     private fun renderListEntries(doc: Document, id: String, entries: MutableList<String>) {
@@ -596,7 +636,7 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
         for (entry in TargetingValidation.splitListEntries(input.getValue())) {
             val normalized = TargetingValidation.normalizeListEntry(entry)
             if (normalized in entries) continue
-            if (entries.size >= MAX_LIST_ENTRIES) break
+            if (entries.size >= TargetingLimits.MAX_LIST_ENTRIES) break
             entries.add(normalized)
             changed = true
         }
@@ -621,27 +661,6 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
             select.setAttribute("data-tt-built", "true")
         }
         select.setValue(this.draft.priority.name.lowercase())
-        doc.getElementById("tt-priority-hint")?.textContent = when {
-            this.draft.priority.usesHealth -> tr("turret_targeting.superbwarfare.priority_health_hint")
-            this.draft.priority == TargetingPriority.LEGACY_THREAT -> tr("turret_targeting.superbwarfare.priority_threat_hint")
-            else -> tr("turret_targeting.superbwarfare.priority_distance_hint")
-        }
-    }
-
-    private fun renderSummary(doc: Document) {
-        val summary = doc.getElementById("tt-summary") ?: return
-        if (this.draft.groups.isEmpty()) {
-            summary.textContent = tr("turret_targeting.superbwarfare.summary_all")
-            return
-        }
-        summary.textContent =
-            this.draft.groups.joinToString(" " + tr("turret_targeting.superbwarfare.or") + " ") { group ->
-                group.joinToString(" " + tr("turret_targeting.superbwarfare.and") + " ") { rule ->
-                    val title =
-                        this.conditionTypes[rule.type]?.let { Component.translatable(it.titleKey).string } ?: rule.type
-                    if (rule.negated) tr("turret_targeting.superbwarfare.not") + " " + title else title
-                }
-            }
     }
 
     private fun renderFooter() {
@@ -673,7 +692,6 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
             this.resetPreview = true
             this.draft = TargetingConfig.defaults()
             this.confirmCancel = false
-            this.activeGroup = 0
             setStatus(tr("turret_targeting.superbwarfare.reset_hint"), false, false)
             renderAll(doc)
             return
@@ -768,12 +786,13 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
 
     companion object {
         private const val HTML_PATH = "superbwarfare/screens/turret_targeting.html"
-        private const val MAX_RULES_PER_GROUP = 8
-        private const val MAX_LIST_ENTRIES = 128
+        private val STATE_CONDITIONS = setOf("on_ground", "in_water", "has_vehicle", "has_passengers", "visible", "obstructed", "has_mass")
 
         private val STATIC_ACTIONS = setOf(
             "tt-add-group",
-            "tt-add-condition",
+            "tt-close-picker",
+            "tt-whitelist-title",
+            "tt-blacklist-title",
             "tt-whitelist-enabled",
             "tt-whitelist-add",
             "tt-blacklist-add",
