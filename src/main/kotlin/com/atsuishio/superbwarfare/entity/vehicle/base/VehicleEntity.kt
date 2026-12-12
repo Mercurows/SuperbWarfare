@@ -1171,6 +1171,12 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     var wasGearUp = false
 
+    /** 当前正在循环播放的载具动画（数据 `LoopAnimation`），用于判断是否需要切换/停止。 */
+    private var playingLoopAnimation: String? = null
+
+    /** 已警告过的缺失循环动画名，避免每 tick 刷日志。 */
+    private var warnedLoopAnimations: MutableSet<String>? = null
+
     open var lastDamageSource: DamageSource? = null
         get() {
             if (this.level().gameTime - this.lastDamageStamp > 40L) {
@@ -2530,7 +2536,8 @@ open fun saveExtraTurretStates(): CompoundTag {
     /**
      * 客户端检测各座位选中武器的变化，播放武器数据 `Animations.SwitchIn` / `SwitchOut` 配置的动画。
      *
-     * 切入动画使用 `PLAY_ONCE_HOLD` 淡入并保持末帧，切出时淡出；切换瞬间还会清掉该座位的禁射击计时。
+     * 切入动画使用 `PLAY_ONCE_HOLD` 淡入并保持末帧，切出时淡出；淡入淡出按**真实时间**（数据里的秒数）
+     * 推进，和帧率无关。切换瞬间还会清掉该座位的禁射击计时。
      *
      * 首次同步（[lastSelectedWeaponNames] 为空）时按“切入当前武器”处理，保证载具出现/重载时
      * 已经处于选中状态的武器也会补上切入动画（例如发射井盖板）。
@@ -2553,11 +2560,11 @@ open fun saveExtraTurretStates(): CompoundTag {
             if (oldName != null) {
                 val oldAnimations = getGunData(oldName)?.get(GunProp.ANIMATIONS)
                 if (oldAnimations != null) {
-                    val fade = (oldAnimations.switchOutTime * 20f).roundToInt().coerceAtLeast(0)
+                    val fadeMillis = (oldAnimations.switchOutTime * 1000f).toLong().coerceAtLeast(0L)
                     oldAnimations.switchIn?.takeIf { it.isNotBlank() }
-                        ?.let { ctx.stopAnimation(it, fade) }
+                        ?.let { ctx.stopAnimationTimed(it, fadeMillis) }
                     oldAnimations.switchOut?.takeIf { it.isNotBlank() }
-                        ?.let { ctx.playAnimation(it, AnimationPlayType.PLAY_ONCE_HOLD, fadeInTicks = fade) }
+                        ?.let { ctx.playAnimationTimed(it, AnimationPlayType.PLAY_ONCE_HOLD, fadeMillis) }
                     oldAnimations.switchOutSound?.let { playWeaponSwitchSound(it) }
                 }
             }
@@ -2568,10 +2575,14 @@ open fun saveExtraTurretStates(): CompoundTag {
                     animations.switchInSound?.let { playWeaponSwitchSound(it) }
                     val switchIn = animations.switchIn?.takeIf { it.isNotBlank() }
                     if (switchIn != null) {
-                        val ticks = (animations.switchInTime * 20f).roundToInt().coerceAtLeast(0)
-                        ctx.playAnimation(switchIn, AnimationPlayType.PLAY_ONCE_HOLD, fadeInTicks = ticks)
-                        if (animations.blockShootUntilSwitchInDone && ticks > 0) {
-                            weaponSwitchInEndTick[seat] = level().gameTime + ticks
+                        val blockTicks = (animations.switchInTime * 20f).roundToInt().coerceAtLeast(0)
+                        ctx.playAnimationTimed(
+                            switchIn,
+                            AnimationPlayType.PLAY_ONCE_HOLD,
+                            (animations.switchInTime * 1000f).toLong().coerceAtLeast(0L)
+                        )
+                        if (animations.blockShootUntilSwitchInDone && blockTicks > 0) {
+                            weaponSwitchInEndTick[seat] = level().gameTime + blockTicks
                         }
                     }
                 }
@@ -2605,6 +2616,70 @@ open fun saveExtraTurretStates(): CompoundTag {
      * 子类可重写以播放载具专属音效等。
      */
     open fun onClientWeaponSwitch(seatIndex: Int, oldWeapon: String?, newWeapon: String?) {}
+
+    // ----- Client-side gear animations -----
+
+    /**
+     * 客户端检测起落架目标状态的变化，播放载具数据 `GearAnimations` 配置的收起/放下动画。
+     *
+     * 判定条件与旧 A-10 / AC-130 特写一致：按 [gearUp] 目标状态与 [synchedGearRot] 的过渡阶段
+     * 判断当前应收起还是放下；状态切换时停掉反方向动画并播放对应动画。
+     */
+    private fun tickGearAnimations(computed: DefaultVehicleData) {
+        val animations = computed.gearAnimations
+        val upName = animations.up?.takeIf { it.isNotBlank() }
+        val downName = animations.down?.takeIf { it.isNotBlank() }
+        if (upName == null && downName == null) return
+        val ctx = anim?.context ?: return
+
+        val gearUpAnimating = (gearUp && synchedGearRot > 0 && synchedGearRot < 1) || synchedGearRot == 1f
+        val gearDownAnimating = (!gearUp && synchedGearRot > 0 && synchedGearRot < 1) || synchedGearRot == 0f
+
+        if (gearUpAnimating && !wasGearUp) {
+            downName?.let { ctx.stopAnimation(it) }
+            upName?.let { ctx.playAnimation(it, AnimationPlayType.PLAY_ONCE_HOLD) }
+        } else if (gearDownAnimating && wasGearUp) {
+            upName?.let { ctx.stopAnimation(it) }
+            downName?.let { ctx.playAnimation(it, AnimationPlayType.PLAY_ONCE_HOLD) }
+        }
+        wasGearUp = gearUpAnimating
+    }
+
+    // ----- Client-side looping animation -----
+
+    /**
+     * 客户端维持载具数据 `LoopAnimation` 指定的常驻循环动画。
+     *
+     * 数据里写动画名即可（动画文件里的 clip 名）；为空则停止播放。
+     * 循环动画作为底层，其它动画定义过的骨骼会覆盖它（见 `VehicleAnimationContext.getPose`）。
+     * 动画缺失时只告警一次，不会每 tick 重复尝试。
+     */
+    private fun tickLoopAnimation(computed: DefaultVehicleData) {
+        val ctx = anim?.context ?: return
+        val desired = computed.loopAnimation.trim()
+        if (desired == playingLoopAnimation) return
+
+        playingLoopAnimation = null
+        if (desired.isEmpty()) {
+            ctx.stopLoopAnimation()
+            return
+        }
+
+        if (!ctx.animations.containsKey(desired)) {
+            ctx.stopLoopAnimation()
+            val warned = warnedLoopAnimations ?: hashSetOf<String>().also { warnedLoopAnimations = it }
+            if (warned.add(desired)) {
+                Mod.LOGGER.warn(
+                    "Vehicle {} configured loop animation '{}' not found in its animation file",
+                    type.descriptionId, desired
+                )
+            }
+            return
+        }
+
+        ctx.playLoopAnimation(desired)
+        playingLoopAnimation = desired
+    }
 
     /**
      * Returns the packet required to spawn this entity on the client,
@@ -3370,6 +3445,10 @@ open fun saveExtraTurretStates(): CompoundTag {
         // All downstream reads must use this local variable — never call computed() directly
         // inside baseTick() to avoid redundant DefaultVehicleData lookups.
         val computed = computed()
+        if (level().isClientSide) {
+            tickGearAnimations(computed)
+            tickLoopAnimation(computed)
+        }
 
         if (usesQuaternionBody()) {
             if (this.level().isClientSide) {

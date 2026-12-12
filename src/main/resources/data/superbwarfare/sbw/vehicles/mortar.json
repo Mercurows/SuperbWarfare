@@ -2,6 +2,7 @@
   "MaxHealth": 40,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
+  "LoopAnimation": "animation.mortar.loop",
   "SyncedBones": ["move_jiaojia"],
   "OBB": [
     {
