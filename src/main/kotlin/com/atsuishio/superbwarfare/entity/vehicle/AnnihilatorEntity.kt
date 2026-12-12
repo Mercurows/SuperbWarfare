@@ -245,7 +245,12 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
             if (living != null) {
                 val shootPos = gunData.get(GunProp.SHOOT_POS)
                 val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
-                sendPacketToAll(VehicleShootClientMessage(living.uuid, this.uuid, index, "Main"))
+                sendPacketToAll(
+                    VehicleShootClientMessage(
+                        living.uuid, this.uuid, index, "Main",
+                        animationName = gunData.get(GunProp.ANIMATIONS).fireName(index)
+                    )
+                )
             }
 
             gunData.shakePlayers(this)

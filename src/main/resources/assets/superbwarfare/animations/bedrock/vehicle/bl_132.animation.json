@@ -1,18 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.main.idle": {
-			"loop": true
-		},
-		"animation.main.idle.2": {
-			"loop": true
-		},
-		"animation.main.idle.3": {
-			"loop": true
-		},
-		"animation.main.idle.4": {
-			"loop": true
-		},
 		"animation.main.fire.3": {
 			"loop": "hold_on_last_frame",
 			"animation_length": 1.625,

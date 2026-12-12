@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.client.renderer.entity
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
-import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.TextureBrightnessHandler
 import com.atsuishio.superbwarfare.client.vehicle.VehicleBoneSyncClient
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
@@ -19,7 +18,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.event.ClientEventHandler
-import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.tools.RenderDistanceHelper
@@ -27,7 +25,6 @@ import com.atsuishio.superbwarfare.tools.SpritePixelHelper
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.BedrockModelRenderTypes
-import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState
 import com.google.common.cache.CacheBuilder
 import com.maydaymemory.mae.basic.ArrayPoseBuilder
 import com.maydaymemory.mae.basic.ZYXBoneTransformFactory
@@ -162,12 +159,10 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         }
 
         val flareBones = boneGroups.flareBones
-        val flareFlag = flareBones.isNotEmpty()
-        if (flareFlag) {
-            for (flare in flareBones) {
-                flare.visible = false
-                flare.rotation.rotateZ((0.15 * (Math.random() - 0.5)).toFloat())
-            }
+        if (flareBones.isNotEmpty()) {
+            // 旧炮口火光几何仍烘焙在车体模型里（部分骨骼还是火光的父级），保持隐藏；
+            // 实际火光由 [VehicleMuzzleFlash] 在武器射击点绘制。
+            flareBones.forEach { it.visible = false }
         }
 
         instance.renderToBuffer(
@@ -196,41 +191,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             )
         }
 
-        if (!isLOD && !entity.sympatheticDetonated && flareFlag) {
-            val flareModel = flareModelInstance
-
-            if (flareModel != null) {
-                for (flare in flareBones) {
-                    // 火光只跟随所属炮塔/武器站骨骼的实际可见性，不再单独解析隐藏 Id
-                    if (isFlareParentHidden(instance, flare)) continue
-                    poseStack.pushPose()
-                    poseStack.mulPoseMatrix(flare.getGlobalTransform(instance))
-                    val flareDef = flare.definition()
-                    poseStack.translate(
-                        flareDef.pivotX(), flareDef.pivotY(), flareDef.pivotZ()
-                    )
-                    poseStack.translate(0f, 0f, (0.01 * (Math.random() - 0.5)).toFloat())
-                    poseStack.scale(
-                        1 + (0.02 * (Math.random() - 0.5)).toFloat(),
-                        1 + (0.02 * (Math.random() - 0.5)).toFloat(),
-                        1 + (0.02 * (Math.random() - 0.5)).toFloat()
-                    )
-                    flareModel.renderToBuffer(
-                        poseStack,
-                        buffer,
-                        RenderType.entityTranslucentEmissive(MUZZLE_FLARE),
-                        ModRenderTypes.POLY_MESH_TRANSLUCENT_EMISSIVE.apply(MUZZLE_FLARE),
-                        packedLight,
-                        OverlayTexture.NO_OVERLAY,
-                        1f,
-                        1f,
-                        1f,
-                        1f
-                    )
-
-                    poseStack.popPose()
-                }
-            }
+        if (!isLOD && !entity.sympatheticDetonated) {
+            VehicleMuzzleFlash.render(entity, buffer, partialTick, hiddenTurretIds)
         }
 
         // 自定义图章
@@ -679,18 +641,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         )
     }
 
-    /** 火光简单跟随祖先骨骼可见性：炮塔/武器站骨骼被隐藏时自然一起隐藏。 */
-    private fun isFlareParentHidden(instance: VehicleModelInstance, flare: BoneState): Boolean {
-        var current = if (flare.parentIndex() >= 0) instance.getBone(flare.parentIndex()) else null
-        while (current != null) {
-            if (!current.visible) return true
-            val parent = current.parentIndex()
-            current = if (parent >= 0) instance.getBone(parent) else null
-        }
-        return false
-    }
-
-
     open fun getCurrentModelEntry(poseStack: PoseStack, entity: T): VehicleModelEntry? {
         val entries = entity.getModelEntries()
         return selectModelEntry(entity, entries, poseStack)
@@ -735,12 +685,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     companion object {
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
-        val MUZZLE_FLARE = Mod.loc("textures/particle/flare.png")
-        val MUZZLE_FLARE_MODEL = Mod.loc("models/bedrock/vehicle/muzzle_flare.geo.json")
-
-        val flareModelInstance by lazy {
-            VehicleModelReloadListener.getModel(MUZZLE_FLARE_MODEL)?.createInstance()
-        }
 
         @JvmStatic
         fun selectModelEntry(entity: VehicleEntity, entries: List<VehicleModelEntry>, poseStack: PoseStack): VehicleModelEntry? {

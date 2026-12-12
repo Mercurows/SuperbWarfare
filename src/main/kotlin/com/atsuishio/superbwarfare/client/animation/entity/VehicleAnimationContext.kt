@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.animation.entity
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
@@ -23,9 +24,11 @@ class VehicleAnimationContext<T>(
     var partialTick: Float = 0f
 
     private val weaponRunners = linkedMapOf<String, AnimationRunner>()
-    private val weaponIndices = hashMapOf<String, Int>()
 
     private val fadeMap = hashMapOf<String, FadeInfo>()
+
+    /** 已警告过的缺失动画名，避免每发开火都刷日志。 */
+    private val warnedMissingAnimations = hashSetOf<String>()
 
     companion object {
         val BLENDER: EulerAdditiveBlender =
@@ -59,60 +62,52 @@ class VehicleAnimationContext<T>(
                 animations[entry.name] = entry
             }
         }
-        startIdleAnimations()
     }
 
-    private fun startIdleAnimations() {
-        // 处理无编号的 idle 动画：animation.X.idle
-        for ((name, animation) in animations) {
-            if (name.startsWith("animation.") && name.endsWith(".idle")) {
-                val rest = name.removePrefix("animation.").removeSuffix(".idle")
-                val runner = AnimationRunner(animation, AnimationContext(animation.specifiedEndTimeS))
-                runner.state = AnimationPlayType.LOOP.state()
-                weaponRunners[rest] = runner
-            }
-        }
-
-        // 处理带序号的 idle 动画: animation.X.idle.1, animation.X.idle.2, etc.
-        val idlePattern = Regex("^animation\\.(.+)\\.idle\\.(\\d+)$")
-        for ((name, animation) in animations) {
-            val match = idlePattern.matchEntire(name) ?: continue
-            val weaponName = match.groupValues[1]
-            val index = match.groupValues[2].toInt()
-            val key = "$weaponName#$index"
-            val runner = AnimationRunner(animation, AnimationContext(animation.specifiedEndTimeS))
-            runner.state = AnimationPlayType.LOOP.state()
-            weaponRunners[key] = runner
-            weaponIndices[key] = index
-        }
-    }
-
-    fun fire(weaponName: String, index: Int) {
+    /**
+     * 触发开火动画。
+     *
+     * @param weaponName 武器名（snake_case），用于键位与旧命名回退
+     * @param index      发射序号（炮管索引）
+     * @param animationName 武器数据 `Animations.Fire` 解析出的动画名；为空时回退到
+     *        `animation.<weaponName>.fire[.<index>]` 的旧约定
+     */
+    fun fire(weaponName: String, index: Int, animationName: String? = null) {
         val key: String
         val fireAnimName: String
-        if (index == 0) {
+        if (!animationName.isNullOrBlank()) {
+            key = if (index == 0) weaponName else "$weaponName#$index"
+            fireAnimName = animationName
+        } else if (index == 0) {
             fireAnimName = "animation.$weaponName.fire"
             key = weaponName
         } else {
             key = "$weaponName#$index"
             val specificName = "animation.$weaponName.fire.$index"
-            if (animations.containsKey(specificName)) {
-                fireAnimName = specificName
-            } else {
+            if (!animations.containsKey(specificName)) {
                 // No specific fire animation for this index — skip silently.
                 // Falling back to the generic "animation.X.fire" would animate the
                 // wrong bones (those belong to index 0), causing all weapons to
                 // show fire when only one fired.
                 return
             }
+            fireAnimName = specificName
         }
 
-        val fireAnimation = animations[fireAnimName] ?: return
+        val fireAnimation = animations[fireAnimName] ?: run {
+            // 只对 0 号炮管的显式配置告警；index > 0 的音画后缀可能是数据里只写了单条动画名推导出来的
+            if (animationName != null && index == 0 && warnedMissingAnimations.add(fireAnimName)) {
+                Mod.LOGGER.warn(
+                    "Vehicle {} weapon '{}' configured fire animation '{}' not found in its animation file",
+                    entity.type.descriptionId, weaponName, fireAnimName
+                )
+            }
+            return
+        }
 
         val runner = AnimationRunner(fireAnimation, AnimationContext(fireAnimation.specifiedEndTimeS))
         runner.state = AnimationPlayType.PLAY_ONCE_STOP.state()
         weaponRunners[key] = runner
-        weaponIndices[key] = index
     }
 
     fun playAnimation(animationName: String?, type: AnimationPlayType, fadeInTicks: Int = 0) {
@@ -134,17 +129,8 @@ class VehicleAnimationContext<T>(
             fadeMap[animKey] = FadeInfo(animKey, false, fadeOutTicks)
         } else {
             weaponRunners.remove(animKey)
-            weaponIndices.remove(animKey)
             fadeMap.remove(animKey)
         }
-    }
-
-    private fun extractWeaponName(animationName: String?): String? {
-        if (animationName == null) return null
-        val name = animationName.removePrefix("animation.")
-        val dotIndex = name.lastIndexOf('.')
-        if (dotIndex <= 0) return null
-        return name.substring(0, dotIndex)
     }
 
     fun tick() {
@@ -159,24 +145,11 @@ class VehicleAnimationContext<T>(
         for (weaponName in completedFades) {
             val fade = fadeMap.remove(weaponName) ?: continue
             if (!fade.isFadingIn) {
-                // Fade-out complete: remove the runner and transition to idle if available
-                val index = weaponIndices[weaponName]
+                // Fade-out complete: drop the runner; there is no idle layer to fall back to.
                 weaponRunners.remove(weaponName)
-                weaponIndices.remove(weaponName)
-                val base = weaponName.substringBeforeLast('#')
-                val idleExists = if (index != null && index > 0) {
-                    animations.containsKey("animation.$base.idle.$index") ||
-                            animations.containsKey("animation.$base.idle")
-                } else {
-                    animations.containsKey("animation.$base.idle")
-                }
-                if (idleExists) {
-                    startIdle(weaponName)
-                }
             }
         }
 
-        val transitionToIdle = mutableListOf<String>()
         val toRemove = mutableListOf<String>()
 
         for ((weaponName, runner) in weaponRunners) {
@@ -184,25 +157,10 @@ class VehicleAnimationContext<T>(
             if (fadeMap[weaponName]?.isFadingIn == false) continue
             runner.tick()
             if (runner.state is StopState) {
-                val index = weaponIndices[weaponName]
-                val base = weaponName.substringBeforeLast('#')
-                val idleExists = if (index != null && index > 0) {
-                    animations.containsKey("animation.$base.idle.$index") ||
-                            animations.containsKey("animation.$base.idle")
-                } else {
-                    animations.containsKey("animation.$base.idle")
-                }
-                if (idleExists) {
-                    transitionToIdle.add(weaponName)
-                } else {
-                    toRemove.add(weaponName)
-                }
+                toRemove.add(weaponName)
             }
         }
 
-        for (weaponName in transitionToIdle) {
-            startIdle(weaponName)
-        }
         for (weaponName in toRemove) {
             weaponRunners.remove(weaponName)
         }
@@ -213,30 +171,6 @@ class VehicleAnimationContext<T>(
                 processSounds(namedSounds)
             }
         }
-    }
-
-    private fun startIdle(weaponName: String) {
-        val index = weaponIndices[weaponName]
-        val idleAnimName: String
-
-        if (index != null && index > 0) {
-            val base = weaponName.substringBeforeLast('#')
-            val specificName = "animation.$base.idle.$index"
-            idleAnimName = if (animations.containsKey(specificName)) {
-                specificName
-            } else {
-                "animation.$base.idle"
-            }
-        } else {
-            val base = weaponName.substringBeforeLast('#')
-            idleAnimName = "animation.$base.idle"
-        }
-
-        val idleAnimation = animations[idleAnimName] ?: return
-
-        val runner = AnimationRunner(idleAnimation, AnimationContext(idleAnimation.specifiedEndTimeS))
-        runner.state = AnimationPlayType.LOOP.state()
-        weaponRunners[weaponName] = runner
     }
 
     private fun processSounds(sounds: Iterable<Keyframe<ResourceLocation>>) {

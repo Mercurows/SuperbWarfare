@@ -1,29 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.main.idle": {
-			"animation_length": 0.25,
-			"bones": {
-				"glow1": {
-					"scale": 0
-				},
-				"light1": {
-					"scale": [1, 1, 0]
-				},
-				"glow2": {
-					"scale": 0
-				},
-				"light2": {
-					"scale": [1, 1, 0]
-				},
-				"glow3": {
-					"scale": 0
-				},
-				"light3": {
-					"scale": [1, 1, 0]
-				}
-			}
-		},
 		"animation.main.fire": {
 			"animation_length": 1.625,
 			"bones": {

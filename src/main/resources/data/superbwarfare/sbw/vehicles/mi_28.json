@@ -66,6 +66,9 @@
   ],
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": "animation.cannon.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:small_cannon_shell",

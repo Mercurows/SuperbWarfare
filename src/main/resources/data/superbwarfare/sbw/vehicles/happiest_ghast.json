@@ -108,6 +108,9 @@
   ],
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": ["animation.cannon.fire", "animation.cannon.fire.1"] },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.0,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:small_cannon_shell",
@@ -155,6 +158,9 @@
       }
     },
     "Main": {
+      "Animations": { "Fire": ["animation.main.fire", "animation.main.fire.1", "animation.main.fire.2", "animation.main.fire.3", "animation.main.fire.4", "animation.main.fire.5"] },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "AmmoType": [
         {
           "Ammo": "superbwarfare:extra_large_anti_ground_missile",

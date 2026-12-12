@@ -498,6 +498,18 @@ class GunProp<T, R>(
         @JvmField
         val SHOOT_ANIMATION = plainProp(DefaultGunData::shootAnimation)
 
+        /** 载具武器动画配置（开火动画等） */
+        @JvmField
+        val ANIMATIONS = plainProp(DefaultGunData::animations)
+
+        /** 载具武器：是否在射击点播放枪口火光 */
+        @JvmField
+        val HAS_MUZZLE_FLASH = plainProp(DefaultGunData::hasMuzzleFlash)
+
+        /** 载具武器：枪口火光大小倍率 */
+        @JvmField
+        val MUZZLE_FLASH_SIZE = plainProp(DefaultGunData::muzzleFlashSize)
+
         @JvmField
         val SPREAD_AMOUNT = plainProp(DefaultGunData::spreadAmount)
 

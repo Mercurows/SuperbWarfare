@@ -22,7 +22,7 @@ import org.joml.Vector3d
 class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private var generation = Long.MIN_VALUE
     private var skeleton: VehicleSkeleton? = null
-    private val fireTimes = hashMapOf<String, Float>()
+    private val fireTimes = hashMapOf<String, VehicleSkeleton.FirePlay>()
     private val warned = hashSetOf<String>()
 
     private var allowedSyncedBonesCache: Set<String>? = null
@@ -121,11 +121,16 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         }
     }
 
-    fun fire(weaponName: String, index: Int) {
+    /**
+     * 触发一次开火动画。
+     *
+     * @param animationName 武器数据里配置的开火动画名；为空时回退到按武器名推导
+     */
+    fun fire(weaponName: String, index: Int, animationName: String? = null) {
         ensureLoaded() ?: return
         val name = weaponName.camelToSnake()
         val key = if (index == 0) name else "$name#$index"
-        fireTimes[key] = age(1f)
+        fireTimes[key] = VehicleSkeleton.FirePlay(age(1f), animationName)
     }
 
     /** World-space anchor: origin at the bone pivot, local -Z as its default forward axis. */

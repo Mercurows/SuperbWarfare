@@ -137,6 +137,9 @@
   ],
   "Weapons": {
     "M61": {
+      "Animations": { "Fire": "animation.m61.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:small_cannon_shell",
@@ -179,6 +182,9 @@
       }
     },
     "Bofors": {
+      "Animations": { "Fire": "animation.bofors.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:small_cannon_shell",
@@ -222,6 +228,9 @@
       }
     },
     "M102": {
+      "Animations": { "Fire": "animation.m102.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 4.25,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:cannon_shell",

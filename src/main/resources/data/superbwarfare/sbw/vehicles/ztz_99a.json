@@ -113,6 +113,9 @@
   ],
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": "animation.cannon.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
       "DefaultFireMode": "Semi",
       "AvailableFireModes": "Semi",
@@ -178,6 +181,9 @@
       }
     },
     "MachineGun": {
+      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 1.25,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "DefaultZoom": 3,
@@ -208,6 +214,9 @@
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_5_8mm.png"
     },
     "PassengerMachineGun": {
+      "Animations": { "Fire": "animation.passenger_machine_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

@@ -64,6 +64,9 @@
   "HUDColor": "0xFFC700",
   "Weapons": {
     "MachineGun": {
+      "Animations": { "Fire": ["animation.machine_gun.fire", "animation.machine_gun.fire.1"] },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_7_92mm.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
@@ -93,6 +96,9 @@
       }
     },
     "PassengerGun": {
+      "Animations": { "Fire": "animation.passenger_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.0,
       "Template": "MachineGun",
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@NoCross",

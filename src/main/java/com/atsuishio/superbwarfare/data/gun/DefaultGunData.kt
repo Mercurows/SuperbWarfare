@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.data.StringOrObject
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeAction
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeHitbox
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeSweep
+import com.atsuishio.superbwarfare.data.gun.subdata.WeaponAnimations
 import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
@@ -393,6 +394,15 @@ data class DefaultGunData(
     // 近战命中后消耗：非创造模式下，近战真的打到目标（含只挨了命中效果、没掉血的载具）就消耗掉这把枪
     @SerialName("ConsumeOnMeleeHit")
     val consumeOnMeleeHit: Boolean = false,
+    // 动画配置：目前载具武器用 Fire 显式指定开火动画（为空时回退按武器名推导）
+    @SerialName("Animations")
+    val animations: WeaponAnimations = WeaponAnimations(),
+    // 载具武器：是否在射击点播放枪口火光
+    @SerialName("HasMuzzleFlash")
+    val hasMuzzleFlash: Boolean = false,
+    // 载具武器：枪口火光大小倍率（1.0 约等于手持枪械的 FlareSize = 1）
+    @SerialName("MuzzleFlashSize")
+    val muzzleFlashSize: Float = 1f,
 ) : IDBasedData<DefaultGunData> {
     @Transient
     @kotlinx.serialization.Transient
