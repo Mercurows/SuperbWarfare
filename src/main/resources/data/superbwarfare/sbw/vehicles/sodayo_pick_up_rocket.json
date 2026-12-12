@@ -214,7 +214,6 @@
   },
   "UpStep": 1.1,
   "Mass": 3,
-  "RotateOffsetHeight": 2.2,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",

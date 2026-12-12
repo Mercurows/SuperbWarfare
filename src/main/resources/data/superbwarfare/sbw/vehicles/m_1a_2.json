@@ -130,7 +130,6 @@
       "RecoilForce": 0.8,
       "ShootShake": [8, 10, 60],
       "Spread": 0.02,
-      "ShootAnimationTime": 20,
       "Crosshair": "@VehicleUsTank",
       "CrosshairColor": "0x66FF00",
       "Name": "weapon.superbwarfare.cannon_ap",
@@ -190,7 +189,6 @@
       "Damage": 9.5,
       "BypassesArmor": 0.3,
       "Velocity": 30,
-      "ShootAnimationTime": 1,
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
@@ -223,7 +221,6 @@
       "RecoilForce": 0.05,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "Positions": ["muzzle_passengermachinegun_1"]
@@ -271,7 +268,6 @@
   },
   "HasDecoy": true,
   "UpStep": 2.25,
-  "RotateOffsetHeight": 2.75,
   "Mass": 70,
   "TowForceFactor": 1.5,
   "DamageModifiers": [

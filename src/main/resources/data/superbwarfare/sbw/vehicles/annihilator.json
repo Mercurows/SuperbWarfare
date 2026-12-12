@@ -1,8 +1,6 @@
 {
   "MaxHealth": 1200,
   "MaxEnergy": 20000000,
-  "LaserColor": "0x00FF00",
-  "LaserScale": 0.2,
   "OBB": [
     {
       "Part": "Body",
@@ -46,7 +44,6 @@
       "Damage": 1000,
       "ExplosionDamage": 72,
       "ExplosionRadius": 16,
-      "ShootAnimationTime": 2,
       "AmmoCostPerShoot": 2000000,
       "AmmoType": "FE",
       "RecoilForce": 1.1,

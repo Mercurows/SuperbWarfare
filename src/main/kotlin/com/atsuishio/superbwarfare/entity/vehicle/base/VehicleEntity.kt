@@ -2031,9 +2031,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             define(PROPELLER_ROT, 0f)
 
             define(HORN_VOLUME, 0f)
-            define(LASER_LENGTH, 0f)
-            define(LASER_SCALE, 0f)
-            define(LASER_SCALE_O, 0f)
             define(CHARGE_PROGRESS, 0f)
             define(LIFT_OFFSET, 0f)
             define(IS_WRECK, false)
@@ -2182,16 +2179,6 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getWeaponHeat(seatIndex: Int, weaponIndex: Int): Int {
         val gunData = getGunData(seatIndex, weaponIndex) ?: return 0
         return Math.round(gunData.heat.get()).toInt()
-    }
-
-    open fun getShootAnimationTimer(weaponName: String): Int {
-        val gunData = getGunData(weaponName) ?: return 0
-        return gunData.shootAnimationTimer.get()
-    }
-
-    open fun getShootAnimationTimer(seatIndex: Int, weaponIndex: Int): Int {
-        val gunData = getGunData(seatIndex, weaponIndex) ?: return 0
-        return gunData.shootAnimationTimer.get()
     }
 
     private fun onWeaponBoneFire(living: LivingEntity?, name: String, index: Int, data: GunData) {
@@ -2886,7 +2873,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         tag.putFloat("Health", health)
         tag.putBoolean("IsWreck", isWreck)
         tag.putBoolean("EngineRunning", engineRunning())
-        tag.putFloat("LaserScale", laserScale)
 
         // 同步武器可用射击次数：超视距假实体没有同步的 GUN_DATA_MAP，
         // 战术地图聚合远程打击武器时需要备弹数据，这里用轻量的
@@ -3434,8 +3420,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             collisionCoolDown--
         }
 
-        laserScaleO = laserScale
-
         flap1LRotO = this.flap1LRot
         flap1RRotO = this.flap1RRot
         flap1L2RotO = this.flap1L2Rot
@@ -3455,15 +3439,6 @@ open fun saveExtraTurretStates(): CompoundTag {
             xRotO = quatPrevPitch
             yRotO = quatPrevYaw
             prevRoll = quatPrevRoll
-        }
-
-        if (laserScale > 0) {
-            laserScale = Math.max(laserScale - 0.1f, 0f)
-            laserScale *= 0.9f
-        }
-
-        if (laserScale == 0f) {
-            laserLength = 0f
         }
 
         if (repairCoolDown > 0) {
@@ -4866,31 +4841,17 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getVehicleTransform(ticks: Float): Matrix4d {
-        val transformV = this.getVehicleYOffsetTransform(ticks)
-        val transform = Matrix4d()
-        val worldPosition = transformPosition(transform, 0.0, -this.rotateOffsetHeight, 0.0)
-        transformV.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        return transformV
+        return this.getVehicleYOffsetTransform(ticks)
     }
 
     open fun getVehicleTransformWithCustomPitch(ticks: Float): Matrix4d {
-        val transformV = this.getVehicleYOffsetTransform(ticks)
-        val transform = Matrix4d()
-        val worldPosition = transformPosition(transform, 0.0, -this.rotateOffsetHeight, 0.0)
-        transformV.translate(worldPosition.x, worldPosition.y, worldPosition.z)
-        return transformV
+        return this.getVehicleYOffsetTransform(ticks)
     }
 
     // From Immersive_Aircraft
     open fun getVehicleYOffsetTransform(partialTicks: Float): Matrix4d {
         return VehicleVecUtils.getVehicleYOffsetTransform(this, partialTicks)
     }
-
-    open val rotateOffsetHeight: Double
-        get() = computed().rotateOffsetHeight.toDouble()
-
-    open val laserBaseScale: Double
-        get() = computed().laserScale.toDouble()
 
     open fun getVehicleFlatTransform(partialTicks: Float): Matrix4d {
         return VehicleVecUtils.getVehicleFlatTransform(this, partialTicks)
@@ -5597,9 +5558,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open val hudColor: Int
         get() = computed().hudColor.get()
 
-    open val laserColor: Int
-        get() = computed().laserColor.get()
-
     open var power by POWER
     open var deltaRot by DELTA_ROT
     open var decoyCount by DECOY_COUNT
@@ -5628,10 +5586,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     open var selectedWeapon by SELECTED_WEAPON
     open var chargeProgress by CHARGE_PROGRESS
-
-    open var laserScale by LASER_SCALE
-    open var laserScaleO by LASER_SCALE_O
-    open var laserLength by LASER_LENGTH
 
     open var serverYaw by SERVER_YAW
     open var serverPitch by SERVER_PITCH
@@ -6061,18 +6015,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         @ExcludeBvrSync("Energy")
         val ENERGY: EntityDataAccessor<Int> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.INT)
-
-        @JvmField
-        val LASER_LENGTH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        val LASER_SCALE: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        val LASER_SCALE_O: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
 
         @JvmField
         @ExcludeBvrSync("ChargeProgress")

@@ -117,7 +117,6 @@
       "Spread": 0.5,
       "HeatPerShoot": 7,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 3,
       "Crosshair": "@VehicleUsApc",
       "CrosshairColor": "0x66FF00",
       "Name": "weapon.superbwarfare.20mm_cannon_ap",
@@ -180,7 +179,6 @@
       "RecoilForce": 0.1,
       "HeatPerShoot": 4,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 2,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {
         "Positions": ["machine_gun_shoot_pos"]
@@ -211,7 +209,6 @@
   },
   "HasDecoy": true,
   "UpStep": 1.5,
-  "RotateOffsetHeight": 2.2,
   "Mass": 13.6,
   "TowForceFactor": 2.0,
   "DamageModifiers": [

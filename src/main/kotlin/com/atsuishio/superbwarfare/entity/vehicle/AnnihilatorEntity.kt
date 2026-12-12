@@ -17,9 +17,6 @@ import com.atsuishio.superbwarfare.tools.TraceTool
 import com.atsuishio.superbwarfare.tools.sendPacketToAll
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.network.syncher.EntityDataAccessor
-import net.minecraft.network.syncher.EntityDataSerializers
-import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
@@ -44,16 +41,6 @@ import java.util.*
 open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) : ArtilleryEntity(type, world) {
     init {
         this.noCulling = true
-    }
-
-    override fun defineSynchedData(builder: SynchedEntityData.Builder) {
-        super.defineSynchedData(builder)
-
-        with(builder) {
-            define(LASER_LEFT_LENGTH, 0f)
-            define(LASER_MIDDLE_LENGTH, 0f)
-            define(LASER_RIGHT_LENGTH, 0f)
-        }
     }
 
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
@@ -105,7 +92,11 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
         }
     }
 
-    private fun laserLength(pos: Vec3, living: LivingEntity?, data: GunData): Float {
+    /**
+     * 激光命中的方块处理。
+     * 光束视觉已移除，这里只保留命中后的爆炸/破坏逻辑。
+     */
+    private fun laserStrike(pos: Vec3, living: LivingEntity?, data: GunData) {
         val result = level().clip(
             ClipContext(
                 pos, pos.add(getBarrelVector(0, 1f).scale(512.0)),
@@ -123,11 +114,12 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
             Block.dropResources(this.level().getBlockState(blockPos), this.level(), blockPos, null)
             this.level().destroyBlock(blockPos, true)
         }
-
-        return pos.distanceTo(hitPos).toFloat()
     }
 
-    private fun laserLengthEntity(pos: Vec3, living: LivingEntity?, data: GunData): Float {
+    /**
+     * 激光命中的实体处理。光束视觉已移除，这里只保留命中后的伤害/爆炸逻辑。
+     */
+    private fun laserStrikeEntity(pos: Vec3, living: LivingEntity?, data: GunData) {
         if (this.level() is ServerLevel) {
             var distance = (512 * 512).toDouble()
             var hitResult = TraceTool.pickNew(pos, 512.0, getBarrelVector(0, 1f), this)
@@ -174,11 +166,9 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
                     )
                     target.invulnerableTime = 0
                     causeLaserExplode(targetPos, data, living)
-                    return pos.distanceTo(hitResult.getLocation()).toFloat()
                 }
             }
         }
-        return 512f
     }
 
     private fun causeLaserExplode(vec3: Vec3, gunData: GunData, living: Entity?) {
@@ -221,27 +211,12 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
 
             for (i in 0..9) {
                 Mod.queueServerWork(i) {
-                    this.entityData.set(
-                        LASER_LEFT_LENGTH,
-                        Math.min(
-                            laserLength(barrelLeftPos, living, gunData),
-                            laserLengthEntity(barrelLeftPos, living, gunData)
-                        )
-                    )
-                    this.entityData.set(
-                        LASER_MIDDLE_LENGTH,
-                        Math.min(
-                            laserLength(barrelMiddlePos, living, gunData),
-                            laserLengthEntity(barrelMiddlePos, living, gunData)
-                        )
-                    )
-                    this.entityData.set(
-                        LASER_RIGHT_LENGTH,
-                        Math.min(
-                            laserLength(barrelRightPos, living, gunData),
-                            laserLengthEntity(barrelRightPos, living, gunData)
-                        )
-                    )
+                    laserStrike(barrelLeftPos, living, gunData)
+                    laserStrikeEntity(barrelLeftPos, living, gunData)
+                    laserStrike(barrelMiddlePos, living, gunData)
+                    laserStrikeEntity(barrelMiddlePos, living, gunData)
+                    laserStrike(barrelRightPos, living, gunData)
+                    laserStrikeEntity(barrelRightPos, living, gunData)
                 }
             }
 
@@ -266,7 +241,6 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
                 val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
                 sendPacketToAll(VehicleShootClientMessage(living.uuid, this.uuid, index, "Main"))
             }
-            laserScale = gunData.get(GunProp.SHOOT_ANIMATION_TIME).toFloat()
 
             gunData.shakePlayers(this)
             playShootSound3p(living, gunData, barrelMiddlePos)
@@ -276,19 +250,5 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
     override fun canShoot(living: LivingEntity?): Boolean {
         val gunData = getGunData(getSeatIndex(living))
         return gunData != null && gunData.canShoot(ammoSupplier) && this.canConsume(gunData.get(GunProp.AMMO_COST_PER_SHOOT)) && !isWreck
-    }
-
-    companion object {
-        @JvmField
-        val LASER_LEFT_LENGTH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(AnnihilatorEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        val LASER_MIDDLE_LENGTH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(AnnihilatorEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        val LASER_RIGHT_LENGTH: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(AnnihilatorEntity::class.java, EntityDataSerializers.FLOAT)
     }
 }

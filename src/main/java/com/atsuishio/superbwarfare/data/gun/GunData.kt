@@ -1511,9 +1511,6 @@ class GunData private constructor(
     val heat: DoubleValue
 
     @JvmField
-    val shootAnimationTimer: IntValue
-
-    @JvmField
     val shootTimer: IntValue
 
     @JvmField
@@ -1917,9 +1914,6 @@ class GunData private constructor(
         )
         sensitivity = StateIntValue(this, { it.sensitivity }, { s, v -> s.copy(sensitivity = v) })
         heat = StateDoubleValue(this, { it.heat }, { s, v -> s.copy(heat = v) })
-        shootAnimationTimer = StateIntValue(
-            this, { it.shootAnimationTimer }, { s, v -> s.copy(shootAnimationTimer = v) }
-        )
         shootTimer = StateIntValue(this, { it.shootTimer }, { s, v -> s.copy(shootTimer = v) })
         overHeat = StateBooleanValue(this, { it.overHeat }, { s, v -> s.copy(overHeat = v) })
         zooming = StateBooleanValue(this, { it.zooming }, { s, v -> s.copy(zooming = v) })

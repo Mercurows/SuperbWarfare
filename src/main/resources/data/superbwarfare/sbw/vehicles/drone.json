@@ -32,7 +32,6 @@
     "Level": 0
   },
   "Mass": 0.0005,
-  "RotateOffsetHeight": 0.1,
   "VehicleContainerType": "Empty",
   "MountSlots": [
     {

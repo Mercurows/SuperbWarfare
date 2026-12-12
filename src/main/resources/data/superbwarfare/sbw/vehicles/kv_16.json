@@ -138,7 +138,6 @@
     "@superbwarfare:mortar_shell * 4",
     "@#superbwarfare:aa_missile * 1.5"
   ],
-  "RotateOffsetHeight": 0.5,
   "DestroyInfo": {
     "ExplosionDamage": 80,
     "ExplosionRadius": 6,

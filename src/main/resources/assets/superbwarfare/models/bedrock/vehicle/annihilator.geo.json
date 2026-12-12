@@ -397,21 +397,6 @@
 					]
 				},
 				{
-					"name": "laser1",
-					"parent": "beam",
-					"pivot": [43.25, 35.2504, -331]
-				},
-				{
-					"name": "laser2",
-					"parent": "beam",
-					"pivot": [0, 35.2504, -331]
-				},
-				{
-					"name": "laser3",
-					"parent": "beam",
-					"pivot": [-43.25, 35.2504, -331]
-				},
-				{
 					"name": "YouPaoGuan",
 					"parent": "barrel",
 					"pivot": [36, 28.8, -219],

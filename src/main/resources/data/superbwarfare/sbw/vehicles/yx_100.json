@@ -143,7 +143,6 @@
       "ShootShake": [8, 10, 60],
       "Spread": 0.02,
       "ProjectileLife": 20,
-      "ShootAnimationTime": 10,
       "Crosshair": "@VehicleUsTank",
       "CrosshairColor": "0x00ff66",
       "Name": "weapon.superbwarfare.cannon_ap",
@@ -206,7 +205,6 @@
       "RecoilForce": 0.05,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "Positions": ["muzzle_machinegun_1"],
@@ -238,7 +236,6 @@
       "Spread": 0.5,
       "HeatPerShoot": 6,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 3,
       "Crosshair": "@VehicleUsApc",
       "CrosshairColor": "0x00ff66",
       "Name": "weapon.superbwarfare.30mm_cannon_ap",
@@ -383,7 +380,6 @@
   },
   "HasDecoy": true,
   "UpStep": 2.6,
-  "RotateOffsetHeight": 2.8,
   "Mass": 100,
   "TowForceFactor": 2.0,
   "DamageModifiers": [

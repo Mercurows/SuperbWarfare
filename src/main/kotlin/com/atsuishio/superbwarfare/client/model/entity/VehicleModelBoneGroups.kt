@@ -15,7 +15,6 @@ data class VehicleModelBoneGroups(
     val rightTrackRot: List<BoneState>,
     val shell: List<BoneState>,
     val flareBones: List<BoneState>,
-    val laserBones: List<BoneState>,
     val dogTagBones: List<BoneState>,
 ) {
     companion object {
@@ -24,7 +23,6 @@ data class VehicleModelBoneGroups(
         val SHELL_PATTERN: Pattern = Pattern.compile("^shell(?<id>\\d+)$")
         val TRACK_PATTERN: Pattern = Pattern.compile("^track(?<type>Mov|Rot)(?<direction>[LR])(?<id>\\d+)$")
         val FLARE_PATTERN: Pattern = Pattern.compile("^flare.*")
-        val LASER_PATTERN: Pattern = Pattern.compile("^laser.*")
         val DOG_TAG_PATTERN: Pattern = Pattern.compile("^.*_dogTag_(?<w>\\d+)x(?<h>\\d+)$")
 
         /**
@@ -56,7 +54,6 @@ data class VehicleModelBoneGroups(
             val rightTrackRot = hashMapOf<Int, BoneState>()
 
             val flareBones = mutableListOf<BoneState>()
-            val laserBones = mutableListOf<BoneState>()
 
             val dogTagBones = mutableListOf<BoneState>()
 
@@ -136,11 +133,6 @@ data class VehicleModelBoneGroups(
                     flareBones += bone
                 }
 
-                val laserMatcher = LASER_PATTERN.matcher(name)
-                if (laserMatcher.matches()) {
-                    laserBones += bone
-                }
-
                 val dogTagMatcher = DOG_TAG_PATTERN.matcher(name)
                 if (dogTagMatcher.matches()) {
                     dogTagBones += bone
@@ -158,7 +150,6 @@ data class VehicleModelBoneGroups(
                 rightTrackRot = rightTrackRot.toSortedMap().values.toMutableList(),
                 shell = tempShell.toSortedMap().values.toMutableList(),
                 flareBones = flareBones,
-                laserBones = laserBones,
                 dogTagBones = dogTagBones,
             )
         }

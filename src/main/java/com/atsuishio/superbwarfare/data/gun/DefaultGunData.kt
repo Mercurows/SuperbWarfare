@@ -310,8 +310,6 @@ data class DefaultGunData(
     val soundInfo: SoundInfo = SoundInfo(),
     @SerialName("HandGuard")
     val handGuard: HandGuardInfo = HandGuardInfo(),
-    @SerialName("ShootAnimationTime")
-    val shootAnimationTime: Int = 0,
     @SerialName("ShootAnimation")
     val shootAnimation: String? = null,
     @SerialName("SpreadAmount")

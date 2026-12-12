@@ -341,7 +341,6 @@
   },
   "EngineSound": "superbwarfare:mi_28_engine",
   "UpStep": 1.1,
-  "RotateOffsetHeight": 1.35,
   "Mass": 12,
   "AllowFreeCam": true,
   "HasDecoy": true,
