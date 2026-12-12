@@ -124,7 +124,7 @@ object VehicleBoneSync {
         }
     }
 
-    /** Authoritative anchors: seats, dismounts, turret yaw/pitch, and weapon position/direction/HUD bones. */
+    /** Authoritative anchors for seats, dismounts, ejection, turrets, radar and weapons. */
     private fun collectGameplayBones(vehicle: VehicleEntity): Set<String> {
         val bones = LinkedHashSet<String>()
         for (seat in vehicle.computed().seats()) {
@@ -138,6 +138,9 @@ object VehicleBoneSync {
         for (turret in vehicle.turrets) {
             turret.def.yawBone.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
             turret.def.pitchBone.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+        }
+        vehicle.computed().radar?.forEach { radar ->
+            radar.direction.trim().takeIf { it.isNotEmpty() && !vehicle.isNamedShootDirection(it) }?.let { bones.add(it) }
         }
         for (gunData in vehicle.gunDataMap.values) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)

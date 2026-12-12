@@ -1,13 +1,14 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
-import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.serialization.kserializer.BoneNameSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 class RadarInfo {
     @SerialName("Direction")
-    var direction: StringOrVec3? = null
+    @Serializable(with = BoneNameSerializer::class)
+    var direction: String = "Default"
 
     @SerialName("Range")
     var range: Float = 128f
