@@ -1,6 +1,10 @@
 {
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
+  "GearAnimations": {
+    "Up": "animation.a_10.gear_up",
+    "Down": "animation.a_10.gear_down"
+  },
   "SyncedBones": ["gear", "gear2", "gear3"],
   "OBB": [
     {

@@ -39,7 +39,7 @@ class WeaponAnimations {
     @SerialName("SwitchIn")
     var switchIn: String? = null
 
-    /** 切入动画时长（秒）：淡入时长，同时也是客户端禁止射击的时长。 */
+    /** 切入动画时长（秒，真实时间、与帧率无关）：淡入时长，同时也是客户端禁止射击的时长。 */
     @JvmField
     @SerialName("SwitchInTime")
     var switchInTime: Float = 0f
@@ -49,7 +49,7 @@ class WeaponAnimations {
     @SerialName("SwitchOut")
     var switchOut: String? = null
 
-    /** 切出动画时长（秒）：切出动画的淡入、以及该武器切入动画的淡出时长。 */
+    /** 切出动画时长（秒，真实时间、与帧率无关）：切出动画的淡入、以及该武器切入动画的淡出时长。 */
     @JvmField
     @SerialName("SwitchOutTime")
     var switchOutTime: Float = 0f

@@ -1,6 +1,10 @@
 {
   "MaxHealth": 1000,
   "MaxEnergy": 40000000,
+  "GearAnimations": {
+    "Up": "animation.ac_130h.gear_up",
+    "Down": "animation.ac_130h.gear_down"
+  },
   "MouseSensitivity": 0.2,
   "DecoyMagazineSize": 32,
   "DecoyReloadTime": 600,

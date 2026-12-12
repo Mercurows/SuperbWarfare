@@ -19,6 +19,14 @@
 					}
 				}
 			}
+		},
+		"animation.mortar.loop": {
+			"loop": true,
+			"bones": {
+				"shell": {
+					"scale": 0
+				}
+			}
 		}
 	}
 }

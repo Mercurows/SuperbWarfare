@@ -2,6 +2,7 @@
   "MaxHealth": 350,
   "MaxEnergy": 5000000,
   "Gravity": 0,
+  "LoopAnimation": "animation.happiest_ghast.loop",
   "SyncedBones": ["tentacles_0", "tentacles_1", "tentacles_2", "tentacles_3", "tentacles_4", "tentacles_5", "tentacles_6", "tentacles_7", "tentacles_8"],
   "OBB": [
     {
@@ -232,8 +233,8 @@
     "AAMissile": {
       "Animations": {
         "SwitchIn": "animation.door.open",
-        "SwitchInTime": 2.0,
-        "SwitchOutTime": 1.5,
+        "SwitchInTime": 0.25,
+        "SwitchOutTime": 0.2,
         "SwitchInSound": "superbwarfare:happiest_ghast_door_open",
         "SwitchOutSound": "superbwarfare:happiest_ghast_door_close",
         "BlockShootUntilSwitchInDone": true

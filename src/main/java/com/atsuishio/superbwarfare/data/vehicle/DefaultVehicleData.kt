@@ -172,6 +172,14 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("EngineInfo")
     var engineInfo: JsonObject = JsonObject(emptyMap())
 
+    /** 起落架收放动画（留空则不播放）。 */
+    @SerialName("GearAnimations")
+    var gearAnimations: VehicleGearAnimations = VehicleGearAnimations()
+
+    /** 常驻循环播放的动画名（留空则不播放）。 */
+    @SerialName("LoopAnimation")
+    var loopAnimation: String = ""
+
     // 引擎音效
     @SerialName("EngineSound")
     var engineSound: SerializedSoundEvent = SoundEvents.EMPTY

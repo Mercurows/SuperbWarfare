@@ -25,6 +25,9 @@ class VehicleAnimationContext<T>(
 
     private val weaponRunners = linkedMapOf<String, AnimationRunner>()
 
+    /** 常驻循环动画在 [weaponRunners] 中的 key；它作为底层，其它动画会覆盖它定义过的骨骼。 */
+    private var loopRunnerKey: String? = null
+
     private val fadeMap = hashMapOf<String, FadeInfo>()
 
     /** 已警告过的缺失动画名，避免每发开火都刷日志。 */
@@ -40,11 +43,23 @@ class VehicleAnimationContext<T>(
     private data class FadeInfo(
         val weaponName: String,
         val isFadingIn: Boolean,
+        /** 按渲染帧推进的淡入淡出时长（旧接口，帧率相关）。 */
         val fadeTicks: Int,
-        var elapsed: Int = 0
+        var elapsed: Int = 0,
+        /** >0 时改用真实毫秒淡入淡出（帧率无关）。 */
+        val fadeMillis: Long = 0L,
     ) {
+        private val startNanos: Long = if (fadeMillis > 0L) System.nanoTime() else 0L
+
+        private fun progress(): Float =
+            if (fadeMillis > 0L) {
+                ((System.nanoTime() - startNanos) / 1_000_000.0 / fadeMillis.toDouble()).toFloat()
+            } else {
+                elapsed.toFloat() / fadeTicks.toFloat()
+            }
+
         fun alpha(): Float {
-            val progress = elapsed.toFloat() / fadeTicks.toFloat()
+            val progress = progress()
             return if (isFadingIn) {
                 progress.coerceIn(0f, 1f)
             } else {
@@ -52,7 +67,12 @@ class VehicleAnimationContext<T>(
             }
         }
 
-        fun isDone(): Boolean = elapsed >= fadeTicks
+        fun isDone(): Boolean =
+            if (fadeMillis > 0L) {
+                (System.nanoTime() - startNanos) / 1_000_000L >= fadeMillis
+            } else {
+                elapsed >= fadeTicks
+            }
     }
 
     init {
@@ -123,6 +143,24 @@ class VehicleAnimationContext<T>(
         }
     }
 
+    /**
+     * 与 [playAnimation] 相同，但淡入时长使用**真实毫秒数**（帧率无关）。
+     *
+     * 用于武器切换这类在数据里明确写了“多少秒”的过渡，避免高帧率下淡入快得几乎看不见。
+     */
+    fun playAnimationTimed(animationName: String?, type: AnimationPlayType, fadeMillis: Long) {
+        val animation = animations[animationName] ?: return
+        val runner = AnimationRunner(animation, AnimationContext(animation.specifiedEndTimeS))
+        runner.state = type.state()
+
+        val animKey = animationName!!.removePrefix("animation.")
+        fadeMap.remove(animKey)
+        weaponRunners[animKey] = runner
+        if (fadeMillis > 0L) {
+            fadeMap[animKey] = FadeInfo(animKey, true, 0, fadeMillis = fadeMillis)
+        }
+    }
+
     fun stopAnimation(animationName: String, fadeOutTicks: Int = 0) {
         val animKey = animationName.removePrefix("animation.")
         if (fadeOutTicks > 0 && weaponRunners.containsKey(animKey)) {
@@ -131,6 +169,42 @@ class VehicleAnimationContext<T>(
             weaponRunners.remove(animKey)
             fadeMap.remove(animKey)
         }
+    }
+
+    /** 与 [stopAnimation] 相同，但淡出时长使用**真实毫秒数**（帧率无关）。 */
+    fun stopAnimationTimed(animationName: String, fadeMillis: Long) {
+        val animKey = animationName.removePrefix("animation.")
+        if (fadeMillis > 0L && weaponRunners.containsKey(animKey)) {
+            fadeMap[animKey] = FadeInfo(animKey, false, 0, fadeMillis = fadeMillis)
+        } else {
+            weaponRunners.remove(animKey)
+            fadeMap.remove(animKey)
+        }
+    }
+
+    /**
+     * 播放常驻循环动画（载具数据 `LoopAnimation`）。
+     *
+     * 与直接 `playAnimation(..., LOOP)` 不同：循环动画作为**底层**，其它动画（开火、切换、起落架等）
+     * 定义过的骨骼会**覆盖**循环动画的对应骨骼，避免叠加把一次性动画搅乱。
+     */
+    fun playLoopAnimation(animationName: String?) {
+        stopLoopAnimation()
+        val animation = animations[animationName] ?: return
+        val animKey = animationName!!.removePrefix("animation.")
+        val runner = AnimationRunner(animation, AnimationContext(animation.specifiedEndTimeS))
+        runner.state = AnimationPlayType.LOOP.state()
+        weaponRunners[animKey] = runner
+        loopRunnerKey = animKey
+    }
+
+    /** 停止常驻循环动画。 */
+    fun stopLoopAnimation() {
+        loopRunnerKey?.let {
+            weaponRunners.remove(it)
+            fadeMap.remove(it)
+        }
+        loopRunnerKey = null
     }
 
     fun tick() {
@@ -186,18 +260,45 @@ class VehicleAnimationContext<T>(
 
     fun getPose(): Pose {
         if (weaponRunners.isEmpty()) return DummyPose.INSTANCE
-        var result: Pose = DummyPose.INSTANCE
+        val loopKey = loopRunnerKey
+        var loopPose: Pose = DummyPose.INSTANCE
+        var otherPose: Pose = DummyPose.INSTANCE
         for ((weaponName, runner) in weaponRunners) {
             var pose = runner.evaluate()
-            if (pose != DummyPose.INSTANCE) {
-                val alpha = fadeMap[weaponName]?.alpha() ?: 1f
-                if (alpha < 1f) {
-                    pose = scalePose(pose, alpha)
-                }
-                result = if (result == DummyPose.INSTANCE) pose else BLENDER.blend(result, pose)
+            if (pose == DummyPose.INSTANCE) continue
+            val alpha = fadeMap[weaponName]?.alpha() ?: 1f
+            if (alpha < 1f) {
+                pose = scalePose(pose, alpha)
+            }
+            if (weaponName == loopKey) {
+                loopPose = pose
+            } else {
+                otherPose = if (otherPose == DummyPose.INSTANCE) pose else BLENDER.blend(otherPose, pose)
             }
         }
-        return result
+        // 循环动画是底层：其它动画定义过的骨骼直接覆盖，未定义过的骨骼保留循环动画。
+        return if (loopPose == DummyPose.INSTANCE) otherPose else overlayPose(loopPose, otherPose)
+    }
+
+    /** 用 [overlay] 定义过的骨骼覆盖 [base]，未覆盖的骨骼保留 [base] 的变换。 */
+    private fun overlayPose(base: Pose, overlay: Pose): Pose {
+        if (overlay == DummyPose.INSTANCE) return base
+        if (base == DummyPose.INSTANCE) return overlay
+
+        val overridden = hashSetOf<Int>()
+        for (transform in overlay.boneTransforms) {
+            overridden.add(transform.boneIndex())
+        }
+        val builder = ArrayPoseBuilder()
+        for (transform in base.boneTransforms) {
+            if (transform.boneIndex() !in overridden) {
+                builder.addBoneTransform(transform)
+            }
+        }
+        for (transform in overlay.boneTransforms) {
+            builder.addBoneTransform(transform)
+        }
+        return builder.toPose()
     }
 
     private fun scalePose(pose: Pose, alpha: Float): Pose {
