@@ -14,7 +14,6 @@ import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.server.SyncConfig
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.DataLoader
-import com.atsuishio.superbwarfare.data.StringOrVec3
 import com.atsuishio.superbwarfare.data.gun.AmmoConsumer
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -4002,8 +4001,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (player !is Player) return
 
         for (radarInfo in radars) {
-            val stringOrVec3 = radarInfo.direction
-            val dirVec = getRadarVec(1f, stringOrVec3)
+            val dirVec = getRadarVec(1f, radarInfo.direction)
             val baseYRot = -getYRotFromVector(dirVec) + 180
 
             val config = RadarScanner.RadarConfig(
@@ -4027,32 +4025,8 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
     }
 
-    fun getRadarVec(partialTicks: Float, stringOrVec3: StringOrVec3?): Vec3 {
-        if (stringOrVec3 == null) {
-            return getViewVector(partialTicks)
-        } else if (stringOrVec3.isString) {
-            return getVectorFromString(stringOrVec3.string!!, partialTicks)
-        } else {
-            val vec3 = stringOrVec3.vec3!!
-            val worldPosition = VehicleVecUtils.transformPosition(
-                getVehicleTransform(partialTicks),
-                vec3.x + stringOrVec3.vec3.x,
-                vec3.y + stringOrVec3.vec3.y,
-                vec3.z + stringOrVec3.vec3.z
-            )
-
-            val worldPositionO = VehicleVecUtils.transformPosition(
-                getVehicleTransform(partialTicks),
-                vec3.x,
-                vec3.y,
-                vec3.z
-            )
-
-            val startPos = Vec3(worldPositionO.x, worldPositionO.y, worldPositionO.z)
-            val endPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
-            return startPos.vectorTo(endPos).normalize()
-        }
-    }
+    fun getRadarVec(partialTicks: Float, direction: String): Vec3 =
+        resolveShootDirection(direction, partialTicks) ?: getViewVector(partialTicks)
 
     override fun canFreeze() = false
 
@@ -4650,7 +4624,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         vectorTransform.containsKey(source) || source == "Bomb" || source == "Passenger" ||
             source == "ClientCamera" || source.startsWith("Barrel:") || source.startsWith("Turret:")
 
-    /** Shared by shooting, HUD and SeekDirection; named directions take precedence over model bones. */
+    /** Shared by shooting, HUD, SeekDirection and radar; named directions take precedence over model bones. */
     open fun resolveShootDirection(source: String, ticks: Float, seatIndex: Int? = null): Vec3? {
         val direction = source.trim().ifEmpty { "Default" }
         if (isNamedShootDirection(direction)) {
