@@ -1,93 +1,141 @@
 @font-face {
     font-family: TurretUI;
-    src: url("../fonts/SourceHanSansCN-Medium.otf");
+    src: url("/superbwarfare/fonts/SourceHanSansCN-Medium.otf");
 }
+
 * { box-sizing: border-box; }
-html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-body { font-family: TurretUI, sans-serif; color: #e8e9ec; font-size: 16px; background: transparent; }
-body, body * { user-select: none; }
-button { display: block; margin: 0; padding: 0; border: 0; cursor: pointer; }
-button:disabled { opacity: 0.45; }
-input, select { font-family: TurretUI, sans-serif; }
-.tt-backdrop { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: rgba(5, 6, 8, 0.74); }
+html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+body, button, input, select { font-family: TurretUI, sans-serif; font-size: 19px; color: #263238; }
+body { background: transparent; user-select: none; }
+button, input, select { margin: 0; height: 46px; padding: 0 12px; }
+button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    line-height: 42px;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 2px solid #515b5e;
+    background: #deded6;
+    box-shadow: inset 2px 2px #fffef7, inset -2px -2px #878b89;
+}
+button:hover { background: #f4f3eb; }
+button:active { box-shadow: inset 2px 2px #7c807f, inset -2px -2px #f8f7ef; }
+button:disabled { opacity: 0.5; }
+input, select, .tt-display {
+    background: #293338;
+    color: #f8f6eb;
+    border: 2px solid #747977;
+    border-right-color: #fffef7;
+    border-bottom-color: #fffef7;
+}
+input:focus, select:focus { border-color: #e7bb73; }
+.tt-backdrop { position: absolute; inset: 0; background: rgba(12, 16, 20, 0.64); }
 .tt-panel {
     position: absolute;
-    left: 40px; right: 40px; top: 24px; bottom: 24px;
-    background: rgba(17, 19, 23, 0.96);
-    border: 2px solid rgba(200, 205, 215, 0.34);
+    left: 72px;
+    right: 72px;
+    top: 4%;
+    bottom: 4%;
+    background: #d2d1c8;
+    border: 4px solid #222b30;
+    box-shadow: inset 5px 5px #fffef7, inset -5px -5px #636968;
 }
-.tt-header {
-    position: absolute; left: 0; right: 0; top: 0; height: 84px;
-    background: rgba(30, 33, 39, 0.94);
-    border-bottom: 2px solid rgba(120, 128, 140, 0.35);
+.tt-header, .tt-footer {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    padding: 0 26px;
 }
-.tt-title { position: absolute; left: 22px; top: 12px; right: 180px; height: 34px; font-size: 26px; color: #f4f5f7; white-space: nowrap; overflow: hidden; }
-.tt-state {
-    position: absolute; right: 22px; top: 16px; width: 130px; height: 26px;
-    font-size: 16px; color: #c2c6cd; background: rgba(58, 63, 72, 0.85);
-    border: 1px solid rgba(140, 148, 160, 0.4);
+.tt-header { top: 6px; height: 90px; border-bottom: 2px solid #898d89; box-shadow: 0 2px #f8f7ef; }
+#tt-title { font-size: 32px; max-width: 550px; white-space: nowrap; overflow: hidden; }
+.tt-header span { margin: 0 14px 0 46px; }
+.tt-display {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 18px;
+    color: #f2d395;
+    font-size: 21px;
 }
-.tt-limits { position: absolute; left: 22px; top: 52px; height: 22px; font-size: 14px; color: #9aa1ab; }
-.tt-left { position: absolute; left: 22px; top: 94px; bottom: 88px; width: 54%; }
-.tt-right { position: absolute; right: 22px; top: 94px; bottom: 88px; width: 38%; }
-.tt-section-title { position: absolute; left: 0; height: 24px; font-size: 19px; color: #dfe2e7; }
-.tt-left .tt-section-title { top: 0; }
-.tt-summary { position: absolute; left: 0; right: 0; top: 26px; height: 22px; font-size: 14px; color: #8f97a2; white-space: nowrap; overflow: hidden; }
-.tt-groups { position: absolute; left: 0; right: 12px; top: 54px; bottom: 58px; overflow: auto; }
-.tt-empty-groups { position: absolute; left: 0; right: 12px; bottom: 60px; height: 20px; }
-.tt-toolbar { position: absolute; left: 0; right: 12px; bottom: 0; height: 44px; display: flex; align-items: center; }
-.tt-group { position: relative; margin-bottom: 10px; padding: 8px 10px 10px 10px; background: rgba(34, 38, 45, 0.96); border: 2px solid rgba(110, 118, 130, 0.42); }
-.tt-group-head { position: relative; height: 28px; }
-.tt-group-head span { position: absolute; left: 0; top: 4px; right: 104px; height: 22px; font-size: 14px; color: #a5adb8; white-space: nowrap; overflow: hidden; }
-.tt-group-head button { position: absolute; right: 0; top: 0; width: 100px; height: 28px; margin: 0; font-size: 14px; }
-.tt-rule { position: relative; height: 70px; margin-top: 8px; background: rgba(48, 53, 62, 0.96); border: 1px solid rgba(126, 134, 148, 0.4); }
-.tt-rule-name { position: absolute; left: 10px; top: 8px; width: 180px; height: 24px; font-size: 15px; color: #eef0f3; white-space: nowrap; overflow: hidden; }
-.tt-rule-desc { position: absolute; left: 200px; right: 156px; top: 10px; height: 22px; font-size: 13px; color: #9098a3; white-space: nowrap; overflow: hidden; }
-.tt-rule-toggle { position: absolute; right: 76px; top: 6px; width: 66px; height: 28px; margin: 0; font-size: 14px; }
-.tt-rule-remove { position: absolute; right: 8px; top: 6px; width: 60px; height: 28px; margin: 0; font-size: 14px; }
-.tt-rule-params { position: absolute; left: 10px; right: 8px; top: 40px; height: 26px; display: flex; align-items: center; }
-.tt-rule-params .tt-input { height: 24px; margin-right: 8px; }
-.tt-rule-params .tt-select { height: 24px; margin-right: 8px; }
-.tt-rule-params .tt-button { height: 24px; min-width: 52px; margin: 0 8px 0 0; font-size: 13px; }
-.tt-rule-params .tt-hint { margin-right: 10px; }
-.tt-button {
-    min-width: 66px; height: 32px; padding: 0 12px; margin-right: 8px;
-    font-size: 15px; color: #e3e6ea; background: rgba(62, 68, 78, 0.96);
-    border: 1px solid rgba(140, 148, 160, 0.5);
+.tt-left, .tt-right { position: absolute; top: 122px; bottom: 110px; }
+.tt-left { left: 32px; width: 59%; }
+.tt-right { left: 64%; right: 32px; padding-left: 30px; border-left: 2px solid #939791; overflow: auto; }
+.tt-section-title { display: flex; align-items: center; height: 48px; font-size: 24px; }
+.tt-heading, .tt-group-head, .tt-rule {
+    display: flex;
+    align-items: center;
+    padding: 0 14px 0 20px;
 }
-.tt-button.tt-primary { color: #eafff3; background: rgba(47, 111, 79, 0.96); border-color: rgba(63, 140, 101, 0.9); }
-.tt-button.tt-negated { color: #ffe9dd; background: rgba(90, 58, 42, 0.96); border-color: rgba(122, 79, 56, 0.9); }
-.tt-input { width: 92px; height: 26px; padding: 0 6px; font-size: 14px; color: #eef0f3; background: rgba(12, 14, 17, 0.92); border: 1px solid rgba(126, 134, 148, 0.6); }
-.tt-input.tt-text { width: 230px; }
-.tt-select { height: 30px; padding: 0 8px; font-size: 14px; color: #eef0f3; background: rgba(12, 14, 17, 0.92); border: 1px solid rgba(126, 134, 148, 0.6); }
-.tt-hint { font-size: 13px; color: #8f97a2; }
-.tt-right .tt-section-title { top: 0; }
-.tt-whitelist-toggle { position: absolute; left: 0; top: 30px; width: 190px; height: 30px; margin: 0; }
-.tt-list-title { position: absolute; left: 0; height: 22px; font-size: 15px; color: #c7ccd3; }
-.tt-whitelist-title { top: 68px; }
-.tt-blacklist-title { top: 246px; }
-.tt-list { position: absolute; left: 0; right: 0; }
-.tt-whitelist-list { top: 92px; height: 108px; }
-.tt-blacklist-list { top: 270px; height: 108px; }
-.tt-list-entry { position: relative; height: 24px; margin-bottom: 4px; padding: 0 8px; font-size: 13px; color: #dfe2e7; background: rgba(54, 59, 69, 0.96); border: 1px solid rgba(126, 134, 148, 0.5); }
-.tt-list-entry.tt-tag { color: #cfe4ff; border-color: rgba(63, 90, 122, 0.9); }
-.tt-list-entry span { position: absolute; left: 8px; top: 3px; right: 34px; height: 18px; white-space: nowrap; overflow: hidden; }
-.tt-list-remove { position: absolute; right: 0; top: 0; width: 30px; height: 22px; margin: 0; font-size: 14px; color: #b9bec7; background: transparent; border: 0; }
-.tt-list-input-row { position: absolute; left: 0; right: 0; height: 32px; display: flex; align-items: center; }
-.tt-whitelist-row { top: 206px; }
-.tt-blacklist-row { top: 384px; }
-.tt-list-input-row .tt-input { width: 262px; margin-right: 8px; }
-.tt-list-hint { position: absolute; left: 0; right: 0; top: 424px; height: 20px; }
-.tt-right .tt-priority-title { top: 452px; }
-.tt-priority-select { position: absolute; left: 0; width: 100%; top: 478px; height: 30px; }
-.tt-priority-hint { position: absolute; left: 0; right: 0; top: 516px; height: 20px; }
-.tt-footer {
-    position: absolute; left: 0; right: 0; bottom: 0; height: 84px;
-    background: rgba(30, 33, 39, 0.94);
-    border-top: 2px solid rgba(120, 128, 140, 0.35);
+.tt-heading { justify-content: space-between; padding-left: 0; height: 48px; margin-bottom: 16px; }
+.tt-actions { display: flex; width: 216px; flex-shrink: 0; align-items: center; }
+.tt-add, .tt-switch { width: 164px; flex-shrink: 0; height: 42px; }
+.tt-add { padding: 0 4px; font-size: 18px; }
+.tt-add, .tt-switch button, .tt-remove, .tt-list-remove { line-height: 38px; }
+.tt-remove, .tt-list-remove { width: 42px; height: 42px; flex-shrink: 0; margin-left: 10px; padding: 0; font-size: 25px; }
+.tt-switch { display: flex; }
+.tt-switch button { width: 82px; flex-shrink: 0; height: 42px; padding: 0; }
+.tt-affirmed { background: #e7bb73; box-shadow: inset 2px 2px #9b7341, inset -2px -2px #ffe8b6; }
+.tt-affirmed:hover { background: #f1cb8b; }
+.tt-negated { background: #964735; color: white; box-shadow: inset 2px 2px #66372a, inset -2px -2px #cf9280; }
+.tt-negated:hover { background: #ad5641; }
+#tt-editor { position: absolute; inset: 0; overflow: auto; }
+.tt-group { background: #e4e3da; box-shadow: inset 2px 2px #999e98, inset -2px -2px #fffef7; }
+.tt-group-head { height: 62px; background: #485a63; color: white; justify-content: space-between; }
+.tt-group-head span { color: white; border-left: 7px solid #e7bb73; padding-left: 12px; font-size: 21px; }
+.tt-rule { min-height: 72px; padding-top: 14px; padding-bottom: 14px; }
+.tt-rule-name { flex: 1; min-width: 180px; overflow-wrap: anywhere; }
+.tt-rule-params { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; max-width: 410px; gap: 8px; margin-right: 20px; }
+.tt-rule-params input { width: 105px; height: 42px; text-align: center; }
+.tt-rule-params .tt-text, .tt-rule-params select { width: 320px; text-align: left; }
+.tt-rule .tt-remove, .tt-list-remove { border: 0; background: transparent; box-shadow: none; color: #485a63; }
+.tt-remove:hover, .tt-list-remove:hover { color: white; background: #964735; }
+.tt-or, .tt-and { display: flex; align-items: center; color: #485a63; font-size: 16px; }
+.tt-or { justify-content: center; height: 42px; }
+.tt-and { height: 24px; line-height: 24px; margin: -10px 16px -10px 20px; }
+.tt-and::after, .tt-or::before, .tt-or::after { content: ""; height: 2px; background: #b1b4ae; }
+.tt-and::after { flex: 1; margin-left: 12px; }
+.tt-or::before, .tt-or::after { width: 52px; margin: 0 12px; background: #939791; }
+.tt-group > .tt-hint, #tt-empty-groups { padding: 20px; }
+.tt-hint { font-size: 17px; color: #47545a; }
+#tt-picker {
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: #d2d1c8;
+    border: 2px solid #515b5e;
+    box-shadow: inset 3px 3px #fffef7, inset -3px -3px #878b89;
+    padding: 20px;
 }
-.tt-status { position: absolute; left: 22px; top: 20px; right: 430px; height: 26px; font-size: 14px; color: #9aa1ab; white-space: nowrap; overflow: hidden; }
-.tt-status.tt-error { color: #ed777d; }
-.tt-status.tt-success { color: #52fcda; }
-.tt-footer-buttons { position: absolute; right: 22px; top: 24px; height: 36px; display: flex; align-items: center; }
-.tt-button.tt-rule-toggle, .tt-button.tt-rule-remove { margin: 0; }
+#tt-picker .tt-heading { padding: 0; }
+#tt-search, #tt-priority-select { width: 100%; }
+#tt-choices { position: absolute; left: 20px; right: 20px; top: 144px; bottom: 20px; overflow: auto; }
+.tt-category { color: white; background: #485a63; padding: 8px 14px; margin-bottom: 4px; }
+.tt-choice { width: 100%; height: auto; min-height: 48px; line-height: 28px; padding: 8px 16px; white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
+.tt-choice:hover { background: #e7bb73; }
+#tt-priority-select { margin: 16px 0 26px; }
+#tt-lists-title { height: 70px; padding-top: 18px; border-top: 2px solid #939791; }
+.tt-tabs, .tt-list-input-row { display: flex; gap: 8px; margin: 12px 0 16px; }
+.tt-tabs button, .tt-list-input-row input { flex: 1; min-width: 0; }
+.tt-selected, #tt-apply {
+    background: #405965;
+    color: white;
+    box-shadow: inset 2px 2px #8399a1, inset -2px -2px #2b3c43;
+}
+.tt-selected:hover, #tt-apply:hover { background: #536f7c; }
+#tt-whitelist-enabled { height: 40px; line-height: 36px; min-width: 156px; }
+.tt-list-input-row button { width: 90px; }
+.tt-list-entry { display: flex; align-items: center; padding: 5px 8px 5px 14px; background: #e4e3da; border-bottom: 2px solid #b6bab6; }
+.tt-list-entry span { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 17px; }
+.tt-tag { color: #395b77; }
+#tt-list-hint { margin-top: 10px; font-size: 16px; }
+.tt-footer { bottom: 6px; height: 84px; border-top: 2px solid #898d89; gap: 12px; }
+.tt-footer button { min-width: 144px; }
+#tt-status { flex: 1; font-size: 16px; overflow: auto; max-height: 68px; text-align: right; }
+.tt-error { color: #932e23; }
+.tt-success { color: #28533e; }
