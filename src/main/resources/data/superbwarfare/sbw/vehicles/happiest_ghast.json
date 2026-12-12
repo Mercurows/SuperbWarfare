@@ -230,6 +230,14 @@
       "AvailableFireModes": ["Semi"]
     },
     "AAMissile": {
+      "Animations": {
+        "SwitchIn": "animation.door.open",
+        "SwitchInTime": 2.0,
+        "SwitchOutTime": 1.5,
+        "SwitchInSound": "superbwarfare:happiest_ghast_door_open",
+        "SwitchOutSound": "superbwarfare:happiest_ghast_door_close",
+        "BlockShootUntilSwitchInDone": true
+      },
       "AmmoType": [
         {
           "Ammo": "superbwarfare:large_anti_air_missile",

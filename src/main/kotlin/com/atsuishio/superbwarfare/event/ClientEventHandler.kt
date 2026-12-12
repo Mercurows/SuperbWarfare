@@ -2535,6 +2535,13 @@ object ClientEventHandler {
                 return
             }
 
+            // 武器切入动画尚未播放完毕时，客户端禁止射击（可通过武器数据关闭）。
+            // 停止计时器而不清按住状态：动画结束后按住开火键可以立即继续射击，且不会补射。
+            if (vehicle.isWeaponSwitchBlockingShoot(vehicle.getSeatIndex(player))) {
+                clientTimerVehicle.stop()
+                return
+            }
+
             var rpm = vehicle.vehicleWeaponRpm(player)
             if (rpm == 0) {
                 rpm = 240

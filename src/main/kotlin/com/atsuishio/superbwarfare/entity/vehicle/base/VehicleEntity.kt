@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
 import com.atsuishio.superbwarfare.capability.energy.SyncedEntityEnergyStorage
 import com.atsuishio.superbwarfare.capability.energy.VehicleEnergyStorage
+import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.client.animation.entity.VehicleAnimationInstance
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
@@ -2518,6 +2519,93 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
     }
 
+    // ----- Client-side weapon switch animations -----
+
+    /** 上一 tick 各座位选中的武器名，用于在客户端检测武器切换。 */
+    private var lastSelectedWeaponNames: Array<String?>? = null
+
+    /** 各座位切入动画的结束时间（客户端 gameTime，单位 tick）；只有开启禁射击的武器才会记录。 */
+    private val weaponSwitchInEndTick = hashMapOf<Int, Long>()
+
+    /**
+     * 客户端检测各座位选中武器的变化，播放武器数据 `Animations.SwitchIn` / `SwitchOut` 配置的动画。
+     *
+     * 切入动画使用 `PLAY_ONCE_HOLD` 淡入并保持末帧，切出时淡出；切换瞬间还会清掉该座位的禁射击计时。
+     *
+     * 首次同步（[lastSelectedWeaponNames] 为空）时按“切入当前武器”处理，保证载具出现/重载时
+     * 已经处于选中状态的武器也会补上切入动画（例如发射井盖板）。
+     */
+    private fun tickWeaponSwitchAnimations() {
+        val ctx = anim?.context ?: return
+        val seatCount = maxPassengers
+        val current = Array(seatCount) { getGunName(it) }
+        val previous = lastSelectedWeaponNames
+        lastSelectedWeaponNames = current
+
+        for (seat in 0 until seatCount) {
+            // 首次同步（previous 为空）时按“切入当前武器”处理，和旧版特写动画的初始化表现一致。
+            val oldName = previous?.getOrNull(seat)
+            val newName = current.getOrNull(seat)
+            if (oldName == newName) continue
+
+            weaponSwitchInEndTick.remove(seat)
+
+            if (oldName != null) {
+                val oldAnimations = getGunData(oldName)?.get(GunProp.ANIMATIONS)
+                if (oldAnimations != null) {
+                    val fade = (oldAnimations.switchOutTime * 20f).roundToInt().coerceAtLeast(0)
+                    oldAnimations.switchIn?.takeIf { it.isNotBlank() }
+                        ?.let { ctx.stopAnimation(it, fade) }
+                    oldAnimations.switchOut?.takeIf { it.isNotBlank() }
+                        ?.let { ctx.playAnimation(it, AnimationPlayType.PLAY_ONCE_HOLD, fadeInTicks = fade) }
+                    oldAnimations.switchOutSound?.let { playWeaponSwitchSound(it) }
+                }
+            }
+
+            if (newName != null) {
+                val animations = getGunData(newName)?.get(GunProp.ANIMATIONS)
+                if (animations != null) {
+                    animations.switchInSound?.let { playWeaponSwitchSound(it) }
+                    val switchIn = animations.switchIn?.takeIf { it.isNotBlank() }
+                    if (switchIn != null) {
+                        val ticks = (animations.switchInTime * 20f).roundToInt().coerceAtLeast(0)
+                        ctx.playAnimation(switchIn, AnimationPlayType.PLAY_ONCE_HOLD, fadeInTicks = ticks)
+                        if (animations.blockShootUntilSwitchInDone && ticks > 0) {
+                            weaponSwitchInEndTick[seat] = level().gameTime + ticks
+                        }
+                    }
+                }
+            }
+
+            onClientWeaponSwitch(seat, oldName, newName)
+        }
+    }
+
+    /** 在客户端本地播放武器切换音效（所有能看到该载具的客户端都会各自播放）。 */
+    private fun playWeaponSwitchSound(sound: SoundEvent) {
+        if (!level().isClientSide) return
+        level().playLocalSound(boundingBox.center.toBlockPos(), sound, soundSource, 1f, 1f, false)
+    }
+
+    /**
+     * 客户端查询：该座位当前武器的切入动画是否还没播放完毕（此时应禁止玩家射击）。
+     */
+    fun isWeaponSwitchBlockingShoot(seatIndex: Int): Boolean {
+        val end = weaponSwitchInEndTick[seatIndex] ?: return false
+        if (level().gameTime >= end) {
+            weaponSwitchInEndTick.remove(seatIndex)
+            return false
+        }
+        return true
+    }
+
+    /**
+     * 客户端武器切换回调（切换动画已由 [tickWeaponSwitchAnimations] 统一处理）。
+     *
+     * 子类可重写以播放载具专属音效等。
+     */
+    open fun onClientWeaponSwitch(seatIndex: Int, oldWeapon: String?, newWeapon: String?) {}
+
     /**
      * Returns the packet required to spawn this entity on the client,
      * utilizing Forge's network hooks to include additional spawn data.
@@ -3275,6 +3363,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     override fun baseTick() {
+        if (level().isClientSide) tickWeaponSwitchAnimations()
         if (!level().isClientSide) boneRuntime.tick()
         if (!level().isClientSide && !entityData.get(MOUNT_STATE).isEmpty) mounts.tickGuns()
         // Cache computed vehicle data for this tick.
