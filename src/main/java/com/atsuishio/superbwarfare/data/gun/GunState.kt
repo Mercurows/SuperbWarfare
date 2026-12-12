@@ -85,8 +85,6 @@ data class GunState(
     val sensitivity: Int = 0,
     @SerialName("Heat")
     val heat: Double = 0.0,
-    @SerialName("ShootAnimationTimer")
-    val shootAnimationTimer: Int = 0,
     @SerialName("ShootTimer")
     val shootTimer: Int = 0,
     @SerialName("OverHeat")

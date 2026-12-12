@@ -312,7 +312,6 @@
     "@#superbwarfare:aerial_bomb * 2",
     "All * 0.65"
   ],
-  "RotateOffsetHeight": 1.78,
   "DestroyInfo": {
     "ExplosionDamage": 800,
     "ExplosionRadius": 16,

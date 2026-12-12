@@ -228,8 +228,6 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                 Mth.lerp(partialTick.toDouble(), vehicle.xo, vehicle.x),
                 Mth.lerp(partialTick.toDouble(), vehicle.yo, vehicle.y),
                 Mth.lerp(partialTick.toDouble(), vehicle.zo, vehicle.z))
-            val root = vehicle.rotateOffsetHeight
-            transform.translate(0.0, root, 0.0)
             if (vehicle.usesQuaternionBody()) {
                 val q = Quaternionf(vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
                 transform.rotate(Quaterniond(q.x.toDouble(), q.y.toDouble(), q.z.toDouble(), q.w.toDouble()))
@@ -238,7 +236,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                 transform.rotateX(Math.toRadians(-Mth.lerp(partialTick, vehicle.xRotO, vehicle.xRot).toDouble()))
                 transform.rotateZ(Math.toRadians(-Mth.lerp(partialTick, vehicle.prevRoll, vehicle.roll).toDouble()))
             }
-            return transform.translate(0.0, -root, 0.0)
+            return transform
         }
     }
 }

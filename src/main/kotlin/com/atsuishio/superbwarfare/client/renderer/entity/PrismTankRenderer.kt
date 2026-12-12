@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.entity.vehicle.PrismTankEntity
-import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.util.Mth
@@ -25,22 +24,6 @@ class PrismTankRenderer(manager: EntityRendererProvider.Context) : GeoVehicleRen
 
         fanL?.rotation?.rotationY(rot)
         fanR?.rotation?.rotationY(rot)
-    }
-
-    override fun customLaserLength(laserBones: List<BoneState>, entity: PrismTankEntity, partialTicks: Float) {
-        for (laser in laserBones) {
-            laser.visible = false
-
-            laser.zScale = 10 * entity.laserLength
-            val scale = Mth.lerp(
-                partialTicks,
-                entity.laserScaleO,
-                entity.laserScale
-            ).coerceAtMost(1.2f)
-
-            laser.xScale = scale
-            laser.yScale = 2.8f * scale
-        }
     }
 
     override fun getBoneRotX(t: Float): Float {

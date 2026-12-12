@@ -387,18 +387,16 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
             )
         }
 
-        if (laserScale == 0f) {
-            turretAutoAimFromVector(targetVec)
-            if (calculateAngle(getShootVec(weaponName, 1f), targetVec) < 1) {
-                if (checkNoClip(target, barrelRootPos) && !data.overHeat.get()) {
-                    if (level() is ServerLevel) {
-                        if (projectileTypeStr == ProjectileMarker.RAY && chargeProgress == 1f) {
-                            rayShoot(owner, target, data)
-                            changeTargetTimer = 0
-                        } else if (getAmmoCount(weaponName) > 0 && tickCount % rpm == 0) {
-                            vehicleShoot(owner, "Main", targetPos)
-                            changeTargetTimer = 0
-                        }
+        turretAutoAimFromVector(targetVec)
+        if (calculateAngle(getShootVec(weaponName, 1f), targetVec) < 1) {
+            if (checkNoClip(target, barrelRootPos) && !data.overHeat.get()) {
+                if (level() is ServerLevel) {
+                    if (projectileTypeStr == ProjectileMarker.RAY && chargeProgress == 1f) {
+                        rayShoot(owner, target, data)
+                        changeTargetTimer = 0
+                    } else if (getAmmoCount(weaponName) > 0 && tickCount % rpm == 0) {
+                        vehicleShoot(owner, "Main", targetPos)
+                        changeTargetTimer = 0
                     }
                 }
             }
@@ -476,8 +474,6 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
 
         val pos = target.boundingBox.center
 
-        laserLength = getShootPos("Main", 1f).distanceTo(pos).toFloat()
-
         target.forceHurt(
             ModDamageTypes.causeLaserStaticDamage(this.level().registryAccess(), this, living),
             gunData.get(GunProp.DAMAGE).toFloat()
@@ -501,7 +497,6 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
             targetUUID = ""
         }
 
-        laserScale = gunData.get(GunProp.SHOOT_ANIMATION_TIME).toFloat()
         chargeProgress = 0f
         playShootSound3p(living, "Main")
 

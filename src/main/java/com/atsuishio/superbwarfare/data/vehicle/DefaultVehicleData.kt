@@ -163,12 +163,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("HUDColor")
     var hudColor: ModColor = ModColor(0x66FF00)
 
-    @SerialName("LaserColor")
-    var laserColor: ModColor = ModColor(0xFF0000)
-
-    @SerialName("LaserScale")
-    var laserScale: Float = 0.035f
-
     @SerialName("Type")
     var type: VehicleType = VehicleType.EMPTY
 
@@ -191,9 +185,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
     @SerialName("ForwardTowed")
     var forwardTowed: Boolean = true
-
-    @SerialName("RotateOffsetHeight")
-    var rotateOffsetHeight: Float = 0f
 
     @SerialName("Weapons")
     private var weapons: MutableMap<String, JsonObject> = mutableMapOf()

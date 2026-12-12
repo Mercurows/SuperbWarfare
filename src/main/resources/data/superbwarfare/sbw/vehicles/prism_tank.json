@@ -1,8 +1,6 @@
 {
   "MaxHealth": 400,
   "MaxEnergy": 20000000,
-  "LaserColor": "0x2FF6FF",
-  "LaserScale": 0.2,
   "OBB": [
     {
       "Size": [2.4, 0.8125, 3.71875],
@@ -90,7 +88,6 @@
       "Spread": 0,
       "HeatPerShoot": 50,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 2,
       "AmmoCostPerShoot": 100000,
       "AmmoType": [
         "FE",
@@ -103,7 +100,6 @@
             "Velocity": 6000000000,
             "Damage": 15,
             "HeatPerShoot": 2,
-            "ShootAnimationTime": 1,
             "AmmoCostPerShoot": 5000,
             "ExplosionDamage": 0,
             "ExplosionRadius": 0,
@@ -149,7 +145,6 @@
   },
   "HasDecoy": true,
   "UpStep": 2.25,
-  "RotateOffsetHeight": 4,
   "Mass": 25,
   "DamageModifiers": [
     "All - 13",

@@ -841,8 +841,6 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         data.heat.set(Math.max(data.heat.get() + data.get(GunProp.HEAT_PER_SHOOT), 0.0))
 
         if (data.item.enableShootTimer()) {
-            // 射击动画时长
-            data.shootAnimationTimer.set(data.get(GunProp.SHOOT_ANIMATION_TIME))
             // 载具射击后的一个特殊记时器
             data.shootTimer.set(Math.min(data.shootTimer.get() + 3, 5))
         }
@@ -1318,12 +1316,6 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
                 this.rayHitEntity(shooter, target, level, data, hitPos, shootPosition, shootDirection)
             }
             return true
-        } else {
-            val vehicle = shooter.vehicle as? VehicleEntity
-            if (vehicle != null) {
-                vehicle.laserLength = range.toFloat()
-                vehicle.laserScale = data.get(GunProp.SHOOT_ANIMATION_TIME).toFloat()
-            }
         }
 
         if (hitPos != null) {

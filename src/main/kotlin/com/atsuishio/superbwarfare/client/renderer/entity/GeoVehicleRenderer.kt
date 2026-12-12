@@ -37,7 +37,6 @@ import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 import net.minecraft.client.CameraType
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.culling.Frustum
@@ -234,72 +233,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        val laserBones = boneGroups.laserBones
-        val laserFlag = laserBones.isNotEmpty()
-        if (laserFlag) {
-            customLaserLength(laserBones, entity, partialTick)
-        }
-
-        if (!entity.sympatheticDetonated && laserFlag) {
-            for (laser in laserBones) {
-                poseStack.pushPose()
-                poseStack.mulPoseMatrix(laser.getGlobalTransform(instance))
-                val laserDef = laser.definition()
-                poseStack.translate(
-                    laserDef.pivotX(), laserDef.pivotY(), laserDef.pivotZ()
-                )
-
-                val lastPose = poseStack.last()
-                val pose = lastPose.pose()
-                val normal = lastPose.normal()
-
-                val consumerOut = buffer.getBuffer(RenderType.eyes(LASER_TEX))
-                val consumerIn = buffer.getBuffer(RenderType.eyes(LASER_TEX_IN))
-
-                val c = entity.laserColor
-
-                val color = Quaternionf(
-                    ((c shr 16) and 0xFF).toFloat(),
-                    ((c shr 8) and 0xFF).toFloat(),
-                    (c and 0xFF).toFloat(),
-                    255f
-                )
-                val colorW = Quaternionf(255f, 255f, 255f, 255f)
-
-                val scale = entity.laserBaseScale.toFloat()
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(60f))
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(60f))
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(60f))
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(60f))
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.mulPose(Axis.ZP.rotationDegrees(60f))
-
-                renderLaser(consumerOut, pose, normal, scale, color)
-                renderLaser(consumerIn, pose, normal, scale, colorW)
-
-                poseStack.popPose()
-            }
-        }
-
         // 自定义图章
         if (dogTagFlag && entity.health > 0) {
             val list = entity.dogTagIcon
@@ -454,35 +387,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 OverlayTexture.NO_OVERLAY
             )
         }
-    }
-
-    open fun customLaserLength(laserBones: List<BoneState>, entity: T, partialTicks: Float) {
-        for (laser in laserBones) {
-            laser.visible = false
-
-            laser.zScale = 10 * entity.laserLength
-            val scale = Mth.lerp(
-                partialTicks,
-                entity.laserScaleO,
-                entity.laserScale
-            ).coerceAtMost(1.2f)
-
-            laser.xScale = scale
-            laser.yScale = scale
-        }
-    }
-
-    fun renderLaser(
-        consumer: VertexConsumer,
-        pose: Matrix4f,
-        normal: Matrix3f,
-        pX: Float,
-        color: Quaternionf
-    ) {
-        vertex(consumer, pose, normal, -pX, 0f, 0, 1, color)
-        vertex(consumer, pose, normal, pX, 0f, 1, 1, color)
-        vertex(consumer, pose, normal, pX, 0.1f, 1, 0, color)
-        vertex(consumer, pose, normal, -pX, 0.1f, 0, 0, color)
     }
 
     open fun tickVariables(entity: T, entityYaw: Float, partialTicks: Float) {
@@ -746,46 +650,32 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     }
 
     open fun rotateVehicleAxis(entity: T, poseStack: PoseStack, entityYaw: Float, partialTicks: Float) {
-        val root = Vec3(0.0, entity.rotateOffsetHeight, 0.0)
         if (entity.usesQuaternionBody()) {
             // 四元数载具（直升机/固定翼）：模型旋转 = 数据四元数 * Ry(180°)
             // （模型朝 -Z、数据朝 +Z）。这里不经过欧拉分解，因此不会在 ±90° 附近丢失姿态。
             val q = Quaternionf(entity.getBodyRotation(partialTicks))
                 .mul(CAMERA_TO_MODEL_180)
-            poseStack.translate(root.x, root.y, root.z)
             poseStack.mulPose(q)
-            poseStack.translate(-root.x, -root.y, -root.z)
             return
         }
-        poseStack.rotateAround(
-            Axis.YP.rotationDegrees(-entityYaw + 180),
-            root.x.toFloat(),
-            root.y.toFloat(),
-            root.z.toFloat()
-        )
-        poseStack.rotateAround(
+        poseStack.mulPose(Axis.YP.rotationDegrees(-entityYaw + 180))
+        poseStack.mulPose(
             Axis.XP.rotationDegrees(
                 -Mth.lerp(
                     partialTicks,
                     entity.xRotO,
                     entity.xRot
                 )
-            ),
-            root.x.toFloat(),
-            root.y.toFloat(),
-            root.z.toFloat()
+            )
         )
-        poseStack.rotateAround(
+        poseStack.mulPose(
             Axis.ZP.rotationDegrees(
                 -Mth.lerp(
                     partialTicks,
                     entity.prevRoll,
                     entity.roll
                 )
-            ),
-            root.x.toFloat(),
-            root.y.toFloat(),
-            root.z.toFloat()
+            )
         )
     }
 
@@ -847,8 +737,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
         val MUZZLE_FLARE = Mod.loc("textures/particle/flare.png")
         val MUZZLE_FLARE_MODEL = Mod.loc("models/bedrock/vehicle/muzzle_flare.geo.json")
-        val LASER_TEX_IN = Mod.loc("textures/bedrock/vehicle/laser_in.png")
-        val LASER_TEX = Mod.loc("textures/bedrock/vehicle/laser.png")
 
         val flareModelInstance by lazy {
             VehicleModelReloadListener.getModel(MUZZLE_FLARE_MODEL)?.createInstance()
@@ -878,23 +766,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         ) {
             pConsumer.vertex(pPose, pX - 0.5f, pY - 0.25f, 0f).color(255, 255, 255, 255).uv(pU.toFloat(), pV.toFloat())
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(pLightmapUV).normal(pNormal, 0f, 1f, 0f).endVertex()
-        }
-
-        private fun vertex(
-            pConsumer: VertexConsumer,
-            pPose: Matrix4f,
-            pNormal: Matrix3f,
-            pX: Float,
-            pZ: Float,
-            pU: Int,
-            pV: Int,
-            color: Quaternionf
-        ) {
-            pConsumer.vertex(pPose, pX, 0f, -pZ)
-                .color(color.x.toInt(), color.y.toInt(), color.z.toInt(), color.w.toInt())
-                .uv(pU.toFloat(), pV.toFloat())
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(pNormal, 0f, 1f, 0f)
-                .endVertex()
         }
     }
 }

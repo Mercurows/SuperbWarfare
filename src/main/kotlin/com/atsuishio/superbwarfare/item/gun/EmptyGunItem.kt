@@ -123,7 +123,6 @@ class EmptyGunItem : GunItem(Properties()) {
             minTargetHeight = 0.0,
             maxTargetHeight = 0.0,
 
-            shootAnimationTime = 0,
             spreadAmount = 0,
             spreadAngle = 0,
             apDurability = 0,

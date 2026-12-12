@@ -372,11 +372,7 @@ object VehicleVecUtils {
         val transform = Matrix4d()
         transform.translate(
             Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-            Mth.lerp(
-                partialTicks.toDouble(),
-                vehicle.yo + vehicle.rotateOffsetHeight,
-                vehicle.y + vehicle.rotateOffsetHeight
-            ),
+            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
         if (vehicle.usesQuaternionBody()) {
@@ -411,11 +407,7 @@ object VehicleVecUtils {
         val transform = Matrix4d()
         transform.translate(
             Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-            Mth.lerp(
-                partialTicks.toDouble(),
-                vehicle.yo + vehicle.rotateOffsetHeight,
-                vehicle.y + vehicle.rotateOffsetHeight
-            ),
+            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
         if (vehicle.usesQuaternionBody()) {

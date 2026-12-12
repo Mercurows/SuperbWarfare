@@ -46,7 +46,6 @@
     "FloatHeight": 0.5
   },
   "UpStep": 1.1,
-  "RotateOffsetHeight": 1,
   "Mass": 0.05,
   "TowForceFactor": 10.0,
   "DamageModifiers": ["minecraft:lava * 2.667", "All * 0.75", "@minecraft:tnt * 3", "@minecraft:tnt_minecart * 3"],

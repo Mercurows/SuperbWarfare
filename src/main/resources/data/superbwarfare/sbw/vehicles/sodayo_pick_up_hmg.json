@@ -96,7 +96,6 @@
       "RecoilForce": 0.15,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 1,
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
@@ -129,7 +128,6 @@
   },
   "UpStep": 1.1,
   "Mass": 3,
-  "RotateOffsetHeight": 2.2,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",

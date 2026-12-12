@@ -134,7 +134,7 @@ object VehicleCameraUtils {
     }
 
     /**
-     * 计算第三人称骨骼在载具逻辑（数据）坐标系中的偏移（相对 rotateOffsetHeight 枢轴）。
+     * 计算第三人称骨骼在载具逻辑（数据）坐标系中的偏移（相对载具原点）。
      */
     @JvmStatic
     fun getThirdPersonBoneOffset(vehicle: VehicleEntity, partialTicks: Float, seatIndex: Int): Vec3? {
@@ -146,9 +146,9 @@ object VehicleCameraUtils {
             return null
         }
         val modelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
-        // 模型坐标 -> 数据坐标：data = C * model，C = Ry(180°) => (-x, y, -z)；再扣除 rotateOffsetHeight 枢轴
+        // 模型坐标 -> 数据坐标：data = C * model，C = Ry(180°) => (-x, y, -z)
         val dataX = -modelPosition.x.toDouble()
-        val dataY = modelPosition.y.toDouble() - vehicle.rotateOffsetHeight
+        val dataY = modelPosition.y.toDouble()
         val dataZ = -modelPosition.z.toDouble()
         return Vec3(dataX, dataY, dataZ)
     }
@@ -280,8 +280,6 @@ object VehicleCameraUtils {
             Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
         )
 
-        val root = vehicle.rotateOffsetHeight
-        transform.translate(0.0, root, 0.0)
         if (vehicle.usesQuaternionBody()) {
             val q = Quaternionf(vehicle.getBodyRotation(partialTicks))
                 .mul(Quaternionf().rotationY(Math.PI.toFloat()))
@@ -309,7 +307,6 @@ object VehicleCameraUtils {
                 )
             )
         }
-        transform.translate(0.0, -root, 0.0)
 
         return transform
     }

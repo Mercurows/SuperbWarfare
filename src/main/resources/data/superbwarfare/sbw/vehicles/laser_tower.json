@@ -25,8 +25,6 @@
     "MinTargetSize": 0.1,
     "SeekEnergyCost": 500
   },
-  "LaserColor": "0xFF0000",
-  "LaserScale": 0.035,
   "Weapons": {
     "Main": {
       "DefaultFireMode": "Auto",
@@ -37,7 +35,6 @@
       "Gravity": 0,
       "Damage": 15,
       "Spread": 0,
-      "ShootAnimationTime": 3,
       "AmmoType": "FE",
       "AmmoCostPerShoot": 4500,
       "ShootPos": {

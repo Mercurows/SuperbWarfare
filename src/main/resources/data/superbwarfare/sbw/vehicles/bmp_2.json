@@ -190,7 +190,6 @@
       "HeatPerShoot": 4,
       "NaturalCooldown": 1,
       "RecoilForce": 0.62,
-      "ShootAnimationTime": 3,
       "Spread": 1,
       "ProjectileLife": 40,
       "Crosshair": "@VehicleRuApc",
@@ -254,7 +253,6 @@
       "Damage": 9.5,
       "BypassesArmor": 0.3,
       "Velocity": 30,
-      "ShootAnimationTime": 1,
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
@@ -394,7 +392,6 @@
   },
   "HasDecoy": true,
   "UpStep": 2.25,
-  "RotateOffsetHeight": 2.7,
   "Mass": 14.6,
   "TowForceFactor": 2.0,
   "DamageModifiers": [

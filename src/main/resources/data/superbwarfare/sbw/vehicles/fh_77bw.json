@@ -104,7 +104,6 @@
       "ShootShake": [12, 14, 80],
       "Spread": 0.06,
       "ProjectileLife": 800,
-      "ShootAnimationTime": 30,
       "Crosshair": "@VehicleRuApc",
       "CrosshairColor": "0x00ff66",
       "Name": "weapon.superbwarfare.cannon_ap",
@@ -176,7 +175,6 @@
       "RecoilForce": 0.1,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "ShootAnimationTime": 1,
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {

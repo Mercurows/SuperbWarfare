@@ -63,7 +63,6 @@
       "Spread": 0.35,
       "HeatPerShoot": 1.2,
       "NaturalCooldown": 0.5,
-      "ShootAnimationTime": 3,
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@VehicleCnHpjZooming",
       "Name": "weapon.superbwarfare.30mm_cannon_ap",

@@ -35,7 +35,6 @@
   "UpStep": 1.1,
   "Mass": 0.02,
   "TowForceFactor": 10,
-  "RotateOffsetHeight": 0.5,
   "AllowFreeCam": true,
   "SendHitParticles": false,
   "DamageModifiers": [

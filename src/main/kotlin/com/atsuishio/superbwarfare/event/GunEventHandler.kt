@@ -344,7 +344,6 @@ object GunEventHandler {
         redrawExtraAmmo(shooter, data)
 
         // Decrement animation and firing cooldown timers
-        data.shootAnimationTimer.set(max(data.shootAnimationTimer.get() - budget, 0))
         data.shootTimer.set(max(data.shootTimer.get() - budget, 0))
 
         if (inMainHand) {

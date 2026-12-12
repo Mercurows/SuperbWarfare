@@ -96,7 +96,6 @@
       "Template": "MachineGun",
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@NoCross",
-      "ShootAnimationTime": 1,
       "SoundInfo": {
         "Fire1P": "superbwarfare:mg_17_fire_1p",
         "Fire3P": "superbwarfare:mg_17_fire_3p",
@@ -232,7 +231,6 @@
     "@#superbwarfare:aerial_bomb * 2",
     "All * 0.7"
   ],
-  "RotateOffsetHeight": 1.78,
   "DestroyInfo": {
     "ExplosionDamage": 300,
     "ExplosionRadius": 8,

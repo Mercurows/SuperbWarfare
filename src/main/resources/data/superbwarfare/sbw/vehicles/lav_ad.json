@@ -199,7 +199,6 @@
   },
   "HasDecoy": true,
   "UpStep": 1.5,
-  "RotateOffsetHeight": 2.2,
   "Mass": 16,
   "TowForceFactor": 2.0,
   "DamageModifiers": [

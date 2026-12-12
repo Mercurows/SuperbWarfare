@@ -52,7 +52,6 @@
       "ShootShake": [12, 14, 80],
       "Spread": 0.05,
       "ProjectileLife": 800,
-      "ShootAnimationTime": 30,
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@VehicleCommonCannonZooming",
       "Name": "weapon.superbwarfare.cannon_ap",

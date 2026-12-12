@@ -303,7 +303,6 @@
     "FloatHeight": 3.2
   },
   "UpStep": 1.1,
-  "RotateOffsetHeight": 2,
   "Mass": 4,
   "TowForceFactor": 8.0,
   "HasDecoy": true,

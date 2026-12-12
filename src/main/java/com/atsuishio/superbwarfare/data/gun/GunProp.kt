@@ -496,9 +496,6 @@ class GunProp<T, R>(
         val RAIL_INFO = complexProp(DefaultGunData::railInfo) { it }
 
         @JvmField
-        val SHOOT_ANIMATION_TIME = plainProp(DefaultGunData::shootAnimationTime)
-
-        @JvmField
         val SHOOT_ANIMATION = plainProp(DefaultGunData::shootAnimation)
 
         @JvmField

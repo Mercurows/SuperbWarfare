@@ -465,11 +465,6 @@
 					]
 				},
 				{
-					"name": "laser",
-					"parent": "barrel",
-					"pivot": [0, 22.2505, 0]
-				},
-				{
 					"name": "bone6",
 					"parent": "barrel",
 					"pivot": [0, 22.25, -6],
