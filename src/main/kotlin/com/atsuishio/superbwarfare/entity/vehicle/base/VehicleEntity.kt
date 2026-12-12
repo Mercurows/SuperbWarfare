@@ -5317,11 +5317,10 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     }
 
     open fun getEjectionPosition(passenger: LivingEntity, index: Int): Vec3 {
-        val dismountInfo = computed().seats().getOrNull(index)?.dismountInfo
-        val position = dismountInfo?.ejectPosition ?: return passenger.position()
-        // EjectPosition is a separate vehicle-local offset, not relative to the dismount anchor.
-        val worldPosition = transformPosition(getVehicleTransform(1f), position.x, position.y, position.z)
-        return Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
+        val name = computed().seats().getOrNull(index)?.dismountInfo?.ejectPosition?.trim()
+        if (name.isNullOrEmpty()) return passenger.position()
+        return getBonePosition(name, 1f)?.takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
+            ?: passenger.position()
     }
 
     open fun allowEjection(seatIndex: Int) =
@@ -5334,25 +5333,11 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open fun getEjectionMovement(entity: LivingEntity?, index: Int): Vec3 {
         val dismountInfo = this.computed().seats().getOrNull(index)?.dismountInfo ?: return deltaMovement
 
-        val force = dismountInfo.ejectForce
-        val stringOrVec3 = dismountInfo.ejectDirection
-
-        if (stringOrVec3 == null) {
-            return deltaMovement.add(getUpVec(1f).scale(force))
-        } else if (stringOrVec3.isString) {
-            return deltaMovement.add(
-                getVectorFromString(
-                    stringOrVec3.string!!,
-                    1f,
-                    getSeatIndex(entity)
-                ).scale(force)
-            )
-        } else {
-            val vec3 = stringOrVec3.vec3!!
-            // Numeric ejection directions remain vehicle-local; translation must not affect them.
-            val direction = getVehicleTransform(1f).transformDirection(Vector3d(vec3.x, vec3.y, vec3.z))
-            return deltaMovement.add(Vec3(direction.x, direction.y, direction.z).normalize().scale(force))
-        }
+        val direction = dismountInfo.ejectDirection.trim().takeIf { it.isNotEmpty() }
+            ?.let { getBoneDirection(it, 1f) }
+            ?.takeIf { it.lengthSqr() > 0.0 }
+            ?: getUpVec(1f)
+        return deltaMovement.add(direction.scale(dismountInfo.ejectForce))
     }
 
     open val vehicleIcon: ResourceLocation?

@@ -7541,6 +7541,12 @@
 					"name": "dismount_1",
 					"parent": "root",
 					"pivot": [19.2, 6, -45.6]
+				},
+				{
+					"name": "eject_1",
+					"parent": "root",
+					"pivot": [0, 50.4, -44.4],
+					"rotation": [-90, 0, 0]
 				}
 			]
 		}

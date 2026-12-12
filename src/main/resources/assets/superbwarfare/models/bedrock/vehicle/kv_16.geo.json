@@ -2529,6 +2529,12 @@
 					"pivot": [25.6, 3.6, 7]
 				},
 				{
+					"name": "eject_1",
+					"parent": "root",
+					"pivot": [0, 3.6, 7],
+					"rotation": [-90, 0, 0]
+				},
+				{
 					"name": "muzzle_machinegun_1",
 					"parent": "root",
 					"pivot": [-10.24, 5.696, -16.73]
