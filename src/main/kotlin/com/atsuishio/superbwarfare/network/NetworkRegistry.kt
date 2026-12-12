@@ -53,6 +53,7 @@ fun initializeNetwork() {
     playToClient<GunMuzzleFxMessage>()
     playToClient<MountedGunSoundMessage>()
     registerTurretTargetingPayloads()
+    playToClient<VehicleLaserMessage>()
 }
 
 private fun <T : PacketPayload> registerManualPayload(

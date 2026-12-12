@@ -4,19 +4,23 @@ import com.atsuishio.superbwarfare.data.PMC
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.entity.vehicle.PrismTankEntity
+import com.atsuishio.superbwarfare.data.gun.ShootParameters
+import com.atsuishio.superbwarfare.config.server.ExplosionConfig
+import com.atsuishio.superbwarfare.entity.projectile.DestroyableProjectile
+import com.atsuishio.superbwarfare.entity.vehicle.base.arcImpact
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.RegistryName
 import com.atsuishio.superbwarfare.item.gun.GunItem
-import com.atsuishio.superbwarfare.world.phys.EntityResult
+import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerLevel
+import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.capabilities.ForgeCapabilities
 import net.minecraftforge.common.util.LazyOptional
@@ -47,8 +51,9 @@ open class VehicleGunItem : GunItem(Properties()) {
                 && data.get(GunProp.HEAT_PER_SHOOT) <= (100 + data.get(GunProp.HEAT_PER_SHOOT) - data.heat.get())
                 && !data.reloading()
                 && (data.get(GunProp.BOLT_ACTION_TIME) <= 0 || !data.bolt.needed.get())
-                && shooter.getAmmo(data) >= data.primaryAmmoCostPerShoot()
-                // 附加弹药来源（如电量）也必须充足
+                // Clients only have the replicated inventory count; the server owns the actual supply.
+                && (if (shooter.level().isClientSide) shooter.getAmmo(data) >= data.primaryAmmoCostPerShoot()
+                    else data.hasEnoughPrimaryAmmoToShoot(shooter))
                 && data.selectedAmmoConsumer().hasEnoughExtraAmmo(data, shooter)
     }
 
@@ -65,34 +70,46 @@ open class VehicleGunItem : GunItem(Properties()) {
         list.add(Component.translatable("des.superbwarfare.vehicle_gun").withStyle(ChatFormatting.RED))
     }
 
-    // TODO 去掉特判
-    override fun onRayHitEntity(
-        shooter: Entity?,
-        level: ServerLevel,
-        data: GunData,
-        result: EntityResult,
-        shootPosition: Vec3?,
-        shootDirection: Vec3?
-    ) {
-        super.onRayHitEntity(shooter, level, data, result, shootPosition, shootDirection)
+    override fun shootRay(parameters: ShootParameters): Boolean {
+        val source = parameters.ammoSupplier as? VehicleEntity ?: return super.shootRay(parameters)
+        return source.vehicleRays.start(parameters) { shot, hit ->
+            val level = shot.level
+            val data = shot.data
+            val actor = shot.shooter ?: source
+            val pos = hit.location
+            val target = (hit as? EntityHitResult)?.entity
+            if (target != null) {
+                rayHitEntity(actor, target, level, data, pos, shot.shootPosition, shot.shootDirection)
+            } else if (hit is BlockHitResult) {
+                onRayHitBlock(actor, level, null, data, shot.shootDirection, hit, pos)
+            }
 
-        val prismTank = shooter?.vehicle as? PrismTankEntity ?: return
-        prismTank.hitEntity(result.hitVec, data, shooter)
-    }
-
-    override fun onRayHitBlock(
-        shooter: Entity?,
-        level: ServerLevel,
-        target: Entity?,
-        data: GunData,
-        shootDirection: Vec3?,
-        result: BlockHitResult,
-        pos: Vec3
-    ) {
-        super.onRayHitBlock(shooter, level, target, data, shootDirection, result, pos)
-
-        val prismTank = shooter?.vehicle as? PrismTankEntity ?: return
-        prismTank.hitBlock(result.getLocation(), data, shooter)
+            val radius = data.get(GunProp.EXPLOSION_RADIUS).toFloat()
+            when (val impact = data.get(GunProp.RAY).bounded().impact) {
+                "Blast" -> {
+                    if (radius > 0) source.createCustomExplosion()
+                        .damage(data.get(GunProp.EXPLOSION_DAMAGE).toFloat()).radius(radius)
+                        .penetrationRatio(data.get(GunProp.EXPLOSION_PENETRATION_RATIO).toFloat())
+                        .attacker(actor).position(pos).explode()
+                    if (hit is BlockHitResult && ExplosionConfig.EXPLOSION_DESTROY.get() &&
+                        ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() &&
+                        level.getBlockState(hit.blockPos).getDestroySpeed(level, hit.blockPos) >= 0f) {
+                        level.destroyBlock(hit.blockPos, true)
+                    }
+                }
+                "Static", "Arc" -> {
+                    val arc = radius > 0 && impact == "Arc"
+                    if (arc) source.arcImpact(pos, data, actor)
+                    if (impact == "Static" && target != null) target.remainingFireTicks = 40
+                    level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y, pos.z, if (arc) 24 else 4, 0.0, 0.0, 0.0, 0.1)
+                    level.sendParticles(ParticleTypes.LAVA, pos.x, pos.y, pos.z, if (arc) 8 else 2, 0.0, 0.0, 0.0, 0.2)
+                    if (target is Projectile && target !is DestroyableProjectile) {
+                        source.createCustomExplosion().damage(5f).radius(1f).keepBlock().attacker(actor).position(pos).explode()
+                        target.discard()
+                    }
+                }
+            }
+        }
     }
 
     override fun playFireSounds(data: GunData, shooter: Entity?, zoom: Boolean) {

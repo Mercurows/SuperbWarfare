@@ -31,6 +31,7 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.item.ItemScreenProvider
 import com.atsuishio.superbwarfare.item.gun.GunItem.Companion.HANDLING_WEIGHT_SCALE
 import com.atsuishio.superbwarfare.item.gun.GunItem.Companion.resolveShootDirection
+import com.atsuishio.superbwarfare.item.gun.vehicle.VehicleSalvoHandler
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.network.message.receive.GunMuzzleFxMessage
 import com.atsuishio.superbwarfare.network.message.receive.MountedGunSoundMessage
@@ -593,16 +594,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         data.hideBulletChain.set(true)
     }
 
-    /**
-     * 服务端在开火后的额外行为
-     */
-    open fun afterShoot(parameters: ShootParameters) {
-        val data = parameters.data
-        val shooter = parameters.shooter
-        val ammoSupplier = parameters.ammoSupplier
-
-        postEvent(ShootEvent.Post(parameters))
-
+    private fun consumeShotAmmo(data: GunData, ammoSupplier: Entity?) {
         // 弹匣分支按主来源口径扣（弹匣型能量武器一发只扣 1 发，而不是 AmmoCostPerShoot 点 FE）；
         // 背包分支没有弹匣，每发就是直接扣 AmmoCostPerShoot 点 FE
         if (!data.useBackpackAmmo()) {
@@ -613,6 +605,18 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
 
         // 消耗每发附加弹药来源（如泰瑟枪的电量）
         data.selectedAmmoConsumer().consumeExtraAmmo(data, ammoSupplier)
+    }
+
+    /**
+     * 服务端在开火后的额外行为
+     */
+    open fun afterShoot(parameters: ShootParameters) {
+        val data = parameters.data
+        val shooter = parameters.shooter
+        val ammoSupplier = parameters.ammoSupplier
+
+        postEvent(ShootEvent.Post(parameters))
+        consumeShotAmmo(data, ammoSupplier)
 
         if (!data.hasEnoughAmmoToShoot(ammoSupplier)) {
             data.burstAmount.reset()
@@ -806,6 +810,9 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         val ammoSupplier = parameters.ammoSupplier
         val zoom = parameters.zoom
 
+        val salvo = VehicleSalvoHandler.plan(parameters, chargeAction?.cost ?: 0)
+        if (salvo != null && salvo.positions.isEmpty()) return
+
         // 开火前事件
         data.item.beforeShoot(parameters)
 
@@ -814,17 +821,27 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         // 生成所有子弹
         val spreadPattern = data.get(GunProp.SPREAD_PATTERN)
         val spreadRotation = data.attachment.getRotation(AttachmentType.MUZZLE)
-        val spreadDirections = ProjectileSpreadTool.generateDirections(
-            this.random,
-            parameters.shootDirection,
-            parameters.spread,
-            projectileAmount,
-            spreadPattern,
-            spreadRotation
-        )
+        fun firePosition(shot: ShootParameters): Boolean {
+            val directions = ProjectileSpreadTool.generateDirections(
+                this.random, shot.shootDirection, shot.spread, projectileAmount, spreadPattern, spreadRotation
+            )
+            repeat(projectileAmount) { index ->
+                if (!shootBullet(shot.copy(shootDirection = directions[index]))) return salvo != null && index > 0
+            }
+            return true
+        }
 
-        repeat(projectileAmount) { index ->
-            if (!shootBullet(parameters.copy(shootDirection = spreadDirections[index]))) return
+        if (salvo == null) {
+            if (!firePosition(parameters)) return
+        } else {
+            var fired = 0
+            for (shot in salvo.positions) {
+                if (!firePosition(shot)) break
+                fired++
+            }
+            if (fired == 0) return
+            // afterShoot pays for the first position. Only repeat resource debits, never trigger hooks.
+            if (salvo.perPosition) repeat(fired - 1) { consumeShotAmmo(data, ammoSupplier) }
         }
 
         if (!parameters.mounted && shooter is LivingEntity && parameters.ammoSupplier === shooter && shooter.mainHandItem.item is GunItem) {
@@ -1309,23 +1326,10 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
             target = entityHitResult.entity
         }
 
-        if (pos != null && hitPos != null) {
-            if (shootPosition.distanceToSqr(pos) < shootPosition.distanceToSqr(hitPos)) {
-                this.onRayHitBlock(shooter, level, target, data, shootDirection, blockHitResult, pos)
-            } else {
-                this.rayHitEntity(shooter, target, level, data, hitPos, shootPosition, shootDirection)
-            }
-            return true
-        }
-
-        if (hitPos != null) {
-            this.rayHitEntity(shooter, target, level, data, hitPos, shootPosition, shootDirection)
-            return true
-        }
-
-        if (pos != null) {
+        if (pos != null && (hitPos == null || shootPosition.distanceToSqr(pos) < shootPosition.distanceToSqr(hitPos))) {
             this.onRayHitBlock(shooter, level, target, data, shootDirection, blockHitResult, pos)
-            return true
+        } else if (hitPos != null) {
+            this.rayHitEntity(shooter, target, level, data, hitPos, shootPosition, shootDirection)
         }
 
         return true

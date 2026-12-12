@@ -511,6 +511,15 @@ class GunProp<T, R>(
         val MUZZLE_FLASH_SIZE = plainProp(DefaultGunData::muzzleFlashSize)
 
         @JvmField
+        val LASER_EFFECT = complexProp(DefaultGunData::laserEffect) { it?.bounded() }
+
+        @JvmField
+        val SALVO = complexProp(DefaultGunData::salvo) { it.bounded() }
+
+        @JvmField
+        val RAY = complexProp(DefaultGunData::ray) { it.bounded() }
+
+        @JvmField
         val SPREAD_AMOUNT = plainProp(DefaultGunData::spreadAmount)
 
         @JvmField

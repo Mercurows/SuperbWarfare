@@ -1,38 +1,26 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
-import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.gun.melee.ProjectileMarker
 import com.atsuishio.superbwarfare.data.gun.melee.normalizeProjectileMarker
 import com.atsuishio.superbwarfare.entity.getValue
-import com.atsuishio.superbwarfare.entity.projectile.DestroyableProjectile
-import com.atsuishio.superbwarfare.entity.projectile.SmallCannonShellEntity
 import com.atsuishio.superbwarfare.entity.setValue
+import com.atsuishio.superbwarfare.entity.projectile.SmallCannonShellEntity
 import com.atsuishio.superbwarfare.entity.vehicle.ai.TowerAI
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.CompiledTargeting
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingCompileException
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingCompiler
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
-import com.atsuishio.superbwarfare.init.ModDamageTypes
-import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.container.ContainerBlockItem
 import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
-import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.serialization.decodeFromCompoundTag
 import com.atsuishio.superbwarfare.serialization.encodeToCompoundTag
-import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
-import com.atsuishio.superbwarfare.tools.SeekTool
 import com.atsuishio.superbwarfare.tools.VectorTool.calculateAngle
-import com.atsuishio.superbwarfare.tools.forceHurt
-import com.atsuishio.superbwarfare.tools.sendPacket
-import net.minecraft.core.Holder
-import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.nbt.Tag
-import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
@@ -46,7 +34,6 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
-import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.OwnableEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
@@ -342,12 +329,12 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
         // ⚠ 必须走 `normalizeProjectileMarker()`（`trim().lowercase().removePrefix("@")`）。
         // 引擎保留标记在数据里写作 `"@ray"`（见 `ProjectileMarker` 的约定），
         // 只 trim+lowercase 会得到 `"@ray"`，下面所有与 `ProjectileMarker.RAY` 的比较全部落空：
-        // chargeProgress 永远到不了 1，`rayShoot` 永不触发 —— 表现为炮塔能索敌、能转炮，
+        // chargeProgress 永远到不了 1，`vehicleShoot` 永不触发 —— 表现为炮塔能索敌、能转炮，
         // 但一发都不打。`GunItem` 那边用的是归一化后的写法，这里当初漏改了。
         val projectileTypeStr = projectileType.normalizeProjectileMarker()
         val rpm = Math.ceil(20f / (vehicleWeaponRpm(weaponName).toFloat() / 60)).toInt()
 
-        if (projectileTypeStr == ProjectileMarker.RAY && chargeProgress < 1 && energy > data.get(GunProp.AMMO_COST_PER_SHOOT)) {
+        if (projectileTypeStr == ProjectileMarker.RAY && chargeProgress < 1 && energy >= data.get(GunProp.AMMO_COST_PER_SHOOT)) {
             val chargeSpeed = 1f / rpm
             chargeProgress = Mth.clamp(chargeProgress + chargeSpeed, 0f, 1f)
         }
@@ -391,8 +378,10 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
         if (calculateAngle(getShootVec(weaponName, 1f), targetVec) < 1) {
             if (checkNoClip(target, barrelRootPos) && !data.overHeat.get()) {
                 if (level() is ServerLevel) {
-                    if (projectileTypeStr == ProjectileMarker.RAY && chargeProgress == 1f) {
-                        rayShoot(owner, target, data)
+                    if (projectileTypeStr == ProjectileMarker.RAY) {
+                        if (chargeProgress < 1f || !data.canShoot(ammoSupplier)) return
+                        vehicleShoot(owner, weaponName, null)
+                        chargeProgress = 0f
                         changeTargetTimer = 0
                     } else if (getAmmoCount(weaponName) > 0 && tickCount % rpm == 0) {
                         vehicleShoot(owner, "Main", targetPos)
@@ -451,153 +440,6 @@ open class AutoAimableEntity(type: EntityType<*>, world: Level) : VehicleEntity(
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this
             )
         ).type != HitResult.Type.BLOCK
-    }
-
-    open fun rayShoot(living: LivingEntity?, target: Entity, gunData: GunData) {
-        val serverLevel = level() as ServerLevel
-        ParticleTool.sendParticle(
-            serverLevel,
-            ParticleTypes.END_ROD,
-            target.x, target.eyeY, target.z,
-            12,
-            0.0, 0.0, 0.0,
-            0.05, true
-        )
-        ParticleTool.sendParticle(
-            serverLevel,
-            ParticleTypes.LAVA,
-            target.x, target.eyeY, target.z,
-            4,
-            0.0, 0.0, 0.0,
-            0.15, true
-        )
-
-        val pos = target.boundingBox.center
-
-        target.forceHurt(
-            ModDamageTypes.causeLaserStaticDamage(this.level().registryAccess(), this, living),
-            gunData.get(GunProp.DAMAGE).toFloat()
-        )
-        target.invulnerableTime = 0
-
-        if (gunData.get(GunProp.EXPLOSION_RADIUS) > 0) {
-            findNearEntity(pos, gunData, living)
-        }
-
-        if (Math.random() < 0.25 && target is LivingEntity) {
-            target.remainingFireTicks = 40
-        }
-
-        if (target is Projectile && target !is DestroyableProjectile) {
-            causeAirExplode(pos)
-            target.discard()
-        }
-
-        if (!target.isAlive) {
-            targetUUID = ""
-        }
-
-        chargeProgress = 0f
-        playShootSound3p(living, "Main")
-
-        this.consumeEnergy(gunData.get(GunProp.AMMO_COST_PER_SHOOT))
-    }
-
-    fun findNearEntity(vec: Vec3, gunData: GunData, shooter: Entity?) {
-        val serverLevel = level() as? ServerLevel ?: return
-
-        val aoeDamage = gunData.get(GunProp.EXPLOSION_DAMAGE)
-        val range = gunData.get(GunProp.EXPLOSION_RADIUS)
-
-        val entities = SeekTool.Builder(this)
-            .withinRange(vec, range)
-            .notItsVehicle()
-            .baseFilter()
-            .noVehicle()
-            .notFriendly()
-            .isNotMyOwner()
-            .build()
-
-        for (e in entities) {
-            val dis = vec.distanceTo(e.eyePosition)
-            var i = 0f
-            while (i < dis) {
-                val toVec = vec.vectorTo(e.eyePosition).normalize()
-                val pos = vec.add(toVec.scale(i.toDouble()))
-                ParticleTool.sendParticle(
-                    serverLevel,
-                    ParticleTypes.END_ROD,
-                    pos.x,
-                    pos.y,
-                    pos.z,
-                    1,
-                    0.0,
-                    0.0,
-                    0.0,
-                    0.0,
-                    true
-                )
-                i += 0.1f
-            }
-
-            ParticleTool.sendParticle(
-                serverLevel,
-                ParticleTypes.LAVA,
-                e.x,
-                e.eyeY,
-                e.z,
-                4,
-                0.0,
-                0.0,
-                0.0,
-                0.15,
-                true
-            )
-            e.forceHurt(
-                ModDamageTypes.causeLaserDamage(this.level().registryAccess(), this, shooter),
-                (aoeDamage - Mth.clamp(dis / range, 0.0, 0.75) * aoeDamage).toFloat()
-            )
-
-            if (shooter is ServerPlayer) {
-                val holder = Holder.direct(ModSounds.INDICATION.get())
-                shooter.connection.send(
-                    ClientboundSoundPacket(
-                        holder,
-                        SoundSource.PLAYERS,
-                        shooter.x,
-                        shooter.y,
-                        shooter.z,
-                        1f,
-                        1f,
-                        shooter.level().random.nextLong()
-                    )
-                )
-                shooter.sendPacket(ClientIndicatorMessage(0, 5))
-            }
-        }
-    }
-
-    // TODO 自定义溅射类型（散射or爆炸）
-    private fun causeLaserExplode(vec3: Vec3, gunData: GunData, living: Entity?) {
-        val radius = gunData.get(GunProp.EXPLOSION_RADIUS).toFloat()
-
-        createCustomExplosion()
-            .damage(gunData.get(GunProp.EXPLOSION_DAMAGE).toFloat())
-            .radius(radius)
-            .penetrationRatio(gunData.get(GunProp.EXPLOSION_PENETRATION_RATIO).toFloat())
-            .attacker(living)
-            .position(vec3)
-            .explode()
-    }
-
-    private fun causeAirExplode(vec3: Vec3) {
-        createCustomExplosion()
-            .damage(5f)
-            .radius(1f)
-            .keepBlock()
-            .attacker(owner)
-            .position(vec3)
-            .explode()
     }
 
     companion object {

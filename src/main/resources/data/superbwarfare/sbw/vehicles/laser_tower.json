@@ -30,6 +30,18 @@
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "@ray",
+      "Range": 72,
+      "Ray": { "Impact": "Static" },
+      "LaserEffect": {
+        "Mode": "Pulse",
+        "Shape": "Circle",
+        "Color": "0xFF2222",
+        "CoreColor": "0xFFEEEE",
+        "Width": 0.25,
+        "Duration": 5,
+        "FadeOut": 3,
+        "GlowScale": 3
+      },
       "RPM": 30,
       "Velocity": 6000000000,
       "Gravity": 0,

@@ -1385,6 +1385,7 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     override fun remove(reason: RemovalReason) {
         if (!this.level().isClientSide) {
+            vehicleRays.clear()
             ServerSyncedEntityHandler.unregister(this)
             if (reason == RemovalReason.KILLED) mounts.dropAll()
         }
@@ -3436,7 +3437,10 @@ open fun saveExtraTurretStates(): CompoundTag {
         return computed().repairAmount
     }
 
+    internal val vehicleRays = VehicleRayManager(this)
+
     override fun baseTick() {
+        if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
         if (!level().isClientSide) boneRuntime.tick()
         if (!level().isClientSide && !entityData.get(MOUNT_STATE).isEmpty) mounts.tickGuns()

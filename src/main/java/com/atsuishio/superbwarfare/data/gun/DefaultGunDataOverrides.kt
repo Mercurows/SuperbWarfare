@@ -158,6 +158,11 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         } else {
             rightClickAction
         },
+        laserEffect = if (diff.containsKey(GunProp.LASER_EFFECT)) {
+            (diff[GunProp.LASER_EFFECT] as? LaserEffectInfo)?.bounded()
+        } else laserEffect,
+        salvo = (diff[GunProp.SALVO] as? SalvoInfo)?.bounded() ?: salvo,
+        ray = (diff[GunProp.RAY] as? RayInfo)?.bounded() ?: ray,
         bayonetCharge = if (diff.containsKey(GunProp.BAYONET_CHARGE)) {
             diff[GunProp.BAYONET_CHARGE] as? BayonetChargeInfo ?: bayonetCharge
         } else {
