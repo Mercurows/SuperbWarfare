@@ -77,7 +77,6 @@
       "HeatPerShoot": 1.2,
       "NaturalCooldown": 0.5,
       "Spread": 0.5,
-      "RecoilTime": 20,
       "RecoilForce": 0.1,
       "Name": "weapon.superbwarfare.7_92mm_mg_17",
       "SoundInfo": {

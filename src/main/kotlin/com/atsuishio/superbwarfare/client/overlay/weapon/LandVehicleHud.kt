@@ -63,9 +63,15 @@ object LandVehicleHud {
 
         poseStack.pushPose()
 
-        val recoil = Mth.lerp(partialTick, vehicle.recoilShakeO.toFloat(), vehicle.recoilShake.toFloat())
+        // TODO 载具物理后座适配后再改
+        val recoil = 0
+        val pitch = 0
+
+//        val recoil = Mth.lerp(partialTick, vehicle.recoilShakeO.toFloat(), vehicle.recoilShake.toFloat())
+//        val pitch = Mth.lerp(partialTick, vehicle.fakePitchO, vehicle.fakePitch)
+
         lerpRecoil = Mth.lerp(0.1f * partialTick, lerpRecoil, recoil * (2 * (Math.random() - 0.5f)).toFloat())
-        val pitch = Mth.lerp(partialTick, vehicle.fakePitchO, vehicle.fakePitch)
+
         poseStack.translate(
             lerpRecoil * 6 + screenWidth * 0.025f * recoil,
             recoil * 3 + screenHeight * 0.025f * recoil - pitch,

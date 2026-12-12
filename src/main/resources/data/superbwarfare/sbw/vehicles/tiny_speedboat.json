@@ -75,7 +75,5 @@
     "Level": 3,
     "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
   },
-  "EngineSound": "superbwarfare:tiny_speedboat_engine",
-
-  "InertiaRotateRate": 2
+  "EngineSound": "superbwarfare:tiny_speedboat_engine"
 }

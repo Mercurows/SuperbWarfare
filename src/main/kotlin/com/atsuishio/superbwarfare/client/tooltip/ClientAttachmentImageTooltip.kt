@@ -331,7 +331,6 @@ open class ClientAttachmentImageTooltip(tooltip: AttachmentImageComponent) : Cli
             "HeatPerShoot",
             "Recoil",
             "RecoilForce",
-            "RecoilTime",
             "RecoilX",
             "RecoilY",
             "NormalReloadTime",

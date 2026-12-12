@@ -68,8 +68,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var leftTrack = 0f
     var rightTrack = 0f
 
-    var recoilShake = 0f
-
 
     private var seatsCache: MutableList<SeatInfo>? = null
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
@@ -497,10 +495,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         leftTrack = Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
         rightTrack = Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
-
-
-        recoilShake = Mth.lerp(partialTicks, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
-
     }
 
     open fun renderCustomPart(
@@ -634,34 +628,10 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             bone.rotation.rotationX(-getBoneRotX(t) * Mth.DEG_TO_RAD)
         }
 
-        // 射击时带来的车体摇晃视觉效果
-        val base = instance.getBone("base")
-        if (base != null) {
-            val a = entity.yawWhileShoot
-            val r = (Mth.abs(a) - 90f) / 90f
-
-            val r2 = if (Mth.abs(a) <= 90f) {
-                a / 90f
-            } else {
-                if (a < 0) {
-                    -(180f + a) / 90f
-                } else {
-                    (180f - a) / 90f
-                }
-            }
-
-            base.x = -r2 * recoilShake * 0.5f
-            base.z = r * recoilShake
-
-            base.rotation.rotationX(r * recoilShake * Mth.DEG_TO_RAD)
-            base.rotation.rotateZ(r2 * recoilShake * Mth.DEG_TO_RAD)
-        }
-
         val shipYaw = entity.vehicle?.let {
             if (!ValkyrienSkiesCompat.hasMod()) null
             else ValkyrienSkiesCompat.getShipYaw(it)
         } ?: 0f
-
 
         // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
         val hiddenTurretIds = run {
@@ -782,15 +752,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             // （模型朝 -Z、数据朝 +Z）。这里不经过欧拉分解，因此不会在 ±90° 附近丢失姿态。
             val q = Quaternionf(entity.getBodyRotation(partialTicks))
                 .mul(CAMERA_TO_MODEL_180)
-            // fakePitch/fakeRoll 在模型局部轴上叠加（与旧欧拉顺序一致）
-            val fakePitch = Mth.lerp(partialTicks, entity.fakePitchO, entity.fakePitch)
-            val fakeRoll = Mth.lerp(partialTicks, entity.fakeRollO, entity.fakeRoll)
-            // 与旧版模型欧拉顺序一致：Ry(180-yaw)Rx(-(p+fp))Rz(-(r+fr))
-            // = q_model * Rz(r) * Rx(-fp) * Rz(-(r+fr))
-            val rollDeg = entity.getRoll(partialTicks)
-            q.rotateZ(rollDeg * Mth.DEG_TO_RAD)
-                .rotateX(-fakePitch * Mth.DEG_TO_RAD)
-                .rotateZ(-(rollDeg + fakeRoll) * Mth.DEG_TO_RAD)
             poseStack.translate(root.x, root.y, root.z)
             poseStack.mulPose(q)
             poseStack.translate(-root.x, -root.y, -root.z)
@@ -806,8 +767,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             Axis.XP.rotationDegrees(
                 -Mth.lerp(
                     partialTicks,
-                    entity.xRotO + entity.fakePitchO,
-                    entity.xRot + entity.fakePitch
+                    entity.xRotO,
+                    entity.xRot
                 )
             ),
             root.x.toFloat(),
@@ -818,8 +779,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             Axis.ZP.rotationDegrees(
                 -Mth.lerp(
                     partialTicks,
-                    entity.prevRoll + entity.fakeRollO,
-                    entity.roll + entity.fakeRoll
+                    entity.prevRoll,
+                    entity.roll
                 )
             ),
             root.x.toFloat(),

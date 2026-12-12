@@ -49,7 +49,6 @@
       "ShootAnimationTime": 2,
       "AmmoCostPerShoot": 2000000,
       "AmmoType": "FE",
-      "RecoilTime": 42,
       "RecoilForce": 1.1,
       "ShootShake": [12, 14, 80],
       "Crosshair": "@VehicleDynamicCross",

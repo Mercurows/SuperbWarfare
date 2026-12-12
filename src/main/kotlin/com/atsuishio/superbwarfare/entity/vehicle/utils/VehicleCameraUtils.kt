@@ -283,15 +283,8 @@ object VehicleCameraUtils {
         val root = vehicle.rotateOffsetHeight
         transform.translate(0.0, root, 0.0)
         if (vehicle.usesQuaternionBody()) {
-            // 四元数载具：模型旋转 = bodyQuat * Ry(π)，再叠加 fakePitch/fakeRoll（模型局部）
             val q = Quaternionf(vehicle.getBodyRotation(partialTicks))
                 .mul(Quaternionf().rotationY(Math.PI.toFloat()))
-            val fakePitch = Mth.lerp(partialTicks, vehicle.fakePitchO, vehicle.fakePitch)
-            val fakeRoll = Mth.lerp(partialTicks, vehicle.fakeRollO, vehicle.fakeRoll)
-            val rollDeg = vehicle.getRoll(partialTicks)
-            q.rotateZ(rollDeg * Mth.DEG_TO_RAD)
-                .rotateX(-fakePitch * Mth.DEG_TO_RAD)
-                .rotateZ(-(rollDeg + fakeRoll) * Mth.DEG_TO_RAD)
             transform.rotate(Quaterniond(q.x.toDouble(), q.y.toDouble(), q.z.toDouble(), q.w.toDouble()))
         } else {
             transform.rotateY(
@@ -301,8 +294,8 @@ object VehicleCameraUtils {
                 Math.toRadians(
                     -Mth.lerp(
                         partialTicks,
-                        vehicle.xRotO + vehicle.fakePitchO,
-                        vehicle.xRot + vehicle.fakePitch
+                        vehicle.xRotO,
+                        vehicle.xRot
                     ).toDouble()
                 )
             )
@@ -310,8 +303,8 @@ object VehicleCameraUtils {
                 Math.toRadians(
                     -Mth.lerp(
                         partialTicks,
-                        vehicle.prevRoll + vehicle.fakeRollO,
-                        vehicle.roll + vehicle.fakeRoll
+                        vehicle.prevRoll,
+                        vehicle.roll
                     ).toDouble()
                 )
             )

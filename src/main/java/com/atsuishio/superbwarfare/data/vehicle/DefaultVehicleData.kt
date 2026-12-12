@@ -281,10 +281,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("SyncedBones")
     var syncedBones: MutableList<String> = mutableListOf()
 
-    // 受惯性影响的旋转幅度
-    @SerialName("InertiaRotateRate")
-    var inertiaRotateRate: Float = 0f
-
     @SerialName("PartHealth")
     var partHealth: PartHealth = PartHealth()
 

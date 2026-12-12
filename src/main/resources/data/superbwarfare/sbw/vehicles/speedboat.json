@@ -92,7 +92,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 22,
-      "RecoilTime": 20,
       "RecoilForce": 0.1,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -172,7 +171,6 @@
     "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
   },
   "EngineSound": "superbwarfare:speedboat_engine",
-  "InertiaRotateRate": 2,
   "Turrets": [
     {
       "Id": "main",

@@ -37,7 +37,6 @@ class EmptyGunItem : GunItem(Properties()) {
             recoilX = 0.0,
             recoilY = 0.0,
             recoil = 0.0,
-            recoilTime = 0,
             recoilForce = 0f,
             shootShake = null,
 

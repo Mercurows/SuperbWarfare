@@ -232,16 +232,11 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             transform.translate(0.0, root, 0.0)
             if (vehicle.usesQuaternionBody()) {
                 val q = Quaternionf(vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
-                val fakePitch = Mth.lerp(partialTick, vehicle.fakePitchO, vehicle.fakePitch)
-                val fakeRoll = Mth.lerp(partialTick, vehicle.fakeRollO, vehicle.fakeRoll)
-                val roll = vehicle.getRoll(partialTick)
-                q.rotateZ(roll * Mth.DEG_TO_RAD).rotateX(-fakePitch * Mth.DEG_TO_RAD)
-                    .rotateZ(-(roll + fakeRoll) * Mth.DEG_TO_RAD)
                 transform.rotate(Quaterniond(q.x.toDouble(), q.y.toDouble(), q.z.toDouble(), q.w.toDouble()))
             } else {
                 transform.rotateY(Math.toRadians((-Mth.lerp(partialTick, vehicle.yRotO, vehicle.yRot) + 180f).toDouble()))
-                transform.rotateX(Math.toRadians(-Mth.lerp(partialTick, vehicle.xRotO + vehicle.fakePitchO, vehicle.xRot + vehicle.fakePitch).toDouble()))
-                transform.rotateZ(Math.toRadians(-Mth.lerp(partialTick, vehicle.prevRoll + vehicle.fakeRollO, vehicle.roll + vehicle.fakeRoll).toDouble()))
+                transform.rotateX(Math.toRadians(-Mth.lerp(partialTick, vehicle.xRotO, vehicle.xRot).toDouble()))
+                transform.rotateZ(Math.toRadians(-Mth.lerp(partialTick, vehicle.prevRoll, vehicle.roll).toDouble()))
             }
             return transform.translate(0.0, -root, 0.0)
         }

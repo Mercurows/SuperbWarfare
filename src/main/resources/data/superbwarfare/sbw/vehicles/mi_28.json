@@ -77,7 +77,6 @@
       "ExplosionRadius": 2,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "RecoilTime": 31,
       "RecoilForce": 0.62,
       "Spread": 0.25,
       "ProjectileLife": 40,

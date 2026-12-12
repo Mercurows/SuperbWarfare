@@ -1133,9 +1133,6 @@ open fun saveExtraTurretStates(): CompoundTag {
     open var leftTrack = 0f
     open var rightTrack = 0f
 
-    open var recoilShake = 0.0
-    open var recoilShakeO = 0.0
-
     open var flap1LRot = 0f
     open var flap1LRotO = 0f
     open var flap1RRot = 0f
@@ -1170,19 +1167,6 @@ open fun saveExtraTurretStates(): CompoundTag {
     open var absoluteSpeed = 0.0
     open var absoluteSpeedO = 0.0
     open var absoluteSpeedLerp = 0.0
-
-    var pitchAngle = 0f
-    var pitchVelocity = 0f
-    var prevPitchAngle = 0f
-    var rollAngle = 0f
-    var rollVelocity = 0f
-    var prevRollAngle = 0f
-    var prevMotion: Vec3? = null
-
-    var fakePitchO = 0f
-    var fakeRollO = 0f
-    var fakePitch = 0f
-    var fakeRoll = 0f
 
     var wasGearUp = false
 
@@ -2022,10 +2006,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             define(MAIN_ENGINE_DAMAGED, false)
             define(SUB_ENGINE_DAMAGED, false)
 
-            define(CANNON_RECOIL_TIME, 0)
-            define(CANNON_RECOIL_FORCE, 0f)
             define(POWER, 0f)
-            define(YAW_WHILE_SHOOT, 0f)
             define(BODY_QX, 0f)
             define(BODY_QY, 0f)
             define(BODY_QZ, 0f)
@@ -2365,28 +2346,9 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     open fun afterShoot(gunData: GunData?, shootVec: Vec3) {
         if (gunData != null) {
-            val recoilTime = gunData.get(GunProp.RECOIL_TIME)
-            if (recoilTime > 0) {
-                if (recoilTime > cannonRecoilTime) {
-                    cannonRecoilTime = recoilTime
-                }
-
-                val angle = Mth.wrapDegrees(
-                    -getYRotFromVector(getViewVector(1f)) + getYRotFromVector(shootVec)
-                ).toFloat()
-
-                val vo = Vec3(0.0, 0.0, 1.0)
-                val f =
-                    0.3 * cannonRecoilForce * (cannonRecoilTime / recoilTime).toDouble()
-                val v1 = vo.yRot(yawWhileShoot * Mth.DEG_TO_RAD).scale(f)
-                val v2 = vo.yRot(angle * Mth.DEG_TO_RAD).scale(gunData.get(GunProp.RECOIL_FORCE).toDouble())
-                val v3 = v1.add(v2)
-
-                yawWhileShoot =
-                    Mth.wrapDegrees(-getYRotFromVector(vo) + getYRotFromVector(v3))
-                        .toFloat()
-                cannonRecoilForce = v3.length().toFloat()
-
+            val recoilForce = gunData.get(GunProp.RECOIL_FORCE)
+            if (recoilForce > 0) {
+                // TODO 物理系统接入后使用更好的物理后座系统
                 gunData.shakePlayers(this)
             }
         }
@@ -3378,16 +3340,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
         if (this.level().isClientSide) {
-            if (prevMotion == null) {
-                prevMotion = this.deltaMovement
-            }
-
-            fakePitchO = fakePitch
-            fakeRollO = fakeRoll
-
-            this.prevPitchAngle = this.pitchAngle
-            this.prevRollAngle = this.rollAngle
-
             if (!this.wasEngineRunning && this.engineRunning()) {
                 playEngineSound.accept(this)
                 playSwimSound.accept(this)
@@ -3481,7 +3433,6 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         rudderRotO = this.rudderRot
         propellerRotO = this.propellerRot
-        recoilShakeO = this.recoilShake
 
         if (jumpCoolDown > 0 && onGround()) {
             jumpCoolDown--
@@ -3694,14 +3645,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
         setTurretYaw(0, normalizedYaw)
 
-        if (this.cannonRecoilTime > 0) {
-            cannonRecoilTime -= 1
-        }
-
-        this.recoilShake = Mth.abs(cannonRecoilForce) * 0.0000007 * cannonRecoilTime.toDouble()
-            .pow(4.0) * sin(0.2 * Math.PI * (cannonRecoilTime - 2.5))
-        cannonRecoilForce *= 0.93f
-
         if (tickCount % 4 == 0) {
             this.clearArrow()
             this.preventStacking()
@@ -3808,49 +3751,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (level().isClientSide) {
             absoluteSpeedLerp = Mth.lerp(0.2, absoluteSpeedLerp, positionO.vectorTo(position()).length())
             absoluteSpeed = absoluteSpeedLerp
-
-            fakeRoll *= 0.8f
-            fakePitch *= 0.8f
-
-            if (prevMotion != null) {
-                val motion = this.deltaMovement
-                var acceleration = prevMotion?.let { motion.subtract(it) }
-
-                if (acceleration != null && acceleration.length() > 0.02) {
-                    acceleration = acceleration.normalize().scale(0.02)
-                }
-
-                val yaw = this.yRot
-                val sinYaw = Mth.sin(yaw * Mth.DEG_TO_RAD)
-                val cosYaw = Mth.cos(yaw * Mth.DEG_TO_RAD)
-
-                val forward = Vec3(-sinYaw.toDouble(), 0.0, cosYaw.toDouble())
-                val right = Vec3(-cosYaw.toDouble(), 0.0, -sinYaw.toDouble())
-
-                val accelForward: Double = acceleration!!.multiply(1.0, 0.0, 1.0).dot(forward)
-                val accelRight: Double = acceleration.multiply(1.0, 0.0, 1.0).dot(right)
-
-                val targetPitch = (15 * accelForward).toFloat()
-                val omegaP = 2.0f * Math.PI.toFloat() * 2f
-                val zetaP = 0.6f
-                val angularAccelP: Float =
-                    omegaP * omegaP * (targetPitch - pitchAngle) - 2 * zetaP * omegaP * pitchVelocity
-                pitchVelocity += angularAccelP * 0.05f // dt = 0.05s
-                pitchAngle += pitchVelocity * 0.05f
-
-                val targetRoll = (20 * accelRight).toFloat()
-                val omegaR = 2.0f * Math.PI.toFloat() * 2f
-                val zetaR = 0.6f
-                val angularAccelR: Float =
-                    omegaR * omegaR * (targetRoll - rollAngle) - 2 * zetaR * omegaR * rollVelocity
-                rollVelocity += angularAccelR * 0.05f
-                rollAngle += rollVelocity * 0.05f
-
-                prevMotion = motion
-
-                fakePitch -= pitchAngle * computed.inertiaRotateRate
-                fakeRoll -= rollAngle * computed.inertiaRotateRate
-            }
         }
 
         if (usesQuaternionBody()) {
@@ -5789,8 +5689,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     open var serverYaw by SERVER_YAW
     open var serverPitch by SERVER_PITCH
-    open var cannonRecoilTime by CANNON_RECOIL_TIME
-    open var cannonRecoilForce by CANNON_RECOIL_FORCE
 
     open var override by OVERRIDE
     open var skinId by SKIN_ID
@@ -5878,8 +5776,6 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     /** 是否有任何牵引目标 */
     open fun isTowingAny(): Boolean = towingUUIDs.isNotEmpty()
-
-    open var yawWhileShoot by YAW_WHILE_SHOOT
     open var hornVolume by HORN_VOLUME
 
     open var isWreck by IS_WRECK
@@ -6143,19 +6039,7 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
 
         @JvmField
-        val CANNON_RECOIL_TIME: EntityDataAccessor<Int> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.INT)
-
-        @JvmField
-        val CANNON_RECOIL_FORCE: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
         val POWER: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        val YAW_WHILE_SHOOT: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
 
         @JvmField

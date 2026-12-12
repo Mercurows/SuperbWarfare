@@ -46,7 +46,6 @@
       "Damage": 450,
       "ExplosionDamage": 120,
       "ExplosionRadius": 3,
-      "RecoilTime": 42,
       "RecoilForce": 1.1,
       "ShootShake": [12, 14, 80],
       "Spread": 0.05,

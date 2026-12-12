@@ -63,9 +63,15 @@ class Ac130GunnerHud {
         if (vehicle.hasWeapon(vehicle.getSeatIndex(player))) {
             if (ClientEventHandler.zoomVehicle || mc.options.cameraType == CameraType.FIRST_PERSON) {
                 val color = data.get(GunProp.CROSSHAIR_COLOR).get()
-                val recoil = Mth.lerp(partialTick, vehicle.recoilShakeO.toFloat(), vehicle.recoilShake.toFloat())
+
+                // TODO 载具物理后座适配后再改
+                val recoil = 0
+                val pitch = 0
+
+//                val recoil = Mth.lerp(partialTick, vehicle.recoilShakeO.toFloat(), vehicle.recoilShake.toFloat())
+//                val pitch = Mth.lerp(partialTick, vehicle.fakePitchO, vehicle.fakePitch)
+
                 lerpRecoil = Mth.lerp(0.1f * partialTick, lerpRecoil, recoil * (2 * (Math.random() - 0.5f)).toFloat())
-                val pitch = Mth.lerp(partialTick, vehicle.fakePitchO, vehicle.fakePitch)
 
                 poseStack.pushPose()
 

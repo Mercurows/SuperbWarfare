@@ -78,9 +78,6 @@ class GunProp<T, R>(
         val RECOIL = plainProp(DefaultGunData::recoil)
 
         @JvmField
-        val RECOIL_TIME = plainProp(DefaultGunData::recoilTime)
-
-        @JvmField
         val RECOIL_FORCE = plainProp(DefaultGunData::recoilForce)
 
         @JvmField

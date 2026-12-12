@@ -95,8 +95,13 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
 
         poseStack.pushPose()
 
-        val recoil = Mth.lerp(partialTick, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
-        val pitch = Mth.lerp(partialTick, entity.fakePitchO, entity.fakePitch)
+//        val recoil = Mth.lerp(partialTick, entity.recoilShakeO.toFloat(), entity.recoilShake.toFloat())
+//        val pitch = Mth.lerp(partialTick, entity.fakePitchO, entity.fakePitch)
+
+        // TODO 载具物理后座适配后再改
+        val recoil = 0
+        val pitch = 0
+
         poseStack.translate(
             LandVehicleHud.lerpRecoil * 6 + screenWidth * 0.025f * recoil,
             recoil * 3 + screenHeight * 0.025f * recoil - pitch,
