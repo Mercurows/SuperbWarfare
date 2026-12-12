@@ -132,7 +132,5 @@
     "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false], [1, 0.3, false]]
   },
   "EngineSound": "superbwarfare:truck_engine",
-  "HornSound": "superbwarfare:truck_horn",
-
-  "InertiaRotateRate": 0.3
+  "HornSound": "superbwarfare:truck_horn"
 }

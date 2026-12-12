@@ -40,8 +40,6 @@ data class DefaultGunData(
     val recoilY: Double = 0.0,
     @SerialName("Recoil")
     val recoil: Double = 0.0,
-    @SerialName("RecoilTime")
-    val recoilTime: Int = 0,
     @SerialName("RecoilForce")
     val recoilForce: Float = 0f,
     @SerialName("SneakKnockbackResistance")

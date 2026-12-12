@@ -186,8 +186,5 @@
     "PowerLimits": [[0, 0, true], [0, 0, true]]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
-  "HornSound": "superbwarfare:car_horn",
-
-
-  "InertiaRotateRate": 0.6
+  "HornSound": "superbwarfare:car_horn"
 }

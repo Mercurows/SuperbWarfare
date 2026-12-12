@@ -116,7 +116,6 @@
       "ExplosionRadius": 1,
       "ProjectileLife": 20,
       "Spread": 0.75,
-      "RecoilTime": 19,
       "RecoilForce": 0.5,
       "HeatPerShoot": 1.4,
       "NaturalCooldown": 0.75,
@@ -249,8 +248,6 @@
   },
   "EngineSound": "superbwarfare:lav_150_engine",
   "HudType": "@Land",
-
-  "InertiaRotateRate": 1.25,
   "Turrets": [
     {
       "Id": "main",

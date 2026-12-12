@@ -100,7 +100,6 @@
       "Damage": 1050,
       "ExplosionDamage": 140,
       "ExplosionRadius": 5,
-      "RecoilTime": 42,
       "RecoilForce": 1.1,
       "ShootShake": [12, 14, 80],
       "Spread": 0.06,
@@ -174,7 +173,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 22,
-      "RecoilTime": 20,
       "RecoilForce": 0.1,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -257,7 +255,6 @@
     "SympatheticDetonationChance": 0.3
   },
   "HudType": "@Land",
-  "InertiaRotateRate": 0.2,
   "HasDecoy": true,
   "SyncedBones": ["hoe"],
   "OBB": [

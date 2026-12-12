@@ -138,7 +138,6 @@
       "ExplosionRadius": 2,
       "HeatPerShoot": 8,
       "NaturalCooldown": 1,
-      "RecoilTime": 31,
       "RecoilForce": 0.62,
       "ShootAnimationTime": 3,
       "Spread": 0.5,
@@ -205,7 +204,6 @@
       "BypassesArmor": 0.3,
       "Velocity": 30,
       "ShootAnimationTime": 1,
-      "RecoilTime": 20,
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
@@ -242,7 +240,6 @@
       "ExplosionRadius": 8,
       "RPM": 60,
       "Velocity": 3,
-      "RecoilTime": 18,
       "RecoilForce": 0.05,
       "ShootPos": {
         "Positions": ["muzzle_missile_1", "muzzle_missile_2"],
@@ -368,8 +365,6 @@
   },
   "EngineSound": "superbwarfare:bradley_engine",
   "HudType": "@Land",
-
-  "InertiaRotateRate": 1,
   "Turrets": [
     {
       "Id": "main",

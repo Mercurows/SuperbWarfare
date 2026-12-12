@@ -2,6 +2,26 @@
   "MaxHealth": 450,
   "MaxEnergy": 5000000,
   "UpStep": 2.1,
+  "OBB": [
+    {
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
+    },
+    {
+      "Bone": "obb_turret",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": [
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
@@ -79,7 +99,6 @@
       "Damage": 1050,
       "ExplosionDamage": 140,
       "ExplosionRadius": 5,
-      "RecoilTime": 42,
       "RecoilForce": 1.1,
       "ShootShake": [12, 14, 80],
       "Spread": 0.06,
@@ -153,7 +172,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 25,
-      "RecoilTime": 16,
       "RecoilForce": 0.05,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -242,46 +260,7 @@
     "SympatheticDetonationChance": 0.3
   },
   "HudType": "@Land",
-  "InertiaRotateRate": 0.8,
   "HasDecoy": true,
-  "OBB": [
-    {
-      "Size": [2.1875, 0.34375, 3.78125],
-      "Position": [0, 1.65625, 0.34375]
-    },
-    {
-      "Size": [1.375, 0.406, 4.40625],
-      "Position": [0, 0.90625, 0.96875]
-    },
-    {
-      "Size": [2.1875, 0.21875, 0.5625],
-      "Position": [0, 1.53125, 4.6875]
-    },
-    {
-      "Part": "WheelLeft",
-      "Size": [0.34375, 0.65625, 3.75],
-      "Position": [1.78125, 0.65625, 0.75]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [0.34375, 0.65625, 3.75],
-      "Position": [-1.78125, 0.65625, 0.75]
-    },
-    {
-      "Part": "MainEngine",
-      "Size": [0.65625, 0.375, 0.8125],
-      "Position": [-1.59375, 1.6875, 3.1875]
-    },
-    {
-      "Part": "Turret",
-      "Size": [2, 0.8125, 2.4375],
-      "Position": [0, 0.881875, -0.435],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
-      "Turret": "main"
-    }
-  ],
-
   "Turrets": [
     {
       "Id": "main",

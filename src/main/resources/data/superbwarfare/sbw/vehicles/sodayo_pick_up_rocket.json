@@ -260,9 +260,6 @@
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
-
-
-  "InertiaRotateRate": 0.6,
   "Turrets": [
     {
       "Id": "main",

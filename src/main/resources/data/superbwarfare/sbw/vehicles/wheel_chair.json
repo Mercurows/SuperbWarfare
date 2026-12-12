@@ -53,8 +53,5 @@
     "JumpEnergyCost": 400,
     "JumpCoolDown": 3,
     "JumpForce": 0.6
-  },
-
-
-  "InertiaRotateRate": 0.75
+  }
 }

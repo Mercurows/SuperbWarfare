@@ -93,7 +93,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 25,
-      "RecoilTime": 23,
       "RecoilForce": 0.15,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -176,9 +175,6 @@
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
-
-
-  "InertiaRotateRate": 0.6,
   "Turrets": [
     {
       "Id": "main",

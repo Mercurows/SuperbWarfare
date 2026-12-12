@@ -139,7 +139,6 @@
       "Damage": 1500,
       "ExplosionDamage": 120,
       "ExplosionRadius": 5,
-      "RecoilTime": 42,
       "RecoilForce": 1.0,
       "ShootShake": [8, 10, 60],
       "Spread": 0.02,
@@ -204,7 +203,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 22,
-      "RecoilTime": 16,
       "RecoilForce": 0.05,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -236,7 +234,6 @@
       "Damage": 60,
       "ExplosionDamage": 6,
       "ExplosionRadius": 2,
-      "RecoilTime": 27,
       "RecoilForce": 0.45,
       "Spread": 0.5,
       "HeatPerShoot": 6,
@@ -436,7 +433,6 @@
   },
   "EngineSound": "superbwarfare:yx_100_engine",
   "HudType": "@Land",
-  "InertiaRotateRate": 1.2,
 
   "PartHealth": {
     "LeftWheel": 200,

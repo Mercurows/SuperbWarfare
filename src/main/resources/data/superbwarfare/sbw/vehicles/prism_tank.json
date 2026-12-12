@@ -196,8 +196,6 @@
   },
   "EngineSound": "superbwarfare:prism_tank_engine",
   "HudType": "@Land",
-
-  "InertiaRotateRate": 1,
   "PartHealth": {
     "LeftWheel": 100,
     "RightWheel": 100,

@@ -100,7 +100,6 @@
       "Damage": 700,
       "ExplosionDamage": 80,
       "ExplosionRadius": 4,
-      "RecoilTime": 42,
       "RecoilForce": 1.0,
       "ShootShake": [8, 10, 60],
       "Spread": 0.02,
@@ -166,7 +165,6 @@
       "BypassesArmor": 0.3,
       "Velocity": 30,
       "ShootAnimationTime": 1,
-      "RecoilTime": 20,
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
@@ -197,7 +195,6 @@
       "Damage": 40,
       "BypassesArmor": 0.6,
       "Velocity": 25,
-      "RecoilTime": 16,
       "RecoilForce": 0.05,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
@@ -220,7 +217,6 @@
     }
   },
   "HUDColor": "0xFFC700",
-  "InertiaRotateRate": 1.2,
   "EngineType": "Track",
   "EngineInfo": {
     "Buoyancy": 0,
