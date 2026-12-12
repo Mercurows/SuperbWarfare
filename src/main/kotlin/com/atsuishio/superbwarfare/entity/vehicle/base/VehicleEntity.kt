@@ -2182,10 +2182,13 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     private fun onWeaponBoneFire(living: LivingEntity?, name: String, index: Int, data: GunData) {
-        boneRuntime.fire(name, index)
+        val animationName = data.get(GunProp.ANIMATIONS).fireName(index)
+        boneRuntime.fire(name, index, animationName)
         // Bone-based client prediction must use the index of the actual delayed shot, not the next barrel.
         if (living != null && data.get(GunProp.SHOOT_POS).hasBonePositions()) {
-            sendPacketToAll(VehicleShootClientMessage(living.uuid, uuid, index, name))
+            sendPacketToAll(
+                VehicleShootClientMessage(living.uuid, uuid, index, name, animationName = animationName)
+            )
         }
     }
 
@@ -2236,7 +2239,8 @@ open fun saveExtraTurretStates(): CompoundTag {
                     living.uuid,
                     this.uuid,
                     index,
-                    weaponName
+                    weaponName,
+                    animationName = gunData.get(GunProp.ANIMATIONS).fireName(index)
                 )
             )
         }
@@ -2273,7 +2277,12 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
             val shootPos = gunData.get(GunProp.SHOOT_POS)
             val index = shootPos.positionIndex(gunData.fireIndex.get(), gunData.ammo.get())
-            sendPacketToAll(VehicleShootClientMessage(living.uuid, this.uuid, index, weaponName))
+            sendPacketToAll(
+                VehicleShootClientMessage(
+                    living.uuid, this.uuid, index, weaponName,
+                    animationName = gunData.get(GunProp.ANIMATIONS).fireName(index)
+                )
+            )
         }
     }
 
@@ -2321,7 +2330,8 @@ open fun saveExtraTurretStates(): CompoundTag {
                     living.uuid,
                     this.uuid,
                     index,
-                    getGunName(seatIndex) ?: ""
+                    getGunName(seatIndex) ?: "",
+                    animationName = gunData.get(GunProp.ANIMATIONS).fireName(index)
                 )
             )
         }

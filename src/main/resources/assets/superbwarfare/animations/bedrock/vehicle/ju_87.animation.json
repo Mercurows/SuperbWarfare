@@ -1,14 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.passenger_gun.idle": {
-			"animation_length": 0.1,
-			"bones": {
-				"flare": {
-					"scale": 0
-				}
-			}
-		},
 		"animation.passenger_gun.fire": {
 			"loop": true,
 			"animation_length": 0.15,
@@ -26,26 +18,7 @@
 						"0.025": [-0.001, 0.015, 0.08],
 						"0.05": [0, 0, 0]
 					}
-				},
-				"flare": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [8, 8, 8],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
-		},
-		"animation.machine_gun.idle": {
-			"animation_length": 0.1,
-			"bones": {
-				"flare2": {
-					"scale": 0
-				}
-			}
+				}			}
 		},
 		"animation.machine_gun.fire": {
 			"loop": true,
@@ -64,26 +37,7 @@
 						"0.025": [-0.001, 0.015, 0.08],
 						"0.05": [0, 0, 0]
 					}
-				},
-				"flare2": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [8, 8, 8],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
-		},
-		"animation.machine_gun.idle.1": {
-			"animation_length": 0.1,
-			"bones": {
-				"flare3": {
-					"scale": 0
-				}
-			}
+				}			}
 		},
 		"animation.machine_gun.fire.1": {
 			"loop": true,
@@ -102,18 +56,7 @@
 						"0.025": [-0.001, 0.015, 0.08],
 						"0.05": [0, 0, 0]
 					}
-				},
-				"flare3": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [8, 8, 8],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
+				}			}
 		}
 	}
 }

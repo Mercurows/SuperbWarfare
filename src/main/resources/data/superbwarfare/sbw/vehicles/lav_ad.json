@@ -102,6 +102,9 @@
   ],
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": "animation.cannon.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_25mm_aa.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

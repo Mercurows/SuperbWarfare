@@ -61,11 +61,18 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
 
     private data class Clip(val animation: BedrockAnimation, val duration: Float)
 
+    /**
+     * 一次开火触发。
+     *
+     * [animationName] 为武器数据里显式配置的开火动画名；为空时回退到旧的
+     * `animation.<key>.fire[.<index>]` 推导方式。
+     */
+    data class FirePlay(val firedAt: Float, val animationName: String? = null)
+
     private val bones: List<Bone>
     private val indices: Map<String, Int>
     private val order = ArrayList<Int>()
     private val clips = linkedMapOf<String, Clip>()
-    private val idles = linkedMapOf<String, Clip>()
 
     /** Bind-pose model matrices (pivot chain + bind rotation only), built once and never mutated by [pose]. */
     private val bindFrames: Array<Matrix4d> by lazy {
@@ -155,18 +162,13 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
                 require(duration.isFinite() && duration >= 0f) { "Invalid animation length for '$name'" }
                 val clip = Clip(evaluated, duration)
                 clips[name] = clip
-                val match = IDLE.matchEntire(name)
-                if (match != null) {
-                    val key = match.groupValues[1] + match.groupValues[2].let { if (it.isEmpty()) "" else "#$it" }
-                    idles[key] = clip
-                }
             }
         }
         pose(0f)
     }
 
-    /** Reset bind pose and procedural rotations, then evaluate looping idles / active one-shot fires. */
-    fun pose(ageSeconds: Float, fireTimes: Map<String, Float> = emptyMap()) {
+    /** Reset bind pose and procedural rotations, then evaluate the active one-shot fire animations. */
+    fun pose(ageSeconds: Float, fireTimes: Map<String, FirePlay> = emptyMap()) {
         require(ageSeconds.isFinite()) { "Non-finite pose age" }
         for (bone in bones) {
             bone.rotation.set(bone.bind)
@@ -174,19 +176,14 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.scale.set(1.0)
             bone.overrideRotation = null
         }
-        for (key in idles.keys + fireTimes.keys) {
-            val firedAt = fireTimes[key]
-            require(firedAt == null || firedAt.isFinite()) { "Non-finite fire time for '$key'" }
-            val fireName = "animation.${key.substringBeforeLast('#')}.fire" +
-                if ('#' in key) ".${key.substringAfterLast('#')}" else ""
-            val fire = clips[fireName]
-            val elapsed = firedAt?.let { ageSeconds - it }
-            val active = fire != null && elapsed != null && elapsed >= 0f && elapsed < fire.duration
-            val clip = (if (active) fire else idles[key]) ?: continue
-            val time = if (active) elapsed!! else if (clip.duration > 0f) {
-                ageSeconds.coerceAtLeast(0f) % clip.duration
-            } else 0f
-            for (transform in clip.animation.evaluate(time).boneTransforms) {
+        for ((key, firePlay) in fireTimes) {
+            val firedAt = firePlay.firedAt
+            require(firedAt.isFinite()) { "Non-finite fire time for '$key'" }
+            val fireName = firePlay.animationName ?: defaultFireName(key)
+            val fire = clips[fireName] ?: continue
+            val elapsed = ageSeconds - firedAt
+            if (elapsed < 0f || elapsed >= fire.duration) continue
+            for (transform in fire.animation.evaluate(elapsed).boneTransforms) {
                 val bone = bones[transform.boneIndex()]
                 val translation = transform.translation()
                 val rotation = transform.rotation().asEulerAngle()
@@ -198,6 +195,11 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             }
         }
     }
+
+    /** 旧的动画名推导：`animation.<key>.fire`；`key` 带 `#index` 时拼 `.<index>`。 */
+    private fun defaultFireName(key: String): String =
+        "animation.${key.substringBeforeLast('#')}.fire" +
+                if ('#' in key) ".${key.substringAfterLast('#')}" else ""
 
     /** Replace local rotation with model-space yaw, matching the vehicle renderer; null/unknown names are harmless. */
     fun rotateYaw(name: String?, radians: Float) {
@@ -371,8 +373,6 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     private companion object {
-        val IDLE = Regex("^animation\\.(.+)\\.idle(?:\\.(\\d+))?$")
-
         fun vector(element: JsonElement?): Vector3d {
             if (element == null) return Vector3d()
             require(element.isJsonArray && element.asJsonArray.size() == 3) { "Expected numeric vector of length three: $element" }

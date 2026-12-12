@@ -25,7 +25,9 @@ data class VehicleShootClientMessage(
      * 此时不派发 [ClientVehicleFireEvent]，避免枪口闪光等开火效果在装填阶段被误触发；
      * 真正的开火效果应当由实际发射（如弹丸加入世界时的发射闪光）负责。
      */
-    val animationOnly: Boolean = false
+    val animationOnly: Boolean = false,
+    /** 武器数据 `Animations.Fire` 里配置的开火动画名；为空时回退到按武器名推导 */
+    val animationName: String? = null
 ) : ClientPacketPayload() {
 
     override fun PayloadContext.handler() {
@@ -36,13 +38,13 @@ data class VehicleShootClientMessage(
 
         if (v is VehicleEntity) {
             val name = weaponName.ifEmpty { null }
-            if (name != null) v.boneRuntime.fire(name, index)
+            if (name != null) v.boneRuntime.fire(name, index, animationName)
             if (animationOnly) {
                 // 仅动画：直接驱动动画实例，不派发开火事件
-                if (name != null) v.getAnimationInstance()?.fire(name.camelToSnake(), index)
+                if (name != null) v.getAnimationInstance()?.fire(name.camelToSnake(), index, animationName)
             } else {
                 val resolvedShooter = s ?: player
-                postEvent(ClientVehicleFireEvent(v, resolvedShooter, index, name))
+                postEvent(ClientVehicleFireEvent(v, resolvedShooter, index, name, animationName))
             }
         }
     }

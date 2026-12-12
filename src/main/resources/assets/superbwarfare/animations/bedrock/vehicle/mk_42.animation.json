@@ -1,9 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.main.idle": {
-			"loop": true
-		},
 		"animation.main.fire": {
 			"loop": "hold_on_last_frame",
 			"animation_length": 1.625,

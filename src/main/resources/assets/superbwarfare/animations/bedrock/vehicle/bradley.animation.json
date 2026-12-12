@@ -1,22 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.cannon.idle": {
-			"loop": true,
-			"bones": {
-				"flare": {
-					"scale": 0
-				}
-			}
-		},
-		"animation.machine_gun.idle": {
-			"loop": true,
-			"bones": {
-				"flare2": {
-					"scale": 0
-				}
-			}
-		},
 		"animation.cannon.fire": {
 			"loop": "hold_on_last_frame",
 			"animation_length": 0.4,
@@ -35,16 +19,6 @@
 						},
 						"0.1833": [0, 0, 3],
 						"0.275": [0, 0, 0]
-					}
-				},
-				"flare": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [11, 11, 11],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
 					}
 				},
 				"driver_camera": {
@@ -89,19 +63,6 @@
 		},
 		"animation.machine_gun.fire": {
 			"loop": "hold_on_last_frame",
-			"animation_length": 0.4,
-			"bones": {
-				"flare2": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [4, 4, 4],
-						"0.05": [5, 5, 5],
-						"0.075": [0.5, 0.5, 0.5],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
-		}
+			"animation_length": 0.4		}
 	}
 }

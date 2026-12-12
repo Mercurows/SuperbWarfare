@@ -83,6 +83,9 @@
   ],
   "Weapons": {
     "MachineGun": {
+      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

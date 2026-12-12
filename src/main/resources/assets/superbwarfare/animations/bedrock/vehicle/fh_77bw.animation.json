@@ -113,17 +113,6 @@
 				}
 			}
 		},
-		"animation.main.idle": {
-			"animation_length": 1
-		},
-		"animation.machine_gun.idle": {
-			"animation_length": 0.1,
-			"bones": {
-				"flare": {
-					"scale": 0
-				}
-			}
-		},
 		"animation.machine_gun.fire": {
 			"animation_length": 0.15,
 			"bones": {
@@ -149,18 +138,7 @@
 						"0.0083": [0, 0, 0.85],
 						"0.0667": [0, 0, 0]
 					}
-				},
-				"flare": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [8, 8, 8],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
+				}			}
 		}
 	}
 }

@@ -56,6 +56,9 @@
   "HudType": "@Aircraft",
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": "animation.cannon.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 5.26,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_ap.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

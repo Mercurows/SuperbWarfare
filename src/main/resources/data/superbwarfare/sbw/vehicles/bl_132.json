@@ -34,6 +34,9 @@
   },
   "Weapons": {
     "Main": {
+      "Animations": { "Fire": ["animation.main.fire", "animation.main.fire.1", "animation.main.fire.2", "animation.main.fire.3"] },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

@@ -211,13 +211,57 @@ object MuzzleFlashRenderer {
         val fx = resource.muzzleFx
         val size = resource.flareSize * shot.size * flashScale * (1f - 0.35f * phase)
         if (size <= 0f) return
+        drawFlashQuads(
+            buffers = buffers,
+            matrix = matrix,
+            size = size,
+            variant = shot.variant,
+            angle = shot.angle,
+            phase = phase,
+            firstFrame = firstFrame,
+            legacy = fx == null && !resource.hasSmoke,
+            variants = (fx?.flash?.variants ?: 8).coerceIn(1, 8),
+            billboard = billboard,
+            lengthScale = (fx?.flash?.length ?: 0.85f).coerceIn(0f, 3f),
+        )
+    }
+
+    /**
+     * 载具武器的枪口火光：与手持枪械共用同一套贴图、寿命与淡出曲线。
+     *
+     * 是否播放、大小倍率由载具武器数据 `HasMuzzleFlash` / `MuzzleFlashSize` 控制，
+     * 调用方负责把 `matrix` 摆到武器射击骨骼的位置/朝向上。
+     */
+    fun drawVehicleFlash(
+        buffers: MultiBufferSource, matrix: Matrix4f, size: Float,
+        variant: Int, angle: Float, phase: Float, firstFrame: Boolean,
+    ) {
+        if (size <= 0f) return
+        drawFlashQuads(
+            buffers = buffers,
+            matrix = matrix,
+            size = size,
+            variant = variant,
+            angle = angle,
+            phase = phase,
+            firstFrame = firstFrame,
+            legacy = false,
+            variants = 8,
+            lengthScale = 0.85f,
+        )
+    }
+
+    private fun drawFlashQuads(
+        buffers: MultiBufferSource, matrix: Matrix4f, size: Float,
+        variant: Int, angle: Float, phase: Float, firstFrame: Boolean,
+        legacy: Boolean, variants: Int, lengthScale: Float, billboard: Matrix4f? = null,
+    ) {
         // 第一帧可能已落在淡出区间，先让玩家看到完整的闪光。
         val remaining = ((1f - phase) / (1f - PEAK_BRIGHTNESS_PHASE)).coerceAtMost(1f)
         val alpha = if (firstFrame) 255 else (255 * remaining * remaining * (3f - 2f * remaining)).roundToInt()
         if (alpha == 0) return
-        val legacy = fx == null && !resource.hasSmoke
         val consumer = buffers.getBuffer(ModRenderTypes.MUZZLE_FLASH_TYPE.apply(if (legacy) FLARE_TEXTURE else atlas))
-        val index = shot.variant % (fx?.flash?.variants ?: 8).coerceIn(1, 8)
+        val index = variant % variants
         val u = if (legacy) 0f else index / 8f
         val du = if (legacy) 1f else 0.125f
         val center = matrix.getTranslation(Vector3f())
@@ -226,7 +270,7 @@ object MuzzleFlashRenderer {
         // 第一人称的矩阵已经带相机旋转，正面片天然面向相机；
         // 第三人称不加这一下的话，正面片永远朝向世界 +Z，换角度就看不见了。
         if (billboard != null) core.mul(billboard)
-        core.rotateZ(shot.angle).scale(radius)
+        core.rotateZ(angle).scale(radius)
         fun quadPoint(m: Matrix4f, x: Float, y: Float, z: Float, tx: Float, ty: Float, opacity: Int,
                       nx: Float = 0f, ny: Float = 0f, nz: Float = 1f) {
             consumer.addVertex(m, x, y, z).setColor(255, 255, 255, opacity).setUv(tx, ty)
@@ -239,12 +283,12 @@ object MuzzleFlashRenderer {
         quadPoint(core, 1f, 1f, 0f, u + du, 0f, alpha)
         quadPoint(core, -1f, 1f, 0f, u, 0f, alpha)
         if (legacy) return
-        val length = size * (fx?.flash?.length ?: 0.85f).coerceIn(0f, 3f)
+        val length = size * lengthScale
         val facing = Vector3f(center).negate()
         if (facing.lengthSquared() < 1e-8f) return
         facing.normalize()
         repeat(2) { i ->
-            val tongue = Matrix4f(matrix).rotateZ(shot.angle + i * 1.5707963f)
+            val tongue = Matrix4f(matrix).rotateZ(angle + i * 1.5707963f)
             val side = tongue.transformDirection(1f, 0f, 0f, Vector3f())
             val axis = tongue.transformDirection(0f, 0f, -1f, Vector3f())
             val normal = side.cross(axis)

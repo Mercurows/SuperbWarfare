@@ -12,8 +12,8 @@ open class VehicleAnimationInstance<T>(
 ) where T : VehicleEntity, T : BasicGeoVehicleEntity {
     val context: VehicleAnimationContext<T> = VehicleAnimationContext(entity, location)
 
-    open fun fire(weaponName: String, index: Int) {
-        context.fire(weaponName, index)
+    open fun fire(weaponName: String, index: Int, animationName: String? = null) {
+        context.fire(weaponName, index, animationName)
     }
 
     open fun tick() {

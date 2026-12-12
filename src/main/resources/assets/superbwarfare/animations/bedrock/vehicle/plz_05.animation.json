@@ -1,9 +1,6 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.main.idle": {
-			"loop": true
-		},
 		"animation.main.fire": {
 			"loop": "hold_on_last_frame",
 			"animation_length": 1,
@@ -101,14 +98,6 @@
 				}
 			}
 		},
-		"animation.passenger_machine_gun.idle": {
-			"loop": true,
-			"bones": {
-				"flare": {
-					"scale": 0
-				}
-			}
-		},
 		"animation.passenger_machine_gun.fire": {
 			"loop": true,
 			"animation_length": 0.4,
@@ -164,18 +153,7 @@
 						},
 						"0.1167": [0, 0, 0]
 					}
-				},
-				"flare": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [11, 11, 11],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				}
-			}
+				}			}
 		}
 	}
 }

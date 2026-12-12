@@ -23,6 +23,9 @@
   ],
   "Weapons": {
     "Main": {
+      "Animations": { "Fire": "animation.main.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 1.75,
       "AmmoType": "superbwarfare:mortar_shell",
       "Damage": 60,
       "ExplosionDamage": 100,

@@ -128,7 +128,8 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                         this.getUUID(),
                         0,
                         weaponName,
-                        animationOnly = true
+                        animationOnly = true,
+                        animationName = gunData.get(GunProp.ANIMATIONS).fireName(0)
                     )
                 )
             }

@@ -102,6 +102,9 @@
   ],
   "Weapons": {
     "Cannon": {
+      "Animations": { "Fire": "animation.cannon.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "DefaultZoom": 3,
@@ -164,6 +167,9 @@
       }
     },
     "MachineGun": {
+      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 1.25,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "DefaultZoom": 3,

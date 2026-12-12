@@ -86,6 +86,9 @@
   ],
   "Weapons": {
     "Main": {
+      "Animations": { "Fire": "animation.main.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
       "DefaultFireMode": "Semi",
       "AvailableFireModes": "Semi",
@@ -161,6 +164,9 @@
       }
     },
     "PassengerMachineGun": {
+      "Animations": { "Fire": "animation.passenger_machine_gun.fire" },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",

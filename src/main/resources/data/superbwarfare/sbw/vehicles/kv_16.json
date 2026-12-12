@@ -32,6 +32,9 @@
   "HUDColor": "0xFFC700",
   "Weapons": {
     "MachineGun": {
+      "Animations": { "Fire": ["animation.machine_gun.fire", "animation.machine_gun.fire.1"] },
+      "HasMuzzleFlash": true,
+      "MuzzleFlashSize": 2.0,
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "superbwarfare:projectile",

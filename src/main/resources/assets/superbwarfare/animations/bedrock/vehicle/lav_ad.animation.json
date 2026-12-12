@@ -1,29 +1,10 @@
 {
 	"format_version": "1.8.0",
 	"animations": {
-		"animation.cannon.idle": {
-			"loop": true,
-			"animation_length": 0.2,
-			"bones": {
-				"flare": {
-					"scale": 0
-				}
-			}
-		},
 		"animation.cannon.fire": {
 			"loop": "hold_on_last_frame",
 			"animation_length": 1.3083,
 			"bones": {
-				"flare": {
-					"scale": {
-						"0.0": [0, 0, 0],
-						"0.0083": [8, 8, 8],
-						"0.05": [11, 11, 11],
-						"0.075": [1, 1, 1],
-						"0.0917": [0, 0, 0],
-						"0.15": [0, 0, 0]
-					}
-				},
 				"rot_barrel": {
 					"rotation": {
 						"0.0": [0, 0, 0],

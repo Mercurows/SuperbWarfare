@@ -10,5 +10,7 @@ open class ClientVehicleFireEvent(
     val vehicle: VehicleEntity,
     val shooter: Entity,
     val index: Int,
-    val weaponName: String? = null
+    val weaponName: String? = null,
+    /** 武器数据里配置的开火动画名；为空时回退到按武器名推导 */
+    val animationName: String? = null
 ) : Event()
