@@ -20,6 +20,7 @@ import java.util.*
  * @param targetPos           已锁定位置
  * @param power          射击力度，用于蓄力类型
  * @param mounted        是否属于挂载武器
+ * @param vehicleSlot    齐射展开后的实际发射点下标；普通射击为 null
  */
 @JvmRecord
 data class ShootParameters @JvmOverloads constructor(
@@ -35,4 +36,5 @@ data class ShootParameters @JvmOverloads constructor(
     @JvmField val targetPos: Vec3?,
     @JvmField val power: Double = 1.0,
     @JvmField val mounted: Boolean = false,
+    @JvmField val vehicleSlot: Int? = null,
 )

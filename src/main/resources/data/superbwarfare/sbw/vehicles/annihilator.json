@@ -40,6 +40,28 @@
       "DefaultFireMode": "Semi",
       "AvailableFireModes": "Semi",
       "Projectile": "@ray",
+      "Salvo": {
+        "Enabled": true,
+        "AmmoConsumption": "Shared"
+      },
+      "Ray": {
+        "Mode": "Sustained",
+        "Duration": 10,
+        "Interval": 1,
+        "Impact": "Blast"
+      },
+      "LaserEffect": {
+        "Mode": "Continuous",
+        "Shape": "Circle",
+        "Color": "0xFF4400",
+        "CoreColor": "0xFFFFCC",
+        "GlowColor": "0xFF2200",
+        "Width": 0.5,
+        "Duration": 3,
+        "FadeOut": 2,
+        "GlowScale": 3,
+        "MuzzleGlow": { "Size": 2 }
+      },
       "Range": 512,
       "DefaultZoom": 3,
       "RPM": 12,
@@ -63,8 +85,9 @@
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Positions": ["muzzle_main_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_main_1", "muzzle_main_2", "muzzle_main_3"],
+        "Directions": ["Barrel:main"],
+        "ShootPositionForHud": "muzzle_main_1"
       }
     }
   },

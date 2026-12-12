@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.client.ClientRenderHandler
 import com.atsuishio.superbwarfare.client.model.gun.GeoGunModel
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.gun.GunRenderContext
+import com.atsuishio.superbwarfare.client.renderer.laser.LaserBeamGeometry
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.entity.projectile.LaserBeamEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
@@ -85,13 +86,14 @@ open class LaserBeamRenderer<T : LaserBeamEntity>(context: EntityRendererProvide
         // Constant vertex count, regardless of range; no per-block particles or persistent emitters.
         val rgb = entity.getRGB()
         val color = Vec3(rgb[0].toDouble(), rgb[1].toDouble(), rgb[2].toDouble())
-        val r = rgb[0]
-        val g = rgb[1]
-        val b = rgb[2]
-        tube(buffer, matrix, direction, right, up, length, radius * 2.5, r, g, b, fade * 0.1f)
-        tube(buffer, matrix, direction, right, up, length, radius, r, g, b, fade * 0.65f)
-        tube(buffer, matrix, direction, right, up, length, radius * 0.3,
-            0.8f + r * 0.2f, 0.8f + g * 0.2f, 0.8f + b * 0.2f, fade)
+        val geometry = LaserBeamGeometry(buffer, matrix)
+        val section = LaserBeamGeometry.circle(right, up, 8)
+        val localEnd = direction.scale(length)
+        val core = Vec3((0.8f + rgb[0] * 0.2f).toDouble(), (0.8f + rgb[1] * 0.2f).toDouble(),
+            (0.8f + rgb[2] * 0.2f).toDouble())
+        geometry.tube(Vec3.ZERO, localEnd, section, radius * 2.5, color, fade * 0.1f)
+        geometry.tube(Vec3.ZERO, localEnd, section, radius, color, fade * 0.65f)
+        geometry.tube(Vec3.ZERO, localEnd, section, radius * 0.3, core, fade)
         val cameraRotation = mc.gameRenderer.mainCamera.rotation()
         val cameraRight = Vector3f(1f, 0f, 0f).rotate(cameraRotation)
         val cameraUp = Vector3f(0f, 1f, 0f).rotate(cameraRotation)
@@ -124,23 +126,6 @@ open class LaserBeamRenderer<T : LaserBeamEntity>(context: EntityRendererProvide
                     color.x.toFloat(), color.y.toFloat(), color.z.toFloat(), alpha)
             }
             previous = point
-        }
-    }
-
-    private fun tube(
-        buffer: VertexConsumer, matrix: Matrix4f, direction: Vec3, right: Vec3, up: Vec3,
-        length: Double, radius: Double, r: Float, g: Float, b: Float, alpha: Float,
-    ) {
-        val end = direction.scale(length)
-        for (side in 0 until 8) {
-            val angle = side * PI / 4
-            val next = (side + 1) * PI / 4
-            val a = right.scale(cos(angle) * radius).add(up.scale(sin(angle) * radius))
-            val c = right.scale(cos(next) * radius).add(up.scale(sin(next) * radius))
-            vertex(buffer, matrix, a, r, g, b, alpha)
-            vertex(buffer, matrix, a.add(end), r, g, b, alpha)
-            vertex(buffer, matrix, c.add(end), r, g, b, alpha)
-            vertex(buffer, matrix, c, r, g, b, alpha)
         }
     }
 

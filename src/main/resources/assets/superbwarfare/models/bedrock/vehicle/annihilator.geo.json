@@ -1266,6 +1266,16 @@
 					"pivot": [0, 35.28, -331.2]
 				},
 				{
+					"name": "muzzle_main_2",
+					"parent": "barrel",
+					"pivot": [-43.25, 35.28, -331.2]
+				},
+				{
+					"name": "muzzle_main_3",
+					"parent": "barrel",
+					"pivot": [43.25, 35.28, -331.2]
+				},
+				{
 					"name": "body",
 					"parent": "turret",
 					"pivot": [0, 0, -24]

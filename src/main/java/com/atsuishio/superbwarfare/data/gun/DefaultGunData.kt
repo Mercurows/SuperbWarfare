@@ -403,6 +403,12 @@ data class DefaultGunData(
     // 载具武器：枪口火光大小倍率（1.0 约等于手持枪械的 FlareSize = 1）
     @SerialName("MuzzleFlashSize")
     val muzzleFlashSize: Float = 1f,
+    @SerialName("LaserEffect")
+    val laserEffect: LaserEffectInfo? = null,
+    @SerialName("Salvo")
+    val salvo: SalvoInfo = SalvoInfo(),
+    @SerialName("Ray")
+    val ray: RayInfo = RayInfo(),
 ) : IDBasedData<DefaultGunData> {
     @Transient
     @kotlinx.serialization.Transient
