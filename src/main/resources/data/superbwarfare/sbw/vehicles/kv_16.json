@@ -22,8 +22,8 @@
     "DismountInfo": {
       "Position": "dismount_1",
       "CanEject": true,
-      "EjectPosition": [0, 0.225, -0.4375],
-      "EjectDirection": "Up",
+      "EjectPosition": "eject_1",
+      "EjectDirection": "eject_1",
       "EjectForce": 4
     },
     "Weapons": ["MachineGun", "Bomb"]

@@ -52,7 +52,8 @@
         "Position": "dismount_2"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
       "ThirdPersonCameraPos": [-0.8669625, 1.5, 3],

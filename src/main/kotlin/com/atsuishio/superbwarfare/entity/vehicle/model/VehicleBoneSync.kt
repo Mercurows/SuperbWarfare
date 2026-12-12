@@ -129,7 +129,11 @@ object VehicleBoneSync {
         val bones = LinkedHashSet<String>()
         for (seat in vehicle.computed().seats()) {
             seat.position.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
-            seat.dismountInfo?.position?.trim()?.takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+            seat.dismountInfo?.let { info ->
+                info.position.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+                info.ejectPosition.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+                info.ejectDirection.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
+            }
         }
         for (turret in vehicle.turrets) {
             turret.def.yawBone.trim().takeIf { it.isNotEmpty() }?.let { bones.add(it) }
