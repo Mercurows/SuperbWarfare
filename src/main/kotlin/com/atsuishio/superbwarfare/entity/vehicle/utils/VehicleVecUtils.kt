@@ -221,23 +221,12 @@ object VehicleVecUtils {
      */
     @JvmStatic
     fun getSeekVec(vehicle: VehicleEntity, entity: Entity?, partialTicks: Float): Vec3? {
-        val data = vehicle.getGunData(vehicle.getSeatIndex(entity)) ?: return vehicle.getViewVector(partialTicks)
-
-        val stringOrVec3 = data.get(GunProp.SEEK_WEAPON_INFO)?.seekDirection
-
-        if (stringOrVec3 == null) {
-            return vehicle.getShootVec(entity, partialTicks)
-        } else if (stringOrVec3.isString) {
-            return vehicle.getVectorFromString(stringOrVec3.string!!, partialTicks, vehicle.getSeatIndex(entity))
-        } else {
-            val vec3 = stringOrVec3.vec3!!
-            // Numeric seeker axes retain data-space +Z forward, attached to the actual muzzle.
-            val direction = VehicleShotDirection.fromMuzzleLocal(
-                Vector3d(vec3.x, vec3.y, vec3.z),
-                vehicle.boneRuntime.shotTransform(data, partialTicks), vehicle.getVehicleTransform(partialTicks)
-            )
-            return Vec3(direction.x, direction.y, direction.z).normalize()
-        }
+        val seatIndex = vehicle.getSeatIndex(entity)
+        val data = vehicle.getGunData(seatIndex) ?: return vehicle.getViewVector(partialTicks)
+        val source = data.get(GunProp.SEEK_WEAPON_INFO)?.seekDirection
+            ?: return vehicle.getShootVec(entity, partialTicks)
+        return vehicle.resolveShootDirection(source, partialTicks, seatIndex)
+            ?: vehicle.getVectorFromString("Default", partialTicks, seatIndex)
     }
 
     /**

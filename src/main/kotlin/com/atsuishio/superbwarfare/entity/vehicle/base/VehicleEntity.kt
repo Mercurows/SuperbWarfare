@@ -4650,7 +4650,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         vectorTransform.containsKey(source) || source == "Bomb" || source == "Passenger" ||
             source == "ClientCamera" || source.startsWith("Barrel:") || source.startsWith("Turret:")
 
-    /** Shooting-only resolver: unrelated vector consumers retain their existing token semantics. */
+    /** Shared by shooting, HUD and SeekDirection; named directions take precedence over model bones. */
     open fun resolveShootDirection(source: String, ticks: Float, seatIndex: Int? = null): Vec3? {
         val direction = source.trim().ifEmpty { "Default" }
         if (isNamedShootDirection(direction)) {

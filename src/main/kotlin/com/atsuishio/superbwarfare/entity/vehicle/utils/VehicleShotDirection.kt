@@ -7,11 +7,6 @@ import org.joml.Vector3dc
 
 /** Direction-frame conversion and render compensation; never mutates the supplied snapshot. */
 object VehicleShotDirection {
-    /** Seeker vectors use vehicle-style +Z forward; a model muzzle points along its local -Z. */
-    fun fromMuzzleLocal(direction: Vector3dc, muzzle: Matrix4dc?, hull: Matrix4dc): Vector3d =
-        if (muzzle == null) hull.transformDirection(Vector3d(direction))
-        else muzzle.transformDirection(Vector3d(-direction.x(), direction.y(), -direction.z()))
-
     fun toRenderedWorld(
         source: String,
         logicalDirection: Vector3dc,
