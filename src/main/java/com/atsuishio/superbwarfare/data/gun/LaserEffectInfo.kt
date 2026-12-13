@@ -28,6 +28,7 @@ data class LaserEffectInfo(
     @SerialName("Enabled") val enabled: Boolean = true,
     @SerialName("ShowInFirstPerson") val showInFirstPerson: Boolean = true,
     @SerialName("Mode") val mode: String = "Pulse",
+    @SerialName("FollowBone") val followBone: Boolean = false,
     @SerialName("Shape") val shape: String = "Circle",
     @SerialName("Color") @Serializable(with = LaserRgbSerializer::class) val color: Int = 0xFF3333,
     @SerialName("CoreColor") @Serializable(with = LaserRgbSerializer::class) val coreColor: Int = 0xFFFFFF,

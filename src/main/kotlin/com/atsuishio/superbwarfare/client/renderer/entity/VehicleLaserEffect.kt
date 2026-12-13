@@ -20,7 +20,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 /** A beam can cross the frustum even when its source model was culled. */
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = Mod.MODID, value = [Dist.CLIENT])
 object VehicleLaserEffect {
-    private data class Anchor(val position: Vec3, val up: Vec3)
+    private data class Anchor(val position: Vec3, val up: Vec3, val end: Vec3)
     private class Beam(val source: VehicleEntity, var shot: VehicleLaserMessage, val born: Double) {
         var refreshed = born
         var frozen: Anchor? = null
@@ -28,9 +28,17 @@ object VehicleLaserEffect {
         fun anchor(partialTick: Float): Anchor {
             frozen?.let { return it }
             val m = source.getBoneTransform(shot.bone, partialTick)
-            val anchor = if (m == null) Anchor(shot.start, Vec3(0.0, 1.0, 0.0))
-                else Anchor(Vec3(m.m30(), m.m31(), m.m32()), Vec3(m.m10(), m.m11(), m.m12()))
-            if (shot.effect.mode != "Continuous") frozen = anchor
+            val anchor = if (m == null) Anchor(shot.start, Vec3(0.0, 1.0, 0.0), shot.end) else {
+                val start = Vec3(m.m30(), m.m31(), m.m32())
+                // Same interpolated pose for translation, roll and local -Z. Never blend stale world endpoints.
+                val end = if (shot.effect.followBone) {
+                    val forward = Vec3(-m.m20(), -m.m21(), -m.m22())
+                    if (forward.lengthSqr() > 1e-8) start.add(forward.normalize().scale(shot.start.distanceTo(shot.end)))
+                    else shot.end
+                } else shot.end
+                Anchor(start, Vec3(m.m10(), m.m11(), m.m12()), end)
+            }
+            if (!shot.effect.followBone && shot.effect.mode != "Continuous") frozen = anchor
             return anchor
         }
     }
@@ -104,9 +112,9 @@ object VehicleLaserEffect {
             val width = maxOf(fx.width, fx.height ?: 0f) * maxOf(fx.startScale, fx.endScale)
             val margin = maxOf(width * maxOf(1f, fx.glowScale, fx.energyRing?.size ?: 0f, fx.helix?.radiusScale ?: 0f),
                 fx.muzzleGlow?.size ?: 0f, fx.impactGlow?.size ?: 0f)
-            if (!event.frustum.isVisible(AABB(anchor.position, shot.end).inflate(margin.toDouble()))) continue
+            if (!event.frustum.isVisible(AABB(anchor.position, anchor.end).inflate(margin.toDouble()))) continue
             VehicleLaserGeometry.draw(buffers, event.poseStack.last().pose(), anchor.position.subtract(camera),
-                shot.end.subtract(camera), anchor.up, fx, (now - beam.born).toFloat().coerceAtLeast(0f),
+                anchor.end.subtract(camera), anchor.up, fx, (now - beam.born).toFloat().coerceAtLeast(0f),
                 remaining, shot.impact, !firstPerson, quality)
             drawn = true
         }

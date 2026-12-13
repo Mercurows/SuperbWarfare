@@ -64,7 +64,47 @@
   "HUDColor": "0xFFC700",
   "Weapons": {
     "MachineGun": {
-      "Animations": { "Fire": ["animation.machine_gun.fire", "animation.machine_gun.fire.1"] },
+      "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/laser.png",
+      "DefaultFireMode": "Auto",
+      "AvailableFireModes": "Auto",
+      "AmmoType": "@RifleAmmo",
+      "Projectile": "@ray",
+      "Salvo": { "Enabled": true, "AmmoConsumption": "Shared" },
+      "Ray": { "Impact": "Static" },
+      "Range": 512,
+      "LaserEffect": {
+        "Mode": "Pulse",
+        "FollowBone": true,
+        "Shape": "Circle",
+        "Color": "0xFF2222",
+        "CoreColor": "0xFFEEEE",
+        "Width": 0.25,
+        "Duration": 5,
+        "FadeOut": 3,
+        "GlowScale": 3
+      },
+      "DefaultZoom": 2,
+      "RPM": 1200,
+      "Velocity": 6000000000,
+      "Gravity": 0,
+      "Damage": 15,
+      "HeatPerShoot": 1.2,
+      "NaturalCooldown": 0.5,
+      "Spread": 0,
+      "Name": "weapon.superbwarfare.laser_auto",
+      "SoundInfo": {
+        "Fire1P": "superbwarfare:laser_tower_shoot",
+        "Fire3P": "superbwarfare:laser_tower_shoot",
+        "Change": "superbwarfare:into_cannon"
+      },
+      "SoundRadius": 24,
+      "ShootPos": {
+        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"],
+        "ShootPositionForHud": "shoot_hud_machinegun"
+      }
+    },
+    "PassengerGun": {
+      "Animations": { "Fire": "animation.passenger_gun.fire" },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_7_92mm.png",
@@ -82,24 +122,6 @@
       "Spread": 0.5,
       "RecoilForce": 0.1,
       "Name": "weapon.superbwarfare.7_92mm_mg_17",
-      "SoundInfo": {
-        "Fire1P": "superbwarfare:mg_17_fire_1p",
-        "Fire3P": "superbwarfare:mg_17_fire_3p",
-        "Fire3PFar": "superbwarfare:mg_17_far",
-        "Fire3PVeryFar": "superbwarfare:mg_17_veryfar",
-        "Change": "superbwarfare:into_cannon"
-      },
-      "SoundRadius": 24,
-      "ShootPos": {
-        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"],
-        "ShootPositionForHud": "shoot_hud_machinegun"
-      }
-    },
-    "PassengerGun": {
-      "Animations": { "Fire": "animation.passenger_gun.fire" },
-      "HasMuzzleFlash": true,
-      "MuzzleFlashSize": 2.0,
-      "Template": "MachineGun",
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@NoCross",
       "SoundInfo": {
@@ -109,6 +131,7 @@
         "Fire3PVeryFar": "superbwarfare:mg_17_veryfar",
         "Change": "superbwarfare:into_cannon"
       },
+      "SoundRadius": 24,
       "ShootPos": {
         "Positions": ["muzzle_passengergun_1"]
       }
