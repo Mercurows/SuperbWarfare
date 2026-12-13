@@ -406,6 +406,9 @@ data class DefaultGunData(
     // 载具武器：枪口火光大小倍率（1.0 约等于手持枪械的 FlareSize = 1）
     @SerialName("MuzzleFlashSize")
     val muzzleFlashSize: Float = 1f,
+    // 枪械与载具共用的开火环境光 RGB。省略时 @ray 跟随 LaserEffect.Color，否则沿用橘红色。
+    @SerialName("MuzzleLightColor")
+    val muzzleLightColor: ModColor? = null,
     @SerialName("LaserEffect")
     val laserEffect: LaserEffectInfo? = null,
     @SerialName("Salvo")

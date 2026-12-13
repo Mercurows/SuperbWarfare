@@ -239,6 +239,20 @@ object DisplayConfig {
     }
 
     @JvmField
+    val DYNAMIC_LIGHT_SHADOWS = buildClientConfig {
+        comment("Enable dynamic world light shadows, including flashlight block occlusion")
+        comment("启用动态世界光源阴影，包括手电筒方块遮挡")
+        define("dynamic_light_shadows", true)
+    }
+
+    @JvmField
+    val DYNAMIC_LIGHT_QUALITY = buildClientConfig {
+        comment("World lights: 0 = 8/32m, 1 = 16/64m, 2 = 32/96m, 3 = 64/128m")
+        comment("动态光源数量和距离档位；所有档位均保留阴影开关设置")
+        defineInRange("dynamic_light_quality", 3, 0, 3)
+    }
+
+    @JvmField
     val MUZZLE_LIGHT_LIMIT = buildClientConfig {
         comment("Maximum simultaneous gun muzzle shader lights; nearest sources and the local player have priority")
         comment("枪口 shader 光源数量上限，优先保留本地玩家与近处光源")

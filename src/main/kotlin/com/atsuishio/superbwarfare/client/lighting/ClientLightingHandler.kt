@@ -31,8 +31,7 @@ object ClientLightingHandler {
     }
 
     /**
-     * 信号弹（FlareDecoyEntity）每 tick 的跟随光：暖白、大半径、无遮挡 march。
-     * 之前信号弹只靠贴图自发光，完全没有世界光照。
+     * 信号弹每 tick 刷新暖白色跟随光，渲染帧按实体位置插值。
      */
     @JvmStatic
     fun handleFlareTick(entity: Entity) {
@@ -44,6 +43,7 @@ object ClientLightingHandler {
             radius = 10f,
             durationTicks = 2,
             color = Vec3(1.0, 0.86, 0.72),
+            follow = entity,
         )
     }
 
