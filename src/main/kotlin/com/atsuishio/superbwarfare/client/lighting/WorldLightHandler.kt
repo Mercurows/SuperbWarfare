@@ -17,10 +17,17 @@ import net.minecraftforge.api.distmarker.OnlyIn
  */
 @OnlyIn(Dist.CLIENT)
 object WorldLightHandler {
-    private const val MAX_LIGHTS = 24
+    // Candidate pool, not the render budget. A burst must not evict all nearby steady lights.
+    private const val MAX_SOURCES = 512
+    private var world: net.minecraft.client.multiplayer.ClientLevel? = null
 
-    /** 超过该距离的动态光不再提交给渲染器。 */
-    private const val MAX_DISTANCE = 256.0
+    private fun syncWorld() {
+        val current = Minecraft.getInstance().level
+        if (world !== current) {
+            entries.clear()
+            world = current
+        }
+    }
 
     private val WARM = Vec3(1.0, 0.64, 0.28)
     private val EXPLOSION = Vec3(1.0, 0.82, 0.55)
@@ -70,12 +77,21 @@ object WorldLightHandler {
         selfMask: Float = 0f,
         /** 非空时每帧按实体的插值位置跟随，避免只在客户端 tick 更新造成的跳变。 */
         follow: Entity? = null,
-        followOffset: Vec3 = Vec3.ZERO,
+        followOffset: Vec3 = if (follow == null) Vec3.ZERO else position.subtract(follow.position()),
     ) {
         if (strength <= 0f || radius <= 0f || durationTicks <= 0) return
         val dir = if (direction.lengthSqr() > 1e-8) direction.normalize() else Vec3.ZERO
-        if (key !in entries && entries.size >= MAX_LIGHTS) {
-            entries.remove(entries.keys.first())
+        syncWorld()
+        if (world == null || (follow != null && follow.level() !== world)) return
+        if (key !in entries && entries.size >= MAX_SOURCES) {
+            val now = time()
+            entries.values.removeIf { now - it.start >= it.duration || it.follow?.isRemoved == true }
+            if (entries.size >= MAX_SOURCES) {
+                val camera = Minecraft.getInstance().gameRenderer.mainCamera.position
+                val farthest = entries.maxBy { it.value.position.distanceToSqr(camera) }
+                if (position.distanceToSqr(camera) >= farthest.value.position.distanceToSqr(camera)) return
+                entries.remove(farthest.key)
+            }
         }
         entries[key] = Entry(
             // Light 的 start/duration 都是 tick 单位（与 GunMuzzleLightHandler.envelope、gameTime 一致），
@@ -94,24 +110,20 @@ object WorldLightHandler {
     @JvmStatic
     fun clear() {
         entries.clear()
+        world = null
     }
 
-    @JvmStatic
     fun visibleLights(): List<GunMuzzleLightHandler.Light> {
+        syncWorld()
         if (entries.isEmpty()) return emptyList()
         val mc = Minecraft.getInstance()
-        if (mc.level == null) return emptyList()
         val now = time()
         val partialTick = mc.frameTime
-        val camera = mc.gameRenderer.mainCamera.position
-        entries.entries.removeIf { (_, entry) ->
-            entry.follow?.isRemoved == true ||
-                now - entry.start >= entry.duration ||
-                entry.position.distanceToSqr(camera) > MAX_DISTANCE * MAX_DISTANCE
+        entries.values.removeIf { entry ->
+            entry.follow?.isRemoved == true || now - entry.start >= entry.duration
         }
-        if (entries.isEmpty()) return emptyList()
         val holder = mc.player ?: return emptyList()
-        return entries.values.take(MAX_LIGHTS).map { entry ->
+        return entries.map { (key, entry) ->
             val position = entry.follow?.getPosition(partialTick)?.add(entry.followOffset) ?: entry.position
             GunMuzzleLightHandler.Light(
                 holder,
@@ -127,6 +139,7 @@ object WorldLightHandler {
                 steady = false,
                 shadowThickness = entry.shadowThickness,
                 selfMask = entry.selfMask,
+                sourceKey = key,
             )
         }
     }

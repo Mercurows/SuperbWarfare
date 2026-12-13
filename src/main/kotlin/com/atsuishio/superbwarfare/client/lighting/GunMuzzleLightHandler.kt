@@ -72,6 +72,7 @@ object GunMuzzleLightHandler {
         val selfMask: Float = 0f,
         val flashlight: FlashlightHandler.Emitter? = null,
         val muzzleFlash: Boolean = false,
+        val sourceKey: Any,
     ) {
         var blocked = false
 
@@ -142,7 +143,7 @@ object GunMuzzleLightHandler {
             ((resource.muzzleFx?.flash?.duration?.toDouble() ?: 0.045) + 0.055).coerceIn(0.09, 0.14) * 20.0,
             (level / 12f * muzzleScale.coerceAtMost(1f)).coerceIn(0.02f, 1f), (2f + level * 0.25f),
             sample?.position ?: holder.eyePosition.add(direction.scale(0.6)), direction,
-            muzzleFlash = true)
+            color = params.color, muzzleFlash = true, sourceKey = key)
         lights[key] = light
         if (holder === Minecraft.getInstance().player) firstPersonShot = key to light
     }

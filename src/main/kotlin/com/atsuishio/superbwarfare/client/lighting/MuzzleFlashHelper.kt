@@ -4,9 +4,14 @@ import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
+import com.atsuishio.superbwarfare.data.gun.melee.ProjectileMarker
+import com.atsuishio.superbwarfare.data.gun.melee.normalizeProjectileMarker
 import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
+import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.item.gun.GunItem
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -37,7 +42,27 @@ object MuzzleFlashHelper {
      * @param minLevel  minimum level at expiry (≥1)
      * @param duration  lifetime in client ticks
      */
-    data class FlashParams(val maxLevel: Int, val minLevel: Int, val duration: Int)
+    data class FlashParams(
+        val maxLevel: Int, val minLevel: Int, val duration: Int,
+        val color: Vec3 = WorldLightHandler.warmColor(),
+    )
+
+    internal fun lightColor(data: GunData): Vec3 {
+        val override = data.get(GunProp.MUZZLE_LIGHT_COLOR)
+        if (override != null) return Vec3.fromRGB24(override.get())
+        val projectile = data.get(GunProp.PROJECTILE)
+        if (projectile.itemId.normalizeProjectileMarker() == ProjectileMarker.RAY) {
+            data.get(GunProp.LASER_EFFECT)?.let { return Vec3.fromRGB24(it.color) }
+        } else {
+            // Entity beams take their color from the active fire mode's projectile NBT.
+            val color = (projectile.data?.get("Color") as? JsonPrimitive)?.intOrNull
+            if (color != null && (projectile.itemId == ModEntities.HIGH_ENERGY_LASER.id.toString() ||
+                    projectile.itemId == ModEntities.REFORGING_LASER.id.toString())) {
+                return Vec3.fromRGB24(color and 0xFFFFFF)
+            }
+        }
+        return WorldLightHandler.warmColor()
+    }
 
     /** Items that produce no muzzle flash at all. */
     private val NO_FLASH_ITEMS = setOf(
@@ -75,7 +100,7 @@ object MuzzleFlashHelper {
             strength = (juicedMax / 15f).coerceIn(0.05f, 1f),
             radius = 2f + juicedMax * 0.3f,
             durationTicks = params.duration,
-            color = WorldLightHandler.warmColor(),
+            color = params.color,
         )
     }
 
@@ -113,7 +138,7 @@ object MuzzleFlashHelper {
             isFlashHider = (muzzle?.muzzleFlashScale ?: 1f) < 1f,
             projectileAmount = data.get(GunProp.PROJECTILE_AMOUNT),
             stack = data.stack
-        )
+        ).copy(color = lightColor(data))
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.data.gun
 
+import com.atsuishio.superbwarfare.data.ModColor
 import com.atsuishio.superbwarfare.data.Prop
 import com.atsuishio.superbwarfare.data.SingleOrList
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeAction
@@ -158,6 +159,9 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         } else {
             rightClickAction
         },
+        muzzleLightColor = if (diff.containsKey(GunProp.MUZZLE_LIGHT_COLOR)) {
+            diff[GunProp.MUZZLE_LIGHT_COLOR] as? ModColor
+        } else muzzleLightColor,
         laserEffect = if (diff.containsKey(GunProp.LASER_EFFECT)) {
             (diff[GunProp.LASER_EFFECT] as? LaserEffectInfo)?.bounded()
         } else laserEffect,

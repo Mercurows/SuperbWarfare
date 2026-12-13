@@ -35,20 +35,18 @@ import kotlin.math.floor
 object GunMuzzleLightRenderer {
 
     private const val FLASHLIGHT_BEAM_LENGTH = 2.0
-    private const val SURFACE_PASS = 0
     private const val FLASHLIGHT_EFFECTS_PASS = 1
     private const val COMPOSITE_PASS = 2
-    private val shadowUnpackParameters = intArrayOf(
-        GL11.GL_UNPACK_ROW_LENGTH, GL11.GL_UNPACK_SKIP_ROWS, GL11.GL_UNPACK_SKIP_PIXELS, GL11.GL_UNPACK_SWAP_BYTES
-    )
 
     private class FlashlightVisibility(var value: Float, var updatedAt: Long)
-    private class LightDraw(
+    internal class LightDraw(
         val light: GunMuzzleLightHandler.Light,
         val point: Vec3,
         val bounds: IntArray,
         val strength: Float,
-    )
+    ) {
+        var vehicleRows: FloatArray? = null
+    }
 
     private val logger = LogUtils.getLogger()
     private val flashlightVisibility = mutableMapOf<String, FlashlightVisibility>()
@@ -59,6 +57,8 @@ object GunMuzzleLightRenderer {
     private var inverseWorldPose: Matrix4f? = null
     private var projection: Matrix4f? = null
     private var failed = false
+    private var batchFailed = false
+    private var rendered = false
 
     @JvmStatic
     fun onRegisterShaders(event: RegisterShadersEvent) {
@@ -72,6 +72,7 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun beginFrame() {
+        rendered = false
         view = null
         inverseWorldPose = null
         projection = null
@@ -90,14 +91,11 @@ object GunMuzzleLightRenderer {
     fun worldPoseInverse(): Matrix4f? = inverseWorldPose
 
     @JvmStatic
-    fun render() {
-        val custom = shader ?: return
+    fun render(beforeParticles: Boolean) {
+        if (rendered || failed || ShaderCompat.isRenderingShadowPass() || ScopeThermalRenderer.isFullScreenActive()) return
+        if (beforeParticles && ShaderCompat.isShaderPackActive()) return
         val worldView = view ?: return
         var worldProjection = projection ?: return
-        if (failed || ShaderCompat.isRenderingShadowPass() || ScopeThermalRenderer.isFullScreenActive()) return
-        val lights = GunMuzzleLightHandler.visibleLights() + FlashlightHandler.visibleLights() +
-            WorldLightHandler.visibleLights()
-        if (lights.isEmpty()) return
         val now = Util.getMillis()
         flashlightVisibility.values.removeIf { now - it.updatedAt > 250L }
         val mc = Minecraft.getInstance()
@@ -118,19 +116,17 @@ object GunMuzzleLightRenderer {
             viewport[2] != main.width || viewport[3] != main.height
         ) return
         val camera = mc.gameRenderer.mainCamera.position
-        val lightTime = (mc.level?.gameTime ?: 0L).toDouble() + mc.frameTime
-        val strengthScale = DisplayConfig.MUZZLE_LIGHT_STRENGTH.get().toFloat()
-        val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
-        val draws = lights.mapNotNull { light ->
-            val strength = light.intensity(lightTime) * strengthScale
-            if (strength <= 0f) return@mapNotNull null
-            val point = light.position.subtract(camera)
-            val bounds = screenBounds(worldView, worldProjection, point.x.toFloat(), point.y.toFloat(),
-                point.z.toFloat(), light.radius, main.width, main.height) ?: return@mapNotNull null
-            LightDraw(light, point, bounds, strength)
-        }
+        rendered = true
+        val draws = DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
         if (draws.isEmpty()) return
-        FlashlightShadowMap.update(draws.map { it.light })
+        if (batchFailed || !GL.getCapabilities().OpenGL33) return
+        val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
+        val shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get()
+        if (shadows) {
+            for (draw in draws) {
+                if (draw.light.shadowThickness > 0f) draw.vehicleRows = VehicleShadowBoxes.collect(draw.light)
+            }
+        }
         val depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
         val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
         val blend = GL11.glIsEnabled(GL11.GL_BLEND)
@@ -152,19 +148,11 @@ object GunMuzzleLightRenderer {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0 + it)
             GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
         }
-        val capabilities = GL.getCapabilities()
-        val samplers = if (capabilities.OpenGL33 || capabilities.GL_ARB_sampler_objects)
-            IntArray(textures.size) { GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING, it) } else null
-        val unpackState = if (draws.any { it.light.flashlight != null })
-            shadowUnpackParameters.map { GL11.glGetInteger(it) } else null
-        val unpackBuffer = if (unpackState != null) GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING) else 0
+        val samplers = IntArray(textures.size) { GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING, it) }
         val clearColor = BufferUtils.createFloatBuffer(4)
         GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor)
         val clearDepth = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE)
         try {
-            // Atlas uploads can leave a row stride and offsets in the shared OpenGL state.
-            if (unpackState != null) shadowUnpackParameters.forEach { GL11.glPixelStorei(it, 0) }
-            if (unpackBuffer != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0)
             RenderSystem.activeTexture(GL13.GL_TEXTURE0)
             RenderSystem.disableScissor()
             GL11.glDisable(GL11.GL_STENCIL_TEST)
@@ -181,16 +169,23 @@ object GunMuzzleLightRenderer {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId)
             GL30.glBlitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height,
                 GL11.GL_COLOR_BUFFER_BIT or GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST)
-            val effects = if (draws.any { it.light.flashlight?.showEffects == true }) {
-                flashlightEffectsTarget(main.width, main.height)
-            } else null
             main.bindWrite(true)
-            samplers?.indices?.forEach { GL33.glBindSampler(it, 0) }
+            samplers.indices.forEach { GL33.glBindSampler(it, 0) }
+            // Every surface light uses the same instances. Only lens/beam visuals follow.
+            try {
+                if (!LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
+                        worldState?.second ?: copy.depthTextureId, shaderPack, shadows)) return
+            } catch (error: LinkageError) {
+                disableBatch(error)
+                return
+            }
+            if (draws.none { it.light.flashlight?.showEffects == true }) return
+            val custom = shader ?: return
+            val effects = flashlightEffectsTarget(main.width, main.height)
             custom.setSampler("SceneColor", copy.colorTextureId)
             custom.setSampler("SceneDepth", copy.depthTextureId)
             custom.setSampler("WorldDepth", worldState?.second ?: copy.depthTextureId)
             custom.safeGetUniform("InverseProjection").set(Matrix4f(worldProjection).invert())
-            custom.safeGetUniform("InverseView").set(Matrix4f(worldView).invert())
             custom.safeGetUniform("Projection").set(worldProjection)
             custom.safeGetUniform("View").set(worldView)
             custom.safeGetUniform("TexelSize").set(1f / main.width, 1f / main.height)
@@ -201,6 +196,8 @@ object GunMuzzleLightRenderer {
             RenderSystem.colorMask(true, true, true, false)
             for (draw in draws) {
                 val light = draw.light
+                val emitter = light.flashlight ?: continue
+                if (!emitter.showEffects) continue
                 val point = draw.point
                 val bounds = draw.bounds
                 RenderSystem.enableScissor(bounds[0], bounds[1], bounds[2], bounds[3])
@@ -212,38 +209,26 @@ object GunMuzzleLightRenderer {
                 custom.safeGetUniform("LightColor").set(
                     light.color.x.toFloat(), light.color.y.toFloat(), light.color.z.toFloat()
                 )
-                custom.safeGetUniform("LightShadow").set(light.shadowThickness)
-                custom.safeGetUniform("MuzzleFlash").set(if (light.muzzleFlash) 1 else 0)
-                custom.safeGetUniform("LightSelfMask").set(light.selfMask)
-                if (!FlashlightShadowMap.bind(custom, light, camera)) continue
-                draw(custom, SURFACE_PASS, GL14.GL_FUNC_ADD)
-
-                val emitter = light.flashlight
-                if (effects != null && emitter?.showEffects == true) {
-                    val beamEnd = light.position.add(light.direction.scale(minOf(FLASHLIGHT_BEAM_LENGTH, light.radius.toDouble())))
-                    val beamHit = clipFlashlight(light, beamEnd)
-                    val beamLength = light.position.distanceTo(beamHit.location).toFloat()
-                    val glareVisibility = if (showFlashlightGlare) {
-                        val lensVisible = point.lengthSqr() < light.radius * light.radius &&
-                            clipFlashlight(light, camera).type == HitResult.Type.MISS
-                        smoothFlashlightVisibility(emitter.key, lensVisible, now)
-                    } else 0f
-                    custom.safeGetUniform("FlashlightEffect").set(beamLength, glareVisibility)
-                    // 重合像素只保留各通道的最大亮度。
-                    effects.bindWrite(false)
-                    draw(custom, FLASHLIGHT_EFFECTS_PASS, GL14.GL_MAX)
-                    main.bindWrite(false)
-                }
+                val beamEnd = light.position.add(light.direction.scale(minOf(FLASHLIGHT_BEAM_LENGTH, light.radius.toDouble())))
+                val beamHit = clipFlashlight(light, beamEnd)
+                val beamLength = light.position.distanceTo(beamHit.location).toFloat()
+                val glareVisibility = if (showFlashlightGlare) {
+                    val lensVisible = point.lengthSqr() < light.radius * light.radius &&
+                        clipFlashlight(light, camera).type == HitResult.Type.MISS
+                    smoothFlashlightVisibility(emitter.key, lensVisible, now)
+                } else 0f
+                custom.safeGetUniform("FlashlightEffect").set(beamLength, glareVisibility)
+                // 重合像素只保留各通道的最大亮度。
+                draw(custom, FLASHLIGHT_EFFECTS_PASS, GL14.GL_MAX)
             }
-            if (effects != null) {
-                RenderSystem.disableScissor()
-                custom.setSampler("SceneColor", effects.colorTextureId)
-                draw(custom, COMPOSITE_PASS, GL14.GL_FUNC_ADD)
-            }
+            main.bindWrite(false)
+            RenderSystem.disableScissor()
+            custom.setSampler("SceneColor", effects.colorTextureId)
+            draw(custom, COMPOSITE_PASS, GL14.GL_FUNC_ADD)
         } catch (exception: Exception) {
             failed = true
             close()
-            logger.warn("Gun muzzle environment lighting disabled until resource reload", exception)
+            logger.warn("Dynamic lighting disabled until resource reload", exception)
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo)
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo)
@@ -271,9 +256,7 @@ object GunMuzzleLightRenderer {
                 RenderSystem.activeTexture(GL13.GL_TEXTURE0 + unit)
                 GlStateManager._bindTexture(texture)
             }
-            samplers?.forEachIndexed { unit, sampler -> GL33.glBindSampler(unit, sampler) }
-            unpackState?.forEachIndexed { index, value -> GL11.glPixelStorei(shadowUnpackParameters[index], value) }
-            if (unpackBuffer != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, unpackBuffer)
+            samplers.forEachIndexed { unit, sampler -> GL33.glBindSampler(unit, sampler) }
             RenderSystem.activeTexture(activeTexture)
             RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3])
             RenderSystem.clearDepth(clearDepth)
@@ -333,7 +316,7 @@ object GunMuzzleLightRenderer {
 
     /** 投影包围盒而非枪口中心，因此屏幕外枪口仍能照到画面内的墙。近裁剪相交时保守覆盖全屏。 */
     @JvmStatic
-    private fun screenBounds(view: Matrix4f, projection: Matrix4f, x: Float, y: Float, z: Float,
+    internal fun screenBounds(view: Matrix4f, projection: Matrix4f, x: Float, y: Float, z: Float,
                              radius: Float, width: Int, height: Int): IntArray? {
         val center = view.transformPosition(Vector3f(x, y, z))
         if (center.z > radius) return null
@@ -356,10 +339,21 @@ object GunMuzzleLightRenderer {
         return if (left >= right || bottom >= top) null else intArrayOf(left, bottom, right - left, top - bottom)
     }
 
+    private fun disableBatch(error: Throwable) {
+        batchFailed = true
+        logger.warn("LumenFX unavailable; world lights disabled until resource reload", error)
+    }
+
     @JvmStatic
     fun close() {
+        DynamicLightManager.clear()
+        batchFailed = false
+        try {
+            LumenFxLightBackend.reset()
+        } catch (error: LinkageError) {
+            disableBatch(error)
+        }
         flashlightVisibility.clear()
-        FlashlightShadowMap.close()
         scene?.destroyBuffers()
         scene = null
         flashlightEffects?.destroyBuffers()

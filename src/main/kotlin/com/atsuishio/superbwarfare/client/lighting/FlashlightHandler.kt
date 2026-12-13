@@ -333,6 +333,7 @@ object FlashlightHandler {
                     info.innerCos(),
                     steady = true,
                     flashlight = Emitter(k, !firstPerson && mount != null && origin == rawOrigin),
+                    sourceKey = k,
                 )
             }
         }

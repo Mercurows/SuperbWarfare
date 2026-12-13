@@ -511,6 +511,9 @@ class GunProp<T, R>(
         val MUZZLE_FLASH_SIZE = plainProp(DefaultGunData::muzzleFlashSize)
 
         @JvmField
+        val MUZZLE_LIGHT_COLOR = complexProp(DefaultGunData::muzzleLightColor) { it }
+
+        @JvmField
         val LASER_EFFECT = complexProp(DefaultGunData::laserEffect) { it?.bounded() }
 
         @JvmField
