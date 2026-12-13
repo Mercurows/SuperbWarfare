@@ -93,7 +93,9 @@ interface IAdvancedHitDetection {
         } else {
             currentEntities
         }
+        val sourceVehicleId = (this as? FastThrowableProjectile)?.sourceVehicleId
         for (entity in entities) {
+            if (sourceVehicleId != null && entity.uuid == sourceVehicleId) continue
             if (entity == this.owner || this.owner != null
                 && (entity == this.owner!!.vehicle || entity.getRootVehicle() === this.owner!!.getRootVehicle())
             ) continue

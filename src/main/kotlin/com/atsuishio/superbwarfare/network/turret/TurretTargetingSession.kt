@@ -9,6 +9,8 @@ class TurretTargetingSession(
     val id: UUID,
     val playerUUID: UUID,
     val towerUUID: UUID,
+    /** Server-selected turret id, or the empty string for the unbound group. */
+    val scopeId: String,
     val dimension: ResourceKey<Level>,
     val hand: InteractionHand,
     private var expiresAtTick: Long,

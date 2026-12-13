@@ -25,12 +25,19 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.phys.Vec3
 import org.joml.Math
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleAutomationBinding
 import java.util.UUID
 
-/** Shared switches and targeting rules; each binding owns its tracker and charge. */
+internal fun automationDirection(vector: Vec3): Vec3? {
+    val length = vector.length()
+    return if (length.isFinite() && length >= 1e-4) vector.scale(1.0 / length) else null
+}
+
+/** Ownership is vehicle-wide. Interactive turrets have their own switch and rule set. */
 class VehicleAutomationController internal constructor(
     private val vehicle: VehicleEntity,
     private val definition: DefaultVehicleData,
@@ -39,15 +46,37 @@ class VehicleAutomationController internal constructor(
     private val config = requireNotNull(definition.automation)
     val allowRadar get() = config.allowRadar
     val allowConfigurator get() = config.allowConfigurator
-    private val channels = bindings.map { Channel(it) }
+    private val interactive = definition.obb.filter { it.part == OBB.Part.INTERACTIVE }.mapNotNull { it.turretId }.toSet()
+    private val scopes = bindings.groupBy { if (it.turret in interactive) it.turret else "" }
+        .mapValues { (id, members) -> Scope(id, members) }
+    private val channels = bindings.map { Channel(it, scopes.getValue(if (it.turret in interactive) it.turret else "")) }
     private val state get() = vehicle.entityData.get(VehicleEntity.AUTOMATION_STATE)
-    val active get() = if (state.contains("Active")) state.getBoolean("Active") else config.defaultActive
+    val active get() = scopes.values.any { it.active }
+    fun scope(id: String) = scopes[id]
+    fun targetingFor(turret: String) = scopes[if (turret in interactive) turret else ""]?.targeting
+
+    fun interactionScope(player: Player): Scope? {
+        if (interactive.isEmpty()) return scopes[""]
+        val eye = player.getEyePosition(1f)
+        val start = OBB.vec3ToVector3d(eye)
+        val end = OBB.vec3ToVector3d(eye.add(player.getViewVector(1f).scale(player.getEntityReach())))
+        val hit = AutomationHit.closest(vehicle.getOBBs(), start, end) ?: return null
+        return if (hit.part == OBB.Part.INTERACTIVE && !hit.turretId.isNullOrBlank()) scopes[hit.turretId]
+        else scopes[""]
+    }
     val ownerUUID: UUID? get() = state.takeIf { it.hasUUID("Owner") }?.getUUID("Owner")
     val owner: Player? get() = ownerUUID?.let { vehicle.level().getPlayerByUUID(it) }
 
     internal fun save(): CompoundTag = state.copy().also { tag ->
-        tag.putBoolean("Active", active)
-        writeTargetingTag(tag)
+        scopes[""]?.let { it.writeTargetingTag(tag) }
+        val rules = CompoundTag()
+        for ((id, scope) in scopes) {
+            if (id.isEmpty()) continue
+            val entry = CompoundTag()
+            scope.writeTargetingTag(entry)
+            if (!entry.isEmpty) rules.put(id, entry)
+        }
+        if (!rules.isEmpty) tag.put("TurretRules", rules)
         val charges = CompoundTag()
         for (channel in channels) if (channel.chargeProgress > 0f) {
             charges.putFloat(channel.binding.id, channel.chargeProgress)
@@ -57,12 +86,25 @@ class VehicleAutomationController internal constructor(
 
     internal fun load(tag: CompoundTag) {
         val synced = CompoundTag()
-        synced.putBoolean("Active", if (tag.contains("Active")) tag.getBoolean("Active") else config.defaultActive)
+        val switches = CompoundTag()
+        val rules = tag.getCompound("TurretRules")
+        for ((id, scope) in scopes) {
+            val local = id.isNotEmpty() && tag.getCompound("TurretActive").contains(id)
+            val enabled = when {
+                local -> tag.getCompound("TurretActive").getBoolean(id)
+                tag.contains("Active") -> tag.getBoolean("Active")
+                else -> config.defaultActive
+            }
+            if (id.isEmpty()) synced.putBoolean("Active", enabled) else switches.putBoolean(id, enabled)
+            // A previously shared rule is inherited only when first splitting into separate turrets.
+            val source = if (local) rules.getCompound(id) else tag
+            if (source.contains(TARGETING_CONFIG_KEY, Tag.TAG_COMPOUND.toInt())) {
+                scope.readTargetingTag(source.getCompound(TARGETING_CONFIG_KEY))
+            }
+        }
+        if (!switches.isEmpty) synced.put("TurretActive", switches)
         if (tag.hasUUID("Owner")) synced.putUUID("Owner", tag.getUUID("Owner"))
         vehicle.entityData.set(VehicleEntity.AUTOMATION_STATE, synced)
-        if (tag.contains(TARGETING_CONFIG_KEY, Tag.TAG_COMPOUND.toInt())) {
-            readTargetingTag(tag.getCompound(TARGETING_CONFIG_KEY))
-        }
         val charges = tag.getCompound("Charges")
         for (channel in channels) {
             val value = charges.getFloat(channel.binding.id)
@@ -70,64 +112,125 @@ class VehicleAutomationController internal constructor(
         }
     }
 
-    private var targetingConfigValue: TargetingConfig = TargetingConfig.defaults()
+    inner class Scope internal constructor(val id: String, val bindings: List<VehicleAutomationBinding>) {
+        val active: Boolean get() {
+            val flags = if (id.isEmpty()) state else state.getCompound("TurretActive")
+            val key = id.ifEmpty { "Active" }
+            return if (flags.contains(key)) flags.getBoolean(key) else config.defaultActive
+        }
 
-    private var compiledTargeting: CompiledTargeting? = null
+        internal fun toggle(player: ServerPlayer) {
+            val next = state.copy()
+            next.putUUID("Owner", player.uuid)
+            if (id.isEmpty()) next.putBoolean("Active", !active) else {
+                val flags = next.getCompound("TurretActive")
+                flags.putBoolean(id, !active)
+                next.put("TurretActive", flags)
+            }
+            vehicle.entityData.set(VehicleEntity.AUTOMATION_STATE, next)
+            for (channel in channels) if (channel.scope === this) channel.tracker.clearTarget()
+        }
+        private var targetingConfigValue: TargetingConfig = TargetingConfig.defaults()
 
-    private var targetingRawTag: CompoundTag? = null
+        private var compiledTargeting: CompiledTargeting? = null
 
-    private var targetingUnavailable = false
+        private var targetingRawTag: CompoundTag? = null
 
-    private var targetingInitialized = false
+        private var targetingUnavailable = false
 
-    val targetingConfig: TargetingConfig
-        get() = this.targetingConfigValue
+        private var targetingInitialized = false
 
-    val targeting: CompiledTargeting?
-        get() = this.compiledTargeting
+        val targetingConfig: TargetingConfig
+            get() = this.targetingConfigValue
 
-    val isTargetingAvailable: Boolean
-        get() = this.compiledTargeting != null
+        val targeting: CompiledTargeting?
+            get() = this.compiledTargeting
 
-    val isTargetingUnavailable: Boolean
-        get() = this.targetingUnavailable
+        val isTargetingAvailable: Boolean
+            get() = this.compiledTargeting != null
 
-    fun ensureTargetingReady() {
-        if (this.targetingInitialized) return
-        this.targetingInitialized = true
-        if (this.compiledTargeting == null) {
+        val isTargetingUnavailable: Boolean
+            get() = this.targetingUnavailable
+
+        fun ensureTargetingReady() {
+            if (this.targetingInitialized) return
+            this.targetingInitialized = true
+            if (this.compiledTargeting == null) {
+                this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
+            }
+        }
+
+        fun applyTargeting(config: TargetingConfig): Boolean {
+            val compiled = try {
+                TargetingCompiler.compile(config)
+            } catch (_: TargetingCompileException) {
+                return false
+            }
+            this.targetingConfigValue = config.deepCopy()
+            this.compiledTargeting = compiled
+            this.targetingRawTag = null
+            this.targetingUnavailable = false
+            this.targetingInitialized = true
+            this.revalidateTargeting()
+            return true
+        }
+
+        fun resetTargeting() {
+            this.targetingConfigValue = TargetingConfig.defaults()
             this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
+            this.targetingRawTag = null
+            this.targetingUnavailable = false
+            this.targetingInitialized = true
+            this.revalidateTargeting()
+        }
+
+        fun revalidateTargeting() {
+            if (vehicle.level() !is ServerLevel) return
+            for (channel in channels) {
+                if (channel.scope !== this) continue
+                val seek = channel.seekInfo
+                if (!channel.available()) channel.tracker.clearTarget()
+                else channel.tracker.refreshTarget(vehicle.getShootPos(channel.binding.weapon, 1f), seek, seek.minTargetSize)
+            }
+        }
+
+        fun readTargetingTag(tag: CompoundTag) {
+            this.targetingRawTag = tag.copy()
+            this.targetingInitialized = true
+            val decoded = try {
+                decodeFromCompoundTag(TargetingConfig.serializer(), tag)
+            } catch (_: Throwable) {
+                null
+            }
+            if (decoded == null) {
+                this.compiledTargeting = null
+                this.targetingUnavailable = true
+                return
+            }
+            this.targetingConfigValue = decoded
+            val compiled = TargetingCompiler.compileOrDefault(decoded)
+            this.compiledTargeting = compiled
+            this.targetingUnavailable = compiled == null
+            if (compiled != null) this.targetingRawTag = null
+        }
+
+        fun writeTargetingTag(compound: CompoundTag) {
+            val raw = this.targetingRawTag
+            if (raw != null) {
+                compound.put(TARGETING_CONFIG_KEY, raw.copy())
+                return
+            }
+            if (this.targetingConfigValue.isDefault()) return
+            compound.put(
+                TARGETING_CONFIG_KEY,
+                encodeToCompoundTag(TargetingConfig.serializer(), this.targetingConfigValue)
+            )
         }
     }
-
-    fun applyTargeting(config: TargetingConfig): Boolean {
-        val compiled = try {
-            TargetingCompiler.compile(config)
-        } catch (_: TargetingCompileException) {
-            return false
-        }
-        this.targetingConfigValue = config.deepCopy()
-        this.compiledTargeting = compiled
-        this.targetingRawTag = null
-        this.targetingUnavailable = false
-        this.targetingInitialized = true
-        this.revalidateTargeting()
-        return true
-    }
-
-    fun resetTargeting() {
-        this.targetingConfigValue = TargetingConfig.defaults()
-        this.compiledTargeting = TargetingCompiler.compileOrDefault(this.targetingConfigValue)
-        this.targetingRawTag = null
-        this.targetingUnavailable = false
-        this.targetingInitialized = true
-        this.revalidateTargeting()
-    }
-
 
     fun tryAcceptRadarTarget(target: Entity): Boolean {
         if (!allowRadar || vehicle.level() !is ServerLevel || !active) return false
-        ensureTargetingReady()
+        scopes.values.forEach { it.ensureTargetingReady() }
         var accepted = false
         for (channel in channels) {
             if (!channel.available()) continue
@@ -138,63 +241,16 @@ class VehicleAutomationController internal constructor(
         return accepted
     }
 
-    fun revalidateTargeting() {
-        if (vehicle.level() !is ServerLevel) return
-        for (channel in channels) {
-            val seek = channel.seekInfo
-            if (!channel.available()) channel.tracker.clearTarget()
-            else channel.tracker.refreshTarget(vehicle.getShootPos(channel.binding.weapon, 1f), seek, seek.minTargetSize)
-        }
-    }
-
-    fun readTargetingTag(tag: CompoundTag) {
-        this.targetingRawTag = tag.copy()
-        this.targetingInitialized = true
-        val decoded = try {
-            decodeFromCompoundTag(TargetingConfig.serializer(), tag)
-        } catch (_: Throwable) {
-            null
-        }
-        if (decoded == null) {
-            this.compiledTargeting = null
-            this.targetingUnavailable = true
-            return
-        }
-        this.targetingConfigValue = decoded
-        val compiled = TargetingCompiler.compileOrDefault(decoded)
-        this.compiledTargeting = compiled
-        this.targetingUnavailable = compiled == null
-        if (compiled != null) this.targetingRawTag = null
-    }
-
-    fun writeTargetingTag(compound: CompoundTag) {
-        val raw = this.targetingRawTag
-        if (raw != null) {
-            compound.put(TARGETING_CONFIG_KEY, raw.copy())
-            return
-        }
-        if (this.targetingConfigValue.isDefault()) return
-        compound.put(
-            TARGETING_CONFIG_KEY,
-            encodeToCompoundTag(TargetingConfig.serializer(), this.targetingConfigValue)
-        )
-    }
-
-
     internal fun interact(player: Player, hand: InteractionHand): InteractionResult? {
         if (hand != InteractionHand.MAIN_HAND || vehicle.isWreck) return null
-        if (player.mainHandItem.item is TurretConfiguratorItem) {
-            if (!allowConfigurator) return null
-            return TurretConfiguratorItem.handleTurretInteraction(vehicle, player, player.mainHandItem)
-        }
-        if (!player.isCrouching || !player.mainHandItem.isEmpty) return null
+        val tool = player.mainHandItem.item is TurretConfiguratorItem
+        if (!tool && (!player.isCrouching || !player.mainHandItem.isEmpty)) return null
+        if (tool && !allowConfigurator) return null
+        val scope = interactionScope(player) ?: return if (tool) InteractionResult.PASS else null
+        if (tool) return TurretConfiguratorItem.handleTurretInteraction(vehicle, player, player.mainHandItem, scope.id)
         if (ownerUUID != null && ownerUUID != player.uuid) return InteractionResult.PASS
         if (player is ServerPlayer) {
-            val next = state.copy()
-            next.putUUID("Owner", player.uuid)
-            next.putBoolean("Active", !active)
-            vehicle.entityData.set(VehicleEntity.AUTOMATION_STATE, next)
-            clearTargets()
+            scope.toggle(player)
             player.level().playSound(null, player.onPos, SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.5f, 1f)
         }
         return InteractionResult.sidedSuccess(vehicle.level().isClientSide)
@@ -215,20 +271,19 @@ class VehicleAutomationController internal constructor(
 
     internal fun tick() {
         if (vehicle.isRemoved || vehicle.isWreck || !active) return clearTargets()
-        ensureTargetingReady()
-        if (targeting == null) return clearTargets()
+        scopes.values.forEach { it.ensureTargetingReady() }
         for (channel in channels) {
             if (channel.available()) channel.tick() else channel.tracker.clearTarget()
         }
     }
 
-    private inner class Channel(val binding: VehicleAutomationBinding) {
+    private inner class Channel(val binding: VehicleAutomationBinding, val scope: Scope) {
         val seekInfo = requireNotNull(definition.weapons().getValue(binding.weapon).seekInfo)
         val tracker = TowerAI(vehicle, binding.turret).tracker
         var chargeProgress = 0f
 
         fun available(): Boolean {
-            if (!active || vehicle.isWreck || vehicle.isRemoved) return false
+            if (!scope.active || scope.targeting == null || vehicle.isWreck || vehicle.isRemoved) return false
             val runtime = vehicle.turretRuntime(binding.turret) ?: return false
             if (runtime.damaged || runtime.burned || vehicle.getGunData(binding.weapon) == null) return false
             return vehicle.passengers.none { passenger ->
@@ -275,8 +330,8 @@ class VehicleAutomationController internal constructor(
             val targetPos = target.boundingBox.center
             val targetVel = target.deltaMovement
 
-            val targetVec = if (projectileTypeStr == ProjectileMarker.RAY) {
-                barrelRootPos.vectorTo(targetPos).normalize()
+            val rawDirection = if (projectileTypeStr == ProjectileMarker.RAY) {
+                barrelRootPos.vectorTo(targetPos)
             } else {
                 calculateFiringSolution(
                     barrelRootPos,
@@ -287,6 +342,11 @@ class VehicleAutomationController internal constructor(
                 )
             }
 
+            // 弹道解是速度向量，模型俯仰和角度比较都需要单位方向。
+            val targetVec = automationDirection(rawDirection) ?: run {
+                tracker.clearTarget()
+                return
+            }
             turretAutoAimFromVector(targetVec, binding.turret)
             tracker.changeTargetTimer++
             if (!data.overHeat.get() && calculateAngle(getShootVec(weaponName, 1f), targetVec) < 1 &&

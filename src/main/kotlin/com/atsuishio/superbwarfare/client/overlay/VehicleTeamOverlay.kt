@@ -143,7 +143,7 @@ object VehicleTeamOverlay : CommonOverlay("vehicle_team") {
 
             if (owner != null) {
                 val color: Int = owner.teamColor
-                val active: Boolean = automation.active
+                val active = automation.interactionScope(player)?.active ?: automation.active
 
                 val info =
                     if (active) "tips.superbwarfare.auto_aimable_entity.active" else "tips.superbwarfare.auto_aimable_entity.inactive"

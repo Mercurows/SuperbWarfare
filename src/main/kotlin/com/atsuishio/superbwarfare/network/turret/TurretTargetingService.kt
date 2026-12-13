@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingLimits
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingValidation
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleAutomationController
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
 import com.atsuishio.superbwarfare.network.message.receive.OpenTurretTargetingMessage
@@ -32,7 +33,7 @@ object TurretTargetingService {
 
     private val byPlayer = HashMap<UUID, UUID>()
 
-    private val byTower = HashMap<UUID, UUID>()
+    private val byScope = HashMap<Pair<UUID, String>, UUID>()
 
     @JvmStatic
     fun resolveTower(player: ServerPlayer, towerUUID: UUID): VehicleEntity? {
@@ -57,30 +58,41 @@ object TurretTargetingService {
         return supportsTargeting(tower)
     }
 
+    internal fun editableScope(player: ServerPlayer, tower: VehicleEntity, scopeId: String): VehicleAutomationController.Scope? {
+        if (!canEdit(player, tower)) return null
+        val scope = tower.automation?.scope(scopeId) ?: return null
+        if (scope.bindings.isEmpty()) return null
+        scope.ensureTargetingReady()
+        return scope
+    }
+
     @JvmStatic
-    fun open(player: ServerPlayer, tower: VehicleEntity): Boolean {
-        if (!canEdit(player, tower)) return false
+    fun open(player: ServerPlayer, tower: VehicleEntity, scopeId: String): Boolean {
+        val scope = editableScope(player, tower, scopeId) ?: return false
         val now = player.server.tickCount.toLong()
         closeForPlayer(player.uuid)
-        closeForTower(tower.uuid)
+        closeForScope(tower.uuid, scopeId)
         val session = TurretTargetingSession(
             UUID.randomUUID(),
             player.uuid,
             tower.uuid,
+            scopeId,
             player.level().dimension(),
             InteractionHand.MAIN_HAND,
             now + TurretTargetingSession.LIFETIME_TICKS,
         )
         this.sessions[session.id] = session
         this.byPlayer[player.uuid] = session.id
-        this.byTower[tower.uuid] = session.id
-        sendOpen(player, tower, session)
+        this.byScope[tower.uuid to scopeId] = session.id
+        sendOpen(player, tower, session, scope)
         return true
     }
 
     @JvmStatic
     fun sendSnapshot(player: ServerPlayer, tower: VehicleEntity, session: TurretTargetingSession) {
-        sendOpen(player, tower, session)
+        if (session.towerUUID != tower.uuid || activeSession(player, session.id, player.server.tickCount.toLong()) !== session) return
+        val scope = editableScope(player, tower, session.scopeId) ?: return
+        sendOpen(player, tower, session, scope)
     }
     @JvmStatic
     fun apply(
@@ -102,14 +114,11 @@ object TurretTargetingService {
         session.lastRequestId = requestId
         val tower = resolveTower(player, session.towerUUID)
             ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
-        if (!canEdit(player, tower)) {
-            return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
-        }
-        val automation = tower.automation
+        val scope = editableScope(player, tower, session.scopeId)
             ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
         if (reset) {
-            automation.resetTargeting()
-            val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
+            scope.resetTargeting()
+            val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), scope.targetingConfig)
             val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
             session.lastResult = outcome
             return outcome
@@ -130,10 +139,10 @@ object TurretTargetingService {
             val error = errors.first()
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.INVALID_FIELD, null, error.path, error.key))
         }
-        if (!automation.applyTargeting(decoded)) {
+        if (!scope.applyTargeting(decoded)) {
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure"))
         }
-        val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
+        val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), scope.targetingConfig)
         val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
         session.lastResult = outcome
         return outcome
@@ -155,12 +164,12 @@ object TurretTargetingService {
         session.lastRequestId = requestId
         val tower = resolveTower(player, session.towerUUID)
             ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
-        if (!canEdit(player, tower)) {
-            return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
-        }
-        val automation = tower.automation
+        val scope = editableScope(player, tower, session.scopeId)
             ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
-        TurretConfiguratorItem.writeCopiedConfig(stack, automation.targetingConfig)
+        if (scope.isTargetingUnavailable || !scope.isTargetingAvailable) {
+            return respond(player, result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure"))
+        }
+        TurretConfiguratorItem.writeCopiedConfig(stack, scope.targetingConfig)
         val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, null, "", ""))
         session.lastResult = outcome
         return outcome
@@ -180,8 +189,8 @@ object TurretTargetingService {
     }
 
     @JvmStatic
-    fun closeForTower(towerUUID: UUID) {
-        val id = this.byTower[towerUUID] ?: return
+    fun closeForScope(towerUUID: UUID, scopeId: String) {
+        val id = this.byScope[towerUUID to scopeId] ?: return
         this.sessions[id]?.let { remove(it) }
     }
 
@@ -209,7 +218,7 @@ object TurretTargetingService {
     private fun remove(session: TurretTargetingSession) {
         this.sessions.remove(session.id)
         if (this.byPlayer[session.playerUUID] == session.id) this.byPlayer.remove(session.playerUUID)
-        if (this.byTower[session.towerUUID] == session.id) this.byTower.remove(session.towerUUID)
+        this.byScope.remove(session.towerUUID to session.scopeId, session.id)
     }
 
     private fun result(
@@ -226,17 +235,21 @@ object TurretTargetingService {
         return result
     }
 
-    private fun sendOpen(player: ServerPlayer, tower: VehicleEntity, session: TurretTargetingSession) {
-        val automation = tower.automation ?: return
-        if (!automation.allowConfigurator || !canEdit(player, tower)) return
+    private fun sendOpen(
+        player: ServerPlayer,
+        tower: VehicleEntity,
+        session: TurretTargetingSession,
+        scope: VehicleAutomationController.Scope,
+    ) {
         val catalog = TurretTargetConditionRegistry.all().map { ConditionTypeDto.of(it) }
         val pages = maxOf(1, (catalog.size + CATALOG_PAGE_SIZE - 1) / CATALOG_PAGE_SIZE)
-        val limits = seekLimits(tower)
+        val limits = seekLimits(tower, scope)
+        val title = tower.displayName.string + if (session.scopeId.isEmpty()) "" else " [${session.scopeId}]"
         val sessionId = session.id
         for (page in 0 until pages) {
             val slice = catalog.drop(page * CATALOG_PAGE_SIZE).take(CATALOG_PAGE_SIZE)
             val config = if (page == 0) {
-                encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
+                encodeToCompoundTag(TargetingConfig.serializer(), scope.targetingConfig)
             } else {
                 CompoundTag()
             }
@@ -245,7 +258,7 @@ object TurretTargetingService {
                     TurretTargetingOpenData(
                         sessionId,
                         tower.stringUUID,
-                        tower.displayName.string,
+                        title,
                         limits,
                         config,
                         slice,
@@ -257,11 +270,10 @@ object TurretTargetingService {
         }
     }
 
-    private fun seekLimits(tower: VehicleEntity): TurretSeekLimits {
-        val definition = tower.computed()
-        val bindings = definition.automationBindings()
-        val profiles = bindings.map { requireNotNull(definition.weapons().getValue(it.weapon).seekInfo) }
-        // The shared editor covers every configured turret, not necessarily turret zero.
+    private fun seekLimits(tower: VehicleEntity, scope: VehicleAutomationController.Scope): TurretSeekLimits {
+        val weapons = tower.computed().weapons()
+        val bindings = scope.bindings
+        val profiles = bindings.map { requireNotNull(weapons.getValue(it.weapon).seekInfo) }
         val ranges = bindings.mapNotNull { tower.turretRuntime(it.turret)?.def?.barrelPitchRange }
         return TurretSeekLimits(
             profiles.minOf { it.minSeekRange },

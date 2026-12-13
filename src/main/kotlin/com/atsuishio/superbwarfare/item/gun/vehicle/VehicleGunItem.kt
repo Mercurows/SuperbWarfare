@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.projectile.BeamTraceResult
 import com.atsuishio.superbwarfare.entity.projectile.DestroyableProjectile
+import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.world.phys.EntityResult
 import com.atsuishio.superbwarfare.entity.vehicle.base.arcImpact
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -71,6 +72,13 @@ open class VehicleGunItem : GunItem(Properties()) {
         flag: TooltipFlag
     ) {
         list.add(Component.translatable("des.superbwarfare.vehicle_gun").withStyle(ChatFormatting.RED))
+    }
+
+    override fun onProjectileCreated(parameters: ShootParameters, entity: Entity) {
+        super.onProjectileCreated(parameters, entity)
+        if (entity is FastThrowableProjectile) {
+            entity.sourceVehicleId = (parameters.ammoSupplier as? VehicleEntity)?.uuid
+        }
     }
 
     override fun shootRay(parameters: ShootParameters): Boolean {

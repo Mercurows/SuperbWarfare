@@ -199,8 +199,12 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
         this.noCulling = true
     }
 
+    // 自动化时 owner 是车外玩家或 null，不能靠 owner.vehicle 判断来源。
+    internal var sourceVehicleId: java.util.UUID? = null
+
     override fun readAdditionalSaveData(compound: CompoundTag) {
         super.readAdditionalSaveData(compound)
+        sourceVehicleId = if (compound.hasUUID("SourceVehicle")) compound.getUUID("SourceVehicle") else null
         if (compound.contains("Damage")) {
             this.damageValue = compound.getFloat("Damage")
         }
@@ -246,6 +250,7 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
 
     override fun addAdditionalSaveData(compound: CompoundTag) {
         super.addAdditionalSaveData(compound)
+        sourceVehicleId?.let { compound.putUUID("SourceVehicle", it) }
 
         if (this.damageValue > 0) {
             compound.putFloat("Damage", this.damageValue)
@@ -723,6 +728,7 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
             val child = createSplitProjectile(level) ?: return
 
             child.owner = this.owner
+            child.sourceVehicleId = sourceVehicleId
             child.setPos(spawnPos.x, spawnPos.y + child.bbHeight / 2, spawnPos.z)
             child.setDamage(getDamage() * SPLIT_INHERIT_RATE)
             child.setExplosionDamage(getExplosionDamage() * SPLIT_INHERIT_RATE)

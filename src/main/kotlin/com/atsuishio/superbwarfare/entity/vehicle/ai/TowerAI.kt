@@ -304,7 +304,7 @@ class TowerAI(private val tower: VehicleEntity, private val turretId: String) {
 
         fun isStillValid(target: Entity, origin: Vec3, seekInfo: SeekInfo, minTargetSize: Double): Boolean {
             val level = tower.level() as? ServerLevel ?: return false
-            val compiled = tower.automation?.targeting ?: return false
+            val compiled = tower.automation?.targetingFor(turretId) ?: return false
             val arc = TurretArc.capture(tower, turretId) ?: return false
             if (!TargetAdmission.admit(tower, target, origin, seekInfo, minTargetSize, arc)) return false
             if (!compiled.matchesLists(target)) return false
@@ -321,7 +321,7 @@ class TowerAI(private val tower: VehicleEntity, private val turretId: String) {
             forced: Boolean = false,
         ) {
             val level = tower.level() as? ServerLevel ?: return
-            val compiled = tower.automation?.targeting ?: return
+            val compiled = tower.automation?.targetingFor(turretId) ?: return
             if (!forced && !isSeekTick(seekIterative)) return
             this.lastSeekCheck = tower.tickCount
 

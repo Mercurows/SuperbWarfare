@@ -4,6 +4,16 @@
   "TrackDistanceMultiply": 0.5,
   "OBB": [
     {
+      "Bone": "obb_laser_1",
+      "Part": "Interactive",
+      "Turret": "laser_1"
+    },
+    {
+      "Bone": "obb_laser_2",
+      "Part": "Interactive",
+      "Turret": "laser_2"
+    },
+    {
       "Size": [2.3752, 0.7184, 4],
       "Position": [0, 1.4064, -0.3752]
     },
@@ -391,7 +401,7 @@
         "Color": "0xFF2222",
         "CoreColor": "0xFFEEEE",
         "Width": 0.125,
-        "Duration": 5,
+        "Duration": 3,
         "FadeOut": 3,
         "GlowScale": 3
       },

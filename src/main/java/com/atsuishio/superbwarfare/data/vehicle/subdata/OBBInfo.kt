@@ -41,7 +41,7 @@ data class OBBInfo(
     @SerialName("Part")
     var part: OBB.Part = OBB.Part.BODY,
 
-    /** Part=TURRET 时对应的炮塔 Id */
+    /** TURRET 的受损部件，或 INTERACTIVE 独立交互对应的炮塔 Id。 */
     @SerialName("Turret")
     var turretId: String? = null,
 
