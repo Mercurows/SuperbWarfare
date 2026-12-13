@@ -26,12 +26,6 @@ group = "com.atsuishio.superbwarfare"
 repositories {
     mavenLocal()
     mavenCentral()
-    maven {
-        url = uri("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/")
-    }
-    maven {
-        url = uri("https://maven.createmod.net")
-    }
     flatDir {
         dir("libs")
     }
@@ -288,12 +282,6 @@ dependencies {
         exclude("it.unimi.dsi", "fastutil")
         exclude("org.joml", "joml")
     }
-
-    // ponder
-    jijImplement("net.createmod.ponder:ponder-neoforge:${project.property("ponder_version")}+mc${project.property("minecraft_version")}")
-
-    // 飞轮
-    jijImplement("dev.engine-room.flywheel:flywheel-neoforge-${project.property("minecraft_version")}:${project.property("flywheel_version")}")
 
     // Cloth Config
     jijImplement("me.shedaniel.cloth:cloth-config-neoforge:${project.property("cloth_config_version")}")

@@ -8,7 +8,6 @@ import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.clothconfig.ClothConfigHelper
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
-import com.atsuishio.superbwarfare.compat.ponder.SBWPonderPlugin
 import com.atsuishio.superbwarfare.compat.tacz.TACZGunEventHandler
 import com.atsuishio.superbwarfare.config.CLIENT_CONFIG
 import com.atsuishio.superbwarfare.config.COMMON_CONFIG
@@ -19,7 +18,6 @@ import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.network.initializeNetwork
 import com.atsuishio.superbwarfare.sound.SoundLimit
 import com.atsuishio.superbwarfare.tiers.ModArmorMaterial
-import net.createmod.ponder.foundation.PonderIndex
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.PackType
@@ -142,7 +140,6 @@ class Mod(bus: IEventBus, container: ModContainer) {
         // 加速渲染是可选客户端模组；这里只探一次"它在不在"，不在的话整条兼容路径都不会被走到
         AcceleratedRenderingCompat.init()
         event.enqueueWork { ModSoundInstances.init() }
-        PonderIndex.addPlugin(SBWPonderPlugin)
     }
 
     private fun onRegisterBuiltInResourcePacks(event: AddPackFindersEvent) {
