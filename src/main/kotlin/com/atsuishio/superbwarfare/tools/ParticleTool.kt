@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.client.particle.CustomFlareOption
 import com.atsuishio.superbwarfare.client.particle.ExplosionDebrisOption
 import com.atsuishio.superbwarfare.client.renderer.special.ExplosionParticleRenderer
+import com.atsuishio.superbwarfare.client.renderer.special.LargeExplosionFx
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.network.message.receive.ExplosionParticleMessage
@@ -69,7 +70,7 @@ object ParticleTool {
             ParticleType.MINI -> spawnMiniExplosionParticlesInternal(level, pos)
             ParticleType.SMALL -> spawnSmallExplosionParticlesInternal(level, pos)
             ParticleType.MEDIUM -> spawnMediumExplosionParticlesInternal(level, pos)
-            ParticleType.LARGE -> spawnLargeExplosionParticlesInternal(level, pos)
+            ParticleType.LARGE -> LargeExplosionFx.enqueue(level, pos)
             ParticleType.HUGE -> spawnHugeExplosionParticlesInternal(level, pos)
             ParticleType.GIANT -> spawnGiantExplosionParticlesInternal(level, pos)
             ParticleType.EPIC -> spawnEpicExplosionParticlesInternal(level, pos)
@@ -236,37 +237,6 @@ object ParticleTool {
         sendParticleClient(level, CustomFlareOption(0.667f, 0.631f, 0.592f, 40, 0.85f, (8 + 16 * Math.random()).toInt(), 0.002f, size = 0.6f + 0.8f * Math.random().toFloat()), x, y, z, 16, 2.4, 0.05, 2.4, 0.02, smoke = true)
 
         sendParticleClient(level, ExplosionDebrisOption(0.5f, 0.2f, 0.0f, 12, 0.75f, (8 + 8 * Math.random()).toInt(), 0.01f, size = 0.1f), x, y + 0.5, z, 8, 0.0, 0.0, 0.0, 0.8)
-    }
-
-    private fun spawnLargeExplosionParticlesInternal(level: Level, pos: Vec3) {
-        val x = pos.x; val y = pos.y; val z = pos.z
-        sendParticleClient(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + 1, z, 10, 0.5, 2.0, 0.5, 0.02)
-        sendParticleClient(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, x, y + 0.25, z, 20, 5.0, 0.001, 5.0, 0.01)
-        sendParticleClient(level, ModParticleTypes.FIRE_STAR.get(), x, y + 0.2, z, 20, 0.0, 0.0, 0.0, 1.2)
-        sendParticleClient(level, ParticleTypes.EXPLOSION, x, y + 1, z, 10, 1.5, 1.5, 1.5, 1.0)
-
-        sendParticleClient(level, CustomFlareOption(1f, 1f, 1f, 10, 0.25f, 1, 0.3f, size = 8f), x, y, z, 1, 0.0, 0.0, 0.0, 0.005, flash = true)
-        sendParticleClient(level, CustomFlareOption(1f, 0.9f, 0.8f, 10, 0.25f, 1, 0.6f, size = 12f), x, y, z, 1, 0.0, 0.0, 0.0, 0.005, flash = true)
-
-        sendParticleClient(level, CustomFlareOption(0.6f, 0.58f, 0.57f, 40, 0.88f, 1, 0.2f), x, y + 1, z, 4, 1.3, 1.7, 1.3, 0.05)
-        sendParticleClient(level, CustomFlareOption(0.25f, 0.125f, 0f, 60, 0.88f, 3, 0.25f), x, y + 1, z, 2, 1.3, 1.7, 1.3, 0.05)
-
-        sendParticleClient(level, CustomFlareOption(0.667f, 0.631f, 0.592f, 50, 0.86f, (8 + 16 * Math.random()).toInt(), 0.003f, size = 0.6f + 0.8f * Math.random().toFloat()), x, y, z, 30, 3.2, 0.05, 3.2, 0.04, smoke = true)
-
-        sendParticleClient(level, ExplosionDebrisOption(0.5f, 0.43f, 0.16f, 60, 0.91f, (8 + 8 * Math.random()).toInt(), 0.014f, size = 0.13f), x, y + 0.5, z, 26, 0.0, 0.0, 0.0, 0.8)
-        for (i in 0..149) {
-            val v = Vec3(1.0, 0.0, 0.0).yRot((i * Math.random()).toFloat())
-            sendExplosionCloudClient(
-                level, CustomCloudOption(0xFFFFFF, 3, 2f, 0f, cooldown = false, light = false), x, y + 0.2, z,
-                v.x * 12.0, v.y * 12.0, v.z * 12.0
-            )
-        }
-
-        for (i in 0..5) {
-            Mod.queueClientWork(i) {
-                sendParticleClient(level, CustomFlareOption(0.5f - (i.toFloat() / 10), 0.25f - (i.toFloat() / 20), 0f, 8 * i, 0.85f, 4, 0.25f, size = 0.7f + 0.08f * i), x, y + 1.3 + 0.8 * i, z, i, 1.1, 0.4, 1.1, 0.1)
-            }
-        }
     }
 
     private fun spawnHugeExplosionParticlesInternal(level: Level, pos: Vec3) {

@@ -2,6 +2,8 @@ package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
+import com.atsuishio.superbwarfare.client.renderer.special.LargeExplosionFx
+import com.mojang.blaze3d.pipeline.RenderTarget
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.mojang.blaze3d.pipeline.TextureTarget
@@ -92,7 +94,7 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun render(beforeParticles: Boolean) {
-        if (rendered || failed || ShaderCompat.isRenderingShadowPass() || ScopeThermalRenderer.isFullScreenActive()) return
+        if (rendered || ShaderCompat.isRenderingShadowPass() || ScopeThermalRenderer.isFullScreenActive()) return
         if (beforeParticles && ShaderCompat.isShaderPackActive()) return
         val worldView = view ?: return
         var worldProjection = projection ?: return
@@ -102,9 +104,10 @@ object GunMuzzleLightRenderer {
         val main = mc.mainRenderTarget
         if (main.width <= 0 || main.height <= 0 || main.depthTextureId <= 0) return
         val shaderPack = ShaderCompat.isShaderPackActive()
-        val worldState = if (shaderPack) ShaderCompat.getPostProcessWorldState() ?: return else null
+        val worldState = if (shaderPack) ShaderCompat.getPostProcessWorldState() else null
         if (worldState != null) worldProjection = worldState.first
-        if (worldState != null && !GL11.glIsTexture(worldState.second)) return
+        // Bursts use main depth and don't require a shader pack's private world texture.
+        val lightDepthReady = !shaderPack || (worldState != null && GL11.glIsTexture(worldState.second))
 
         val program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
         val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
@@ -117,9 +120,11 @@ object GunMuzzleLightRenderer {
         ) return
         val camera = mc.gameRenderer.mainCamera.position
         rendered = true
-        val draws = DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
-        if (draws.isEmpty()) return
-        if (batchFailed || !GL.getCapabilities().OpenGL33) return
+        if (!GL.getCapabilities().OpenGL33) return
+        val bursts = LargeExplosionFx.prepare(camera, worldView, worldProjection)
+        val draws = if (failed || batchFailed || !lightDepthReady) emptyList() else
+            DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
+        if (draws.isEmpty() && bursts == 0) return
         val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
         val shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get()
         if (shadows) {
@@ -157,29 +162,18 @@ object GunMuzzleLightRenderer {
             RenderSystem.disableScissor()
             GL11.glDisable(GL11.GL_STENCIL_TEST)
             RenderSystem.colorMask(true, true, true, true)
-            var copy = scene
-            if (copy == null || copy.width != main.width || copy.height != main.height ||
-                copy.isStencilEnabled != main.isStencilEnabled) {
-                copy?.destroyBuffers()
-                copy = TextureTarget(main.width, main.height, true, Minecraft.ON_OSX)
-                scene = copy
-                if (main.isStencilEnabled) copy.enableStencil()
-            }
-            GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId)
-            GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId)
-            GL30.glBlitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height,
-                GL11.GL_COLOR_BUFFER_BIT or GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST)
-            main.bindWrite(true)
+            val copy = if (draws.isEmpty()) null else snapshot(main)
             samplers.indices.forEach { GL33.glBindSampler(it, 0) }
-            // Every surface light uses the same instances. Only lens/beam visuals follow.
-            try {
-                if (!LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
-                        worldState?.second ?: copy.depthTextureId, shaderPack, shadows)) return
+            val lit = copy != null && try {
+                LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
+                    worldState?.second ?: copy.depthTextureId, shaderPack, shadows)
             } catch (error: LinkageError) {
                 disableBatch(error)
-                return
+                false
             }
-            if (draws.none { it.light.flashlight?.showEffects == true }) return
+            // Composite bursts over lit surfaces, before flashlight lens effects.
+            if (bursts > 0) LargeExplosionFx.draw(bursts)
+            if (!lit || draws.none { it.light.flashlight?.showEffects == true }) return
             val custom = shader ?: return
             val effects = flashlightEffectsTarget(main.width, main.height)
             custom.setSampler("SceneColor", copy.colorTextureId)
@@ -227,7 +221,7 @@ object GunMuzzleLightRenderer {
             draw(custom, COMPOSITE_PASS, GL14.GL_FUNC_ADD)
         } catch (exception: Exception) {
             failed = true
-            close()
+            closeLights()
             logger.warn("Dynamic lighting disabled until resource reload", exception)
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo)
@@ -262,6 +256,23 @@ object GunMuzzleLightRenderer {
             RenderSystem.clearDepth(clearDepth)
             GlStateManager._glUseProgram(program)
         }
+    }
+
+    private fun snapshot(main: RenderTarget): TextureTarget {
+        var copy = scene
+        if (copy == null || copy.width != main.width || copy.height != main.height ||
+            copy.isStencilEnabled != main.isStencilEnabled) {
+            copy?.destroyBuffers()
+            copy = TextureTarget(main.width, main.height, true, Minecraft.ON_OSX)
+            scene = copy
+            if (main.isStencilEnabled) copy.enableStencil()
+        }
+        GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId)
+        GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId)
+        GL30.glBlitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height,
+            GL11.GL_COLOR_BUFFER_BIT or GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST)
+        main.bindWrite(true)
+        return copy
     }
 
     private fun flashlightEffectsTarget(width: Int, height: Int): TextureTarget {
@@ -346,6 +357,11 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun close() {
+        LargeExplosionFx.clear()
+        closeLights()
+    }
+
+    private fun closeLights() {
         DynamicLightManager.clear()
         batchFailed = false
         try {
