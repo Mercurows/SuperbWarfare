@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
+import net.minecraftforge.client.event.RenderLevelStageEvent.Stage
 import net.minecraftforge.fml.ModList
 import org.joml.Matrix4f
 
@@ -85,6 +86,14 @@ object ShaderCompat {
             false
         }
     }
+
+    /**
+     * Oculus wraps entity buffers even without an active pack. Submit world beams alongside
+     * entity lasers before its translucent pass, and let it sort and flush the shared batch.
+     * Vanilla draws after particles and needs an explicit flush of just the glow render type.
+     */
+    val worldGlowStage: Stage
+        get() = if (isInstalled) Stage.AFTER_ENTITIES else Stage.AFTER_PARTICLES
 
     /** Projection and depthtex2 after Iris/Oculus has finished its world composite passes. */
     fun getPostProcessWorldState(requireCompositeComplete: Boolean = true): Pair<Matrix4f, Int>? {

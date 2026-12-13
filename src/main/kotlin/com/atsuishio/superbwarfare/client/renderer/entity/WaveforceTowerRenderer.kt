@@ -8,9 +8,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 
 class WaveforceTowerRenderer(manager: EntityRendererProvider.Context) : BasicAutoAimableRenderer(manager) {
 
-    @Suppress("unused")
-    var energy0: Float = 0f
-
     override fun renderEmissive(
         entity: VehicleEntity,
         instance: VehicleModelInstance,

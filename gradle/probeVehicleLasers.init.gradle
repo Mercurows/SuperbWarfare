@@ -56,6 +56,38 @@ gradle.projectsEvaluated {
     assert section.size() == 4 && section[2].x == -0.6d && section[2].y == -0.175d
     [6,8,12,24].each { n -> def circle = geo.circle(v(1,0,0),v(0,1,0),n); assert circle.size()==n && circle.every { Math.abs(it.length()-1)<1e-6 } }
     println 'PASS rectangle dimensions and circle sections'
+    def wave = styles.find { it.mode == 'WavePulse' }
+    assert wave && !wave.helix && wave.duration == 19 && wave.muzzleGlow.enabled
+    def vertices = []
+    def consumer = cl.loadClass('com.mojang.blaze3d.vertex.VertexConsumer')
+    def sink = java.lang.reflect.Proxy.newProxyInstance(cl, [consumer] as Class[], { proxy, method, args ->
+        if (method.name == 'vertex') vertices << args.toList().takeRight(3)
+        if (method.name == 'color') vertices.last().addAll(args.toList())
+        method.returnType == consumer ? proxy : null
+    } as java.lang.reflect.InvocationHandler)
+    def mesh = sbw('client.renderer.laser.LaserBeamGeometry').newInstance(sink,cl.loadClass('org.joml.Matrix4f').newInstance())
+    def pulse = { len, seconds, quality, muzzle = true ->
+        vertices.clear()
+        sbw('client.renderer.laser.WavePulseGeometryKt').wavePulse(mesh,v(0,0,-10),v(1,0,0),len,v(0,0,1),v(0,1,0),
+            0.6d,0.175d,wave,seconds,1f,v(0.07,0.79,1),v(0.09,0.29,1),v(0.95,1,1),muzzle,quality)
+        assert vertices.size() in 40..1400 && vertices.size()%4==0
+        assert vertices.every { row -> row.size()==7 && row.every { Float.isFinite(it as float) } &&
+            row[0]>=(muzzle ? -0.91 : -0.00001) && row[0]<=len+0.00001 && row[6]>=0 && row[6]<=1 }
+        vertices.toList()
+    }
+    def frame = pulse(16d,0.3d,2)
+    assert frame == pulse(16d,0.3d,2) && frame != pulse(16d,0.32d,2)
+    [1,2].each { q ->
+        def base = pulse(16d,0.3d,q,false)
+        def rings = pulse(16d,0.3d,q).drop(base.size()).collate(24*q*4)
+        assert rings.size()==3 && rings.every { it.size()==24*q*4 }
+        assert rings[0].every { it[0]<0 } && rings[1].every { it[0]>0 }
+        assert rings[1].collect { it[0] }.max() < rings[2].collect { it[0] }.min()
+    }
+    assert pulse(16d,0.3d,0) == pulse(16d,0.3d,0,false)
+    println 'PASS WavePulse triple lightning rings and minimal quality fallback'
+    pulse(0.002d,0.1d,1); pulse(512d,0.35d,2)
+    println 'PASS WavePulse animation, quality scaling and bounded short/long geometry'
     def msg = sbw('network.message.receive.VehicleLaserMessage')
     def codec = msg.Companion.serializer()
     def buf = cl.loadClass('net.minecraft.network.FriendlyByteBuf').newInstance(cl.loadClass('io.netty.buffer.Unpooled').buffer())

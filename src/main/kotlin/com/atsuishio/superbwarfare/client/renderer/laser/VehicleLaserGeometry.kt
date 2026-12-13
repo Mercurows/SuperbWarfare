@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.laser
 
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
-import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.data.gun.LaserEffectInfo
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.world.phys.Vec3
@@ -20,7 +19,7 @@ object VehicleLaserGeometry {
         buffers: MultiBufferSource, matrix: Matrix4f, start: Vec3, end: Vec3, up: Vec3,
         fx: LaserEffectInfo, age: Float, remaining: Float, impact: Boolean, muzzle: Boolean, quality: Int,
     ) {
-        if (!fx.enabled || remaining <= 0f || age < 0f || ShaderCompat.isRenderingShadowPass()) return
+        if (!fx.enabled || remaining <= 0f || age < 0f) return
         val delta = end.subtract(start)
         val length = delta.length()
         if (!length.isFinite() || length < 0.001) return
@@ -53,8 +52,6 @@ object VehicleLaserGeometry {
         if (halfWidth <= 0 || halfHeight <= 0) return
         val radius = maxOf(halfWidth, halfHeight)
         val sides = 6 shl quality.coerceIn(0, 2)
-        val section = if (rectangle) LaserBeamGeometry.rectangle(right.scale(halfWidth), vertical.scale(halfHeight))
-            else LaserBeamGeometry.circle(right.scale(halfWidth), vertical.scale(halfHeight), sides)
         val tint = fx.fadeColor?.let(::rgb)
         fun color(value: Int): Vec3 = if (tint == null) rgb(value) else rgb(value).lerp(tint, progress)
         val body = color(fx.color)
@@ -62,9 +59,16 @@ object VehicleLaserGeometry {
         val glow = fx.glowColor?.let(::color)
         val geometry = LaserBeamGeometry(buffers.getBuffer(ModRenderTypes.REFORGING_GLOW), matrix)
         with(geometry) {
-            tube(start, end, section, fx.glowScale.toDouble(), glow ?: body, alpha * fx.glowAlpha, glow ?: tip)
-            tube(start, end, section, 1.0, body, alpha * fx.beamAlpha, tip)
-            tube(start, end, section, fx.coreRatio.toDouble(), color(fx.coreColor), alpha * fx.coreAlpha)
+            if (fx.mode == "WavePulse") {
+                wavePulse(start, forward, length, right, vertical, radius, minOf(halfWidth, halfHeight),
+                    fx, seconds, alpha, body, glow ?: body, color(fx.coreColor), muzzle, quality)
+            } else {
+                val section = if (rectangle) LaserBeamGeometry.rectangle(right.scale(halfWidth), vertical.scale(halfHeight))
+                    else LaserBeamGeometry.circle(right.scale(halfWidth), vertical.scale(halfHeight), sides)
+                tube(start, end, section, fx.glowScale.toDouble(), glow ?: body, alpha * fx.glowAlpha, glow ?: tip)
+                tube(start, end, section, 1.0, body, alpha * fx.beamAlpha, tip)
+                tube(start, end, section, fx.coreRatio.toDouble(), color(fx.coreColor), alpha * fx.coreAlpha)
+            }
             if (muzzle) fx.muzzleGlow?.takeIf { it.enabled }?.let {
                 billboard(start, it.size.toDouble(), sides, it.color?.let(::color) ?: body, alpha)
             }

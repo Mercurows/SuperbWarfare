@@ -4,6 +4,8 @@
 
 ## 数据声明
 
+`Automation.ChargeDisplay` 可填写一个控制器的 `Id`，将该通道的充能进度同步到模型脚本的 `vehicle.getChargeProgress()`（0–1）。例如波能塔使用 `"ChargeDisplay": "main"`。不配置时，自动化不会写入载具的显示进度。
+
 在载具 JSON 的顶层添加：
 
 ```json

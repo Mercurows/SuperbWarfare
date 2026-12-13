@@ -80,12 +80,14 @@ gradle.projectsEvaluated {
                 ['hpj_11','laser_tower','waveforce_tower'].each { name ->
                     def file = p.file('src/main/resources/data/superbwarfare/sbw/vehicles/' + name + '.json')
                     def raw = new groovy.json.JsonSlurper().parse(file)
-                    assert raw.Automation == [Enabled:true, DefaultActive:false, AllowRadar:true, AllowConfigurator:true,
-                                              Controllers:[[Id:'main', Weapon:'Main', Turret:'main']]]
+                    def display = name == 'waveforce_tower' ? [ChargeDisplay:'main'] : [:]
+                    assert raw.Automation == ([Enabled:true, DefaultActive:false, AllowRadar:true, AllowConfigurator:true,
+                                              Controllers:[[Id:'main', Weapon:'Main', Turret:'main']]] + display)
                     assert !raw.containsKey('SeekInfo') && raw.Weapons.Main.SeekInfo && raw.Turrets.any { it.Id == 'main' }
                     def data = decodeVehicle(raw)
                     def bindings = data.automationBindings()
                     assert bindings.size() == 1 && bindings[0].id == 'main'
+                    assert data.automation.chargeDisplay == (name == 'waveforce_tower' ? bindings[0].id : null)
                     assert bindings[0].weapon == 'Main' && bindings[0].turret == 'main'
                 }
                 println 'PASS three migrated tower definitions retain explicit Main/main bindings'

@@ -1,11 +1,7 @@
 function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialTicks, renderer) {
-    const JsMath = this.JsMath
-
-    let charge = model.getBone("move_charge")
-    let energy = vehicle.chargeProgress
-    let energyRate0 = renderer.getEnergy0()
-    charge.zScale = JsMath.lerp(partialTicks, energyRate0, energy)
-    renderer.setEnergy0(energy)
+    const charge = model.getBone("move_charge")
+    const energy = vehicle.getChargeProgress()
+    if (charge != null) charge.zScale = energy
 
     for (let i = 1; i <= 7; i++) {
         let visible = energy >= (i / 7.0)

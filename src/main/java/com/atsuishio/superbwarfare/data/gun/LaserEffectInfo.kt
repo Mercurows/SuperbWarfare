@@ -59,7 +59,11 @@ data class LaserEffectInfo(
         val life = duration.limit(0.1f, 200f)
         val rise = fadeIn.limit(0f, life)
         return copy(
-            mode = if (mode.trim().equals("Continuous", true)) "Continuous" else "Pulse",
+            mode = when (mode.trim().lowercase()) {
+                "continuous" -> "Continuous"
+                "wavepulse" -> "WavePulse"
+                else -> "Pulse"
+            },
             shape = if (shape.trim().equals("Rectangle", true)) "Rectangle" else "Circle",
             width = width.limit(0.001f, 16f), height = height?.limit(0.001f, 16f),
             rotation = if (rotation.isFinite()) rotation % 360f else 0f,

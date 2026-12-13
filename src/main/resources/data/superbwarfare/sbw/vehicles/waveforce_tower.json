@@ -6,6 +6,7 @@
     "DefaultActive": false,
     "AllowRadar": true,
     "AllowConfigurator": true,
+    "ChargeDisplay": "main",
     "Controllers": [{ "Id": "main", "Weapon": "Main", "Turret": "main" }]
   },
   "Weapons": {
@@ -24,17 +25,22 @@
       "Range": 128,
       "Ray": { "Impact": "Arc", "Shape": "Rectangle", "Width": 1.2, "Height": 0.35 },
       "LaserEffect": {
-        "Mode": "Pulse",
+        "Mode": "WavePulse",
         "Shape": "Rectangle",
-        "Color": "0x6655FF",
-        "CoreColor": "0xEEFFFF",
-        "GlowColor": "0x9933FF",
+        "Color": "0x12CAFF",
+        "CoreColor": "0xF2FFFF",
+        "GlowColor": "0x174AFF",
         "Width": 1.2,
         "Height": 0.35,
-        "Duration": 14,
-        "FadeOut": 9,
+        "Duration": 19,
+        "FadeIn": 0.5,
+        "FadeOut": 6,
+        "EndScale": 0.82,
+        "CoreRatio": 0.28,
         "GlowScale": 2.8,
-        "Helix": { "Count": 2, "RadiusScale": 1.3, "Turns": 8 }
+        "GlowAlpha": 0.24,
+        "MuzzleGlow": { "Size": 1.8 },
+        "ImpactGlow": { "Size": 2.2 }
       },
       "RPM": 20,
       "Velocity": 6000000000,

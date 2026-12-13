@@ -81,12 +81,12 @@ object VehicleLaserEffect {
         beams.addLast(Beam(source, shot, now))
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
     fun render(event: RenderLevelStageEvent) {
-        if (event.stage != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ShaderCompat.isRenderingShadowPass()) return
+        if (event.stage != ShaderCompat.worldGlowStage) return
         val level = clientLevel ?: return
         switchWorld(level)
-        if (beams.isEmpty()) return
+        if (beams.isEmpty() || ShaderCompat.isRenderingShadowPass()) return
         val now = level.gameTime + event.partialTick.toDouble()
         val camera = event.camera.position
         val buffers = mc.renderBuffers().bufferSource()
@@ -118,6 +118,8 @@ object VehicleLaserEffect {
                 remaining, shot.impact, !firstPerson, quality)
             drawn = true
         }
-        if (drawn && !ShaderCompat.endBatch(buffers)) buffers.endBatch(ModRenderTypes.REFORGING_GLOW)
+        if (drawn && event.stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            buffers.endBatch(ModRenderTypes.REFORGING_GLOW)
+        }
     }
 }
