@@ -114,6 +114,18 @@ gradle.projectsEvaluated {
                     double a = Math.toRadians(yaw as double), e = Math.toRadians(elevation as double)
                     vec.newInstance(Math.sin(a)*Math.cos(e), Math.sin(e), Math.cos(a)*Math.cos(e))
                 }
+                def pose = sbw('entity.vehicle.base.VehicleAutomationControllerKt')
+                [-8, 0, 8].each { elevation ->
+                    def unit = direction(35, elevation)
+                    [1d, 25d, 100d].each { magnitude ->
+                        def normalized = pose.automationDirection(unit.scale(magnitude))
+                        assert normalized.distanceTo(unit) < 1e-9
+                        assert Math.abs(Math.toDegrees(Math.asin(-normalized.y)) + elevation) < 1e-8
+                    }
+                }
+                assert pose.automationDirection(vec.ZERO) == null
+                assert pose.automationDirection(vec.newInstance(0d, Double.NaN, 1d)) == null
+                println 'PASS automation model pitch independent of vector length, invalid input rejected'
                 def arcs = { mount -> lasers.collect { laser ->
                     def t = tank.turrets.find { it.id == laser.turret }
                     def center = t.defaultBarrelDirection.y
@@ -132,6 +144,23 @@ gradle.projectsEvaluated {
                 assert !arcs(matrix.newInstance().rotateX(-Math.PI/4))[0].contains(direction(0,0))
                 assert arcType.newInstance(matrix.newInstance(), -180f, 180f, -90f, 90f).contains(direction(180,0))
                 println 'PASS YX100 side exclusion, overlap, wraparound, pitch, parent rotation and full yaw'
+                def interactive = tank.obb.findAll { it.part.name() == 'INTERACTIVE' }
+                assert interactive*.turretId == lasers*.turret
+                interactive.each { info -> assert bones.find { it.name == info.bone }?.cubes }
+                def hitTest = sbw('entity.vehicle.base.AutomationHit').INSTANCE
+                def v3 = cl.loadClass('org.joml.Vector3d')
+                def point = { double z -> v3.newInstance(0d, 0d, z) }
+                def boxAt = { info, double z ->
+                    sbw('tools.OBB').newInstance(point(z), v3.newInstance(0.25d,0.25d,0.25d),
+                        cl.loadClass('org.joml.Quaterniond').newInstance(), info.part, info.turretId)
+                }
+                def boxes = [boxAt(interactive[1], 4d), boxAt(interactive[0], 1d)]
+                assert hitTest.closest(boxes, point(0), point(5)).turretId == 'laser_1'
+                assert hitTest.closest(boxes, point(5), point(0)).turretId == 'laser_2'
+                assert hitTest.closest(boxes, point(0), point(0.5)) == null
+                boxes.add(boxAt(tank.obb.find { it.part.name() == 'BODY' }, 0.4d))
+                assert hitTest.closest(boxes, point(0), point(5)).part.name() == 'BODY'
+                println 'PASS YX100 interactive turret bindings, closest hit, reach and hull occlusion'
                 println 'Automation probe complete (in-game interaction and AI need a game session).'
             }
         }

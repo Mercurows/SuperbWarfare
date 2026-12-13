@@ -75,15 +75,16 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
             tower: VehicleEntity,
             player: Player,
             stack: ItemStack,
+            scopeId: String,
         ): InteractionResult {
             val automation = tower.automation ?: return InteractionResult.PASS
             if (!automation.allowConfigurator) return InteractionResult.PASS
             if (player.level().isClientSide) return InteractionResult.SUCCESS
             val serverPlayer = player as? ServerPlayer ?: return InteractionResult.SUCCESS
             if (player.isShiftKeyDown) {
-                return applyCopiedConfig(tower, serverPlayer, stack)
+                return applyCopiedConfig(tower, serverPlayer, stack, scopeId)
             }
-            if (TurretTargetingService.open(serverPlayer, tower)) return InteractionResult.SUCCESS
+            if (TurretTargetingService.open(serverPlayer, tower, scopeId)) return InteractionResult.SUCCESS
             serverPlayer.displayClientMessage(
                 Component.translatable("tips.superbwarfare.turret_configurator.not_permitted")
                     .withStyle(ChatFormatting.RED),
@@ -97,6 +98,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
             tower: VehicleEntity,
             player: ServerPlayer,
             stack: ItemStack,
+            scopeId: String,
         ): InteractionResult {
             val automation = tower.automation ?: return InteractionResult.PASS
             if (!automation.allowConfigurator) return InteractionResult.PASS
@@ -109,7 +111,8 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            if (!TurretTargetingService.canEdit(player, tower)) {
+            val scope = TurretTargetingService.editableScope(player, tower, scopeId)
+            if (scope == null) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.turret_configurator.not_permitted")
                         .withStyle(ChatFormatting.RED),
@@ -117,7 +120,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            if (config == automation.targetingConfig) {
+            if (scope.isTargetingAvailable && !scope.isTargetingUnavailable && config == scope.targetingConfig) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.turret_configurator.unchanged")
                         .withStyle(ChatFormatting.GRAY),
@@ -125,7 +128,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            if (!automation.applyTargeting(config)) {
+            if (!scope.applyTargeting(config)) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.turret_configurator.invalid")
                         .withStyle(ChatFormatting.RED),
@@ -133,7 +136,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            TurretTargetingService.closeForTower(tower.uuid)
+            TurretTargetingService.closeForScope(tower.uuid, scopeId)
             player.displayClientMessage(
                 Component.translatable("tips.superbwarfare.turret_configurator.applied")
                     .withStyle(ChatFormatting.GREEN),
