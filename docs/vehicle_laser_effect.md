@@ -67,8 +67,8 @@
     "ShootPositionForHud": "muzzle_main_1"
   },
   "Salvo": { "Enabled": true, "AmmoConsumption": "Shared" },
-  "Ray": { "Mode": "Sustained", "Duration": 10, "Interval": 1, "Impact": "Blast" },
-  "LaserEffect": { "Mode": "Continuous", "Duration": 3, "FadeOut": 2 }
+  "Ray": { "Mode": "Sustained", "Duration": 10, "Interval": 1, "Impact": "Blast", "Shape": "Circle", "Width": 0.5 },
+  "LaserEffect": { "Mode": "Continuous", "Duration": 3, "FadeOut": 2, "Shape": "Circle", "Width": 0.5 }
 }
 ```
 
@@ -81,7 +81,14 @@
 | `Ray.Mode` | `Instant` | 仅用于 `@ray`。`Instant` 只结算一次；`Sustained` 在有效期内重复结算 |
 | `Ray.Duration` | `1` | 持续事件总时长，整数 1–200 tick |
 | `Ray.Interval` | `1` | 两次结算的间隔，整数 1–`Ray.Duration` tick |
-| `Ray.Impact` | `Default` | 命中处理类型：`Default` 通用、`Blast` 歼灭者的爆炸、`Arc` 光棱坦克和波能塔的连锁、`Static` 激光塔 |
+| `Ray.Impact` | `Default` | 命中处理类型：`Default` 通用、`Blast` 歼灭者的爆炸、`Arc` 光棱坦克和波能塔的连锁、`Static` 激光塔和 Ju 87 |
+| `Ray.Shape` | `Circle` | 服务端判定截面：`Circle` 圆形、`Rectangle` 矩形 |
+| `Ray.Width` | `0` | 圆的直径或矩形全宽，单位为格。`0` 只检测中心线，忽略高度；正值限制在 0.001–16 |
+| `Ray.Height` | `null` | 矩形全高，单位为格，限制在 0.001–16；省略时等于 `Ray.Width` |
+| `Ray.Rotation` | `0` | 矩形绕光束轴线的旋转角，单位为度，按 360 取余 |
+| `Ray.CompensatePlayers` | `true` | 仅对玩家目标启用判定补偿。玩家操作时按射手延迟回溯目标状态；AI 射手（如自动塔）不做延迟回溯 |
+
+`Ray` 的服务端尺寸独立于 `LaserEffect`，不会自动读取视觉宽高、旋转、首尾缩放或辉光。光棱坦克两种模式的视觉截面均为 0.375 × 1.125 格，因此共用武器级的 `Ray`。每束光每次结算只取路径上最近的有效命中，不依次穿透多个目标；连锁等后续效果由 `Ray.Impact` 单独处理。
 
 字符串选项忽略大小写和首尾空格，未知值回退到默认值。示例中的服务端事件覆盖第 0–9 tick；`LaserEffect.Duration` 则从最后一次视觉刷新算起，保留 3 tick，其中最后 2 tick 淡出。仅设置 `Continuous` 不会触发持续结算。两座塔的 `Range` 与各自的 `SeekInfo.MaxSeekRange` 分别显式设为 72（激光塔）和 128（波能塔）；两个字段不会自动联动。
 

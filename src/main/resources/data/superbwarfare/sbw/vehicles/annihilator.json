@@ -48,7 +48,9 @@
         "Mode": "Sustained",
         "Duration": 10,
         "Interval": 1,
-        "Impact": "Blast"
+        "Impact": "Blast",
+        "Shape": "Circle",
+        "Width": 0.5
       },
       "LaserEffect": {
         "Mode": "Continuous",

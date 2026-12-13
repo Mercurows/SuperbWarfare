@@ -15,7 +15,7 @@
       "AvailableFireModes": "Auto",
       "Projectile": "@ray",
       "Range": 128,
-      "Ray": { "Impact": "Arc" },
+      "Ray": { "Impact": "Arc", "Shape": "Rectangle", "Width": 1.2, "Height": 0.35 },
       "LaserEffect": {
         "Mode": "Pulse",
         "Shape": "Rectangle",

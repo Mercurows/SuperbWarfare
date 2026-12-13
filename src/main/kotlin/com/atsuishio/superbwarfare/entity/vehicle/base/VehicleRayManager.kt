@@ -8,9 +8,12 @@ import com.atsuishio.superbwarfare.data.gun.melee.ProjectileMarker
 import com.atsuishio.superbwarfare.data.gun.melee.normalizeProjectileMarker
 import com.atsuishio.superbwarfare.network.message.receive.VehicleLaserMessage
 import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
-import net.minecraft.world.entity.projectile.ProjectileUtil
+import com.atsuishio.superbwarfare.entity.multipartRoot
+import com.atsuishio.superbwarfare.entity.projectile.BeamCollision
+import com.atsuishio.superbwarfare.entity.projectile.BeamTraceContext
+import com.atsuishio.superbwarfare.entity.projectile.BeamPlayerCache
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
@@ -18,6 +21,7 @@ import net.minecraft.world.phys.Vec3
 internal class VehicleRayManager(private val vehicle: VehicleEntity) {
     private val active = mutableListOf<Beam>()
     private var serial = 0L
+    private val playerCache by lazy(LazyThreadSafetyMode.NONE) { BeamPlayerCache() }
 
     fun start(shot: ShootParameters, resolve: (ShootParameters, HitResult) -> Unit): Boolean {
         if (closed || vehicle.isRemoved || vehicle.isWreck) return false
@@ -90,17 +94,27 @@ internal class VehicleRayManager(private val vehicle: VehicleEntity) {
             val end = origin.add(direction.scale(data.get(GunProp.RANGE).toDouble()))
             val level = shot.level
             val block = level.clip(ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle))
-            val entity = ProjectileUtil.getEntityHitResult(vehicle, origin, end, AABB(origin, end).inflate(1.0),
-                { it.isAlive && !it.isSpectator && it !== vehicle && it !== shot.shooter && !it.isPassengerOfSameVehicle(vehicle) },
-                origin.distanceToSqr(block.location))
-            val hit = entity?.takeIf { block.type == HitResult.Type.MISS ||
-                origin.distanceToSqr(it.location) < origin.distanceToSqr(block.location) } ?: block
+            val rectangle = ray.shape == "Rectangle" && ray.width > 0.0
+            val transform = if (rectangle && bone.isNotEmpty()) vehicle.getBoneTransform(bone, 1f) else null
+            val trace = BeamTraceContext(vehicle, shot.shooter, origin, block.location, ray.width,
+                height = if (rectangle) ray.height ?: ray.width else null,
+                up = transform?.let { Vec3(it.m10(), it.m11(), it.m12()) } ?: Vec3(0.0, 1.0, 0.0),
+                rotation = ray.rotation, compensatePlayers = ray.compensatePlayers && shot.shooter is ServerPlayer,
+                playerCache = if (ray.compensatePlayers && shot.shooter is ServerPlayer) playerCache else null,
+                extraObbMargin = 8.0)
+            val entity = BeamCollision.nearest(trace) {
+                val root = it.multipartRoot
+                it.isAlive && root.isAlive && !root.isSpectator && root !== vehicle && root !== shot.shooter &&
+                    !root.isPassengerOfSameVehicle(vehicle)
+            }?.takeIf { block.type == HitResult.Type.MISS ||
+                origin.distanceToSqr(it.axis) < origin.distanceToSqr(block.location) }
+            val hit = entity ?: block
             val sample = if (age == 0) shot else shot.copy(shootPosition = origin, shootDirection = direction)
             postEvent(VehicleRayEvent.Updated(context, age, sample, hit))
             if (closed) return
             if (show && style != null) {
                 // Instant shots with Continuous visuals share a slot, e.g. automatic fire.
-                val message = VehicleLaserMessage(vehicle.id, name, slot, bone, origin, hit.location,
+                val message = VehicleLaserMessage(vehicle.id, name, slot, bone, origin, entity?.axis ?: block.location,
                     hit.type != HitResult.Type.MISS, style, if (sustained) instance else 0L)
                 lastMessage = message
                 vehicle.sendPacketToTrackingThis(message)

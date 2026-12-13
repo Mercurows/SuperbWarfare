@@ -61,7 +61,7 @@
       "DefaultFireMode": "Semi",
       "AvailableFireModes": "Semi",
       "Projectile": "@ray",
-      "Ray": { "Impact": "Arc" },
+      "Ray": { "Impact": "Arc", "Shape": "Rectangle", "Width": 0.375, "Height": 1.125 },
       "LaserEffect": {
         "Mode": "Pulse",
         "Shape": "Rectangle",
