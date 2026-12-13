@@ -5,7 +5,6 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.SeekInfo
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.projectile.SmallCannonShellEntity
 import com.atsuishio.superbwarfare.entity.vehicle.ai.TowerAI
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getSubmergedHeight
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
@@ -28,27 +27,25 @@ import kotlin.math.sqrt
 object TargetAdmission {
     @JvmStatic
     fun admit(
-        tower: AutoAimableEntity,
+        tower: VehicleEntity,
         target: Entity,
         origin: Vec3,
         seekInfo: SeekInfo,
         minTargetSize: Double,
+        arc: TurretArc,
     ): Boolean {
         if (!passesIdentity(tower, target)) return false
         if (!passesRange(tower, target, seekInfo)) return false
         if (target.boundingBox.size < minTargetSize) return false
         if (target is Projectile && !isThreatProjectile(tower, target)) return false
-        if (!AutoAimableEntity.canAim(
-                origin, target, tower.turretMinPitch.toDouble(), tower.turretMaxPitch.toDouble()
-            )
-        ) return false
+        if (!arc.contains(origin.vectorTo(target.boundingBox.center))) return false
         if (getSubmergedHeight(target) > target.bbHeight) return false
         if (SmokeDecoyTracker.isInSmoke(target)) return false
         return true
     }
 
     @JvmStatic
-    fun passesIdentity(tower: AutoAimableEntity, target: Entity): Boolean {
+    fun passesIdentity(tower: VehicleEntity, target: Entity): Boolean {
         if (target === tower) return false
         if (target.removalReason != null || target.isRemoved) return false
         if (!target.isAlive) return false
@@ -58,9 +55,10 @@ object TargetAdmission {
         if (target is Player && (target.isCreative || target.isSpectator)) return false
         if (SeekTool.IS_INVULNERABLE.test(target)) return false
         if (SeekTool.IN_BLACKLIST.test(target)) return false
-        val owner = tower.owner
+        val owner = tower.automation?.owner
         if (owner != null) {
             if (target === owner) return false
+            if (target is VehicleEntity && target.automation?.ownerUUID == owner.uuid) return false
             if (target is OwnableEntity && target.owner === owner) return false
             if (target is TraceableEntity && target.owner === owner) return false
         }
@@ -71,19 +69,19 @@ object TargetAdmission {
     }
 
     @JvmStatic
-    fun passesRange(tower: AutoAimableEntity, target: Entity, seekInfo: SeekInfo): Boolean {
+    fun passesRange(tower: VehicleEntity, target: Entity, seekInfo: SeekInfo): Boolean {
         val distanceSqr = target.distanceToSqr(tower)
         if (distanceSqr <= seekInfo.minSeekRange * seekInfo.minSeekRange) return false
         return distanceSqr <= seekInfo.maxSeekRange * seekInfo.maxSeekRange
     }
 
     @JvmStatic
-    fun isThreatProjectile(tower: AutoAimableEntity, projectile: Projectile): Boolean {
+    fun isThreatProjectile(tower: VehicleEntity, projectile: Projectile): Boolean {
         if (projectile.onGround()) return false
         if (projectile.deltaMovement.lengthSqr() < MIN_PROJECTILE_SPEED_SQR) return false
-        if (projectile.owner === tower.owner) return false
+        if (projectile.owner === tower.automation?.owner) return false
         if (projectile is SmallCannonShellEntity) return false
-        val config = tower.threatConfig
+        val config = TowerAI.threatConfig
         if (projectile.bbWidth < PROJECTILE_MIN_SIZE && projectile.bbHeight < PROJECTILE_MIN_SIZE) {
             return false
         }
@@ -121,7 +119,7 @@ class TargetSelection(
 
 object TargetSelector {
     @JvmStatic
-    fun rank(tower: AutoAimableEntity, entity: Entity, priority: TargetingPriority): RankedCandidate {
+    fun rank(tower: VehicleEntity, entity: Entity, priority: TargetingPriority, maxRange: Double): RankedCandidate {
         val distanceSqr = entity.distanceToSqr(tower)
         val distance = sqrt(distanceSqr)
         val health = CandidateMeasurements.readHealth(entity)
@@ -132,23 +130,24 @@ object TargetSelector {
             TargetingPriority.LOWEST_HEALTH_PERCENT, TargetingPriority.HIGHEST_HEALTH_PERCENT ->
                 healthPercent ?: Double.NaN
 
-            TargetingPriority.LEGACY_THREAT -> TowerAI.TargetPrioritizer.evaluateThreat(tower, entity)
+            TargetingPriority.LEGACY_THREAT -> TowerAI.TargetPrioritizer.evaluateThreat(tower, entity, maxRange)
         }
         return RankedCandidate(entity, priority, primary, distanceSqr, distance, health, healthPercent)
     }
 
     @JvmStatic
     fun selectBest(
-        tower: AutoAimableEntity,
+        tower: VehicleEntity,
         priority: TargetingPriority,
         candidates: Iterable<Entity>,
         current: Entity?,
+        maxRange: Double,
     ): TargetSelection? {
-        val minThreat = tower.threatConfig.minThreatScore
+        val minThreat = TowerAI.threatConfig.minThreatScore
         var best: RankedCandidate? = null
         var currentRanked: RankedCandidate? = null
         for (entity in candidates) {
-            val ranked = rank(tower, entity, priority)
+            val ranked = rank(tower, entity, priority, maxRange)
             if (priority == TargetingPriority.LEGACY_THREAT && ranked.primary < minThreat) continue
             if (entity === current) currentRanked = ranked
             val previous = best
@@ -178,7 +177,7 @@ object TargetSelector {
 
     @JvmStatic
     fun shouldSwitch(
-        tower: AutoAimableEntity,
+        tower: VehicleEntity,
         priority: TargetingPriority,
         current: RankedCandidate,
         candidate: RankedCandidate,
@@ -199,7 +198,7 @@ object TargetSelector {
                 candidate.primary - current.primary >= HEALTH_SWITCH_MARGIN
 
             TargetingPriority.LEGACY_THREAT ->
-                candidate.primary > current.primary + tower.threatConfig.targetSwitchHysteresis
+                candidate.primary > current.primary + TowerAI.threatConfig.targetSwitchHysteresis
         }
     }
 

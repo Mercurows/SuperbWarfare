@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.data.vehicle
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.*
@@ -145,8 +146,54 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("DestroyInfo")
     var destroyInfo: DestroyInfo = DestroyInfo()
 
-    @SerialName("SeekInfo")
-    var seekInfo: SeekInfo? = null
+    @SerialName("Automation")
+    var automation: VehicleAutomationInfo? = null
+
+    @Transient
+    @kotlinx.serialization.Transient
+    private val automationWarnings: MutableSet<String> = hashSetOf()
+
+    /**
+     * Valid, exclusive controller bindings in declaration order. No implicit weapon/turret selection.
+     * Re-evaluated against the current data; only warnings are deduplicated, not validation results.
+     */
+    fun automationBindings(): List<VehicleAutomationBinding> {
+        val config = automation?.takeIf { it.enabled } ?: return emptyList()
+        fun warn(message: String) {
+            if (automationWarnings.add(message)) {
+                Mod.LOGGER.warn("Vehicle {} automation: {}", getId(), message)
+            }
+        }
+        val weaponIds = weaponKeys()
+        val turretIds = turrets.map { it.id }.toSet()
+        val ids = hashSetOf<String>()
+        val usedWeapons = hashSetOf<String>()
+        val usedTurrets = hashSetOf<String>()
+        val valid = mutableListOf<VehicleAutomationBinding>()
+        for ((index, binding) in config.controllers.withIndex()) {
+            val reason = when {
+                binding.id.isBlank() -> "blank Id"
+                binding.weapon.isBlank() -> "blank Weapon"
+                binding.turret.isBlank() -> "blank Turret"
+                binding.weapon !in weaponIds -> "unknown Weapon '${binding.weapon}'"
+                binding.turret !in turretIds -> "unknown Turret '${binding.turret}'"
+                weapons()[binding.weapon]?.seekInfo == null -> "Weapon '${binding.weapon}' has no SeekInfo"
+                binding.id in ids -> "duplicate Id '${binding.id}'"
+                binding.weapon in usedWeapons -> "duplicate Weapon '${binding.weapon}'"
+                binding.turret in usedTurrets -> "duplicate Turret '${binding.turret}'"
+                else -> null
+            }
+            if (reason != null) {
+                warn("Controllers[$index] '${binding.id}' ignored: $reason")
+                continue
+            }
+            ids.add(binding.id)
+            usedWeapons.add(binding.weapon)
+            usedTurrets.add(binding.turret)
+            valid.add(binding)
+        }
+        return valid
+    }
 
     @SerialName("VehicleContainerType")
     var vehicleContainerType: VehicleContainerType = VehicleContainerType.MEDIUM

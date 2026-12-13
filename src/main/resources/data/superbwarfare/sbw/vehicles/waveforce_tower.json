@@ -1,16 +1,23 @@
 {
   "MaxHealth": 400,
   "MaxEnergy": 10000000,
-  "SeekInfo": {
-    "MinSeekRange": 3.5,
-    "MaxSeekRange": 128,
-    "ChangeTargetTime": 60,
-    "SeekIterative": 40,
-    "MinTargetSize": 0.25,
-    "SeekEnergyCost": 5000
+  "Automation": {
+    "Enabled": true,
+    "DefaultActive": false,
+    "AllowRadar": true,
+    "AllowConfigurator": true,
+    "Controllers": [{ "Id": "main", "Weapon": "Main", "Turret": "main" }]
   },
   "Weapons": {
     "Main": {
+      "SeekInfo": {
+        "MinSeekRange": 3.5,
+        "MaxSeekRange": 128,
+        "ChangeTargetTime": 60,
+        "SeekIterative": 40,
+        "MinTargetSize": 0.25,
+        "SeekEnergyCost": 5000
+      },
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "@ray",

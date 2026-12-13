@@ -369,7 +369,55 @@
         "VehicleReloadSoundTime": 7
       },
       "SoundRadius": 4
+    },
+    "Laser1": {
+      "SeekInfo": {
+        "MinSeekRange": 1,
+        "MaxSeekRange": 36,
+        "ChangeTargetTime": 60,
+        "SeekIterative": 30,
+        "MinTargetSize": 0.1,
+        "SeekEnergyCost": 500
+      },
+      "DefaultFireMode": "Auto",
+      "AvailableFireModes": "Auto",
+      "Projectile": "@ray",
+      "Range": 36,
+      "Ray": { "Impact": "Static", "Shape": "Circle", "Width": 0.125 },
+      "LaserEffect": {
+        "Mode": "Pulse",
+        "FollowBone": true,
+        "Shape": "Circle",
+        "Color": "0xFF2222",
+        "CoreColor": "0xFFEEEE",
+        "Width": 0.125,
+        "Duration": 5,
+        "FadeOut": 3,
+        "GlowScale": 3
+      },
+      "RPM": 60,
+      "Velocity": 6000000000,
+      "Gravity": 0,
+      "Damage": 7.5,
+      "Spread": 0,
+      "AmmoType": "FE",
+      "AmmoCostPerShoot": 2250,
+      "ShootPos": { "Positions": ["l_laser_shoot_pos"] },
+      "SoundRadius": 3,
+      "SoundInfo": { "Fire3P": "superbwarfare:laser_tower_shoot" }
+    },
+    "Laser2": {
+      "Template": "Laser1",
+      "ShootPos": { "Positions": ["r_laser_shoot_pos"] }
     }
+  },
+  "Automation": {
+    "Enabled": true,
+    "DefaultActive": false,
+    "Controllers": [
+      { "Id": "laser_1", "Weapon": "Laser1", "Turret": "laser_1" },
+      { "Id": "laser_2", "Weapon": "Laser2", "Turret": "laser_2" }
+    ]
   },
   "HUDColor": "0x00ff66",
   "EngineType": "Track",
@@ -458,11 +506,30 @@
     },
     {
       "Id": "passenger",
-      "MaxHealth": 200,
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-10, 60],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
+      "Parent": "main"
+    },
+    {
+      "Id": "laser_1",
+      "TurnSpeed": [40, 40],
+      "TurretYawRange": [-120, 120],
+      "BarrelPitchRange": [-20, 90],
+      "DefaultBarrelDirection": [0, 90],
+      "YawBone": "move_las_aps_L_yaw",
+      "PitchBone": "move_las_aps_L_pitch",
+      "Parent": "main"
+    },
+    {
+      "Id": "laser_2",
+      "TurnSpeed": [40, 40],
+      "TurretYawRange": [-120, 120],
+      "BarrelPitchRange": [-20, 90],
+      "DefaultBarrelDirection": [0, -90],
+      "YawBone": "move_las_aps_R_yaw",
+      "PitchBone": "move_las_aps_R_pitch",
       "Parent": "main"
     }
   ]

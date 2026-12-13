@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.item.misc
 
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.RegistryName
 import com.atsuishio.superbwarfare.network.turret.TurretTargetingService
 import com.atsuishio.superbwarfare.serialization.decodeFromCompoundTag
@@ -72,10 +72,12 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
 
         @JvmStatic
         fun handleTurretInteraction(
-            tower: AutoAimableEntity,
+            tower: VehicleEntity,
             player: Player,
             stack: ItemStack,
         ): InteractionResult {
+            val automation = tower.automation ?: return InteractionResult.PASS
+            if (!automation.allowConfigurator) return InteractionResult.PASS
             if (player.level().isClientSide) return InteractionResult.SUCCESS
             val serverPlayer = player as? ServerPlayer ?: return InteractionResult.SUCCESS
             if (player.isShiftKeyDown) {
@@ -92,10 +94,12 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
 
         @JvmStatic
         fun applyCopiedConfig(
-            tower: AutoAimableEntity,
+            tower: VehicleEntity,
             player: ServerPlayer,
             stack: ItemStack,
         ): InteractionResult {
+            val automation = tower.automation ?: return InteractionResult.PASS
+            if (!automation.allowConfigurator) return InteractionResult.PASS
             val config = readCopiedConfig(stack)
             if (config == null) {
                 player.displayClientMessage(
@@ -113,7 +117,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            if (config == tower.targetingConfig) {
+            if (config == automation.targetingConfig) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.turret_configurator.unchanged")
                         .withStyle(ChatFormatting.GRAY),
@@ -121,7 +125,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
                 )
                 return InteractionResult.SUCCESS
             }
-            if (!tower.applyTargeting(config)) {
+            if (!automation.applyTargeting(config)) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.turret_configurator.invalid")
                         .withStyle(ChatFormatting.RED),

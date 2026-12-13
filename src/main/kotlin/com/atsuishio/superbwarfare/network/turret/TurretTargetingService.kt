@@ -1,11 +1,10 @@
 package com.atsuishio.superbwarfare.network.turret
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.SeekInfo
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingLimits
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingValidation
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
 import com.atsuishio.superbwarfare.network.message.receive.OpenTurretTargetingMessage
 import com.atsuishio.superbwarfare.network.message.receive.TurretTargetingResultMessage
@@ -36,27 +35,30 @@ object TurretTargetingService {
     private val byTower = HashMap<UUID, UUID>()
 
     @JvmStatic
-    fun resolveTower(player: ServerPlayer, towerUUID: UUID): AutoAimableEntity? {
+    fun resolveTower(player: ServerPlayer, towerUUID: UUID): VehicleEntity? {
         val level = player.level() as? ServerLevel ?: return null
-        return level.getEntity(towerUUID) as? AutoAimableEntity
+        val vehicle = level.getEntity(towerUUID) as? VehicleEntity ?: return null
+        return vehicle.takeIf { it.automation?.allowConfigurator == true }
     }
 
     @JvmStatic
-    fun supportsTargeting(tower: AutoAimableEntity): Boolean =
-        tower.getGunData("Main")?.let { tower.data().compute().seekInfo } != null
+    fun supportsTargeting(tower: VehicleEntity): Boolean =
+        tower.automation?.allowConfigurator == true
 
     @JvmStatic
-    fun canEdit(player: ServerPlayer, tower: AutoAimableEntity): Boolean {
+    fun canEdit(player: ServerPlayer, tower: VehicleEntity): Boolean {
+        val automation = tower.automation ?: return false
+        if (!automation.allowConfigurator) return false
         if (tower.level() !== player.level()) return false
         if (tower.isWreck || tower.locked || !tower.isAlive) return false
-        if (tower.ownerUUID != player.uuid) return false
+        if (automation.ownerUUID != player.uuid) return false
         if (tower.distanceTo(player) > INTERACT_DISTANCE) return false
         if (player.mainHandItem.item !is TurretConfiguratorItem) return false
         return supportsTargeting(tower)
     }
 
     @JvmStatic
-    fun open(player: ServerPlayer, tower: AutoAimableEntity): Boolean {
+    fun open(player: ServerPlayer, tower: VehicleEntity): Boolean {
         if (!canEdit(player, tower)) return false
         val now = player.server.tickCount.toLong()
         closeForPlayer(player.uuid)
@@ -77,7 +79,7 @@ object TurretTargetingService {
     }
 
     @JvmStatic
-    fun sendSnapshot(player: ServerPlayer, tower: AutoAimableEntity, session: TurretTargetingSession) {
+    fun sendSnapshot(player: ServerPlayer, tower: VehicleEntity, session: TurretTargetingSession) {
         sendOpen(player, tower, session)
     }
     @JvmStatic
@@ -103,9 +105,11 @@ object TurretTargetingService {
         if (!canEdit(player, tower)) {
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
         }
+        val automation = tower.automation
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
         if (reset) {
-            tower.resetTargeting()
-            val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+            automation.resetTargeting()
+            val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
             val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
             session.lastResult = outcome
             return outcome
@@ -126,10 +130,10 @@ object TurretTargetingService {
             val error = errors.first()
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.INVALID_FIELD, null, error.path, error.key))
         }
-        if (!tower.applyTargeting(decoded)) {
+        if (!automation.applyTargeting(decoded)) {
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.CONFIG_UNAVAILABLE, null, "", "invalid_structure"))
         }
-        val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+        val snapshot = encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
         val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, snapshot, "", ""))
         session.lastResult = outcome
         return outcome
@@ -154,7 +158,9 @@ object TurretTargetingService {
         if (!canEdit(player, tower)) {
             return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
         }
-        TurretConfiguratorItem.writeCopiedConfig(stack, tower.targetingConfig)
+        val automation = tower.automation
+            ?: return respond(player, result(sessionId, requestId, TurretTargetingStatus.NOT_PERMITTED, null, "", "not_permitted"))
+        TurretConfiguratorItem.writeCopiedConfig(stack, automation.targetingConfig)
         val outcome = respond(player, result(sessionId, requestId, TurretTargetingStatus.SUCCESS, null, "", ""))
         session.lastResult = outcome
         return outcome
@@ -220,7 +226,9 @@ object TurretTargetingService {
         return result
     }
 
-    private fun sendOpen(player: ServerPlayer, tower: AutoAimableEntity, session: TurretTargetingSession) {
+    private fun sendOpen(player: ServerPlayer, tower: VehicleEntity, session: TurretTargetingSession) {
+        val automation = tower.automation ?: return
+        if (!automation.allowConfigurator || !canEdit(player, tower)) return
         val catalog = TurretTargetConditionRegistry.all().map { ConditionTypeDto.of(it) }
         val pages = maxOf(1, (catalog.size + CATALOG_PAGE_SIZE - 1) / CATALOG_PAGE_SIZE)
         val limits = seekLimits(tower)
@@ -228,7 +236,7 @@ object TurretTargetingService {
         for (page in 0 until pages) {
             val slice = catalog.drop(page * CATALOG_PAGE_SIZE).take(CATALOG_PAGE_SIZE)
             val config = if (page == 0) {
-                encodeToCompoundTag(TargetingConfig.serializer(), tower.targetingConfig)
+                encodeToCompoundTag(TargetingConfig.serializer(), automation.targetingConfig)
             } else {
                 CompoundTag()
             }
@@ -249,14 +257,18 @@ object TurretTargetingService {
         }
     }
 
-    private fun seekLimits(tower: AutoAimableEntity): TurretSeekLimits {
-        val info = tower.data().compute().seekInfo ?: SeekInfo()
+    private fun seekLimits(tower: VehicleEntity): TurretSeekLimits {
+        val definition = tower.computed()
+        val bindings = definition.automationBindings()
+        val profiles = bindings.map { requireNotNull(definition.weapons().getValue(it.weapon).seekInfo) }
+        // The shared editor covers every configured turret, not necessarily turret zero.
+        val ranges = bindings.mapNotNull { tower.turretRuntime(it.turret)?.def?.barrelPitchRange }
         return TurretSeekLimits(
-            info.minSeekRange,
-            info.maxSeekRange,
-            tower.turretMinPitch.toDouble(),
-            tower.turretMaxPitch.toDouble(),
-            info.minTargetSize,
+            profiles.minOf { it.minSeekRange },
+            profiles.maxOf { it.maxSeekRange },
+            ranges.minOfOrNull { it.x.toDouble() } ?: 0.0,
+            ranges.maxOfOrNull { it.y.toDouble() } ?: 0.0,
+            profiles.minOf { it.minTargetSize },
         )
     }
 

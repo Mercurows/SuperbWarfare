@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.network.message.send
 
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.inventory.menu.FuMO25Menu
 import com.atsuishio.superbwarfare.ksp.annotation.RegisterPacket
 import com.atsuishio.superbwarfare.network.PayloadContext
@@ -27,9 +27,14 @@ data class RadarSetTargetMessage(val target: SerializedUUID) : ServerPacketPaylo
         menu.selfPos.ifPresent {
             entities.getAll()
                 .asSequence()
-                .filterIsInstance<AutoAimableEntity>()
-                .filter { it.getOwner() === player && it.distanceTo(player) <= RADAR_INTERACT_DISTANCE }
-                .forEach { it.tryAcceptRadarTarget(targetEntity) }
+                .filterIsInstance<VehicleEntity>()
+                .filter { it.distanceTo(player) <= RADAR_INTERACT_DISTANCE }
+                .forEach { vehicle ->
+                    val automation = vehicle.automation ?: return@forEach
+                    if (automation.allowRadar && automation.owner === player) {
+                        automation.tryAcceptRadarTarget(targetEntity)
+                    }
+                }
         }
     }
 

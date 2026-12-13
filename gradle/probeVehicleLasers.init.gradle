@@ -23,15 +23,21 @@ gradle.projectsEvaluated {
     assert !parse('RayInfo',[CompensatePlayers:false]).compensatePlayers
     def bounded=parse('RayInfo',[Shape:' rectangle ', Width:99, Height:-1, Rotation:450])
     assert bounded.shape=='Rectangle' && bounded.width==16d && bounded.height==0.001d && bounded.rotation==90d
-    ['prism_tank','annihilator','waveforce_tower','laser_tower','ju_87'].each { name ->
-     def cfg = new groovy.json.JsonSlurper().parse(p.file('src/main/resources/data/superbwarfare/sbw/vehicles/'+name+'.json'))
+    // The dual-emitter example is a test fixture, not a requirement on the Ju 87 loadout.
+    def dualEmitter = [Projectile:'@ray', Ray:[Impact:'Static', Shape:'Circle', Width:0.25],
+                       Salvo:[Enabled:true], ShootPos:[Positions:['left','right']],
+                       LaserEffect:[Shape:'Circle', Width:0.25, FollowBone:true]]
+    ['prism_tank','annihilator','waveforce_tower','laser_tower','dualEmitter'].each { name ->
+     def cfg = name == 'dualEmitter' ? [Weapons:[Test:dualEmitter]] :
+         new groovy.json.JsonSlurper().parse(p.file('src/main/resources/data/superbwarfare/sbw/vehicles/'+name+'.json'))
      def weapon = cfg.Weapons.values().find { it.Projectile == '@ray' }
+     assert weapon != null : "Missing ray in ${name}"
      def ray = parse('RayInfo',weapon.Ray)
      def salvo = parse('SalvoInfo',weapon.Salvo ?: [:])
      if (name=='annihilator') {
         assert ray.duration==10 && ray.interval==1 && ray.mode=='Sustained' && ray.impact=='Blast'
         assert salvo.enabled && salvo.ammoConsumption=='Shared' && weapon.ShootPos.Positions.size()==3
-     } else if(name=='ju_87') { assert salvo.enabled && weapon.ShootPos.Positions.size()==2 && ray.impact=='Static' }
+     } else if(name=='dualEmitter') { assert salvo.enabled && weapon.ShootPos.Positions.size()==2 && ray.impact=='Static' }
      else { assert !salvo.enabled && ray.mode=='Instant' && ray.impact==(name=='laser_tower'?'Static':'Arc') }
      def rawStyles=[weapon.LaserEffect]
      if(name=='prism_tank') rawStyles << weapon.AmmoType[1].Override.LaserEffect
@@ -42,7 +48,7 @@ gradle.projectsEvaluated {
      }
     }
     assert styles[1].mode == 'Continuous' && styles[5].followBone
-    println 'PASS default, bounds and 6 bundled styles'
+    println 'PASS default, bounds, 5 bundled styles and dual-emitter fixture'
     def vec = cl.loadClass('net.minecraft.world.phys.Vec3')
     def v = { x,y,z -> vec.newInstance(x as double,y as double,z as double) }
     def geo = sbw('client.renderer.laser.LaserBeamGeometry').Companion
