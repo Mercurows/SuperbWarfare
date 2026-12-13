@@ -25,6 +25,7 @@
 | --- | --- | --- |
 | `Enabled` / `ShowInFirstPerson` | `true` / `true` | 总开关 / 第一人称显示 |
 | `Mode` | `Pulse` | `Pulse` 每发单独保留；`Continuous` 刷新同一发射点的光束 |
+| `FollowBone` | `false` | 开启后每帧用发射点骨骼的当前位置和局部 −Z 方向绘制，沿用服务端光束长度。脉冲余光也会跟随旋转。仅适合方向与骨骼一致的光束，不改变命中判定。 |
 | `Shape` | `Circle` | `Circle` 圆形，`Rectangle` 矩形 |
 | `Width` / `Height` | `0.2` / 跟随宽度 | 完整直径或矩形全宽、全高，范围 0.001–16。圆形忽略高度 |
 | `Rotation` | `0` | 截面旋转角度（度），按 360 取余 |

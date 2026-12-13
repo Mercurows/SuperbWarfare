@@ -3,39 +3,22 @@
   "MaxEnergy": 20000000,
   "OBB": [
     {
-      "Size": [2.4, 0.8125, 3.71875],
-      "Position": [0, 1.4375, 0.03125]
-    },
-    {
-      "Size": [2.4, 0.5, 0.375],
-      "Position": [0, 1.4375, 4.125]
-    },
-    {
-      "Size": [0.46875, 0.78125, 3.3125],
-      "Position": [2.09375, 0.84375, 0],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.46875, 0.78125, 3.3125],
-      "Position": [-2.09375, 0.84375, 0],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [1.375, 0.28125, 1.375],
-      "Position": [0, 2.53125, 0.765625]
-    },
-    {
-      "Size": [2.0625, 0.78125, 0.8125],
-      "Position": [0, 1.53125, -3.125],
+      "Bone": "obb_engine",
       "Part": "MainEngine"
     },
     {
-      "Size": [0.4375, 0.90625, 1.21875],
-      "Position": [0, 1.59375, -0.390625],
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -81,19 +64,20 @@
       "Ray": { "Impact": "Arc" },
       "LaserEffect": {
         "Mode": "Pulse",
-        "Shape": "Circle",
+        "Shape": "Rectangle",
         "Color": "0x00FFF6",
         "CoreColor": "0xFFFFFF",
-        "Width": 0.65,
+        "CoreRatio": 0.95,
+        "Width": 0.375,
+        "Height": 1.125,
         "Duration": 10,
         "FadeOut": 7,
-        "StartScale": 1.35,
-        "EndScale": 0.05,
-        "GlowScale": 3.5,
+        "StartScale": 1,
+        "EndScale": 1,
+        "GlowScale": 1.15,
         "GlowAlpha": 0.15,
-        "MuzzleGlow": { "Size": 2.2 },
-        "ImpactGlow": { "Size": 3 },
-        "EnergyRing": { "Count": 3, "Size": 2.5 }
+        "MuzzleGlow": { "Size": 6.2 },
+        "ImpactGlow": { "Size": 10 }
       },
       "Range": 512,
       "DefaultZoom": 3,
@@ -114,13 +98,20 @@
             "Name": "weapon.superbwarfare.laser_auto",
             "LaserEffect": {
               "Mode": "Continuous",
-              "Shape": "Circle",
+              "FollowBone": true,
+              "Shape": "Rectangle",
               "Color": "0x00FFF6",
-              "Width": 0.12,
+              "CoreColor": "0xFFFFFF",
+              "CoreRatio": 0.95,
+              "Width": 0.375,
+              "Height": 1.125,
               "Duration": 3,
               "FadeOut": 2,
-              "GlowScale": 2.5,
-              "Flicker": { "Amplitude": 0.08, "Frequency": 4 }
+              "StartScale": 1,
+              "EndScale": 1,
+              "GlowScale": 1.15,
+              "MuzzleGlow": { "Size": 3.2 },
+              "ImpactGlow": { "Size": 6 }
             },
             "DefaultFireMode": "Auto",
             "RPM": 1200,
@@ -150,8 +141,7 @@
       },
       "SoundRadius": 12,
       "ShootPos": {
-        "Positions": ["muzzle_laser_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_laser_1"]
       }
     }
   },
