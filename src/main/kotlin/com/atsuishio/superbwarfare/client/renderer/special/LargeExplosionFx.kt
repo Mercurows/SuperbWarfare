@@ -141,6 +141,8 @@ internal object LargeExplosionFx {
         private val atlas = Mod.loc("textures/effects/large_explosion.png")
         private val shader = Mod.loc("effects/large_explosion")
         private var colorFbo = 0
+        private var atlasId = -1
+        private var atlasSize = 0
         private val polygon = BufferUtils.createIntBuffer(2)
         private val pipeline = LumenRenderPipeline.builder()
             .withLocation(Mod.loc("pipeline/large_explosion"))
@@ -184,8 +186,21 @@ internal object LargeExplosionFx {
                 main.colorTextureId, 0, colorFbo).colorTextureView
             val depth = DirectGlRenderTarget.wrapExternal("SW blast depth", main.width, main.height,
                 0, main.depthTextureId).depthTextureView
-            val texture = DirectGlRenderTarget.wrapExternal("SW blast atlas", 2048, 2048,
-                mc.textureManager.getTexture(atlas).id, 0).colorTextureView
+            val id = mc.textureManager.getTexture(atlas).id
+            if (atlasId != id) {
+                val bound = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, id)
+                try {
+                    atlasSize = GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH)
+                    check(atlasSize > 0 && atlasSize % 8 == 0 && atlasSize ==
+                        GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT))
+                    atlasId = id
+                } finally {
+                    GL11.glBindTexture(GL11.GL_TEXTURE_2D, bound)
+                }
+            }
+            val texture = DirectGlRenderTarget.wrapExternal("SW blast atlas", atlasSize, atlasSize,
+                id, 0).colorTextureView
             val encoder = device.createCommandEncoder()
             encoder.writeToBuffer(buffer.slice(0L, frame.remaining().toLong()), frame)
             val samplers = LumenGpu.getSamplerCache()

@@ -17,7 +17,9 @@ out vec4 fragColor;
 vec4 tile(float frame) {
     vec2 cell = vec2(mod(frame,8.0),floor(frame/8.0));
     vec2 uv = .5 + vec2(.497,-.497)*local;
-    return texture(BlastAtlas,(cell+uv)/8.0);
+    // Clamp filtering to the current frame even at 64 pixels per tile.
+    vec2 inset = 4.0 / vec2(textureSize(BlastAtlas,0));
+    return texture(BlastAtlas,(cell+clamp(uv,inset,1.0-inset))/8.0);
 }
 
 void main() {
