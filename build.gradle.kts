@@ -164,6 +164,7 @@ repositories {
         }
     }
     maven {
+        name = "Sighs Maven"
         url = uri("https://maven.sighs.cc/repository/maven-public/")
     }
 }
@@ -253,6 +254,9 @@ dependencies {
 
     // AUI
     jijImplement("com.sighs:ApricityUI-forge-1.20.1:1.3.0")
+
+    // LumenFX
+    jijImplement("com.kltyton.lumenfx:lumenfx-forge-1.20.1:0.4.7")
 
     // 可选 mod 依赖
 
