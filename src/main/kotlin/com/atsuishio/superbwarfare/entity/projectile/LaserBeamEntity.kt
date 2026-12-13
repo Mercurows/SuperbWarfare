@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.entity.projectile
 
-import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.multipartRoot
@@ -14,12 +13,10 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
-import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.LivingEntity
-import net.minecraft.world.entity.boss.EnderDragonPart
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.level.ClipContext
@@ -30,11 +27,6 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.entity.PartEntity
 import net.minecraftforge.network.NetworkHooks
-import org.joml.Quaterniond
-import org.joml.Vector3d
-import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) :
@@ -161,37 +153,21 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
 
     data class BeamIntersection(val axis: Vec3, val contact: Vec3)
 
-    private data class BeamHit(val target: Entity, val point: Vec3, val headshot: Boolean)
-
     private fun fireBeam() {
         val start = position()
-        val end = beamEnd
-        val offset = end.subtract(start)
-        val segments = ceil(offset.length() / 16.0).toInt().coerceAtLeast(1)
-        val examined = hashSetOf<Int>()
-        val hits = linkedMapOf<Int, BeamHit>()
+        val hits = linkedMapOf<Int, BeamTraceResult>()
         val source = ModDamageTypes.causeLaserDamage(level().registryAccess(), this, owner)
         val headshotSource = ModDamageTypes.causeLaserHeadshotDamage(level().registryAccess(), this, owner)
         var headshotHit = false
-        fun examine(candidate: Entity) {
-            if (!examined.add(candidate.id) || !canDamage(candidate)) return
-            val hit = hitPosition(candidate, start, end) ?: return
-            val rootId = candidate.multipartRoot.id
-            val previous = hits[rootId]
-            if (previous == null || start.distanceToSqr(hit.point) < start.distanceToSqr(previous.point)) hits[rootId] = hit
+        BeamCollision.trace(BeamTraceContext(this, owner, start, beamEnd, beamWidth), ::canDamage) { hit ->
+            val id = hit.entity.multipartRoot.id
+            val previous = hits[id]
+            if (previous == null || start.distanceToSqr(hit.axis) < start.distanceToSqr(previous.axis)) hits[id] = hit
         }
-        // Short query boxes avoid scanning a huge diagonal bounding box for a 128-block ray.
-        for (segment in 0 until segments) {
-            val from = start.add(offset.scale(segment.toDouble() / segments))
-            val to = start.add(offset.scale((segment + 1.0) / segments))
-            for (candidate in level().getEntities(this, AABB(from, to).inflate(beamRadius + 1.0), ::canDamage)) {
-                examine(candidate)
-            }
-        }
-        // Rewound players can lie completely outside the current-position segment queries.
-        (level() as? ServerLevel)?.players()?.forEach(::examine)
-        // Select the nearest intersected part per parent, independent of query/part iteration order.
-        for ((target, point, headshot) in hits.values) {
+        for (hit in hits.values) {
+            val target = hit.entity
+            val point = hit.axis
+            val headshot = hit.headshot
             if (!canDamage(target)) continue
             val damage = getDamage() * if (headshot) getHeadShot() else 1f
             if (!dispatchEntityHit(target, point, damage, headshot)) continue
@@ -215,31 +191,6 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
             }
         }
         if (headshotHit) (owner as? ServerPlayer)?.sendPacket(ClientIndicatorMessage(1, 5))
-    }
-
-    private fun hitPosition(target: Entity, start: Vec3, end: Vec3): BeamHit? {
-        val root = target.multipartRoot
-        var baseY = root.y
-        var eyeHeight = root.eyeHeight.toDouble()
-        val hit: BeamIntersection
-        if (target is OBBEntity && !target.enableAABB()) {
-            hit = target.getOBBs().asSequence()
-                .mapNotNull { intersectBeam(it, start, end, beamRadius) }
-                .minByOrNull { start.distanceToSqr(it.axis) } ?: return null
-        } else {
-            val bounds = if (target is ServerPlayer) HitboxHelper.getCompensatedBoundingBox(target, owner) else target.boundingBox
-            if (target is ServerPlayer) {
-                baseY = 0.0
-                eyeHeight = HitboxHelper.getCompensatedEyeY(target, owner)
-            }
-            hit = intersectBeam(bounds, start, end, beamRadius) ?: return null
-        }
-        // Width must not let an end cap or a side of the beam reach through solid cover.
-        val block = level().clip(ClipContext(start, hit.contact, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
-        if (block.type == HitResult.Type.BLOCK && start.distanceToSqr(block.location) + 1e-8 < start.distanceToSqr(hit.contact)) return null
-        val headshot = if (target is EnderDragonPart) target === target.parentMob.head
-        else root is LivingEntity && isHeadshot(hit.contact.y - baseY, eyeHeight)
-        return BeamHit(target, hit.axis, headshot)
     }
 
     override fun readAdditionalSaveData(tag: CompoundTag) {
@@ -275,82 +226,16 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
     }
 
     companion object {
-        /** Finite round beam vs box; avoids the square corners of an inflated AABB. */
-        fun intersectBeam(bounds: AABB, start: Vec3, end: Vec3, radius: Double): BeamIntersection? {
-            val r = radius.coerceAtLeast(0.0)
-            val delta = end.subtract(start)
-            val origins = doubleArrayOf(start.x, start.y, start.z)
-            val directions = doubleArrayOf(delta.x, delta.y, delta.z)
-            val lows = doubleArrayOf(bounds.minX, bounds.minY, bounds.minZ)
-            val highs = doubleArrayOf(bounds.maxX, bounds.maxY, bounds.maxZ)
-            val breaks = mutableListOf(0.0, 1.0)
-            for (axis in 0..2) {
-                if (directions[axis] == 0.0) continue
-                for (plane in doubleArrayOf(lows[axis], highs[axis])) {
-                    val t = (plane - origins[axis]) / directions[axis]
-                    if (t > 0.0 && t < 1.0) breaks.add(t)
-                }
-            }
-            breaks.sort()
-            // The squared distance to a box is quadratic between crossings of its six face planes.
-            for (i in 0 until breaks.lastIndex) {
-                val low = breaks[i]
-                val high = breaks[i + 1]
-                val middle = (low + high) * 0.5
-                var a = 0.0
-                var b = 0.0
-                var c = -r * r
-                for (axis in 0..2) {
-                    val at = origins[axis] + directions[axis] * middle
-                    val boundary = if (at < lows[axis]) lows[axis] else if (at > highs[axis]) highs[axis] else continue
-                    val offset = origins[axis] - boundary
-                    a += directions[axis] * directions[axis]
-                    b += offset * directions[axis]
-                    c += offset * offset
-                }
-                val t = if (a < 1e-20) {
-                    if (c > 1e-10) continue
-                    low
-                } else {
-                    val discriminant = b * b - a * c
-                    if (discriminant < -1e-10) continue
-                    val root = sqrt(discriminant.coerceAtLeast(0.0))
-                    val entry = max(low, (-b - root) / a)
-                    val exit = min(high, (-b + root) / a)
-                    if (entry > exit + 1e-10) continue
-                    entry.coerceIn(low, high)
-                }
-                val point = start.add(delta.scale(t))
-                return BeamIntersection(point, closestPoint(bounds, point))
-            }
-            return null
-        }
+        // Compatibility for projectile and sword-wave callers.
+        fun intersectBeam(bounds: AABB, start: Vec3, end: Vec3, radius: Double) =
+            BeamCollision.intersectBeam(bounds, start, end, radius)
 
-        fun intersectBeam(obb: OBB, start: Vec3, end: Vec3, radius: Double): BeamIntersection? {
-            val inverse = Quaterniond(obb.rotation).invert()
-            fun local(point: Vec3): Vec3 {
-                val v = Vector3d(point.x, point.y, point.z).sub(obb.center).rotate(inverse)
-                return Vec3(v.x, v.y, v.z)
-            }
-            fun world(point: Vec3): Vec3 {
-                val v = Vector3d(point.x, point.y, point.z).rotate(obb.rotation).add(obb.center)
-                return Vec3(v.x, v.y, v.z)
-            }
-            val e = obb.extents
-            val hit = intersectBeam(AABB(-e.x, -e.y, -e.z, e.x, e.y, e.z), local(start), local(end), radius) ?: return null
-            return BeamIntersection(world(hit.axis), world(hit.contact))
-        }
+        fun intersectBeam(obb: OBB, start: Vec3, end: Vec3, radius: Double) =
+            BeamCollision.intersectBeam(obb, start, end, radius)
 
-        fun closestPoint(bounds: AABB, point: Vec3) = Vec3(
-            point.x.coerceIn(bounds.minX, bounds.maxX), point.y.coerceIn(bounds.minY, bounds.maxY),
-            point.z.coerceIn(bounds.minZ, bounds.maxZ)
-        )
+        fun closestPoint(bounds: AABB, point: Vec3) = BeamCollision.closestPoint(bounds, point)
 
         private fun radiusForPower(power: Double): Double = 0.025 + 0.155 * sqrt(power.coerceIn(0.0, 1.0))
-
-        // Match the head region used by ProjectileEntity and IAdvancedHitDetection.
-        private fun isHeadshot(relativeHitY: Double, eyeHeight: Double): Boolean =
-            relativeHitY > eyeHeight - 0.25 && relativeHitY < eyeHeight + 0.3
 
         @JvmField
         val POWER: EntityDataAccessor<Float> =

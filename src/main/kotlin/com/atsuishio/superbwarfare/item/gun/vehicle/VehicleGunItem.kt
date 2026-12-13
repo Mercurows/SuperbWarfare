@@ -6,7 +6,10 @@ import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.gun.ShootParameters
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
+import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
+import com.atsuishio.superbwarfare.entity.projectile.BeamTraceResult
 import com.atsuishio.superbwarfare.entity.projectile.DestroyableProjectile
+import com.atsuishio.superbwarfare.world.phys.EntityResult
 import com.atsuishio.superbwarfare.entity.vehicle.base.arcImpact
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.RegistryName
@@ -78,8 +81,14 @@ open class VehicleGunItem : GunItem(Properties()) {
             val actor = shot.shooter ?: source
             val pos = hit.location
             val target = (hit as? EntityHitResult)?.entity
-            if (target != null) {
-                rayHitEntity(actor, target, level, data, pos, shot.shootPosition, shot.shootDirection)
+            if (hit is BeamTraceResult && hit.entity.isAlive) {
+                hit.box?.let { box ->
+                    val state = OBBHitter.getInstance(source)
+                    state.`sbw$setCurrentHitPart`(box.part)
+                    state.`sbw$setCurrentHitTurretId`(box.turretId)
+                }
+                val result = EntityResult(hit.entity, pos, hit.headshot, hit.legShot)
+                onRayHitEntity(actor, level, data, result, shot.shootPosition, shot.shootDirection)
             } else if (hit is BlockHitResult) {
                 onRayHitBlock(actor, level, null, data, shot.shootDirection, hit, pos)
             }

@@ -1,0 +1,87 @@
+gradle.projectsEvaluated {
+ def p = gradle.rootProject
+ p.tasks.register('probeVehicleLasers') {
+  dependsOn p.tasks.classes
+  doLast {
+   def cp = p.sourceSets.main.runtimeClasspath.files.collect { it.toURI().toURL() } as URL[]
+   new URLClassLoader(cp, ClassLoader.getPlatformClassLoader()).withCloseable { cl ->
+    def sbw = { s -> cl.loadClass('com.atsuishio.superbwarfare.'+s) }
+    def ser = sbw('data.gun.LaserEffectInfo').Companion.serializer()
+    def json = cl.loadClass('kotlinx.serialization.json.Json').Default
+    def decode = { s -> json.decodeFromString(ser, s.toString()).bounded() }
+    def fx = decode('{}'); assert fx.width == 0.2f && fx.color == 0xff3333 && fx.shape == 'Circle'
+    def bad = decode('{"Width":-5,"Height":90,"Duration":2,"FadeIn":1,"FadeOut":50,"Shape":"xyz","EnergyRing":{"Count":10000}}')
+    assert bad.width == 0.001f && bad.height == 16f && bad.fadeOut == 1f && bad.energyRing.count == 16 && bad.shape == 'Circle'
+    def parse = { type, raw -> json.decodeFromString(sbw('data.gun.'+type).Companion.serializer(),groovy.json.JsonOutput.toJson(raw)).bounded() }
+    assert !parse('SalvoInfo',[:]).enabled
+    assert parse('SalvoInfo',[AmmoConsumption:' perposition ']).ammoConsumption=='PerPosition'
+    assert parse('RayInfo',[:]).mode=='Instant'
+    def clipped = parse('RayInfo',[Mode:' sustained ',Duration:999,Interval:999])
+    assert clipped.duration == 200 && clipped.interval == 200 && clipped.mode=='Sustained'
+    def styles = []
+    assert parse('RayInfo',[:]).width==0d
+    assert !parse('RayInfo',[CompensatePlayers:false]).compensatePlayers
+    def bounded=parse('RayInfo',[Shape:' rectangle ', Width:99, Height:-1, Rotation:450])
+    assert bounded.shape=='Rectangle' && bounded.width==16d && bounded.height==0.001d && bounded.rotation==90d
+    ['prism_tank','annihilator','waveforce_tower','laser_tower','ju_87'].each { name ->
+     def cfg = new groovy.json.JsonSlurper().parse(p.file('src/main/resources/data/superbwarfare/sbw/vehicles/'+name+'.json'))
+     def weapon = cfg.Weapons.values().find { it.Projectile == '@ray' }
+     def ray = parse('RayInfo',weapon.Ray)
+     def salvo = parse('SalvoInfo',weapon.Salvo ?: [:])
+     if (name=='annihilator') {
+        assert ray.duration==10 && ray.interval==1 && ray.mode=='Sustained' && ray.impact=='Blast'
+        assert salvo.enabled && salvo.ammoConsumption=='Shared' && weapon.ShootPos.Positions.size()==3
+     } else if(name=='ju_87') { assert salvo.enabled && weapon.ShootPos.Positions.size()==2 && ray.impact=='Static' }
+     else { assert !salvo.enabled && ray.mode=='Instant' && ray.impact==(name=='laser_tower'?'Static':'Arc') }
+     def rawStyles=[weapon.LaserEffect]
+     if(name=='prism_tank') rawStyles << weapon.AmmoType[1].Override.LaserEffect
+     rawStyles.each { raw ->
+       def style=decode(groovy.json.JsonOutput.toJson(raw)); styles << style
+       assert ray.compensatePlayers && ray.shape==style.shape && Math.abs(ray.width-style.width)<1e-6
+       if(ray.shape=='Rectangle') assert Math.abs(ray.height-style.height)<1e-6
+     }
+    }
+    assert styles[1].mode == 'Continuous' && styles[5].followBone
+    println 'PASS default, bounds and 6 bundled styles'
+    def vec = cl.loadClass('net.minecraft.world.phys.Vec3')
+    def v = { x,y,z -> vec.newInstance(x as double,y as double,z as double) }
+    def geo = sbw('client.renderer.laser.LaserBeamGeometry').Companion
+    def section = geo.rectangle(v(0.6,0,0), v(0,0.175,0))
+    assert section.size() == 4 && section[2].x == -0.6d && section[2].y == -0.175d
+    [6,8,12,24].each { n -> def circle = geo.circle(v(1,0,0),v(0,1,0),n); assert circle.size()==n && circle.every { Math.abs(it.length()-1)<1e-6 } }
+    println 'PASS rectangle dimensions and circle sections'
+    def msg = sbw('network.message.receive.VehicleLaserMessage')
+    def codec = msg.Companion.serializer()
+    def buf = cl.loadClass('net.minecraft.network.FriendlyByteBuf').newInstance(cl.loadClass('io.netty.buffer.Unpooled').buffer())
+    styles.each { style ->
+     def packet = msg.newInstance(43,'Laser',1,'muzzle_laser_1',v(1,2,3),v(400,5,6),true,style,89L,style.mode == 'Continuous')
+     def enc = sbw('serialization.ByteBufEncoder').newInstance(buf)
+     codec.serialize(enc,packet)
+     def dec = sbw('serialization.ByteBufDecoder').newInstance(buf,0)
+     assert codec.deserialize(dec) == packet && buf.readableBytes() == 0
+    }
+    buf.release()
+    println 'PASS all 6 network payloads roundtrip'
+    def boxClass=cl.loadClass('net.minecraft.world.phys.AABB')
+    def box={ x,y,z -> boxClass.newInstance(v(x,y,z),v(x+0.02,y+0.02,z+0.02)) }
+    def rect=sbw('entity.projectile.RectangularBeam').INSTANCE
+    def round=sbw('entity.projectile.BeamCollision').INSTANCE
+    def a=v(0,0,0), b=v(0,0,10), up=v(0,1,0)
+    def rectangle={ bounds, roll -> rect.intersect(bounds,a,b,up,0.375d,1.125d,roll as double) }
+    def corner=box(0.18,0.55,5); def hit=rectangle(corner,0)
+    assert hit && hit.axis.z==5d && hit.contact.distanceTo(v(0.18,0.55,5))<1e-6
+    assert !rectangle(corner,90) && !rectangle(box(0.188,0,3),0) && rectangle(box(0.188,0,3),90)
+    assert !rectangle(box(0,0,10.01),0) && !rectangle(box(0,0,-0.1),0)
+    assert rect.intersect(box(0,5,0),a,v(0,10,0),up,1d,1d,45d)
+    assert !round.intersectBeam(box(0.1,0.1,5),a,b,0.125d)
+    assert round.intersectBeam(box(0.1,0,5),a,b,0.125d)
+    assert !round.intersectBeam(box(0.1,0,5),a,b,0d)
+    def vector=cl.loadClass('org.joml.Vector3d')
+    def rot=cl.loadClass('org.joml.Quaterniond').newInstance().rotateZ(Math.PI/2)
+    def obb=sbw('tools.OBB').newInstance(vector.newInstance(0.3d,0d,5d),vector.newInstance(0.02d,0.15d,0.1d),rot,sbw('tools.OBB$Part').EMPTY,null)
+    assert rectangle(obb,0) && round.intersectBeam(obb,a,b,0.16d) && !round.intersectBeam(obb,a,b,0.14d)
+    println 'PASS round, centerline, rolled rectangle, finite endpoints, vertical fallback and rotated OBB'
+   }
+  }
+ }
+}
