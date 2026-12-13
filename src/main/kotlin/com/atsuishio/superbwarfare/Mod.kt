@@ -8,7 +8,6 @@ import com.atsuishio.superbwarfare.client.renderer.ModParticleRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensShader
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
-import com.atsuishio.superbwarfare.compat.ponder.SBWPonderPlugin
 import com.atsuishio.superbwarfare.compat.tacz.TACZGunEventHandler
 import com.atsuishio.superbwarfare.config.CLIENT_CONFIG
 import com.atsuishio.superbwarfare.config.COMMON_CONFIG
@@ -18,7 +17,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetCondi
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.network.NetworkRegistry
 import com.atsuishio.superbwarfare.sound.SoundLimit
-import net.createmod.ponder.foundation.PonderIndex
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -140,7 +138,6 @@ class Mod {
         AcceleratedRenderingCompat.init()
         event.enqueueWork { ModScreens.register() }
         event.enqueueWork { ModSoundInstances.init() }
-        PonderIndex.addPlugin(SBWPonderPlugin)
     }
 
     private fun onRegisterBuiltInResourcePacks(event: AddPackFindersEvent) {

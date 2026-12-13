@@ -103,12 +103,6 @@ sourceSets.main.get().resources {
 repositories {
     mavenLocal()
     mavenCentral()
-    maven {
-        url = uri("https://raw.githubusercontent.com/Fuzss/modresources/main/maven/")
-    }
-    maven {
-        url = uri("https://maven.createmod.net")
-    }
     flatDir {
         dir("libs")
     }
@@ -253,12 +247,6 @@ dependencies {
     compileOnly("io.github.llamalad7:mixinextras-common:0.3.6")
     annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6")
     jijImplement("io.github.llamalad7:mixinextras-forge:0.3.6")
-
-    // Ponder
-    jijImplement("net.createmod.ponder:Ponder-Forge-${project.property("minecraft_version")}:${project.property("ponder_version")}")
-
-    // 飞轮
-    jijImplement("dev.engine-room.flywheel:flywheel-forge-${project.property("minecraft_version")}:${project.property("flywheel_version")}")
 
     // TODO 我需要掌中明月 我需要掌中明月 我需要掌中明月 我需要掌中明月 我需要掌中明月 但是这个JIJ写法不对
 //    jijImplement("curse.maven:handheld-moon-1398036:7300858")

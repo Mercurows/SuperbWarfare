@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
-import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
@@ -296,8 +295,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                     poseStack.scale(scale, scale, scale)
 
                     if (proxy != null && renderer != null) {
-                        val mountBone = display?.mountBone
-                        if (mountBone != null && renderer is MountDisplayRenderer) {
+                        val mountBone = display.mountBone
+                        if (renderer is MountDisplayRenderer) {
                             // 让显示模型里的 mounted_pos 等定位骨骼对齐到当前载具挂载骨骼原点，
                             // 长条弹体（火箭/导弹）不需要再手调 Display.Offset 的 z 偏移。
                             renderer.renderWithMountAnchor(
@@ -643,7 +642,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     open fun getCurrentModelEntry(poseStack: PoseStack, entity: T): VehicleModelEntry? {
         val entries = entity.getModelEntries()
-        return selectModelEntry(entity, entries, poseStack)
+        return selectModelEntry(entries, poseStack)
     }
 
     override fun shouldRender(entity: T, pCamera: Frustum, pCamX: Double, pCamY: Double, pCamZ: Double): Boolean {
@@ -687,11 +686,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
 
         @JvmStatic
-        fun selectModelEntry(entity: VehicleEntity, entries: List<VehicleModelEntry>, poseStack: PoseStack): VehicleModelEntry? {
+        fun selectModelEntry(entries: List<VehicleModelEntry>, poseStack: PoseStack): VehicleModelEntry? {
             if (entries.isEmpty()) return null
             entries.forEachIndexed { index, entry ->
                 if (index == 0) return@forEachIndexed  // skip main model (distance = 0)
-                if (RenderDistanceHelper.shouldRenderLOD(entity, poseStack, entry.lodDistance.toDouble())) {
+                if (RenderDistanceHelper.shouldRenderLOD(poseStack, entry.lodDistance.toDouble())) {
                     return entry
                 }
             }
