@@ -281,6 +281,11 @@ class VehicleAutomationController internal constructor(
         val seekInfo = requireNotNull(definition.weapons().getValue(binding.weapon).seekInfo)
         val tracker = TowerAI(vehicle, binding.turret).tracker
         var chargeProgress = 0f
+            set(value) {
+                field = value
+                // Only the selected channel drives the model, including on load and reset.
+                if (binding.id == config.chargeDisplay) vehicle.chargeProgress = value
+            }
 
         fun available(): Boolean {
             if (!scope.active || scope.targeting == null || vehicle.isWreck || vehicle.isRemoved) return false

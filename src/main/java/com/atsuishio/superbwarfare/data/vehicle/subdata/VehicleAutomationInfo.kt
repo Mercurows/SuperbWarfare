@@ -16,6 +16,9 @@ data class VehicleAutomationInfo(
     var allowConfigurator: Boolean = true,
     @SerialName("Controllers")
     var controllers: List<VehicleAutomationBinding> = emptyList(),
+    /** Optional controller id mirrored to the model's synced chargeProgress. */
+    @SerialName("ChargeDisplay")
+    var chargeDisplay: String? = null,
 )
 
 /** One controller owns exactly one declared weapon and one declared turret. */

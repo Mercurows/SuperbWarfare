@@ -24,7 +24,7 @@
 | 字段 | 默认值 | 说明 |
 | --- | --- | --- |
 | `Enabled` / `ShowInFirstPerson` | `true` / `true` | 总开关 / 第一人称显示 |
-| `Mode` | `Pulse` | `Pulse` 每发单独保留；`Continuous` 刷新同一发射点的光束 |
+| `Mode` | `Pulse` | `Pulse` 每发单独保留；`WavePulse` 带平行流光和电弧环的单次脉冲；`Continuous` 刷新同一发射点的光束 |
 | `FollowBone` | `false` | 开启后每帧用发射点骨骼的当前位置和局部 −Z 方向绘制，沿用服务端光束长度。脉冲余光也会跟随旋转。仅适合方向与骨骼一致的光束，不改变命中判定。 |
 | `Shape` | `Circle` | `Circle` 圆形，`Rectangle` 矩形 |
 | `Width` / `Height` | `0.2` / 跟随宽度 | 完整直径或矩形全宽、全高，范围 0.001–16。圆形忽略高度 |
@@ -40,6 +40,8 @@
 | `StartScale` / `EndScale` | `1` / `0.7` | 出现、消失时的宽度倍率 0–8 |
 
 模式和形状忽略大小写及首尾空格，未知值分别回退到 `Pulse`、`Circle`。
+
+`WavePulse` 只显示首次判定。矩形截面的长边控制流光分布范围，短边乘以 `CoreRatio` 决定圆形光芯直径。外围流光比光芯更早淡去。粒子设置为最少时保留光芯和少量流光，省略发射口的三重电弧环（后环、扩散大环、前推环）。不改变 `Ray` 判定。
 
 ## 附加效果
 
@@ -115,4 +117,4 @@
 }
 ```
 
-内置参考：[光棱坦克的脉冲与连续模式](../src/main/resources/data/superbwarfare/sbw/vehicles/prism_tank.json)、[波能塔的矩形螺旋](../src/main/resources/data/superbwarfare/sbw/vehicles/waveforce_tower.json)、[激光塔的短脉冲](../src/main/resources/data/superbwarfare/sbw/vehicles/laser_tower.json)、[歼灭者的橙红光晕](../src/main/resources/data/superbwarfare/sbw/vehicles/annihilator.json)。
+内置参考：[光棱坦克的脉冲与连续模式](../src/main/resources/data/superbwarfare/sbw/vehicles/prism_tank.json)、[波能塔的 WavePulse 流光](../src/main/resources/data/superbwarfare/sbw/vehicles/waveforce_tower.json)、[激光塔的短脉冲](../src/main/resources/data/superbwarfare/sbw/vehicles/laser_tower.json)、[歼灭者的橙红光晕](../src/main/resources/data/superbwarfare/sbw/vehicles/annihilator.json)。
