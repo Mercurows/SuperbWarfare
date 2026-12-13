@@ -2050,6 +2050,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             define(LOCKED, false)
             define(LOITER_PARAMS, Quaternionf(0f, 318f, 0f, 400f))
             define(LOITER_ACTIVE, false)
+            define(AUTOMATION_STATE, CompoundTag())
             define(TOWING_UUIDS, CompoundTag())
             define(TOWED_BY_UUID, "")
         }
@@ -2206,14 +2207,20 @@ open fun saveExtraTurretStates(): CompoundTag {
     private fun clientShotFor(living: LivingEntity?, weaponName: String?): ClientShotPose? =
         clientShotPose?.takeIf { it.shooter == living?.uuid && it.weaponName == weaponName }
 
-    open fun vehicleShoot(living: LivingEntity?, weaponName: String, targetPos: Vec3?) {
+    open fun vehicleShoot(living: LivingEntity?, weaponName: String, targetPos: Vec3?) =
+        queueWeaponShot(living, weaponName, targetPos, null)
+
+    internal fun queueWeaponShot(
+        living: LivingEntity?, weaponName: String, targetPos: Vec3?, automationGuard: (() -> Boolean)?
+    ) {
         if (isWreck) return
 
-        val gunData = getGunData(weaponName)
-        val clientShot = clientShotFor(living, weaponName)
+        val gunData = getGunData(weaponName) ?: return
+        val clientShot = if (automationGuard == null) clientShotFor(living, weaponName) else null
         val shotDir = clientShot?.direction ?: getShootVec(weaponName, 1f)
 
-        queueServerWork(gunData!!.get(GunProp.SHOOT_DELAY_TIME)) {
+        queueServerWork(gunData.get(GunProp.SHOOT_DELAY_TIME)) {
+            if (automationGuard?.invoke() == false) return@queueServerWork
             modifyGunData(weaponName) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
@@ -2896,10 +2903,14 @@ open fun saveExtraTurretStates(): CompoundTag {
             towingUUIDs = if (oldUuid.isNotBlank()) mutableListOf(oldUuid) else mutableListOf()
         }
         towedByUUID = compound.getString("TowedByUUID")
+        if (!level().isClientSide && compound.contains("Automation", Tag.TAG_COMPOUND.toInt())) {
+            automation?.load(compound.getCompound("Automation"))
+        }
     }
 
     public override fun addAdditionalSaveData(compound: CompoundTag) {
         checkSeatsSize()
+        if (!level().isClientSide) automation?.let { compound.put("Automation", it.save()) }
 
         val mountState = entityData.get(MOUNT_STATE)
         if (!mountState.isEmpty) compound.put("MountState", mountState.copy())
@@ -3087,6 +3098,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             return InteractionResult.FAIL
         }
 
+        automation?.interact(player, hand)?.let { return it }
         val mainRes = if (mainStack.`is`(ModTags.Items.TOOLS_CROWBAR)) {
             this.onCrowbarInteract(mainStack, player, hand)
         } else if (mainItem is IVehicleInteract) {
@@ -3159,6 +3171,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun onCrowbarInteract(stack: ItemStack, player: Player, hand: InteractionHand): InteractionResult? {
+        automation?.let { return it.pack(player) }
         if (!player.isShiftKeyDown || this.passengers.isNotEmpty()) return null
         if (this.isWreck) {
             return InteractionResult.PASS
@@ -3186,7 +3199,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             return false
         }
 
-        val lastDriver = if (this is OwnableEntity) this.owner else this.lastDriver
+        val lastDriver = if (this is OwnableEntity) this.owner else automation?.owner ?: this.lastDriver
         val entity = source.entity
         val isVehicleStrike = source.`is`(ModDamageTypes.VEHICLE_STRIKE)
         val isSelfCollision = isVehicleStrike && source.directEntity === this
@@ -3438,6 +3451,41 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     internal val vehicleRays = VehicleRayManager(this)
+
+    // Resolve the live owner's team without writing a permanent scoreboard entry.
+    override fun getTeam() = automationRuntime?.owner?.team ?: super.getTeam()
+
+    private var automationDefinition: DefaultVehicleData? = null
+    private var automationRuntime: VehicleAutomationController? = null
+    val automation: VehicleAutomationController? get() = resolveAutomation(computed())
+
+    private fun resolveAutomation(definition: DefaultVehicleData): VehicleAutomationController? {
+        val oldDefinition = automationDefinition
+        if (oldDefinition === definition) return automationRuntime
+        val previous = automationRuntime
+        automationDefinition = definition
+        if (oldDefinition != null && (previous != null || definition.automation?.enabled == true)) {
+            if (oldDefinition.weaponKeys() != definition.weaponKeys()) {
+                gunDataMapCache = null
+                gunDataMapWeaponKeys = null
+            }
+            if (oldDefinition.turrets !== definition.turrets && turretRuntimeCache != null) {
+                val saved = saveExtraTurretStates()
+                turretRuntimeCache = null
+                turretGeometryCache.clear()
+                loadExtraTurretStates(saved)
+            }
+        }
+        previous?.clearTargets()
+        automationRuntime = null
+        if (definition.automation?.enabled != true) return null
+        val bindings = definition.automationBindings()
+        if (bindings.isEmpty()) return null
+        val controller = VehicleAutomationController(this, definition, bindings)
+        automationRuntime = controller
+        if (!level().isClientSide) controller.load(previous?.save() ?: entityData.get(AUTOMATION_STATE))
+        return controller
+    }
 
     override fun baseTick() {
         if (!level().isClientSide) vehicleRays.tick()
@@ -3935,6 +3983,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
         computed.handLoadedPayload?.let { releaseHandPayload(this, it) }
+        if (!level().isClientSide && !isRemoved) resolveAutomation(computed)?.tick()
     }
 
     /**
@@ -6241,6 +6290,9 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         @JvmField
         val LOITER_PARAMS: EntityDataAccessor<Quaternionf> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.QUATERNION)
+
+        internal val AUTOMATION_STATE: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
 
         /** 盘旋功能开关 */
         @JvmField

@@ -38,7 +38,9 @@ object CustomData {
         // read-only without copying whenever a vehicle has no per-instance override.
         data.values.forEach { (it as? DefaultVehicleData)?.limit() }
         GunData.DATA_VERSION++
-        VehicleData.dataCache.invalidateAll()
+        // Live entities hold a strong VehicleData reference. Invalidate their computed
+        // definitions too, rather than detaching those instances from the weak cache.
+        VehicleData.dataCache.asMap().values.forEach { it.update() }
     }
 
     @JvmField

@@ -1,0 +1,139 @@
+// Opt-in regression probe: ./gradlew -I gradle/probeAutomation.init.gradle probeAutomation
+// Uses compiled production serializers and automationBindings(), without starting a world/server.
+gradle.projectsEvaluated {
+    def p = gradle.rootProject
+    p.tasks.register('probeAutomation') {
+        dependsOn p.tasks.classes
+        doLast {
+            def cp = p.sourceSets.main.runtimeClasspath.files.collect { it.toURI().toURL() } as URL[]
+            new URLClassLoader(cp, ClassLoader.getPlatformClassLoader()).withCloseable { cl ->
+                def sbw = { name -> cl.loadClass('com.atsuishio.superbwarfare.' + name) }
+                def json = cl.loadClass('kotlinx.serialization.json.Json').Default
+                def automationCodec = sbw('data.vehicle.subdata.VehicleAutomationInfo').Companion.serializer()
+                def bindingCodec = sbw('data.vehicle.subdata.VehicleAutomationBinding').Companion.serializer()
+                def decodeAutomation = { raw -> json.decodeFromString(automationCodec, groovy.json.JsonOutput.toJson(raw)) }
+                def defaults = decodeAutomation([:])
+                assert !defaults.enabled && !defaults.defaultActive
+                assert defaults.allowRadar && defaults.allowConfigurator && defaults.controllers.empty
+                def binding = json.decodeFromString(bindingCodec, '{"Id":"left","Weapon":"Cannon","Turret":"main"}')
+                assert binding.id == 'left' && binding.weapon == 'Cannon' && binding.turret == 'main'
+                def custom = decodeAutomation([Enabled:true, DefaultActive:true, AllowRadar:false, AllowConfigurator:false,
+                                              Controllers:[[Id:'left', Weapon:'Cannon', Turret:'main']]])
+                def encoded = json.encodeToString(automationCodec, custom)
+                def written = new groovy.json.JsonSlurper().parseText(encoded)
+                assert written.Enabled && written.DefaultActive && !written.AllowRadar && !written.AllowConfigurator
+                assert written.Controllers == [[Id:'left', Weapon:'Cannon', Turret:'main']]
+                assert json.decodeFromString(automationCodec, encoded) == custom
+                println 'PASS automation defaults, PascalCase fields and serializer roundtrip'
+
+                // DefaultVehicleData initializes vanilla sound defaults. Bootstrap vanilla before constructing it.
+                cl.loadClass('net.minecraft.SharedConstants').tryDetectVersion()
+                cl.loadClass('net.minecraft.server.Bootstrap').bootStrap()
+                def vehicleCodec = sbw('data.vehicle.DefaultVehicleData').Companion.serializer()
+                def decodeVehicle = { raw -> json.decodeFromString(vehicleCodec, groovy.json.JsonOutput.toJson(raw)) }
+                def base = { automation -> [Weapons:[Cannon:[SeekInfo:[MaxSeekRange:48, SeekIterative:5]],
+                                                     Missile:[SeekInfo:[MaxSeekRange:192, SeekIterative:30]]],
+                                            Turrets:[[Id:'main'], [Id:'side']], Automation:automation] }
+                def bind = { id, weapon, turret -> [Id:id, Weapon:weapon, Turret:turret] }
+                assert decodeVehicle([:]).automation == null
+                assert decodeVehicle([Weapons:[Main:[SeekInfo:[:]]]]).automationBindings().empty
+                assert decodeVehicle(base([Controllers:[bind('a','Cannon','main')]])).automationBindings().empty
+                assert decodeVehicle(base([Enabled:true])).automationBindings().empty
+                def missingSeek = base([Enabled:true, Controllers:[bind('a','Cannon','main')]])
+                missingSeek.Weapons.Cannon.clear()
+                assert decodeVehicle(missingSeek).automationBindings().empty
+                missingSeek.Automation.Controllers << bind('b','Missile','side')
+                assert decodeVehicle(missingSeek).automationBindings()*.id == ['b']
+                missingSeek.Weapons.Cannon.Template = 'Missile'
+                assert decodeVehicle(missingSeek).automationBindings()*.id == ['a','b']
+                println 'PASS absent, disabled, missing SeekInfo and empty-controller gates'
+
+                def candidate = decodeVehicle(base([Enabled:true, Controllers:[
+                    bind('reused','Missing','main'), // invalid rows must not reserve their ids/turrets
+                    bind('   ','Cannon','main'),
+                    bind('blankWeapon',' ','main'),
+                    bind('blankTurret','Cannon','\t'),
+                    bind('unknownTurret','Cannon','missing'),
+                    bind('wrongCase','cannon','main'),
+                    bind('reused','Cannon','main'),
+                    bind('reused','Missile','side'), // duplicate id
+                    bind('duplicateWeapon','Cannon','side'),
+                    bind('duplicateTurret','Missile','main'),
+                    bind('second','Missile','side')
+                ]]))
+                def checked = candidate.automationBindings()
+                assert checked*.id == ['reused','second']
+                assert checked*.weapon == ['Cannon','Missile'] && checked*.turret == ['main','side']
+                assert candidate.automationBindings() == checked
+                candidate.automation.enabled = false
+                assert candidate.automationBindings().empty
+                candidate.automation.enabled = true
+                def profiles = checked.collect { candidate.weapons()[it.weapon].seekInfo }
+                assert profiles*.maxSeekRange == [48d, 192d]
+                assert profiles*.seekIterative == [5, 30]
+                println 'PASS independent weapon profiles, missing sibling and template inheritance'
+                candidate.turrets = candidate.turrets.findAll { it.id == 'side' }
+                assert candidate.automationBindings()*.id == ['reused'] // re-evaluates references, no stale result cache
+                assert candidate.automationBindings()[0].turret == 'side'
+                println 'PASS blank/unknown/exact-case references, duplicate ownership and current-data revalidation'
+
+                ['hpj_11','laser_tower','waveforce_tower'].each { name ->
+                    def file = p.file('src/main/resources/data/superbwarfare/sbw/vehicles/' + name + '.json')
+                    def raw = new groovy.json.JsonSlurper().parse(file)
+                    assert raw.Automation == [Enabled:true, DefaultActive:false, AllowRadar:true, AllowConfigurator:true,
+                                              Controllers:[[Id:'main', Weapon:'Main', Turret:'main']]]
+                    assert !raw.containsKey('SeekInfo') && raw.Weapons.Main.SeekInfo && raw.Turrets.any { it.Id == 'main' }
+                    def data = decodeVehicle(raw)
+                    def bindings = data.automationBindings()
+                    assert bindings.size() == 1 && bindings[0].id == 'main'
+                    assert bindings[0].weapon == 'Main' && bindings[0].turret == 'main'
+                }
+                println 'PASS three migrated tower definitions retain explicit Main/main bindings'
+                def readVehicle = { name -> new groovy.json.JsonSlurper().parse(p.file(
+                    'src/main/resources/data/superbwarfare/sbw/vehicles/' + name + '.json')) }
+                def tank = decodeVehicle(readVehicle('yx_100'))
+                def reference = decodeVehicle(readVehicle('laser_tower')).weapons()['Main']
+                def bones = new groovy.json.JsonSlurper().parse(p.file(
+                    'src/main/resources/assets/superbwarfare/models/bedrock/vehicle/yx_100.geo.json'))['minecraft:geometry'][0].bones
+                def lasers = tank.automationBindings()
+                assert lasers*.turret == ['laser_1', 'laser_2'] && lasers*.weapon == ['Laser1', 'Laser2']
+                lasers.eachWithIndex { b, i ->
+                    def gun = tank.weapons()[b.weapon]
+                    assert gun.damage * 2 == reference.damage && gun.range * 2 == reference.range
+                    assert gun.seekInfo.maxSeekRange == gun.range
+                    assert gun.ray.width * 2 == reference.ray.width && gun.laserEffect.width == gun.ray.width
+                    def muzzle = ['l_laser_shoot_pos', 'r_laser_shoot_pos'][i]
+                    assert gun.shootPos.positions == [muzzle]
+                    assert bones.find { it.name == muzzle }.parent == tank.turrets.find { it.id == b.turret }.pitchBone
+                }
+                println 'PASS YX100 independent laser bindings, model anchors, damage, range and beam widths'
+                def arcType = sbw('entity.vehicle.ai.targeting.TurretArc')
+                def matrix = cl.loadClass('org.joml.Matrix4d')
+                def vec = cl.loadClass('net.minecraft.world.phys.Vec3')
+                def direction = { yaw, elevation ->
+                    double a = Math.toRadians(yaw as double), e = Math.toRadians(elevation as double)
+                    vec.newInstance(Math.sin(a)*Math.cos(e), Math.sin(e), Math.cos(a)*Math.cos(e))
+                }
+                def arcs = { mount -> lasers.collect { laser ->
+                    def t = tank.turrets.find { it.id == laser.turret }
+                    def center = t.defaultBarrelDirection.y
+                    arcType.newInstance(mount, (center+t.turretYawRange.x) as float, (center+t.turretYawRange.y) as float,
+                        (-t.barrelPitchRange.y) as float, (-t.barrelPitchRange.x) as float)
+                } }
+                def (left, right) = arcs(matrix.newInstance())
+                assert left.contains(direction(90,0)) && !right.contains(direction(90,0))
+                assert right.contains(direction(-90,0)) && !left.contains(direction(-90,0))
+                [0, 179, -179].each { yaw -> assert left.contains(direction(yaw,0)) && right.contains(direction(yaw,0)) }
+                assert left.contains(direction(-30,-20)) && !left.contains(direction(-31,0))
+                assert left.contains(direction(-150,0)) && !left.contains(direction(-149,0))
+                assert !left.contains(direction(90,-21)) && left.contains(direction(0,90))
+                def rotated = arcs(matrix.newInstance().rotateY(Math.PI/2))
+                assert rotated[0].contains(direction(180,0)) && !rotated[1].contains(direction(180,0))
+                assert !arcs(matrix.newInstance().rotateX(-Math.PI/4))[0].contains(direction(0,0))
+                assert arcType.newInstance(matrix.newInstance(), -180f, 180f, -90f, 90f).contains(direction(180,0))
+                println 'PASS YX100 side exclusion, overlap, wraparound, pitch, parent rotation and full yaw'
+                println 'Automation probe complete (in-game interaction and AI need a game session).'
+            }
+        }
+    }
+}

@@ -17,16 +17,23 @@
       "Bone": "obb_barrel"
     }
   ],
-  "SeekInfo": {
-    "MinSeekRange": 1,
-    "MaxSeekRange": 72,
-    "ChangeTargetTime": 60,
-    "SeekIterative": 30,
-    "MinTargetSize": 0.1,
-    "SeekEnergyCost": 500
+  "Automation": {
+    "Enabled": true,
+    "DefaultActive": false,
+    "AllowRadar": true,
+    "AllowConfigurator": true,
+    "Controllers": [{ "Id": "main", "Weapon": "Main", "Turret": "main" }]
   },
   "Weapons": {
     "Main": {
+      "SeekInfo": {
+        "MinSeekRange": 1,
+        "MaxSeekRange": 72,
+        "ChangeTargetTime": 60,
+        "SeekIterative": 30,
+        "MinTargetSize": 0.1,
+        "SeekEnergyCost": 500
+      },
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "Projectile": "@ray",

@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.entity.EntityRendererProvider
@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider
 class LaserTowerRenderer(manager: EntityRendererProvider.Context) : BasicAutoAimableRenderer(manager) {
 
     override fun renderEmissive(
-        entity: AutoAimableEntity,
+        entity: VehicleEntity,
         instance: VehicleModelInstance,
         yaw: Float,
         partialTick: Float,
@@ -17,7 +17,7 @@ class LaserTowerRenderer(manager: EntityRendererProvider.Context) : BasicAutoAim
         buffer: MultiBufferSource,
         packedLight: Int
     ) {
-        if (entity.energy <= 0 || !entity.active) return
+        if (entity.energy <= 0 || entity.automation?.active != true) return
         super.renderEmissive(entity, instance, yaw, partialTick, poseStack, buffer, packedLight)
     }
 }

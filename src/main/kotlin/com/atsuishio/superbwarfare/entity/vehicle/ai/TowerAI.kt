@@ -7,7 +7,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.EntitySnapshotCac
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.SmokeDecoyTracker
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetAdmission
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetSelector
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretArc
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getSubmergedHeight
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
@@ -24,9 +24,10 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import kotlin.math.max
 
-class TowerAI(private val tower: AutoAimableEntity) {
+class TowerAI(private val tower: VehicleEntity, private val turretId: String) {
     data class ThreatConfig(
         val distanceWeight: Double = 3.0,
         val typeWeight: Double = 1.0,
@@ -41,10 +42,10 @@ class TowerAI(private val tower: AutoAimableEntity) {
 
     object TeamResolver {
         @JvmStatic
-        fun isHostile(tower: AutoAimableEntity, target: Entity): Boolean {
+        fun isHostile(tower: VehicleEntity, target: Entity): Boolean {
             if (target is Projectile) return false
 
-            val owner = tower.owner ?: return false
+            val owner = tower.automation?.owner ?: return false
 
             if (target.team == null && target !is Enemy) return false
 
@@ -63,8 +64,8 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun isHostileProjectile(tower: AutoAimableEntity, projectile: Projectile): Boolean {
-            val owner = tower.owner ?: return false
+        fun isHostileProjectile(tower: VehicleEntity, projectile: Projectile): Boolean {
+            val owner = tower.automation?.owner ?: return false
 
             val projectileOwner = (projectile as? TraceableEntity)?.owner ?: return false
 
@@ -76,8 +77,8 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun isFriendly(tower: AutoAimableEntity, target: Entity): Boolean {
-            val owner = tower.owner ?: return false
+        fun isFriendly(tower: VehicleEntity, target: Entity): Boolean {
+            val owner = tower.automation?.owner ?: return false
 
             if (TDMSavedData.enabledTDM(target)) return false
 
@@ -88,7 +89,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
     object TargetValidator {
         @JvmStatic
         fun isValidTarget(
-            tower: AutoAimableEntity,
+            tower: VehicleEntity,
             target: Entity,
             pos: Vec3,
             minAngle: Double,
@@ -103,7 +104,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
             if (distSqr <= minRange * minRange) return false
             if (distSqr > maxRange * maxRange) return false
 
-            if (!AutoAimableEntity.canAim(pos, target, minAngle, maxAngle)) return false
+            if (!TowerAI.canAim(pos, target, minAngle, maxAngle)) return false
             if (getSubmergedHeight(target) > target.bbHeight) return false
             if (SmokeDecoyTracker.isInSmoke(target)) return false
 
@@ -117,14 +118,14 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun isValidProjectileTarget(tower: AutoAimableEntity, projectile: Projectile, pos: Vec3): Boolean {
+        fun isValidProjectileTarget(tower: VehicleEntity, projectile: Projectile, pos: Vec3): Boolean {
             if (projectile.onGround()) return false
             if (projectile.deltaMovement.lengthSqr() < 0.0001) return false
-            if (projectile.owner === tower.owner) return false
+            if (projectile.owner === tower.automation?.owner) return false
 
             if (projectile is com.atsuishio.superbwarfare.entity.projectile.SmallCannonShellEntity) return false
 
-            val towerConfig = tower.threatConfig
+            val towerConfig = TowerAI.threatConfig
             if (projectile.bbWidth < 0.25 && projectile.bbHeight < 0.25) return false
 
             if (!TeamResolver.isHostileProjectile(tower, projectile)) return false
@@ -134,7 +135,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun isOnCollisionCourse(tower: AutoAimableEntity, projectile: Projectile, threshold: Double): Boolean {
+        fun isOnCollisionCourse(tower: VehicleEntity, projectile: Projectile, threshold: Double): Boolean {
             val projPos = projectile.position()
             val velocity = projectile.deltaMovement
             val speed = velocity.length()
@@ -175,7 +176,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun checkLineOfSight(tower: AutoAimableEntity, target: Entity, pos: Vec3): Boolean {
+        fun checkLineOfSight(tower: VehicleEntity, target: Entity, pos: Vec3): Boolean {
             return tower.level().clip(
                 ClipContext(
                     pos, target.boundingBox.center,
@@ -187,11 +188,10 @@ class TowerAI(private val tower: AutoAimableEntity) {
 
     object TargetPrioritizer {
         @JvmStatic
-        fun evaluateThreat(tower: AutoAimableEntity, target: Entity): Double {
-            val config = tower.threatConfig
+        fun evaluateThreat(tower: VehicleEntity, target: Entity, maxRange: Double = MAX_FALLBACK_RANGE): Double {
+            val config = TowerAI.threatConfig
 
             val distance = target.distanceTo(tower)
-            val maxRange = tower.data().compute().seekInfo?.maxSeekRange ?: MAX_FALLBACK_RANGE
 
             val distanceScore = max(0.0, 1.0 - distance / maxRange) * 100.0 * config.distanceWeight
             val typeScore = getEntityTypeScore(target) * config.typeWeight
@@ -229,8 +229,8 @@ class TowerAI(private val tower: AutoAimableEntity) {
         }
 
         @JvmStatic
-        fun selectBestTarget(tower: AutoAimableEntity, candidates: List<Entity>): Entity? {
-            val config = tower.threatConfig
+        fun selectBestTarget(tower: VehicleEntity, candidates: List<Entity>): Entity? {
+            val config = TowerAI.threatConfig
 
             return candidates
                 .map { target -> target to evaluateThreat(tower, target) }
@@ -241,7 +241,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
 
         @JvmStatic
         fun shouldSwitchTarget(
-            tower: AutoAimableEntity,
+            tower: VehicleEntity,
             currentTarget: Entity?,
             newTarget: Entity?,
         ): Boolean {
@@ -249,7 +249,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
             if (currentTarget == null) return true
             if (currentTarget == newTarget) return false
 
-            val config = tower.threatConfig
+            val config = TowerAI.threatConfig
 
             val currentScore = evaluateThreat(tower, currentTarget)
             val newScore = evaluateThreat(tower, newTarget)
@@ -259,17 +259,9 @@ class TowerAI(private val tower: AutoAimableEntity) {
     }
 
     inner class TargetTracker {
-        var currentTargetUUID: String
-            get() = tower.targetUUID
-            private set(value) {
-                tower.targetUUID = value
-            }
-
-        var changeTargetTimer: Int
-            get() = tower.changeTargetTimer
-            set(value) {
-                tower.changeTargetTimer = value
-            }
+        var currentTargetUUID: String = ""
+            private set
+        var changeTargetTimer: Int = 0
 
         private val phaseSeed: Int = tower.stringUUID.hashCode()
 
@@ -312,8 +304,9 @@ class TowerAI(private val tower: AutoAimableEntity) {
 
         fun isStillValid(target: Entity, origin: Vec3, seekInfo: SeekInfo, minTargetSize: Double): Boolean {
             val level = tower.level() as? ServerLevel ?: return false
-            val compiled = tower.targeting ?: return false
-            if (!TargetAdmission.admit(tower, target, origin, seekInfo, minTargetSize)) return false
+            val compiled = tower.automation?.targeting ?: return false
+            val arc = TurretArc.capture(tower, turretId) ?: return false
+            if (!TargetAdmission.admit(tower, target, origin, seekInfo, minTargetSize, arc)) return false
             if (!compiled.matchesLists(target)) return false
             val measurements = CandidateMeasurements(tower, target, level, origin)
             val context = TargetConditionContext(tower, target, level, measurements)
@@ -328,7 +321,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
             forced: Boolean = false,
         ) {
             val level = tower.level() as? ServerLevel ?: return
-            val compiled = tower.targeting ?: return
+            val compiled = tower.automation?.targeting ?: return
             if (!forced && !isSeekTick(seekIterative)) return
             this.lastSeekCheck = tower.tickCount
 
@@ -337,6 +330,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
 
             val minRangeSqr = seekInfo.minSeekRange * seekInfo.minSeekRange
             val maxRangeSqr = seekInfo.maxSeekRange * seekInfo.maxSeekRange
+            val arc = TurretArc.capture(tower, turretId) ?: return
             val accepted = ArrayList<Entity>(ACCEPTED_INITIAL_CAPACITY)
 
             for (entity in snapshot) {
@@ -344,13 +338,11 @@ class TowerAI(private val tower: AutoAimableEntity) {
                 if (!EntitySnapshotCache.isUsable(level, entity)) continue
                 val distanceSqr = entity.distanceToSqr(tower)
                 if (distanceSqr <= minRangeSqr || distanceSqr > maxRangeSqr) continue
-                if (!TargetAdmission.passesIdentity(tower, entity)) continue
-                if (entity.boundingBox.size < minTargetSize) continue
                 if (!compiled.matchesLists(entity)) continue
+                if (!TargetAdmission.admit(tower, entity, origin, seekInfo, minTargetSize, arc)) continue
                 val measurements = CandidateMeasurements(tower, entity, level, origin)
                 val context = TargetConditionContext(tower, entity, level, measurements)
                 if (!compiled.matchesRules(context)) continue
-                if (!TargetAdmission.admit(tower, entity, origin, seekInfo, minTargetSize)) continue
                 accepted.add(entity)
             }
 
@@ -358,7 +350,7 @@ class TowerAI(private val tower: AutoAimableEntity) {
             if (accepted.isEmpty()) return
 
             val current = currentTarget()
-            val selection = TargetSelector.selectBest(tower, compiled.priority, accepted, current) ?: return
+            val selection = TargetSelector.selectBest(tower, compiled.priority, accepted, current, seekInfo.maxSeekRange) ?: return
             if (!selection.switched) return
 
             this.currentTargetUUID = selection.target.stringUUID
@@ -397,6 +389,16 @@ class TowerAI(private val tower: AutoAimableEntity) {
     val tracker: TargetTracker = TargetTracker()
 
     companion object {
+        internal val threatConfig = ThreatConfig()
+
+        @JvmStatic
+        fun canAim(pos: Vec3, target: Entity, minAngle: Double, maxAngle: Double): Boolean {
+            val targetPos = target.boundingBox.center
+            val toVec = pos.vectorTo(targetPos).normalize()
+            val targetAngle = getXRotFromVector(toVec)
+            return minAngle < targetAngle && targetAngle < maxAngle
+        }
+
         private const val ACCEPTED_INITIAL_CAPACITY = 16
 
         private const val MAX_FALLBACK_RANGE = 64.0

@@ -16,7 +16,6 @@ import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.mixin.ExplosionAccess
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.projectile.PerkAwareProjectile
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.*
@@ -779,14 +778,14 @@ object LivingEventHandler {
 
     @SubscribeEvent
     fun onPreSendKillMessage(event: PreKillEvent.SendKillMessage) {
-        if (event.source.directEntity is AutoAimableEntity && event.target !is Player) {
+        if ((event.source.directEntity as? VehicleEntity)?.automation != null && event.target !is Player) {
             event.isCanceled = true
         }
     }
 
     @SubscribeEvent
     fun onPreIndicator(event: PreKillEvent.Indicator) {
-        if (event.source.directEntity is AutoAimableEntity && event.target !is Player) {
+        if ((event.source.directEntity as? VehicleEntity)?.automation != null && event.target !is Player) {
             event.isCanceled = true
         }
     }

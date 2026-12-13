@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.api.targeting
 
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.tools.SeekTool
@@ -18,16 +17,16 @@ import kotlin.math.min
 
 @ApiStatus.AvailableSince("0.8.10")
 class CandidateMeasurements(
-    val tower: AutoAimableEntity,
+    val tower: VehicleEntity,
     val candidate: Entity,
     val level: ServerLevel,
     val origin: Vec3,
 ) {
     val targetCenter: Vec3 get() = this.candidate.boundingBox.center
 
-    val owner: LivingEntity? get() = this.tower.owner
+    val owner: LivingEntity? get() = this.tower.automation?.owner
 
-    val ownerPlayer: Player? get() = this.tower.owner as? Player
+    val ownerPlayer: Player? get() = this.tower.automation?.owner as? Player
 
     val distanceSqr: Double = this.candidate.distanceToSqr(this.tower)
 

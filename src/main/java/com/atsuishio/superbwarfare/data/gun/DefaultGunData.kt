@@ -11,6 +11,7 @@ import com.atsuishio.superbwarfare.data.gun.melee.MeleeSweep
 import com.atsuishio.superbwarfare.data.gun.subdata.WeaponAnimations
 import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
+import com.atsuishio.superbwarfare.data.vehicle.subdata.SeekInfo
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
@@ -123,6 +124,8 @@ data class DefaultGunData(
     /** 武器自带相机配置：当前武器被选中时覆盖所在座位的 CameraPos（如投弹瞄准镜）。 */
     @SerialName("CameraPos")
     val cameraPos: CameraPos? = null,
+    @SerialName("SeekInfo")
+    val seekInfo: SeekInfo? = null,
     @SerialName("SeekWeaponInfo")
     val seekWeaponInfo: SeekWeaponInfo? = null,
     @SerialName("ProjectileDummyInfo")

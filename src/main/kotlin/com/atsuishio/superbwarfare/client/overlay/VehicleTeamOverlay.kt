@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.client.overlay
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.tools.FormatTool.format1D
@@ -29,6 +28,7 @@ object VehicleTeamOverlay : CommonOverlay("vehicle_team") {
 
     override fun RenderContext.render() {
         val lookingEntity = OverlayTraceHandler.cameraEntity as? VehicleEntity ?: return
+        val automation = lookingEntity.automation
         val entityRange = player.distanceTo(lookingEntity).toDouble()
 
         val poseStack = guiGraphics.pose()
@@ -53,8 +53,8 @@ object VehicleTeamOverlay : CommonOverlay("vehicle_team") {
 
             var color = -1
 
-            if (lookingEntity is OwnableEntity) {
-                val player1 = lookingEntity.owner
+            if (lookingEntity is OwnableEntity || automation != null) {
+                val player1 = if (lookingEntity is OwnableEntity) lookingEntity.owner else automation?.owner
                 if (player1 is Player) {
                     color = player1.teamColor
                     val team = player1.team
@@ -129,7 +129,7 @@ object VehicleTeamOverlay : CommonOverlay("vehicle_team") {
             poseStack.popPose()
         }
 
-        if (lookingEntity is AutoAimableEntity && centerPos.canBeSeen() && player.distanceTo(lookingEntity) < 4) {
+        if (automation != null && centerPos.canBeSeen() && player.distanceTo(lookingEntity) < 4) {
             val point = centerPos.worldToScreen()
 
             val x = point.x.toFloat()
@@ -139,11 +139,11 @@ object VehicleTeamOverlay : CommonOverlay("vehicle_team") {
             poseStack.translate(x, y - 12, 0f)
 
             val font = Minecraft.getInstance().font
-            val owner = lookingEntity.owner
+            val owner = automation.owner
 
             if (owner != null) {
                 val color: Int = owner.teamColor
-                val active: Boolean = lookingEntity.active
+                val active: Boolean = automation.active
 
                 val info =
                     if (active) "tips.superbwarfare.auto_aimable_entity.active" else "tips.superbwarfare.auto_aimable_entity.inactive"

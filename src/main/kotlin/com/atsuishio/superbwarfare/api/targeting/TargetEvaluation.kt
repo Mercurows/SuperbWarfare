@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.api.targeting
 
-import com.atsuishio.superbwarfare.entity.vehicle.base.AutoAimableEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -37,7 +37,7 @@ fun interface TurretTargetPredicate {
 
 @ApiStatus.AvailableSince("0.8.10")
 class TargetConditionContext(
-    val tower: AutoAimableEntity,
+    val tower: VehicleEntity,
     val candidate: Entity,
     val level: ServerLevel,
     val measurements: CandidateMeasurements,

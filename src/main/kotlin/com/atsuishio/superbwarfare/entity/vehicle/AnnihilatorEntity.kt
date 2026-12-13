@@ -71,7 +71,7 @@ open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) 
         if (data != null) {
             val projectileInfo = data.get(GunProp.PROJECTILE)
             val projectileType = projectileInfo.getId()
-            // 与 `AutoAimableEntity.autoAim()` 同一个坑：数据里写的是 `"@ray"`，
+            // 与载具自动控制组件一致：数据里写的是 `"@ray"`，
             // 必须去掉 `@` 才能和引擎标记比较，否则充能永远停在 0。
             val projectileTypeStr = projectileType.normalizeProjectileMarker()
             val rpm = Math.ceil(20f / (vehicleWeaponRpm(weaponName).toFloat() / 60)).toInt()
