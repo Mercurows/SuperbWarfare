@@ -31,11 +31,11 @@ import org.lwjgl.opengl.GL30
 import java.util.Optional
 import java.util.concurrent.ThreadLocalRandom
 
-/** One client-side record per LARGE burst; the vertex shader expands its 128 billboards. */
+/** One client-side record per LARGE burst; the vertex shader expands its billboards. */
 @OnlyIn(Dist.CLIENT)
 internal object LargeExplosionFx {
     private const val MAX_BURSTS = 32
-    private const val INSTANCES = 128
+    private const val INSTANCES = 176 // Match instancesPerBurst in large_explosion.vsh
     private const val FRAME_BYTES = 128 + MAX_BURSTS * 32
     private const val BLOCK = "BlastFrame"
     private val logger = LogUtils.getLogger()
