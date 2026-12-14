@@ -135,7 +135,8 @@ internal object LumenFxLightBackend {
         data.position(4 * MATRIX_BYTES)
         val dx = 1f / width
         val dy = 1f / height
-        data.putFloat(dx).putFloat(dy).putFloat(if (shaderPack) 1f else 0f).putFloat(0f)
+        val firstPerson = draws.first().firstPerson
+        data.putFloat(dx).putFloat(dy).putFloat(if (shaderPack) 1f else 0f).putFloat(if (firstPerson) 1f else 0f)
         var boxCount = 0
         for (draw in draws) {
             val light = draw.light
@@ -169,8 +170,8 @@ internal object LumenFxLightBackend {
             pass.setPipeline(pipeline)
             pass.setUniform(BLOCK, buffer)
             pass.bindTexture("SceneColor", color, nearest)
-            pass.bindTexture("SceneDepth", depth, nearest)
-            pass.bindTexture("WorldDepth", world, nearest)
+            pass.bindTexture("SceneDepth", if (firstPerson) world else depth, nearest)
+            pass.bindTexture("WorldDepth", if (firstPerson) depth else world, nearest)
             pass.draw(6, count, 0, 0)
         }
         if (!submitted) {

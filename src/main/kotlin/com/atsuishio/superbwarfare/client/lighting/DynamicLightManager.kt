@@ -40,6 +40,8 @@ internal object DynamicLightManager {
             for (light in lights) {
                 val strength = light.intensity(time) * scale
                 if (!strength.isFinite() || strength <= 0f || !light.radius.isFinite()) continue
+                // Skip the sub-LSB tail before it can trigger a scene snapshot and a full-screen draw.
+                if (light.muzzleFlash && strength * 2.2f < 1f / 255f) continue
                 val point = light.position.subtract(camera)
                 val distanceSq = point.lengthSqr()
                 if (!distanceSq.isFinite() || distanceSq > distance * distance) continue

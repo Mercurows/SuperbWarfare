@@ -85,6 +85,12 @@ object MuzzleFlashHelper {
      */
     @JvmStatic
     fun spawnFlashCone(origin: Vec3, direction: Vec3, params: FlashParams) {
+        spawnFlashCone(origin, direction, params, Any())
+    }
+
+    private data class ToolFlashKey(val playerId: Int)
+
+    private fun spawnFlashCone(origin: Vec3, direction: Vec3, params: FlashParams, key: Any) {
         if (!DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get()) return
         if (params.maxLevel <= 0) return
 
@@ -96,7 +102,7 @@ object MuzzleFlashHelper {
         val juicedMax = (params.maxLevel + random.nextInt(3) - 1).coerceIn(1, 15)
 
         WorldLightHandler.put(
-            Any(), muzzlePoint, Vec3.ZERO,
+            key, muzzlePoint, Vec3.ZERO,
             strength = (juicedMax / 15f).coerceIn(0.05f, 1f),
             radius = 2f + juicedMax * 0.3f,
             durationTicks = params.duration,
@@ -114,7 +120,8 @@ object MuzzleFlashHelper {
     fun spawnToolFlash(player: Player, stack: ItemStack) {
         if (!stack.`is`(ModItems.REPAIR_TOOL.get()) && !stack.`is`(ModItems.TASER.get())) return
         val params = calculateFromStack(stack) ?: return
-        spawnFlashCone(player.eyePosition, player.lookAngle, params)
+        // 持续焊接每 tick 刷新同一盏灯，避免多盏近景光源叠加计算阴影。
+        spawnFlashCone(player.eyePosition, player.lookAngle, params, ToolFlashKey(player.id))
     }
 
     // -----------------------------

@@ -70,13 +70,26 @@ float visibility(vec3 surface, vec3 light, float thickness) {
     }
     limit = clamp(limit, 0.0, 1.0);
     float pixels = length(deltaUv * limit / TexelSize);
-    // 枪口闪光使用原来的两像素间隔和较窄的软边，大范围光源仍使用密集采样。
-    int steps = MuzzleFlash != 0
-        ? int(clamp(ceil(pixels * 0.5), 12.0, 32.0))
-        : int(clamp(ceil(pixels), 16.0, 128.0));
-    vec3 edges = MuzzleFlash != 0
-        ? vec3(0.025, 0.075, thickness * 0.7)
-        : vec3(0.035, 0.16, thickness * 0.65);
+    // Short flashes: one depth fetch per step, with receiver-biased spacing for hand contact shadows.
+    // Keep the branch outside the loop so persistent lights retain their four-tap filter.
+    if (MuzzleFlash != 0) {
+        bool hand = Frame.w > 0.5;
+        int count = int(clamp(ceil(pixels * 0.33), 2.0, hand ? 8.0 : 16.0));
+        vec3 soft = vec3(0.025, 0.075, thickness * 0.7);
+        vec2 startZW = vec2(surface.z, 1.0) / startClip.w;
+        vec2 endZW = vec2(end.z, 1.0) / endClip.w;
+        float blocked = 0.0;
+        for (int i = 0; i < count; ++i) {
+            float u = (float(i) + 0.5) / float(count);
+            float t = (hand ? u * (0.5 + 0.5 * u) : u) * limit;
+            vec2 zw = mix(startZW, endZW, t);
+            blocked = max(blocked, shadowSample(startUv + deltaUv * t, zw.x / zw.y, thickness, light, soft));
+            if (blocked >= 0.995) return 0.0;
+        }
+        return 1.0 - blocked;
+    }
+    int steps = int(clamp(ceil(pixels), 16.0, 128.0));
+    vec3 edges = vec3(0.035, 0.16, thickness * 0.65);
     float visible = 1.0;
     for (int i = 0; i < steps; i++) {
         float t = (float(i) + 0.5) / float(steps) * limit;
@@ -108,10 +121,13 @@ vec3 surfaceLighting(vec3 p, vec3 lightView, vec3 scene, bool spot) {
     vec3 dx = abs(left.z) < abs(right.z) ? left : right;
     vec3 dy = abs(down.z) < abs(up.z) ? down : up;
     vec3 n = cross(dx, dy);
-    n /= max(length(n), 0.00001);
+    // A near-camera hand pixel can cover much less than 1e-5 square units.
+    bool hand = Frame.w > 0.5;
+    n /= max(length(n), hand ? 1e-12 : 0.00001);
     if (dot(n, -p) < 0.0) n = -n;
     vec3 toLight = lightView - p;
-    float diffuse = max(dot(n, toLight / max(length(toLight), 0.0001)), 0.0);
+    float facing = dot(n, toLight / max(length(toLight), 0.0001));
+    float diffuse = hand ? clamp((facing + 0.25) / 1.25, 0.0, 1.0) : max(facing, 0.0);
     if (diffuse <= 0.0) return vec3(0.0);
     // Keep the near field strong; roll off smoothly only towards the radius boundary.
     float normalizedDistance = distanceToLight / LightRadius;
@@ -127,6 +143,10 @@ vec3 surfaceLighting(vec3 p, vec3 lightView, vec3 scene, bool spot) {
 
     float angular = mix(0.65, 1.0, smoothstep(-0.3, 0.8, forward));
     float energy = 2.2 * LightStrength * falloff * falloff * diffuse * angular * cone * visible;
+    if (hand) {
+        float range = 1.0 - normalizedDistance;
+        energy = 8.0 * LightStrength * diffuse * range * sqrt(range) * visible;
+    }
     if (!(energy > 0.0) || isinf(energy)) return vec3(0.0);
     // Scene colour already contains ambient darkness. Lift that attenuation before
     // applying a new light, retaining texture contrast instead of multiplying darkness twice.
