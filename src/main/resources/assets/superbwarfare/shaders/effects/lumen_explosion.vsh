@@ -3,7 +3,7 @@
 layout(std140) uniform BlastFrame {
     mat4 Projection;
     mat4 View;
-    vec4 bursts[64]; // camera-relative origin and seconds, then seed and scale
+    vec4 bursts[64]; // camera-relative origin + animation time, then seed, scale, LARGE flag, spare
 };
 
 out vec2 local;
@@ -14,6 +14,7 @@ flat out mat2 gridToLocal;
 flat out vec4 layer; // atlas frame, opacity, heat bias, kind
 flat out float age;
 flat out float ember;
+flat out float fireLoss;
 flat out float softness;
 
 const vec2 corners[6] = vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
@@ -32,16 +33,28 @@ void main() {
     vec4 burst = bursts[base];
     float seed = bursts[base+1].x;
     float scale = bursts[base+1].y;
-    float t = burst.w;
+    bool compact = bursts[base+1].z > .5;
+    // Only ballistic slots retain their original time. Slots 55–70 are smoke tufts.
+    bool flying = (n >= 42 && n < 53) || (n >= 71 && n < 128);
+    float t = flying ? burst.w : burst.w*1.1;
+    // Advance only the residual plume's erosion and billow fade, not its rise.
+    float decay = compact ? t+.36*smoothstep(.98,1.64,t) : t;
     age = t;
     // Use burst time, not the slowed thermal clock, for the red transition.
     ember = smoothstep(.76,.98,t);
     // Reuse 16 spark slots for independent tufts peeling off the jets.
     bool tuft = n >= 55 && n < 71;
     if (tuft) n -= 55;
+    // Separate the two tiers' texture phases even when their input seeds match.
+    // Resolve tuft indices first so each tuft still follows its own jet.
+    if (compact) seed = 1000.0*hash(seed+17.37);
     float id = float(n) + seed;
     float a = hash(id), b = hash(id+197.1), c = hash(id+42.5);
     float angle = float(n)*2.39996 + seed;
+    if (compact && n < 12) {
+        // Broken fans: two tight sprays and scattered outliers.
+        angle = seed + (n < 5 ? .94*a : (n < 9 ? 2.48+1.35*a : 4.25+1.76*a));
+    }
     vec3 radial = vec3(cos(angle),0,sin(angle));
     float expand = 1.0-exp(-8.5*t);
     float rise = 2.6*expand + 3.25*t;
@@ -72,12 +85,38 @@ void main() {
             layer = vec4(smokeFrame,.32*smoothstep(.21,.47,t)*(1.0-smoothstep(.48,.95+.3*b,t)),0,0);
         }
     } else if (n < 24) {
-        // Ground smoke entrains into the narrower, faster central updraft.
-        float pull = smoothstep(.19+.32*c,1.32+.48*b,t);
-        offset = radial*mix(3.0+2.4*a,.45+b,pull)*expand;
-        offset.y = (.4+b)*expand+pull*(4.9+2.6*a);
-        size = vec2(1.0-.32*pull,1.0+.53*pull)*((1.65+c)*expand+.37*t);
-        layer = vec4(smokeFrame,.58*(1.0-smoothstep(.53,1.16+.4*a,t)),0,0);
+        // Turn from a low inward sweep into a vertical plume. Horizontal
+        // velocity dies away before the smoke reaches the column axis.
+        if (compact) {
+            // Four opposing pairs keep the expanding skirt centred at every seed.
+            // smokeFrame was sampled per sheet; keep erosion independent as well.
+            float pairIndex = float((n-16)/2);
+            float key = seed+16.0+2.0*pairIndex;
+            a = hash(key);
+            b = hash(key+197.1);
+            c = hash(key+42.5);
+            float axis = seed+.785398*pairIndex+.24*(hash(key+61.3)-.5);
+            radial = vec3(cos(axis),0,sin(axis))*(n%2 == 0 ? 1.0 : -1.0);
+        }
+        float clock = compact ? t*.88 : t;
+        float u = clamp((clock-.23-.16*c)/(1.35+.17*b),0.0,1.0);
+        if (compact) {
+            // Start inside the stem. Follow its rise instead of accelerating off the ground.
+            float curl = smoothstep(.03,.89,u);
+            offset = radial*(1.12+.84*a)*(1.0-.37*curl)*expand;
+            offset.y = (.45+.12*b)*rise-.46*expand;
+            vec2 drift = vec2(.26*t*t,0)+vec2(cos(seed),sin(seed))*.74*smoothstep(.46,1.63,t);
+            offset.xz += drift*(.54+.24*curl);
+            size = vec2(.72-.10*curl,.86+.16*curl)*((1.65+c)*expand+.18*t);
+        } else {
+            float bend = u*u*(2.0-u);
+            float pull = bend*(2.0-bend);
+            float lift = bend*(.20+.80*bend);
+            offset = radial*mix(3.0+2.4*a,.64+.50*b,pull)*expand;
+            offset.y = (.4+b)*expand+lift*(4.4+1.25*a);
+            size = vec2(1.0-.39*pull,1.0+.38*pull)*((1.65+c)*expand+.27*t);
+        }
+        layer = vec4(smokeFrame,.48*(1.0-smoothstep(.38,.94,u)),hash(id),.125);
     } else if (n < 29) {
         bool cap = n == 28;
         offset = cap ? vec3(0,rise,0) : radial*(1.55*expand);
@@ -102,8 +141,8 @@ void main() {
         size = vec2(3.65,3.95)+vec2(2.2,2.05)*swell+.32*t;
         local.x *= a>.5 ? 1.0 : -1.0;
         // Spread sideways without expanding the foot back down against the updraft.
-        float breakup = clamp((t-1.54)/.92,0.0,1.0);
-        float opacity = smoothstep(.51,.92,t)*(1.0-smoothstep(1.18,2.48,min(t,1.54)));
+        float breakup = clamp((decay-1.54)/.92,0.0,1.0);
+        float opacity = smoothstep(.51,.92,t)*(1.0-smoothstep(1.18,2.48,min(decay,1.54)));
         size.x *= 1.0+.19*breakup;
         offset.y += .8*breakup;
         layer = vec4(28.0+35.0*clamp((t-.51)/1.97,0.0,1.0),opacity,breakup,-1);
@@ -134,7 +173,7 @@ void main() {
             offset.y = rise*height-1.25+roll*(.52+1.54*e);
             float growth = 1.0-exp(-3.15*u);
             size = vec2(.74+.54*f,.8+.38*d)*(.88+1.65*c)*growth*(1.0+.16*u);
-            float opacity = smoothstep(.035,.48+.18*f,u)*(1.0-smoothstep(1.12+.35*a,1.72+.52*e,t));
+            float opacity = smoothstep(.035,.48+.18*f,u)*(1.0-smoothstep(1.12+.35*a,1.72+.52*e,decay));
             layer = vec4(28.0+11.0*min(1.0,.32*a+u*(.44+.31*b)),.86*opacity,e,.375);
         } else {
             float u = max(0.0,t-.05-.28*f);
@@ -175,8 +214,63 @@ void main() {
         float opacity = smoothstep(.045,.16,t)*(1.0-smoothstep(.61*life,life,t));
         layer = vec4(0,opacity*smoothstep(-.12,.25,offset.y),c,spark ? 3 : 4);
     }
+    if (compact) {
+        // Narrow streaks over a low dust skirt, then a compact rising crown.
+        // One wind axis per burst ties the two rising lobes to their smoke trail.
+        vec3 drift = vec3(cos(seed),0,sin(seed));
+        if (n < 16) {
+            size.x *= .62;
+            layer.y *= n < 12 ? .82 : 0.0;
+        } else if (layer.w == 1.0) {
+            float lift = smoothstep(.12,.85,t);
+            // Break up HUGE's single tall central cap into staggered hot pockets.
+            float side = n%3 == 0 ? -1.0 : 1.0;
+            // Grow into the crown's footprint; never pull the edges back to cool.
+            float bloom = smoothstep(.06,1.04,t);
+            offset.xz = (.69*offset.xz + drift.xz*side*expand*(.78+.58*c))*mix(.31,.53,bloom);
+            offset.xz += drift.xz*.74*smoothstep(.46,1.63,t);
+            offset.y = mix(offset.y,rise+.95*(b-.5),.54*lift)+side*.47*expand;
+            size *= vec2(.53+.22*bloom,(.73+.16*c)*(.80+.20*bloom));
+            if (n == 28) {
+                offset.y -= .55*expand;
+                size *= vec2(.87,.72);
+                layer.z -= .09;
+            } else if (n >= 128) {
+                layer.y *= .36+.64*smoothstep(.12,.43,t);
+                layer.z += .09*lift;
+            }
+            // Quench LARGE after ignition without accelerating its outward motion.
+            float quench = .32*max(t-.40,0.0);
+            age += quench;
+            // Finish cooling to dark red before breakup removes the bright rim.
+            ember = smoothstep(.43,.67+.065*b,t);
+            // As the wave clears, let smoke show through even stacked fire sheets.
+            layer.y *= 1.0-.76*smoothstep(.27,.71,t);
+            layer.y *= 1.0-smoothstep(.93,1.32,t+quench);
+        } else if (layer.w == .25) {
+            float bank = dot(offset.xz,drift.xz);
+            offset.xz += drift.xz*(.44*expand-.18*bank);
+            size.y *= .54+.41*a;
+            offset.y *= .62+.36*c;
+            layer.y *= 1.0-smoothstep(.86,1.98,t);
+        } else if (n == 41 || layer.w == .375) {
+            offset.xz *= .83;
+            float curl = smoothstep(.46,1.63,t);
+            offset.xz += drift.xz*curl*(n == 41 ? .74 : 2.9*b-.62);
+            size *= n == 41 ? vec2(.81,.75) : vec2(.89,.79+.21*a);
+            layer.y *= .72+.28*smoothstep(.94,1.52,t);
+        } else if (n == 53) {
+            layer.y *= .66*(1.0-smoothstep(.04,.27,t));
+        } else if (layer.w >= 3.0) {
+            if (a < .23) layer.y = 0.0;
+            size *= .86;
+        }
+    }
     // Keep the ignition and expansion in real time; slow only thermal decay.
+    fireLoss = 0.0;
     if (layer.w == 1.0) {
+        // Drive breakup from the pocket's unscaled age, not its thermal clock.
+        fireLoss = smoothstep(.53+.10*b,1.40+.14*a,age);
         age -= .74*max(age-.24,0.0);
     }
     vec4 center = View*vec4(burst.xyz+offset*scale,1);

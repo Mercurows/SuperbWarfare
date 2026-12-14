@@ -2,7 +2,7 @@ package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
-import com.atsuishio.superbwarfare.client.renderer.special.LargeExplosionFx
+import com.atsuishio.superbwarfare.client.renderer.special.LumenExplosionFx
 import com.mojang.blaze3d.pipeline.RenderTarget
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
@@ -121,7 +121,7 @@ object GunMuzzleLightRenderer {
         val camera = mc.gameRenderer.mainCamera.position
         rendered = true
         if (!GL.getCapabilities().OpenGL33) return
-        val bursts = LargeExplosionFx.prepare(camera, worldView, worldProjection)
+        val bursts = LumenExplosionFx.prepare(camera, worldView, worldProjection)
         val draws = if (failed || batchFailed || !lightDepthReady) emptyList() else
             DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
         if (draws.isEmpty() && bursts == 0) return
@@ -172,7 +172,7 @@ object GunMuzzleLightRenderer {
                 false
             }
             // Composite bursts over lit surfaces, before flashlight lens effects.
-            if (bursts > 0) LargeExplosionFx.draw(bursts)
+            if (bursts > 0) LumenExplosionFx.draw(bursts)
             if (!lit || draws.none { it.light.flashlight?.showEffects == true }) return
             val custom = shader ?: return
             val effects = flashlightEffectsTarget(main.width, main.height)
@@ -357,7 +357,7 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun close() {
-        LargeExplosionFx.clear()
+        LumenExplosionFx.clear()
         closeLights()
     }
 

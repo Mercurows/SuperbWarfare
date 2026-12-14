@@ -12,6 +12,7 @@ in float plumeHeight;
 flat in vec4 layer;
 flat in float age;
 flat in float ember;
+flat in float fireLoss;
 flat in float softness;
 out vec4 fragColor;
 
@@ -91,6 +92,15 @@ void main() {
         float islands = clusterNoise(clusterUV);
         float density = puff.a*mix(.55,1.0,layer.y);
         if (density < .055+(layer.w < -.5 ? .23 : .15)*islands) discard;
+        if (layer.w == .125 && layer.y < .48) {
+            // Rising gaps eat through the thin foot first, leaving drifting clumps.
+            float loss = 1.0-layer.y/.48;
+            vec2 flow = coord*vec2(3.25,4.1)+13.0*layer.z-vec2(.28,1.25)*loss;
+            float shape = mix(clusterNoise(flow),clusterNoise(flow*1.96+8.3),.30);
+            float remaining = .75*shape+.25*puff.a-(1.04-.18*coord.y)*loss;
+            if (remaining <= 0.0) discard;
+            fade *= smoothstep(.0,.13,remaining);
+        }
         if (layer.w == .25 && layer.y < .46) {
             // Each bank has its own fade clock. Split thin areas first, keeping
             // the surviving clumps drifting along the ground as opacity falls.
@@ -109,6 +119,15 @@ void main() {
             float tuft = clusterNoise(coord*7.5-vec2(.42,1.34)*age);
             float coverage = 1.0-foot*(1.76-1.53*tuft);
             fade *= smoothstep(.12,.93,coverage)*(1.0-.34*foot);
+        }
+        if (fireLoss > 0.0) {
+            // Coherent gaps rise through overlapping pockets, exposing smoke.
+            // A smaller local contour keeps adjacent sheets from tearing in sync.
+            vec2 flow = clusterUV*.72 - vec2(.26,2.35)*fireLoss;
+            float shape = mix(clusterNoise(flow),clusterNoise(coord*5.4+layer.z*11.0),.32);
+            float remaining = .76*shape+.16*puff.a+.08*puff.g-.98*fireLoss;
+            if (remaining <= 0.0) discard;
+            fade *= smoothstep(.0,.13,remaining);
         }
         if (breaking) {
             // Fade independently of density so thinning does not punch extra holes.
@@ -144,8 +163,11 @@ void main() {
             flame = mix(flame,vec3(1,.73,.11),smoothstep(.23,.28,heat));
             flame = mix(flame,vec3(1,.92,.44),smoothstep(.43,.48,heat));
             flame = mix(flame,vec3(1,.99,.83),smoothstep(.65,.71,heat));
-            vec3 coal = mix(vec3(.32,.039,.022),vec3(.70,.086,.032),smoothstep(-.04,.32,heat));
+            vec3 coal = mix(vec3(.27,.096,.014),vec3(.56,.235,.024),smoothstep(-.04,.32,heat));
             flame = mix(flame,coal,ember);
+            // Lose chroma as the embers cool, without dimming the initial flame.
+            float luma = dot(flame,vec3(.2126,.7152,.0722));
+            flame = mix(flame,vec3(luma),.54*ember);
             rgb = mix(rgb,flame,burn) + vec3(.32,.068,.008)*puff.b*(1.0-smoothstep(.24,.78,age))*(1.0-ember);
             alpha = 1.0-(1.0-alpha)*(1.0-alpha);
         }
