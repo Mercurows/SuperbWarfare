@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.client.model.attachment
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.charm.CharmRig
-import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightHandler
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.ammo.AmmoDisplayRenderer
 import com.atsuishio.superbwarfare.client.renderer.ammo.AmmoDisplayRenderer.AmmoBarState
@@ -257,10 +256,8 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
         val ammoBarState = ammo.applyBars(readout.bars, readout.progress)
         val quadType = RenderType.entityTranslucent(texture)
         val triangleType = BedrockModelRenderTypes.polyMeshCutout(texture)
-        GunMuzzleLightHandler.renderLitModel(bufferSource, instance, poseStack.last().pose(), texture, quadType, triangleType) { source ->
-            baseModel.renderToBuffer(instance, poseStack, source, quadType, triangleType,
-                packedLight, packedOverlay, 1f, 1f, 1f, 1f, true)
-        }
+        baseModel.renderToBuffer(instance, poseStack, bufferSource, quadType, triangleType,
+            packedLight, packedOverlay, 1f, 1f, 1f, 1f, true)
         ammo.renderBars(ammoBarState, poseStack, bufferSource, quadType, triangleType, packedLight, true)
         ammo.restoreBars(ammoBarState)
 
@@ -393,7 +390,7 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
         ScopeStencilRenderHelper.disableItemEntityStencilTest()
 
         for (bodyIndex in scopeBodyIndices(info)) {
-            renderBoneImmediate(bodyIndex, poseStack, bufferSource, quadType, triangleType, light, texture)
+            renderBoneImmediate(bodyIndex, poseStack, bufferSource, quadType, triangleType, light)
         }
     }
 
@@ -471,7 +468,7 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
         if (ringIndex >= 0) {
             RenderSystem.stencilFunc(GL11.GL_ALWAYS, 0, 0xFF)
             RenderSystem.stencilOp(GL11.GL_KEEP, GL11.GL_KEEP, GL11.GL_KEEP)
-            renderBoneImmediate(ringIndex, poseStack, bufferSource, quadType, triangleType, light, texture)
+            renderBoneImmediate(ringIndex, poseStack, bufferSource, quadType, triangleType, light)
         }
 
         renderOcularStencil(poseStack, bufferSource, quadType, triangleType, light, false, info)
@@ -480,7 +477,7 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
         if (bodyIndices.isNotEmpty()) {
             RenderSystem.stencilFunc(GL11.GL_EQUAL, 0, 0xFF)
             for (bodyIndex in bodyIndices) {
-                renderBoneImmediate(bodyIndex, poseStack, bufferSource, quadType, triangleType, light, texture)
+                renderBoneImmediate(bodyIndex, poseStack, bufferSource, quadType, triangleType, light)
             }
         }
 
@@ -856,10 +853,7 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
             }
         }
 
-        GunMuzzleLightHandler.renderLitModel(bufferSource, instance, poseStack.last().pose(), texture, quadType, triangleType,
-            immediate = true) { source ->
-            baseModel.renderToBuffer(instance, poseStack, source, quadType, triangleType, light, OverlayTexture.NO_OVERLAY)
-        }
+        baseModel.renderToBuffer(instance, poseStack, bufferSource, quadType, triangleType, light, OverlayTexture.NO_OVERLAY)
 
         for (i in hidden.indices) {
             instance.getBone(hidden[i])?.visible = originalVisible[i]
@@ -1115,13 +1109,8 @@ class BedrockAttachmentModel(internal val baseModel: TreeBedrockModel) {
         quadType: RenderType,
         triangleType: RenderType,
         light: Int,
-        muzzleTexture: ResourceLocation? = null,
     ) {
-        if (muzzleTexture == null) renderBoneVertices(boneIndex, poseStack, bufferSource, quadType, triangleType, light)
-        else GunMuzzleLightHandler.renderLitModel(bufferSource, instance, poseStack.last().pose(), muzzleTexture, quadType, triangleType,
-            immediate = true) { source ->
-            renderBoneVertices(boneIndex, poseStack, source, quadType, triangleType, light)
-        }
+        renderBoneVertices(boneIndex, poseStack, bufferSource, quadType, triangleType, light)
         flush(bufferSource, quadType, triangleType)
     }
 

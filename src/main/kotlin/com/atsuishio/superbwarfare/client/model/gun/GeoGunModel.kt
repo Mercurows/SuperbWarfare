@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client.model.gun
 
-import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightHandler
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.ammo.AmmoDisplayRenderer
 import com.atsuishio.superbwarfare.client.renderer.ammo.AmmoReadout
@@ -290,8 +289,7 @@ open class GeoGunModel @JvmOverloads constructor(
             packedOverlay,
             readout,
             handAnchors,
-            emissiveTexture,
-            texture
+            emissiveTexture
         )
     }
 
@@ -329,7 +327,7 @@ open class GeoGunModel @JvmOverloads constructor(
         handAnchors: Map<HumanoidArm, Matrix4f> = emptyMap(),
         emissiveTexture: ResourceLocation? = null
     ) = renderModel(poseStack, bufferSource, quadRenderType, triangleRenderType, packedLight, packedOverlay,
-        readout, handAnchors, emissiveTexture, null)
+        readout, handAnchors, emissiveTexture)
 
     open fun renderModel(
         poseStack: PoseStack,
@@ -341,7 +339,6 @@ open class GeoGunModel @JvmOverloads constructor(
         readout: AmmoReadout,
         handAnchors: Map<HumanoidArm, Matrix4f>,
         emissiveTexture: ResourceLocation?,
-        muzzleTexture: ResourceLocation?,
     ) {
         hideBone(leftHandBoneIndex)
         hideBone(rightHandBoneIndex)
@@ -352,13 +349,8 @@ open class GeoGunModel @JvmOverloads constructor(
         // tint; those are drawn separately by renderBars so they can take a color.
         val ammoBarState = ammo.applyBars(readout.bars, readout.progress)
 
-        val drawModel = { source: MultiBufferSource ->
-            baseModel.renderToBuffer(instance, poseStack, source, quadRenderType, triangleRenderType,
-                packedLight, packedOverlay, 1f, 1f, 1f, 1f, true)
-        }
-        if (muzzleTexture == null) drawModel(bufferSource)
-        else GunMuzzleLightHandler.renderLitModel(bufferSource, instance, poseStack.last().pose(), muzzleTexture,
-            quadRenderType, triangleRenderType, draw = drawModel)
+        baseModel.renderToBuffer(instance, poseStack, bufferSource, quadRenderType, triangleRenderType,
+            packedLight, packedOverlay, 1f, 1f, 1f, 1f, true)
 
         // 自发光层：同一份几何、同一份骨骼姿态，只是换一套 RenderType 再画一遍，所以手臂遮蔽、弹链、
         // 弹匣之类的可见性判断不必重做——上面那几处 `visible` 还留在骨骼上，`renderBone` 会照样跳过。
@@ -541,12 +533,8 @@ open class GeoGunModel @JvmOverloads constructor(
             val renderManager: EntityRenderDispatcher = mc.entityRenderDispatcher
             val renderer = renderManager.getRenderer(player) as PlayerRenderer
 
-            val skin = player.skinTextureLocation
-            GunMuzzleLightHandler.renderLitModel(bufferSource, null, poseStack.last().pose(), skin,
-                RenderType.entitySolid(skin), RenderType.entityTranslucent(skin)) { source ->
-                if (hand == HumanoidArm.RIGHT) renderer.renderRightHand(poseStack, source, packedLight, player)
-                else renderer.renderLeftHand(poseStack, source, packedLight, player)
-            }
+            if (hand == HumanoidArm.RIGHT) renderer.renderRightHand(poseStack, bufferSource, packedLight, player)
+            else renderer.renderLeftHand(poseStack, bufferSource, packedLight, player)
         }
     }
 }

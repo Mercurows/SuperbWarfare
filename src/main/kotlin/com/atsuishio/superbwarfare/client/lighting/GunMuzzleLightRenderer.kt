@@ -16,6 +16,7 @@ import com.mojang.blaze3d.vertex.VertexFormat
 import com.mojang.logging.LogUtils
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.ShaderInstance
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
@@ -46,6 +47,7 @@ object GunMuzzleLightRenderer {
         val point: Vec3,
         val bounds: IntArray,
         val strength: Float,
+        val firstPerson: Boolean = false,
     ) {
         var vehicleRows: FloatArray? = null
     }
@@ -75,6 +77,7 @@ object GunMuzzleLightRenderer {
     @JvmStatic
     fun beginFrame() {
         rendered = false
+        pendingHand = null
         view = null
         inverseWorldPose = null
         projection = null
@@ -109,22 +112,16 @@ object GunMuzzleLightRenderer {
         // Bursts use main depth and don't require a shader pack's private world texture.
         val lightDepthReady = !shaderPack || (worldState != null && GL11.glIsTexture(worldState.second))
 
-        val program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
-        val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
-        val readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-        val viewport = BufferUtils.createIntBuffer(4)
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
-        // Require the completed main scene, including when another renderer uses a same-size target.
-        if (drawFbo != main.frameBufferId || viewport[0] != 0 || viewport[1] != 0 ||
-            viewport[2] != main.width || viewport[3] != main.height
-        ) return
+        if (!isMainTarget(main)) return
         val camera = mc.gameRenderer.mainCamera.position
         rendered = true
         if (!GL.getCapabilities().OpenGL33) return
         val bursts = LumenExplosionFx.prepare(camera, worldView, worldProjection)
         val draws = if (failed || batchFailed || !lightDepthReady) emptyList() else
             DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
-        if (draws.isEmpty() && bursts == 0) return
+        val hand = if (shaderPack && lightDepthReady && !failed && !batchFailed && !modelFailed) pendingHand else null
+        pendingHand = null
+        if (draws.isEmpty() && hand == null && bursts == 0) return
         val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
         val shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get()
         if (shadows) {
@@ -132,6 +129,94 @@ object GunMuzzleLightRenderer {
                 if (draw.light.shadowThickness > 0f) draw.vehicleRows = VehicleShadowBoxes.collect(draw.light)
             }
         }
+        withLightState {
+            try {
+                val copy = if (draws.isEmpty() && hand == null) null else snapshot(main)
+                // The final scene contains the hands; depthtex2 was captured before Iris submitted them.
+                if (hand != null && copy != null && worldState != null) {
+                    submitModel { hand.draw(copy, worldState.second, shaderPack = true, shadows = shadows) }
+                }
+                val lit = copy != null && draws.isNotEmpty() && try {
+                    LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
+                        worldState?.second ?: copy.depthTextureId, shaderPack, shadows)
+                } catch (error: LinkageError) {
+                    disableBatch(error)
+                    false
+                }
+                // Composite bursts over lit surfaces, before flashlight lens effects.
+                if (bursts > 0) LumenExplosionFx.draw(bursts)
+                if (!lit || draws.none { it.light.flashlight?.showEffects == true }) return
+                val custom = shader ?: return
+                val effects = flashlightEffectsTarget(main.width, main.height)
+                custom.setSampler("SceneColor", copy.colorTextureId)
+                custom.setSampler("SceneDepth", copy.depthTextureId)
+                custom.setSampler("WorldDepth", worldState?.second ?: copy.depthTextureId)
+                custom.safeGetUniform("InverseProjection").set(Matrix4f(worldProjection).invert())
+                custom.safeGetUniform("Projection").set(worldProjection)
+                custom.safeGetUniform("View").set(worldView)
+                custom.safeGetUniform("TexelSize").set(1f / main.width, 1f / main.height)
+                custom.safeGetUniform("ShaderPackMode").set(if (shaderPack) 1 else 0)
+                RenderSystem.disableDepthTest()
+                RenderSystem.depthMask(false)
+                RenderSystem.disableCull()
+                RenderSystem.colorMask(true, true, true, false)
+                for (draw in draws) {
+                    val light = draw.light
+                    val emitter = light.flashlight ?: continue
+                    if (!emitter.showEffects) continue
+                    val point = draw.point
+                    val bounds = draw.bounds
+                    RenderSystem.enableScissor(bounds[0], bounds[1], bounds[2], bounds[3])
+                    custom.safeGetUniform("LightPosition").set(point.x.toFloat(), point.y.toFloat(), point.z.toFloat())
+                    custom.safeGetUniform("LightDirection").set(light.direction.x.toFloat(), light.direction.y.toFloat(), light.direction.z.toFloat())
+                    custom.safeGetUniform("LightRadius").set(light.radius)
+                    custom.safeGetUniform("LightStrength").set(draw.strength)
+                    custom.safeGetUniform("LightCone").set(light.coneCosOuter, light.coneCosInner)
+                    custom.safeGetUniform("LightColor").set(
+                        light.color.x.toFloat(), light.color.y.toFloat(), light.color.z.toFloat()
+                    )
+                    val beamEnd = light.position.add(light.direction.scale(minOf(FLASHLIGHT_BEAM_LENGTH, light.radius.toDouble())))
+                    val beamHit = clipFlashlight(light, beamEnd)
+                    val beamLength = light.position.distanceTo(beamHit.location).toFloat()
+                    val glareVisibility = if (showFlashlightGlare) {
+                        val lensVisible = point.lengthSqr() < light.radius * light.radius &&
+                            clipFlashlight(light, camera).type == HitResult.Type.MISS
+                        smoothFlashlightVisibility(emitter.key, lensVisible, now)
+                    } else 0f
+                    custom.safeGetUniform("FlashlightEffect").set(beamLength, glareVisibility)
+                    // 重合像素只保留各通道的最大亮度。
+                    draw(custom, FLASHLIGHT_EFFECTS_PASS, GL14.GL_MAX)
+                }
+                main.bindWrite(false)
+                RenderSystem.disableScissor()
+                custom.setSampler("SceneColor", effects.colorTextureId)
+                draw(custom, COMPOSITE_PASS, GL14.GL_FUNC_ADD)
+            } catch (exception: Exception) {
+                failed = true
+                closeLights()
+                logger.warn("Dynamic lighting disabled until resource reload", exception)
+            }
+        }
+    }
+
+    private val viewport = BufferUtils.createIntBuffer(4)
+
+    private fun isMainTarget(main: RenderTarget): Boolean {
+        val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
+        // Require the completed main scene, including when another renderer uses a same-size target.
+        if (drawFbo != main.frameBufferId || viewport[0] != 0 || viewport[1] != 0 ||
+            viewport[2] != main.width || viewport[3] != main.height
+        ) return false
+        return true
+    }
+
+    private inline fun withLightState(drawPass: () -> Unit) {
+        val program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
+        val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
+        val readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
+        val viewport = BufferUtils.createIntBuffer(4)
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
         val depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
         val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
         val blend = GL11.glIsEnabled(GL11.GL_BLEND)
@@ -162,67 +247,8 @@ object GunMuzzleLightRenderer {
             RenderSystem.disableScissor()
             GL11.glDisable(GL11.GL_STENCIL_TEST)
             RenderSystem.colorMask(true, true, true, true)
-            val copy = if (draws.isEmpty()) null else snapshot(main)
             samplers.indices.forEach { GL33.glBindSampler(it, 0) }
-            val lit = copy != null && try {
-                LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
-                    worldState?.second ?: copy.depthTextureId, shaderPack, shadows)
-            } catch (error: LinkageError) {
-                disableBatch(error)
-                false
-            }
-            // Composite bursts over lit surfaces, before flashlight lens effects.
-            if (bursts > 0) LumenExplosionFx.draw(bursts)
-            if (!lit || draws.none { it.light.flashlight?.showEffects == true }) return
-            val custom = shader ?: return
-            val effects = flashlightEffectsTarget(main.width, main.height)
-            custom.setSampler("SceneColor", copy.colorTextureId)
-            custom.setSampler("SceneDepth", copy.depthTextureId)
-            custom.setSampler("WorldDepth", worldState?.second ?: copy.depthTextureId)
-            custom.safeGetUniform("InverseProjection").set(Matrix4f(worldProjection).invert())
-            custom.safeGetUniform("Projection").set(worldProjection)
-            custom.safeGetUniform("View").set(worldView)
-            custom.safeGetUniform("TexelSize").set(1f / main.width, 1f / main.height)
-            custom.safeGetUniform("ShaderPackMode").set(if (shaderPack) 1 else 0)
-            RenderSystem.disableDepthTest()
-            RenderSystem.depthMask(false)
-            RenderSystem.disableCull()
-            RenderSystem.colorMask(true, true, true, false)
-            for (draw in draws) {
-                val light = draw.light
-                val emitter = light.flashlight ?: continue
-                if (!emitter.showEffects) continue
-                val point = draw.point
-                val bounds = draw.bounds
-                RenderSystem.enableScissor(bounds[0], bounds[1], bounds[2], bounds[3])
-                custom.safeGetUniform("LightPosition").set(point.x.toFloat(), point.y.toFloat(), point.z.toFloat())
-                custom.safeGetUniform("LightDirection").set(light.direction.x.toFloat(), light.direction.y.toFloat(), light.direction.z.toFloat())
-                custom.safeGetUniform("LightRadius").set(light.radius)
-                custom.safeGetUniform("LightStrength").set(draw.strength)
-                custom.safeGetUniform("LightCone").set(light.coneCosOuter, light.coneCosInner)
-                custom.safeGetUniform("LightColor").set(
-                    light.color.x.toFloat(), light.color.y.toFloat(), light.color.z.toFloat()
-                )
-                val beamEnd = light.position.add(light.direction.scale(minOf(FLASHLIGHT_BEAM_LENGTH, light.radius.toDouble())))
-                val beamHit = clipFlashlight(light, beamEnd)
-                val beamLength = light.position.distanceTo(beamHit.location).toFloat()
-                val glareVisibility = if (showFlashlightGlare) {
-                    val lensVisible = point.lengthSqr() < light.radius * light.radius &&
-                        clipFlashlight(light, camera).type == HitResult.Type.MISS
-                    smoothFlashlightVisibility(emitter.key, lensVisible, now)
-                } else 0f
-                custom.safeGetUniform("FlashlightEffect").set(beamLength, glareVisibility)
-                // 重合像素只保留各通道的最大亮度。
-                draw(custom, FLASHLIGHT_EFFECTS_PASS, GL14.GL_MAX)
-            }
-            main.bindWrite(false)
-            RenderSystem.disableScissor()
-            custom.setSampler("SceneColor", effects.colorTextureId)
-            draw(custom, COMPOSITE_PASS, GL14.GL_FUNC_ADD)
-        } catch (exception: Exception) {
-            failed = true
-            closeLights()
-            logger.warn("Dynamic lighting disabled until resource reload", exception)
+            drawPass()
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo)
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo)
@@ -258,15 +284,104 @@ object GunMuzzleLightRenderer {
         }
     }
 
-    private fun snapshot(main: RenderTarget): TextureTarget {
-        var copy = scene
+    // Iris batches hands in its own framebuffer. Only retain matrices and light data, never pack textures.
+    private class ModelPass(val light: GunMuzzleLightHandler.Light, val view: Matrix4f, val projection: Matrix4f) {
+        fun draw(scene: TextureTarget, previousDepth: Int, shaderPack: Boolean, shadows: Boolean): Boolean {
+            val bounds = intArrayOf(0, 0, scene.width, scene.height)
+            val draw = LightDraw(light, light.position, bounds, light.strength, firstPerson = true)
+            return LumenFxLightBackend.draw(listOf(draw), view, projection, scene, previousDepth, shaderPack, shadows)
+        }
+    }
+
+    private var pendingHand: ModelPass? = null
+    private var beforeModel: TextureTarget? = null
+    private var modelFailed = false
+
+    internal fun beginModel(source: MultiBufferSource, light: GunMuzzleLightHandler.Light): (() -> Unit)? {
+        if (modelFailed || failed || batchFailed || !GL.getCapabilities().OpenGL33) return null
+        val pass = ModelPass(light, Matrix4f(RenderSystem.getModelViewMatrix()), Matrix4f(RenderSystem.getProjectionMatrix()))
+        if (ShaderCompat.isShaderPackActive()) {
+            // Do not flush Iris's wrapped buffers or draw into its G-buffer. Keep one submission per frame.
+            return { if (!rendered) pendingHand = pass }
+        }
+        val main = Minecraft.getInstance().mainRenderTarget
+        if (source !is MultiBufferSource.BufferSource || main.depthTextureId <= 0 || !isMainTarget(main)) return null
+        fun flush() {
+            if (!ShaderCompat.endBatch(source)) source.endBatch()
+        }
+        flush()
+        val width = main.width
+        val height = main.height
+        if (!captureModelDepth(main)) return null
+        return finish@{
+            flush()
+            val before = beforeModel ?: return@finish
+            if (!isMainTarget(main) || main.width != width || main.height != height ||
+                main.isStencilEnabled != before.isStencilEnabled) return@finish
+            runModelPass {
+                pass.draw(snapshot(main), before.depthTextureId, shaderPack = false, shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get())
+            }
+        }
+    }
+
+    private fun captureModelDepth(main: RenderTarget): Boolean {
+        val target = beforeModel
+        // Allocation and scissored draws require full state protection. A plain depth blit only
+        // changes the read/draw FBOs; restore the actual bindings left by the preceding batch.
+        if (target == null || target.width != main.width || target.height != main.height ||
+            target.isStencilEnabled != main.isStencilEnabled || GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)) {
+            return runModelPass {
+                val copy = matchingTarget(main, target)
+                beforeModel = copy
+                copy.copyDepthFrom(main)
+                true
+            }
+        }
+        return submitModel {
+            val read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
+            val draw = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
+            try {
+                target.copyDepthFrom(main)
+                true
+            } finally {
+                GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read)
+                GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, draw)
+            }
+        }
+    }
+
+    private inline fun runModelPass(pass: () -> Boolean): Boolean = submitModel {
+        var drawn = false
+        withLightState { drawn = pass() }
+        drawn
+    }
+
+    private inline fun submitModel(pass: () -> Boolean): Boolean {
+        try {
+            if (pass()) return true
+        } catch (error: LinkageError) {
+            logger.warn("First-person LumenFX unavailable", error)
+        } catch (error: Exception) {
+            logger.warn("First-person LumenFX failed", error)
+        }
+        modelFailed = true
+        return false
+    }
+
+    private fun matchingTarget(main: RenderTarget, previous: TextureTarget?): TextureTarget {
+        var copy = previous
         if (copy == null || copy.width != main.width || copy.height != main.height ||
             copy.isStencilEnabled != main.isStencilEnabled) {
             copy?.destroyBuffers()
             copy = TextureTarget(main.width, main.height, true, Minecraft.ON_OSX)
-            scene = copy
             if (main.isStencilEnabled) copy.enableStencil()
         }
+        return copy
+    }
+
+    private fun snapshot(main: RenderTarget): TextureTarget {
+        val copy = matchingTarget(main, scene)
+        scene = copy
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId)
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId)
         GL30.glBlitFramebuffer(0, 0, main.width, main.height, 0, 0, main.width, main.height,
@@ -370,6 +485,10 @@ object GunMuzzleLightRenderer {
             disableBatch(error)
         }
         flashlightVisibility.clear()
+        modelFailed = false
+        pendingHand = null
+        beforeModel?.destroyBuffers()
+        beforeModel = null
         scene?.destroyBuffers()
         scene = null
         flashlightEffects?.destroyBuffers()

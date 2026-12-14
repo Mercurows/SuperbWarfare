@@ -475,10 +475,10 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         if (vanillaAcceleration) {
             AcceleratedRenderingCompat.beginVanillaAcceleration()
         }
-        val muzzleLightScope = if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == InteractionHand.MAIN_HAND) {
-            GunMuzzleLightHandler.beginFirstPersonModelLight(model.instance, poseStack.last().pose(), firstPersonAnchor)
-        } else null
         try {
+            val finishModelLight = if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == InteractionHand.MAIN_HAND) {
+                GunMuzzleLightHandler.beginFirstPersonModelLight(poseStack.last().pose(), firstPersonAnchor, bufferSource)
+            } else null
             if (stencilScope != null) {
                 handledScopeAttachment = stencilScope.attachmentId
                 poseStack.pushPose()
@@ -572,7 +572,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
                 model.builtinScopeRenderer.restoreDivisionBones(savedDivisionBones)
             }
             // 普通配件、枪身和双臂共用一次提交。需要切换模板的瞄具外壳已原位提交。
-            GunMuzzleLightHandler.flushFirstPersonModelLight()
+            finishModelLight?.invoke()
 
             if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == firstPersonHand
                 && !ShaderCompat.isRenderingShadowPass()
@@ -618,7 +618,6 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
                 }
             }
         } finally {
-            muzzleLightScope?.close()
             if (vanillaAcceleration) {
                 AcceleratedRenderingCompat.endVanillaAcceleration()
             }

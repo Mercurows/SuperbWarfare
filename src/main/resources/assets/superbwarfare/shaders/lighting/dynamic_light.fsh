@@ -33,10 +33,17 @@ void main() {
     if (LightStrength <= 0.0 || LightRadius <= 0.0) discard;
     float depth = texture(WorldDepth, texCoord).r;
     if (depth >= 0.999999) discard;
-    // Iris hands are drawn with a separate projection.
-    if (Frame.z != 0.0 && texture(SceneDepth, texCoord).r + 0.000001 < depth) discard;
+    // Hand draws bind the final depth as WorldDepth and the pre-hand depth as SceneDepth.
+    // World draws reverse those bindings. Use complementary masks at the same tolerance.
+    bool hand = Frame.w > 0.5;
+    bool pack = Frame.z != 0.0;
+    if (hand) {
+        if (depth + (pack ? 0.000001 : 0.0) >= texture(SceneDepth, texCoord).r) discard;
+    } else if (pack && texture(SceneDepth, texCoord).r + 0.000001 < depth) discard;
 
     vec3 p = viewPosition(texCoord, depth);
+    // Translucent world geometry written after depthtex2 can lie beyond the compressed hand frustum.
+    if (hand && pack && !(p.z < 0.0)) discard;
     vec3 scene = texture(SceneColor, texCoord).rgb;
     vec3 light = surfaceLighting(p, lightView, scene, LightCone.y > LightCone.x);
     if (max(light.r, max(light.g, light.b)) <= 0.0) discard;
