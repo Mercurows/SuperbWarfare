@@ -233,37 +233,9 @@ object DisplayConfig {
 
     @JvmField
     val ENABLE_FIRE_FLASH_LIGHT = buildClientConfig {
-        comment("Set true to enable flashlights when firing")
-        comment("是否启用开火时照明效果")
+        comment("Enable dynamic lighting in the world and in first person")
+        comment("启用世界和第一人称动态光照")
         define("enable_fire_flash_light", true)
-    }
-
-    @JvmField
-    val DYNAMIC_LIGHT_SHADOWS = buildClientConfig {
-        comment("Enable dynamic world light shadows, including flashlight block occlusion")
-        comment("启用动态世界光源阴影，包括手电筒方块遮挡")
-        define("dynamic_light_shadows", true)
-    }
-
-    @JvmField
-    val DYNAMIC_LIGHT_QUALITY = buildClientConfig {
-        comment("World lights: 0 = 8/32m, 1 = 16/64m, 2 = 32/96m, 3 = 64/128m")
-        comment("动态光源数量和距离档位；所有档位均保留阴影开关设置")
-        defineInRange("dynamic_light_quality", 3, 0, 3)
-    }
-
-    @JvmField
-    val MUZZLE_LIGHT_LIMIT = buildClientConfig {
-        comment("Maximum simultaneous gun muzzle shader lights; nearest sources and the local player have priority")
-        comment("枪口 shader 光源数量上限，优先保留本地玩家与近处光源")
-        defineInRange("muzzle_light_limit", 16, 1, 32)
-    }
-
-    @JvmField
-    val MUZZLE_LIGHT_STRENGTH = buildClientConfig {
-        comment("Intensity multiplier for gun muzzle environment and first-person lighting")
-        comment("枪口环境照明与第一人称补光的强度倍率")
-        defineInRange("muzzle_light_strength", 1.0, 0.0, 2.0)
     }
 
     @JvmField

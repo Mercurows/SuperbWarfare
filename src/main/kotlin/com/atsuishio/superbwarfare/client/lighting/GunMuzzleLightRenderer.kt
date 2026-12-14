@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
+import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
@@ -100,7 +101,8 @@ object GunMuzzleLightRenderer {
         val shaderPack = ShaderCompat.isShaderPackActive()
         val worldState = if (shaderPack) ShaderCompat.getPostProcessWorldState() ?: return else null
         if (worldState != null) worldProjection = worldState.first
-        if (worldState != null && !GL11.glIsTexture(worldState.second)) return
+        val lightDepthReady = DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() &&
+            (!shaderPack || (worldState != null && GL11.glIsTexture(worldState.second)))
 
         if (!isMainTarget(main)) return
         val camera = mc.gameRenderer.mainCamera.position
@@ -112,22 +114,19 @@ object GunMuzzleLightRenderer {
         pendingHand = null
         if (draws.isEmpty() && hand == null) return
         val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
-        val shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get()
-        if (shadows) {
-            for (draw in draws) {
-                if (draw.light.shadowThickness > 0f) draw.vehicleRows = VehicleShadowBoxes.collect(draw.light)
-            }
+        for (draw in draws) {
+            if (draw.light.shadowThickness > 0f) draw.vehicleRows = VehicleShadowBoxes.collect(draw.light)
         }
         withLightState {
             try {
                 val copy = if (draws.isEmpty() && hand == null) null else snapshot(main)
                 // The final scene contains the hands; depthtex2 was captured before Iris submitted them.
                 if (hand != null && copy != null && worldState != null) {
-                    submitModel { hand.draw(copy, worldState.second, shaderPack = true, shadows = shadows) }
+                    submitModel { hand.draw(copy, worldState.second, shaderPack = true, shadows = true) }
                 }
                 val lit = copy != null && draws.isNotEmpty() && try {
                     LumenFxLightBackend.draw(draws, worldView, worldProjection, copy,
-                        worldState?.second ?: copy.depthTextureId, shaderPack, shadows)
+                        worldState?.second ?: copy.depthTextureId, shaderPack, shadows = true)
                 } catch (error: LinkageError) {
                     disableBatch(error)
                     false
@@ -306,7 +305,7 @@ object GunMuzzleLightRenderer {
             if (!isMainTarget(main) || main.width != width || main.height != height ||
                 main.isStencilEnabled != before.isStencilEnabled) return@finish
             runModelPass {
-                pass.draw(snapshot(main), before.depthTextureId, shaderPack = false, shadows = DisplayConfig.DYNAMIC_LIGHT_SHADOWS.get())
+                pass.draw(snapshot(main), before.depthTextureId, shaderPack = false, shadows = true)
             }
         }
     }
@@ -436,8 +435,12 @@ object GunMuzzleLightRenderer {
         var minY = 1f
         var maxX = -1f
         var maxY = -1f
-        for (dx in listOf(-radius, radius)) for (dy in listOf(-radius, radius)) for (dz in listOf(-radius, radius)) {
-            val p = projection.transform(Vector4f(center.x + dx, center.y + dy, center.z + dz, 1f))
+        val p = Vector4f()
+        for (corner in 0 until 8) {
+            val dx = if (corner and 1 == 0) -radius else radius
+            val dy = if (corner and 2 == 0) -radius else radius
+            val dz = if (corner and 4 == 0) -radius else radius
+            projection.transform(p.set(center.x + dx, center.y + dy, center.z + dz, 1f))
             minX = minOf(minX, p.x / p.w)
             minY = minOf(minY, p.y / p.w)
             maxX = maxOf(maxX, p.x / p.w)
@@ -457,7 +460,10 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun close() {
-        DynamicLightManager.clear()
+        closeLights()
+    }
+
+    private fun closeLights() {
         batchFailed = false
         try {
             LumenFxLightBackend.reset()

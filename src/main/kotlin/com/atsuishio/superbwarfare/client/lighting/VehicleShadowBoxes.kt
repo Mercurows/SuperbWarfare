@@ -13,7 +13,7 @@ internal object VehicleShadowBoxes {
         val key = light.sourceKey as? VehicleLightingHandler.FlashKey ?: return null
         val vehicle = key.vehicle
         // The flash follows interpolated translation, but OBB centers are current-tick values.
-        val origin = light.position.subtract(vehicle.getPosition(Minecraft.getInstance().frameTime)).add(vehicle.position())
+        val origin = light.position.subtract(vehicle.getPosition(Minecraft.getInstance().timer.getGameTimeDeltaPartialTick(true))).add(vehicle.position())
         val axes = Array(3) { Vector3d() }
         val offset = Vector3d()
         val rows = FloatArray(MAX_BOXES * FLOATS_PER_BOX)
