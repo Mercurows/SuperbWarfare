@@ -30,7 +30,7 @@ import java.lang.ref.WeakReference
 @OnlyIn(Dist.CLIENT)
 object GunMuzzleLightHandler {
 
-    private const val MAX_SOURCES = 64
+    private var sampleCleanupTick = Long.MIN_VALUE
     private const val WALL_CLEARANCE = 0.12
     private const val MODEL_LIGHT_RADIUS = 2.5
 
@@ -108,15 +108,6 @@ object GunMuzzleLightHandler {
         val now = time()
         lights.entries.removeIf { it.value.intensity(now) <= 0f }
         val key = SourceKey(holder.id, identity(barrel))
-        val previous = lights[key]
-        if (previous == null && lights.size >= MAX_SOURCES) {
-            // 本地枪口永远优先；远处射手不会挤掉近处的光源。
-            val camera = Minecraft.getInstance().gameRenderer.mainCamera.position
-            val furthest = lights.maxByOrNull { it.value.position.distanceToSqr(camera) } ?: return
-            if (holder !== Minecraft.getInstance().player &&
-                holder.position().distanceToSqr(camera) >= furthest.value.position.distanceToSqr(camera)) return
-            lights.remove(furthest.key)
-        }
         val level = params.maxLevel.coerceIn(1, 15)
         val sample = freshSample(key, holder, now)
         val direction = sample?.direction ?: holder.lookAngle.normalize()
@@ -137,7 +128,11 @@ object GunMuzzleLightHandler {
         if (!holder.isAlive || holder.level() !== world || !DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() || barrel.isEmpty) return
         val key = SourceKey(holder.id, identity(barrel))
         val previous = samples[key]
-        if (previous == null && samples.size >= MAX_SOURCES) samples.remove(samples.keys.first())
+        val tick = holder.level().gameTime
+        if (sampleCleanupTick != tick) {
+            sampleCleanupTick = tick
+            samples.values.removeIf { it.holder.get() == null || tick - it.time > 1.0 }
+        }
         val reference = previous?.holder?.takeIf { it.get() === holder } ?: WeakReference(holder)
         samples[key] = MuzzleSample(reference, position, direction, time())
     }
@@ -216,15 +211,9 @@ object GunMuzzleLightHandler {
             lights.clear()
             return emptyList()
         }
-        val mc = Minecraft.getInstance()
         val now = time()
         lights.entries.removeIf { (_, light) -> !light.holder.isAlive || light.intensity(now) <= 0f }
-        val camera = mc.gameRenderer.mainCamera.position
-        // 开火和模型渲染只提交挂点，入选的光源在世界补光时各做一次方块检测。
-        return lights.entries.sortedBy { (_, light) ->
-            if (light.holder === mc.player) -1.0 else light.position.distanceToSqr(camera)
-        }
-            .take(DisplayConfig.MUZZLE_LIGHT_LIMIT.get())
+        return lights.entries
             .mapNotNull { (key, light) ->
                 val sample = freshSample(key, light.holder, now)
                 val direction = sample?.direction ?: light.holder.lookAngle
@@ -250,7 +239,7 @@ object GunMuzzleLightHandler {
         if (active.isEmpty || key != SourceKey(player.id, identity(active))) return 0f
         // 枪身补光略晚于火焰贴图熄灭，夜间也能看清受光的前端零件。
         val fade = ((3.0 - age) / 2.35).coerceIn(0.0, 1.0).toFloat()
-        return light.strength * fade * fade * (3f - 2f * fade) * DisplayConfig.MUZZLE_LIGHT_STRENGTH.get().toFloat()
+        return light.strength * fade * fade * (3f - 2f * fade)
     }
 
     @JvmStatic

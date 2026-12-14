@@ -26,10 +26,6 @@ import net.minecraftforge.api.distmarker.OnlyIn
 @OnlyIn(Dist.CLIENT)
 object FlashlightHandler {
 
-    private const val MAX_LIGHTS = 64
-
-    /** 超过该距离的其他玩家手电不渲染（格）。 */
-    private const val MAX_DISTANCE = 128.0
     private const val WALL_CLEARANCE = 0.15
     private const val MIN_FROM_EYE = 0.05
     private const val ANTI_FLASH_FADE_MILLIS = 200f
@@ -273,7 +269,6 @@ object FlashlightHandler {
     fun visibleLights(): List<GunMuzzleLightHandler.Light> {
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return emptyList()
-        val camera = mc.gameRenderer.mainCamera.position
         val now = time()
         val antiFlash = DisplayConfig.ANTI_FLASH_MODE.get()
         val fadeTime = if (antiFlash) Util.getMillis() else 0L
@@ -285,11 +280,9 @@ object FlashlightHandler {
         } else {
             brightnessTransitions.clear()
         }
-        val lights = ArrayList<GunMuzzleLightHandler.Light>(MAX_LIGHTS)
+        val lights = ArrayList<GunMuzzleLightHandler.Light>()
 
         for (player in level.players()) {
-            if (player.position().distanceToSqr(camera) > MAX_DISTANCE * MAX_DISTANCE) continue
-
             val stack = player.mainHandItem
             val gun = gunOf(stack) ?: continue
             val gunIdentity = gun.uuid ?: stack
@@ -339,6 +332,6 @@ object FlashlightHandler {
         }
 
         brightnessTransitions.values.removeIf { it.seenFrame != brightnessFrame }
-        return lights.sortedBy { it.position.distanceToSqr(camera) }.take(MAX_LIGHTS)
+        return lights
     }
 }

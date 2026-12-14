@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.api.event.ClientVehicleFireEvent
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import net.minecraft.client.Minecraft
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
@@ -168,9 +167,6 @@ object VehicleLightingHandler {
         val level = wreck.level()
         if (!level.isClientSide) return
         if (wreck.tickCount % 2 != 0) return
-
-        val player = Minecraft.getInstance().player ?: return
-        if (player.distanceToSqr(wreck.x, wreck.y, wreck.z) > 192.0 * 192.0) return
 
         val random = ThreadLocalRandom.current()
         val isChoked = random.nextFloat() < 0.10f

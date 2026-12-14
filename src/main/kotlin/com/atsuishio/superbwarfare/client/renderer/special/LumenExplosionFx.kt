@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightHandler
+import com.atsuishio.superbwarfare.tools.ParticleTool.ParticleType
+import kotlin.math.exp
 import com.kltyton.lumenfx.gpu.LumenGpu
 import com.kltyton.lumenfx.gpu.LumenGpuBootstrap
 import com.kltyton.lumenfx.gpu.LumenRenderPassDescriptor
@@ -16,7 +19,11 @@ import com.kltyton.lumenfx.gpu.pipeline.LumenRenderPipeline
 import com.kltyton.lumenfx.gpu.pipeline.LumenUniformType
 import com.kltyton.lumenfx.gpu.texture.LumenFilterMode
 import com.kltyton.lumenfx.gpu.texture.LumenGpuFormat
+import com.atsuishio.superbwarfare.mixins.LightTextureAccessor
+import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.logging.LogUtils
+import net.minecraft.core.BlockPos
+import net.minecraft.world.level.LightLayer
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
 import net.minecraft.world.level.Level
@@ -36,12 +43,31 @@ import java.util.concurrent.ThreadLocalRandom
 internal object LumenExplosionFx {
     private const val MAX_BURSTS = 32
     private const val INSTANCES = 176 // Match instancesPerBurst in lumen_explosion.vsh
-    private const val FRAME_BYTES = 128 + MAX_BURSTS * 32
+    private const val FRAME_BYTES = 128 + MAX_BURSTS * 64
     private const val BLOCK = "BlastFrame"
     private val logger = LogUtils.getLogger()
     private class Burst(val pos: Vec3, val tick: Double, val seed: Float, val scale: Float, val compact: Boolean) {
         val lifetime = if (compact) 44.0 else 50.0
+        val key = BlockPos.containing(pos)
+        val radius = if (compact) ParticleType.LARGE.baseFlashRadius * 3.2f * scale / 0.78f
+            else ParticleType.HUGE.baseFlashRadius * 3.2f * scale
+        var age = 0f
+        var heat = 0f
+
+        fun advance(now: Double) {
+            age = ((now - tick).coerceAtLeast(0.0) / lifetime * 2.5).toFloat()
+            // End illumination at the main flame's ember transition, not when the fire pockets disappear.
+            val t = age * 1.1f
+            fun fade(start: Float, end: Float): Float {
+                val x = ((t - start) / (end - start)).coerceIn(0f, 1f)
+                return 1f - x * x * (3f - 2f * x)
+            }
+            heat = 0.32f * fade(0f, 0.23f) + 0.68f * fade(0.44f, 0.98f)
+        }
     }
+
+    // Evaluated before frustum culling: an off-screen fireball can illuminate visible terrain.
+    val fireLights = linkedMapOf<BlockPos, GunMuzzleLightHandler.Light>()
     private val queue = ArrayDeque<Burst>(MAX_BURSTS)
     private val visible = ArrayList<Burst>(MAX_BURSTS)
     private val frame = BufferUtils.createByteBuffer(FRAME_BYTES)
@@ -57,7 +83,7 @@ internal object LumenExplosionFx {
             queue.clear()
             world = level
         }
-        if (queue.size == MAX_BURSTS) queue.removeFirst()
+        // MAX_BURSTS is the UBO capacity per draw, not a limit on active explosions.
         val random = ThreadLocalRandom.current()
         queue.addLast(Burst(pos, level.gameTime.toDouble() + mc.frameTime,
             random.nextInt(1, 1001).toFloat(), (0.92f + random.nextFloat() * 0.16f) * (if (compact) 0.78f else 1f), compact))
@@ -67,6 +93,7 @@ internal object LumenExplosionFx {
         val mc = Minecraft.getInstance()
         val level = mc.level
         visible.clear()
+        fireLights.clear()
         if (level !== world) {
             world = level
             queue.clear()
@@ -74,6 +101,22 @@ internal object LumenExplosionFx {
         if (level == null || queue.isEmpty()) return 0
         val now = level.gameTime.toDouble() + mc.frameTime
         queue.removeAll { now - it.tick >= it.lifetime }
+        val player = if (com.atsuishio.superbwarfare.config.client.DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get()) mc.player else null
+        for (burst in queue) {
+            burst.advance(now)
+            val heat = burst.heat
+            if (player == null || heat < 0.002f) continue
+            val t = burst.age * 1.1
+            val rise = 2.6 * (1.0 - exp(-8.5 * t)) + 3.25 * t
+            val position = burst.pos.add(0.0, 0.55 + rise * 0.65 * burst.scale, 0.0)
+            val strength = heat * 1.45f
+            if ((fireLights[burst.key]?.strength ?: 0f) >= strength) continue
+            fireLights[burst.key] = GunMuzzleLightHandler.Light(
+                player, burst.tick, burst.lifetime, strength, burst.radius * (0.7f + 0.3f * heat),
+                position, Vec3.ZERO, color = Vec3(1.0, 0.32 + 0.5 * heat, 0.07 + 0.48 * heat * heat),
+                steady = true, shadowThickness = 0.9f, muzzleFlash = true, sourceKey = burst.key
+            )
+        }
         if (queue.isEmpty() || Util.getMillis() < retryAt) return 0
         val frustum = FrustumIntersection(Matrix4f(projection).mul(view))
         for (burst in queue) {
@@ -85,15 +128,31 @@ internal object LumenExplosionFx {
         frame.clear()
         projection.get(0, frame)
         view.get(64, frame)
+        return visible.size
+    }
+
+    private fun prepareBatch(level: Level, camera: Vec3, pixels: NativeImage, start: Int, end: Int) {
+        // Keep the projection/view header prepared once for the entire sorted list.
+        frame.clear()
         frame.position(128)
-        for (burst in visible) {
+        for (i in start until end) {
+            val burst = visible[i]
             val p = burst.pos.subtract(camera)
             frame.putFloat(p.x.toFloat()).putFloat(p.y.toFloat()).putFloat(p.z.toFloat())
-                .putFloat(((now - burst.tick).coerceAtLeast(0.0) / burst.lifetime * 2.5).toFloat())
-                .putFloat(burst.seed).putFloat(burst.scale).putFloat(if (burst.compact) 1f else 0f).putFloat(0f)
+                .putFloat(burst.age)
+                .putFloat(burst.seed).putFloat(burst.scale).putFloat(if (burst.compact) 1f else 0f).putFloat(burst.heat)
+            // Sample above the impact surface and in the rising crown, not at the camera.
+            putLight(level, pixels, BlockPos.containing(burst.pos.x, burst.pos.y + 1, burst.pos.z))
+            putLight(level, pixels, BlockPos.containing(burst.pos.x, burst.pos.y + 8 * burst.scale, burst.pos.z))
         }
         frame.flip()
-        return visible.size
+    }
+
+    // The CPU lightmap already includes day cycle, weather, gamma and night vision. No GPU readback.
+    private fun putLight(level: Level, pixels: NativeImage, pos: BlockPos) {
+        val color = pixels.getPixelRGBA(level.getBrightness(LightLayer.BLOCK, pos), level.getBrightness(LightLayer.SKY, pos))
+        frame.putFloat((color and 255) / 255f).putFloat(((color ushr 8) and 255) / 255f)
+            .putFloat(((color ushr 16) and 255) / 255f).putFloat(0f)
     }
 
     /** Called only inside the world renderer's saved GL state scope. */
@@ -106,7 +165,15 @@ internal object LumenExplosionFx {
                 releaseRenderer()
                 renderer = Renderer(device)
             }
-            renderer!!.draw(count)
+            val mc = Minecraft.getInstance()
+            val level = mc.level ?: return
+            val camera = mc.gameRenderer.mainCamera.position
+            val pixels = (mc.gameRenderer.lightTexture() as LightTextureAccessor).`sbw$getLightPixels`()
+            for (start in 0 until count step MAX_BURSTS) {
+                val end = minOf(start + MAX_BURSTS, count)
+                prepareBatch(level, camera, pixels, start, end)
+                renderer!!.draw(end - start)
+            }
             retryDelay = 100L
             retryAt = 0L
         } catch (error: Throwable) {
@@ -122,6 +189,7 @@ internal object LumenExplosionFx {
     fun clear() {
         queue.clear()
         visible.clear()
+        fireLights.clear()
         world = null
         retryAt = 0L
         retryDelay = 100L

@@ -3,32 +3,20 @@ vec3 viewPosition(vec2 uv, float depth) {
     return p.xyz / p.w;
 }
 
-float shadowSample(vec2 uv, float rayZ, float thickness, vec3 lightView, vec3 edges) {
+float shadowSample(vec2 uv, vec2 rayZ, float thickness, vec3 lightView, vec3 edges) {
     if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return 0.0;
     float depth = texture(WorldDepth, uv).r;
     if (depth >= 0.999999) return 0.0;
     vec4 sampleView = InverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
     float sampleZ = sampleView.z / sampleView.w;
-    float gap = sampleZ - rayZ;
-    // 在做软边插值和手电自遮挡判断前丢掉不可能遮住光线的深度。
-    if (gap <= edges.x || gap >= thickness) return 0.0;
+    // Test the depth interval covered by the step, not just its midpoint.
+    // A steeply projected ray can cross an entire occluder in one texel.
+    float farGap = sampleZ - min(rayZ.x, rayZ.y);
+    float nearGap = sampleZ - max(rayZ.x, rayZ.y);
+    if (farGap <= edges.x || nearGap >= thickness) return 0.0;
     if (LightSelfMask > 0.0 && sampleZ > lightView.z - LightSelfMask) return 0.0;
     if (LightCone.y > LightCone.x && distance(sampleView.xyz / sampleView.w, lightView) < 0.30) return 0.0;
-    return smoothstep(edges.x, edges.y, gap) * (1.0 - smoothstep(edges.z, thickness, gap));
-}
-
-// Filter occlusion comparisons, never raw depth: interpolating foreground and
-// background depth would invent an occluder between unrelated surfaces.
-float filteredShadow(vec2 uv, float rayZ, float thickness, vec3 lightView, vec3 edges) {
-    vec2 footprint = TexelSize * 2.0;
-    vec2 grid = uv / footprint - 0.5;
-    vec2 base = (floor(grid) + 0.5) * footprint;
-    vec2 weight = fract(grid);
-    float a = shadowSample(base, rayZ, thickness, lightView, edges);
-    float b = shadowSample(base + vec2(footprint.x, 0.0), rayZ, thickness, lightView, edges);
-    float c = shadowSample(base + vec2(0.0, footprint.y), rayZ, thickness, lightView, edges);
-    float d = shadowSample(base + footprint, rayZ, thickness, lightView, edges);
-    return mix(mix(a, b, weight.x), mix(c, d, weight.x), weight.y);
+    return smoothstep(edges.x, edges.y, farGap) * (1.0 - smoothstep(edges.z, thickness, nearGap));
 }
 
 // The depth buffer only contains the camera-facing skin of the hull. Intersect
@@ -70,9 +58,8 @@ float visibility(vec3 surface, vec3 light, float thickness) {
     }
     limit = clamp(limit, 0.0, 1.0);
     float pixels = length(deltaUv * limit / TexelSize);
-    // Short flashes: one depth fetch per step, with receiver-biased spacing for hand contact shadows.
-    // Keep the branch outside the loop so persistent lights retain their four-tap filter.
-    if (MuzzleFlash != 0) {
+    // Keep the cheap contact path local. A short lifetime doesn't imply a short shadow ray.
+    if (MuzzleFlash != 0 && (Frame.w > 0.5 || LightRadius <= 6.0)) {
         bool hand = Frame.w > 0.5;
         int count = int(clamp(ceil(pixels * 0.33), 2.0, hand ? 8.0 : 16.0));
         vec3 soft = vec3(0.025, 0.075, thickness * 0.7);
@@ -83,20 +70,28 @@ float visibility(vec3 surface, vec3 light, float thickness) {
             float u = (float(i) + 0.5) / float(count);
             float t = (hand ? u * (0.5 + 0.5 * u) : u) * limit;
             vec2 zw = mix(startZW, endZW, t);
-            blocked = max(blocked, shadowSample(startUv + deltaUv * t, zw.x / zw.y, thickness, light, soft));
+            blocked = max(blocked, shadowSample(startUv + deltaUv * t, vec2(zw.x / zw.y), thickness, light, soft));
             if (blocked >= 0.995) return 0.0;
         }
         return 1.0 - blocked;
     }
-    int steps = int(clamp(ceil(pixels), 16.0, 128.0));
-    vec3 edges = vec3(0.035, 0.16, thickness * 0.65);
+    // Sample native depth texels, not a half-resolution grid that can skip stair edges.
+    // Large flashes scale with the segment length instead of sharing the 16-tap contact path.
+    float density = MuzzleFlash != 0 ? max(16.0, distance(surface, end) * 6.0) : 384.0;
+    int steps = int(clamp(ceil(min(pixels, density)), 2.0, 384.0));
+    float stride = limit / float(steps);
+    vec2 startZW = vec2(surface.z, 1.0) / startClip.w;
+    vec2 endZW = vec2(end.z, 1.0) / endClip.w;
+    vec3 edges = vec3(0.035, 0.12, thickness * 0.7);
     float visible = 1.0;
-    for (int i = 0; i < steps; i++) {
-        float t = (float(i) + 0.5) / float(steps) * limit;
-        vec2 uv = startUv + deltaUv * t;
-        float reciprocalW = mix(1.0 / startClip.w, 1.0 / endClip.w, t);
-        float rayZ = mix(surface.z / startClip.w, end.z / endClip.w, t) / reciprocalW;
-        visible = min(visible, 1.0 - filteredShadow(uv, rayZ, thickness, light, edges));
+    float prevZ = surface.z;
+    for (int i = 1; i <= steps; i++) {
+        float t = float(i) * stride;
+        vec2 uv = startUv + deltaUv * (t - 0.5 * stride);
+        vec2 zw = mix(startZW, endZW, t);
+        float nextZ = zw.x / zw.y;
+        visible = min(visible, 1.0 - shadowSample(uv, vec2(prevZ, nextZ), thickness, light, edges));
+        prevZ = nextZ;
         if (visible <= 0.005) return 0.0;
     }
     return visible;

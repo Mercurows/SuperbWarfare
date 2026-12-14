@@ -3,11 +3,12 @@
 layout(std140) uniform BlastFrame {
     mat4 Projection;
     mat4 View;
-    vec4 bursts[64]; // camera-relative origin + animation time, then seed, scale, LARGE flag, spare
+    vec4 bursts[128]; // camera-relative origin + animation time, then seed, scale, LARGE flag, spare, then base and crown light
 };
 
 out vec2 local;
 out float plumeHeight;
+out vec3 smokeLight;
 out vec2 pixelGrid;
 flat out float gridScale;
 flat out mat2 gridToLocal;
@@ -27,7 +28,7 @@ float hash(float x) {
 void main() {
     const int instancesPerBurst = 176;
     int slot = gl_InstanceID % instancesPerBurst;
-    int base = gl_InstanceID / instancesPerBurst * 2;
+    int base = gl_InstanceID / instancesPerBurst * 4;
     // Composite the extra billows above the core but below flashes and sparks.
     int n = slot < 42 ? slot : (slot < 90 ? slot + 86 : slot - 48);
     vec4 burst = bursts[base];
@@ -282,6 +283,10 @@ void main() {
     vec2 delta = mat2(cs,sn,-sn,cs)*(corners[gl_VertexID]*size);
     // Height above the burst, independent of billboard rotation and camera pitch.
     plumeHeight = offset.y + dot(View[1].xy,delta);
+    // Interpolate in world height. Only the initial flash lights the smoke from within.
+    vec3 ambient = mix(bursts[base+2].rgb, bursts[base+3].rgb, clamp((plumeHeight-1.0)/7.0,0.0,1.0));
+    float flash = bursts[base+1].w; // same fireball envelope as the world light
+    smokeLight = mix(ambient,vec3(1.0),flash*vec3(.90,.57,.27));
     center.xy += delta*scale;
     // All sheets share one square lattice projected onto the burst's view plane.
     // Undo each sheet's rotation and mirroring only when looking up its atlas data.

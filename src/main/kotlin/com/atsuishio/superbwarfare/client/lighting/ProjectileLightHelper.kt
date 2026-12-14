@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.entity.projectile.*
-import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
@@ -21,9 +20,6 @@ import net.minecraftforge.api.distmarker.OnlyIn
  */
 @OnlyIn(Dist.CLIENT)
 object ProjectileLightHelper {
-    private const val TRAIL_CULL_SQ = 128.0 * 128.0
-    private const val EXPLODE_CULL_SQ = 192.0 * 192.0
-
     /**
      * @param level     peak light level per trail point
      * @param minLevel  minimum before expiry（保留字段，屏幕空间光按 level 计算强度）
@@ -105,7 +101,6 @@ object ProjectileLightHelper {
         val player = mc.player ?: return
 
         val currentPos = entity.position()
-        if (player.distanceToSqr(currentPos.x, currentPos.y, currentPos.z) > TRAIL_CULL_SQ) return
         if (entity.level() !== level) return
 
         val center = currentPos.add(0.0, entity.bbHeight * 0.5, 0.0)
@@ -152,8 +147,7 @@ object ProjectileLightHelper {
     @JvmStatic
     fun emitExplosionFlashDirect(level: Level, center: Vec3, radius: Float) {
         if (radius <= 0f) return
-        val player = localPlayer ?: return
-        if (player.distanceToSqr(center.x, center.y, center.z) > EXPLODE_CULL_SQ) return
+        if (level !== mc.level) return
 
         val lightRadius = (radius * 2.4f).coerceIn(6f, 80f)
         val duration = if (radius >= 5f) 6 else 4

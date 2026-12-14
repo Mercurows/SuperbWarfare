@@ -3,12 +3,13 @@
 layout(std140) uniform BlastFrame {
     mat4 Projection;
     mat4 View;
-    vec4 bursts[64];
+    vec4 bursts[128];
 };
 uniform sampler2D BlastAtlas;
 uniform sampler2D SceneDepth;
 in vec2 local;
 in float plumeHeight;
+in vec3 smokeLight;
 flat in vec4 layer;
 flat in float age;
 flat in float ember;
@@ -152,7 +153,7 @@ void main() {
         vec3 dust = mix(vec3(.135,.078,.059),vec3(.43,.305,.22),tone);
         // Let curls of brown dust and soot overlap instead of cutting at one height.
         float h = plumeHeight + (puff.r-.45)*1.18 + (islands-.5)*1.45 + (.5-puff.a)*.55;
-        rgb = mix(dust,soot,smoothstep(-.38,1.65,h));
+        rgb = mix(dust,soot,smoothstep(-.38,1.65,h))*smokeLight;
         alpha = mix(.65,1.0,step(.31,puff.a));
         rgb += vec3(.23,.065,.008)*step(.27,puff.b)*(1.0-smoothstep(.03,.59,age));
         if (layer.w > .5) {
@@ -206,7 +207,7 @@ void main() {
         }
     } else {
         alpha = 1.0;
-        rgb = mix(vec3(.052,.039,.032),vec3(.19,.135,.091),step(.3,local.y));
+        rgb = mix(vec3(.052,.039,.032),vec3(.19,.135,.091),step(.3,local.y))*smokeLight;
     }
     fragColor = vec4(rgb,alpha)*fade;
 }

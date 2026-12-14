@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.lighting
 
+import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import net.minecraft.client.Minecraft
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
@@ -17,8 +18,6 @@ import net.minecraftforge.api.distmarker.OnlyIn
  */
 @OnlyIn(Dist.CLIENT)
 object WorldLightHandler {
-    // Candidate pool, not the render budget. A burst must not evict all nearby steady lights.
-    private const val MAX_SOURCES = 512
     private var world: net.minecraft.client.multiplayer.ClientLevel? = null
 
     private fun syncWorld() {
@@ -49,6 +48,7 @@ object WorldLightHandler {
         val followOffset: Vec3 = Vec3.ZERO,
     )
 
+    private var cleanupTick = Long.MIN_VALUE
     private val entries = LinkedHashMap<Any, Entry>()
 
     private fun time(): Double {
@@ -79,19 +79,15 @@ object WorldLightHandler {
         follow: Entity? = null,
         followOffset: Vec3 = if (follow == null) Vec3.ZERO else position.subtract(follow.position()),
     ) {
-        if (strength <= 0f || radius <= 0f || durationTicks <= 0) return
+        if (!DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() || strength <= 0f || radius <= 0f || durationTicks <= 0) return
         val dir = if (direction.lengthSqr() > 1e-8) direction.normalize() else Vec3.ZERO
         syncWorld()
         if (world == null || (follow != null && follow.level() !== world)) return
-        if (key !in entries && entries.size >= MAX_SOURCES) {
-            val now = time()
-            entries.values.removeIf { now - it.start >= it.duration || it.follow?.isRemoved == true }
-            if (entries.size >= MAX_SOURCES) {
-                val camera = Minecraft.getInstance().gameRenderer.mainCamera.position
-                val farthest = entries.maxBy { it.value.position.distanceToSqr(camera) }
-                if (position.distanceToSqr(camera) >= farthest.value.position.distanceToSqr(camera)) return
-                entries.remove(farthest.key)
-            }
+        // Expire old entries even when rendering is suspended (e.g. a missing depth texture).
+        val tick = world!!.gameTime
+        if (tick != cleanupTick) {
+            cleanupTick = tick
+            entries.values.removeIf { tick - it.start >= it.duration || it.follow?.isRemoved == true }
         }
         entries[key] = Entry(
             // Light 的 start/duration 都是 tick 单位（与 GunMuzzleLightHandler.envelope、gameTime 一致），
