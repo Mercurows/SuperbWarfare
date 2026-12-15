@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.script
 
-import com.atsuishio.superbwarfare.entity.vehicle.SodayoPickUpRocketEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TowEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -61,7 +60,6 @@ object VehicleRenderProxy {
 
     fun getLoadedAmmo(vehicle: VehicleEntity): List<Int>? = when (vehicle) {
         is Type63Entity -> vehicle.entityData.get(Type63Entity.LOADED_AMMO)
-        is SodayoPickUpRocketEntity -> vehicle.entityData.get(SodayoPickUpRocketEntity.LOADED_AMMO)
         else -> null
     }
 }

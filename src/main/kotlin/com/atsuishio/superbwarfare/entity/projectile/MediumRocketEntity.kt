@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.entity.projectile
 
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.init.ModDamageTypes.causeBurnDamage
 import com.atsuishio.superbwarfare.init.ModDamageTypes.causeProjectileHitDamage
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
@@ -20,6 +21,7 @@ import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.state.BlockState
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
@@ -61,6 +63,40 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
         this.type = type
         this.spreadAmount = spreadAmount
         this.spreadAngle = spreadAngle
+    }
+
+    // 载具在 shoot 后才写入来源。仅新发射的弹体携带此方向，读档时不重放尾焰。
+    private var pendingBackblast: Vec3? = null
+
+    override fun shoot(pX: Double, pY: Double, pZ: Double, pVelocity: Float, pInaccuracy: Float) {
+        super.shoot(pX, pY, pZ, pVelocity, pInaccuracy)
+        if (level() is ServerLevel && pVelocity > 0f) {
+            pendingBackblast = Vec3(pX, pY, pZ).normalize().reverse()
+        }
+    }
+
+    override fun onAddedToWorld() {
+        super.onAddedToWorld()
+        val level = level() as? ServerLevel ?: return
+        val rear = pendingBackblast ?: return
+        pendingBackblast = null
+        if (rear == Vec3.ZERO) return
+
+        val launcher = sourceVehicleId?.let { level.getEntity(it) }
+        val origin = position()
+        val forward = rear.reverse()
+        ParticleTool.spawnMediumCannonMuzzleParticles(rear, origin.add(rear.scale(0.5)), level, launcher)
+        ParticleTool.spawnMediumCannonMuzzleParticles(rear, origin.add(rear.scale(1.5)), level, launcher)
+        ParticleTool.spawnMediumCannonMuzzleParticles(forward, origin.add(forward.scale(1.5)), level, launcher)
+
+        val area = AABB(origin, origin).inflate(0.75).move(rear.scale(2.0)).expandTowards(rear.scale(5.0))
+        val damageSource = causeBurnDamage(level.registryAccess(), owner)
+        for (target in level.getEntities(this, area) { launcher == null || !it.isPassengerOfSameVehicle(launcher) }) {
+            val distance = target.distanceTo(this)
+            target.hurt(damageSource, 30f - 2f * distance)
+            val force = (4.0 - 0.7 * distance).coerceAtLeast(0.0)
+            target.push(force * rear.x, force * rear.y, force * rear.z)
+        }
     }
 
     override fun getDefaultItem(): Item {
