@@ -41,6 +41,7 @@
       "Position": "seat_3",
       "IsEnclosed": true,
       "RotateWithVehicle": true,
+      "CanRotateHead": false,
       "MinPitch": -20,
       "MaxPitch": 60,
       "Sensitivity": [0.57, 0.75, 0.9],
@@ -317,7 +318,6 @@
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
       "TurnSpeed": [45, 45],
-      "TurretYawRange": [-100, 100],
       "BarrelPitchRange": [-20, 60],
       "MaxHealth": 60,
       "Parent": "head"

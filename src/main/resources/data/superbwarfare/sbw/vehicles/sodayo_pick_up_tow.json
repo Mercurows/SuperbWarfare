@@ -3,36 +3,22 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [1, 0.5, 2.875],
-      "Part": "WheelLeft"
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [-1, 0.5, 2.875],
-      "Part": "WheelRight"
+      "Bone": "obb_turret",
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [1, 0.5, -1.28],
-      "Part": "WheelLeft"
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [-1, 0.5, -1.28],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [1.1875, 0.5, 3.41],
-      "Position": [0, 1, 0.593]
-    },
-    {
-      "Size": [1.1875, 0.375, 0.1875],
-      "Position": [0, 1.875, 0.375]
-    },
-    {
-      "Size": [1.1875, 0.094, 0.34375],
-      "Position": [0, 2.15625, 0.9]
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -70,13 +56,14 @@
       "Pose": "Tow",
       "CameraPos": {
         "Position": "camera_seat_3",
-        "Direction": "Barrel:main"
+        "Direction": "barrel"
       },
       "Weapons": ["Missile"],
       "Sensitivity": [0.55, 0.75, 1],
       "DismountInfo": {
         "Position": "dismount_3"
       },
+      "HideTurretsInAiming": ["main"],
       "Turrets": ["main"]
     }
   ],
@@ -97,8 +84,7 @@
       "Velocity": 3,
       "ShootShake": [6, 6, 14],
       "ShootPos": {
-        "Positions": ["muzzle_missile_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": ["muzzle_missile_1"]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bmp_2_missile_fire_1p",

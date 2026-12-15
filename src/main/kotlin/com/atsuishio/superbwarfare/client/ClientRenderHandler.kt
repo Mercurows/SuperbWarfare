@@ -307,7 +307,6 @@ object ClientRenderHandler {
         event.registerBelowAll(MortarInfoOverlay.ID, MortarInfoOverlay)
         event.registerBelowAll(DeployWeaponTipOverlay.ID, DeployWeaponTipOverlay)
         event.registerBelowAll(Type63InfoOverlay.ID, Type63InfoOverlay)
-        event.registerBelowAll(SodayoRocketInfoOverlay.ID, SodayoRocketInfoOverlay)
     }
 
     @SubscribeEvent

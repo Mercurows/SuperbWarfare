@@ -7,7 +7,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.calculat
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getSubmergedHeight
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
-import com.atsuishio.superbwarfare.init.ModDamageTypes.causeBurnDamage
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModSerializers
 import com.atsuishio.superbwarfare.init.ModSounds
@@ -16,7 +15,6 @@ import com.atsuishio.superbwarfare.item.projectile.MediumRocketItem
 import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.OBB.Companion.getLookingObb
 import com.atsuishio.superbwarfare.tools.OBB.Companion.vector3dToVec3
-import com.atsuishio.superbwarfare.tools.ParticleTool.spawnMediumCannonMuzzleParticles
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
@@ -27,14 +25,11 @@ import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.entity.EntityTypeTest
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Math
 import kotlin.math.abs
@@ -341,6 +336,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         entityToSpawn.durability(gunData.get(GunProp.AP_DURABILITY))
         entityToSpawn.setCustomGravity(shootGravity)
         entityToSpawn.owner = player
+        entityToSpawn.sourceVehicleId = uuid
 
         val barrelVector = getBarrelVector(0, 1f)
         entityToSpawn.shoot(barrelVector.x, barrelVector.y, barrelVector.z, shootVelocity, shootSpread)
@@ -360,36 +356,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
             )
         }
 
-        val ab = AABB(boundingBox.center, boundingBox.center).inflate(0.75)
-            .move(barrelVector.scale(-2.0)).expandTowards(barrelVector.scale(-5.0))
-
-        // 尾焰
-        for (entity in level().getEntities(
-            EntityTypeTest.forClass(Entity::class.java),
-            ab
-        ) { it !== this }) {
-            entity.hurt(causeBurnDamage(entity.level().registryAccess(), player), 30 - 2 * entity.distanceTo(this))
-            val force = 4 - 0.7 * entity.distanceTo(this)
-            entity.push(-force * barrelVector.x, -force * barrelVector.y, -force * barrelVector.z)
-        }
-
         cooldown = 10
-        val level = this.level()
-        if (level is ServerLevel) {
-            spawnMediumCannonMuzzleParticles(
-                barrelVector.scale(-1.0),
-                shootPos.add(barrelVector.scale(-0.5)),
-                level,
-                this
-            )
-            spawnMediumCannonMuzzleParticles(
-                barrelVector.scale(-1.0),
-                shootPos.add(barrelVector.scale(-1.5)),
-                level,
-                this
-            )
-            spawnMediumCannonMuzzleParticles(barrelVector, shootPos.add(barrelVector.scale(1.5)), level, this)
-        }
 
         gunData.shakePlayers(this)
     }

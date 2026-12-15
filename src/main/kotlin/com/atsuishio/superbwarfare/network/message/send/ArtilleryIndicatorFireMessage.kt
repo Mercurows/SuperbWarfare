@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.network.message.send
 
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
-import com.atsuishio.superbwarfare.entity.vehicle.SodayoPickUpRocketEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModItems
@@ -46,10 +45,6 @@ object ArtilleryIndicatorFireMessage : ServerPacketPayload() {
                         entity.resetTarget("Main")
                     }
                 }
-            }
-
-            if (entity is SodayoPickUpRocketEntity) {
-                entity.vehicleShoot(player, "Main", entity.targetPos.center)
             }
         }
     }

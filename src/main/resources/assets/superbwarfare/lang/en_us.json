@@ -1520,6 +1520,9 @@
   "weapon.superbwarfare.laser_semi": "LASER %1$s Semi",
   "weapon.superbwarfare.laser_auto": "LASER %1$s Auto",
   "weapon.superbwarfare.mortar_shell": "Mortar Shells %1$s",
+  "weapon.superbwarfare.107mm_rocket_ap": "107MM AP Rocket %1$s",
+  "weapon.superbwarfare.107mm_rocket_he": "107MM HE Rocket %1$s",
+  "weapon.superbwarfare.107mm_rocket_cm": "107MM CM Rocket %1$s",
 
   "rarity.superbwarfare_legendary": "Legendary",
   "rarity.superbwarfare_superb": "Superb",

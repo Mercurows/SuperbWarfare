@@ -3,128 +3,22 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [1, 0.5, 2.875],
-      "Part": "WheelLeft"
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [-1, 0.5, 2.875],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [1, 0.5, -1.28],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [0.25, 0.5, 0.5],
-      "Position": [-1, 0.5, -1.28],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [1.1875, 0.5, 3.41],
-      "Position": [0, 1, 0.593]
-    },
-    {
-      "Size": [1.1875, 0.375, 0.1875],
-      "Position": [0, 1.875, 0.375]
-    },
-    {
-      "Size": [1.1875, 0.094, 0.34375],
-      "Position": [0, 2.15625, 0.9]
-    },
-    {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [0.4765625, 0.3515625, 0.7578125],
-      "Position": [0, 0, 0.3740625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main",
       "Turret": "main"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
-    },
-    {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -139,64 +33,108 @@
       "MaxYaw": 80,
       "DismountInfo": {
         "Position": "dismount_1"
-      },
-      "Turrets": ["main"]
+      }
     },
     {
       "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
-      "MinPitch": -60,
+      "CanRotateHead": false,
+      "MinPitch": -10,
       "MaxPitch": 60,
-      "MinYaw": -80,
-      "MaxYaw": 80,
       "DismountInfo": {
         "Position": "dismount_2"
-      }
+      },
+      "CameraPos": {
+        "Position": "camera_pos",
+        "ZoomPosition": "zoom_pos",
+        "Direction": "zoom_pos",
+        "ThirdPersonPosition": "3p_pos"
+      },
+      "Sensitivity": [0.53, 0.71, 0.9],
+      "HideTurretsInAiming": ["main"],
+      "Weapons": ["Main"],
+      "Turrets": ["main"]
     }
   ],
   "Weapons": {
-    "@Rocket": {
+    "Main": {
+      "DefaultZoom": 3,
+      "DefaultFireMode": "Auto",
+      "AvailableFireModes": "Auto",
+      "Magazine": 12,
+      "EmptyReloadTime": 240,
+      "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
+      "Projectile": "superbwarfare:medium_rocket",
+      "Name": "weapon.superbwarfare.107mm_rocket_ap",
+      "RPM": 300,
+      "Damage": 500,
+      "ExplosionDamage": 100,
+      "ExplosionRadius": 5,
+      "ShellType": "AP",
+      "NoHitTicks": 1,
       "Velocity": 10,
-      "Gravity": 0.05,
       "Spread": 0.5,
       "ShootShake": [8, 8, 20],
-      "AmmoType": "superbwarfare:medium_rocket_ap",
+      "Crosshair": "@VehicleDynamicCross",
+      "CrosshairZooming": "@VehicleCnHpjZooming",
+      "AmmoType": [
+        "superbwarfare:medium_rocket_ap",
+        {
+          "Ammo": "superbwarfare:medium_rocket_he",
+          "Override": {
+            "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/he_shell.png",
+            "Damage": 200,
+            "ExplosionDamage": 200,
+            "ExplosionRadius": 12,
+            "ShellType": "HE",
+            "Name": "weapon.superbwarfare.107mm_rocket_he"
+          }
+        },
+        {
+          "Ammo": "superbwarfare:medium_rocket_cm",
+          "Override": {
+            "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cm_shell.png",
+            "Damage": 300,
+            "ExplosionDamage": 300,
+            "ExplosionRadius": 6,
+            "ShellType": "CM",
+            "SpreadAmount": 12,
+            "Name": "weapon.superbwarfare.107mm_rocket_cm"
+          }
+        }
+      ],
       "SoundInfo": {
+        "Fire1P": "superbwarfare:medium_rocket_fire",
         "Fire3P": "superbwarfare:medium_rocket_fire",
         "VehicleReload3p": "ty63_reload"
       },
       "ShootPos": {
-        "Positions": ["muzzle__rocket_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": [
+          "dummy_1_0_1",
+          "dummy_1_0_2",
+          "dummy_1_0_3",
+          "dummy_1_0_4",
+          "dummy_1_0_5",
+          "dummy_1_0_6",
+          "dummy_1_0_7",
+          "dummy_1_0_8",
+          "dummy_1_0_9",
+          "dummy_1_0_10",
+          "dummy_1_0_11",
+          "dummy_1_0_12"
+        ],
+        "ShootPositionForHud": "barrel",
+        "BoundUpWithAmmoAmount": true
+      },
+      "ProjectileDummyInfo": {
+        "Offset": [0, -0.25, -0.9],
+        "Rotate": [0, 0, 0],
+        "Scale": [1, 1, 1],
+        "HideDummyWhileZooming": true
       },
       "SoundRadius": 8
-    },
-    "Main": {
-      "Template": "@Rocket"
-    },
-    "AP": {
-      "Template": "@Rocket",
-      "Damage": 500,
-      "ExplosionDamage": 100,
-      "ExplosionRadius": 5,
-      "ShellType": "AP"
-    },
-    "HE": {
-      "Template": "@Rocket",
-      "Damage": 200,
-      "ExplosionDamage": 200,
-      "ExplosionRadius": 12,
-      "ShellType": "HE"
-    },
-    "CM": {
-      "Template": "@Rocket",
-      "Damage": 300,
-      "ExplosionDamage": 300,
-      "ExplosionRadius": 6,
-      "ShellType": "CM",
-      "SpreadAmount": 12
     }
   },
   "EngineType": "Wheel",
@@ -245,7 +183,7 @@
     "@#superbwarfare:aa_missile * 1.5",
     "$entity.getSourceAngle(source, 0.25) * damage"
   ],
-  "VehicleContainerType": "Special",
+  "VehicleContainerType": "Mini",
   "DestroyInfo": {
     "ExplosionDamage": 40,
     "ExplosionRadius": 5
@@ -264,9 +202,10 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [4, 4],
+      "TurnSpeed": [6, 6],
       "BarrelPitchRange": [-10, 60],
-      "HasTurnSounds": false
+      "HasTurnSounds": false,
+      "Stabilized": false
     }
   ]
 }
