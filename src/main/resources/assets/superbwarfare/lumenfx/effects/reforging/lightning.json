@@ -1,0 +1,120 @@
+{
+  "format_version": 1,
+  "materials": {
+    "core": {
+      "fragment_shader": "lumenfx:core/effect",
+      "textures": { "Sampler0": "superbwarfare:textures/vfx/reforging/spark.png" },
+      "blend": "additive",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    },
+    "spark": {
+      "fragment_shader": "lumenfx:core/effect",
+      "textures": { "Sampler0": "superbwarfare:textures/vfx/reforging/spark.png" },
+      "blend": "alpha",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    },
+    "forks": {
+      "fragment_shader": "lumenfx:core/effect",
+      "textures": { "Sampler0": "superbwarfare:textures/vfx/reforging/forks.png" },
+      "blend": "additive",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    }
+  },
+  "emitters": [
+    {
+      "name": "plasma",
+      "renderer": "sprite",
+      "material": "core",
+      "local_space": true,
+      "duration": 1,
+      "loop": true,
+      "max_particles": 2,
+      "rate": 5,
+      "lifetime": 0.4,
+      "width": 1.75,
+      "height": 1.75,
+      "color": [
+        0.72, 0.94, 1,
+        {
+          "keys": [
+            { "time": 0, "value": 0 },
+            { "time": 0.18, "value": 1 },
+            { "time": 0.5, "value": 0.92 },
+            { "time": 1, "value": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "discharge",
+      "renderer": "sprite",
+      "material": "forks",
+      "local_space": true,
+      "duration": 1,
+      "loop": true,
+      "max_particles": 2,
+      "rate": 11,
+      "lifetime": 0.17,
+      "width": 3.4,
+      "height": 3.4,
+      "color": [
+        1,
+        1,
+        1,
+        {
+          "keys": [
+            { "time": 0, "value": 0 },
+            { "time": 0.16, "value": 1 },
+            { "time": 0.55, "value": 0.62 },
+            { "time": 1, "value": 0 }
+          ]
+        }
+      ],
+      "rotation": { "min": 0, "max": 6.283 },
+      "angular_velocity": 1.4
+    },
+    {
+      "name": "embers",
+      "renderer": "sprite",
+      "material": "spark",
+      "local_space": true,
+      "duration": 1,
+      "loop": true,
+      "max_particles": 14,
+      "rate": 28,
+      "lifetime": 0.46,
+      "width": 0.18,
+      "height": 0.18,
+      "color": [
+        0.46,
+        0.89,
+        1,
+        {
+          "keys": [
+            { "time": 0, "value": 0 },
+            { "time": 0.16, "value": 1 },
+            { "time": 0.55, "value": 0.62 },
+            { "time": 1, "value": 0 }
+          ]
+        }
+      ],
+      "shape": { "type": "sphere", "size": [ 1.05, 1.05, 1.05 ], "surface": true },
+      "velocity_min": [ -0.45, -0.3, -0.45 ],
+      "velocity_max": [ 0.45, 0.3, 0.45 ],
+      "drag": 2.8,
+      "size_over_life": {
+        "keys": [
+          { "time": 0, "value": 0.45 },
+          { "time": 0.2, "value": 1 },
+          { "time": 1, "value": 0.08 }
+        ]
+      }
+    }
+  ]
+}

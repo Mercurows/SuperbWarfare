@@ -1,0 +1,116 @@
+{
+  "format_version": 1,
+  "materials": {
+    "lens": {
+      "fragment_shader": "superbwarfare:vfx/gravity_lens",
+      "scene_color": true,
+      "blend": "alpha",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    },
+    "pulse": {
+      "fragment_shader": "lumenfx:core/effect",
+      "textures": { "Sampler0": "superbwarfare:textures/vfx/reforging/pulse.png" },
+      "blend": "additive",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    },
+    "spark": {
+      "fragment_shader": "lumenfx:core/effect",
+      "textures": { "Sampler0": "superbwarfare:textures/vfx/reforging/spark.png" },
+      "blend": "alpha",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    }
+  },
+  "emitters": [
+    {
+      "name": "lensing",
+      "renderer": "sprite",
+      "material": "lens",
+      "local_space": true,
+      "duration": 600,
+      "loop": true,
+      "max_particles": 1,
+      "rate": 0,
+      "bursts": [{ "time": 0, "min": 1, "max": 1, "cycles": 1 }],
+      "lifetime": 600,
+      "width": 0.72,
+      "height": 0.72,
+      "color": [1, 1, 1, 1]
+    },
+    {
+      "name": "infall",
+      "renderer": "sprite",
+      "material": "pulse",
+      "local_space": true,
+      "duration": 1,
+      "loop": true,
+      "max_particles": 3,
+      "rate": 2,
+      "lifetime": 1.4,
+      "width": 1.2,
+      "height": 1.2,
+      "color": [
+        1,
+        0.54,
+        0.14,
+        {
+          "keys": [
+            { "time": 0, "value": 0 },
+            { "time": 0.16, "value": 1 },
+            { "time": 0.55, "value": 0.62 },
+            { "time": 1, "value": 0 }
+          ]
+        }
+      ],
+      "size_over_life": {
+        "keys": [
+          { "time": 0, "value": 1 },
+          { "time": 0.65, "value": 0.55 },
+          { "time": 1, "value": 0.18 }
+        ]
+      }
+    },
+    {
+      "name": "embers",
+      "renderer": "sprite",
+      "material": "spark",
+      "local_space": true,
+      "duration": 1,
+      "loop": true,
+      "max_particles": 14,
+      "rate": 28,
+      "lifetime": 1.4,
+      "width": 0.065,
+      "height": 0.065,
+      "color": [
+        1,
+        0.76,
+        0.28,
+        {
+          "keys": [
+            { "time": 0, "value": 0 },
+            { "time": 0.16, "value": 1 },
+            { "time": 0.55, "value": 0.62 },
+            { "time": 1, "value": 0 }
+          ]
+        }
+      ],
+      "shape": { "type": "sphere", "size": [ 0.7, 0.7, 0.7 ], "surface": true },
+      "velocity_min": [ -0.45, -0.3, -0.45 ],
+      "velocity_max": [ 0.45, 0.3, 0.45 ],
+      "drag": 2.8,
+      "size_over_life": {
+        "keys": [
+          { "time": 0, "value": 0.45 },
+          { "time": 0.2, "value": 1 },
+          { "time": 1, "value": 0.08 }
+        ]
+      }
+    }
+  ]
+}
