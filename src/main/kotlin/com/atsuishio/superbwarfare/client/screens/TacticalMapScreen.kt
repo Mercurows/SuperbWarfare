@@ -10,11 +10,8 @@ import com.atsuishio.superbwarfare.client.map.context.MarkerPersistence
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
-import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
-import com.atsuishio.superbwarfare.entity.projectile.MissileProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModKeyMappings
-import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.network.message.send.EntityAreaClearMessage
 import com.atsuishio.superbwarfare.network.message.send.EntityClearMessage
 import com.atsuishio.superbwarfare.network.message.send.VehicleFireMessage
@@ -25,8 +22,6 @@ import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.sendPacketToServer
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.vertex.DefaultVertexFormat
-import com.mojang.blaze3d.vertex.VertexFormat
 import com.mojang.math.Axis
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -36,9 +31,7 @@ import net.minecraft.client.renderer.GameRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.entity.vehicle.Boat
 import net.minecraft.world.level.chunk.LevelChunk
-import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import java.util.*
@@ -81,34 +74,7 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
 
         // Textures
         private val COMPASS_ROSE = loc("textures/overlay/tactical_map/compass_rose.png")
-        private val PLAYER_MARKER = loc("textures/overlay/tactical_map/player_marker.png")
-        private val TEAMMATE_MARKER = loc("textures/overlay/tactical_map/vehicle/indicator.png")
         private val POSITION_MARKER = loc("textures/overlay/tactical_map/position_marker.png")
-
-        // Vehicle icons
-        private val ICON_AIRCRAFT = loc("textures/overlay/tactical_map/vehicle/aircraft.png")
-        private val ICON_HELICOPTER = loc("textures/overlay/tactical_map/vehicle/helicopter.png")
-        private val ICON_TANK = loc("textures/overlay/tactical_map/vehicle/tank.png")
-        private val ICON_APC = loc("textures/overlay/tactical_map/vehicle/apc.png")
-        private val ICON_AA = loc("textures/overlay/tactical_map/vehicle/aa.png")
-        private val ICON_CAR = loc("textures/overlay/tactical_map/vehicle/car.png")
-        private val ICON_ARTILLERY = loc("textures/overlay/tactical_map/vehicle/artillery.png")
-        private val ICON_BOAT = loc("textures/overlay/tactical_map/vehicle/boat.png")
-        private val ICON_DEFENSE = loc("textures/overlay/tactical_map/vehicle/defense.png")
-        private val ICON_AIRSHIP = loc("textures/overlay/tactical_map/vehicle/airship.png")
-private val ICON_RC = loc("textures/overlay/tactical_map/vehicle/rc.png")
-        private val ICON_MINE = loc("textures/overlay/tactical_map/vehicle/mine.png")
-        private val ICON_MISSILE = loc("textures/overlay/tactical_map/vehicle/missile.png")
-        private val ICON_MAID = loc("textures/overlay/tactical_map/vehicle/maid.png")
-        private val RADAR_ICON = loc("textures/overlay/tactical_map/radar.png")
-        private val PLAYER_DIRECTION = loc("textures/overlay/tactical_map/player_direction.png")
-
-        // Attack mode
-        private val ATTACK_CURSOR = loc("textures/overlay/tactical_map/attack.png")
-        private val TARGET_FRAME = loc("textures/overlay/tactical_map/target_frame.png")
-        private val TARGET_POS = loc("textures/overlay/tactical_map/target_pos.png")
-        private val CRUISE_MARKER = loc("textures/overlay/tactical_map/cruise_marker.png")
-        private val SEL_TARGET = loc("textures/overlay/tactical_map/sel_target.png")
     }
 
     // Panel layout
@@ -1004,16 +970,6 @@ private val ICON_RC = loc("textures/overlay/tactical_map/vehicle/rc.png")
         else -> 5000
     }
 
-    private fun gridLabel(): String = when {
-        zoom > 2.0 -> "100m"
-        zoom > 1.0 -> "200m"
-        zoom >= 0.5 -> "250m"
-        zoom >= 0.3 -> "500m"
-        zoom >= 0.2 -> "1km"
-        zoom >= 0.15 -> "2km"
-        else -> "5km"
-    }
-
     private fun renderFriendlyMarkers(
         guiGraphics: GuiGraphics,
         player: Player,
@@ -1135,350 +1091,6 @@ private val ICON_RC = loc("textures/overlay/tactical_map/vehicle/rc.png")
         RenderSystem.enableDepthTest()
         RenderSystem.disableBlend()
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-    }
-
-    /**
-     * 在战术地图上渲染队友雷达图标和半透明绿色扇面。
-     * 图层 0（最底层）—— 所有后续添加的图标都应渲染在此层之上。
-     */
-
-    private fun renderRadarsIcon(level: net.minecraft.world.level.Level, scale: Double, guiGraphics: GuiGraphics) {
-        val radars = ClientSyncedEntityHandler.getSyncedRadars(level)
-        if (radars.isEmpty()) return
-
-        // 雷达图标
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        for (radar in radars) {
-            if (radar.showIcon) {
-                val rx = (mapCenterX + (radar.pos.x - viewBlockX) * scale).toFloat()
-                val ry = (mapCenterY + (radar.pos.z - viewBlockZ) * scale).toFloat()
-                val iconSize = 8
-
-                RenderSystem.setShaderColor(1f, 1f, 1f, 0.9f)
-
-                guiGraphics.blit(
-                    RADAR_ICON,
-                    (rx - iconSize / 2).toInt(), (ry - iconSize / 2).toInt(),
-                    0f, 0f, iconSize, iconSize, iconSize, iconSize
-                )
-            }
-
-        }
-
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-    }
-
-    private fun renderRadars(level: net.minecraft.world.level.Level, scale: Double, guiGraphics: GuiGraphics) {
-        val radars = ClientSyncedEntityHandler.getSyncedRadars(level)
-        if (radars.isEmpty()) return
-
-        RenderSystem.disableDepthTest()
-        RenderSystem.depthMask(false)
-        RenderSystem.enableBlend()
-        RenderSystem.defaultBlendFunc()
-
-        // 绘制扇面（始终绘制）
-        RenderSystem.setShader { GameRenderer.getPositionShader() }
-        for (radar in radars) {
-            val rx = (mapCenterX + (radar.pos.x - viewBlockX) * scale).toFloat()
-            val ry = (mapCenterY + (radar.pos.z - viewBlockZ) * scale).toFloat()
-            val pr = (radar.radius * scale).toFloat()
-            val startAngle = (radar.yRot - radar.sweepAngle / 2.0 - 90.0).toFloat()
-            val sweep = radar.sweepAngle.toFloat().coerceIn(0f, 360f)
-            drawFilledSector(guiGraphics, rx, ry, pr, startAngle, sweep)
-        }
-
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-    }
-
-    /** 使用 POSITION shader + TRIANGLE_STRIP 绘制填充扇形（0~360° 即完整圆） */
-    private fun drawFilledSector(
-        guiGraphics: GuiGraphics,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        startDeg: Float,
-        sweepDeg: Float
-    ) {
-        if (radius < 2f || sweepDeg <= 0f) return
-        RenderSystem.setShaderColor(0f, 1f, 0f, 0.2f)
-
-        val pose = guiGraphics.pose()
-        pose.pushPose()
-        pose.translate(cx, cy, 0f)
-
-        val tess = com.mojang.blaze3d.vertex.Tesselator.getInstance()
-        val buf = tess.builder
-        // 根据屏幕像素弧长动态计算分段数，小扇面少三角形以优化性能，允许棱角感
-        val arcPixels = sweepDeg / 180f * kotlin.math.PI.toFloat() * radius
-        val steps = (arcPixels / 30f).toInt().coerceIn(3, 12)
-        buf.begin(
-            VertexFormat.Mode.TRIANGLE_STRIP,
-            DefaultVertexFormat.POSITION
-        )
-        val matrix = pose.last().pose()
-
-        for (i in 0..steps) {
-            val angleRad = Math.toRadians((startDeg + sweepDeg * i / steps).toDouble())
-            val x = (kotlin.math.cos(angleRad) * radius).toFloat()
-            val y = (kotlin.math.sin(angleRad) * radius).toFloat()
-            buf.vertex(matrix, x, y, 0f).endVertex()
-            buf.vertex(matrix, 0f, 0f, 0f).endVertex()
-        }
-        tess.end()
-        pose.popPose()
-    }
-
-    /** Liang-Barsky 线裁剪：将屏幕空间线段裁剪到地图可视区域，返回本地虚线坐标范围 */
-    private fun clipDashRange(sx: Float, sy: Float, ex: Float, ey: Float): Pair<Int, Int>? {
-        val cx1 = mapLeft.toFloat()
-        val cx2 = (mapLeft + mapAreaW).toFloat()
-        val cy1 = mapTop.toFloat()
-        val cy2 = (mapTop + mapAreaH).toFloat()
-
-        val edgeP = floatArrayOf(-(ex - sx), ex - sx, -(ey - sy), ey - sy)
-        val edgeQ = floatArrayOf(sx - cx1, cx2 - sx, sy - cy1, cy2 - sy)
-        var tMin = 0f
-        var tMax = 1f
-
-        for (i in 0 until 4) {
-            if (edgeP[i] == 0f) {
-                if (edgeQ[i] < 0) return null
-            } else {
-                val t = edgeQ[i] / edgeP[i]
-                if (edgeP[i] < 0) tMin = maxOf(tMin, t) else tMax = minOf(tMax, t)
-            }
-        }
-        if (tMin > tMax) return null
-        val dx = ex - sx
-        val dy = ey - sy
-        val len = kotlin.math.sqrt((dx * dx + dy * dy).toDouble()).toFloat()
-        val half = (len / 2f).toInt()
-        val lo = (-half + tMin * len).toInt()
-        val hi = (-half + tMax * len).toInt()
-        return maxOf(-half, lo) to minOf(half, hi)
-    }
-
-    private fun renderTargetPos(
-        targetPos: Vec3,
-        scale: Double,
-        screenX: Float,
-        screenY: Float,
-        guiGraphics: GuiGraphics,
-        entity: Entity
-    ) {
-        val tdx = targetPos.x - viewBlockX
-        val tdz = targetPos.z - viewBlockZ
-        val targetScreenX = (mapCenterX + tdx * scale).toFloat()
-        val targetScreenY = (mapCenterY + tdz * scale).toFloat()
-
-        // 红色虚线（裁剪到地图可视区域）
-        val ldx = targetScreenX - screenX
-        val ldy = targetScreenY - screenY
-        val len = kotlin.math.sqrt((ldx * ldx + ldy * ldy).toDouble()).toFloat()
-        if (len > 2f) {
-            val range = clipDashRange(screenX, screenY, targetScreenX, targetScreenY) ?: return
-            val angle = atan2(ldy.toDouble(), ldx.toDouble())
-            val midX = ((screenX + targetScreenX) / 2f)
-            val midY = ((screenY + targetScreenY) / 2f)
-            val dashColor = 0xAAFF0000.toInt()
-            val linePose = guiGraphics.pose()
-            linePose.pushPose()
-            linePose.translate(midX, midY, 0f)
-            linePose.rotateAround(Axis.ZP.rotationDegrees(Math.toDegrees(angle).toFloat()), 0f, 0f, 0f)
-            var x = range.first
-            while (x < range.second) {
-                guiGraphics.fill(x, 0, x + 1, 1, dashColor)
-                x += 2
-            }
-            linePose.popPose()
-
-            // 距离标注
-            val font = minecraft!!.font
-            val dist =
-                kotlin.math.sqrt((targetPos.x - entity.x) * (targetPos.x - entity.x) + (targetPos.z - entity.z) * (targetPos.z - entity.z))
-            val label = "${dist.toInt()}m"
-            guiGraphics.drawString(
-                font,
-                label,
-                (targetScreenX + 10).toInt(),
-                (targetScreenY + 6).toInt(),
-                0xFFFF0000.toInt(),
-                true
-            )
-        }
-
-        // 目标位置贴图 16x16，呼吸缩放 + 慢速顺时针旋转
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-        val time = System.currentTimeMillis() / 1000.0
-        val breathScale = (1.0 + 0.25 * kotlin.math.sin(time * 4.0)).toFloat()  // ~1.5s 周期, 0.75~1.25
-        val targetPose = guiGraphics.pose()
-        targetPose.pushPose()
-        targetPose.translate(targetScreenX, targetScreenY, 0f)
-        targetPose.scale(breathScale, breathScale, 1f)
-        guiGraphics.blit(TARGET_POS, -8, -8, 0f, 0f, 16, 16, 16, 16)
-        targetPose.popPose()
-    }
-
-    /**
-     * 在战术地图上渲染单个实体图标（含颜色染色、导弹目标位置、盘旋巡航点）。
-     */
-    private fun renderMapEntity(
-        entity: Entity,
-        level: net.minecraft.world.level.Level,
-        scale: Double,
-        pPartialTick: Float,
-        guiGraphics: GuiGraphics,
-        tintColor: Int
-    ) {
-        val r = ((tintColor shr 16) and 0xFF) / 255f
-        val g = ((tintColor shr 8) and 0xFF) / 255f
-        val b = (tintColor and 0xFF) / 255f
-
-        val dx = entity.x - viewBlockX
-        val dz = entity.z - viewBlockZ
-        val screenX = mapCenterX + (dx * scale).toFloat()
-        val screenY = mapCenterY + (dz * scale).toFloat()
-        val icon = getVehicleIcon(entity)
-        val iconSize = 12
-
-        val clampedX = screenX.coerceIn((mapLeft + 4).toFloat(), (mapLeft + mapAreaW - 4).toFloat())
-        val clampedY = screenY.coerceIn((mapTop + 4).toFloat(), (mapTop + mapAreaH - 4).toFloat())
-        val alpha = if (screenX == clampedX && screenY == clampedY) 1f else 0.5f
-
-        RenderSystem.disableDepthTest()
-        RenderSystem.depthMask(false)
-        RenderSystem.enableBlend()
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.blendFuncSeparate(
-            GlStateManager.SourceFactor.SRC_ALPHA,
-            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-            GlStateManager.SourceFactor.ONE,
-            GlStateManager.DestFactor.ZERO
-        )
-        RenderSystem.setShaderColor(r, g, b, alpha)
-
-        val pose = guiGraphics.pose()
-        pose.pushPose()
-        pose.translate(clampedX, clampedY, 0f)
-        if (entity is VehicleEntity || entity is MissileProjectile) {
-            pose.rotateAround(Axis.ZP.rotationDegrees(entity.yRot + 180f), 0f, 0f, 0f)
-        }
-        guiGraphics.blit(icon, -iconSize / 2, -iconSize / 2, 0f, 0f, iconSize, iconSize, iconSize, iconSize)
-        pose.popPose()
-
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-
-        // 渲染导弹目标位置
-        if (entity is MissileProjectile) {
-            val synced = ClientSyncedEntityHandler.getSyncedEntry(level, entity.id)
-            val targetPos = entity.getTargetPos() ?: synced?.targetPos
-            if (targetPos != null) {
-                renderTargetPos(targetPos, scale, screenX, screenY, guiGraphics, entity)
-            }
-        }
-
-        // 渲染自身飞机盘旋巡航点
-        val player = localPlayer
-        if (entity is VehicleEntity && entity.loiterActive && player != null && player.vehicle === entity) {
-            val useDragPos = draggingLoiterPoint || System.currentTimeMillis() < loiterDragExpireTime
-            val lx = if (useDragPos) loiterDragNewX else entity.loiterCenterX
-            val lz = if (useDragPos) loiterDragNewZ else entity.loiterCenterZ
-            val navScreenX = mapCenterX + (lx - viewBlockX) * scale
-            val navScreenY = mapCenterY + (lz - viewBlockZ) * scale
-
-            val ldx = navScreenX - screenX
-            val ldy = navScreenY - screenY
-            val len = kotlin.math.sqrt((ldx * ldx + ldy * ldy)).toFloat()
-            if (len > 2f) {
-                val range = clipDashRange(screenX, screenY, navScreenX.toFloat(), navScreenY.toFloat())
-                if (range != null) {
-                    val angle = atan2(ldy, ldx)
-                    val midX = ((screenX + navScreenX) / 2f).toFloat()
-                    val midY = ((screenY + navScreenY) / 2f).toFloat()
-                    val dashColor = 0xAACDFFF6.toInt()
-                    val linePose = guiGraphics.pose()
-                    linePose.pushPose()
-                    linePose.translate(midX, midY, 0f)
-                    linePose.rotateAround(Axis.ZP.rotationDegrees(Math.toDegrees(angle).toFloat()), 0f, 0f, 0f)
-                    var ox = range.first
-                    while (ox < range.second) {
-                        guiGraphics.fill(ox, 0, ox + 1, 1, dashColor)
-                        ox += 2
-                    }
-                    linePose.popPose()
-                    val font = minecraft!!.font
-                    val dist = kotlin.math.sqrt((lx - entity.x) * (lx - entity.x) + (lz - entity.z) * (lz - entity.z))
-                    val label = "${dist.toInt()}m"
-                    guiGraphics.drawString(
-                        font,
-                        label,
-                        (navScreenX + 10).toInt(),
-                        (navScreenY + 6).toInt(),
-                        0xFFCDFFF6.toInt(),
-                        true
-                    )
-                }
-            }
-
-            val clampedNX = navScreenX.coerceIn(
-                (mapLeft + 4).toDouble(), (mapLeft + mapAreaW - 4).toDouble()
-            ).toFloat()
-            val clampedNY = navScreenY.coerceIn(
-                (mapTop + 13).toDouble(), (mapTop + mapAreaH).toDouble()
-            ).toFloat()
-            val navPose = guiGraphics.pose()
-
-            navPose.pushPose()
-            navPose.translate(clampedNX, clampedNY, 0f)
-            guiGraphics.blit(CRUISE_MARKER, -4, -13, 0f, 0f, 8, 13, 8, 13)
-            navPose.popPose()
-        }
-    }
-
-    private fun drawSelectedBorder(guiGraphics: GuiGraphics, centerX: Float, centerY: Float) {
-        RenderSystem.disableDepthTest()
-        RenderSystem.depthMask(false)
-        RenderSystem.enableBlend()
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.blendFuncSeparate(
-            GlStateManager.SourceFactor.SRC_ALPHA,
-            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-            GlStateManager.SourceFactor.ONE,
-            GlStateManager.DestFactor.ZERO
-        )
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
-        guiGraphics.blit(SEL_TARGET, (centerX - 8).toInt(), (centerY - 8).toInt(), 0f, 0f, 16, 16, 16, 16)
-    }
-
-    private fun getVehicleIcon(entity: Entity): net.minecraft.resources.ResourceLocation {
-        return if (entity is Boat) {
-            ICON_BOAT
-        } else if (entity is VehicleEntity) {
-            when (entity.vehicleType) {
-                VehicleType.AIRPLANE -> ICON_AIRCRAFT
-                VehicleType.HELICOPTER -> ICON_HELICOPTER
-                VehicleType.APC -> ICON_APC
-                VehicleType.CAR -> ICON_CAR
-                VehicleType.AA -> ICON_AA
-                VehicleType.TANK -> ICON_TANK
-                VehicleType.ARTILLERY -> ICON_ARTILLERY
-                VehicleType.BOAT -> ICON_BOAT
-                VehicleType.DEFENSE -> ICON_DEFENSE
-                VehicleType.AIRSHIP -> ICON_AIRSHIP
-                VehicleType.RC -> ICON_RC
-                else -> TEAMMATE_MARKER
-            }
-        } else if (entity.type.`is`(ModTags.EntityTypes.MINE)) {
-            ICON_MINE
-        } else if (entity is MissileProjectile) {
-            ICON_MISSILE
-        } else if (entity.type.descriptionId == "entity.touhou_little_maid.maid") {
-            ICON_MAID
-        } else {
-            TEAMMATE_MARKER
-        }
     }
 
     private fun renderPlayerMarker(guiGraphics: GuiGraphics, player: Player) {

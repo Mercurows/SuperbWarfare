@@ -3,9 +3,9 @@ package com.atsuishio.superbwarfare.client.lighting
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
 import com.atsuishio.superbwarfare.client.renderer.special.LumenExplosionFx
-import com.mojang.blaze3d.pipeline.RenderTarget
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
+import com.mojang.blaze3d.pipeline.RenderTarget
 import com.mojang.blaze3d.pipeline.TextureTarget
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
@@ -25,13 +25,9 @@ import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import net.minecraftforge.client.event.RegisterShadersEvent
 import org.joml.Matrix4f
-import org.joml.Vector3f
-import org.joml.Vector4f
 import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.*
-import kotlin.math.ceil
 import kotlin.math.exp
-import kotlin.math.floor
 
 /** 在世界合成后、镜片与热成像之前补光。场景只复制一次，各光源仅绘制覆盖的屏幕区域。 */
 @OnlyIn(Dist.CLIENT)
@@ -42,15 +38,6 @@ object GunMuzzleLightRenderer {
     private const val COMPOSITE_PASS = 2
 
     private class FlashlightVisibility(var value: Float, var updatedAt: Long)
-    internal class LightDraw(
-        val light: GunMuzzleLightHandler.Light,
-        val point: Vec3,
-        val bounds: IntArray,
-        val strength: Float,
-        val firstPerson: Boolean = false,
-    ) {
-        var vehicleRows: FloatArray? = null
-    }
 
     private val logger = LogUtils.getLogger()
     private val flashlightVisibility = mutableMapOf<String, FlashlightVisibility>()
@@ -119,7 +106,7 @@ object GunMuzzleLightRenderer {
         if (!GL.getCapabilities().OpenGL33) return
         val bursts = LumenExplosionFx.prepare(camera, worldView, worldProjection)
         val draws = if (failed || batchFailed || !lightDepthReady) emptyList() else
-            DynamicLightManager.collect(camera, worldView, worldProjection, main.width, main.height)
+            DynamicLightCollector.collect(camera, worldView, worldProjection, main.width, main.height)
         val hand = if (shaderPack && lightDepthReady && !failed && !batchFailed && !modelFailed) pendingHand else null
         pendingHand = null
         if (draws.isEmpty() && hand == null && bursts == 0) return
@@ -437,35 +424,6 @@ object GunMuzzleLightRenderer {
         light.holder.level().clip(
             ClipContext(light.position, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, light.holder)
         )
-
-    /** 投影包围盒而非枪口中心，因此屏幕外枪口仍能照到画面内的墙。近裁剪相交时保守覆盖全屏。 */
-    @JvmStatic
-    internal fun screenBounds(view: Matrix4f, projection: Matrix4f, x: Float, y: Float, z: Float,
-                             radius: Float, width: Int, height: Int): IntArray? {
-        val center = view.transformPosition(Vector3f(x, y, z))
-        if (center.z > radius) return null
-        if (center.z + radius >= -0.05f) return intArrayOf(0, 0, width, height)
-        var minX = 1f
-        var minY = 1f
-        var maxX = -1f
-        var maxY = -1f
-        val p = Vector4f()
-        for (corner in 0 until 8) {
-            val dx = if (corner and 1 == 0) -radius else radius
-            val dy = if (corner and 2 == 0) -radius else radius
-            val dz = if (corner and 4 == 0) -radius else radius
-            projection.transform(p.set(center.x + dx, center.y + dy, center.z + dz, 1f))
-            minX = minOf(minX, p.x / p.w)
-            minY = minOf(minY, p.y / p.w)
-            maxX = maxOf(maxX, p.x / p.w)
-            maxY = maxOf(maxY, p.y / p.w)
-        }
-        val left = floor((minX * 0.5f + 0.5f) * width).toInt().coerceIn(0, width)
-        val bottom = floor((minY * 0.5f + 0.5f) * height).toInt().coerceIn(0, height)
-        val right = ceil((maxX * 0.5f + 0.5f) * width).toInt().coerceIn(0, width)
-        val top = ceil((maxY * 0.5f + 0.5f) * height).toInt().coerceIn(0, height)
-        return if (left >= right || bottom >= top) null else intArrayOf(left, bottom, right - left, top - bottom)
-    }
 
     private fun disableBatch(error: Throwable) {
         batchFailed = true

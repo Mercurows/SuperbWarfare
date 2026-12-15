@@ -8,12 +8,7 @@ import com.kltyton.lumenfx.gpu.buffer.LumenGpuBuffer
 import com.kltyton.lumenfx.gpu.gl.DirectGlCompiledPipeline
 import com.kltyton.lumenfx.gpu.gl.DirectGlDevice
 import com.kltyton.lumenfx.gpu.gl.DirectGlRenderTarget
-import com.kltyton.lumenfx.gpu.pipeline.LumenBindGroupLayout
-import com.kltyton.lumenfx.gpu.pipeline.LumenBlendFunction
-import com.kltyton.lumenfx.gpu.pipeline.LumenColorTargetState
-import com.kltyton.lumenfx.gpu.pipeline.LumenPrimitiveTopology
-import com.kltyton.lumenfx.gpu.pipeline.LumenRenderPipeline
-import com.kltyton.lumenfx.gpu.pipeline.LumenUniformType
+import com.kltyton.lumenfx.gpu.pipeline.*
 import com.kltyton.lumenfx.gpu.texture.LumenFilterMode
 import com.kltyton.lumenfx.gpu.texture.LumenGpuFormat
 import com.mojang.blaze3d.pipeline.TextureTarget
@@ -23,7 +18,7 @@ import org.lwjgl.BufferUtils
 import org.lwjgl.opengl.GL
 import org.lwjgl.opengl.GL11
 import java.nio.ByteBuffer
-import java.util.Optional
+import java.util.*
 
 /** Render-thread only. The caller supplies a snapshot, never the active color attachment. */
 internal object LumenFxLightBackend {
@@ -63,7 +58,7 @@ internal object LumenFxLightBackend {
         .build()
 
     fun draw(
-        draws: List<GunMuzzleLightRenderer.LightDraw>, view: Matrix4f, projection: Matrix4f,
+        draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f,
         scene: TextureTarget, worldDepth: Int, shaderPack: Boolean, shadows: Boolean,
     ): Boolean {
         if (!GL.getCapabilities().OpenGL33) return skip("OpenGL 3.3 required")
@@ -91,7 +86,7 @@ internal object LumenFxLightBackend {
     }
 
     private fun drawBatch(
-        draws: List<GunMuzzleLightRenderer.LightDraw>, view: Matrix4f, projection: Matrix4f,
+        draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f,
         scene: TextureTarget, worldDepth: Int, shaderPack: Boolean, shadows: Boolean,
     ): Boolean {
         val count = draws.size

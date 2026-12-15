@@ -1,15 +1,28 @@
 package com.atsuishio.superbwarfare.client.lighting
 
-import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer.LightDraw
 import com.atsuishio.superbwarfare.client.renderer.special.LumenExplosionFx
 import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
+import org.joml.Vector3f
+import org.joml.Vector4f
+import kotlin.math.ceil
+import kotlin.math.floor
+
+internal class LightDraw(
+    val light: GunMuzzleLightHandler.Light,
+    val point: Vec3,
+    val bounds: IntArray,
+    val strength: Float,
+    val firstPerson: Boolean = false,
+) {
+    var vehicleRows: FloatArray? = null
+}
 
 /** Collect every contributing emitter. Only the GPU upload, not the view, has a batch size. */
-internal object DynamicLightManager {
+internal object DynamicLightCollector {
     fun collect(camera: Vec3, view: Matrix4f, projection: Matrix4f, width: Int, height: Int): List<LightDraw> {
         val mc = Minecraft.getInstance()
         val level = mc.level ?: return emptyList()
@@ -31,7 +44,7 @@ internal object DynamicLightManager {
             val y = point.y.toFloat()
             val z = point.z.toFloat()
             if (!frustum.testSphere(x, y, z, light.radius)) return
-            val bounds = GunMuzzleLightRenderer.screenBounds(view, projection, x, y, z,
+            val bounds = screenBounds(view, projection, x, y, z,
                 light.radius, width, height) ?: return
             draws.add(LightDraw(light, point, bounds, strength))
         }
@@ -44,5 +57,33 @@ internal object DynamicLightManager {
         }
         for (light in fireLights.values) submit(light)
         return draws
+    }
+
+    /** 投影包围盒而非枪口中心，因此屏幕外枪口仍能照到画面内的墙。近裁剪相交时保守覆盖全屏。 */
+    private fun screenBounds(view: Matrix4f, projection: Matrix4f, x: Float, y: Float, z: Float,
+                             radius: Float, width: Int, height: Int): IntArray? {
+        val center = view.transformPosition(Vector3f(x, y, z))
+        if (center.z > radius) return null
+        if (center.z + radius >= -0.05f) return intArrayOf(0, 0, width, height)
+        var minX = 1f
+        var minY = 1f
+        var maxX = -1f
+        var maxY = -1f
+        val p = Vector4f()
+        for (corner in 0 until 8) {
+            val dx = if (corner and 1 == 0) -radius else radius
+            val dy = if (corner and 2 == 0) -radius else radius
+            val dz = if (corner and 4 == 0) -radius else radius
+            projection.transform(p.set(center.x + dx, center.y + dy, center.z + dz, 1f))
+            minX = minOf(minX, p.x / p.w)
+            minY = minOf(minY, p.y / p.w)
+            maxX = maxOf(maxX, p.x / p.w)
+            maxY = maxOf(maxY, p.y / p.w)
+        }
+        val left = floor((minX * 0.5f + 0.5f) * width).toInt().coerceIn(0, width)
+        val bottom = floor((minY * 0.5f + 0.5f) * height).toInt().coerceIn(0, height)
+        val right = ceil((maxX * 0.5f + 0.5f) * width).toInt().coerceIn(0, width)
+        val top = ceil((maxY * 0.5f + 0.5f) * height).toInt().coerceIn(0, height)
+        return if (left >= right || bottom >= top) null else intArrayOf(left, bottom, right - left, top - bottom)
     }
 }
