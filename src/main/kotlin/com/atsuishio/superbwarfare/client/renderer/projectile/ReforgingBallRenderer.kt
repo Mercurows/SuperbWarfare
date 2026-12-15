@@ -11,8 +11,6 @@ import com.atsuishio.superbwarfare.entity.projectile.ReforgingLightningBallEntit
 import com.kltyton.lumenfx.api.client.EffectHandle
 import com.kltyton.lumenfx.api.client.VfxEffects
 import com.mojang.blaze3d.vertex.PoseStack
-import com.mojang.blaze3d.vertex.VertexFormat
-import com.mojang.math.Axis
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.LightTexture
@@ -28,7 +26,7 @@ import net.minecraft.world.phys.Vec3
 import java.util.function.Consumer
 
 abstract class ReforgingBallRenderer<T : Projectile>(
-    context: EntityRendererProvider.Context, private val effect: ResourceLocation,
+    context: EntityRendererProvider.Context, protected val effect: ResourceLocation,
 ) : EntityRenderer<T>(context) {
 
     // Include the whole field and any outgoing arcs, even when the center is off screen.
@@ -61,6 +59,14 @@ abstract class ReforgingBallRenderer<T : Projectile>(
             }
             if (aura != null) {
                 aura.visible = true
+                if (entity is ReforgingGravityBallEntity) {
+                    // Two clocks keep ignition and overload independent of the hold duration.
+                    val elapsed = (entity.level().gameTime - entity.anchorTime + partialTicks).coerceAtLeast(0f)
+                    val life = entity.getLife().coerceAtLeast(1).toFloat()
+                    val speed = maxOf(0.05f, 3f / life)
+                    // World radius is independent of the oversized raster bounds.
+                    aura.handle.setMaterialParameters(elapsed * speed, (life - elapsed) * speed, 1.2f * scale, 0f)
+                }
                 aura.handle.setPose(EffectHandle.Pose(position, 0f, 0f, 0f, 1f, scale))
             }
         }
@@ -86,7 +92,7 @@ abstract class ReforgingBallRenderer<T : Projectile>(
         fun playCollapse(entity: ReforgingGravityBallEntity) {
             active.remove(entity)?.stop(entity)
             if (!DisplayConfig.ENABLE_SPECIAL_PROJECTILE_EFFECTS.get()) return
-            val scale = (entity.attackRadius * 0.5).toFloat().coerceIn(2f, 8f)
+            val scale = entity.attackRadius.toFloat().coerceAtLeast(0.32f)
             spawn(entity, collapse, entity.position())?.setPose(EffectHandle.Pose(entity.position(), 0f, 0f, 0f, 1f, scale))
         }
 
@@ -106,7 +112,6 @@ class ReforgingGravityBallRenderer(context: EntityRendererProvider.Context) :
     ReforgingBallRenderer<ReforgingGravityBallEntity>(context, loc("reforging/gravity")) {
 
     private val horizon = loc("textures/vfx/reforging/horizon.png")
-    private val disk = ModRenderTypes.muzzleSurfaceLight(loc("textures/vfx/reforging/disk.png"), VertexFormat.Mode.QUADS)
 
     init {
         ReforgingGravityBallEntity.playCollapseEffect = Consumer(::playCollapse)
@@ -118,21 +123,14 @@ class ReforgingGravityBallRenderer(context: EntityRendererProvider.Context) :
         entity: ReforgingGravityBallEntity, partialTicks: Float, pose: PoseStack, buffers: MultiBufferSource,
     ): Float {
         if (entity.collapseVisualPlayed) return 0f
-        val radius = entity.attackRadius.toFloat() * entity.expansionProgress(partialTicks)
-        if (radius > 0.1f && DisplayConfig.ENABLE_SPECIAL_PROJECTILE_EFFECTS.get()) {
-            pose.pushPose()
-            pose.translate(0.0, 0.04, 0.0)
-            pose.mulPose(Axis.XP.rotationDegrees(90f))
-            pose.mulPose(Axis.ZP.rotation((entity.tickCount + partialTicks) * 0.045f))
-            quad(pose, buffers, disk, radius)
-            // A faster inner spiral shares the same additive batch.
-            pose.mulPose(Axis.ZP.rotation((entity.tickCount + partialTicks) * 0.027f))
-            quad(pose, buffers, disk, radius * 0.78f)
-            pose.popPose()
+        if (entity.anchored && DisplayConfig.ENABLE_SPECIAL_PROJECTILE_EFFECTS.get() && VfxEffects.hasEffect(effect)) {
+            return maxOf(0.32f, entity.attackRadius.toFloat())
         }
+        val radius = entity.attackRadius.toFloat() * entity.expansionProgress(partialTicks)
+        // In flight, or without special effects, keep a small visible projectile.
         pose.mulPose(entityRenderDispatcher.cameraOrientation())
         quad(pose, buffers, RenderType.entityTranslucentEmissive(horizon), maxOf(0.12f, radius * 0.1f))
-        return if (radius > 0.72f) radius else 0f
+        return 0f
     }
 
     private fun quad(pose: PoseStack, buffers: MultiBufferSource, type: RenderType, radius: Float) {
