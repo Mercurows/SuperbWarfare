@@ -51,8 +51,8 @@ object DisplayConfig {
 
     @JvmField
     val ENABLE_SPECIAL_PROJECTILE_EFFECTS = buildClientConfig {
-        comment("Enable screen post-processing effects for special projectiles, such as gravity-ball lensing. Projectile models remain visible when disabled")
-        comment("启用特殊投射物的屏幕后处理效果（如重力球的引力透镜）；关闭后仍显示弹体本身")
+        comment("Show lightning and gravity ball particles and the accretion disk. Ball cores remain visible when disabled.")
+        comment("显示闪电球和重力球的粒子及吸积盘，关闭后仍显示球体核心")
         define("enable_special_projectile_effects", true)
     }
 

@@ -19,7 +19,7 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay
 import com.atsuishio.superbwarfare.client.renderer.entity.VehicleMuzzleFlash
 import com.atsuishio.superbwarfare.client.renderer.gun.GeoGunRenderer
 import com.atsuishio.superbwarfare.client.renderer.gun.MuzzleFlashRenderer
-import com.atsuishio.superbwarfare.client.renderer.projectile.ReforgingGravityBallRenderer
+import com.atsuishio.superbwarfare.client.renderer.projectile.ReforgingBallRenderer
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensPostProcessor
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer
 import com.atsuishio.superbwarfare.client.shader.RadiationShaderHandler
@@ -906,14 +906,14 @@ object ClientEventHandler {
         if (event.stage === RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
             GunMuzzleLightRenderer.render(beforeParticles = true)
         } else if (event.stage === RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+            ReforgingBallRenderer.endFrame(Minecraft.getInstance().level)
             GunMuzzleLightRenderer.render(beforeParticles = false)
         }
-        ReforgingGravityBallRenderer.renderLensing(event)
         VehicleCameraShaderHandler.renderHiddenGui(event)
     }
 
     @SubscribeEvent
-    fun clearGravityLensing(event: ClientPlayerNetworkEvent.LoggingOut) {
+    fun clearClientEffects(event: ClientPlayerNetworkEvent.LoggingOut) {
         if (usingVehiclePerspective) updateCameraPerspective(false)
         linkedMonitorIds = emptySet()
         movementVehicle = null
@@ -926,7 +926,7 @@ object ClientEventHandler {
         meleeLevel = null
         // 退出世界后热融合开关回到默认开启，避免把上一个存档里关掉的状态带过来
         scopeThermalEnabled = true
-        ReforgingGravityBallRenderer.clearWorldEffects()
+        ReforgingBallRenderer.endFrame(null)
         NuclearExplosionRenderer.clear()
         ScopeLensPostProcessor.close()
         GunMuzzleLightRenderer.close()

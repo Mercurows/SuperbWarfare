@@ -2,8 +2,8 @@ package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightHandler
+import com.atsuishio.superbwarfare.mixins.LightTextureAccessor
 import com.atsuishio.superbwarfare.tools.ParticleTool.ParticleType
-import kotlin.math.exp
 import com.kltyton.lumenfx.gpu.LumenGpu
 import com.kltyton.lumenfx.gpu.LumenGpuBootstrap
 import com.kltyton.lumenfx.gpu.LumenRenderPassDescriptor
@@ -11,22 +11,16 @@ import com.kltyton.lumenfx.gpu.buffer.LumenGpuBuffer
 import com.kltyton.lumenfx.gpu.gl.DirectGlCompiledPipeline
 import com.kltyton.lumenfx.gpu.gl.DirectGlDevice
 import com.kltyton.lumenfx.gpu.gl.DirectGlRenderTarget
-import com.kltyton.lumenfx.gpu.pipeline.LumenBindGroupLayout
-import com.kltyton.lumenfx.gpu.pipeline.LumenBlendFunction
-import com.kltyton.lumenfx.gpu.pipeline.LumenColorTargetState
-import com.kltyton.lumenfx.gpu.pipeline.LumenPrimitiveTopology
-import com.kltyton.lumenfx.gpu.pipeline.LumenRenderPipeline
-import com.kltyton.lumenfx.gpu.pipeline.LumenUniformType
+import com.kltyton.lumenfx.gpu.pipeline.*
 import com.kltyton.lumenfx.gpu.texture.LumenFilterMode
 import com.kltyton.lumenfx.gpu.texture.LumenGpuFormat
-import com.atsuishio.superbwarfare.mixins.LightTextureAccessor
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.logging.LogUtils
-import net.minecraft.core.BlockPos
-import net.minecraft.world.level.LightLayer
 import net.minecraft.Util
 import net.minecraft.client.Minecraft
+import net.minecraft.core.BlockPos
 import net.minecraft.world.level.Level
+import net.minecraft.world.level.LightLayer
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
@@ -37,6 +31,13 @@ import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL30
 import java.util.Optional
 import java.util.concurrent.ThreadLocalRandom
+import kotlin.collections.ArrayDeque
+import kotlin.collections.ArrayList
+import kotlin.collections.linkedMapOf
+import kotlin.collections.removeAll
+import kotlin.collections.set
+import kotlin.collections.sortByDescending
+import kotlin.math.exp
 
 /** LARGE and HUGE share one depth-sorted batch and one animation atlas. */
 @OnlyIn(Dist.CLIENT)
@@ -208,7 +209,7 @@ internal object LumenExplosionFx {
     }
 
     private class Renderer(val device: DirectGlDevice) {
-        private val atlas = Mod.loc("textures/effects/lumen_explosion.png")
+        private val atlas = Mod.loc("textures/vfx/lumen_explosion.png")
         private val shader = Mod.loc("effects/lumen_explosion")
         private var colorFbo = 0
         private var atlasId = -1

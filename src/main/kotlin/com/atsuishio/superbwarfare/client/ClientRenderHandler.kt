@@ -19,7 +19,6 @@ import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.block.*
 import com.atsuishio.superbwarfare.client.renderer.curio.ParachuteRenderer
 import com.atsuishio.superbwarfare.client.renderer.curio.ThermalImagingGogglesRenderer
-import com.atsuishio.superbwarfare.client.renderer.projectile.ReforgingGravityBallRenderer
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer
 import com.atsuishio.superbwarfare.client.renderer.special.RadiationGlowRenderer
 import com.atsuishio.superbwarfare.client.tooltip.*
@@ -61,8 +60,7 @@ object ClientRenderHandler {
     }
 
     @SubscribeEvent
-    fun registerGravityLensingShader(event: RegisterShadersEvent) {
-        ReforgingGravityBallRenderer.registerLensingShader(event)
+    fun registerShaders(event: RegisterShadersEvent) {
         GunMuzzleLightRenderer.onRegisterShaders(event)
         NuclearExplosionRenderer.registerShader(event)
         ModRenderTypes.registerSwordWaveShader(event)
@@ -197,24 +195,17 @@ object ClientRenderHandler {
 
     @JvmStatic
     fun transformVirtualRenderPosition(stack: PoseStack, projectile: Projectile, partialTick: Float) {
-        val offset = bulletRenderOffset ?: return
-
-        val rate = virtualOffsetRate(projectile, partialTick)
-        if (rate <= 0.0) return
-
-        stack.translate(offset.x * rate, offset.y * rate, offset.z * rate)
+        val offset = virtualRenderOffset(projectile, partialTick)
+        if (offset !== Vec3.ZERO) stack.translate(offset.x, offset.y, offset.z)
     }
 
-    /**
-     * [bulletRenderOffset] 里那份样本（前提是它属于**本地玩家自己刚打的这一发**），**不带**时间淡出。
-     *
-     * 这是给**光束**用的：`LaserBeamRenderer` 拿它当光束的**固定初始起点**
-     * （`眼位 + 偏移`，一次钉死）。
-     *
-     * ⚠ 别把这里换成 [transformVirtualRenderPosition]：那个会在几 tick 内把偏移淡回真实位置，
-     * 对一颗点状弹体是对的，对一条从枪口拉到落点的线就是"整根横移 + 命中封口跟着爬"。
-     * 光束只有十来 tick 寿命，起点定下来就不该再动。
-     */
+    @JvmStatic
+    fun virtualRenderOffset(projectile: Projectile, partialTick: Float): Vec3 {
+        val offset = bulletRenderOffset ?: return Vec3.ZERO
+        val rate = virtualOffsetRate(projectile, partialTick)
+        return if (rate > 0.0) offset.scale(rate) else Vec3.ZERO
+    }
+
     @JvmStatic
     fun muzzleOffsetFor(projectile: Projectile): Vec3? {
         if (!isOwnFreshProjectile(projectile)) return null

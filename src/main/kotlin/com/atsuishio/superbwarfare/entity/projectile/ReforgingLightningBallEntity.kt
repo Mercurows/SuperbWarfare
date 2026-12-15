@@ -106,15 +106,6 @@ open class ReforgingLightningBallEntity(type: EntityType<out ReforgingLightningB
         if (level().isClientSide) {
             if (tickCount == 1) playFlySound.accept(this)
             lightningArcs.removeAll { --it.ticks <= 0 }
-            if (tickCount % 2 == 0) {
-                level().addParticle(
-                    ParticleTypes.ELECTRIC_SPARK,
-                    x + (random.nextDouble() - 0.5) * 1.8,
-                    y + (random.nextDouble() - 0.5) * 1.8,
-                    z + (random.nextDouble() - 0.5) * 1.8,
-                    0.0, 0.0, 0.0
-                )
-            }
         } else {
             contactDamage(previousPosition, position())
             if (age % attackInterval == 0) discharge()

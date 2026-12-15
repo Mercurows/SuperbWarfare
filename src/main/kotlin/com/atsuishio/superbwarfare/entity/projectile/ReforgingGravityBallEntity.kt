@@ -6,7 +6,6 @@ import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.tools.*
-import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
@@ -29,7 +28,6 @@ import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import net.minecraftforge.event.ForgeEventFactory
 import net.minecraftforge.network.NetworkHooks
-import org.joml.Vector3f
 import java.util.*
 import java.util.function.Consumer
 import kotlin.math.sqrt
@@ -101,15 +99,6 @@ open class ReforgingGravityBallEntity(type: EntityType<out ReforgingGravityBallE
         if (!anchored) 0f else {
             val elapsed = level().gameTime - anchorTime + partialTicks.toDouble()
             expansionFraction(elapsed, expansionDuration) * (1f - collapseProgress(partialTicks))
-        }
-
-    /** Synced world times also keep the orbit timer correct for late tracking clients. */
-    fun orbitProgress(partialTicks: Float = 0f): Float =
-        if (!anchored) 0f else {
-            val start = (anchorTime + expansionDuration).coerceAtMost(collapseStartTime)
-            val duration = (collapseStartTime - start).coerceAtLeast(1L)
-            if (level().gameTime - collapseStartTime + partialTicks.toDouble() >= 0.0) 1f
-            else ((level().gameTime - start + partialTicks.toDouble()) / duration).coerceIn(0.0, 1.0).toFloat()
         }
 
     private fun collapseProgress(partialTicks: Float = 0f): Float =
@@ -215,16 +204,6 @@ open class ReforgingGravityBallEntity(type: EntityType<out ReforgingGravityBallE
                 player.deltaMovement = attractedVelocity(player)
             }
         }
-        if (tickCount % 2 != 0) return
-        val progress = expansionProgress()
-        val spread = if (fieldActive) 1.8 else 0.08 + progress * 1.4
-        level().addParticle(
-            DustParticleOptions(Vector3f(1f, 0.78f, 0.1f), 0.25f + progress * 0.4f),
-            x + (random.nextDouble() - 0.5) * spread,
-            y + (random.nextDouble() - 0.5) * spread,
-            z + (random.nextDouble() - 0.5) * spread,
-            0.0, 0.0, 0.0
-        )
     }
 
     private fun fly() {
