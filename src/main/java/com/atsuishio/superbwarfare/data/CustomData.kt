@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.data
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.CustomData.ATTACHMENTS
 import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
@@ -15,6 +16,8 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.VehicleMountDefinition
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkinData
+import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import com.atsuishio.superbwarfare.resource.gun.DefaultGunResource
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.resource.vehicle.DefaultVehicleResource
@@ -37,10 +40,13 @@ object CustomData {
         // Clamp the shared datapack defaults once, so VehicleData.compute() can hand them out
         // read-only without copying whenever a vehicle has no per-instance override.
         data.values.forEach { (it as? DefaultVehicleData)?.limit() }
+        VehiclePhysicsRegistry.updateVehicleData(data)
         GunData.DATA_VERSION++
         // Live entities hold a strong VehicleData reference. Invalidate their computed
         // definitions too, rather than detaching those instances from the weak cache.
         VehicleData.dataCache.asMap().values.forEach { it.update() }
+        TrackedVehicleDefinitions.invalidate()
+        AirVehicleSpecResolver.invalidate()
     }
 
     @JvmField

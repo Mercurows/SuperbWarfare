@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.capability.energy.SyncedEntityEnergyStorage
 import com.atsuishio.superbwarfare.capability.energy.VehicleEnergyStorage
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
@@ -6584,6 +6585,64 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun generateWreckageLoot() {
         VehicleLootUtils.generateWreckageLoot(this)
     }
+
+    /**
+     * 是否允许物理系统接管本载具；附属模组子类可覆写为 false 以使用自定义运动逻辑。
+     */
+    open fun allowsPhysics(): Boolean = true
+
+    /**
+     * 可选代码级动力学模型覆写；返回非 null 时优先于 JSON `Physics.Model` 与注册表自动推导。
+     */
+    open fun getPhysicsModelOverride(): VehiclePhysicsModel? = null
+
+    /**
+     * 轮式轻型载具是否支持按空格跳跃；默认读取 JSON `Physics.CanJump` 或轮椅引擎类型。
+     */
+    open fun canGroundJump(): Boolean {
+        val data = computed()
+        return data.physics.canJump || data.engineType == EngineType.WHEELCHAIR
+    }
+
+    /**
+     * 固定炮台/迫击炮在物理装配时是否保留实体原始欧拉角（避免静态炮台物理覆写部署朝向）。
+     */
+    open fun preserveStaticTurretAngles(): Boolean = computed().physics.preserveEntityAngles
+
+    /**
+     * 无乘员状态下是否仍保持主炮塔伺服锁角不下垂（如机械锁定的迫击炮或自动稳角炮台）。
+     */
+    open fun holdsUnmannedTurretServo(): Boolean = preserveStaticTurretAngles()
+
+    /**
+     * 可选覆写地面行驶目标极速（m/s）；返回 null 时由 JSON `EngineInfo` 自动计算。
+     */
+    open fun getGroundTargetSpeedMps(reversing: Boolean): Double? = null
+
+    /**
+     * 当载具 OBB 全部归属可动炮塔或缺失车身盒时，返回自定义底座碰撞盒 `(halfSize, localCenter)`（载具脚底系，米）。
+     */
+    open fun getFallbackHullBox(): Pair<Vec3, Vec3>? {
+        val physics = computed().physics
+        val half = physics.fallbackHullSize ?: return null
+        val center = physics.fallbackHullCenter ?: Vec3(0.0, half.y, 0.0)
+        return half to center
+    }
+
+    /**
+     * 客户端注视本载具时是否显示迫击炮俯仰角/方位角/射程 HUD（附属迫击炮子类可覆写为 true）。
+     */
+    open fun showMortarInfoOverlay(): Boolean = false
+
+    /**
+     * 指定座位在第一人称或缩放瞄准时是否显示反坦克导弹瞄准镜遮罩（附属导弹载具可覆写）。
+     */
+    open fun showTowScopeOverlay(seatIndex: Int): Boolean = false
+
+    /**
+     * 火炮 HUD 激光测距是否直接使用玩家眼位而非座位缩放视点（如巨型固定轨道炮）。
+     */
+    open fun usePlayerEyeForArtilleryRangefinder(): Boolean = false
 
     companion object {
         const val TAG_SEAT_INDEX: String = "SBWSeatIndex"

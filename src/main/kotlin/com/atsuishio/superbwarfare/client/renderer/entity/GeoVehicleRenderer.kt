@@ -532,10 +532,16 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         if (trackedGear == null) {
             val trackedId = VehicleData.getRegistryId(entity.type)
-            if (VehiclePhysicsAllowlist.modelOf(trackedId) ==
+            val data = entity.computed()
+            if (VehiclePhysicsAllowlist.modelOf(trackedId, data, entity) ==
                 VehiclePhysicsAllowlist.Model.TRACK_RUN
             ) {
-                val loaded = TrackedVehicleDefinitions.load(trackedId)
+                val embedded = data.physics.tracked
+                val loaded = if (embedded != null) {
+                    TrackedVehicleDefinitions.load(trackedId, embedded)
+                } else {
+                    TrackedVehicleDefinitions.load(trackedId)
+                }
                 if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
                     TrackedBeltRenderer.hideMarkers(instance, loaded.spec.renders.values.flatMap { it.hiddenBones })
                 }
@@ -565,7 +571,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             bone.y = bone.definition().pivotY() * 16f + (state?.suspensionTravel?.times(16f) ?: fallbackTravel)
             val steering = if (!turn) 0f else state?.takeIf { it.steerable }?.steeringAngle
                 ?: Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot)
-            WheelBonePose.apply(bone.rotation, state?.spin ?: (1.5f * fallbackSpin), steering)
+            if (state != null) {
+                WheelBonePose.applyPhysical(bone.rotation, state.spin, steering)
+            } else {
+                WheelBonePose.apply(bone.rotation, 1.5f * fallbackSpin, steering)
+            }
         }
         if (trackedGear == null) {
             boneGroups.leftWheels.forEach { applyWheel(it, WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, false) }

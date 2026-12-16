@@ -14,7 +14,8 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.*
 
-class SodayoPickUpTowEntity(type: EntityType<SodayoPickUpTowEntity>, world: Level) : VehicleEntity(type, world) {
+open class SodayoPickUpTowEntity(type: EntityType<out SodayoPickUpTowEntity>, world: Level) : VehicleEntity(type, world) {
+    override fun showTowScopeOverlay(seatIndex: Int): Boolean = controlsAnyTurret(seatIndex)
     override fun baseTick() {
         super.baseTick()
         if (decoyInputDown) {

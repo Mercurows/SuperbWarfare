@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.client.overlay
 
 import com.atsuishio.superbwarfare.client.overlay.components.CENTER
 import com.atsuishio.superbwarfare.client.overlay.components.StringComponent
-import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.atsuishio.superbwarfare.tools.FormatTool.format1D
@@ -24,11 +23,13 @@ object MortarInfoOverlay : CommonOverlay("mortar_info") {
     }
 
     override fun shouldRender(): Boolean {
-        return super.shouldRender() && OverlayTraceHandler.playerReachEntity is MortarEntity
+        val reach = OverlayTraceHandler.playerReachEntity
+        return super.shouldRender() && reach is VehicleEntity && reach.showMortarInfoOverlay()
     }
 
     override fun RenderContext.preRender() {
-        val mortar = OverlayTraceHandler.playerReachEntity as? MortarEntity ?: return
+        val mortar = OverlayTraceHandler.playerReachEntity as? VehicleEntity ?: return
+        if (!mortar.showMortarInfoOverlay()) return
 
         val shootVec = mortar.getShootVec("Main", mc.partialTick)
         val xRot = -VehicleVecUtils.getXRotFromVector(shootVec)

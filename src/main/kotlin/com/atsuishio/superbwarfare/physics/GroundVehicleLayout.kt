@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
@@ -19,7 +20,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
  * definition.  The coordinates are relative to the collision OBB centre and
  * include the configured centre-of-mass offset, matching [CollisionPart].
  */
-internal data class GroundVehicleLayout(
+data class GroundVehicleLayout(
     val engine: EngineType,
     val stations: List<WheelStationSpec>,
     val suspensionSides: List<SideSuspensionSpec>,
@@ -27,7 +28,7 @@ internal data class GroundVehicleLayout(
     val tracked: Boolean get() = engine == EngineType.TRACK
 }
 
-internal data class GroundVehicleLayoutResult(
+data class GroundVehicleLayoutResult(
     val layout: GroundVehicleLayout? = null,
     val reason: String? = null,
 ) {
@@ -40,22 +41,28 @@ internal data class GroundVehicleLayoutResult(
  * operation so it can run during the game-thread capture phase and be handed to
  * Spark without retaining any Minecraft objects.
  */
-internal object GroundVehicleLayouts {
+object GroundVehicleLayouts {
+    @JvmOverloads
     fun resolve(
         data: DefaultVehicleData,
         collision: OBBInfo?,
         fallbackOrigin: Vec3? = null,
         allowTerrainCompatWheels: Boolean = false,
+        model: VehiclePhysicsModel? = data.physics.model,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
     ): GroundVehicleLayoutResult = resolve(
-        engine = data.engineType,
+        engine = when {
+            model == null -> data.engineType
+            model.isGround -> model.controlEngine(data.engineType)
+            else -> EngineType.EMPTY
+        },
         collision = collision,
         obb = data.obb,
         wheels = data.wheels,
         com = data.physics.centerOfMassOffset,
         terrainCompat = data.terrainCompat,
         fallbackOrigin = fallbackOrigin,
-        allowTerrainCompatWheels = allowTerrainCompatWheels,
+        allowTerrainCompatWheels = model == VehiclePhysicsModel.WHEEL_JOINT || (model == null && allowTerrainCompatWheels),
         boneCubes = boneCubes,
     )
 

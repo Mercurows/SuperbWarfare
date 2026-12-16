@@ -40,6 +40,9 @@
   "Type": "Car",
   "VehicleContainerType": "Empty",
   "Physics": {
+    "CanJump": true,
+    "FallbackHullSize": [0.92, 0.74, 0.92],
+    "FallbackHullCenter": [0.0, 1.06, 0.0],
     "BulletRamps": {
       "MaxRun": 3.0,
       "RunPerRise": 2.0

@@ -365,6 +365,10 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         return this.entityData.get(INTELLIGENT)
     }
 
+    override fun preserveStaticTurretAngles(): Boolean = true
+
+    override fun showMortarInfoOverlay(): Boolean = true
+
     companion object {
         @JvmField
         val FIRE_TIME: EntityDataAccessor<Int> =

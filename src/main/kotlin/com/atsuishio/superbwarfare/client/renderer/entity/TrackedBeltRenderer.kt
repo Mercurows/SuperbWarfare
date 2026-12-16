@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.debug.VehicleRenderTransform
 import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedSideRenderState
+import com.atsuishio.superbwarfare.physics.tracked.TrackedWheelRenderPose
 import com.atsuishio.superbwarfare.physics.tracked.belt.BeltCircle
 import com.atsuishio.superbwarfare.physics.tracked.belt.BeltLoopSolver
 import com.atsuishio.superbwarfare.physics.tracked.belt.BeltLoopSpec
@@ -86,6 +87,14 @@ internal object TrackedBeltRenderer {
         placeSideWheels(instance, tracked, tracked.right)
     }
 
+    internal fun wheelBoneSpin(side: TrackedSideRenderState, wheel: TrackedWheelRenderPose): Float {
+        // AnimatedBeltRuntime 与固定包络路径均已按模型坐标系的 rotationX 约定输出负前向滚转角
+        //（-travel / radius）；仅历史 material_ 链条保留物理正向角，需要经 Ry(pi) 共轭取反。
+        val invertPhysicalSpin = side.animated == null &&
+            side.segments.firstOrNull()?.id?.startsWith("material_") == true
+        return (if (invertPhysicalSpin) -wheel.spin else wheel.spin).toFloat()
+    }
+
     private fun placeSideWheels(
         instance: VehicleModelInstance,
         tracked: TrackedRenderState,
@@ -97,8 +106,7 @@ internal object TrackedBeltRenderer {
                 instance, bone, tracked,
                 wheel.x + wheel.boneOffsetX, wheel.y + wheel.boneOffsetY, wheel.z + wheel.boneOffsetZ,
             )
-            val material = side.animated != null || side.segments.firstOrNull()?.id?.startsWith("material_") == true
-            bone.rotation.rotationX((if (material) -wheel.spin else wheel.spin).toFloat())
+            bone.rotation.rotationX(wheelBoneSpin(side, wheel))
         }
     }
 

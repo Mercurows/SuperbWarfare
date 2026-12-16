@@ -22,10 +22,12 @@ import net.minecraft.world.phys.Vec3
 import net.minecraftforge.items.ItemHandlerHelper
 import org.joml.Math
 
-open class AnnihilatorEntity(type: EntityType<AnnihilatorEntity>, world: Level) : ArtilleryEntity(type, world) {
+open class AnnihilatorEntity(type: EntityType<out AnnihilatorEntity>, world: Level) : ArtilleryEntity(type, world) {
     init {
         this.noCulling = true
     }
+
+    override fun usePlayerEyeForArtilleryRangefinder(): Boolean = true
 
     override fun onCrowbarInteract(
         stack: ItemStack,

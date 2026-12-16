@@ -30,7 +30,7 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
 
     private val LOGGER = ResourceOnceLogger()
 
-    val CROSSHAIR_MAP = mapOf(
+    val CROSSHAIR_MAP: MutableMap<String, ResourceLocation> = linkedMapOf(
         "@VehicleUsApc" to loc("textures/overlay/vehicle/crosshair/us_apc.png"),
         "@VehicleUsTank" to loc("textures/overlay/vehicle/crosshair/us_tank.png"),
         "@VehicleRuApc" to loc("textures/overlay/vehicle/crosshair/ru_apc.png"),
@@ -52,6 +52,12 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
         "@AC130Cannon" to loc("textures/overlay/vehicle/crosshair/ac_130_cannon.png"),
         "@NoCross" to loc("textures/overlay/vehicle/crosshair/empty.png")
     )
+
+    /** 供附属模组注册自定义载具准星键（如 `@MyAddonSight`）及其贴图路径。 */
+    @JvmStatic
+    fun registerCrosshair(id: String, texture: ResourceLocation) {
+        CROSSHAIR_MAP[id] = texture
+    }
 
     private val CROSSHAIR_THIRD_CAMERA = loc("textures/overlay/vehicle/crosshair/third_camera.png")
     private var scopeScale = 1f

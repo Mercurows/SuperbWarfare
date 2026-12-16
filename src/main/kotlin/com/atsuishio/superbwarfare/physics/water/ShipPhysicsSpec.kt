@@ -15,7 +15,7 @@ import kotlin.math.max
 /**
  * 水面舰艇物理规范（纯值不可变对象，不持有任何 Minecraft 实体或世界引用）。
  */
-internal data class ShipPhysicsSpec(
+data class ShipPhysicsSpec(
     val vehicleId: String,
     val massKg: Double,
     val gravity: Double,
@@ -74,7 +74,8 @@ internal class ShipControlInput {
 }
 
 /** 船舰物理规范解析器：直接由上游 `EngineInfo` 与船体 OBB 几何自动推导 5 点浮筒布局与水动力参数。 */
-internal object ShipPhysicsSpecResolver {
+object ShipPhysicsSpecResolver {
+    @JvmOverloads
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
@@ -84,6 +85,7 @@ internal object ShipPhysicsSpecResolver {
         hullParts: List<CollisionPart>,
         fallbackHalfWidth: Double,
         fallbackHeight: Double,
+        admitted: Boolean = settings.model?.isShip ?: VehiclePhysicsAllowlist.isShipRegistered(vehicleId, data),
     ): ShipPhysicsSpec? {
         val obj: JsonObject = data.engineInfo
         fun num(key: String, default: Double): Double =
@@ -101,6 +103,7 @@ internal object ShipPhysicsSpecResolver {
             steeringSpeed = num("SteeringSpeed", 0.15),
             bodyPitchRate = num("BodyPitchRate", num("BodyRollRate", 0.8)),
             bodyRollRate = num("BodyRollRate", 0.8),
+            admitted = admitted,
         )
     }
 
@@ -117,8 +120,9 @@ internal object ShipPhysicsSpecResolver {
         steeringSpeed: Double = 0.15,
         bodyPitchRate: Double = 0.8,
         bodyRollRate: Double = 0.8,
+        admitted: Boolean = settings.model?.isShip ?: VehiclePhysicsAllowlist.isShipRegistered(vehicleId),
     ): ShipPhysicsSpec? {
-        if (!VehiclePhysicsAllowlist.isShipRegistered(vehicleId)) return null
+        if (!admitted) return null
         val comFoot = (collisionInfo?.position ?: Vec3(0.0, fallbackHeight * 0.5, 0.0))
             .add(settings.centerOfMassOffset)
 

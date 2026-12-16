@@ -11,7 +11,7 @@ import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
 import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
 
 /** One fixed OBB component that belongs to the Bullet chassis shape. */
-internal data class CollisionPart(
+data class CollisionPart(
     val half: Vec3,
     /** Position relative to the collision reference and centre of mass. */
     val center: Vec3,
@@ -23,7 +23,7 @@ internal data class CollisionPart(
  * Coordinates are relative to the collision OBB centre and use the same axes
  * as the authored vehicle data: +X left, +Y up, +Z forward.
  */
-internal data class SideSuspensionSpec(
+data class SideSuspensionSpec(
     val side: WheelSide,
     /** Lateral centre of the continuous side support face. */
     val anchorX: Double,
@@ -40,7 +40,7 @@ internal data class SideSuspensionSpec(
 }
 
 /** One normalized wheel or track station in the chassis-local frame. */
-internal data class WheelStationSpec(
+data class WheelStationSpec(
     val index: Int,
     val side: WheelSide,
     val role: WheelRole,
@@ -59,6 +59,7 @@ data class WheelRenderState(
     val side: WheelSide,
     val suspensionTravel: Float = 0f,
     val steeringAngle: Float = 0f,
+    /** Forward roll angle in radians about the physics chassis `+X` axle (positive when rolling forward). */
     val spin: Float = 0f,
     val grounded: Boolean = false,
     /**
@@ -77,7 +78,7 @@ data class WheelRenderState(
  * every part centre is expressed relative to that same pivot, so the whole
  * structure can be built without referencing a live Entity.
  */
-internal data class ArticulationSpec(
+data class ArticulationSpec(
     val pivot: Vec3,
     val parts: List<CollisionPart>,
     /** Free rotation axis: 0 = X (barrel pitch), 1 = Y (turret yaw), 2 = Z. */
@@ -107,7 +108,7 @@ internal data class ArticulationSpec(
  * returns. [recoilImpulseNs] is the recoil impulse of a gun whose `RecoilForce` is 1.0, so a gun's
  * impulse is `recoilImpulseNs * RecoilForce`. Masses of 0 mean "use the mass plan's split".
  */
-internal data class BarrelRecoilSpec(
+data class BarrelRecoilSpec(
     val axis: Vec3 = Vec3(0.0, 0.0, -1.0),
     val maxStrokeM: Double = 0.55,
     val stiffnessNPerM: Double = 260_000.0,
@@ -129,7 +130,7 @@ internal data class BarrelRecoilSpec(
  * Nothing in here references a Minecraft or Bullet object, so the worker can
  * consume it without touching the game thread's world.
  */
-internal data class VehiclePhysicsSpec(
+data class VehiclePhysicsSpec(
     val clientSide: Boolean,
     val half: Vec3,
     val localCenter: Vec3,

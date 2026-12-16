@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
 
 /** 空中载具物理构型类别。 */
-internal enum class AirCraftKind {
+enum class AirCraftKind {
     HELICOPTER,
     FIXED_WING,
     DRONE,
@@ -15,20 +15,20 @@ internal enum class AirCraftKind {
 }
 
 /** 起落架结构形式（滑撬、固定轮、可收放轮）。 */
-internal enum class LandingGearLayout {
+enum class LandingGearLayout {
     SKID,
     FIXED_WHEEL,
     RETRACTABLE_WHEEL,
 }
 
 /** 飞控交互输入方案（鼠标推杆机动 vs 第一人称视线跟随）。 */
-internal enum class FlightControlScheme {
+enum class FlightControlScheme {
     MANUAL_STICK,
     FOLLOW_LOOK,
 }
 
 /** 空中载具起落架轮位角色。 */
-internal enum class GearWheelRole {
+enum class GearWheelRole {
     NOSE,
     MAIN,
     TAIL,
@@ -39,7 +39,7 @@ internal enum class GearWheelRole {
  *
  * [hubPositionInCom] 为相对于 Bullet Base 质心 (COM) 原点的轮心未压平静止位置。
  */
-internal data class GearStationSpec(
+data class GearStationSpec(
     val index: Int,
     val hubPositionInCom: Vec3,
     val radius: Double,
@@ -57,7 +57,7 @@ internal data class GearStationSpec(
  *
  * 滑撬体直接合并进机身复合形状中，底部位于 [bottomCenterInCom]。
  */
-internal data class SkidSpec(
+data class SkidSpec(
     val centerInCom: Vec3,
     val halfExtents: Vec3,
 )
@@ -67,7 +67,7 @@ internal data class SkidSpec(
  *
  * 可由实体默认数据和 OBB 几何自动缩放推导，也可通过 `sbw/vehicles/<id>.json` 的 `Physics.Air` 微调覆写。
  */
-internal data class AirCraftAeroSpec(
+data class AirCraftAeroSpec(
     val wingAreaM2: Double,
     val wingSpanM: Double,
     val meanChordM: Double,
@@ -118,7 +118,7 @@ internal data class AirCraftAeroSpec(
 )
 
 /** 单个空中载具进入 Bullet MultiBody 所需的完整不可变规范。 */
-internal data class AirPhysicsSpec(
+data class AirPhysicsSpec(
     val vehicleId: String,
     val kind: AirCraftKind,
     val gearLayout: LandingGearLayout,

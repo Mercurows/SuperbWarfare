@@ -31,7 +31,9 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Math
 import java.util.*
 
-class TowEntity(type: EntityType<TowEntity>, world: Level) : VehicleEntity(type, world) {
+open class TowEntity(type: EntityType<out TowEntity>, world: Level) : VehicleEntity(type, world) {
+
+    override fun showTowScopeOverlay(seatIndex: Int): Boolean = true
 
     override fun defineSynchedData() {
         super.defineSynchedData()

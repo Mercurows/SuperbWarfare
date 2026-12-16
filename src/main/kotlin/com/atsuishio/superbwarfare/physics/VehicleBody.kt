@@ -116,7 +116,7 @@ internal data class DriveFrame(
     val amphibiousInput: AmphibiousWaterInput? = null,
 )
 
-internal data class RigidState(val frame: Long, val sequence: Long, val position: Vec3,
+data class RigidState(val frame: Long, val sequence: Long, val position: Vec3,
     val rotation: Quaternionf, val velocity: Vec3, val angularVelocity: Vec3, val grounded: Boolean)
 internal data class VehicleImpact(val otherOwner: PhysicsHost?, val contact: ContactSnapshot)
 data class VehiclePhysicsDiagnostic(val frame: Long, val waitingForTerrain: Boolean, val position: Vec3,

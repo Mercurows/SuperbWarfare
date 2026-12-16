@@ -20,7 +20,7 @@ import kotlin.math.abs
  * authored recoil slide the cradle is the pitch body and the recoil mass is the sliding barrel;
  * without one the whole share sits on the single pitch body (cradle slot, recoil 0).
  */
-internal data class VehicleMassPlan(
+data class VehicleMassPlan(
     val totalMassKg: Float,
     val chassisMassKg: Float,
     val turretMassKg: Float,

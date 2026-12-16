@@ -12,7 +12,7 @@ object ModEntityRenderers {
     @SubscribeEvent
     fun registerEntityRenderers(event: EntityRenderersEvent.RegisterRenderers) {
         with(event) {
-            TestLoader.registeredVehicles.forEach { type ->
+            TestLoader.defaultRendererRegisteredVehicles.forEach { type ->
                 registerEntityRenderer(type, ::BasicVehicleRenderer)
             }
             TestLoader.registeredProjectiles.forEach { type ->

@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedModelMarkers
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import com.google.gson.JsonObject
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.regex.Pattern
 
 object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
@@ -25,7 +26,7 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
     }
 
     @JvmStatic
-    val PATTERNS = setOf(
+    val PATTERNS: MutableSet<String> = CopyOnWriteArraySet(listOf(
         "^w_.*",        // wheel bones: w_lb, w_rb, w_lr, w_rr
         "^root$",       // root bone
         "^move_.*",     // bones moved by scripts
@@ -52,7 +53,15 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         // obb_ 前缀仅用于数据（如命中判定 OBB 几何）：保留为独立运行时骨骼，再由 VehicleModelInstance
         // 强制隐藏；否则其 cube 会被静态合并进祖先骨骼的几何块而照常渲染。
         VEHICLE_OBB_BONE_PATTERN_REGEX,
-    )
+    ))
+
+    /** 供附属模组注册需要保留为独立可动骨骼的正则（避免烘焙时被静态合并）。 */
+    @JvmStatic
+    fun registerPreservedBonePattern(regex: String) {
+        if (regex.isBlank()) return
+        Pattern.compile(regex)
+        PATTERNS.add(regex)
+    }
 
     /**
      * [PATTERNS] plus the bone the simulation slides on firing, which must stay posable whether

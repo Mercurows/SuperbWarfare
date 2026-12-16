@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare
 
 import com.atsuishio.superbwarfare.api.event.RegisterContainersEvent
+import com.atsuishio.superbwarfare.api.event.RegisterVehiclePhysicsEvent
 import com.atsuishio.superbwarfare.capability.sync.ModSyncedCapabilities
 import com.atsuishio.superbwarfare.client.MouseMovementHandler
 import com.atsuishio.superbwarfare.client.PoseTool
@@ -34,6 +35,7 @@ import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.TickEvent.ClientTickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.ModList
+import net.minecraftforge.fml.ModLoader
 import net.minecraftforge.fml.common.Mod
 import net.minecraftforge.fml.config.ModConfig
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent
@@ -131,6 +133,7 @@ class Mod {
         NetworkRegistry.register()
         ModSyncedCapabilities.register()
         MOD_BUS.post(RegisterContainersEvent())
+        event.enqueueWork { ModLoader.get().postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }
         event.enqueueWork { TurretTargetConditionRegistry.bootstrap() }
     }

@@ -1,101 +1,69 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
+import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+
 /**
- * 全载具物理准入与动力学模型注册表（覆盖全部 44 款正式载具：
- * 履带、轮式/轮椅/便携装配台、直升机、固定翼、无人机、飞艇、船舰与固定/牵引炮台）。
+ * 载具物理准入与动力学模型查询入口（底层统一委托至公开可扩展的 [VehiclePhysicsRegistry]）。
  *
- * 原 [GroundVehicleAllowlist] 作为兼容别名保留，地面轮式/履带专属筛选请调用 [isGroundModel]。
+ * 附属模组无需修改本文件，直接通过载具 JSON（`EngineType` / `Physics.Model`）或
+ * [VehiclePhysicsRegistry] / `RegisterVehiclePhysicsEvent` 即可接入全部多体物理模型。
  */
-internal object VehiclePhysicsAllowlist {
-    /** 注册到 Spark/Bullet 多体物理的载具动力学模型分类。 */
-    enum class Model {
-        WHEEL_JOINT,
-        TRACK_RUN,
-        HELICOPTER_MULTIBODY,
-        FIXED_WING_MULTIBODY,
-        DRONE_MULTIBODY,
-        AIRSHIP_MULTIBODY,
-        SHIP_MULTIBODY,
-        STATIC_TURRET,
+object VehiclePhysicsAllowlist {
+
+    /** 兼容别名，指向公开枚举 [VehiclePhysicsModel]。 */
+    object Model {
+        val WHEEL_JOINT = VehiclePhysicsModel.WHEEL_JOINT
+        val TRACK_RUN = VehiclePhysicsModel.TRACK_RUN
+        val HELICOPTER_MULTIBODY = VehiclePhysicsModel.HELICOPTER_MULTIBODY
+        val FIXED_WING_MULTIBODY = VehiclePhysicsModel.FIXED_WING_MULTIBODY
+        val DRONE_MULTIBODY = VehiclePhysicsModel.DRONE_MULTIBODY
+        val AIRSHIP_MULTIBODY = VehiclePhysicsModel.AIRSHIP_MULTIBODY
+        val SHIP_MULTIBODY = VehiclePhysicsModel.SHIP_MULTIBODY
+        val STATIC_TURRET = VehiclePhysicsModel.STATIC_TURRET
+        val NONE = VehiclePhysicsModel.NONE
     }
 
-    private val enabled = linkedMapOf<String, Model>(
-        // 地面履带车 (8)
-        "superbwarfare:ztz_99a" to Model.TRACK_RUN,
-        "superbwarfare:bmp_2" to Model.TRACK_RUN,
-        "superbwarfare:bradley" to Model.TRACK_RUN,
-        "superbwarfare:m_1a_2" to Model.TRACK_RUN,
-        "superbwarfare:plz_05" to Model.TRACK_RUN,
-        "superbwarfare:prism_tank" to Model.TRACK_RUN,
-        "superbwarfare:t_90a" to Model.TRACK_RUN,
-        "superbwarfare:yx_100" to Model.TRACK_RUN,
-        // 地面轮式车、轮椅与便携载具装配台 (11)
-        "superbwarfare:lav_150" to Model.WHEEL_JOINT,
-        "superbwarfare:lav_25" to Model.WHEEL_JOINT,
-        "superbwarfare:lav_ad" to Model.WHEEL_JOINT,
-        "superbwarfare:sodayo_pick_up" to Model.WHEEL_JOINT,
-        "superbwarfare:sodayo_pick_up_hmg" to Model.WHEEL_JOINT,
-        "superbwarfare:sodayo_pick_up_tow" to Model.WHEEL_JOINT,
-        "superbwarfare:sodayo_pick_up_rocket" to Model.WHEEL_JOINT,
-        "superbwarfare:truck" to Model.WHEEL_JOINT,
-        "superbwarfare:fh_77bw" to Model.WHEEL_JOINT,
-        "superbwarfare:wheel_chair" to Model.WHEEL_JOINT,
-        "superbwarfare:vehicle_assembling_table" to Model.WHEEL_JOINT,
-        // 空中载具：直升机 (2)
-        "superbwarfare:ah_6" to Model.HELICOPTER_MULTIBODY,
-        "superbwarfare:mi_28" to Model.HELICOPTER_MULTIBODY,
-        // 空中载具：固定翼与超轻机 (5)
-        "superbwarfare:a_10a" to Model.FIXED_WING_MULTIBODY,
-        "superbwarfare:ac_130h" to Model.FIXED_WING_MULTIBODY,
-        "superbwarfare:ju_87" to Model.FIXED_WING_MULTIBODY,
-        "superbwarfare:kv_16" to Model.FIXED_WING_MULTIBODY,
-        "superbwarfare:tom_6" to Model.FIXED_WING_MULTIBODY,
-        // 空中载具：遥控四旋翼与 FPV 穿越机 (2)
-        "superbwarfare:drone" to Model.DRONE_MULTIBODY,
-        "superbwarfare:fpv_drone" to Model.DRONE_MULTIBODY,
-        // 空中载具：浮空飞艇 (3)
-        "superbwarfare:kirov" to Model.AIRSHIP_MULTIBODY,
-        "superbwarfare:happiest_ghast" to Model.AIRSHIP_MULTIBODY,
-        "superbwarfare:air_sheep" to Model.AIRSHIP_MULTIBODY,
-        // 水面舰艇 (2)
-        "superbwarfare:speedboat" to Model.SHIP_MULTIBODY,
-        "superbwarfare:tiny_speedboat" to Model.SHIP_MULTIBODY,
-        // 固定炮台、防空塔与牵引火炮 (10)
-        "superbwarfare:annihilator" to Model.STATIC_TURRET,
-        "superbwarfare:bl_132" to Model.STATIC_TURRET,
-        "superbwarfare:mle_1934" to Model.STATIC_TURRET,
-        "superbwarfare:mk_42" to Model.STATIC_TURRET,
-        "superbwarfare:hpj_11" to Model.STATIC_TURRET,
-        "superbwarfare:waveforce_tower" to Model.STATIC_TURRET,
-        "superbwarfare:laser_tower" to Model.STATIC_TURRET,
-        "superbwarfare:tow" to Model.STATIC_TURRET,
-        "superbwarfare:mortar" to Model.STATIC_TURRET,
-        "superbwarfare:type_63" to Model.STATIC_TURRET,
-    )
+    @JvmOverloads
+    fun resolve(
+        id: String,
+        data: DefaultVehicleData? = null,
+        entity: VehicleEntity? = null,
+    ): VehiclePhysicsModel? = VehiclePhysicsRegistry.resolveModel(id, data, entity)
 
-    fun contains(id: String): Boolean = id in enabled
+    @JvmOverloads
+    fun contains(id: String, data: DefaultVehicleData? = null): Boolean =
+        resolve(id, data)?.isEnabled == true
 
-    fun modelOf(id: String): Model = enabled[id] ?: Model.WHEEL_JOINT
+    @JvmOverloads
+    fun modelOf(id: String, data: DefaultVehicleData? = null, entity: VehicleEntity? = null): VehiclePhysicsModel =
+        resolve(id, data, entity) ?: VehiclePhysicsModel.NONE
 
-    fun isGroundModel(model: Model): Boolean = model == Model.WHEEL_JOINT || model == Model.TRACK_RUN
+    fun isGroundModel(model: VehiclePhysicsModel): Boolean = model.isGround
 
-    fun isAirModel(model: Model): Boolean =
-        model == Model.HELICOPTER_MULTIBODY ||
-            model == Model.FIXED_WING_MULTIBODY ||
-            model == Model.DRONE_MULTIBODY ||
-            model == Model.AIRSHIP_MULTIBODY
+    fun isAirModel(model: VehiclePhysicsModel): Boolean = model.isAir
 
-    fun isShipModel(model: Model): Boolean = model == Model.SHIP_MULTIBODY
+    fun isShipModel(model: VehiclePhysicsModel): Boolean = model.isShip
 
-    fun isStaticTurretModel(model: Model): Boolean = model == Model.STATIC_TURRET
+    fun isStaticTurretModel(model: VehiclePhysicsModel): Boolean = model.isStaticTurret
 
-    fun isGroundRegistered(id: String): Boolean = enabled[id]?.let(::isGroundModel) == true
+    @JvmOverloads
+    fun isGroundRegistered(id: String, data: DefaultVehicleData? = null, entity: VehicleEntity? = null): Boolean =
+        resolve(id, data, entity)?.isGround == true
 
-    fun isAirRegistered(id: String): Boolean = enabled[id]?.let(::isAirModel) == true
+    @JvmOverloads
+    fun isAirRegistered(id: String, data: DefaultVehicleData? = null, entity: VehicleEntity? = null): Boolean =
+        resolve(id, data, entity)?.isAir == true
 
-    fun isShipRegistered(id: String): Boolean = enabled[id]?.let(::isShipModel) == true
+    @JvmOverloads
+    fun isShipRegistered(id: String, data: DefaultVehicleData? = null, entity: VehicleEntity? = null): Boolean =
+        resolve(id, data, entity)?.isShip == true
 
-    fun isStaticTurretRegistered(id: String): Boolean = enabled[id]?.let(::isStaticTurretModel) == true
+    @JvmOverloads
+    fun isStaticTurretRegistered(id: String, data: DefaultVehicleData? = null, entity: VehicleEntity? = null): Boolean =
+        resolve(id, data, entity)?.isStaticTurret == true
 
-    fun enabledIds(): Set<String> = enabled.keys
+    fun enabledIds(): Set<String> = VehiclePhysicsRegistry.enabledIds()
 }

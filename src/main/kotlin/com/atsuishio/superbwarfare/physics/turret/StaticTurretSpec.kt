@@ -23,7 +23,7 @@ import kotlin.math.max
  *   则由 `GunMountAssembly` 挂出可动多体炮塔/炮管；
  * - 对 `type_63` 等带轮牵引火炮，保留上游双尾撑驻锄与车轴 OBB，并为其左右轮挂载自研物理轮。
  */
-internal data class StaticTurretSpec(
+data class StaticTurretSpec(
     val vehicleId: String,
     val massKg: Double,
     val gravity: Double,
@@ -41,7 +41,7 @@ internal data class StaticTurretSpec(
     val uprightDamping: Double,
 )
 
-internal object StaticTurretSpecResolver {
+object StaticTurretSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,

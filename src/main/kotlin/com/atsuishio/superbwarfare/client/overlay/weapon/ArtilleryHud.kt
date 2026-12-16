@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.client.overlay.weapon
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
-import com.atsuishio.superbwarfare.entity.vehicle.AnnihilatorEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
@@ -93,7 +92,7 @@ object ArtilleryHud {
 
         var shootPos = player.getEyePosition(partialTick)
 
-        if (vehicle !is AnnihilatorEntity) {
+        if (!vehicle.usePlayerEyeForArtilleryRangefinder()) {
             shootPos = vehicle.getZoomPos(player, partialTick)
         }
 

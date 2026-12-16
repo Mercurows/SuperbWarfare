@@ -3,14 +3,15 @@ package com.atsuishio.superbwarfare.physics
 import cn.solarmoon.spark_core.physics.SparkPhysics
 import cn.solarmoon.spark_core.physics.VehicleControlMode
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
-import com.atsuishio.superbwarfare.entity.vehicle.VehicleAssemblingTableVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils
 import com.atsuishio.superbwarfare.init.ModDamageTypes
@@ -38,6 +39,7 @@ import net.minecraft.world.phys.Vec3
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.PPhase
 import cn.solarmoon.spark_core.util.Subscription
+import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.entity.EntityJoinLevelEvent
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent
@@ -176,6 +178,19 @@ object VehiclePhysics {
     internal fun handlesAirImpacts(entity: Entity): Boolean = bodies[entity]?.airMultibody == true
     /** True only after the Spark body has been inserted into the physics space. */
     fun hasBody(entity: Entity) = bodies[entity]?.ready == true
+
+    /** 当前物理世界线速度（m/s）；未装配返回 null。 */
+    fun currentVelocity(entity: Entity): Vec3? = bodies[entity]?.takeIf { it.ready }?.state?.velocity
+
+    /** 当前物理世界角速度（rad/s）；未装配返回 null。 */
+    fun currentAngularVelocity(entity: Entity): Vec3? = bodies[entity]?.takeIf { it.ready }?.state?.angularVelocity
+
+    /** 当前物理世界姿态四元数副本；未装配返回 null。 */
+    fun currentRotation(entity: Entity): Quaternionf? =
+        bodies[entity]?.takeIf { it.ready }?.state?.rotation?.let(::Quaternionf)
+
+    /** 当前物理接地状态。 */
+    fun isGrounded(entity: Entity): Boolean = bodies[entity]?.takeIf { it.ready }?.state?.grounded == true
     /**
      * 物理权威炮塔与炮管呈现状态：直接返回 60 Hz 物理时间轴插值解 [solvedArticulationState]。
      *
@@ -354,23 +369,28 @@ object VehiclePhysics {
         return velocity.length() / VehiclePhysicsUnits.TICKS_PER_SECOND
     }
 
-    /**
-     * Bullet is intentionally limited to the conventional ground roster. A
-     * missing or malformed wheel layout is a configuration error, not a reason
-     * to silently switch that vehicle back to vanilla movement.
-     */
-    internal fun groundLayout(entity: VehicleEntity): GroundVehicleLayoutResult {
+    fun groundLayout(entity: VehicleEntity): GroundVehicleLayoutResult {
         val data = entity.computed()
         val id = VehicleData.getRegistryId(entity.type)
-        if (!GroundVehicleAllowlist.isGround(id)) {
-            return GroundVehicleLayoutResult(reason = "vehicle is outside the conventional ground allowlist")
+        val model = VehiclePhysicsRegistry.resolveModel(id, data, entity)
+        return groundLayout(entity, id, data, model)
+    }
+
+    private fun groundLayout(
+        entity: VehicleEntity,
+        id: String,
+        data: DefaultVehicleData,
+        model: VehiclePhysicsModel?,
+    ): GroundVehicleLayoutResult {
+        if (model?.isGround != true) {
+            return GroundVehicleLayoutResult(reason = "vehicle does not use ground physics")
         }
         val result = GroundVehicleLayouts.resolve(
             data = data,
             collision = entity.getCollisionOBBInfo(),
             boneCubes = { bone -> entity.boneRuntime.bindCubes(bone) },
             fallbackOrigin = Vec3(0.0, entity.bbHeight / 2.0, 0.0),
-            allowTerrainCompatWheels = VehiclePhysicsAllowlist.modelOf(id) == VehiclePhysicsAllowlist.Model.WHEEL_JOINT,
+            model = model,
         )
         if (!result.valid) warnLayoutOnce(id, result.reason ?: "unknown layout error")
         return result
@@ -382,36 +402,20 @@ object VehiclePhysics {
             Mod.LOGGER.error("Conventional ground vehicle {} has no usable wheel layout: {}", id, reason)
     }
 
-    internal fun supportsPhysics(entity: Entity): Boolean = when (entity) {
-        is VehicleEntity -> {
-            val id = VehicleData.getRegistryId(entity.type)
-            val engine = entity.computed().engineType
-            val articulationEnabled = System.getProperty("spark.physics.articulation.level") != "false"
-            when {
-                VehiclePhysicsAllowlist.isAirRegistered(id) ->
-                    articulationEnabled &&
-                        (engine == EngineType.HELICOPTER ||
-                            engine == EngineType.AIRCRAFT ||
-                            engine == EngineType.TOM6 ||
-                            engine == EngineType.DRONE ||
-                            engine == EngineType.FPV_DRONE ||
-                            engine == EngineType.AIRSHIP)
-                VehiclePhysicsAllowlist.isShipRegistered(id) ->
-                    articulationEnabled && engine == EngineType.SHIP
-                VehiclePhysicsAllowlist.isStaticTurretRegistered(id) ->
-                    articulationEnabled
-                !groundLayout(entity).valid -> false
-                engine != EngineType.TRACK -> true
-                else -> {
-                    // Compilation and mass closure are admission checks, not assembly
-                    // details. A missing or inconsistent mechanism must not receive a
-                    // chassis and then fall through to wheeled suspension.
-                    VehiclePhysicsAllowlist.modelOf(id) == VehiclePhysicsAllowlist.Model.TRACK_RUN &&
-                        trackedRejection(entity) == null
-                }
-            }
+    fun supportsPhysics(entity: Entity): Boolean =
+        entity is VehicleEntity && admittedModel(entity) != null
+
+    private fun admittedModel(entity: VehicleEntity): VehiclePhysicsModel? {
+        val data = entity.computed()
+        val id = VehicleData.getRegistryId(entity.type)
+        val model = VehiclePhysicsRegistry.resolveModel(id, data, entity) ?: return null
+        if (!model.isEnabled || !VehiclePhysicsRegistry.allowsEntity(entity, data)) return null
+        if (!model.isGround) {
+            return model.takeIf { System.getProperty("spark.physics.articulation.level") != "false" }
         }
-        else -> false
+        if (!groundLayout(entity, id, data, model).valid) return null
+        if (model == VehiclePhysicsModel.TRACK_RUN && trackedRejection(entity) != null) return null
+        return model
     }
 
     fun localInput(vehicle: VehicleEntity, keys: Short, sampledNanos: Long = System.nanoTime(),
@@ -427,7 +431,7 @@ object VehiclePhysics {
 
     fun serverInput(vehicle: VehicleEntity, keys: Short, sequence: Long, player: Player,
                     sampledNanos: Long = 0, receivedNanos: Long = 0, aircraft: AircraftAxes? = null) {
-        if (!supportsPhysics(vehicle)) return
+        val model = admittedModel(vehicle) ?: return
         val changedOwner = controllerOwners.put(vehicle, player.id) != player.id
         if (changedOwner) inputSequences.remove(vehicle)
         if (sequence <= (inputSequences[vehicle] ?: -1L)) return
@@ -436,8 +440,8 @@ object VehiclePhysics {
         val epoch = (inputTimings[vehicle]?.controllerEpoch ?: 0L) + if (changedOwner) 1L else 0L
         inputTimings[vehicle] = VehicleInputTiming(sequence, epoch, sampledNanos,
             receivedNanos.takeIf { it > 0 } ?: now, now)
+        val engine = model.controlEngine(vehicle.computed().engineType)
         val flight = aircraft?.takeIf {
-            val engine = vehicle.computed().engineType
             vehicle.firstPassenger === player && (
                 engine == EngineType.AIRCRAFT ||
                     engine == EngineType.HELICOPTER ||
@@ -446,22 +450,22 @@ object VehiclePhysics {
                 )
         }
         vehicle.applyMovementInput(keys, flight)
-        refreshDriveInput(vehicle)
+        refreshDriveInput(vehicle, engine)
     }
 
     /** 鼠标移动包直推入口：避免 20 Hz tick 等待带来的 0–50 ms 俯仰/偏航操控延迟。 */
     fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) {
-        if (!supportsPhysics(vehicle)) return
+        val model = admittedModel(vehicle) ?: return
         if (vehicle.getFirstPassenger() !== player) return
         vehicle.mouseInput(speedX, speedY)
-        refreshDriveInput(vehicle)
+        refreshDriveInput(vehicle, model.controlEngine(vehicle.computed().engineType))
     }
 
     /**
      * Push newly arrived driver keys straight into [VehicleBody.command] on the server thread
      * instead of waiting up to one full 50 ms tick for `VehicleEntity.travel()`.
      */
-    private fun refreshDriveInput(vehicle: VehicleEntity) {
+    private fun refreshDriveInput(vehicle: VehicleEntity, engine: EngineType) {
         val handle = bodies[vehicle]?.takeIf {
             it.ready && !it.clientSide &&
                 (it.trackedVehicle || it.wheeledMultibody || it.airMultibody || it.shipMultibody)
@@ -474,7 +478,6 @@ object VehiclePhysics {
         val downInput = vehicle.downInputDown
         val activeInput = forwardInput || backwardInput || leftInput || rightInput || upInput || downInput
         val hasPassenger = vehicle.getActiveDriver() != null
-        val engine = vehicle.computed().engineType
         val power = vehicle.power.toDouble().coerceIn(-1.25, 3.0)
         val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
         val engineActive = when (engine) {
@@ -488,7 +491,7 @@ object VehiclePhysics {
         }
         val throttle = keyThrottle(forwardInput, backwardInput)
         val steer = computeGroundSteer(vehicle, engine, leftInput, rightInput).toFloat()
-        val isJumpWheeled = engine == EngineType.WHEELCHAIR || vehicle is VehicleAssemblingTableVehicleEntity
+        val isJumpWheeled = vehicle.canGroundJump()
         val current = handle.command
         val amphibiousInput = buildAmphibiousWaterInput(vehicle, handle)
         val drive = when {
@@ -735,9 +738,7 @@ object VehiclePhysics {
 
     /** Authored top speed of one driving direction, m/s. */
     private fun targetSpeed(vehicle: VehicleEntity, reversing: Boolean): Double {
-        if (vehicle is VehicleAssemblingTableVehicleEntity) {
-            return if (reversing) 4.0 else 10.0
-        }
+        vehicle.getGroundTargetSpeedMps(reversing)?.let { return it }
         val rate = if (reversing) {
             abs(engineNumber(vehicle, "MaxBackwardSpeedRate", .1))
         } else {
@@ -804,8 +805,8 @@ object VehiclePhysics {
                 tracker.lastYawDeg = yawDeg
                 tracker.lastPitchDeg = pitchDeg
                 true
-            } else if (!vehicle.isWreck && vehicle is MortarEntity) {
-                // 迫击炮无乘员座椅，俯仰/方位由机械高低机与自动瞄准锁定，非残骸时保持伺服锁角不下垂
+            } else if (!vehicle.isWreck && vehicle.holdsUnmannedTurretServo()) {
+                // 无乘员机械锁角炮台（如迫击炮或声明 PreserveEntityAngles 的炮台），非残骸时保持伺服锁角不下垂
                 tracker.externalTargetActive = true
                 tracker.lastYawDeg = yawDeg
                 tracker.lastPitchDeg = pitchDeg
@@ -1002,12 +1003,19 @@ object VehiclePhysics {
      * Capture every value the Spark worker needs while we are still on the game
      * thread. The result holds no Entity, Level or Bullet reference.
      */
-    private fun buildSpec(entity: Entity, state: RigidState): VehiclePhysicsSpec {
+    private fun buildSpec(
+        entity: Entity,
+        state: RigidState,
+        resolvedModel: VehiclePhysicsModel?,
+    ): VehiclePhysicsSpec {
         val vehicle = entity as? VehicleEntity
         val data = vehicle?.computed()
         val info = vehicle?.getCollisionOBBInfo()
         val settings = data?.physics ?: VehiclePhysicsSettings()
-        val layout = vehicle?.let { groundLayout(it).layout }
+        val id = VehicleData.getRegistryId(entity.type)
+        val layout = if (vehicle != null && data != null && resolvedModel?.isGround == true) {
+            groundLayout(vehicle, id, data, resolvedModel).layout
+        } else null
         val pivot = 0.0
         // Keep the Bullet body origin in the same pivoted frame as the model.
         // Collision parts are resolved directly in the vehicle's local data/skeleton
@@ -1016,12 +1024,11 @@ object VehiclePhysics {
         val center = (info?.position ?: Vec3(0.0, entity.bbHeight / 2.0, 0.0))
             .add(settings.centerOfMassOffset).add(0.0, -pivot, 0.0)
         if (vehicle != null && data != null) vehicle.updateOBB()
-        val id = VehicleData.getRegistryId(entity.type)
-        val airRegistered = VehiclePhysicsAllowlist.isAirRegistered(id)
-        val shipRegistered = VehiclePhysicsAllowlist.isShipRegistered(id)
-        val staticTurretRegistered = VehiclePhysicsAllowlist.isStaticTurretRegistered(id)
-        val trackedSpec = if (data?.engineType == EngineType.TRACK) trackedSpecFor(entity) else null
-        val isDrone = data?.engineType == EngineType.DRONE || data?.engineType == EngineType.FPV_DRONE
+        val airRegistered = resolvedModel?.isAir == true
+        val shipRegistered = resolvedModel?.isShip == true
+        val staticTurretRegistered = resolvedModel?.isStaticTurret == true
+        val trackedSpec = if (resolvedModel == VehiclePhysicsModel.TRACK_RUN) trackedSpecFor(entity) else null
+        val isDrone = resolvedModel == VehiclePhysicsModel.DRONE_MULTIBODY
         val rawMassKg = VehiclePhysicsUnits.massKg(vehicle?.mass ?: 1f)
         val authoredMass = when {
             isDrone -> max(rawMassKg, 2.0f)
@@ -1030,13 +1037,14 @@ object VehiclePhysics {
         }
         val rawParts = resolveCollisionParts(
             vehicle, data, info, settings,
-            detailedAirHull = airRegistered,
+            model = resolvedModel,
             vehicleId = id,
         )
         val airSpec = if (airRegistered && data != null) {
             AirVehicleSpecResolver.resolve(
                 id, data, info, settings, authoredMass, rawParts,
                 fallbackOriginY = entity.bbHeight / 2.0,
+                model = resolvedModel,
             )
         } else null
         // 全部物理载具车身/机身/船体/炮台碰撞箱均采用 SBW 上游 OBB（轮子已跳过并由自研物理轮/悬挂承载）。
@@ -1060,6 +1068,7 @@ object VehiclePhysics {
                 hullParts = collisionParts,
                 fallbackHalfWidth = entity.bbWidth / 2.0,
                 fallbackHeight = entity.bbHeight.toDouble(),
+                admitted = shipRegistered,
             )
         } else null
         val staticTurretSpec = if (staticTurretRegistered && data != null) {
@@ -1072,7 +1081,7 @@ object VehiclePhysics {
                 hullParts = collisionParts,
                 fallbackHalf = half,
                 fallbackOriginY = entity.bbHeight / 2.0,
-                preserveEntityAngles = entity is MortarEntity,
+                preserveEntityAngles = vehicle?.preserveStaticTurretAngles() == true,
             )
         } else null
         val amphibiousSpec = if (layout != null && data != null && !airRegistered && !shipRegistered && !staticTurretRegistered) {
@@ -1098,7 +1107,7 @@ object VehiclePhysics {
             resolveArticulation(
                 vehicle, data, bodyReference, trackedSpec?.turretMechanism,
             ) else null to null
-        val anchored = engine == EngineType.FIXED && staticTurretSpec == null
+        val anchored = engine == EngineType.FIXED && !ground && !flight && !shipRegistered && staticTurretSpec == null
         val massPlan = when {
             airSpec != null -> VehicleMassPlan.air(
                 totalMassKg = authoredMass,
@@ -1155,10 +1164,9 @@ object VehiclePhysics {
             massKg = authoredMass,
             anchored = anchored,
             groundVehicle = ground,
-            trackedVehicle = engine == EngineType.TRACK,
+            trackedVehicle = layout?.tracked == true,
             flightVehicle = flight,
-            fixedWing = airSpec?.kind == AirCraftKind.FIXED_WING ||
-                engine == EngineType.AIRCRAFT || engine == EngineType.TOM6,
+            fixedWing = airSpec?.kind == AirCraftKind.FIXED_WING,
             settings = settings,
             collisionParts = collisionParts,
             wheelStations = layout?.stations ?: emptyList(),
@@ -1235,23 +1243,22 @@ object VehiclePhysics {
         data: DefaultVehicleData?,
         collision: OBBInfo?,
         settings: VehiclePhysicsSettings,
-        detailedAirHull: Boolean = false,
+        model: VehiclePhysicsModel?,
         vehicleId: String = "",
     ): List<CollisionPart> {
         if (data == null) return emptyList()
         val obbSource = vehicle?.obb?.takeIf { it.isNotEmpty() } ?: data.obb
         return resolveLocalCollisionParts(
             obbSource = obbSource,
-            engineType = data.engineType,
+            engineType = model?.controlEngine(data.engineType) ?: data.engineType,
             turrets = data.turrets,
             collision = collision,
             settings = settings,
-            detailedAirHull = detailedAirHull,
+            detailedAirHull = model?.isAir == true,
             vehicleId = vehicleId,
             fallbackWidth = vehicle?.bbWidth?.toDouble() ?: 1.0,
             fallbackHeight = vehicle?.bbHeight?.toDouble() ?: 2.0,
-            isAssemblingTable = vehicle is VehicleAssemblingTableVehicleEntity ||
-                vehicleId == "superbwarfare:vehicle_assembling_table",
+            fallbackHullBox = vehicle?.getFallbackHullBox(),
             bindCubes = { bone -> vehicle?.boneRuntime?.bindCubes(bone) },
             isBoneUnder = { bone, ancestors -> vehicle?.boneRuntime?.isBoneUnder(bone, ancestors) == true },
         )
@@ -1259,9 +1266,9 @@ object VehiclePhysics {
 
     /**
      * 纯局部 OBB → Bullet [CollisionPart] 解析器（免疫实体朝向 `yRot/yRotO`、俯仰、滚转与瞬时动画污染，
-     * 与 SBW 原版载具 OBB 局部几何 1:1 对齐，并可供离线单元测试全量验证全部 44 款载具）。
+     * 与 SBW 原版载具 OBB 局部几何 1:1 对齐，支持任意附属模组载具）。
      */
-    internal fun resolveLocalCollisionParts(
+    fun resolveLocalCollisionParts(
         obbSource: List<OBBInfo>,
         engineType: EngineType?,
         turrets: List<TurretInfo>,
@@ -1271,19 +1278,24 @@ object VehiclePhysics {
         vehicleId: String = "",
         fallbackWidth: Double = 1.0,
         fallbackHeight: Double = 2.0,
-        isAssemblingTable: Boolean = vehicleId == "superbwarfare:vehicle_assembling_table",
+        fallbackHullBox: Pair<Vec3, Vec3>? = settings.fallbackHullSize?.let { half ->
+            half to (settings.fallbackHullCenter ?: Vec3(0.0, half.y, 0.0))
+        },
         bindCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         isBoneUnder: (String, Collection<String>) -> Boolean = { _, _ -> false },
     ): List<CollisionPart> {
         val reference = collision?.position ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
         val turretBones = turrets.flatMap { listOfNotNull(it.yawBone, it.pitchBone) }.filter { it.isNotBlank() }
+        val isStaticTurret = settings.model?.isStaticTurret == true ||
+            engineType == EngineType.FIXED ||
+            VehiclePhysicsAllowlist.isStaticTurretRegistered(vehicleId)
 
         val detailedGroundHull = (
             engineType == EngineType.TRACK ||
                 engineType == EngineType.WHEEL ||
                 engineType == EngineType.SHIP ||
                 detailedAirHull ||
-                VehiclePhysicsAllowlist.isStaticTurretRegistered(vehicleId)
+                isStaticTurret
             ) &&
             obbSource.any {
                 it.part != OBB.Part.COLLISION &&
@@ -1352,7 +1364,17 @@ object VehiclePhysics {
 
         // 无静态底盘 OBB 的载具按各自实体几何生成贴合底盘盒（轮式小车留出车轮间隙，固定炮台贴地稳固）
         if (parts.isEmpty()) {
+            val explicitFallback = fallbackHullBox ?: settings.fallbackHullSize?.let { half ->
+                half to (settings.fallbackHullCenter ?: Vec3(0.0, half.y, 0.0))
+            }
             when {
+                explicitFallback != null -> {
+                    val (half, center) = explicitFallback
+                    parts += CollisionPart(
+                        half = half,
+                        center = center.subtract(reference).subtract(settings.centerOfMassOffset),
+                    )
+                }
                 engineType == EngineType.DRONE || engineType == EngineType.FPV_DRONE -> {
                     parts += CollisionPart(
                         half = Vec3(0.28, 0.08, 0.28),
@@ -1365,20 +1387,7 @@ object VehiclePhysics {
                         center = Vec3(0.0, 0.58 - reference.y, 0.0).subtract(settings.centerOfMassOffset),
                     )
                 }
-                isAssemblingTable -> {
-                    parts += CollisionPart(
-                        half = Vec3(0.92, 0.74, 0.92),
-                        center = Vec3(0.0, 1.06 - reference.y, 0.0).subtract(settings.centerOfMassOffset),
-                    )
-                }
-                vehicleId == "superbwarfare:annihilator" -> {
-                    // 歼灭者 17 块上游 OBB 全归属 Turret:main / Barrel:main 可动炮塔，底座补齐低矮贴地基础盘
-                    parts += CollisionPart(
-                        half = Vec3(4.5, 0.35, 4.5),
-                        center = Vec3(0.0, 0.35 - reference.y, 0.0).subtract(settings.centerOfMassOffset),
-                    )
-                }
-                VehiclePhysicsAllowlist.isStaticTurretRegistered(vehicleId) -> {
+                isStaticTurret -> {
                     val hx = max(fallbackWidth * 0.46, 0.22)
                     val hy = max(fallbackHeight * 0.48, 0.22)
                     parts += CollisionPart(
@@ -1404,38 +1413,37 @@ object VehiclePhysics {
         chunkUnloadState.computeIfPresent(entity.uuid) { _, parked ->
             if (parked.source === entity) null else parked
         }
-        if (entity is VehicleEntity && !supportsPhysics(entity)) {
-            bodies.remove(entity)?.let { observeClose(it) }
+        val resolvedModel = (entity as? VehicleEntity)?.let(::admittedModel)
+        if (entity is VehicleEntity && resolvedModel == null) {
+            if (bodies.containsKey(entity)) remove(entity)
             return
         }
-        val handle = bodies.computeIfAbsent(entity) {
-            // Drop a finished close future so it cannot be mistaken for this
-            // body's teardown. A still-running one is kept: the same UUID can
-            // re-enter before the previous native objects are gone, and hiding
-            // that future would hide a real residual.
-            closeFutures[entity.uuid]?.let { previous ->
-                if (previous.isDone) closeFutures.remove(entity.uuid, previous)
+        val existingBody = bodies[entity]
+        val handle = existingBody ?: run {
+            val vehicleId = VehicleData.getRegistryId(entity.type)
+            if (MinecraftForge.EVENT_BUS.post(VehiclePhysicsEvent.RegisterBody(entity, vehicleId, resolvedModel))) {
+                return
             }
-            // Build the immutable spec on the game thread. Everything the worker
-            // needs is copied here so it never touches the Entity or the Level.
-            val restored = saved.remove(entity)
-            // Containers load NBT before assigning the new deployment position.
-            // A redeployment is not a continuation of the old world-space motion.
-            val relocated = restored != null && restored.position.distanceToSqr(entity.position()) > .0001
-            val state = if (restored != null && !relocated) restored.copy(position = entity.position()) else RigidState(0, 0, entity.position(), rotation(entity),
-                if (relocated) Vec3.ZERO else VehiclePhysicsUnits.velocity(entity.deltaMovement), Vec3.ZERO, false)
-            val spec = buildSpec(entity, state)
-            val server = (level as? ServerLevel)?.server
-            val onSnapshotReady: (() -> Unit)? = server?.let { srv -> { srv.execute { flushSnapshot(entity) } } }
-            VehicleBody(physics, SparkPhysics.host(entity), spec, state, onSnapshotReady).also { body ->
-                bodyLevels[body] = level
-                // Creation adds bodies, trees and tick listeners: FRAME_PRE, outside listener iteration (0189).
-                body.physics.submitTask("vehicle body create ${spec.diagnosticName}", PPhase.FRAME_PRE) {
-                    body.create()
-                }.whenComplete { _, error ->
-                    if (error != null) {
-                        Mod.LOGGER.error("Vehicle body create failed for {}", spec.diagnosticName, error)
-                        body.markAssemblyFailed()
+            bodies.computeIfAbsent(entity) {
+                closeFutures[entity.uuid]?.let { previous ->
+                    if (previous.isDone) closeFutures.remove(entity.uuid, previous)
+                }
+                val restored = saved.remove(entity)
+                val relocated = restored != null && restored.position.distanceToSqr(entity.position()) > .0001
+                val state = if (restored != null && !relocated) restored.copy(position = entity.position()) else RigidState(0, 0, entity.position(), rotation(entity),
+                    if (relocated) Vec3.ZERO else VehiclePhysicsUnits.velocity(entity.deltaMovement), Vec3.ZERO, false)
+                val spec = buildSpec(entity, state, resolvedModel)
+                val server = (level as? ServerLevel)?.server
+                val onSnapshotReady: (() -> Unit)? = server?.let { srv -> { srv.execute { flushSnapshot(entity) } } }
+                VehicleBody(physics, SparkPhysics.host(entity), spec, state, onSnapshotReady).also { body ->
+                    bodyLevels[body] = level
+                    body.physics.submitTask("vehicle body create ${spec.diagnosticName}", PPhase.FRAME_PRE) {
+                        body.create()
+                    }.whenComplete { _, error ->
+                        if (error != null) {
+                            Mod.LOGGER.error("Vehicle body create failed for {}", spec.diagnosticName, error)
+                            body.markAssemblyFailed()
+                        }
                     }
                 }
             }
@@ -1545,6 +1553,7 @@ object VehiclePhysics {
             var maxImpact = 0.0
             var dominantClosing = 0.0
             var dominantNormalY = 1.0
+            var dominantOther: Entity? = null
             val struck = HashMap<LivingEntity, Double>()
             while (true) {
                 val event = handle.impacts.poll() ?: break
@@ -1555,6 +1564,7 @@ object VehiclePhysics {
                     maxImpact = effectiveImpact
                     dominantClosing = closing
                     dominantNormalY = contact.normal.y
+                    dominantOther = event.otherOwner as? Entity
                 }
                 val other = event.otherOwner as? LivingEntity
                 if (other != null && (other !is Player || !other.isSpectator))
@@ -1570,8 +1580,18 @@ object VehiclePhysics {
             }
             if (entity is VehicleEntity) {
                 val upY = VehiclePoseGuard.chassisUpY(liveState.rotation)
+                val impactCancelled = maxImpact > 0.0 && MinecraftForge.EVENT_BUS.post(
+                    VehiclePhysicsEvent.Impact(
+                        entity = entity,
+                        effectiveImpactMps = maxImpact,
+                        closingSpeedMps = dominantClosing,
+                        contactNormalY = dominantNormalY,
+                        chassisUpY = upY.toDouble(),
+                        otherEntity = dominantOther,
+                    ),
+                )
                 val bodyAirSpec = handle.airSpec
-                if (bodyAirSpec != null && maxImpact > 0.0) {
+                if (!impactCancelled && bodyAirSpec != null && maxImpact > 0.0) {
                     // 自杀/挂弹无人机发生物理撞击时，触发挂载系统的引爆检测（RPG/C4/迫击炮弹）
                     if (entity.isDroneEngine && previous != null && maxImpact > 1.8) {
                         val impactMotion = entity.position().subtract(previous)
@@ -1625,7 +1645,7 @@ object VehiclePhysics {
                             outcome.damageAmount,
                         )
                     }
-                } else if (entity.collisionCoolDown <= 0) {
+                } else if (!impactCancelled && entity.collisionCoolDown <= 0) {
                     val threshold = if (upY < VehiclePoseGuard.OVERTURN_ENTER_UP_Y) {
                         OVERTURNED_SELF_HURT_IMPACT_MPS
                     } else {
@@ -1778,7 +1798,7 @@ object VehiclePhysics {
 
     /** Run legacy engine bookkeeping transactionally, then emit a Bullet-only command. */
     fun control(vehicle: VehicleEntity, action: () -> Unit) {
-        if (!supportsPhysics(vehicle)) return
+        val model = admittedModel(vehicle) ?: return
         val handle = bodies[vehicle]?.takeIf { it.ready } ?: return
         val motion = vehicle.deltaMovement
         val origin = vehicle.position()
@@ -1799,20 +1819,12 @@ object VehiclePhysics {
         try {
             vehicle.setOnGround(sparkGrounded)
             action()
-            val engine = vehicle.computed().engineType
-            val id = VehicleData.getRegistryId(vehicle.type)
-            val ground = handle.groundVehicle && (
-                engine == EngineType.WHEEL ||
-                    engine == EngineType.TRACK ||
-                    engine == EngineType.WHEELCHAIR ||
-                    VehiclePhysicsAllowlist.modelOf(id) == VehiclePhysicsAllowlist.Model.WHEEL_JOINT
-                )
+            val engine = model.controlEngine(vehicle.computed().engineType)
+            val ground = handle.groundVehicle
             val mode = when {
-                ground && engine == EngineType.TRACK -> VehicleControlMode.GROUND_TRACK
+                handle.trackedVehicle -> VehicleControlMode.GROUND_TRACK
                 ground -> VehicleControlMode.GROUND_WHEEL
-                engine == EngineType.AIRCRAFT || engine == EngineType.HELICOPTER ||
-                    engine == EngineType.AIRSHIP || engine == EngineType.TOM6 ||
-                    engine == EngineType.DRONE || engine == EngineType.FPV_DRONE -> VehicleControlMode.FLIGHT
+                handle.flightVehicle -> VehicleControlMode.FLIGHT
                 else -> VehicleControlMode.PASSIVE
             }
             val activeInput = forwardInput || backwardInput || leftInput || rightInput || upInput || downInput
@@ -1831,7 +1843,7 @@ object VehiclePhysics {
 
             val command = if (ground) {
                 val steering = computeGroundSteer(vehicle, engine, leftInput, rightInput)
-                val differentialKey = if (engine == EngineType.TRACK) "TrackDifferential" else "WheelDifferential"
+                val differentialKey = if (handle.trackedVehicle) "TrackDifferential" else "WheelDifferential"
                 val differential = engineNumber(vehicle, differentialKey, .35).coerceIn(0.0, 1.5)
                 // Longitudinal demand and steering split are independent.
                 // Clamping each side first and averaging afterwards would let a
@@ -1846,7 +1858,7 @@ object VehiclePhysics {
                 val rightDrive = centerDrive - turnDrive
                 val keys = keyThrottle(forwardInput, backwardInput).toDouble()
                 val wheeled = handle.wheeledMultibody
-                val isJumpWheeled = engine == EngineType.WHEELCHAIR || vehicle is VehicleAssemblingTableVehicleEntity
+                val isJumpWheeled = vehicle.canGroundJump()
                 val amphibiousInput = buildAmphibiousWaterInput(vehicle, handle)
                 DriveFrame(
                     sequence = sequence(vehicle),
@@ -2068,6 +2080,34 @@ object VehiclePhysics {
         impulse(entity, direction.scale(strength * body.settings.explosionScale), entity.boundingBox.center)
     }
 
+    /** 供 [com.atsuishio.superbwarfare.api.physics.VehiclePhysicsApi] 施加外部武器后坐力冲量。 */
+    fun applyExternalRecoil(
+        entity: Entity,
+        direction: Vec3,
+        force: Double,
+        muzzleWorldPos: Vec3? = null,
+        strokeBarrelSlide: Boolean = false,
+    ) {
+        if (entity.level().isClientSide || !force.isFinite() || force <= 0.0 || direction.lengthSqr() < 1e-12) return
+        val body = bodies[entity]?.takeIf { it.ready } ?: return
+        val unitDir = direction.normalize()
+        val impulseNs = force * body.settings.recoilScale
+        val point = muzzleWorldPos ?: entity.boundingBox.center
+        if (body.hasRecoilSlide && strokeBarrelSlide) {
+            body.fireRecoil(
+                TreeImpulseEvent.Recoil(
+                    impulseNs = impulseNs,
+                    worldDirection = unitDir.scale(-1.0),
+                    worldPoint = point,
+                    drivesBarrelSlide = true,
+                    onCradle = true,
+                ),
+            )
+        } else {
+            impulse(entity, unitDir.scale(-impulseNs), point)
+        }
+    }
+
     internal fun accept(
         entity: Entity,
         value: RigidState,
@@ -2188,7 +2228,10 @@ object VehiclePhysics {
                 if (parked.source === entity) null else parked
             }
         }
-        removed?.let { rememberClose(entity.uuid, observeClose(it)) }
+        removed?.let {
+            rememberClose(entity.uuid, observeClose(it))
+            MinecraftForge.EVENT_BUS.post(VehiclePhysicsEvent.RemoveBody(entity))
+        }
     }
 
     /**

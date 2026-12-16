@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsOverride
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.physics.tracked.VehicleRampSettings
@@ -92,6 +93,16 @@ data class VehiclePhysicsSettings(
     @SerialName("ArticulationEnabled") val articulationEnabled: Boolean = true,
     @SerialName("ArticulationMassFraction") val articulationMassFraction: Float = 0.03f,
     @SerialName("ArticulationServoForce") val articulationServoForce: Float = 200000f,
+    /** 可选显式物理动力学模型覆盖；留空时由 [com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry] 按 EngineType 自动推导。 */
+    @SerialName("Model") val model: VehiclePhysicsModel? = null,
+    /** 当载具 OBB 全部归属可动炮塔或缺失主车体盒时，可选显式声明底座碰撞盒半尺寸（米）。 */
+    @SerialName("FallbackHullSize") val fallbackHullSize: SerializedVec3? = null,
+    /** 与 [fallbackHullSize] 配套的底座碰撞盒局部中心（载具脚底系，米）。 */
+    @SerialName("FallbackHullCenter") val fallbackHullCenter: SerializedVec3? = null,
+    /** 固定炮台/迫击炮是否保留实体原始欧拉角（避免静态炮台物理覆写部署朝向）。 */
+    @SerialName("PreserveEntityAngles") val preserveEntityAngles: Boolean = false,
+    /** 轮式轻型载具是否允许按空格跳跃（如轮椅、便携式设备或附属轻型跳跳车）。 */
+    @SerialName("CanJump") val canJump: Boolean = false,
     @SerialName("BulletRamps") val bulletRamps: VehicleRampSettings? = null,
     @SerialName("Air") val air: AirPhysicsOverride? = null,
     @SerialName("Tracked") val tracked: TrackedVehicleDefinition? = null,

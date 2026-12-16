@@ -253,7 +253,7 @@ data class TrackedRenderState(
                     index = wheel.index,
                     side = wheelSide,
                     suspensionTravel = wheel.suspension.toFloat(),
-                    spin = wheel.spin.toFloat(),
+                    spin = (-wheel.spin).toFloat(),
                 )
             }
         }

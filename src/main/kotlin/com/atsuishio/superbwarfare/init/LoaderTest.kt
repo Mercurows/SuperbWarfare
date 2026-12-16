@@ -2,6 +2,8 @@ package com.atsuishio.superbwarfare.init
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.api.event.RegisterContainersEvent
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.entity.projectile.BasicProjectileEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.TestLoader.parseManifest
@@ -58,6 +60,12 @@ data class VehicleRegisterInfo(
     val height: Float,
     @SerialName("CreativeContainer")
     val creativeContainer: Boolean = false,
+    /** 可选显式物理模型声明（留空则由载具 JSON 自动推导）。 */
+    @SerialName("PhysicsModel")
+    val physicsModel: VehiclePhysicsModel? = null,
+    /** 若附属模组自行注册自定义实体渲染器，设为 true 以免默认 [BasicVehicleRenderer] 覆盖。 */
+    @SerialName("CustomRenderer")
+    val customRenderer: Boolean = false,
 )
 
 @Serializable
@@ -126,13 +134,17 @@ object TestLoader {
     private val tabItems = linkedMapOf<ResourceLocation, MutableList<Item>>()
 
     private val vehicles = mutableListOf<EntityType<VehicleEntity>>()
-    internal val registeredVehicles: List<EntityType<VehicleEntity>>
+    val registeredVehicles: List<EntityType<VehicleEntity>>
         get() = vehicles
+
+    private val defaultRendererVehicles = mutableListOf<EntityType<VehicleEntity>>()
+    val defaultRendererRegisteredVehicles: List<EntityType<VehicleEntity>>
+        get() = defaultRendererVehicles
 
     private val creativeContainers = mutableListOf<EntityType<VehicleEntity>>()
 
     private val projectiles = mutableListOf<EntityType<BasicProjectileEntity>>()
-    internal val registeredProjectiles: List<EntityType<BasicProjectileEntity>>
+    val registeredProjectiles: List<EntityType<BasicProjectileEntity>>
         get() = projectiles
 
     /** 被 [TestLoaderTarget] 标注、且成功实例化的入口类，便于后续扩展时取用。 */
@@ -178,7 +190,9 @@ object TestLoader {
             val type = ModEntities.vehicle().sized(info.width, info.height).build(location.toString())
             event.register(Registries.ENTITY_TYPE, location) { type }
             vehicles += type
+            if (!info.customRenderer) defaultRendererVehicles += type
             if (info.creativeContainer) creativeContainers += type
+            info.physicsModel?.let { VehiclePhysicsRegistry.register(location, it) }
             Mod.LOGGER.info("[sbw-loader] registered vehicle {} (declared by mod {})", location, namespace)
         }
     }

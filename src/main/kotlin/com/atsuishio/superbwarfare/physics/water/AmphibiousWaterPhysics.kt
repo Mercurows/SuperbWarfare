@@ -25,7 +25,7 @@ import kotlin.math.sqrt
  * 与 [ShipPhysicsSpec] 共用同一套 5 点主线程水面采样（[WaterSurfaceSampler]）与分布式阿基米德浮力原理，
  * 不持有任何 Minecraft 实体或世界引用，可在 60 Hz 多体物理线程安全消费。
  */
-internal data class AmphibiousWaterSpec(
+data class AmphibiousWaterSpec(
     val vehicleId: String,
     /** 5 个局部浮力采样点（相对 Bullet Base COM）：中心 + 左前 + 右前 + 左后 + 右后。 */
     val buoyancyPointsLocal: List<Vec3>,
@@ -85,7 +85,7 @@ internal class AmphibiousWaterInput {
  * （如 `bmp_2`、`bradley`、`lav_150`、`lav_25`、`lav_ad`、`wheel_chair`），
  * 依据实车履带/轮轴包络与车身 OBB 推导 5 点龙骨浮筒与写实吃水深度。
  */
-internal object AmphibiousWaterSpecResolver {
+object AmphibiousWaterSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,

@@ -1,14 +1,16 @@
 package com.atsuishio.superbwarfare.physics.air
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.physics.CollisionPart
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
@@ -30,7 +32,7 @@ import kotlin.math.sqrt
 /**
  * 纯值输入规范（无 Minecraft Registry 或 Entity 依赖），方便生产逻辑与无服务端单元测试共用统一解析代码。
  */
-internal data class AirResolverSource(
+data class AirResolverSource(
     val vehicleId: String,
     val engineType: EngineType,
     val terrainCompat: List<Vec3>,
@@ -63,13 +65,14 @@ internal data class AirResolverSource(
  * `OBB` 几何尺寸直接导出物理参数，不硬编码任何单一机型 ID；若在 `sbw/vehicles/<id>.json`
  * 中声明了 `Physics.Air` 可选覆盖块，则在自动基准之上叠加微调项。
  */
-internal object AirVehicleSpecResolver {
+object AirVehicleSpecResolver {
     private const val AIR_DENSITY_KG_PER_M3 = 1.225
     private const val MIN_COLLISION_THICKNESS_M = 0.08
     private val overrideJson = Json { ignoreUnknownKeys = true; isLenient = true }
     private val overrideCache = ConcurrentHashMap<String, Optional<AirPhysicsOverride>>()
 
     /** 从实体的 [DefaultVehicleData] 解析完整 [AirPhysicsSpec]。 */
+    @JvmOverloads
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
@@ -78,19 +81,22 @@ internal object AirVehicleSpecResolver {
         authoredMassKg: Float,
         rawHullParts: List<CollisionPart>,
         fallbackOriginY: Double = 1.0,
+        model: VehiclePhysicsModel? = settings.model ?: VehiclePhysicsRegistry.resolveModel(vehicleId, data),
     ): AirPhysicsSpec? {
+        if (model?.isAir != true) return null
         val obj: JsonObject = data.engineInfo
         fun num(key: String, default: Double): Double =
             obj[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
         fun bool(key: String, default: Boolean): Boolean =
             obj[key]?.jsonPrimitive?.booleanOrNull ?: default
-        val defaultClamp = if (data.engineType == EngineType.DRONE) 30.0 else 514.0
-        val speedRate = if (data.engineType == EngineType.AIRSHIP) {
+        val engine = model.controlEngine(data.engineType)
+        val defaultClamp = if (engine == EngineType.DRONE) 30.0 else 514.0
+        val speedRate = if (engine == EngineType.AIRSHIP) {
             num("MaxForwardSpeedRate", 0.7)
         } else {
             num("SpeedRate", num("Speed", 1.0))
         }
-        val yawSpeed = if (data.engineType == EngineType.AIRSHIP) {
+        val yawSpeed = if (engine == EngineType.AIRSHIP) {
             num("SteeringSpeed", 1.0)
         } else {
             num("YawSpeed", 1.0)
@@ -98,7 +104,7 @@ internal object AirVehicleSpecResolver {
         return resolve(
             AirResolverSource(
                 vehicleId = vehicleId,
-                engineType = data.engineType,
+                engineType = engine,
                 terrainCompat = data.terrainCompat,
                 collisionInfo = collisionInfo,
                 settings = settings,
@@ -121,26 +127,38 @@ internal object AirVehicleSpecResolver {
                 maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
                 floatHeightM = num("FloatHeight", 3.0),
             ),
+            model,
         )
     }
 
     /**
-     * 纯几何与气动规范解析核心；未注册空中多体物理则返回 null。
+     * 纯几何与气动规范解析核心；支持内建及任意附属模组的空中载具。
      */
-    fun resolve(source: AirResolverSource): AirPhysicsSpec? {
+    @JvmOverloads
+    fun resolve(
+        source: AirResolverSource,
+        resolvedModel: VehiclePhysicsModel? = source.settings.model
+            ?: VehiclePhysicsRegistry.resolveModel(source.vehicleId)
+            ?: when (source.engineType) {
+                EngineType.HELICOPTER -> VehiclePhysicsModel.HELICOPTER_MULTIBODY
+                EngineType.AIRCRAFT, EngineType.TOM6 -> VehiclePhysicsModel.FIXED_WING_MULTIBODY
+                EngineType.DRONE, EngineType.FPV_DRONE -> VehiclePhysicsModel.DRONE_MULTIBODY
+                EngineType.AIRSHIP -> VehiclePhysicsModel.AIRSHIP_MULTIBODY
+                else -> null
+            },
+    ): AirPhysicsSpec? {
         val vehicleId = source.vehicleId
-        if (!VehiclePhysicsAllowlist.isAirRegistered(vehicleId)) return null
-        val model = VehiclePhysicsAllowlist.modelOf(vehicleId)
-        val kind = when (model) {
-            VehiclePhysicsAllowlist.Model.HELICOPTER_MULTIBODY -> AirCraftKind.HELICOPTER
-            VehiclePhysicsAllowlist.Model.FIXED_WING_MULTIBODY -> AirCraftKind.FIXED_WING
-            VehiclePhysicsAllowlist.Model.DRONE_MULTIBODY ->
+        if (resolvedModel == null || !resolvedModel.isAir) return null
+        val kind = when (resolvedModel) {
+            VehiclePhysicsModel.HELICOPTER_MULTIBODY -> AirCraftKind.HELICOPTER
+            VehiclePhysicsModel.FIXED_WING_MULTIBODY -> AirCraftKind.FIXED_WING
+            VehiclePhysicsModel.DRONE_MULTIBODY ->
                 if (source.engineType == EngineType.FPV_DRONE) AirCraftKind.FPV_DRONE else AirCraftKind.DRONE
-            VehiclePhysicsAllowlist.Model.AIRSHIP_MULTIBODY -> AirCraftKind.AIRSHIP
+            VehiclePhysicsModel.AIRSHIP_MULTIBODY -> AirCraftKind.AIRSHIP
             else -> return null
         }
 
-        val engine = source.engineType
+        val engine = resolvedModel.controlEngine(source.engineType)
         val isDrone = kind == AirCraftKind.DRONE || kind == AirCraftKind.FPV_DRONE
         val isAirship = kind == AirCraftKind.AIRSHIP
         val controlScheme = if (engine == EngineType.TOM6) {
@@ -754,21 +772,35 @@ internal object AirVehicleSpecResolver {
     }
 
     private fun loadOverride(vehicleId: String): AirPhysicsOverride? {
-        val normalized = vehicleId.substringAfter(':', vehicleId)
-        overrideCache[normalized]?.let { return it.orElse(null) }
-        val resourcePath = "/data/superbwarfare/sbw/vehicles/$normalized.json"
+        VehiclePhysicsRegistry.vehicleData(vehicleId)?.let { return it.physics.air }
+        val namespace = vehicleId.substringBefore(':', Mod.MODID).ifBlank { Mod.MODID }
+        val path = vehicleId.substringAfter(':')
+        val cacheKey = "$namespace:$path"
+        overrideCache[cacheKey]?.let { return it.orElse(null) }
+        val resourcePath = TrackedVehicleDefinitions.definitionPath(cacheKey)
         val parsed = try {
-            AirVehicleSpecResolver::class.java.getResourceAsStream(resourcePath)?.bufferedReader()?.use { reader ->
-                val root = overrideJson.parseToJsonElement(reader.readText()).jsonObject
-                val airObj = root["Physics"]?.jsonObject?.get("Air") ?: return@use null
+            TrackedVehicleDefinitions.resolveResource(resourcePath)?.let { text ->
+                val root = overrideJson.parseToJsonElement(text).jsonObject
+                val airObj = root["Physics"]?.jsonObject?.get("Air") ?: return@let null
                 overrideJson.decodeFromJsonElement(AirPhysicsOverride.serializer(), airObj)
             }
         } catch (error: Exception) {
             Mod.LOGGER.warn("Failed to parse Physics.Air in {} for {}: {}", resourcePath, vehicleId, error.message)
             null
         }
-        overrideCache[normalized] = Optional.ofNullable(parsed)
+        overrideCache[cacheKey] = Optional.ofNullable(parsed)
         return parsed
+    }
+
+    /** 清理已缓存的空中覆写，供 `/reload` 与附属模组热重载使用。 */
+    fun invalidate(vehicleId: String? = null) {
+        if (vehicleId == null) {
+            overrideCache.clear()
+        } else {
+            val namespace = vehicleId.substringBefore(':', Mod.MODID).ifBlank { Mod.MODID }
+            val path = vehicleId.substringAfter(':')
+            overrideCache.remove("$namespace:$path")
+        }
     }
 
     /** 辅助将重量单位转 kg（与 VehiclePhysicsUnits 保持一致）。 */
