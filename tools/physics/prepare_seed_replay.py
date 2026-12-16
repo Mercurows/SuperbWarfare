@@ -61,7 +61,7 @@ def main():
     print(shlex.join([
         "./gradlew", "runGameTestServer", "--offline", "--console=plain", "--no-daemon",
         f"-PgameTestRunDirectory={target}", "-PgameTestNamespaces=superbwarfare_physics",
-        "-PclientTestMods=false", "-PphysicsTraceSteps=3600",
+        "-PphysicsTraceSteps=3600",
         "-Dnet.minecraftforge.gradle.check.certs=false",
         "-Dorg.gradle.java.installations.auto-download=false",
     ]))

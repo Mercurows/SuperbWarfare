@@ -1,12 +1,8 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
-import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.event.ManualAircraftControls
-import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
-import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import cn.solarmoon.spark_core.physics.SkipDefaultPawn
 import cn.solarmoon.spark_core.physics.PhysicsVehicle
+import cn.solarmoon.spark_core.physics.SkipDefaultPawn
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
@@ -16,7 +12,6 @@ import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.client.animation.entity.VehicleAnimationInstance
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.server.SyncConfig
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.DataLoader
@@ -43,7 +38,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBinding
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
-import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimCoast
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
 import com.atsuishio.superbwarfare.entity.vehicle.turret.TurretGeometry
 import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
@@ -56,6 +50,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleWeaponUtils.tryLo
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.event.GunEventHandler
+import com.atsuishio.superbwarfare.event.ManualAircraftControls
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.inventory.handler.VehicleContainerHandler
 import com.atsuishio.superbwarfare.inventory.menu.*
@@ -66,6 +61,9 @@ import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessag
 import com.atsuishio.superbwarfare.network.message.receive.ClientVehicleItemMessage
 import com.atsuishio.superbwarfare.network.message.receive.EntityRelationSyncMessage
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
+import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
+import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
@@ -174,7 +172,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     override fun getModelEntries() = modelEntriesValue
 
     /** Logical-side independent skeleton for authoritative attachment points. */
-    val boneRuntime = com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime(this)
+    val boneRuntime = VehicleBoneRuntime(this)
 
     @JvmOverloads
     fun getBoneTransform(name: String, partialTick: Float = 1f): Matrix4d? = boneRuntime.transform(name, partialTick)
@@ -692,9 +690,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (released) turret.directAimAccumYaw = 0f
 
         val stabilizer = stabilizerTypeFor(turret)
-        val hasYawStab = stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE
-        val hasPitchStab = stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE ||
-            stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.VERTICAL
+        val hasYawStab = stabilizer == StabilizerType.TWO_PLANE
+        val hasPitchStab = stabilizer == StabilizerType.TWO_PLANE ||
+            stabilizer == StabilizerType.VERTICAL
 
         val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, 1f))
         hullRot.setTranslation(0.0, 0.0, 0.0)
@@ -732,11 +730,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     val targetWorldY = prevAimWorld.y.coerceIn(-1.0, 1.0)
                     val keptYaw = turret.directTargetAngles.yaw
                     val yawRad = Math.toRadians(keptYaw.toDouble())
-                    val fwd = hullRot.transformDirection(Vector3d(kotlin.math.sin(yawRad), 0.0, kotlin.math.cos(yawRad)))
-                    val r = kotlin.math.hypot(fwd.y, hullUp.y)
+                    val fwd = hullRot.transformDirection(Vector3d(sin(yawRad), 0.0, cos(yawRad)))
+                    val r = hypot(fwd.y, hullUp.y)
                     val nextPitch = if (r > 1.0e-4) {
-                        val phi = kotlin.math.atan2(fwd.y, hullUp.y)
-                        val pitchRad = phi - kotlin.math.asin((targetWorldY / r).coerceIn(-1.0, 1.0))
+                        val phi = atan2(fwd.y, hullUp.y)
+                        val pitchRad = phi - asin((targetWorldY / r).coerceIn(-1.0, 1.0))
                         Math.toDegrees(pitchRad).toFloat().coerceIn(pitchMin, pitchMax)
                     } else {
                         turret.directTargetAngles.pitch
@@ -787,7 +785,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             turret.directAimRotation, hullRot, DirectAimMath.Angles(actualYaw, actualPitch),
             yawInput, pitchInput, inputUp, useCameraFrame,
             DirectAimMath.Limits(yawMin, yawMax, pitchMin, pitchMax), inputRight, turret.directTargetAngles,
-            maxCameraStep = kotlin.math.hypot(yawSpeed.toDouble(), pitchSpeed.toDouble()).toFloat()
+            maxCameraStep = hypot(yawSpeed.toDouble(), pitchSpeed.toDouble()).toFloat()
         )
         var targetYaw = target.angles.yaw
         var targetPitch = target.angles.pitch
@@ -863,11 +861,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     private fun rawTargetYawOr(local: Vector3d, fallback: Float): Float {
-        val horizontal = kotlin.math.hypot(local.x, local.z)
-        return if (horizontal > 1.0E-4) kotlin.math.atan2(local.x, local.z).let { java.lang.Math.toDegrees(it).toFloat() } else fallback
+        val horizontal = hypot(local.x, local.z)
+        return if (horizontal > 1.0E-4) atan2(local.x, local.z).let { Math.toDegrees(it).toFloat() } else fallback
     }
 
-    fun stabilizerTypeFor(turret: VehicleTurretRuntime): com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType {
+    fun stabilizerTypeFor(turret: VehicleTurretRuntime): StabilizerType {
         val id = VehicleData.getRegistryId(type)
         return com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.resolveStabilizerType(
             id, computed().engineType, turret.def
@@ -1476,12 +1474,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** 当前正在循环播放的载具动画（数据 `LoopAnimation`），用于判断是否需要切换/停止。 */
     private var playingLoopAnimation: String? = null
 
-    @Transient var physicsRotation: org.joml.Quaternionf? = null
-    @Transient var physicsRotationO: org.joml.Quaternionf? = null
+    @Transient var physicsRotation: Quaternionf? = null
+    @Transient var physicsRotationO: Quaternionf? = null
 
     /** 兼容物理层与碰撞箱对齐测试：若 JSON 中保留了 COLLISION 锚点盒则返回它，否则返回 null。 */
-    open fun getCollisionOBBInfo(): com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo? =
-        computed().obb.firstOrNull { it.part == OBB.Part.COLLISION }
+    open fun getCollisionOBBInfo(): OBBInfo? =
+        computed().obb.firstOrNull { it.part == COLLISION }
 
     /** 兼容物理桥接（如 VS 代理区域计算）：返回载具全部 OBB 并集包围盒（无 OBB 时退回 entity.boundingBox）。 */
     open fun getCombinedAABB(): AABB {
@@ -2051,15 +2049,15 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getPitch(tickDelta: Float) = Mth.lerp(tickDelta, xRotO, xRot)
 
     /** 权威物理四元数插值结果；未受物理托管时返回 null 以退回原欧拉角路径。 */
-    open fun getPhysicsQuaternion(partialTicks: Float): org.joml.Quaternionf? {
+    open fun getPhysicsQuaternion(partialTicks: Float): Quaternionf? {
         if (level().isClientSide) {
             VehiclePhysics.renderSnapshot(this, partialTicks)?.rigid?.rotation?.let {
-                return org.joml.Quaternionf(it)
+                return Quaternionf(it)
             }
         }
         val curr = physicsRotation ?: return null
-        val prev = physicsRotationO ?: return org.joml.Quaternionf(curr)
-        return org.joml.Quaternionf(prev).slerp(curr, partialTicks.coerceIn(0f, 1f)).normalize()
+        val prev = physicsRotationO ?: return Quaternionf(curr)
+        return Quaternionf(prev).slerp(curr, partialTicks.coerceIn(0f, 1f)).normalize()
     }
 
     /** 基于四元数的无万向节锁人工地平仪俯仰角（度），非物理载具退回 [getPitch]。 */
@@ -2128,7 +2126,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     /** 直接写入本体四元数（保留上一 tick 朝向用于渲染插值）。 */
-    open fun setBodyRotationQuaternion(rotation: org.joml.Quaternionf) {
+    open fun setBodyRotationQuaternion(rotation: Quaternionf) {
         bodyQuat.set(rotation).normalize()
         syncEulerFromBody()
     }
@@ -2188,7 +2186,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun levelBodyToward(targetPitchDeg: Float, targetRollDeg: Float, factor: Float) {
         if (factor <= 0f) return
         var f = VehicleVecUtils.getFrontVec(bodyQuat)
-        var h = Math.sqrt((f.x * f.x + f.z * f.z).toDouble())
+        var h = Math.sqrt((f.x * f.x + f.z * f.z))
         if (h <= 0.05) {
             val target = VehicleVecUtils.eulerToQuaternion(yRot, targetPitchDeg, targetRollDeg)
             bodyQuat.slerp(target, factor.coerceIn(0f, 1f))
@@ -2198,7 +2196,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
         var yawF = (Math.atan2(-f.x, f.z) * Mth.RAD_TO_DEG).toFloat()
         var pitchF = (Math.atan2(-f.y, h) * Mth.RAD_TO_DEG).toFloat()
-        var residual = Quaternionf().rotationX(-pitchF * Mth.DEG_TO_RAD)
+        val residual = Quaternionf().rotationX(-pitchF * Mth.DEG_TO_RAD)
             .mul(Quaternionf().rotationY(yawF * Mth.DEG_TO_RAD)).mul(bodyQuat)
         var xa = residual.transform(Vector3f(1f, 0f, 0f))
         var rollF = (Math.atan2(xa.y, xa.x) * Mth.RAD_TO_DEG).toFloat()
@@ -2210,7 +2208,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         ))
         // ② roll：绕当前前方轴，+角度使 canonical rollF 增大；pitch 修正后重算 canonical
         f = VehicleVecUtils.getFrontVec(bodyQuat)
-        h = Math.sqrt((f.x * f.x + f.z * f.z).toDouble())
+        h = Math.sqrt((f.x * f.x + f.z * f.z))
         if (h <= 1e-6) {
             bodyQuat.normalize()
             syncEulerFromBody()
@@ -2221,7 +2219,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val residual2 = Quaternionf().rotationX(-pitchF * Mth.DEG_TO_RAD)
             .mul(Quaternionf().rotationY(yawF * Mth.DEG_TO_RAD)).mul(bodyQuat)
         xa = residual2.transform(Vector3f(1f, 0f, 0f))
-        rollF = (Math.atan2(xa.y, xa.x) * Mth.RAD_TO_DEG).toFloat()
+        rollF = (Math.atan2(xa.y, xa.x) * Mth.RAD_TO_DEG)
         val fwd = VehicleVecUtils.getFrontVec(bodyQuat).normalize()
         bodyQuat.premul(Quaternionf().rotationAxis(
             (targetRollDeg - rollF) * factor * Mth.DEG_TO_RAD,
@@ -2250,7 +2248,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             .mul(Quaternionf().rotationY(yawRad))
             .mul(bodyQuat)
         val xAxis = residual.transform(Vector3f(1f, 0f, 0f))
-        val rollF = Mth.wrapDegrees((Math.atan2(xAxis.y, xAxis.x) * Mth.RAD_TO_DEG).toFloat())
+        val rollF = Mth.wrapDegrees((Math.atan2(xAxis.y, xAxis.x) * Mth.RAD_TO_DEG))
 
         // YXZ 欧拉表示有两个等价支（pitch 折叠）。选择与上一 tick 最近的一支，
         // 使 xRot 在真实俯仰越过 ±90° 时保持连续（旧欧拉语义），避免俯仰折叠导致控制反向。
@@ -2309,7 +2307,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** 解析转动音效：自定义列表优先，无有效自定义音效时回退默认音效。 */
     private fun resolveTurnSound(
         hasTurnSounds: Boolean,
-        customSounds: List<net.minecraft.resources.ResourceLocation>
+        customSounds: List<ResourceLocation>
     ): SoundEvent? {
         if (customSounds.isNotEmpty()) {
             for (id in customSounds) {
@@ -3921,7 +3919,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val previousYaw = yRot
         val previousPitch = xRot
         this.prevRoll = this.roll
-        this.physicsRotationO = this.physicsRotation?.let { org.joml.Quaternionf(it) }
+        this.physicsRotationO = this.physicsRotation?.let { Quaternionf(it) }
         VehiclePhysics.begin(this)
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
@@ -4127,7 +4125,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             yOld = presentedStart.position.y
             zOld = presentedStart.position.z
             val startQuat = Quaternionf(presentedStart.rotation)
-            val startEuler = startQuat.getEulerAnglesYXZ(org.joml.Vector3f())
+            val startEuler = startQuat.getEulerAnglesYXZ(Vector3f())
             val startYaw = -Math.toDegrees(startEuler.y.toDouble()).toFloat()
             val startPitch = Math.toDegrees(startEuler.x.toDouble()).toFloat()
             val startRoll = Math.toDegrees(startEuler.z.toDouble()).toFloat()
@@ -4318,7 +4316,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 continue
             }
             if (runtime.yaw > 3600f || runtime.yaw < -3600f) {
-                val shift = kotlin.math.floor((runtime.yaw / 360f).toDouble()).toFloat() * 360f
+                val shift = floor((runtime.yaw / 360f).toDouble()).toFloat() * 360f
                 runtime.yaw -= shift
                 runtime.yawO -= shift
                 runtime.syncedYaw -= shift
@@ -4431,7 +4429,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
 
         if (level().isClientSide) {
-            val physicsSpeed = com.atsuishio.superbwarfare.physics.VehiclePhysics.speedBlocksPerTick(this)
+            val physicsSpeed = VehiclePhysics.speedBlocksPerTick(this)
             val sample = if (physicsSpeed.isFinite()) physicsSpeed else positionO.vectorTo(position()).length()
             absoluteSpeedLerp = Mth.lerp(0.2, absoluteSpeedLerp, sample)
             absoluteSpeed = absoluteSpeedLerp
@@ -4971,7 +4969,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             val yawFrame = getBoneTransform(turret.def.yawBone, 1f)?.rotateY(Math.PI)
             val pitchFrame = getBoneTransform(turret.def.pitchBone, 1f)?.rotateY(Math.PI)
             val direction = if (yawFrame != null && pitchFrame != null &&
-                kotlin.math.abs(pitchFrame.determinant()) > 1e-12
+                abs(pitchFrame.determinant()) > 1e-12
             ) {
                 yawFrame.mul(pitchFrame.invert()).mul(getSeatTransform(index, 1f))
                     .transformDirection(Vector3d(0.0, 0.0, 1.0))

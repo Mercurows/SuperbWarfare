@@ -68,8 +68,7 @@ legacyForge {
             // 需要使用 JetBrains 的 JBR 作为运行时才能发挥作用
             jvmArguments.addAll(
                 "-XX:+IgnoreUnrecognizedVMOptions",
-                "-XX:+AllowEnhancedClassRedefinition",
-                "-Xmx4G"
+                "-XX:+AllowEnhancedClassRedefinition"
             )
             gameDirectory = project.file("run")
             systemProperty("forge.logging.markers", "REGISTRIES")
@@ -98,17 +97,6 @@ legacyForge {
                 providers.gradleProperty("gameTestNamespaces").getOrElse(project.property("mod_id").toString())
             )
             articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
-            systemProperty("superbwarfare.physics.traceSteps", providers.gradleProperty("physicsTraceSteps").getOrElse("0"))
-            providers.gradleProperty("physicsTestGroup").orNull?.let {
-                systemProperty("superbwarfare.physics.testGroup", it)
-            }
-            providers.gradleProperty("physicsTraceClimb").orNull?.let {
-                systemProperty("superbwarfare.physics.traceClimb", it)
-            }
-            systemProperty("spark.physics.terrainTraceUpdates", providers.gradleProperty("terrainTraceUpdates").getOrElse("0"))
-            systemProperty("spark.physics.terrainTraceRebuilds", providers.gradleProperty("terrainTraceRebuilds").getOrElse("0"))
-            systemProperty("spark.physics.terrainTraceChanges", providers.gradleProperty("terrainTraceChanges").getOrElse("0"))
-            providers.gradleProperty("terrainTraceArea").orNull?.let { systemProperty("spark.physics.terrainTraceArea", it) }
             programArguments.addAll("--world", "gametest-${UUID.randomUUID()}")
         }
 
@@ -162,9 +150,6 @@ repositories {
     mavenCentral()
     flatDir {
         dir("libs")
-    }
-    flatDir {
-        dir("tools/client-test/mods")
     }
     maven {
         url = uri("https://api.modrinth.com/maven")
@@ -268,9 +253,6 @@ dependencies {
     testImplementation("org.joml:joml:1.10.5")
     testImplementation("com.google.code.gson:gson:2.10.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    testImplementation("com.maydaymemory:mae:1.1.2") {
-        isTransitive = false
-    }
 
     ksp(project(":ksp"))
     compileOnly(project(":ksp"))
@@ -342,32 +324,11 @@ dependencies {
     // LumenFX
     jijImplement("com.kltyton.lumenfx:lumenfx-forge-1.20.1:0.4.7")
 
-    // 可选 mod 依赖（手柄适配统一使用 Controllable，已移除 Controlify）
-    val testModDir = layout.projectDirectory.dir("tools/client-test/mods").asFile
-    val controllableTest = testModDir.resolve("controllable-forge-1.20.1-0.21.9.jar")
-    val frameworkTest = testModDir.resolve("framework-forge-1.20.1-0.8.0.jar")
-    val isServerTask = gradle.startParameter.taskNames.any { it.contains("server", ignoreCase = true) }
-    val hasLocalControllable = controllableTest.isFile && frameworkTest.isFile
-    val clientTestMods = providers.gradleProperty("clientTestMods").map(String::toBoolean).getOrElse(!isServerTask)
-    val defaultGamepadMod = when {
-        isServerTask || !clientTestMods -> "none"
-        hasLocalControllable -> "controllable"
-        else -> "none"
-    }
-    val gamepadMod = providers.gradleProperty("gamepadMod")
-        .map { it.trim().lowercase() }
-        .getOrElse(defaultGamepadMod)
-    require(gamepadMod in setOf("controllable", "none")) {
-        "gamepadMod 仅支持 controllable / none，当前值：$gamepadMod"
-    }
-    if (!isServerTask && gamepadMod == "controllable" && hasLocalControllable) {
-        modRuntimeOnly("superbwarfare.test:controllable-forge-1.20.1:0.21.9")
-        modRuntimeOnly("superbwarfare.test:framework-forge-1.20.1:0.8.0")
-    }
-    if (hasLocalControllable) {
-        modCompileOnly("superbwarfare.test:controllable-forge-1.20.1:0.21.9")
-        modCompileOnly("superbwarfare.test:framework-forge-1.20.1:0.8.0")
-    }
+    // 手柄支持（仅客户端运行时加载）
+    val controllable = "curse.maven:controllable-317269:7943200"
+    val framework = "curse.maven:framework-549225:7573740"
+    modCompileOnly(controllable)
+    modCompileOnly(framework)
 
     // 加速渲染
     modCompileOnly("curse.maven:accelerated-rendering-1314021:7342975")
@@ -405,7 +366,10 @@ dependencies {
     modImplementation("curse.maven:rhino-416294:6186971")
 
     // 测试用mod（仅客户端）
+    val isServerTask = gradle.startParameter.taskNames.any { it.contains("server", ignoreCase = true) }
     if (!isServerTask) {
+        modRuntimeOnly(controllable)
+        modRuntimeOnly(framework)
         modRuntimeOnly("curse.maven:oculus-581495:6020952")
         modRuntimeOnly("curse.maven:embeddium-908741:5681725")
     }
@@ -435,20 +399,6 @@ tasks.withType<JavaCompile> {
 
 tasks.named<ProcessResources>("processResources") {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    for (namespace in listOf(
-        "sbw_physics_right_pivot", "sbw_physics_left_pivot",
-        "sbw_physics_forward_seconds", "sbw_physics_reverse_seconds", "sbw_physics_right_seconds",
-        "sbw_physics_left_seconds", "sbw_physics_right_pivot_seconds", "sbw_physics_left_pivot_seconds",
-        "sbw_physics_brake_seconds", "sbw_physics_coast_seconds", "sbw_physics_closed_belt", "sbw_physics_closed_belt_fast",
-        "sbw_physics_closed_belt_maneuvers", "sbw_physics_closed_belt_slope",
-        "sbw_physics_long_drive", "sbw_physics_long_soak", "sbw_physics_structure", "sbw_physics_multibody",
-        "sbw_physics_animated_belt", "sbw_physics_wheeled", "sbw_physics_air", "sbw_physics_drone", "sbw_physics_all_extra",
-        "superbwarfare_physics", "sbw_physics_parked_creep", "sbw_physics_entity_park"
-    )) {
-        from("src/main/resources/data/superbwarfare/structures/empty.nbt") {
-            into("data/$namespace/structures")
-        }
-    }
     val replaceProperties = mapOf(
         "minecraft_version" to project.property("minecraft_version"),
         "minecraft_version_range" to project.property("minecraft_version_range"),
@@ -500,7 +450,6 @@ kotlin {
     jvmToolchain(17)
 }
 
-// Plain JVM unit tests for the physics, tracked/wheeled/air/drone and gamepad mapping suites.
 sourceSets.named("test") {
     compileClasspath += sourceSets.main.get().compileClasspath
     runtimeClasspath += sourceSets.main.get().runtimeClasspath
@@ -508,40 +457,6 @@ sourceSets.named("test") {
 
 tasks.named<Test>("test") {
     useJUnitPlatform()
-    providers.gradleProperty("obliqueRepeats").orNull?.let {
-        require(it.toInt() in 1..16) { "obliqueRepeats must be between 1 and 16" }
-        systemProperty("sbw.physics.test.obliqueRepeats", it)
-    }
-    providers.gradleProperty("runtimeTestIterations").orNull?.let {
-        require(it.toInt() > 0) { "runtimeTestIterations must be positive" }
-        systemProperty("sbw.physics.test.iterations", it)
-    }
-    providers.gradleProperty("runtimeRowsLibrary").orNull?.let {
-        val library = file(it)
-        require(library.isFile) { "Runtime row library does not exist: $library" }
-        inputs.file(library).withPropertyName("runtimeRowsLibrary").withPathSensitivity(PathSensitivity.NONE)
-        systemProperty("spark.physics.rows.library", library.absolutePath)
-    }
-    providers.gradleProperty("bulletLibrary").orNull?.let {
-        val library = file(it)
-        require(library.isFile) { "Bullet library does not exist: $library" }
-        val hash = providers.gradleProperty("bulletSha256").orNull
-            ?: error("Explicit Bullet library requires -PbulletSha256")
-        inputs.file(library).withPropertyName("bulletLibrary").withPathSensitivity(PathSensitivity.NONE)
-        inputs.property("bulletSha256", hash)
-        systemProperty("spark.physics.bullet.library", library.absolutePath)
-        systemProperty("spark.physics.bullet.sha256", hash)
-    }
-    providers.gradleProperty("articulationApiLibrary").orNull?.let {
-        val library = file(it)
-        require(library.isFile) { "Articulation API library does not exist: $library" }
-        val hash = providers.gradleProperty("articulationApiSha256").orNull
-            ?: error("Explicit Articulation API library requires -ParticulationApiSha256")
-        inputs.file(library).withPropertyName("articulationApiLibrary").withPathSensitivity(PathSensitivity.NONE)
-        inputs.property("articulationApiSha256", hash)
-        systemProperty("spark.physics.articulation.api.library", library.absolutePath)
-        systemProperty("spark.physics.articulation.api.sha256", hash)
-    }
     testLogging {
         events("passed", "failed", "skipped")
         showStandardStreams = true

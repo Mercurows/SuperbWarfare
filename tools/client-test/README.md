@@ -2,7 +2,7 @@
 
 从 KDE 应用程序启动器打开 **Superb Warfare 客户端测试**。它会：
 
-1. 把 [Controllable](https://www.curseforge.com/minecraft/mc-mods/controllable) 0.21.9 和它依赖的 Framework 0.8.0 放进 `tools/client-test/mods`，由 ForgeGradle 反混淆后加载。不要把生产 jar 重复放进 `run/mods`，否则开发环境的 Mixin 名称不匹配。启动器会清理这些已知重复项。
+1. 由 Gradle 通过 CurseMaven 加载 Controllable 0.21.9 和 Framework 0.8.0。请勿重复放入 `run/mods`。
 2. 启动 `legion_pad_bridge.py`。Legion Go 现在的固件模式是 `dual_dinput`（分体）。HHD 在这个模式下只发快捷键，不会合成完整手柄，所以桥自己读左右两个 evdev 设备，按 HHD 的左右键位习惯合成一只虚拟 Xbox 360。Controllable 自带的 SDL 数据库能直接认出它。
 3. 用本机 JDK 17 跑 `./gradlew runClient`。
 
@@ -16,9 +16,7 @@ LEGION_SWAP_SIDES=1 ./tools/client-test/run-client.sh
 
 HHD 的 `xbox_elite` 模式不会再发一只名字是 Xbox 的虚拟手柄，固件直接露出 `Generic X-Box pad`（`17ef:61eb`）。这只手柄的 GUID 不在 Controllable 自带库里，所以桥会把它镜像成 SDL 认识的 Xbox 360，并把它自己的 GUID 写进 `gamecontrollerdb.txt`。只有 HHD 已经发布了完整虚拟手柄时，桥才让路。
 
-`runServer` / `runGameTestServer` 默认不加载这两个客户端测试依赖；可以显式使用
-`-PclientTestMods=false`。Framework 扫描 Controllable 配置时会涉及客户端类，
-不能把客户端测试依赖直接用于无界面的专用测试服务端。
+`runServer` 和 `runGameTestServer` 仅在编译时使用这两个依赖。
 
 ## 手柄操控载具
 
@@ -81,26 +79,6 @@ Legion Go 的四个背键走厂商 HID 接口（root-only），桥读不到。�
 `key.fullscreen=controllable.button.paddle_three` 是**按不到的死绑定**——
 上面的种子把 `key.sneak` 挪到了 RS。要用背键得在 HHD 里把它们映射成键盘按键。
 
-### 构建前提
+### 首次构建
 
-`compat/controllable` 需要编译期拿到 Controllable 的 jar：
-
-```
-tools/client-test/mods/controllable-forge-1.20.1-0.21.9.jar
-tools/client-test/mods/framework-forge-1.20.1-0.8.0.jar
-```
-
-这两个 jar 被仓库根 `.gitignore` 的 `*.jar` 规则覆盖，**不会随仓库分发**，所以
-新 clone 之后必须先补一次。只编译、不启动客户端时用：
-
-```bash
-./tools/client-test/fetch-deps.sh          # 缺什么下什么
-./tools/client-test/fetch-deps.sh --force  # 强制重下
-```
-
-脚本会校验 SHA-256，失败时以非零码退出并说明原因。它只写
-`tools/client-test/mods/`，不碰 `run/mods`，也不会启动游戏。
-
-`run-client.sh` 仍保留相同的下载逻辑（它会顺带准备 `run/mods` 并启动客户端），
-两者可以互相替代。若两个 jar 都缺失，Gradle 会直接报
-`Could not find superbwarfare.test:controllable-forge-1.20.1:0.21.9`。
+Gradle 会自动解析手柄依赖。首次使用默认离线的启动脚本时，先联网运行一次 `SBW_CLIENT_ONLINE=1 ./tools/client-test/run-client.sh`。仅编译可运行 `./gradlew compileJava`。

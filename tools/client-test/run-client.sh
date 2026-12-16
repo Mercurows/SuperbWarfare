@@ -5,8 +5,6 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/superbwarfare-test"
-SHARE="${XDG_DATA_HOME:-$HOME/.local/share}/superbwarfare-test"
-MODS="$SHARE/mods"
 LOG="$STATE/client.log"
 JAVA_HOME_DEFAULT="$HOME/.jdks/jdk-17"
 
@@ -19,7 +17,6 @@ if [[ -x "$JAVA_HOME_DEFAULT/bin/java" ]]; then
   export PATH="$JAVA_HOME/bin:$PATH"
 fi
 
-# Offline applies to dependency preparation as well as Gradle.
 OFFLINE_ARGS=(--offline)
 if [[ "${SBW_CLIENT_ONLINE:-0}" == "1" ]]; then
   OFFLINE_ARGS=()
@@ -37,61 +34,6 @@ if [[ -z "${https_proxy:-}${HTTPS_PROXY:-}" ]] && ss -ltn | grep -q '127.0.0.1:7
   export NO_PROXY="$no_proxy"
 fi
 
-install_mod() {
-  local name="$1" url="$2"
-  local local_mod="$ROOT/tools/client-test/mods/$name"
-  if [[ ! -s "$MODS/$name" ]]; then
-    if [[ -s "$local_mod" ]]; then
-      mkdir -p "$MODS"
-      cp -p "$local_mod" "$MODS/$name"
-    elif [[ "${SBW_CLIENT_ONLINE:-0}" == "1" ]]; then
-      mkdir -p "$MODS"
-      echo "下载 $name"
-      curl -fL --retry 3 -A "SuperbWarfare-test" -o "$MODS/$name.partial" "$url"
-      mv "$MODS/$name.partial" "$MODS/$name"
-    else
-      echo "离线缓存缺少 $name。请联网后运行：SBW_CLIENT_ONLINE=1 tools/client-test/run-client.sh" >&2
-      return 1
-    fi
-  fi
-}
-
-install_mod controllable-forge-1.20.1-0.21.9.jar \
-  "https://mediafilez.forgecdn.net/files/7943/200/controllable-forge-1.20.1-0.21.9.jar"
-install_mod framework-forge-1.20.1-0.8.0.jar \
-  "https://mediafilez.forgecdn.net/files/7573/740/framework-forge-1.20.1-0.8.0.jar"
-
-# Controllable 0.21.9 optionally wants JEI >= 15.20.0.112. Forge still treats
-# that as a hard load error, and this project pins 15.20.0.106. Relax only the
-# test jar so the dev client can start without changing the mod's JEI pin.
-python3 - "$MODS/controllable-forge-1.20.1-0.21.9.jar" << 'PY'
-import sys, zipfile, os
-path = sys.argv[1]
-marker = b'versionRange="[15.20.0,)"'
-with zipfile.ZipFile(path) as zin:
-    text = zin.read("META-INF/mods.toml")
-if marker in text:
-    sys.exit(0)
-old = b'versionRange="[15.20.0.112,)"'
-if old not in text:
-    sys.exit(0)
-tmp = path + ".patched"
-with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w") as zout:
-    for item in zin.infolist():
-        data = zin.read(item.filename)
-        if item.filename == "META-INF/mods.toml":
-            data = data.replace(old, marker, 1)
-        zout.writestr(item, data)
-os.replace(tmp, path)
-print("relaxed Controllable JEI range for the test jar")
-PY
-mkdir -p "$ROOT/tools/client-test/mods"
-for name in controllable-forge-1.20.1-0.21.9.jar framework-forge-1.20.1-0.8.0.jar; do
-  # Leave identical jars untouched so offline launches retain their cached inputs.
-  if ! cmp -s "$MODS/$name" "$ROOT/tools/client-test/mods/$name"; then
-    cp -p "$MODS/$name" "$ROOT/tools/client-test/mods/$name"
-  fi
-done
 # Production jars in run/mods are not deobfuscated and crash userdev mixins.
 rm -f "$ROOT/run/mods/controllable-forge-1.20.1-0.21.9.jar" "$ROOT/run/mods/framework-forge-1.20.1-0.8.0.jar"
 

@@ -1,18 +1,11 @@
 package com.atsuishio.superbwarfare.entity.vehicle.turret
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
-import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
-import com.atsuishio.superbwarfare.physics.ArticulationResolver
-import com.atsuishio.superbwarfare.physics.ArticulationSource
-import net.minecraft.world.phys.Vec2
-import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
 import org.joml.Vector3d
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
@@ -188,44 +181,5 @@ class TurretFireControlTest {
             maxAdvanceDeg = 10f,
         )
         assertEquals(-20f, backingOff, 1e-3f)
-    }
-
-    @Test
-    fun `ArticulationResolver honors initialYawDeg and finite multi-turn yaw range`() {
-        val turretBox = OBBInfo().apply {
-            size = Vec3(0.8, 0.5, 0.8)
-            position = Vec3(0.0, 1.5, 0.0)
-            transform = "Turret"
-        }
-        // ac_130h: DefaultBarrelDirection.y = 90°, TurretYawRange = [-15, 15] => [75°, 105°]
-        val (acTurret, _) = ArticulationResolver.resolve(
-            ArticulationSource(
-                turretPos = Vec3(0.0, 1.5, 0.0),
-                barrelPos = Vec3.ZERO,
-                obb = listOf(turretBox),
-                yawRangeDeg = Vec2(-15f, 15f),
-                pitchRangeDeg = Vec2(-30f, 10f),
-                initialYawDeg = 90f,
-            ),
-            chassisCenter = Vec3.ZERO,
-        )
-        assertFalse(acTurret!!.continuous)
-        assertEquals(75.0, Math.toDegrees(acTurret.lowerLimit), 1e-3)
-        assertEquals(105.0, Math.toDegrees(acTurret.upperLimit), 1e-3)
-
-        // fh_77bw: [-225, 225] 必须保持有限位，不判连续
-        val (fhTurret, _) = ArticulationResolver.resolve(
-            ArticulationSource(
-                turretPos = Vec3(0.0, 1.5, 0.0),
-                barrelPos = Vec3.ZERO,
-                obb = listOf(turretBox),
-                yawRangeDeg = Vec2(-225f, 225f),
-                pitchRangeDeg = Vec2(-10f, 70f),
-            ),
-            chassisCenter = Vec3.ZERO,
-        )
-        assertFalse(fhTurret!!.continuous)
-        assertEquals(-225.0, Math.toDegrees(fhTurret.lowerLimit), 1e-3)
-        assertEquals(225.0, Math.toDegrees(fhTurret.upperLimit), 1e-3)
     }
 }
