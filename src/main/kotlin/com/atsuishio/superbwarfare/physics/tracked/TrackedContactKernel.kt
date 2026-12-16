@@ -74,7 +74,7 @@ internal object TrackedContactKernel {
 
     fun resolve(
         controller: TrackedDriveController.Controller,
-        command: TrackedVehicleRuntime.DriveCommand,
+        command: TrackedDriveCommand,
         drivetrain: CompiledDrivetrain,
         dtSeconds: Double,
         speeds: Pair<Double, Double>,

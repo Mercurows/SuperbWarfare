@@ -1,4 +1,9 @@
 {
+  "TerrainCompat": [
+    [-0.963, 0, 1.296],
+    [0.963, 0, 1.296],
+    [0, 0.435, -8.325]
+  ],
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
   "OBB": [
@@ -18,7 +23,6 @@
       "Bone": "obb_sub_engine",
       "Part": "SubEngine"
     }
-
   ],
   "PassengerRenderScale": 0.75,
   "MouseSensitivity": 0.35,
@@ -35,7 +39,11 @@
         "ThirdPersonPosition": "driver_3p_camera"
       },
       "CanRotateHead": false,
-      "Weapons": ["Rocket", "DriverMissile", "DriverAAMissile"],
+      "Weapons": [
+        "Rocket",
+        "DriverMissile",
+        "DriverAAMissile"
+      ],
       "DismountInfo": {
         "Position": "dismount_1"
       },
@@ -55,18 +63,28 @@
       "MaxPitch": 10,
       "MinYaw": -110,
       "MaxYaw": 110,
-      "Weapons": ["Cannon", "PassengerMissile", "SeekMissile"],
+      "Weapons": [
+        "Cannon",
+        "PassengerMissile",
+        "SeekMissile"
+      ],
       "DismountInfo": {
         "Position": "dismount_2"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"],
-      "HideTurretsInAiming": ["main"]
+      "Turrets": [
+        "main"
+      ],
+      "HideTurretsInAiming": [
+        "main"
+      ]
     }
   ],
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": "animation.cannon.fire" },
+      "Animations": {
+        "Fire": "animation.cannon.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
@@ -110,7 +128,9 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_cannon_1"]
+        "Positions": [
+          "muzzle_cannon_1"
+        ]
       }
     },
     "Rocket": {
@@ -133,7 +153,10 @@
       "ProjectileLife": 60,
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_rocket",
-        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"]
+        "Positions": [
+          "muzzle_rocket_1",
+          "muzzle_rocket_2"
+        ]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -177,7 +200,12 @@
       "Template": "@Missile",
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_drivermissile",
-        "Positions": ["muzzle_drivermissile_1", "muzzle_drivermissile_2", "muzzle_drivermissile_3", "muzzle_drivermissile_4"],
+        "Positions": [
+          "muzzle_drivermissile_1",
+          "muzzle_drivermissile_2",
+          "muzzle_drivermissile_3",
+          "muzzle_drivermissile_4"
+        ],
         "BoundUpWithAmmoAmount": true
       }
     },
@@ -264,7 +292,10 @@
       },
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_seekmissile",
-        "Positions": ["muzzle_seekmissile_1", "muzzle_seekmissile_2"],
+        "Positions": [
+          "muzzle_seekmissile_1",
+          "muzzle_seekmissile_2"
+        ],
         "ShootDirectionForHud": "Barrel:main",
         "BoundUpWithAmmoAmount": true
       },
@@ -281,7 +312,9 @@
       "Crosshair": "@VehicleCommonMissile",
       "CrosshairZooming": "@VehicleCommonSeekMissile",
       "SoundRadius": 8,
-      "AvailableFireModes": ["Semi"]
+      "AvailableFireModes": [
+        "Semi"
+      ]
     },
     "DriverAAMissile": {
       "AmmoType": "superbwarfare:medium_anti_air_missile",
@@ -312,7 +345,12 @@
       },
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_driveraamissile",
-        "Positions": ["muzzle_driveraamissile_1", "muzzle_driveraamissile_2", "muzzle_driveraamissile_3", "muzzle_driveraamissile_4"],
+        "Positions": [
+          "muzzle_driveraamissile_1",
+          "muzzle_driveraamissile_2",
+          "muzzle_driveraamissile_3",
+          "muzzle_driveraamissile_4"
+        ],
         "BoundUpWithAmmoAmount": true
       },
       "SoundInfo": {

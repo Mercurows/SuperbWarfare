@@ -12,24 +12,34 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevelNotRunningException
 import cn.solarmoon.spark_core.physics.query.sweepBody
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
+import com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime
 import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRuntime
-import com.atsuishio.superbwarfare.physics.tracked.TreeImpulseEvent
+import com.atsuishio.superbwarfare.physics.tracked.CompiledTerrain
 import com.atsuishio.superbwarfare.physics.tracked.TerrainEnvelope
 import com.atsuishio.superbwarfare.physics.tracked.TerrainMeshInstallResult
 import com.atsuishio.superbwarfare.physics.tracked.TerrainMeshPlan
-import com.atsuishio.superbwarfare.physics.tracked.CompiledTerrain
-import com.atsuishio.superbwarfare.physics.tracked.TrackedArticulationRuntime
+import com.atsuishio.superbwarfare.physics.tracked.TerrainRefreshPriority
+import com.atsuishio.superbwarfare.physics.tracked.TerrainRefreshUrgency
+import com.atsuishio.superbwarfare.physics.tracked.TrackedDebugInspectable
+import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
+import com.atsuishio.superbwarfare.physics.tracked.TrackedLocalTerrainController
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainAutoSampler
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainCollision
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSampleResult
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSampler
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTreeRuntime
+import com.atsuishio.superbwarfare.physics.tracked.TreeImpulseEvent
+import com.atsuishio.superbwarfare.physics.tracked.toMinecraft
+import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
+import com.atsuishio.superbwarfare.physics.turret.StaticTurretTreeRuntime
+import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
+import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
+import com.atsuishio.superbwarfare.physics.water.ShipTreeRuntime
 import com.atsuishio.superbwarfare.physics.wheeled.SteeringGeometry
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.WheeledTerrain
 import com.atsuishio.superbwarfare.physics.wheeled.WheeledTreeRuntime
-import com.atsuishio.superbwarfare.physics.tracked.TrackedDebugInspectable
-import com.atsuishio.superbwarfare.physics.tracked.TrackedLocalTerrainController
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainAutoSampler
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSampleResult
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSampler
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTreeRuntime
-import com.atsuishio.superbwarfare.physics.tracked.toMinecraft
 import cn.solarmoon.spark_core.physics.terrain.TerrainRegionSnapshotResult
 import com.jme3.bullet.MultiBodySpace
 import com.jme3.bullet.RotationOrder
@@ -46,17 +56,25 @@ import com.jme3.bullet.joints.motors.MotorParam
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Matrix3f
 import com.jme3.math.Vector3f
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.physics.air.AirControlInput
+import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput
+import com.atsuishio.superbwarfare.physics.water.ShipControlInput
+import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 
 internal data class DriveFrame(
     val sequence: Long = 0,
     val timing: VehicleInputTiming? = null,
-    val tracked: com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand =
-        com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand.COAST,
+    val tracked: TrackedDriveCommand = TrackedDriveCommand.COAST,
     val mode: VehicleControlMode = VehicleControlMode.PASSIVE,
     /** Normalised demand for the left and right ground contact groups. */
     val leftDrive: Double = 0.0,
@@ -80,8 +98,8 @@ internal data class DriveFrame(
     /** World-space unit aim direction for 60 Hz real-physics gyroscopic turret stabilization, or null. */
     val turretWorldAimDir: Vec3? = null,
     /** Active stabilizer tier (`NONE` / `VERTICAL` / `TWO_PLANE`) for the main turret. */
-    val turretStabilizer: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType =
-        com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE,
+    val turretStabilizer: StabilizerType =
+        StabilizerType.NONE,
     /** Local linear acceleration commands for flight vehicles. */
     val acceleration: Vec3 = Vec3.ZERO,
     /** Desired local angular velocity for flight attitude control. */
@@ -91,11 +109,11 @@ internal data class DriveFrame(
     val awake: Boolean = false,
     val brake: Boolean = false,
     /** 空中载具 6-DOF 飞控输入快照；地面载具为 null。 */
-    val airInput: com.atsuishio.superbwarfare.physics.air.AirControlInput? = null,
+    val airInput: AirControlInput? = null,
     /** 水面舰艇 5 点水面高度与操舵输入快照；非船舰载具为 null。 */
-    val shipInput: com.atsuishio.superbwarfare.physics.water.ShipControlInput? = null,
+    val shipInput: ShipControlInput? = null,
     /** 两栖地面载具 5 点水面高度与损伤快照；非两栖载具为 null。 */
-    val amphibiousInput: com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput? = null,
+    val amphibiousInput: AmphibiousWaterInput? = null,
 )
 
 internal data class RigidState(val frame: Long, val sequence: Long, val position: Vec3,
@@ -155,11 +173,11 @@ internal class VehicleBody(
     @Volatile var authoritativeRender: VehiclePhysicsRenderState? = null
     val impacts = ConcurrentLinkedQueue<VehicleImpact>()
     private val impulses = ConcurrentLinkedQueue<Pair<Vec3, Vec3?>>()
-    private val impulseTraces = java.util.concurrent.atomic.AtomicInteger()
+    private val impulseTraces = AtomicInteger()
     private val angularImpulses = ConcurrentLinkedQueue<Vec3>()
     private val recoils = ConcurrentLinkedQueue<TreeImpulseEvent.Recoil>()
     /** Physics-thread scratch queue handed to the multibody runtime each step. */
-    private val treeImpulses = java.util.ArrayDeque<TreeImpulseEvent>()
+    private val treeImpulses = ArrayDeque<TreeImpulseEvent>()
 
     /** World up, never the tilted chassis axis; see the wheel oleo pair. */
     private val WORLD_UP = Vector3f(0f, 1f, 0f)
@@ -177,7 +195,7 @@ internal class VehicleBody(
     internal var lastSentGeneration: Long = Long.MIN_VALUE
     internal var lastSentSequence: Long = Long.MIN_VALUE
     /** Coalesces worker-to-main-thread snapshot flush notifications within one step batch. */
-    internal val flushQueued = java.util.concurrent.atomic.AtomicBoolean(false)
+    internal val flushQueued = AtomicBoolean(false)
     val snapshotTimeline = VehicleSnapshotTimeline()
     @Volatile private var presentation: VehicleSnapshot? = null
     private var physicsUpdate = 0L
@@ -196,61 +214,36 @@ internal class VehicleBody(
     private var observationSteps = 0
     private var lastObservationSpin = 0.0
     private var observationSpinPrimed = false
-    /**
-     * S2 tracked running gear, present only for an engine type of TRACK.
-     *
-     * The chassis body above is the caller-owned hull; this runtime owns the
-     * wheels, mounts, runs and end constraints. It is created after the hull is
-     * in the world and closed before the hull is removed.
-     */
-    @Volatile var tracked: com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime? = null
-        private set
     private var articulation: VehicleTreeRuntime? = null
 
-    /**
-     * The D7 material-belt runtime while one is installed, for read-only physics-thread observation.
-     * Null when running the R1 animated-belt runtime, before creation, or after teardown.
-     */
-    internal val trackedArticulation: TrackedArticulationRuntime? get() = articulation as? TrackedArticulationRuntime
-
-    /**
-     * The R1 animated-belt + rigid-wheel runtime while one is installed, for read-only physics-thread
-     * observation (wheel forces, belt tension, terrain crest loads).
-     */
+    /** R1 动画履带多体运行时（物理线程只读诊断）。 */
     internal val animatedBelt: AnimatedBeltRuntime? get() = articulation as? AnimatedBeltRuntime
 
-    /** The wheeled multibody runtime while one is installed, for read-only physics-thread observation. */
+    /** 轮式载具多体运行时（物理线程只读诊断）。 */
     internal val wheeledTree: WheeledTreeRuntime? get() = articulation as? WheeledTreeRuntime
 
-    /** 空中载具多体运行时（直升机/固定翼/无人机/飞艇），供物理线程只读诊断与着陆分级使用。 */
-    internal val airTree: com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime?
-        get() = articulation as? com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime
+    /** 空中载具多体运行时（直升机/固定翼/无人机/飞艇）。 */
+    internal val airTree: AirVehicleTreeRuntime? get() = articulation as? AirVehicleTreeRuntime
 
-    /** 水面舰艇多体运行时（快艇/小艇），供物理线程只读诊断使用。 */
-    internal val shipTree: com.atsuishio.superbwarfare.physics.water.ShipTreeRuntime?
-        get() = articulation as? com.atsuishio.superbwarfare.physics.water.ShipTreeRuntime
+    /** 水面舰艇多体运行时（快艇/小艇）。 */
+    internal val shipTree: ShipTreeRuntime? get() = articulation as? ShipTreeRuntime
 
     /** 固定炮台与牵引火炮多体运行时。 */
-    internal val staticTurretTree: com.atsuishio.superbwarfare.physics.turret.StaticTurretTreeRuntime?
-        get() = articulation as? com.atsuishio.superbwarfare.physics.turret.StaticTurretTreeRuntime
+    internal val staticTurretTree: StaticTurretTreeRuntime? get() = articulation as? StaticTurretTreeRuntime
 
-    internal val airSpec: com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec?
-        get() = spec.airSpec
+    internal val airSpec: AirPhysicsSpec? get() = spec.airSpec
 
-    internal val shipSpec: com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec?
-        get() = spec.shipSpec
+    internal val shipSpec: ShipPhysicsSpec? get() = spec.shipSpec
 
-    internal val amphibiousSpec: com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec?
-        get() = spec.amphibiousSpec
+    internal val amphibiousSpec: AmphibiousWaterSpec? get() = spec.amphibiousSpec
 
-    internal val staticTurretSpec: com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec?
-        get() = spec.staticTurretSpec
+    internal val staticTurretSpec: StaticTurretSpec? get() = spec.staticTurretSpec
 
     internal val currentAirGearDeploy: Double
         get() = airTree?.currentGearDeploy ?: 1.0
 
-    /** Unified read-only debug target for `/sbwtest bt show|status` across rigid and multibody paths. */
-    internal val trackedDebug: TrackedDebugInspectable? get() = tracked ?: (articulation as? TrackedDebugInspectable)
+    /** 统一物理调试检查视图（支持 F6 调试显示与状态诊断）。 */
+    internal val trackedDebug: TrackedDebugInspectable? get() = articulation as? TrackedDebugInspectable
 
     /** What the local terrain under a pending or live multibody must cover and how it is built. */
     private class ArticulatedTerrain(
@@ -265,7 +258,7 @@ internal class VehicleBody(
     private val articulatedPlacementQueued = AtomicBoolean()
     private var articulationRevision = 0L
     /** Idempotent teardown result; also used by the physics layer to wait. */
-    private val closeFuture = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CompletableFuture<Void>?>()
+    private val closeFuture = AtomicReference<CompletableFuture<Void>?>()
     /**
      * S4 drive demand, published from the game thread each tick.
      *
@@ -453,15 +446,15 @@ internal class VehicleBody(
 
     /** 标识该载具在当前端正处于空中多体树物理（或客户端镜像）托管下。 */
     val airMultibody: Boolean
-        get() = admitsAirMultibody && (clientSide || articulation is com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime)
+        get() = admitsAirMultibody && (clientSide || articulation is AirVehicleTreeRuntime)
 
     /** 标识该载具在当前端正处于水面舰艇多体物理（或客户端镜像）托管下。 */
     val shipMultibody: Boolean
-        get() = admitsShipMultibody && (clientSide || articulation is com.atsuishio.superbwarfare.physics.water.ShipTreeRuntime)
+        get() = admitsShipMultibody && (clientSide || articulation is ShipTreeRuntime)
 
     /** 标识该载具在当前端正处于固定炮台/牵引火炮多体物理（或客户端镜像）托管下。 */
     val staticTurretMultibody: Boolean
-        get() = admitsStaticTurretMultibody && (clientSide || articulation is com.atsuishio.superbwarfare.physics.turret.StaticTurretTreeRuntime)
+        get() = admitsStaticTurretMultibody && (clientSide || articulation is StaticTurretTreeRuntime)
 
     /**
      * A client mirror that draws the vehicle from the server's snapshots and simulates none
@@ -585,7 +578,7 @@ internal class VehicleBody(
         // objects and must never reach a tracked hull. Non-tracked vehicles
         // keep the existing block terrain path.
         val chassisMask = if (trackedVehicle) {
-            com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainCollision.TERRAIN_MESH or
+            TrackedTerrainCollision.TERRAIN_MESH or
                 CollisionGroups.CHASSIS or CollisionGroups.PHYSICS_BODY or CollisionGroups.WHEEL or
                 CollisionGroups.TRACK_LINK
         } else {
@@ -614,7 +607,7 @@ internal class VehicleBody(
             // only same-owner terrain contact allowed is the private local
             // mesh used by tracked vehicles.
             collideWithOwnerGroups = if (trackedVehicle) {
-                com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainCollision.TERRAIN_MESH or
+                TrackedTerrainCollision.TERRAIN_MESH or
                     (if (supports && spec.trackedSpec?.sides?.values?.none { it.segmentedEnvelopeRuns } == true)
                         CollisionGroups.TRACK_LINK else 0)
             } else {
@@ -629,7 +622,11 @@ internal class VehicleBody(
         if (!trackedVehicle && !presented && spec.wheelStations.isNotEmpty()) createWheelBodies()
         if (!clientSide) createArticulation()
         reset(state)
-        if (trackedVehicle && !clientSide) createTrackedRuntime()
+        if (trackedVehicle && !clientSide) {
+            Mod.LOGGER.error("Tracked vehicle {} requires multibody physics space", spec.diagnosticName)
+            markAssemblyFailed()
+            return
+        }
         body.onResolvedContact { event ->
             // A banked vehicle's support normal must be compared with its
             // current chassis up axis, rather than world Y.
@@ -646,35 +643,15 @@ internal class VehicleBody(
         }
         body.onPrePhysicsTick { preStep() }
         body.onPostPhysicsTick {
-            if (!clientSide && trackedVehicle) preparedInput?.let { input ->
-                val runtime = tracked
-                if (runtime?.lastConsumedDriveCommand() === input.tracked &&
-                    runtime.lastPreparedSubstep() == physics.substepStamp) {
-                    acknowledgeSolvedInput(input, runtime.lastDriveConsumedNanos())
-                }
-            }
             if (!clientSide) {
                 physicsUpdate++
                 simulationSeconds += physics.stepSeconds.toDouble()
             }
             previousContactSupport = currentContactSupport
             currentContactSupport = 0f
-            grounded = if (trackedVehicle) {
-                bodyGrounded || tracked?.beltSupported() == true
-            } else {
-                grounded || bodyGrounded
-            }
+            grounded = grounded || bodyGrounded
             if (!clientSide) {
                 state = readState(physics.tickCount, lastSequence)
-                if (trackedVehicle) {
-                    val now = System.nanoTime()
-                    motionWindow.add(body.getPhysicsLocation(null).y.toDouble(), body.getLinearVelocity(null).y.toDouble(), terrainWaiting)
-                    if (now >= nextMotionReport) {
-                        nextMotionReport = now + 2_000_000_000L
-                        Mod.LOGGER.info("[vehicle-solved-motion] vehicle={} stamp={} motion={} terrainRevision={}",
-                            spec.diagnosticName, physics.substepStamp, motionWindow.drain(), tracked?.terrainRevision())
-                    }
-                }
             }
             if (!trackedVehicle && wheels.isNotEmpty()) updateWheelProjection()
             val visualScale = settings.suspensionVisualScale.coerceIn(0f, 1f)
@@ -689,15 +666,13 @@ internal class VehicleBody(
             // allocate/transport the complete render pose at the base 60 Hz.
             if (clientSide || !trackedVehicle || snapshotCadence.advance(physics.stepSeconds.toDouble())) {
                 val authoritativeRender = if (clientSide) clientRenderCurrent else null
-                val trackedRender = if (trackedVehicle && !clientSide)
-                    tracked?.captureRenderState(physics.tickCount, physicsUpdate, simulationSeconds) else null
                 renderState = authoritativeRender ?: VehiclePhysicsRenderState(
                     physicsFrame = physics.tickCount,
                     leftTravel = renderLeftTravel,
                     rightTravel = renderRightTravel,
                     leftForce = leftSuspension.force,
                     rightForce = rightSuspension.force,
-                    wheels = trackedRender?.wheelStates() ?: wheels.map { wheel ->
+                    wheels = wheels.map { wheel ->
                         WheelRenderState(
                             index = wheel.station.index,
                             side = wheel.station.side,
@@ -710,7 +685,6 @@ internal class VehicleBody(
                         )
                     },
                     grounded = grounded,
-                    tracked = trackedRender,
                 )
                 if (!clientSide) {
                     val nowNs = System.nanoTime()
@@ -729,10 +703,10 @@ internal class VehicleBody(
                         snapshotSequence = ++snapshotSequence,
                     )
                     notifySnapshotReady(nowNs)
-                    if (diagnosticSamples < diagnosticSteps) com.atsuishio.superbwarfare.Mod.LOGGER.info(
+                    if (diagnosticSamples < diagnosticSteps) Mod.LOGGER.info(
                         "[vehicle-snapshot] vehicle={} stamp={} update={} revision={} seconds={}",
                         spec.diagnosticName, physics.substepStamp, snapshot.update,
-                        trackedRender?.revision, snapshot.seconds)
+                        renderState.tracked?.revision, snapshot.seconds)
                 }
             }
             trace("step")
@@ -809,8 +783,8 @@ internal class VehicleBody(
                 runtimeGeneration = 1L,
                 rampGate = gate,
                 traceRegionId = if (diagnosticSteps > 0) articulatedRegion else null,
-                priority = com.atsuishio.superbwarfare.physics.tracked.TerrainRefreshPriority(
-                    com.atsuishio.superbwarfare.physics.tracked.TerrainRefreshUrgency.CRITICAL_BOUNDARY,
+                priority = TerrainRefreshPriority(
+                    TerrainRefreshUrgency.CRITICAL_BOUNDARY,
                     0.0,
                 ),
                 isStillValid = { !disposed && !assemblyFailed && !ready },
@@ -858,7 +832,7 @@ internal class VehicleBody(
 
     private fun placeWithLocalTerrain(
         initialPlan: TerrainMeshPlan,
-        window: net.minecraft.world.phys.AABB,
+        window: AABB,
         terrain: ArticulatedTerrain,
     ) {
         check(articulation == null)
@@ -912,17 +886,10 @@ internal class VehicleBody(
 
     private fun placeMultibody() {
         check(articulation == null)
-        val runtime: TrackedTreeRuntime = if (spec.trackedSpec?.animatedBelt != null) {
-            AnimatedBeltRuntime(
-                physics, ownerHost, spec, createHullShape(), spec.turret?.let(::articulationShape),
-                spec.barrel?.let(::articulationShape), ++articulationRevision,
-            )
-        } else {
-            TrackedArticulationRuntime(
-                physics, ownerHost, spec, createHullShape(), spec.turret?.let(::articulationShape),
-                spec.barrel?.let(::articulationShape), ++articulationRevision,
-            )
-        }
+        val runtime: TrackedTreeRuntime = AnimatedBeltRuntime(
+            physics, ownerHost, spec, createHullShape(), spec.turret?.let(::articulationShape),
+            spec.barrel?.let(::articulationShape), ++articulationRevision,
+        )
         articulation = runtime
         try {
             val initial = state
@@ -942,7 +909,7 @@ internal class VehicleBody(
     private fun placeAirMultibody() {
         check(articulation == null)
         val airSpec = checkNotNull(spec.airSpec)
-        val runtime = com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime(
+        val runtime = AirVehicleTreeRuntime(
             physics, ownerHost, spec, airSpec, createHullShape(),
             spec.turret?.let(::articulationShape),
             spec.barrel?.let(::articulationShape),
@@ -966,7 +933,7 @@ internal class VehicleBody(
     private fun placeShipMultibody() {
         check(articulation == null)
         val shipSpec = checkNotNull(spec.shipSpec)
-        val runtime = com.atsuishio.superbwarfare.physics.water.ShipTreeRuntime(
+        val runtime = ShipTreeRuntime(
             physics, ownerHost, spec, shipSpec, createHullShape(),
             spec.turret?.let(::articulationShape),
             spec.barrel?.let(::articulationShape),
@@ -991,7 +958,7 @@ internal class VehicleBody(
     private fun placeStaticTurretMultibody() {
         check(articulation == null)
         val turretSpec = checkNotNull(spec.staticTurretSpec)
-        val runtime = com.atsuishio.superbwarfare.physics.turret.StaticTurretTreeRuntime(
+        val runtime = StaticTurretTreeRuntime(
             physics, ownerHost, spec, turretSpec, createHullShape(),
             spec.turret?.let(::articulationShape),
             spec.barrel?.let(::articulationShape),
@@ -1090,7 +1057,7 @@ internal class VehicleBody(
         if (disposed || !ready) return
         preparedInput?.let { acknowledgeSolvedInput(it, articulationInputNanos) }
         runtime.afterSolve()
-        if (runtime is com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime) {
+        if (runtime is AirVehicleTreeRuntime) {
             runtime.impactAccumulator.finishStep(impacts)
         }
         val motion = runtime.baseMotion()
@@ -1293,10 +1260,6 @@ internal class VehicleBody(
         }
         body.activate(true)
         state = value
-        // The hull pose is already the reset pose. Re-seat the running gear in
-        // this same physics-thread call so a later task cannot observe the hull
-        // at the new pose and the belts at the old one.
-        tracked?.resetNow()
         trace("reset")
     }
 
@@ -1400,36 +1363,14 @@ internal class VehicleBody(
         val bound = body.boundingBox(null)
         val extent = bound.getExtent(null)
         val pos = body.getPhysicsLocation(null)
-        var readyBox = net.minecraft.world.phys.AABB(pos.x-extent.x.toDouble(), pos.y-extent.y.toDouble(), pos.z-extent.z.toDouble(),
+        var readyBox = AABB(pos.x-extent.x.toDouble(), pos.y-extent.y.toDouble(), pos.z-extent.z.toDouble(),
             pos.x+extent.x.toDouble(), pos.y+extent.y.toDouble(), pos.z+extent.z.toDouble())
         readyBox = readyBox
             .expandTowards(velocity.scale(0.1))
             .inflate(.1, (settings.suspensionTravelUp + settings.suspensionTravelDown + .5).toDouble(), .1)
-        // A tracked vehicle's terrain authority is its private Bullet mesh,
-        // never the global block-AABB cache. Non-tracked vehicles keep the
-        // existing block terrain readiness gate.
-        val trackedTerrainReady = !trackedVehicle || tracked?.terrainReady() == true
-        terrainIssue = if (trackedVehicle) {
-            if (trackedTerrainReady) null else "tracked-mesh"
-        } else {
-            physics.terrainManager.readinessIssue(readyBox)
-        }
-        val terrainReady = trackedTerrainReady && (trackedVehicle || terrainIssue == null)
+        terrainIssue = physics.terrainManager.readinessIssue(readyBox)
+        val terrainReady = terrainIssue == null
         if (!terrainReady) {
-            if (trackedVehicle) {
-                // The tracked runtime owns this wait. It factor-locks the
-                // chassis, wheels and belt runs (`TrackedTerrainWaitController`)
-                // instead of parking them, because a tracked assembly already has
-                // mounts and run-end joints and Bullet rejects a joint between two
-                // kinematic bodies. Converting the hull here would leave the whole
-                // mechanism invalid rather than merely paused, and it would also
-                // fight the runtime's own release, which restores factors the hull
-                // never had.
-                if (!terrainWaiting) trace("tracked-terrain-wait")
-                terrainWaiting = true
-                grounded = false
-                return
-            }
             val capture = !terrainWaiting && !hasReadyTerrain
             if (capture) {
                 heldMotion = assembly().filter { !it.isStatic }.map { Triple(it, it.getLinearVelocity(null), it.getAngularVelocity(null)) }
@@ -1484,17 +1425,6 @@ internal class VehicleBody(
             if (terrainReady && groundVehicle && settings.suspensionEnabled && !trackedVehicle && spec.suspensionSides.isNotEmpty()) {
                 applyWheelSuspension(body, space)
             }
-            // Tracked running gear owns its own bilateral rows: one per compiled
-            // station, applied as internal pairs between hull and wheel body.
-            if (trackedVehicle) {
-                // The shared runtime kernel consumes this after every body Pre
-                // publisher. It prepares suspension, demand and geometry once
-                // before collision generation, independent of listener order.
-                preparedInput = input
-                tracked?.setDriveCommand(input.tracked)
-            }
-            // Suspension contact is sampled before traction so the first input
-            // frame after placement can use the actual support state.
             applyDrive(body, space, input)
             driveArticulation(input)
         }
@@ -1634,58 +1564,6 @@ internal class VehicleBody(
         return 1f / part.mass + axis.dot(angular)
     }
 
-    /**
-     * Build the S2 tracked running gear for this hull.
-     *
-     * The compiled spec is required: a tracked vehicle without one must not be
-     * given a wheeled suspension as a fallback. Assembly is queued on the physics
-     * thread by the runtime itself, so this returns immediately.
-     */
-    private fun createTrackedRuntime() {
-        val compiled = spec.trackedSpec ?: run {
-            Mod.LOGGER.error(
-                "Tracked vehicle {} has no compiled running gear; it stays out of the physics path",
-                spec.diagnosticName,
-            )
-            return
-        }
-        val runtime = com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime(
-            physics,
-            ownerHost,
-            compiled,
-            body,
-            Vector3f(0f, -settings.gravity.toFloat(), 0f),
-            terrainPolicy = compiled.terrain.forVehicle(settings.bulletRamps, tracked = true),
-        )
-        tracked = runtime
-        val hullParts = if (spec.collisionParts.isNotEmpty()) {
-            spec.collisionParts
-        } else {
-            listOf(CollisionPart(half, settings.centerOfMassOffset.scale(-1.0)))
-        }
-        runtime.setDebugCollisionParts(hullParts)
-        // The body origin in the vehicle data frame: the client maps chassis-local
-        // debug edges through getVehicleTransform(partialTick) * (origin + local).
-        runtime.setDebugFrame(spec.localCenter.add(0.0, spec.pivot, 0.0)) {
-            buildList {
-                val turretSpec = spec.turret
-                val barrelSpec = spec.barrel
-                turretBody?.let { if (turretSpec != null) add(it to turretSpec.parts) }
-                barrelBody?.let { if (barrelSpec != null) add(it to barrelSpec.parts) }
-            }
-        }
-        runtime.create().whenComplete { _, error ->
-            if (disposed) return@whenComplete
-            if (error != null) {
-                Mod.LOGGER.error("Tracked running gear failed to assemble for {}", spec.diagnosticName, error)
-                // Keep the failed runtime so closeAsync can finish its rollback.
-                markAssemblyFailed()
-            } else {
-                ready = true
-            }
-        }
-    }
-
     /** Create one dynamic wheel body and one constrained axle for every WHEEL station. */
     private fun createWheelBodies() {
         physics.assertPhysicsThread()
@@ -1817,7 +1695,7 @@ internal class VehicleBody(
             owner = ownerHost
             collisionGroup = CollisionGroups.CHASSIS
             setCollideWithGroups(if (trackedVehicle) {
-                com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainCollision.TERRAIN_MESH or
+                TrackedTerrainCollision.TERRAIN_MESH or
                     CollisionGroups.PHYSICS_BODY or CollisionGroups.CHASSIS or CollisionGroups.WHEEL
             } else {
                 CollisionGroups.DRIVABLE or CollisionGroups.PHYSICS_BODY or
@@ -1826,7 +1704,7 @@ internal class VehicleBody(
             // Same-owner contacts (the chassis and the wheels) must never fight
             // the revolute constraint; terrain and other vehicles still collide.
             collideWithOwnerGroups = if (trackedVehicle) {
-                com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainCollision.TERRAIN_MESH
+                TrackedTerrainCollision.TERRAIN_MESH
             } else {
                 CollisionGroups.NONE
             }
@@ -1999,7 +1877,7 @@ internal class VehicleBody(
             }.coerceIn(-1.0, 1.0).toFloat()
             val radius = wheel.station.radius.toFloat().coerceAtLeast(.05f)
             val desiredOmega = demand * input.targetSpeed.toFloat() / radius
-            val coasting = !input.brake && kotlin.math.abs(demand) < .001f
+            val coasting = !input.brake && abs(demand) < .001f
             if (input.engineActive && !coasting) {
                 // Driving and braking: the drive torque dwarfs the rolling losses.
                 PhysicsJoints.setRollMotor(wheel.joint, desiredOmega, settings.wheelDriveTorque.coerceAtLeast(0f))
@@ -2066,12 +1944,10 @@ internal class VehicleBody(
             disposed = true
             ready = false
             try {
-                tracked?.closeNow()
                 removeOwnedHullObjects()
-                tracked = null
                 lastCloseError = null
                 val existing = closeFuture.get()
-                if (existing == null) closeFuture.set(java.util.concurrent.CompletableFuture.completedFuture(null))
+                if (existing == null) closeFuture.set(CompletableFuture.completedFuture(null))
                 else if (!existing.isDone) existing.complete(null)
             } catch (error: Throwable) {
                 lastCloseError = error.message ?: error::class.java.simpleName
@@ -2081,62 +1957,30 @@ internal class VehicleBody(
         }
     }
 
-    /**
-     * Close this hull and everything constrained to it, in dependency order.
-     *
-     * The running gear constrains to the hull, so its joints, runs, mounts and
-     * wheels must be gone before the chassis body is removed. Returning a future
-     * lets [VehiclePhysics] keep the entity managed until the native state is
-     * actually gone instead of dropping the only reference that could retry.
-     */
-    fun closeAsync(): java.util.concurrent.CompletableFuture<Void> {
+    fun closeAsync(): CompletableFuture<Void> {
         synchronized(this) {
             closeFuture.get()?.let { existing ->
                 if (!existing.isCompletedExceptionally) return existing
             }
             disposed = true
             ready = false
-            val result = java.util.concurrent.CompletableFuture<Void>()
+            val result = CompletableFuture<Void>()
             closeFuture.set(result)
 
-            // Keep [tracked] until teardown succeeds so a failed close can retry
-            // the same runtime instead of dropping the only rollback owner.
-            val runtime = tracked
-            val runtimeStage: java.util.concurrent.CompletableFuture<Void> = if (runtime != null) {
-                runtime.closeAsync().handle { _, error ->
-                    if (error == null || isLevelShutdown(error)) null else throw error
-                }.thenCompose {
-                    // A close rejected by shutdown removed nothing. The level's
-                    // teardown owns those objects, so wait for it instead of
-                    // reporting success over live native state.
-                    if (runtime.hasResidual && !physics.isAcceptingTasks()) {
-                        physics.closeAsync().thenApply<Void> { null }
-                    } else {
-                        java.util.concurrent.CompletableFuture.completedFuture(null)
-                    }
-                }
+            val teardownStage = if (!physics.isAcceptingTasks()) {
+                physics.closeAsync().thenApply<Void> { null }
             } else {
-                java.util.concurrent.CompletableFuture.completedFuture(null)
-            }
-
-            runtimeStage.thenCompose {
-                if (!physics.isAcceptingTasks()) {
-                    // Same rule for the hull: level teardown is the barrier.
-                    physics.closeAsync().thenApply<Void> { null }
-                } else {
-                    physics.submitTask("vehicle body teardown ${spec.diagnosticName}", PPhase.FRAME_PRE) {
-                        removeOwnedHullObjects()
-                    }.handle { _, error ->
-                        if (error == null || isLevelShutdown(error)) null else throw error
-                    }
+                physics.submitTask("vehicle body teardown ${spec.diagnosticName}", PPhase.FRAME_PRE) {
+                    removeOwnedHullObjects()
+                }.handle { _, error ->
+                    if (error == null || isLevelShutdown(error)) null else throw error
                 }
-            }.whenComplete { _, error ->
+            }
+            teardownStage.whenComplete { _, error ->
                 if (error != null) {
                     lastCloseError = error.message ?: error::class.java.simpleName
                     result.completeExceptionally(error)
                 } else {
-                    // A stopping level destroys every registered body itself.
-                    tracked = null
                     lastCloseError = null
                     result.complete(null)
                 }

@@ -12,16 +12,11 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedModelMarkers
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import com.google.gson.JsonObject
-import kotlinx.serialization.json.Json
 import java.util.regex.Pattern
 
 object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
-    private val trackedJson = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    /** The physics definition loader uses the same classpath data source. */
     private fun trackedDefinition(id: ResourceLocation): TrackedVehicleDefinition? =
-        javaClass.classLoader.getResourceAsStream(TrackedVehicleDefinitions.definitionPath(id.toString()))
-            ?.use { trackedJson.decodeFromString(TrackedVehicleDefinition.serializer(), it.readBytes().toString(Charsets.UTF_8)) }
+        TrackedVehicleDefinitions.loadDefinition(id.toString())
 
     override fun prepareModelJson(id: ResourceLocation, location: ResourceLocation, source: JsonObject): JsonObject {
         val definition = trackedDefinition(id) ?: return source

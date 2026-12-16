@@ -46,6 +46,11 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.exp
 
 /**
  * 船舰 60 Hz 多体水动力运行时（覆盖 `speedboat` 与 `tiny_speedboat`）。
@@ -90,11 +95,11 @@ internal class ShipTreeRuntime(
     private var aimPitchRad = 0.0
     private var aimActive = false
     private var aimWorldDir: Vec3? = null
-    private var aimStabilizer = com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
-    private val stabilizerInput = com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput()
+    private var aimStabilizer = StabilizerType.NONE
+    private val stabilizerInput = TurretStabilizerInput()
     @Volatile internal var captureCollisionForDiagnostics = false
     @Volatile private var collisionDebug: TrackedCollisionDebug.Snapshot? = null
-    private val collisionDebugEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val collisionDebugEpoch = AtomicLong()
 
     private val currentInput = ShipControlInput()
     private val tmpPos = Vector3f()
@@ -237,7 +242,7 @@ internal class ShipTreeRuntime(
         barrelPitchRad: Double,
         active: Boolean,
         worldAimDir: Vec3?,
-        stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+        stabilizerType: StabilizerType,
     ) {
         aimYawRad = turretYawRad
         aimPitchRad = barrelPitchRad
@@ -379,8 +384,8 @@ internal class ShipTreeRuntime(
         val canDrive = inWater && uprightEnough && !currentInput.wrecked && currentInput.hasPilot && currentInput.engineActive
         val targetThrottle = if (canDrive) currentInput.throttleInput.coerceIn(-1.0, 1.0) else 0.0
         val targetSteer = if (canDrive) currentInput.steerInput.coerceIn(-1.0, 1.0) else 0.0
-        throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - kotlin.math.exp(-3.2 * dt))
-        steerSmoothed += (targetSteer - steerSmoothed) * (1.0 - kotlin.math.exp(-5.0 * dt))
+        throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - exp(-3.2 * dt))
+        steerSmoothed += (targetSteer - steerSmoothed) * (1.0 - exp(-5.0 * dt))
 
         if (inWater) {
             val dmgMul = if (currentInput.mainEngineDamaged) 0.72 else 1.0
@@ -523,7 +528,7 @@ internal class ShipTreeRuntime(
         rotation: Quaternionf,
     ): VehiclePhysicsRenderState {
         if (captureCollisionForDiagnostics ||
-            com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService.watchingAnyone()
+            TrackedTerrainDebugService.watchingAnyone()
         ) {
             collisionDebug = TrackedCollisionDebug.captureTreeSnapshot(
                 epoch = collisionDebugEpoch.incrementAndGet(),

@@ -65,7 +65,7 @@ internal data class SkidSpec(
 /**
  * 通用空气动力学、旋翼/推力推进系统、电传稳定控制及油气减震参数集合。
  *
- * 可由实体默认数据和 OBB 几何自动缩放推导，也可通过 `sbw/air/<id>.json` 微调覆写。
+ * 可由实体默认数据和 OBB 几何自动缩放推导，也可通过 `sbw/vehicles/<id>.json` 的 `Physics.Air` 微调覆写。
  */
 internal data class AirCraftAeroSpec(
     val wingAreaM2: Double,
@@ -146,9 +146,9 @@ internal data class AirPhysicsSpec(
     val airshipMaxDownMps: Double = 4.0,
 )
 
-/** 可选 JSON 气动调参覆写结构（位于 `data/superbwarfare/sbw/air/<id>.json`）。 */
+/** 可选 JSON 气动调参覆写结构（位于 `data/superbwarfare/sbw/vehicles/<id>.json` 的 `Physics.Air` 字段）。 */
 @Serializable
-internal data class AirPhysicsOverride(
+data class AirPhysicsOverride(
     @SerialName("ReferenceComFoot") val referenceComFoot: List<Double>? = null,
     @SerialName("WingSpanM") val wingSpanM: Double? = null,
     @SerialName("WingAreaM2") val wingAreaM2: Double? = null,

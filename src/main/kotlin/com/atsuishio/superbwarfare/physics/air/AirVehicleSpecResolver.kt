@@ -13,8 +13,10 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.phys.Vec3
+import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
@@ -58,14 +60,14 @@ internal data class AirResolverSource(
  * 空中载具物理参数、起落架站位及机身复合碰撞形状通用解析器。
  *
  * 所有 8 款空中载具均从其现有的 [DefaultVehicleData]、[EngineInfo]、`TerrainCompat` 与
- * `OBB` 几何尺寸直接导出物理参数，不硬编码任何单一机型 ID；若存在 `sbw/air/<id>.json`
- * 可选覆盖文件，则在自动基准之上叠加微调项。
+ * `OBB` 几何尺寸直接导出物理参数，不硬编码任何单一机型 ID；若在 `sbw/vehicles/<id>.json`
+ * 中声明了 `Physics.Air` 可选覆盖块，则在自动基准之上叠加微调项。
  */
 internal object AirVehicleSpecResolver {
     private const val AIR_DENSITY_KG_PER_M3 = 1.225
     private const val MIN_COLLISION_THICKNESS_M = 0.08
-    private val overrideJson = Json { ignoreUnknownKeys = true }
-    private val overrideCache = ConcurrentHashMap<String, java.util.Optional<AirPhysicsOverride>>()
+    private val overrideJson = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val overrideCache = ConcurrentHashMap<String, Optional<AirPhysicsOverride>>()
 
     /** 从实体的 [DefaultVehicleData] 解析完整 [AirPhysicsSpec]。 */
     fun resolve(
@@ -151,7 +153,7 @@ internal object AirVehicleSpecResolver {
             engine != EngineType.TOM6 &&
             source.hasGear
 
-        val override = loadOverride(vehicleId)
+        val override = source.settings.air ?: loadOverride(vehicleId)
 
         // 原始参考原点（与 VehiclePhysics.buildSpec 提取 rawHullParts 所用参考原点严格一致）
         val rawRefFoot = (source.collisionInfo?.position ?: Vec3(0.0, source.fallbackOriginY, 0.0))
@@ -754,16 +756,18 @@ internal object AirVehicleSpecResolver {
     private fun loadOverride(vehicleId: String): AirPhysicsOverride? {
         val normalized = vehicleId.substringAfter(':', vehicleId)
         overrideCache[normalized]?.let { return it.orElse(null) }
-        val resourcePath = "/data/superbwarfare/sbw/air/$normalized.json"
+        val resourcePath = "/data/superbwarfare/sbw/vehicles/$normalized.json"
         val parsed = try {
             AirVehicleSpecResolver::class.java.getResourceAsStream(resourcePath)?.bufferedReader()?.use { reader ->
-                overrideJson.decodeFromString<AirPhysicsOverride>(reader.readText())
+                val root = overrideJson.parseToJsonElement(reader.readText()).jsonObject
+                val airObj = root["Physics"]?.jsonObject?.get("Air") ?: return@use null
+                overrideJson.decodeFromJsonElement(AirPhysicsOverride.serializer(), airObj)
             }
         } catch (error: Exception) {
-            Mod.LOGGER.warn("Failed to parse air override json {} for {}: {}", resourcePath, vehicleId, error.message)
+            Mod.LOGGER.warn("Failed to parse Physics.Air in {} for {}: {}", resourcePath, vehicleId, error.message)
             null
         }
-        overrideCache[normalized] = java.util.Optional.ofNullable(parsed)
+        overrideCache[normalized] = Optional.ofNullable(parsed)
         return parsed
     }
 

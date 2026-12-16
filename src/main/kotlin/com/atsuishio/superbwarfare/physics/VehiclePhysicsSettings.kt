@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.air.AirPhysicsOverride
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.physics.tracked.VehicleRampSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
@@ -91,4 +93,6 @@ data class VehiclePhysicsSettings(
     @SerialName("ArticulationMassFraction") val articulationMassFraction: Float = 0.03f,
     @SerialName("ArticulationServoForce") val articulationServoForce: Float = 200000f,
     @SerialName("BulletRamps") val bulletRamps: VehicleRampSettings? = null,
+    @SerialName("Air") val air: AirPhysicsOverride? = null,
+    @SerialName("Tracked") val tracked: TrackedVehicleDefinition? = null,
 )

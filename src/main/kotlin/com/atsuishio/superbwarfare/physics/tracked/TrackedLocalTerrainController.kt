@@ -17,6 +17,8 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /** 局部地形刷新的紧急分级（数值越小优先级越高）。 */
 internal enum class TerrainRefreshUrgency(val rank: Int) {
@@ -155,7 +157,7 @@ internal class TrackedLocalTerrainController(
             event.other.collisionGroup and TrackedTerrainCollision.TERRAIN_MESH == 0) return
         val pose = publishedPose ?: return
         val contact = event.snapshot
-        if (contact.normalImpulse <= 0f || kotlin.math.abs(contact.normal.y) >= 0.40 ||
+        if (contact.normalImpulse <= 0f || abs(contact.normal.y) >= 0.40 ||
             pose.velX * contact.normal.x + pose.velZ * contact.normal.z >= -0.05) return
         lastBlockingRequest = request
         lastBlockingInstalled = appliedRequestId
@@ -258,7 +260,7 @@ internal class TrackedLocalTerrainController(
 
     /** Trace the first wheel envelope crossing the toe, using the installed geometry and solved poses. */
     private fun traceRampArrival(previous: TerrainPose, pose: TerrainPose) {
-        if (kotlin.math.hypot(pose.velX, pose.velZ) <= 0.05) return
+        if (hypot(pose.velX, pose.velZ) <= 0.05) return
         for (ramp in installedPlan?.ramps.orEmpty()) {
             val alongX = ramp.direction == RampDirection.EAST || ramp.direction == RampDirection.WEST
             val sign = if (ramp.direction == RampDirection.EAST || ramp.direction == RampDirection.SOUTH) 1.0 else -1.0
@@ -298,12 +300,12 @@ internal class TrackedLocalTerrainController(
         val window = installedWindow ?: return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, 0.0)
         if (!ready) return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, 0.0)
 
-        val speed = kotlin.math.hypot(pose.velX, pose.velZ)
-        val radius = kotlin.math.hypot(envelope.halfX, envelope.halfZ) + terrain.stepM
+        val speed = hypot(pose.velX, pose.velZ)
+        val radius = hypot(envelope.halfX, envelope.halfZ) + terrain.stepM
         val dx = if (pose.velX >= 0.0) window.maxX - pose.center.x else pose.center.x - window.minX
         val dz = if (pose.velZ >= 0.0) window.maxZ - pose.center.z else pose.center.z - window.minZ
-        val tx = if (kotlin.math.abs(pose.velX) < 1.0e-4) Double.POSITIVE_INFINITY else (dx - radius) / kotlin.math.abs(pose.velX)
-        val tz = if (kotlin.math.abs(pose.velZ) < 1.0e-4) Double.POSITIVE_INFINITY else (dz - radius) / kotlin.math.abs(pose.velZ)
+        val tx = if (abs(pose.velX) < 1.0e-4) Double.POSITIVE_INFINITY else (dx - radius) / abs(pose.velX)
+        val tz = if (abs(pose.velZ) < 1.0e-4) Double.POSITIVE_INFINITY else (dz - radius) / abs(pose.velZ)
         val rawTtc = minOf(tx, tz) - buildLatencySeconds
         val ttc = if (rawTtc.isFinite()) rawTtc.coerceAtLeast(0.0) else 2.0
 

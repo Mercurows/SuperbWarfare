@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.physics.tracked
 import net.minecraft.world.phys.Vec3
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.abs
 
 /** A supported block top. Height is part of its identity across decks and overhangs. */
 internal data class RampGround(val x: Int, val z: Int, val y: Double)
@@ -159,7 +160,7 @@ internal class TrackedTerrainRegion {
             val run = runs[rise] ?: continue
             val highKey = rise.high.x to rise.high.z
             val prevHigh = probe.putIfAbsent(highKey, rise.high.y)
-            if (prevHigh != null && kotlin.math.abs(prevHigh - rise.high.y) > EPS) {
+            if (prevHigh != null && abs(prevHigh - rise.high.y) > EPS) {
                 hasColumnConflict = true
                 break@outer
             }
@@ -167,7 +168,7 @@ internal class TrackedTerrainRegion {
                 val cell = rise.approach(i)
                 val key = cell.x to cell.z
                 val prev = probe.putIfAbsent(key, cell.y)
-                if (prev != null && kotlin.math.abs(prev - cell.y) > EPS) {
+                if (prev != null && abs(prev - cell.y) > EPS) {
                     hasColumnConflict = true
                     break@outer
                 }
@@ -180,11 +181,11 @@ internal class TrackedTerrainRegion {
         fun compatible(rise: RegionalRise, sheetXZ: Map<Pair<Int, Int>, Double>): Boolean {
             val run = runs[rise] ?: return false
             val hPrev = sheetXZ[rise.high.x to rise.high.z]
-            if (hPrev != null && kotlin.math.abs(hPrev - rise.high.y) > EPS) return false
+            if (hPrev != null && abs(hPrev - rise.high.y) > EPS) return false
             for (i in 0 until ceil(run).toInt()) {
                 val cell = rise.approach(i)
                 val prev = sheetXZ[cell.x to cell.z]
-                if (prev != null && kotlin.math.abs(prev - cell.y) > EPS) return false
+                if (prev != null && abs(prev - cell.y) > EPS) return false
             }
             return true
         }
@@ -365,7 +366,7 @@ internal class TrackedTerrainRegion {
                     val gx = cell.y - xLow.y
                     val gz = cell.y - zLow.y
                     if (gx <= EPS || gz <= EPS || gx > terrain.maxClimbM || gz > terrain.maxClimbM) continue
-                    if (kotlin.math.abs(diagonal.y + gx + gz - cell.y) > EPS) continue
+                    if (abs(diagonal.y + gx + gz - cell.y) > EPS) continue
                     if (gx * gx + gz * gz > terrain.maxGrade * terrain.maxGrade + EPS) continue
                     val baseX = cell.x + if (dx < 0) 1 else 0
                     val baseZ = cell.z + if (dz < 0) 1 else 0
@@ -417,7 +418,7 @@ internal class TrackedTerrainRegion {
                     val u = x - ix
                     val v = z - iz
                     val plane = (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
-                    if (kotlin.math.abs(plane - ground) <= EPS) top = ground
+                    if (abs(plane - ground) <= EPS) top = ground
                 }
             }
             val climbCap = base + terrain.climbCeilingFrom(base, top)

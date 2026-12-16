@@ -17,6 +17,9 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
 import com.atsuishio.superbwarfare.physics.tracked.CompiledTurretMechanism
+import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec
 import com.atsuishio.superbwarfare.physics.tracked.TreeImpulseEvent
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -44,6 +47,31 @@ import net.minecraftforge.eventbus.api.EventPriority
 import org.joml.Quaternionf
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.*
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton
+import com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
+import com.atsuishio.superbwarfare.physics.air.AirControlInput
+import com.atsuishio.superbwarfare.physics.air.AirCraftKind
+import com.atsuishio.superbwarfare.physics.air.AirImpactClassifier
+import com.atsuishio.superbwarfare.physics.air.AirImpactSeverity
+import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
+import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpecResolver
+import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput
+import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpecResolver
+import com.atsuishio.superbwarfare.physics.water.ShipControlInput
+import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpecResolver
+import com.atsuishio.superbwarfare.physics.water.WaterSurfaceSampler
+import java.util.Collections
+import java.util.IdentityHashMap
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+import net.minecraft.world.level.ClipContext
+import net.minecraft.world.level.Level
+import net.minecraft.world.phys.HitResult
+import net.minecraft.world.phys.Vec2
 
 @net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid = Mod.MODID)
 object VehiclePhysics {
@@ -87,14 +115,14 @@ object VehiclePhysics {
      * collected; [begin] drops a leftover so a later incarnation does not
      * reuse it.
      */
-    private val chunkUnloadState = ConcurrentHashMap<java.util.UUID, ChunkUnloadSnapshot>()
+    private val chunkUnloadState = ConcurrentHashMap<UUID, ChunkUnloadSnapshot>()
     /** One shutdown participant per physics level. It runs before native teardown. */
     private val shutdownParticipants = ConcurrentHashMap<PhysicsLevel, Subscription>()
     private val pendingSnapshots = IdentityTable<VehicleSnapshot>()
     private val inputSequences = IdentityTable<Long>()
     private val controllerOwners = IdentityTable<Int>()
     private val inputTimings = IdentityTable<VehicleInputTiming>()
-    private val progressReports = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<PhysicsLevel, Long>())
+    private val progressReports = Collections.synchronizedMap(IdentityHashMap<PhysicsLevel, Long>())
     private val localControl = IdentityTable<Int>()
     private val appliedPositions = IdentityTable<Vec3>()
     private val appliedRotations = IdentityTable<Quaternionf>()
@@ -109,20 +137,20 @@ object VehiclePhysics {
     // Identity sets: the two logical sides must never see each other's write
     // guards for an entity with the same numeric id.
     private val capturing: MutableSet<Entity> =
-        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
+        Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
     private val writing: MutableSet<Entity> =
-        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
+        Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
     /** Bodies whose native teardown failed or is still running after the entity left. */
     private val closing: MutableSet<VehicleBody> =
-        java.util.Collections.synchronizedSet(java.util.Collections.newSetFromMap(java.util.IdentityHashMap()))
+        Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
     /**
      * Level of each admitted body, captured on the game thread.
      *
      * Shutdown participants run on the physics thread and must not read
      * `entity.level()` there. Identity keys keep two logical sides apart.
      */
-    private val bodyLevels: MutableMap<VehicleBody, net.minecraft.world.level.Level> =
-        java.util.Collections.synchronizedMap(java.util.IdentityHashMap())
+    private val bodyLevels: MutableMap<VehicleBody, Level> =
+        Collections.synchronizedMap(IdentityHashMap())
     /**
      * Last close future per UUID.
      *
@@ -130,7 +158,7 @@ object VehiclePhysics {
      * "native objects are actually gone" need the future rather than the
      * management flag. The flag is cleared before teardown finishes.
      */
-    private val closeFutures = ConcurrentHashMap<java.util.UUID, java.util.concurrent.CompletableFuture<Void>>()
+    private val closeFutures = ConcurrentHashMap<UUID, CompletableFuture<Void>>()
     /** Upper bound for retained close futures; only completed ones are pruned. */
     private const val CLOSE_FUTURE_RETENTION = 256
     /** Barrel-mounted guns with at least this `RecoilForce` stroke the recoil slide. */
@@ -148,8 +176,6 @@ object VehiclePhysics {
     internal fun handlesAirImpacts(entity: Entity): Boolean = bodies[entity]?.airMultibody == true
     /** True only after the Spark body has been inserted into the physics space. */
     fun hasBody(entity: Entity) = bodies[entity]?.ready == true
-    /** Running gear for a tracked entity, or null before it is assembled. */
-    fun trackedRuntime(entity: Entity) = bodies[entity]?.tracked
     /**
      * 物理权威炮塔与炮管呈现状态：直接返回 60 Hz 物理时间轴插值解 [solvedArticulationState]。
      *
@@ -217,7 +243,7 @@ object VehiclePhysics {
      * gear so a test can assert the real input path reached it. It does not
      * apply, queue or modify a command.
      */
-    fun driveCommand(entity: Entity): com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand? =
+    fun driveCommand(entity: Entity): TrackedDriveCommand? =
         bodies[entity]?.trackedCommand
     /**
      * Teardown of a removed entity, or null when it was never closed.
@@ -225,7 +251,7 @@ object VehiclePhysics {
      * Use this to assert "owned bodies are gone". [isManaged] becomes false
      * before the queued runtime and hull removal tasks have run.
      */
-    fun closeFuture(entity: Entity): java.util.concurrent.CompletableFuture<Void>? = closeFutures[entity.uuid]
+    fun closeFuture(entity: Entity): CompletableFuture<Void>? = closeFutures[entity.uuid]
 
     /**
      * Remember the teardown of [uuid], keeping the table bounded.
@@ -234,7 +260,7 @@ object VehiclePhysics {
      * objects are gone" after the entity is removed. They are pruned once the
      * table grows past [CLOSE_FUTURE_RETENTION] entries.
      */
-    private fun rememberClose(uuid: java.util.UUID, future: java.util.concurrent.CompletableFuture<Void>) {
+    private fun rememberClose(uuid: UUID, future: CompletableFuture<Void>) {
         closeFutures[uuid] = future
         if (closeFutures.size <= CLOSE_FUTURE_RETENTION) return
         val stale = closeFutures.entries.filter { it.value.isDone }.map { it.key }
@@ -279,7 +305,7 @@ object VehiclePhysics {
     internal fun managesAirRender(entity: Entity): Boolean =
         bodies[entity]?.let { it.ready && (it.airMultibody || it.shipMultibody) } == true
 
-    internal fun advancePresentation(level: net.minecraft.world.level.Level) {
+    internal fun advancePresentation(level: Level) {
         for (entity in bodies.keys) {
             if (entity.level() !== level) continue
             val handle = bodies[entity] ?: continue
@@ -467,7 +493,7 @@ object VehiclePhysics {
         val amphibiousInput = buildAmphibiousWaterInput(vehicle, handle)
         val drive = when {
             handle.trackedVehicle -> current.copy(
-                tracked = com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand(
+                tracked = TrackedDriveCommand(
                     throttle = throttle,
                     steer = steer,
                     brake = upInput,
@@ -535,8 +561,8 @@ object VehiclePhysics {
         handle: VehicleBody,
         engineActive: Boolean,
         hasPassenger: Boolean,
-    ): com.atsuishio.superbwarfare.physics.water.ShipControlInput {
-        val input = com.atsuishio.superbwarfare.physics.water.ShipControlInput()
+    ): ShipControlInput {
+        val input = ShipControlInput()
         input.hasPilot = hasPassenger
         input.engineActive = engineActive
         input.throttleInput = if (hasPassenger) keyThrottle(vehicle.forwardInputDown, vehicle.backInputDown).toDouble() else 0.0
@@ -548,7 +574,7 @@ object VehiclePhysics {
         if (shipSpec != null) {
             val bodyRot = rotation(vehicle)
             val bodyWorldCenter = handle.center(vehicle.position(), bodyRot)
-            com.atsuishio.superbwarfare.physics.water.WaterSurfaceSampler.sampleAll(
+            WaterSurfaceSampler.sampleAll(
                 level = vehicle.level(),
                 bodyWorldCenter = bodyWorldCenter,
                 bodyRotation = bodyRot,
@@ -562,14 +588,14 @@ object VehiclePhysics {
     private fun buildAmphibiousWaterInput(
         vehicle: VehicleEntity,
         handle: VehicleBody,
-    ): com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput? {
+    ): AmphibiousWaterInput? {
         val amphibSpec = handle.amphibiousSpec ?: return null
-        val input = com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput()
+        val input = AmphibiousWaterInput()
         input.mainEngineDamaged = vehicle.mainEngineDamaged
         input.wrecked = vehicle.isWreck || vehicle.health <= 0f
         val bodyRot = rotation(vehicle)
         val bodyWorldCenter = handle.center(vehicle.position(), bodyRot)
-        com.atsuishio.superbwarfare.physics.water.WaterSurfaceSampler.sampleAll(
+        WaterSurfaceSampler.sampleAll(
             level = vehicle.level(),
             bodyWorldCenter = bodyWorldCenter,
             bodyRotation = bodyRot,
@@ -586,7 +612,7 @@ object VehiclePhysics {
         engineActive: Boolean,
         hasPassenger: Boolean,
         applyLoiterPower: Boolean,
-    ): com.atsuishio.superbwarfare.physics.air.AirControlInput {
+    ): AirControlInput {
         val isHeli = engine == EngineType.HELICOPTER
         val isDrone = engine == EngineType.DRONE
         val isFpv = engine == EngineType.FPV_DRONE
@@ -648,15 +674,15 @@ object VehiclePhysics {
             val probeDist = max(floatHeight * 3.0, 16.0)
             val origin = vehicle.position()
             val hit = vehicle.level().clip(
-                net.minecraft.world.level.ClipContext(
+                ClipContext(
                     origin,
                     origin.add(0.0, -probeDist, 0.0),
-                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                    net.minecraft.world.level.ClipContext.Fluid.ANY,
+                    ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.ANY,
                     vehicle,
                 )
             )
-            if (hit.type == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            if (hit.type == HitResult.Type.BLOCK) {
                 (origin.y - hit.location.y).coerceAtLeast(0.0)
             } else {
                 probeDist + 8.0
@@ -665,7 +691,7 @@ object VehiclePhysics {
             Double.NaN
         }
 
-        return com.atsuishio.superbwarfare.physics.air.AirControlInput(
+        return AirControlInput(
             engineActive = engineActive,
             hasPilot = hasPassenger,
             hasAnyPassenger = anyPassenger,
@@ -734,8 +760,8 @@ object VehiclePhysics {
         val barrelPitchRad: Float,
         val controlled: Boolean,
         val worldAimDir: Vec3? = null,
-        val stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType =
-            com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE,
+        val stabilizerType: StabilizerType =
+            StabilizerType.NONE,
     )
 
     /**
@@ -755,15 +781,15 @@ object VehiclePhysics {
             .coerceIn(main.minPitch, main.maxPitch)
         val solved = solvedArticulationState(vehicle)
         if (hasOperator && solved != null) {
-            val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(main.minYaw, main.maxYaw)
-            yawDeg = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+            val continuousYaw = TurretFireControl.isContinuousYaw(main.minYaw, main.maxYaw)
+            yawDeg = TurretFireControl.clampBlockedCommandAngle(
                 yawDeg,
                 Math.toDegrees(solved.turretYawRad.toDouble()).toFloat(),
                 solved.turretBlockedDirection,
                 continuousYaw,
                 maxAdvanceDeg = 0.5f,
             )
-            pitchDeg = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+            pitchDeg = TurretFireControl.clampBlockedCommandAngle(
                 pitchDeg,
                 Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat(),
                 solved.barrelBlockedDirection,
@@ -778,7 +804,7 @@ object VehiclePhysics {
                 tracker.lastYawDeg = yawDeg
                 tracker.lastPitchDeg = pitchDeg
                 true
-            } else if (!vehicle.isWreck && vehicle is com.atsuishio.superbwarfare.entity.vehicle.MortarEntity) {
+            } else if (!vehicle.isWreck && vehicle is MortarEntity) {
                 // 迫击炮无乘员座椅，俯仰/方位由机械高低机与自动瞄准锁定，非残骸时保持伺服锁角不下垂
                 tracker.externalTargetActive = true
                 tracker.lastYawDeg = yawDeg
@@ -819,7 +845,7 @@ object VehiclePhysics {
         val stabilizer = if (hasOperator && controlled && !main.damaged) {
             vehicle.stabilizerTypeFor(main)
         } else {
-            com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
+            StabilizerType.NONE
         }
         val worldAim = if (hasOperator && controlled) main.worldAimDir else null
         return TurretControlCommand(turretYaw, barrelPitch, controlled, worldAim, stabilizer)
@@ -951,11 +977,17 @@ object VehiclePhysics {
         return reason
     }
 
-    private fun trackedSpecFor(entity: Entity): com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec? {
+    private fun trackedSpecFor(entity: Entity): TrackedVehicleSpec? {
         val id = VehicleData.getRegistryId(entity.type)
-        return when (val result = com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.load(id)) {
-            is com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.Result.Loaded -> result.spec
-            is com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.Result.Failed -> {
+        val embedded = (entity as? VehicleEntity)?.computed()?.physics?.tracked
+        val result = if (embedded != null) {
+            TrackedVehicleDefinitions.load(id, embedded)
+        } else {
+            TrackedVehicleDefinitions.load(id)
+        }
+        return when (result) {
+            is TrackedVehicleDefinitions.Result.Loaded -> result.spec
+            is TrackedVehicleDefinitions.Result.Failed -> {
                 if (warnedTracked.putIfAbsent(id, true) == null) {
                     Mod.LOGGER.error("Tracked vehicle {} has no compiled running gear: {}", id, result.reason)
                 }
@@ -1002,7 +1034,7 @@ object VehiclePhysics {
             vehicleId = id,
         )
         val airSpec = if (airRegistered && data != null) {
-            com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver.resolve(
+            AirVehicleSpecResolver.resolve(
                 id, data, info, settings, authoredMass, rawParts,
                 fallbackOriginY = entity.bbHeight / 2.0,
             )
@@ -1010,7 +1042,7 @@ object VehiclePhysics {
         // 全部物理载具车身/机身/船体/炮台碰撞箱均采用 SBW 上游 OBB（轮子已跳过并由自研物理轮/悬挂承载）。
         val collisionParts = when {
             airSpec != null ->
-                com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver.finalizeAirHullParts(rawParts, airSpec)
+                AirVehicleSpecResolver.finalizeAirHullParts(rawParts, airSpec)
             else -> rawParts
         }
         val half = info?.size ?: collisionParts.fold(Vec3.ZERO) { current, part ->
@@ -1019,7 +1051,7 @@ object VehiclePhysics {
                 max(current.z, abs(part.center.z) + part.half.z))
         }.let { if (it == Vec3.ZERO) Vec3(entity.bbWidth / 2.0, entity.bbHeight / 2.0, entity.bbWidth / 2.0) else it }
         val shipSpec = if (shipRegistered && data != null) {
-            com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpecResolver.resolve(
+            ShipPhysicsSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
                 collisionInfo = info,
@@ -1031,7 +1063,7 @@ object VehiclePhysics {
             )
         } else null
         val staticTurretSpec = if (staticTurretRegistered && data != null) {
-            com.atsuishio.superbwarfare.physics.turret.StaticTurretSpecResolver.resolve(
+            StaticTurretSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
                 collision = info,
@@ -1044,7 +1076,7 @@ object VehiclePhysics {
             )
         } else null
         val amphibiousSpec = if (layout != null && data != null && !airRegistered && !shipRegistered && !staticTurretRegistered) {
-            com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpecResolver.resolve(
+            AmphibiousWaterSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
                 collisionInfo = info,
@@ -1125,7 +1157,7 @@ object VehiclePhysics {
             groundVehicle = ground,
             trackedVehicle = engine == EngineType.TRACK,
             flightVehicle = flight,
-            fixedWing = airSpec?.kind == com.atsuishio.superbwarfare.physics.air.AirCraftKind.FIXED_WING ||
+            fixedWing = airSpec?.kind == AirCraftKind.FIXED_WING ||
                 engine == EngineType.AIRCRAFT || engine == EngineType.TOM6,
             settings = settings,
             collisionParts = collisionParts,
@@ -1171,7 +1203,7 @@ object VehiclePhysics {
             seat.turrets().any { it.equals(mainDef.id, ignoreCase = true) }
         }?.let { seat ->
             if (seat.minYaw > -Float.MAX_VALUE / 2f && seat.maxYaw < Float.MAX_VALUE / 2f && seat.minYaw < seat.maxYaw) {
-                net.minecraft.world.phys.Vec2(seat.minYaw, seat.maxYaw)
+                Vec2(seat.minYaw, seat.maxYaw)
             } else null
         }
         return ArticulationResolver.resolve(
@@ -1232,7 +1264,7 @@ object VehiclePhysics {
     internal fun resolveLocalCollisionParts(
         obbSource: List<OBBInfo>,
         engineType: EngineType?,
-        turrets: List<com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo>,
+        turrets: List<TurretInfo>,
         collision: OBBInfo?,
         settings: VehiclePhysicsSettings,
         detailedAirHull: Boolean = false,
@@ -1240,7 +1272,7 @@ object VehiclePhysics {
         fallbackWidth: Double = 1.0,
         fallbackHeight: Double = 2.0,
         isAssemblingTable: Boolean = vehicleId == "superbwarfare:vehicle_assembling_table",
-        bindCubes: (String) -> List<com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton.BindCube>? = { null },
+        bindCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         isBoneUnder: (String, Collection<String>) -> Boolean = { _, _ -> false },
     ): List<CollisionPart> {
         val reference = collision?.position ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
@@ -1393,7 +1425,7 @@ object VehiclePhysics {
             val state = if (restored != null && !relocated) restored.copy(position = entity.position()) else RigidState(0, 0, entity.position(), rotation(entity),
                 if (relocated) Vec3.ZERO else VehiclePhysicsUnits.velocity(entity.deltaMovement), Vec3.ZERO, false)
             val spec = buildSpec(entity, state)
-            val server = (level as? net.minecraft.server.level.ServerLevel)?.server
+            val server = (level as? ServerLevel)?.server
             val onSnapshotReady: (() -> Unit)? = server?.let { srv -> { srv.execute { flushSnapshot(entity) } } }
             VehicleBody(physics, SparkPhysics.host(entity), spec, state, onSnapshotReady).also { body ->
                 bodyLevels[body] = level
@@ -1555,7 +1587,7 @@ object VehiclePhysics {
                         }
                         if (entity.isRemoved) return
                     }
-                    val outcome = com.atsuishio.superbwarfare.physics.air.AirImpactClassifier.classifyHullImpact(
+                    val outcome = AirImpactClassifier.classifyHullImpact(
                         kind = bodyAirSpec.kind,
                         gearLayout = bodyAirSpec.gearLayout,
                         effectiveImpactMps = maxImpact,
@@ -1582,10 +1614,10 @@ object VehiclePhysics {
                         )
                     }
                     val allowImpactDamage = entity.collisionCoolDown <= 0 ||
-                        outcome.severity == com.atsuishio.superbwarfare.physics.air.AirImpactSeverity.CATASTROPHIC_CRASH
+                        outcome.severity == AirImpactSeverity.CATASTROPHIC_CRASH
                     if (allowImpactDamage && outcome.damageAmount > 0.1f) {
                         entity.collisionCoolDown = outcome.cooldownTicks
-                        if (outcome.severity == com.atsuishio.superbwarfare.physics.air.AirImpactSeverity.CATASTROPHIC_CRASH) {
+                        if (outcome.severity == AirImpactSeverity.CATASTROPHIC_CRASH) {
                             entity.crash = true
                         }
                         entity.hurt(
@@ -1623,10 +1655,9 @@ object VehiclePhysics {
             ) {
                 progressReports[handle.physics] = now + 2_000_000_000L
                 val frame = handle.physics.latestFrame
-                Mod.LOGGER.info("[vehicle-physics-progress] vehicle={} state={} progress={} lagMs={} frameAgeMs={} frameMs={} metrics={} terrainWaiting={} terrainRevision={}",
+                Mod.LOGGER.info("[vehicle-physics-progress] vehicle={} state={} progress={} lagMs={} frameAgeMs={} frameMs={} metrics={}",
                     entity.uuid, handle.physics.state, handle.physics.stepProgress, handle.physics.stepProgress.lagSeconds * 1000,
-                    (now - frame.completedAtNanos) / 1e6, frame.stepNanos / 1e6, frame.metrics,
-                    handle.tracked?.terrainWaiting(), handle.tracked?.terrainRevision())
+                    (now - frame.completedAtNanos) / 1e6, frame.stepNanos / 1e6, frame.metrics)
             }
             flushSnapshot(entity)
         }
@@ -1675,7 +1706,7 @@ object VehiclePhysics {
     private fun applyAirRenderState(
         vehicle: VehicleEntity,
         air: AirRenderState,
-        airSpec: com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec?,
+        airSpec: AirPhysicsSpec?,
         advanceHistory: Boolean,
         syncGearCommand: Boolean,
     ) {
@@ -1710,13 +1741,13 @@ object VehiclePhysics {
         vehicle.propellerRot += phaseDelta
         val airKind = airSpec?.kind
         vehicle.synchedPropellerRot = when {
-            airKind == com.atsuishio.superbwarfare.physics.air.AirCraftKind.HELICOPTER ||
+            airKind == AirCraftKind.HELICOPTER ||
                 vehicle.computed().engineType == EngineType.HELICOPTER ->
                 (air.rotorRpm * 0.12f).coerceIn(0f, 0.14f)
-            airKind == com.atsuishio.superbwarfare.physics.air.AirCraftKind.FPV_DRONE ||
+            airKind == AirCraftKind.FPV_DRONE ||
                 vehicle.computed().engineType == EngineType.FPV_DRONE ->
                 (air.rotorRpm * 0.18f).coerceIn(0f, 0.20f)
-            airKind == com.atsuishio.superbwarfare.physics.air.AirCraftKind.DRONE ||
+            airKind == AirCraftKind.DRONE ||
                 vehicle.computed().engineType == EngineType.DRONE ->
                 air.rotorRpm.coerceIn(0f, 1f)
             else -> air.rotorRpm
@@ -1845,13 +1876,13 @@ object VehiclePhysics {
                 )
                 if (!vehicle.level().isClientSide && vehicle.isInFluidType && engine != EngineType.AIRSHIP) {
                     val submergedEnough = engine != EngineType.HELICOPTER ||
-                        com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getSubmergedHeight(vehicle) > 0.5 * vehicle.bbHeight
+                        VehicleVecUtils.getSubmergedHeight(vehicle) > 0.5 * vehicle.bbHeight
                     val lastDitch = airFluidDitchTick[vehicle]
-                    if (submergedEnough && com.atsuishio.superbwarfare.physics.air.AirImpactClassifier.canApplyDitching(vehicle.tickCount, lastDitch)) {
+                    if (submergedEnough && AirImpactClassifier.canApplyDitching(vehicle.tickCount, lastDitch)) {
                         airFluidDitchTick[vehicle] = vehicle.tickCount
                         val vel = handle.state.velocity
                         handle.impulse(vel.scale(-0.38 * handle.mass.toDouble()))
-                        val ditchOutcome = com.atsuishio.superbwarfare.physics.air.AirImpactClassifier.classifyFluidDitching(
+                        val ditchOutcome = AirImpactClassifier.classifyFluidDitching(
                             speedMps = vel.length(),
                             maxHealth = vehicle.getMaxHealth(),
                             currentHealth = vehicle.health,
@@ -1959,13 +1990,13 @@ object VehiclePhysics {
                 // use the actual direction immediately; drivetrain accel remains the
                 // only speed ramp.
                 val trackedThrottle = keyThrottle(forwardInput, backwardInput)
-                com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand(
+                TrackedDriveCommand(
                     throttle = trackedThrottle,
                     steer = ((if (rightInput) 1f else 0f) - (if (leftInput) 1f else 0f)),
                     brake = upInput,
                     powered = engineActive,
                 )
-            } else com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleRuntime.DriveCommand.COAST
+            } else TrackedDriveCommand.COAST
             handle.command = command.copy(tracked = trackedCommand,
                 timing = inputTimings[vehicle]?.copy(publishedNanos = System.nanoTime()))
         } finally {
@@ -2165,7 +2196,7 @@ object VehiclePhysics {
      * and retryable after an exceptional completion, so a later tick or unload
      * can finish the native cleanup instead of logging and forgetting it.
      */
-    private fun observeClose(body: VehicleBody): java.util.concurrent.CompletableFuture<Void> {
+    private fun observeClose(body: VehicleBody): CompletableFuture<Void> {
         closing.add(body)
         val future = body.closeAsync()
         future.whenComplete { _, error ->
@@ -2197,8 +2228,8 @@ object VehiclePhysics {
      * Level unload must not call this and then race [PhysicsLevel.close].
      * [closeVehiclesNow] is the shutdown participant for that path.
      */
-    fun closeVehicles(level: net.minecraft.world.level.Level): java.util.concurrent.CompletableFuture<Void> {
-        val futures = ArrayList<java.util.concurrent.CompletableFuture<Void>>()
+    fun closeVehicles(level: Level): CompletableFuture<Void> {
+        val futures = ArrayList<CompletableFuture<Void>>()
         for (key in bodies.keys.filter { it.level() === level }) {
             val body = bodies.remove(key) ?: continue
             bodyLevels.remove(body)
@@ -2207,13 +2238,13 @@ object VehiclePhysics {
             rememberClose(key.uuid, future)
             futures += future
         }
-        if (futures.isEmpty()) return java.util.concurrent.CompletableFuture.completedFuture(null)
-        return java.util.concurrent.CompletableFuture.allOf(*futures.toTypedArray())
+        if (futures.isEmpty()) return CompletableFuture.completedFuture(null)
+        return CompletableFuture.allOf(*futures.toTypedArray())
     }
 
     @SubscribeEvent
     fun onLevelLoad(event: LevelEvent.Load) {
-        (event.level as? net.minecraft.world.level.Level)?.let { registerShutdownParticipant(it) }
+        (event.level as? Level)?.let { registerShutdownParticipant(it) }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST) fun unload(event: LevelEvent.Unload) {
@@ -2221,10 +2252,10 @@ object VehiclePhysics {
         // those tasks run, and a rejected close must not be reported as done.
         // The participant registered below runs inside PhysicsLevel cleanup,
         // on the physics thread, before native teardown.
-        (event.level as? net.minecraft.world.level.Level)?.let { registerShutdownParticipant(it) }
+        (event.level as? Level)?.let { registerShutdownParticipant(it) }
     }
 
-    private fun registerShutdownParticipant(level: net.minecraft.world.level.Level): PhysicsLevel? {
+    private fun registerShutdownParticipant(level: Level): PhysicsLevel? {
         val physics = SparkPhysics.get(level)
         // Shutdown already began: nothing can be registered any more, and the
         // teardown owns whatever native objects are left.
@@ -2247,7 +2278,7 @@ object VehiclePhysics {
      * Called by the level shutdown participant. It removes running gear before
      * the hull and does not submit another task.
      */
-    internal fun closeVehiclesNow(level: net.minecraft.world.level.Level) {
+    internal fun closeVehiclesNow(level: Level) {
         val physics = SparkPhysics.get(level)
         val owned = LinkedHashSet<VehicleBody>()
         // The level is captured on the game thread in `begin`. Reading

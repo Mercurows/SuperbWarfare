@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSurface
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.sqrt
+import kotlin.math.abs
 
 /** Support on the exposed straight belt between two pulley tangencies, in world metres. */
 internal data class BeltSurfaceContact(
@@ -96,7 +97,7 @@ internal class BeltSurfaceContacts {
                 val coverage = (patch.area * alignment / exposedArea).coerceIn(0.0, 1.0)
                 val candidate = BeltSurfaceContact(index, station, point, normal, gap, coverage)
                 val match = contacts.indexOfFirst { it.span == index && it.normal.dot(normal) > 0.99999 &&
-                    kotlin.math.abs(it.point.subtract(point).dot(normal)) < 1e-5 }
+                    abs(it.point.subtract(point).dot(normal)) < 1e-5 }
                 if (match >= 0) {
                     // Retain a point on the polygon. Averaging disjoint patches can put it in a hole.
                     val previous = contacts[match]

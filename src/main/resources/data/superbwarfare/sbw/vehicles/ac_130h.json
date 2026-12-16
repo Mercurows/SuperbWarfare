@@ -1,4 +1,9 @@
 {
+  "TerrainCompat": [
+    [0, 0, 13.875],
+    [-2.898, 0, -1.0475],
+    [2.898, 0, -1.0475]
+  ],
   "MaxHealth": 1000,
   "MaxEnergy": 40000000,
   "GearAnimations": {
@@ -8,7 +13,10 @@
   "MouseSensitivity": 0.2,
   "DecoyMagazineSize": 32,
   "DecoyReloadTime": 600,
-  "SyncedBones": ["wheel1", "wheel2"],
+  "SyncedBones": [
+    "wheel1",
+    "wheel2"
+  ],
   "OBB": [
     {
       "Part": "Body",
@@ -63,7 +71,10 @@
         "Position": "dismount_2"
       },
       "HasThermalImaging": true,
-      "Turrets": ["m61a", "m61b"],
+      "Turrets": [
+        "m61a",
+        "m61b"
+      ],
       "CameraPos": {
         "Position": "camera_m61",
         "Direction": "move_m61a",
@@ -85,7 +96,9 @@
         "Position": "dismount_3"
       },
       "HasThermalImaging": true,
-      "Turrets": ["bofors"],
+      "Turrets": [
+        "bofors"
+      ],
       "CameraPos": {
         "Position": "camera_bofors",
         "Direction": "move_bofors",
@@ -107,7 +120,9 @@
         "Position": "dismount_4"
       },
       "HasThermalImaging": true,
-      "Turrets": ["m102"],
+      "Turrets": [
+        "m102"
+      ],
       "CameraPos": {
         "Position": "camera_m102",
         "Direction": "move_m102",
@@ -141,7 +156,9 @@
   ],
   "Weapons": {
     "M61": {
-      "Animations": { "Fire": "animation.m61.fire" },
+      "Animations": {
+        "Fire": "animation.m61.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
@@ -176,17 +193,21 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_m61_1", "muzzle_m61_2"],
+        "Positions": [
+          "muzzle_m61_1",
+          "muzzle_m61_2"
+        ],
         "ShootPositionForHud": "shoot_hud_m61",
         "ShootDirectionForHud": "Barrel:m61a"
-
       },
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:hpj_11_fire"
       }
     },
     "Bofors": {
-      "Animations": { "Fire": "animation.bofors.fire" },
+      "Animations": {
+        "Fire": "animation.bofors.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
@@ -228,11 +249,15 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_bofors_1"]
+        "Positions": [
+          "muzzle_bofors_1"
+        ]
       }
     },
     "M102": {
-      "Animations": { "Fire": "animation.m102.fire" },
+      "Animations": {
+        "Fire": "animation.m102.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 4.25,
       "DefaultFireMode": "Auto",
@@ -259,7 +284,9 @@
         "Fire3PVeryFar": "superbwarfare:m_1a_2_veryfar",
         "VehicleReload": "superbwarfare:m_1a_2_reload",
         "Change": "superbwarfare:into_cannon",
-        "CancellableSounds": ["superbwarfare:m_1a_2_reload"]
+        "CancellableSounds": [
+          "superbwarfare:m_1a_2_reload"
+        ]
       },
       "Crosshair": "@AC130Cannon",
       "CrosshairColor": "0xFFFFFF",
@@ -278,7 +305,9 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_m102_1"]
+        "Positions": [
+          "muzzle_m102_1"
+        ]
       }
     }
   },
@@ -343,7 +372,6 @@
     "EngineStartSound": "superbwarfare:ac_130h_engine_start",
     "EngineSoundVolume": 1.3
   },
-
   "EngineSound": "superbwarfare:ac_130h_engine",
   "Turrets": [
     {
@@ -386,5 +414,10 @@
       "DefaultBarrelDirection": [19.99998814766453, 90],
       "Stabilized": false
     }
-  ]
+  ],
+  "Physics": {
+    "Air": {
+      "ReferenceComFoot": [0.0, 8.219, -3.969]
+    }
+  }
 }

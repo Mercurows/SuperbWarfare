@@ -7,6 +7,7 @@ import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Matrix3f
 import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
+import net.minecraft.world.phys.Vec3
 
 /**
  * Turns a [CompiledJointPlan] into a real Bullet constraint.
@@ -113,6 +114,6 @@ object TrackedJointFactory {
         return Matrix3f().set(quaternion)
     }
 
-    private fun net.minecraft.world.phys.Vec3.toBullet(): Vector3f =
+    private fun Vec3.toBullet(): Vector3f =
         Vector3f(x.toFloat(), y.toFloat(), z.toFloat())
 }

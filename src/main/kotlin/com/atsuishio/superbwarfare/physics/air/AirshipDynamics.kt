@@ -7,6 +7,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.exp
 
 /**
  * 60 Hz 浮空飞艇动力学求解器（覆盖 `kirov` 基洛夫飞艇、`happiest_ghast`、`air_sheep`）。
@@ -72,9 +73,9 @@ internal class AirshipDynamics(
         }
 
         val throttleRate = (1.6 * aero.speedRate).coerceIn(1.2, 3.5)
-        throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - kotlin.math.exp(-throttleRate * dt))
-        liftCmdSmoothed += (targetLift - liftCmdSmoothed) * (1.0 - kotlin.math.exp(-4.0 * dt))
-        yawCmdSmoothed += (targetYaw - yawCmdSmoothed) * (1.0 - kotlin.math.exp(-4.5 * dt))
+        throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - exp(-throttleRate * dt))
+        liftCmdSmoothed += (targetLift - liftCmdSmoothed) * (1.0 - exp(-4.0 * dt))
+        yawCmdSmoothed += (targetYaw - yawCmdSmoothed) * (1.0 - exp(-4.5 * dt))
 
         // 2. 静浮力（健康状态精确平衡重力；残骸/血量耗尽丧失 75% 浮力缓缓下坠）
         val buoyancyRatio = if (powered) 1.0 else 0.25

@@ -64,6 +64,11 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.hypot
 
 /**
  * A wheeled vehicle as one Core multibody tree, built the way the 99A is built.
@@ -221,8 +226,8 @@ internal class WheeledTreeRuntime(
     private var aimPitchRad = 0.0
     private var aimActive = true
     private var aimWorldDir: Vec3? = null
-    private var aimStabilizer = com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
-    private val stabilizerInput = com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput()
+    private var aimStabilizer = StabilizerType.NONE
+    private val stabilizerInput = TurretStabilizerInput()
     private var overturned = false
 
     private val definition: MultiBodyDefinition
@@ -240,7 +245,7 @@ internal class WheeledTreeRuntime(
     private var hasAmphibiousInput = false
     @Volatile internal var captureCollisionForDiagnostics = false
     @Volatile private var collisionDebug: TrackedCollisionDebug.Snapshot? = null
-    private val collisionDebugEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val collisionDebugEpoch = AtomicLong()
 
     private lateinit var tree: MultiBody
     private val colliders = ArrayList<MultiBodyCollider>()
@@ -611,7 +616,7 @@ internal class WheeledTreeRuntime(
         barrelPitchRad: Double,
         active: Boolean,
         worldAimDir: Vec3?,
-        stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+        stabilizerType: StabilizerType,
     ) {
         val worldDirChanged = active && worldAimDir != null &&
             (aimWorldDir == null || aimWorldDir!!.distanceToSqr(worldAimDir) > 1.0e-7)
@@ -675,7 +680,7 @@ internal class WheeledTreeRuntime(
         val base = kin.point(BASE, Vector3d.ZERO)
         val up = kin.direction(BASE, UP)
         val velocity = base.velocity()
-        val groundSpeed = kotlin.math.hypot(velocity.x(), velocity.z())
+        val groundSpeed = hypot(velocity.x(), velocity.z())
         overturned = VehiclePoseGuard.nextOverturned(overturned, up.y())
 
         val positions = kin.jointPositions()
@@ -1136,7 +1141,7 @@ internal class WheeledTreeRuntime(
     ): VehiclePhysicsRenderState {
         val query = checkNotNull(queries)
         val captureDebug = captureCollisionForDiagnostics ||
-            com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService.watchingAnyone()
+            TrackedTerrainDebugService.watchingAnyone()
         val basePos = base.position()
         val v = base.velocity()
         val w = base.angularVelocity()

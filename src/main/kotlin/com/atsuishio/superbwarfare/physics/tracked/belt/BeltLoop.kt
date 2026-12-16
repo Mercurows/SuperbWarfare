@@ -5,6 +5,10 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
+import kotlin.math.acos
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * Static description of one side's animated belt loop in the belt plane.
@@ -375,12 +379,12 @@ object BeltLoopSolver {
         val cosine = (rp - rq) / distance
         if (abs(cosine) > 1.0) return p to q
         val base = atan2(offset.y, offset.z)
-        val spread = kotlin.math.acos(cosine)
+        val spread = acos(cosine)
         var best: Pair<BeltPoint, BeltPoint>? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (angle in doubleArrayOf(base + spread, base - spread)) {
             // n is the outward (left) normal of the travel direction.
-            val normal = BeltPoint(kotlin.math.sin(angle), kotlin.math.cos(angle))
+            val normal = BeltPoint(sin(angle), cos(angle))
             val start = p + normal * rp
             val end = q + normal * rq
             val travel = (end - start).unitOrNull() ?: offset.unitOrNull() ?: continue
@@ -431,7 +435,7 @@ internal object BeltSag {
     fun extraLength(from: BeltPoint, to: BeltPoint, sag: Double, samples: Int): Double {
         val dy = to.y - from.y
         val dz = to.z - from.z
-        val chord = kotlin.math.hypot(dy, dz)
+        val chord = hypot(dy, dz)
         if (chord <= 0.0 || sag <= 0.0) return 0.0
         val stepZ = dz / samples
         var length = 0.0
@@ -440,7 +444,7 @@ internal object BeltSag {
         for (index in 1..samples) {
             val u = index * inverseSamples
             val currentY = from.y + dy * u - 4.0 * sag * u * (1.0 - u)
-            length += kotlin.math.hypot(currentY - previousY, stepZ)
+            length += hypot(currentY - previousY, stepZ)
             previousY = currentY
         }
         return length - chord

@@ -6,15 +6,28 @@ import com.atsuishio.superbwarfare.physics.VehiclePhysicsRenderState
 import com.atsuishio.superbwarfare.physics.VehicleTreeRuntime
 import org.joml.Quaternionf
 
-/**
- * A tracked [VehicleTreeRuntime]: the historical D7 material-belt runtime
- * ([TrackedArticulationRuntime]) or the R1 animated-belt runtime ([AnimatedBeltRuntime]).
- */
+/** 履带载具物理驱动输入指令。 */
+data class TrackedDriveCommand(
+    /** -1 倒车 .. +1 前进。 */
+    val throttle: Float = 0f,
+    /** -1 左转 .. +1 右转，与载具实体转向输入一致。 */
+    val steer: Float = 0f,
+    /** 是否处于主动制动状态。 */
+    val brake: Boolean = false,
+    /** 是否有驾驶员操作；false 时惰行。 */
+    val powered: Boolean = false,
+) {
+    companion object {
+        val COAST = TrackedDriveCommand()
+    }
+}
+
+/** 履带多体运行时接口（由 [AnimatedBeltRuntime] 实现）。 */
 internal interface TrackedTreeRuntime : VehicleTreeRuntime, TrackedDebugInspectable {
     val spec: TrackedVehicleSpec
 
-    /** Consume the tracked command before the step's contacts are generated. */
-    fun prepareDrive(command: TrackedVehicleRuntime.DriveCommand): Boolean
+    /** 在物理步接触生成前消费履带驱动指令。 */
+    fun prepareDrive(command: TrackedDriveCommand): Boolean
 
     override fun prepare(input: DriveFrame): Boolean = prepareDrive(input.tracked)
 

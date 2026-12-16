@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.physics.tracked
 
 import com.atsuishio.superbwarfare.physics.tracked.belt.BeltLoopSpecs
 import com.atsuishio.superbwarfare.physics.tracked.belt.CompiledAnimatedBelt
-import com.atsuishio.superbwarfare.physics.tracked.legacy.LegacyShoeChainCompiler
 import com.atsuishio.superbwarfare.physics.tracked.render.TrackedBeltPath
 import cn.solarmoon.spark_core.physics.SuspensionRowSpec
 import net.minecraft.world.phys.Vec3
@@ -14,6 +13,8 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.physics.tracked.render.BeltContactBaseline
+import kotlin.math.atan2
 
 /**
  * Turns a [TrackedVehicleDefinition] and its Bedrock asset into an immutable
@@ -529,16 +530,7 @@ object TrackedVehicleCompiler {
                 "centers/surfaces retained without tangent substitution or belt-plane projection")
         }
 
-        val legacy = if ((definition.track.envelope.closedLoop || definition.track.envelope.splitWheelRuns) &&
-            definition.track.topology == TrackTopology.ENVELOPE_BELT) null else LegacyShoeChainCompiler.compile(
-            side = side,
-            sideDefinition = sideDefinition,
-            definition = definition,
-            geometry = geometry,
-            wheels = compiledWheels,
-            warn = warn,
-            info = info,
-        )
+        val legacy: LegacyShoeChainAudit? = null
 
         var chain: CompiledBeltChain? = null
         var physicalRuns: List<CompiledPhysicalRun>? = null
@@ -762,7 +754,7 @@ object TrackedVehicleCompiler {
                 abs(hypot(point.y - wheel.bindCenter.y, point.z - wheel.bindCenter.z) - (wheel.radius + half))
             } ?: return null
             val radial = hypot(point.y - owner.bindCenter.y, point.z - owner.bindCenter.z) - (owner.radius + half)
-            val distance = com.atsuishio.superbwarfare.physics.tracked.render.BeltContactBaseline
+            val distance = BeltContactBaseline
                 .nearest(path, point.y, point.z)?.distance ?: 0.0
             CompiledEnvelopeAnchor(
                 ordinal = 0,
@@ -1334,7 +1326,7 @@ object TrackedVehicleCompiler {
                 val alignedAngle = if (abs(forward.y) < 1.0e-9 && forward.z > 0.0) {
                     PI
                 } else {
-                    kotlin.math.atan2(-forward.y, -forward.z)
+                    atan2(-forward.y, -forward.z)
                 }
                 val centeredSeat = seat.copy(
                     along = -(centreZ - pivot.z),

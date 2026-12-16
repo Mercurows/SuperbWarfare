@@ -4,6 +4,11 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
+import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec
+import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
+import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
+import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
 
 /** One fixed OBB component that belongs to the Bullet chassis shape. */
 internal data class CollisionPart(
@@ -161,23 +166,23 @@ internal data class VehiclePhysicsSpec(
      * definition compiled cleanly. Null means the vehicle stays outside the
      * tracked path rather than silently falling back to wheeled suspension.
      */
-    val trackedSpec: com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec? = null,
+    val trackedSpec: TrackedVehicleSpec? = null,
     /**
      * 空中载具（直升机、固定翼、超轻机、无人机与飞艇）6-DOF 气动/浮力与起落架多体规格；非空中载具为 null。
      */
-    val airSpec: com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec? = null,
+    val airSpec: AirPhysicsSpec? = null,
     /**
      * 水面舰艇（快艇、玩具小艇）60 Hz 五点浮力与水动力多体规格；非船舰载具为 null。
      */
-    val shipSpec: com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec? = null,
+    val shipSpec: ShipPhysicsSpec? = null,
     /**
      * 两栖地面载具（`EngineInfo.Buoyancy > 0` 的履带与轮式车）60 Hz 浮水与水上行进规格；非两栖载具为 null。
      */
-    val amphibiousSpec: com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec? = null,
+    val amphibiousSpec: AmphibiousWaterSpec? = null,
     /**
      * 固定炮台、防空塔与 63 式牵引火炮 60 Hz 多体物理规格；非炮台类载具为 null。
      */
-    val staticTurretSpec: com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec? = null,
+    val staticTurretSpec: StaticTurretSpec? = null,
 ) {
     fun side(side: WheelSide): SideSuspensionSpec? = suspensionSides.firstOrNull { it.side == side }
 }

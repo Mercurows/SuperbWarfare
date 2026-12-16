@@ -186,7 +186,7 @@ object TrackedClosedBeltDrive {
         if (torqueNm <= 0.0 || !torqueNm.isFinite() || dtSeconds <= 0f || links.isEmpty()) return
         if (!radiusM.isFinite() || radiusM <= 0.0 || !targetMps.isFinite() || !measuredMps.isFinite()) return
         val error = targetMps - measuredMps
-        if (kotlin.math.abs(error) < 0.05) return
+        if (abs(error) < 0.05) return
         val axle = hull.getPhysicsRotation(null).toRotationMatrix().mult(com.jme3.math.Vector3f.UNIT_X, com.jme3.math.Vector3f()).normalize()
         if (axle.lengthSquared() < 1e-8f) return
         val center = wheel.getPhysicsLocation(null)
@@ -195,7 +195,7 @@ object TrackedClosedBeltDrive {
             val relative = body.getPhysicsLocation(null).subtract(center)
             val radial = relative.subtract(axle.mult(relative.dot(axle), com.jme3.math.Vector3f()))
             val distance = radial.length().toDouble()
-            if (kotlin.math.abs(distance - seat) > 0.045) null else body to radial
+            if (abs(distance - seat) > 0.045) null else body to radial
         }
         if (engaged.isEmpty()) return
         val force = (requestedForce(targetMps, measuredMps, torqueNm, radiusM) / engaged.size).toFloat()

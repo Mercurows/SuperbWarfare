@@ -3,6 +3,31 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
+      "Part": "Collision",
+      "Size": [1.25, 0.729, 3.375],
+      "Position": [0, 0.719, 0.563]
+    },
+    {
+      "Size": [0.25, 0.5, 0.5],
+      "Position": [1, 0.5, 2.875],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [0.25, 0.5, 0.5],
+      "Position": [-1, 0.5, 2.875],
+      "Part": "WheelRight"
+    },
+    {
+      "Size": [0.25, 0.5, 0.5],
+      "Position": [1, 0.5, -1.28],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [0.25, 0.5, 0.5],
+      "Position": [-1, 0.5, -1.28],
+      "Part": "WheelRight"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -58,13 +83,19 @@
         "Position": "camera_seat_3",
         "Direction": "barrel"
       },
-      "Weapons": ["Missile"],
+      "Weapons": [
+        "Missile"
+      ],
       "Sensitivity": [0.55, 0.75, 1],
       "DismountInfo": {
         "Position": "dismount_3"
       },
-      "HideTurretsInAiming": ["main"],
-      "Turrets": ["main"]
+      "HideTurretsInAiming": [
+        "main"
+      ],
+      "Turrets": [
+        "main"
+      ]
     }
   ],
   "Weapons": {
@@ -84,7 +115,9 @@
       "Velocity": 3,
       "ShootShake": [6, 6, 14],
       "ShootPos": {
-        "Positions": ["muzzle_missile_1"]
+        "Positions": [
+          "muzzle_missile_1"
+        ]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:bmp_2_missile_fire_1p",
@@ -153,7 +186,10 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 2,
-    "PowerLimits": [[0, 0, true], [0, 0, true]]
+    "PowerLimits": [
+      [0, 0, true],
+      [0, 0, true]
+    ]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
@@ -166,5 +202,12 @@
       "BarrelPitchRange": [-20, 40],
       "HasTurnSounds": false
     }
-  ]
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "CenterOfMassOffset": [0.0, -0.2, 0.0]
+  }
 }

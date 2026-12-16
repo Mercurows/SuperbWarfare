@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.physics.tracked
 
 import kotlin.math.floor
 import kotlin.math.roundToLong
+import kotlin.math.sqrt
 
 /** Stable world-grid triangle ownership. Moving the sample window must not replace ground under the vehicle. */
 internal object TrackedTerrainTiles {
@@ -36,7 +37,7 @@ internal object TrackedTerrainTiles {
             val nx = aby * acz - abz * acy
             val ny = abz * acx - abx * acz
             val nz = abx * acy - aby * acx
-            val len = kotlin.math.sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
+            val len = sqrt((nx * nx + ny * ny + nz * nz).toDouble()).toFloat()
             val dst = tri * 3
             if (len > 1.0e-7f) {
                 out[dst] = nx / len

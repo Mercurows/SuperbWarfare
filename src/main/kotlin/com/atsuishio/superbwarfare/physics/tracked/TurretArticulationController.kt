@@ -17,6 +17,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sign
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * 60 Hz 物理稳像仪每步输入（可复用可变对象，物理线程热路径零堆分配）。
@@ -62,7 +63,7 @@ internal class TurretStabilizerInput {
             hasWorldAim = false
             return
         }
-        val invLen = 1.0 / kotlin.math.sqrt(lenSq)
+        val invLen = 1.0 / sqrt(lenSq)
         aimDirX = worldAimDir.x * invLen
         aimDirY = worldAimDir.y * invLen
         aimDirZ = worldAimDir.z * invLen

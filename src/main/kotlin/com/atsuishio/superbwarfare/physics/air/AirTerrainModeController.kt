@@ -13,6 +13,7 @@ import net.minecraft.world.phys.AABB
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import net.minecraft.world.phys.Vec3
 
 /**
  * 空中载具局部地形管理与高速防隧穿护栏。
@@ -137,9 +138,9 @@ internal class AirTerrainModeController(
         val maxClosingSpeed = (clearDist + TARGET_PENETRATION_M) / dt
         if (closingSpeed > maxClosingSpeed) {
             impacts.sweptTerrain(
-                net.minecraft.world.phys.Vec3(hitNormal.x.toDouble(), hitNormal.y.toDouble(), hitNormal.z.toDouble()),
+                Vec3(hitNormal.x.toDouble(), hitNormal.y.toDouble(), hitNormal.z.toDouble()),
                 closingSpeed,
-                net.minecraft.world.phys.Vec3(sweepFrom.x + dx * frac, sweepFrom.y + dy * frac, sweepFrom.z + dz * frac),
+                Vec3(sweepFrom.x + dx * frac, sweepFrom.y + dy * frac, sweepFrom.z + dz * frac),
             )
             val reduction = (closingSpeed - maxClosingSpeed).toFloat()
             sweepVel.x += hitNormal.x * reduction

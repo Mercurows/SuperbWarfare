@@ -16,6 +16,9 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sin
+import kotlin.math.hypot
+import kotlin.math.round
+import kotlin.math.sqrt
 
 /**
  * Pure geometry planner for a tracked vehicle's local terrain mesh.
@@ -354,9 +357,9 @@ object TrackedTerrainMeshPlanner {
             val footprint = Rect2(x0, x1, z0, z1, owner)
             for (face in exposedFaces(horizontal, y1, footprint, 1, 1)) {
                 if (unitColumn && isFullUnitFace(face, x0, x1, z0, z1)) {
-                    val yInt = kotlin.math.round(y1).toInt()
-                    val gx = kotlin.math.round(x0).toInt()
-                    val gz = kotlin.math.round(z0).toInt()
+                    val yInt = round(y1).toInt()
+                    val gx = round(x0).toInt()
+                    val gz = round(z0).toInt()
                     unitTopsByY.getOrPut(yInt) { HashSet() }.add(cellKey(gx, gz))
                 } else {
                     if (mergeFlatTiles) {
@@ -716,7 +719,7 @@ object TrackedTerrainMeshPlanner {
                     val lateGrade = trailing.riseM / trailing.runM
                     val difference = max(earlyGrade * (leading.runM + stagger - trailing.runM), lateGrade * stagger)
                     if (difference <= HEIGHT_EPS) continue
-                    val gradeBound = kotlin.math.hypot(max(earlyGrade, lateGrade), 1.5 * difference / width)
+                    val gradeBound = hypot(max(earlyGrade, lateGrade), 1.5 * difference / width)
                     if (gradeBound > terrain.maxGrade + HEIGHT_EPS) continue
 
                     val across = seam + sideSign * width
@@ -800,15 +803,15 @@ object TrackedTerrainMeshPlanner {
             fun intersections(run: Double, other: Double, alongX: Boolean) {
                 for (i in 1 until ceil(run).toInt()) {
                     val fraction = i / run
-                    val distance = other * kotlin.math.sqrt(1.0 - fraction * fraction)
+                    val distance = other * sqrt(1.0 - fraction * fraction)
                     val offset = minOf(other, distance + (other - distance) * 0.15)
                     rim.add(if (alongX) point(i.toDouble(), offset) else point(offset, i.toDouble()))
                 }
             }
             if (runX == 1.0 && runZ == 1.0) {
                 // At maximum grade an inscribed chord would exceed the axial slope.
-                rim.add(point(1.0, kotlin.math.sqrt(2.0) - 1.0))
-                rim.add(point(kotlin.math.sqrt(2.0) - 1.0, 1.0))
+                rim.add(point(1.0, sqrt(2.0) - 1.0))
+                rim.add(point(sqrt(2.0) - 1.0, 1.0))
             }
             intersections(runX, runZ, true)
             intersections(runZ, runX, false)
@@ -1040,7 +1043,7 @@ object TrackedTerrainMeshPlanner {
                 if (fraction * minOf(a.runM, b.runM) <= HEIGHT_EPS) continue
             }
             // Each triangle's two gradient components are bounded by the two strip grades.
-            if (inside && kotlin.math.hypot(a.riseM / a.runM, b.riseM / b.runM) > maxGrade + HEIGHT_EPS) continue
+            if (inside && hypot(a.riseM / a.runM, b.riseM / b.runM) > maxGrade + HEIGHT_EPS) continue
             val companion = when {
                 xStrip.companionOnly -> cornerShoulder(a, cornerZ, cornerZ - climbZ * b.runM * fraction)
                 zStrip.companionOnly -> cornerShoulder(b, cornerX, cornerX - climbX * a.runM * fraction)
@@ -1840,7 +1843,7 @@ object TrackedTerrainMeshPlanner {
     private data class TileRect(val x0: Int, val x1: Int, val z0: Int, val z1: Int)
 
     private fun isWholeInteger(value: Double): Boolean =
-        abs(value - kotlin.math.round(value)) <= HEIGHT_EPS
+        abs(value - round(value)) <= HEIGHT_EPS
 
     private fun isWholeUnitColumn(
         x0: Double, y0: Double, z0: Double,

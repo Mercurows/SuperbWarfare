@@ -63,6 +63,8 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import kotlin.math.exp
 
 /**
  * Animated-belt + rigid-road-wheel articulated runtime (plan R1, 2026-11-30).
@@ -118,7 +120,7 @@ internal class AnimatedBeltRuntime(
     private var aimPitchRad = 0.0
     private var aimActive = true
     private var aimWorldDir: Vec3? = null
-    private var aimStabilizer = com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
+    private var aimStabilizer = StabilizerType.NONE
     private val stabilizerInput = TurretStabilizerInput()
     private var overturned = false
     private var baseInertia = Vector3d.ZERO
@@ -623,7 +625,7 @@ internal class AnimatedBeltRuntime(
         barrelPitchRad: Double,
         active: Boolean,
         worldAimDir: Vec3?,
-        stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+        stabilizerType: StabilizerType,
     ) {
         val worldDirChanged = active && worldAimDir != null &&
             (aimWorldDir == null || aimWorldDir!!.distanceToSqr(worldAimDir) > 1.0e-7)
@@ -663,7 +665,7 @@ internal class AnimatedBeltRuntime(
         return prepareDrive(input.tracked)
     }
 
-    override fun prepareDrive(command: TrackedVehicleRuntime.DriveCommand): Boolean {
+    override fun prepareDrive(command: TrackedDriveCommand): Boolean {
         val query = queries ?: return false
         val startNanos = System.nanoTime()
         val dt = level.substepStamp?.dtSeconds ?: nominalStepSeconds
@@ -767,7 +769,7 @@ internal class AnimatedBeltRuntime(
             if (command.powered && !driveWasPowered) {
                 driveController.reset()
                 TrackedContactKernel.resolve(
-                    driveController, TrackedVehicleRuntime.DriveCommand.COAST, drivetrain, dt, travelSpeeds,
+                    driveController, TrackedDriveCommand.COAST, drivetrain, dt, travelSpeeds,
                 )
             }
             driveWasPowered = command.powered
@@ -1487,7 +1489,7 @@ internal class AnimatedBeltRuntime(
                         if (side == TrackedSide.LEFT) demand.leftTargetSpeedMps else demand.rightTargetSpeedMps
                     TrackedDriveController.DriveState.BRAKE -> 0.0
                     TrackedDriveController.DriveState.COAST ->
-                        lastBeltSpeed[side.ordinal] * kotlin.math.exp(-elapsed.coerceIn(0.0, 0.1) * 2.0)
+                        lastBeltSpeed[side.ordinal] * exp(-elapsed.coerceIn(0.0, 0.1) * 2.0)
                 }
             }
             lastBeltSpeed[side.ordinal] = sideSpeed

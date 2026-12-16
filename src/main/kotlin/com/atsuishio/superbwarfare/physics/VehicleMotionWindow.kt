@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import kotlin.math.abs
 /** Bounded raw solver observations. Extrema are reset only after a report. */
 internal class VehicleMotionWindow {
     private var count = 0
@@ -12,8 +13,8 @@ internal class VehicleMotionWindow {
 
     fun add(y: Double, vy: Double, waiting: Boolean) {
         count++; minY = minOf(minY, y); maxY = maxOf(maxY, y)
-        maxVy = maxOf(maxVy, kotlin.math.abs(vy))
-        if (previousVy.isFinite()) maxDeltaVy = maxOf(maxDeltaVy, kotlin.math.abs(vy - previousVy))
+        maxVy = maxOf(maxVy, abs(vy))
+        if (previousVy.isFinite()) maxDeltaVy = maxOf(maxDeltaVy, abs(vy - previousVy))
         previousVy = vy
         if (waiting) terrainWaits++
     }

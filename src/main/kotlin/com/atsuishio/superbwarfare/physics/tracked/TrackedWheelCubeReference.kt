@@ -2,6 +2,8 @@ package com.atsuishio.superbwarfare.physics.tracked
 
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
+import java.util.Collections
+import kotlin.math.hypot
 
 /** Authored reference geometry, not a solved tangent or a wheel-spin attachment. */
 class TrackedWheelCubeReference(
@@ -11,8 +13,8 @@ class TrackedWheelCubeReference(
     val center: Vec3,
     corners: List<Vec3>,
 ) {
-    val ancestry: List<String> = java.util.Collections.unmodifiableList(ArrayList(ancestry))
-    val corners: List<Vec3> = java.util.Collections.unmodifiableList(ArrayList(corners))
+    val ancestry: List<String> = Collections.unmodifiableList(ArrayList(ancestry))
+    val corners: List<Vec3> = Collections.unmodifiableList(ArrayList(corners))
     val offsetFromPivot: Vec3 get() = center.subtract(wheelPivot)
     val min: Vec3 get() = Vec3(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z })
     val max: Vec3 get() = Vec3(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
@@ -21,7 +23,7 @@ class TrackedWheelCubeReference(
     fun centerLineRadialError(radius: Double, thickness: Double): Double {
         require(radius.isFinite() && radius > 0.0 && thickness.isFinite() && thickness > 0.0)
         val offset = offsetFromPivot
-        return kotlin.math.hypot(offset.y, offset.z) - radius - thickness * 0.5
+        return hypot(offset.y, offset.z) - radius - thickness * 0.5
     }
 }
 

@@ -10,6 +10,7 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 /**
  * Visible belt envelope shared with the physical wheel order.
@@ -432,7 +433,7 @@ internal object TrackedBeltPath {
         val reach = radius[index] / cos(0.5 * turn)
         kinkZ[index] = -wheels[index].z + reach * cos(angle)
         kinkY[index] = wheels[index].y + reach * sin(angle)
-        cut[index] = radius[index] * kotlin.math.tan(0.5 * abs(turn))
+        cut[index] = radius[index] * tan(0.5 * abs(turn))
     }
 
     private fun nearest(path: Path, y: Double, z: Double): Double {

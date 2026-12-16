@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.physics.air
 import com.atsuishio.superbwarfare.physics.AirRenderState
 import org.joml.Quaternionf
 import org.joml.Vector3f
+import kotlin.math.abs
 
 /**
  * 飞控每步输入命令快照（纯值对象复用实例，不引用实体或 Minecraft 对象）。
@@ -39,7 +40,7 @@ internal data class AirControlInput(
     var loiterYawRateRadPerS: Double = 0.0,
     var loiterSpeedRatio: Double = 1.0,
 ) {
-    fun wheelSteering(): Double = if (manualFlightLayout || kotlin.math.abs(rollStick) <= 0.001) yawStick else rollStick
+    fun wheelSteering(): Double = if (manualFlightLayout || abs(rollStick) <= 0.001) yawStick else rollStick
 
     fun setFrom(src: AirControlInput) {
         engineActive = src.engineActive

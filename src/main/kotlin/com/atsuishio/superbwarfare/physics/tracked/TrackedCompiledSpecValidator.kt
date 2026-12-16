@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.physics.tracked
 import cn.solarmoon.spark_core.physics.track.TrackRunLinkShape
 import cn.solarmoon.spark_core.physics.track.TrackRunSpec
 import kotlin.math.abs
+import net.minecraft.world.phys.Vec3
 
 /**
  * Last gate before a compiled side is declared usable.
@@ -286,7 +287,7 @@ object TrackedCompiledSpecValidator {
         return length.isFinite() && abs(length - 1.0) < 1.0e-5
     }
 
-    private fun net.minecraft.world.phys.Vec3.isFloatRepresentable(): Boolean =
+    private fun Vec3.isFloatRepresentable(): Boolean =
         isFiniteVector() &&
             abs(x) < FLOAT_LIMIT && abs(y) < FLOAT_LIMIT && abs(z) < FLOAT_LIMIT &&
             x.toFloat().isFinite() && y.toFloat().isFinite() && z.toFloat().isFinite()

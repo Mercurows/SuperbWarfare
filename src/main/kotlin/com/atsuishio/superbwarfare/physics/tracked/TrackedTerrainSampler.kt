@@ -8,6 +8,9 @@ import kotlin.math.floor
 import kotlin.math.roundToLong
 import kotlin.math.abs
 import kotlin.math.hypot
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 /**
  * Detached sampler for a tracked vehicle's local terrain mesh.
@@ -26,7 +29,7 @@ object TrackedTerrainSampler {
 
     internal data class BuildTimes(val boxesNs: Long, val meshNs: Long, val tilesNs: Long, val surfaceNs: Long)
 
-    private val nextRegionRequest = java.util.concurrent.atomic.AtomicLong()
+    private val nextRegionRequest = AtomicLong()
 
     internal fun allocateRegionRequestId(): Long = nextRegionRequest.incrementAndGet()
 
@@ -116,7 +119,7 @@ object TrackedTerrainSampler {
 
     internal fun maxPreviewShift(envelope: TerrainEnvelope, terrain: CompiledTerrain): Double {
         // The predicted centre is snapped in both horizontal axes.
-        val snapError = WINDOW_GRID_BLOCKS / kotlin.math.sqrt(2.0)
+        val snapError = WINDOW_GRID_BLOCKS / sqrt(2.0)
         return (radius(envelope, terrain) - assemblyRadius(envelope) - snapError).coerceAtLeast(0.0)
     }
 
@@ -218,7 +221,7 @@ object TrackedTerrainSampler {
                     (column.minY < region.minY || column.maxY > region.maxY)
                 ) {
                     column.copy(minY = maxOf(column.minY, floor(region.minY)),
-                        maxY = minOf(column.maxY, kotlin.math.ceil(region.maxY)))
+                        maxY = minOf(column.maxY, ceil(region.maxY)))
                 } else column
                 boxes.add(world)
                 hash = hash * 31 + quantized(world.minX)

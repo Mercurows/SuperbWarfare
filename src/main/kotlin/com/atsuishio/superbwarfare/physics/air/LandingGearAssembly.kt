@@ -38,6 +38,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.physics.tracked.TrackedCollisionDebug
 
 /**
  * 空中载具全三构型起落架与滑撬地面接触组件：
@@ -665,7 +666,7 @@ internal class LandingGearAssembly(
         for (wheel in wheels) {
             val collider = wheel.collider ?: continue
             if (collider.collideWithGroups == CollisionGroups.NONE) continue
-            com.atsuishio.superbwarfare.physics.tracked.TrackedCollisionDebug.appendLinkCylinder(
+            TrackedCollisionDebug.appendLinkCylinder(
                 out = out,
                 linkLocation = collider.getPhysicsLocation(null),
                 linkRotation = collider.getPhysicsRotation(null),

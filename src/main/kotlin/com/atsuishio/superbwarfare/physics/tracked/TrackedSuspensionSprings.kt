@@ -8,6 +8,7 @@ import com.jme3.bullet.joints.New6Dof
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
+import kotlin.math.abs
 
 /**
  * Splits a suspension row into a part the constraint solver carries and a part
@@ -69,7 +70,7 @@ object TrackedSuspensionSprings {
         // Opposing large components can cancel in the total, while leaving an
         // uncapped damper-only impulse. Preserve the signed total and cap both.
         val damperForce = nativeDamping * rateMps
-        if (kotlin.math.abs(damperForce) > row.maxForceN && travelM != 0f) {
+        if (abs(damperForce) > row.maxForceN && travelM != 0f) {
             val bounded = damperForce.coerceIn(-row.maxForceN, row.maxForceN)
             nativeDamping = bounded / rateMps
             stiffness = (capped - bounded) / travelM

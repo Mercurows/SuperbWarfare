@@ -1,4 +1,10 @@
 {
+  "TerrainCompat": [
+    [0.4375, 0, 0.5625],
+    [-0.4375, 0, 0.5625],
+    [0.5156, 0, -0.3125],
+    [-0.5156, 0, -0.3125]
+  ],
   "MaxHealth": 30,
   "MaxEnergy": 24000,
   "KeepChunkLoaded": false,
@@ -52,5 +58,11 @@
     "JumpEnergyCost": 400,
     "JumpCoolDown": 3,
     "JumpForce": 0.6
+  },
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    }
   }
 }

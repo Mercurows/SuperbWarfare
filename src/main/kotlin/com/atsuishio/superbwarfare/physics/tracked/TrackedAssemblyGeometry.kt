@@ -38,10 +38,10 @@ object TrackedAssemblyGeometry {
     fun rotationQuaternion(angleRad: Float): CompiledRotation {
         val half = angleRad.toDouble() * 0.5
         return CompiledRotation(
-            x = kotlin.math.sin(half).toFloat(),
+            x = sin(half).toFloat(),
             y = 0f,
             z = 0f,
-            w = kotlin.math.cos(half).toFloat(),
+            w = cos(half).toFloat(),
         )
     }
 

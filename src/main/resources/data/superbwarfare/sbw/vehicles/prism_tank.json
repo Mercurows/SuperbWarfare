@@ -3,6 +3,21 @@
   "MaxEnergy": 20000000,
   "OBB": [
     {
+      "Part": "Collision",
+      "Size": [2.215, 1.094, 4.281],
+      "Position": [0, 1.094, 0.344]
+    },
+    {
+      "Size": [0.46875, 0.78125, 3.3125],
+      "Position": [2.09375, 0.84375, 0],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [0.46875, 0.78125, 3.3125],
+      "Position": [-2.09375, 0.84375, 0],
+      "Part": "WheelRight"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -34,13 +49,17 @@
       "CanRotateHead": false,
       "MinPitch": -15,
       "MaxPitch": 32.5,
-      "Weapons": ["Laser"],
+      "Weapons": [
+        "Laser"
+      ],
       "Sensitivity": [0.6, 0.78, 1],
       "DismountInfo": {
         "Position": "dismount_1"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": [
+        "main"
+      ]
     },
     {
       "ThirdPersonCameraPos": [1, 1, 4],
@@ -61,7 +80,12 @@
       "DefaultFireMode": "Semi",
       "AvailableFireModes": "Semi",
       "Projectile": "@ray",
-      "Ray": { "Impact": "Arc", "Shape": "Rectangle", "Width": 0.375, "Height": 1.125 },
+      "Ray": {
+        "Impact": "Arc",
+        "Shape": "Rectangle",
+        "Width": 0.375,
+        "Height": 1.125
+      },
       "LaserEffect": {
         "Mode": "Pulse",
         "Shape": "Rectangle",
@@ -76,8 +100,12 @@
         "EndScale": 1,
         "GlowScale": 1.15,
         "GlowAlpha": 0.15,
-        "MuzzleGlow": { "Size": 6.2 },
-        "ImpactGlow": { "Size": 10 }
+        "MuzzleGlow": {
+          "Size": 6.2
+        },
+        "ImpactGlow": {
+          "Size": 10
+        }
       },
       "Range": 512,
       "DefaultZoom": 3,
@@ -110,8 +138,12 @@
               "StartScale": 1,
               "EndScale": 1,
               "GlowScale": 1.15,
-              "MuzzleGlow": { "Size": 3.2 },
-              "ImpactGlow": { "Size": 6 }
+              "MuzzleGlow": {
+                "Size": 3.2
+              },
+              "ImpactGlow": {
+                "Size": 6
+              }
             },
             "DefaultFireMode": "Auto",
             "RPM": 1200,
@@ -141,7 +173,9 @@
       },
       "SoundRadius": 12,
       "ShootPos": {
-        "Positions": ["muzzle_laser_1"]
+        "Positions": [
+          "muzzle_laser_1"
+        ]
       }
     }
   },
@@ -204,7 +238,11 @@
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.12, 0.07, false]]
+    "PowerLimits": [
+      [0, 0, true],
+      [0, 0, true],
+      [0.12, 0.07, false]
+    ]
   },
   "EngineSound": "superbwarfare:prism_tank_engine",
   "HudType": "@Land",
@@ -224,5 +262,386 @@
       "HasTurnSounds": true,
       "CanBurn": true
     }
-  ]
+  ],
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "IdlerGuide",
+      "Index": 0,
+      "Position": [2.14375, 1.11875, 3.4],
+      "Radius": 0.499437,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 1,
+      "Position": [2.19375, 0.6125, 2.3375],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 2,
+      "Position": [2.19375, 0.6125, 1.1625],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 3,
+      "Position": [2.19375, 0.6125, -0.0125],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 4,
+      "Position": [2.19375, 0.6125, -1.1875],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 5,
+      "Position": [2.19375, 0.6125, -2.36875],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Left",
+      "Role": "DriveGuide",
+      "Index": 6,
+      "Position": [2.19375, 1.06875, -3.4],
+      "Radius": 0.4,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "IdlerGuide",
+      "Index": 0,
+      "Position": [-2.14375, 1.11875, 3.4],
+      "Radius": 0.499437,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 1,
+      "Position": [-2.19375, 0.6125, 2.3375],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 2,
+      "Position": [-2.19375, 0.6125, 1.1625],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 3,
+      "Position": [-2.19375, 0.6125, -0.0125],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 4,
+      "Position": [-2.19375, 0.6125, -1.1875],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 5,
+      "Position": [-2.19375, 0.6125, -2.36875],
+      "Radius": 0.51,
+      "Width": 0.25
+    },
+    {
+      "Side": "Right",
+      "Role": "DriveGuide",
+      "Index": 6,
+      "Position": [-2.19375, 1.06875, -3.4],
+      "Radius": 0.4,
+      "Width": 0.25
+    }
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxClimb": 2.0,
+      "MinRun": 0.5,
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "Tracked": {
+      "Model": "superbwarfare:models/bedrock/vehicle/prism_tank.geo.json",
+      "RenderScale": 1.0,
+      "MassKg": 25000.0,
+      "Track": {
+        "Pitch": 0.2192,
+        "PinInset": 0.050477,
+        "AngularLimitDegrees": 40.0,
+        "LinkCount": 79,
+        "Clearance": 0.002,
+        "LinkMass": 30.3797,
+        "Topology": "EnvelopeBelt",
+        "Envelope": {
+          "ClosedLoop": false,
+          "SplitWheelRuns": true,
+          "SplitCompliance": 0.04,
+          "BottomLayout": "Adaptive",
+          "MinPiecePitches": 2.0,
+          "MaxPieces": 13,
+          "MaxBendDegrees": 40.0,
+          "SplitDegrees": 3.0,
+          "MergeDegrees": 1.0,
+          "HoldSeconds": 0.5,
+          "ContactBand": 0.15,
+          "CollisionMargin": 0.02,
+          "UnitInertiaScale": 1.0,
+          "SolverSubsteps": 4,
+          "SolverIterations": 20,
+          "Tension": 0.0,
+          "TensionDamping": 0.0,
+          "TensionTravel": 0.0
+        },
+        "AnimatedBelt": {
+          "RestSagM": 0.03,
+          "MaxSagM": 0.15,
+          "WheelContactExtraRadiusM": 0.0,
+          "ContactHalfWidthM": 0.35,
+          "ColliderSides": 24,
+          "StretchStiffnessNPerM": 909000.0,
+          "HardStretchM": 0.02,
+          "MaxTensionN": 364000.0,
+          "DampingNsPerM": 27500.0,
+          "WheelBeltMassFraction": 0.5,
+          "CrestContactMarginM": 0.002
+        }
+      },
+      "Left": {
+        "LinkTemplateBone": "trackRotL0",
+        "VisibleBonePrefix": "trackRotL",
+        "AlignWheelsToBelt": true,
+        "Suspension": {
+          "TravelUp": 0.18,
+          "TravelDown": 0.22,
+          "Frequency": 1.85,
+          "CompressionDampingRatio": 0.65,
+          "ReboundDampingRatio": 0.45,
+          "MaxForce": 182000.0
+        },
+        "Wheels": [
+          {
+            "Bone": "wheelL0",
+            "Role": "IdlerGuide",
+            "LoadShare": 0.0,
+            "Mass": 180.0,
+            "Radius": 0.499437,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL1",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL2",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL3",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL4",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL5",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelL6",
+            "Role": "DriveGuide",
+            "LoadShare": 0.0,
+            "Mass": 180.0,
+            "Radius": 0.4,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          }
+        ],
+        "BeltOrder": [
+          "wheelL0",
+          "wheelL1",
+          "wheelL2",
+          "wheelL3",
+          "wheelL4",
+          "wheelL5",
+          "wheelL6"
+        ],
+        "RunMassBudgetKg": 2400.0
+      },
+      "Right": {
+        "LinkTemplateBone": "trackRotR0",
+        "VisibleBonePrefix": "trackRotR",
+        "AlignWheelsToBelt": true,
+        "Suspension": {
+          "TravelUp": 0.18,
+          "TravelDown": 0.22,
+          "Frequency": 1.85,
+          "CompressionDampingRatio": 0.65,
+          "ReboundDampingRatio": 0.45,
+          "MaxForce": 182000.0
+        },
+        "Wheels": [
+          {
+            "Bone": "wheelR0",
+            "Role": "IdlerGuide",
+            "LoadShare": 0.0,
+            "Mass": 180.0,
+            "Radius": 0.499437,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR1",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR2",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR3",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR4",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR5",
+            "Role": "Support",
+            "LoadShare": 1.0,
+            "Mass": 400.0,
+            "Radius": 0.51,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          },
+          {
+            "Bone": "wheelR6",
+            "Role": "DriveGuide",
+            "LoadShare": 0.0,
+            "Mass": 180.0,
+            "Radius": 0.4,
+            "HalfWidth": 0.28,
+            "Wrap": "Outside"
+          }
+        ],
+        "BeltOrder": [
+          "wheelR0",
+          "wheelR1",
+          "wheelR2",
+          "wheelR3",
+          "wheelR4",
+          "wheelR5",
+          "wheelR6"
+        ],
+        "RunMassBudgetKg": 2400.0
+      },
+      "Terrain": {
+        "BulletRamps": {
+          "Enabled": true,
+          "MaxClimb": 2.0,
+          "Step": 2.0,
+          "RunPerRise": 0.9
+        },
+        "WindowRadius": 12,
+        "VerticalAbove": 8,
+        "VerticalBelow": 10
+      },
+      "Drivetrain": {
+        "MaxDriveTorque": 115000.0,
+        "MaxBrakeTorque": 186000.0,
+        "MaxSpeed": 16.0,
+        "Differential": 1.7,
+        "PivotSpeed": 3.5,
+        "Accel": 3.5,
+        "Brake": 6.5,
+        "RollingResistance": 0.015,
+        "Friction": 2.5
+      },
+      "Turret": {
+        "TurretMassKg": 3200.0,
+        "CradleMassKg": 900.0,
+        "TurretMaxRateDegPerS": 300.0,
+        "TurretMaxAccelDegPerS2": 3000.0,
+        "TurretMaxTorqueNm": 1032000.0,
+        "BarrelMaxRateDegPerS": 300.0,
+        "BarrelMaxAccelDegPerS2": 3000.0,
+        "BarrelMaxTorqueNm": 829000.0,
+        "ServoBandwidthHz": 7.5,
+        "ServoDampingRatio": 1.05,
+        "SlipHoldBandDeg": 2.0
+      },
+      "ChassisOrigin": [0.0, 1.094, 0.344]
+    }
+  }
 }

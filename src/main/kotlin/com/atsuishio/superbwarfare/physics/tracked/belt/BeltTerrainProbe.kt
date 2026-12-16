@@ -9,6 +9,8 @@ import org.joml.Quaterniond
 import org.joml.Vector3d
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * One terrain vertex projected into a belt span and offset to the belt centre line.
@@ -265,7 +267,7 @@ object BeltTerrainProbe {
             val toPulley = bare.pulleys[spanIndex + 1]
             val chordY = span.end.y - span.start.y
             val chordZ = span.end.z - span.start.z
-            val chordLength = kotlin.math.hypot(chordY, chordZ)
+            val chordLength = hypot(chordY, chordZ)
             if (chordLength <= 1.0e-12) continue
             val alongY = chordY / chordLength
             val alongZ = chordZ / chordLength
@@ -427,7 +429,7 @@ object BeltTerrainProbe {
         var t0 = 0.0
         var t1 = 1.0
         val dx = lb - la
-        if (kotlin.math.abs(dx) > 1.0e-12) {
+        if (abs(dx) > 1.0e-12) {
             val uMin = (xMin - la) / dx
             val uMax = (xMax - la) / dx
             val low = min(uMin, uMax)

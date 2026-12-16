@@ -11,6 +11,8 @@ import org.joml.Vector3d
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 
 /**
  * Immutable, validated ground-vehicle geometry captured from one vehicle data
@@ -41,7 +43,7 @@ internal data class GroundVehicleLayoutResult(
 internal object GroundVehicleLayouts {
     fun resolve(
         data: DefaultVehicleData,
-        collision: com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo?,
+        collision: OBBInfo?,
         fallbackOrigin: Vec3? = null,
         allowTerrainCompatWheels: Boolean = false,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
@@ -59,9 +61,9 @@ internal object GroundVehicleLayouts {
 
     fun resolve(
         engine: EngineType,
-        collision: com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo?,
-        obb: List<com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo>,
-        wheels: List<com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo> = emptyList(),
+        collision: OBBInfo?,
+        obb: List<OBBInfo>,
+        wheels: List<WheelInfo> = emptyList(),
         com: Vec3 = Vec3.ZERO,
         terrainCompat: List<Vec3> = emptyList(),
         fallbackOrigin: Vec3? = null,
@@ -152,7 +154,7 @@ internal object GroundVehicleLayouts {
         }
 
     private fun legacyStations(
-        obb: List<com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo>,
+        obb: List<OBBInfo>,
         origin: Vec3,
         com: Vec3,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>?,
@@ -177,7 +179,7 @@ internal object GroundVehicleLayouts {
 
     /** 解析 OBB 条目的中心与半尺寸：骨骼驱动 OBB 自动聚合绑定态所有 cube 的包络盒。 */
     internal fun resolveObbBox(
-        info: com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo,
+        info: OBBInfo,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>?,
     ): Pair<Vec3, Vec3>? {
         val bone = info.bone

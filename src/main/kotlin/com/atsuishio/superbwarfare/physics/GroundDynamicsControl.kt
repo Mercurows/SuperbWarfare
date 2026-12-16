@@ -6,6 +6,7 @@ import org.joml.Quaternionf
 import kotlin.math.asin
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.abs
 
 /**
  * 地面载具（履带与轮式多体共享）的非对称油气悬挂阻尼、渐进末端缓冲与坡顶过冲姿态抑制工具。
@@ -218,7 +219,7 @@ internal object GroundDynamicsControl {
             localTorqueX = baseInertiaX * ((noseUpRate - 0.50) * 3.5).coerceIn(0.0, 6.0)
         }
 
-        if (downForceN <= 1.0e-3 && kotlin.math.abs(localTorqueX) <= 1.0e-3) return null
+        if (downForceN <= 1.0e-3 && abs(localTorqueX) <= 1.0e-3) return null
         val worldTorque = org.joml.Vector3f(localTorqueX.toFloat(), 0f, 0f).rotate(rotation)
         return CrestWrench(
             forceWorld = Vector3f(0f, (-downForceN).toFloat(), 0f),

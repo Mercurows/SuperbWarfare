@@ -29,12 +29,16 @@
       "MinPitch": 0,
       "MaxPitch": 55,
       "Sensitivity": [0.42, 0.55, 0.9],
-      "Weapons": ["Main"],
+      "Weapons": [
+        "Main"
+      ],
       "DismountInfo": {
         "Position": "dismount_2"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"]
+      "Turrets": [
+        "main"
+      ]
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 7],
@@ -45,19 +49,25 @@
       "MinPitch": -20,
       "MaxPitch": 60,
       "Sensitivity": [0.57, 0.75, 0.9],
-      "Weapons": ["MachineGun"],
+      "Weapons": [
+        "MachineGun"
+      ],
       "DismountInfo": {
         "Position": "dismount_3"
       },
       "HasThermalImaging": true,
-      "Turrets": ["hmg"],
+      "Turrets": [
+        "hmg"
+      ],
       "CameraPos": {
         "Position": "hmg_camera",
         "ZoomPosition": "hmg_camera",
         "Direction": "move_hmgPitch",
         "ZoomDirection": "move_hmgPitch"
       },
-      "HideTurretsInAiming": ["hmg"]
+      "HideTurretsInAiming": [
+        "hmg"
+      ]
     },
     {
       "ThirdPersonCameraPos": [0, 1.5, 7],
@@ -88,7 +98,9 @@
   ],
   "Weapons": {
     "Main": {
-      "Animations": { "Fire": "animation.main.fire" },
+      "Animations": {
+        "Fire": "animation.main.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
@@ -118,7 +130,9 @@
         "Fire3PVeryFar": "superbwarfare:plz_05_veryfar",
         "VehicleReload3p": "superbwarfare:bl_132_reload",
         "VehicleReloadSoundTime": 22,
-        "CancellableSounds": ["superbwarfare:plz_05_reload"]
+        "CancellableSounds": [
+          "superbwarfare:plz_05_reload"
+        ]
       },
       "SoundRadius": 32,
       "AmmoType": [
@@ -162,11 +176,15 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["muzzle_main_1"]
+        "Positions": [
+          "muzzle_main_1"
+        ]
       }
     },
     "MachineGun": {
-      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
@@ -185,7 +203,9 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"]
+        "Positions": [
+          "muzzle_machinegun_1"
+        ]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -250,7 +270,12 @@
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.1, 0.05, false], [1, 0.3, false]]
+    "PowerLimits": [
+      [0, 0, true],
+      [0, 0, true],
+      [0.1, 0.05, false],
+      [1, 0.3, false]
+    ]
   },
   "DestroyInfo": {
     "ExplosionDamage": 250,
@@ -261,8 +286,45 @@
   },
   "HudType": "@Land",
   "HasDecoy": true,
-  "SyncedBones": ["hoe"],
+  "SyncedBones": [
+    "hoe"
+  ],
   "OBB": [
+    {
+      "Part": "Collision",
+      "Size": [2.3125, 2.1875, 8.3125],
+      "Position": [0, 2.1875, 1]
+    },
+    {
+      "Part": "WheelLeft",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [1.8125, 0.96875, 5.723]
+    },
+    {
+      "Part": "WheelRight",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [-1.8125, 0.96875, 5.723]
+    },
+    {
+      "Part": "WheelLeft",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [1.8125, 0.96875, -2.574]
+    },
+    {
+      "Part": "WheelRight",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [-1.8125, 0.96875, -2.574]
+    },
+    {
+      "Part": "WheelLeft",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [1.8125, 0.96875, -4.637]
+    },
+    {
+      "Part": "WheelRight",
+      "Size": [0.53125, 0.96875, 0.96875],
+      "Position": [-1.8125, 0.96875, -4.637]
+    },
     {
       "Bone": "obb_engine",
       "Part": "MainEngine"
@@ -322,5 +384,12 @@
       "MaxHealth": 60,
       "Parent": "head"
     }
-  ]
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "CenterOfMassOffset": [0.0, -0.95, 0.0]
+  }
 }

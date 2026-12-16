@@ -8,6 +8,8 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.tan
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Candidate parameters of the anchor-driven belt chain. Not frozen limits.
@@ -274,7 +276,7 @@ object TrackedBeltChainPhysics {
         fun offsetY(segment: BeltChainSegment): Double {
             val thick = bottomCollisionThickness ?: return 0.0
             if (segment.kind != BeltSegmentKind.BOTTOM || thick <= thickness) return 0.0
-            val localY = Vec3(0.0, kotlin.math.cos(segment.pitchRad), kotlin.math.sin(segment.pitchRad))
+            val localY = Vec3(0.0, cos(segment.pitchRad), sin(segment.pitchRad))
             val inward = loopCenter.subtract(segment.center)
             val sign = if (localY.y * inward.y + localY.z * inward.z >= 0.0) 1.0 else -1.0
             return sign * (thick - thickness) * 0.5
@@ -282,7 +284,7 @@ object TrackedBeltChainPhysics {
 
         fun link(segment: BeltChainSegment): CompiledPhysicalLink {
             val offset = offsetY(segment)
-            val localY = Vec3(0.0, kotlin.math.cos(segment.pitchRad), kotlin.math.sin(segment.pitchRad))
+            val localY = Vec3(0.0, cos(segment.pitchRad), sin(segment.pitchRad))
             val thick = if (offset != 0.0) bottomCollisionThickness!! else thickness
             return CompiledPhysicalLink(
                 center = segment.center.add(localY.scale(offset)),
@@ -397,6 +399,6 @@ object TrackedBeltChainPhysics {
 
     private fun aboutX(angle: Double): CompiledRotation {
         val half = angle * 0.5
-        return CompiledRotation(kotlin.math.sin(half).toFloat(), 0f, 0f, kotlin.math.cos(half).toFloat())
+        return CompiledRotation(sin(half).toFloat(), 0f, 0f, cos(half).toFloat())
     }
 }

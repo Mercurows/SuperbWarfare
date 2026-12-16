@@ -48,6 +48,11 @@ import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.sqrt
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 /**
  * 固定炮台、防空塔与 63 式牵引火炮 60 Hz 多体物理运行时。
@@ -94,11 +99,11 @@ internal class StaticTurretTreeRuntime(
     private var aimPitchRad = 0.0
     private var aimActive = false
     private var aimWorldDir: Vec3? = null
-    private var aimStabilizer = com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
-    private val stabilizerInput = com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput()
+    private var aimStabilizer = StabilizerType.NONE
+    private val stabilizerInput = TurretStabilizerInput()
     @Volatile internal var captureCollisionForDiagnostics = false
     @Volatile private var collisionDebug: TrackedCollisionDebug.Snapshot? = null
-    private val collisionDebugEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val collisionDebugEpoch = AtomicLong()
 
     private val tmpPos = Vector3f()
     private val tmpVel = Vector3f()
@@ -291,13 +296,13 @@ internal class StaticTurretTreeRuntime(
         barrelPitchRad: Double,
         active: Boolean,
         worldAimDir: Vec3?,
-        stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+        stabilizerType: StabilizerType,
     ) {
         val worldDirChanged = active && worldAimDir != null &&
             (aimWorldDir == null || aimWorldDir!!.distanceToSqr(worldAimDir) > 1.0e-7)
         if (active != lastWakeAimActive || worldDirChanged ||
-            (active && (!lastWakeAimYaw.isFinite() || kotlin.math.abs(turretYawRad - lastWakeAimYaw) > 1.0e-4 ||
-                !lastWakeAimPitch.isFinite() || kotlin.math.abs(barrelPitchRad - lastWakeAimPitch) > 1.0e-4))
+            (active && (!lastWakeAimYaw.isFinite() || abs(turretYawRad - lastWakeAimYaw) > 1.0e-4 ||
+                !lastWakeAimPitch.isFinite() || abs(barrelPitchRad - lastWakeAimPitch) > 1.0e-4))
         ) {
             wakeRequested = true
             lastWakeAimYaw = turretYawRad
@@ -336,8 +341,8 @@ internal class StaticTurretTreeRuntime(
         if (!dt.isFinite() || dt <= 0.0) return false
 
         val aimChanged = aimActive != lastWakeAimActive ||
-            (aimActive && (!lastWakeAimYaw.isFinite() || kotlin.math.abs(aimYawRad - lastWakeAimYaw) > 1.0e-4 ||
-                !lastWakeAimPitch.isFinite() || kotlin.math.abs(aimPitchRad - lastWakeAimPitch) > 1.0e-4))
+            (aimActive && (!lastWakeAimYaw.isFinite() || abs(aimYawRad - lastWakeAimYaw) > 1.0e-4 ||
+                !lastWakeAimPitch.isFinite() || abs(aimPitchRad - lastWakeAimPitch) > 1.0e-4))
         if (aimChanged) {
             wakeRequested = true
             settledSteps = 0
@@ -399,7 +404,7 @@ internal class StaticTurretTreeRuntime(
         val speedSq = tmpVel.lengthSquared().toDouble()
         val angSpeedSq = tmpAngVel.lengthSquared().toDouble()
         val uprightSettled = supported && speedSq < 9.0e-4 && angSpeedSq < 9.0e-4 &&
-            kotlin.math.abs(pitchRad) < 0.01 && kotlin.math.abs(rollRad) < 0.01 && !aimActive
+            abs(pitchRad) < 0.01 && abs(rollRad) < 0.01 && !aimActive
         if (uprightSettled) {
             settledSteps++
         } else {
@@ -502,7 +507,7 @@ internal class StaticTurretTreeRuntime(
         rotation: Quaternionf,
     ): VehiclePhysicsRenderState {
         if (captureCollisionForDiagnostics ||
-            com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService.watchingAnyone()
+            TrackedTerrainDebugService.watchingAnyone()
         ) {
             collisionDebug = TrackedCollisionDebug.captureTreeSnapshot(
                 epoch = collisionDebugEpoch.incrementAndGet(),

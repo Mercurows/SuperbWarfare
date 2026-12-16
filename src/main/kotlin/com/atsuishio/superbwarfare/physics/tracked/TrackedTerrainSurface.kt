@@ -265,7 +265,7 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
         for (dist in AHEAD_RISE_PROBE_DISTANCES) {
             if (dist - 1.5 <= 0.5) continue
             val h = supportHeightAt(originX + dx * dist, originZ + dz * dist, nearY - 2.5, nearY + 2.8) ?: continue
-            if (kotlin.math.abs(h - nearY) > AHEAD_RISE_MIN_DELTA_Y) return true
+            if (abs(h - nearY) > AHEAD_RISE_MIN_DELTA_Y) return true
         }
         return false
     }

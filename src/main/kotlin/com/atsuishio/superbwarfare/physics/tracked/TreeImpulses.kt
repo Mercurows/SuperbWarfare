@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Quaternionf
 import kotlin.math.abs
+import java.util.Queue
 
 /** An instantaneous load queued by the game thread and consumed by the next physics step. */
 internal sealed interface TreeImpulseEvent {
@@ -43,7 +44,7 @@ internal object TreeImpulses {
      * [rotation] its current orientation, both used for requested hull spins.
      */
     fun applyQueued(
-        source: java.util.Queue<TreeImpulseEvent>,
+        source: Queue<TreeImpulseEvent>,
         space: MultiBodySpace,
         tree: MultiBody,
         query: MultiBodyQueries,

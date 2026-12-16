@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.physics.tracked.TreeImpulseEvent
 import com.jme3.bullet.objects.MultiBodyCollider
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
+import java.util.Queue
 
 /**
  * One ground vehicle assembled as a single Core multibody tree.
@@ -36,7 +37,7 @@ internal interface VehicleTreeRuntime {
     val consumesImpulses: Boolean get() = false
 
     /** Applies and removes queued loads; call before [prepare] in the same step. */
-    fun applyImpulses(source: java.util.Queue<TreeImpulseEvent>) {}
+    fun applyImpulses(source: Queue<TreeImpulseEvent>) {}
 
     /**
      * Servo targets for the next step: turret yaw and barrel pitch, radians.

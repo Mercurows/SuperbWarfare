@@ -3,6 +3,11 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
+      "Part": "Collision",
+      "Size": [1.375, 1.625, 4.406],
+      "Position": [0, 1.625, 0.71875]
+    },
+    {
       "Size": [0.2656, 0.547, 0.547],
       "Position": [1.0156, 0.547, 3.203],
       "Part": "WheelLeft"
@@ -128,8 +133,20 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false], [1, 0.3, false]]
+    "PowerLimits": [
+      [0, 0, true],
+      [0, 0, true],
+      [0.15, 0.09, false],
+      [1, 0.3, false]
+    ]
   },
   "EngineSound": "superbwarfare:truck_engine",
-  "HornSound": "superbwarfare:truck_horn"
+  "HornSound": "superbwarfare:truck_horn",
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "CenterOfMassOffset": [0.0, -0.65, 0.0]
+  }
 }

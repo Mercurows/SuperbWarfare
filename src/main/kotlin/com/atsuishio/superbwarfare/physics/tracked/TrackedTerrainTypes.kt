@@ -13,6 +13,9 @@ import kotlin.math.round
 import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.math.acos
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /**
  * Vehicle terrain policy.
@@ -132,8 +135,8 @@ data class CompiledTerrain(
      */
     internal fun climbCeilingFrom(lowY: Double, targetY: Double = Double.NaN): Double {
         if (maxClimbM < 0.99) return maxClimbM
-        val lowFrac = lowY - kotlin.math.floor(lowY)
-        val highFrac = if (targetY.isFinite()) targetY - kotlin.math.floor(targetY) else 0.0
+        val lowFrac = lowY - floor(lowY)
+        val highFrac = if (targetY.isFinite()) targetY - floor(targetY) else 0.0
         val subBlockSurface = (lowFrac > 0.74 && lowFrac < 0.999) || (highFrac > 0.001 && highFrac < 0.26)
         return if (subBlockSurface) maxClimbM + SUB_BLOCK_CLIMB_TOLERANCE_M else maxClimbM
     }
@@ -701,7 +704,7 @@ data class RampGate(
         if (footprint.clears(ramp)) return true
         val alongX = ramp.direction == RampDirection.EAST || ramp.direction == RampDirection.WEST
         val face = if (alongX) ramp.highX else ramp.highZ
-        for (cell in kotlin.math.floor(ramp.lateralMin).toInt() until kotlin.math.ceil(ramp.lateralMax).toInt()) {
+        for (cell in floor(ramp.lateralMin).toInt() until ceil(ramp.lateralMax).toInt()) {
             if (kept(ramp.direction, face, cell, ramp.lowY, ramp.highY, ramp.runM)) continue
             if (!footprint.clears(ramp, maxOf(cell.toDouble(), ramp.lateralMin), minOf(cell + 1.0, ramp.lateralMax))) return false
         }
@@ -874,7 +877,7 @@ data class RampGate(
             val (px, pz) = forwardOf(previous)
             val cosine = ((forwardX * px + forwardZ * pz) / hypot(forwardX, forwardZ)).coerceIn(-1.0, 1.0)
             val limit = Math.toRadians(15.0 + HYSTERESIS_DEGREES)
-            return if (kotlin.math.acos(cosine) <= limit) previous else fresh
+            return if (acos(cosine) <= limit) previous else fresh
         }
 
         /** Snap heading to a 30 degree bucket so a small yaw reuses the mesh. */
@@ -914,8 +917,8 @@ data class RampGate(
                 if (!preserveBox.overlapsRect(minX, maxX, minZ, maxZ)) continue
                 val face = if (alongX) ramp.highX else ramp.highZ
                 val faceQ = (face * 10_000.0).roundToLong()
-                val latStart = kotlin.math.floor(ramp.lateralMin + 1.0e-4).toInt()
-                val latEnd = kotlin.math.ceil(ramp.lateralMax - 1.0e-4).toInt() - 1
+                val latStart = floor(ramp.lateralMin + 1.0e-4).toInt()
+                val latEnd = ceil(ramp.lateralMax - 1.0e-4).toInt() - 1
                 // A merged strip is one surface. Holding only the cells below
                 // the wheels would create a new seam through that surface.
                 for (cell in latStart..latEnd) {

@@ -1,4 +1,10 @@
 {
+  "TerrainCompat": [
+    [0.562, 0, 0.6375],
+    [-0.562, 0, 0.6375],
+    [0.562, 0, -0.6375],
+    [-0.562, 0, -0.6375]
+  ],
   "MaxHealth": 40,
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,
@@ -61,7 +67,11 @@
     "LiftSpeed": 1,
     "SpeedRate": 1
   },
-
-
-  "SelfHurtPercent": 0
+  "SelfHurtPercent": 0,
+  "Physics": {
+    "Air": {
+      "ReferenceComFoot": [0.0, 0.5, 0.0],
+      "WingSpanM": 1.28
+    }
+  }
 }

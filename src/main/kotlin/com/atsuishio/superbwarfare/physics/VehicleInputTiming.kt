@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
 import kotlinx.serialization.Serializable
+import kotlin.math.ceil
 
 /** Client timestamps are echoed, never subtracted from a server clock. */
 @Serializable
@@ -102,6 +103,6 @@ internal class VehicleLatencyWindow(private val capacity: Int = 4096) {
         val times = values.sorted()
         if (times.isEmpty()) return null
         return Distribution(times.size, times[(times.lastIndex * .5).toInt()],
-            times[kotlin.math.ceil(times.lastIndex * .95).toInt()], times.last())
+            times[ceil(times.lastIndex * .95).toInt()], times.last())
     }
 }

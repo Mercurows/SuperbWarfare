@@ -1,4 +1,12 @@
 {
+  "TerrainCompat": [
+    [0.867, 0, 1.406],
+    [-0.867, 0, 1.406],
+    [0.867, 0, 0.656],
+    [-0.867, 0, 0.656],
+    [0.867, 0, -0.656],
+    [-0.867, 0, -0.656]
+  ],
   "MaxHealth": 250,
   "MaxEnergy": 5000000,
   "OBB": [
@@ -33,7 +41,10 @@
       "MaxPitch": 80,
       "MinYaw": -80,
       "MaxYaw": 80,
-      "Weapons": ["Cannon", "Rocket"],
+      "Weapons": [
+        "Cannon",
+        "Rocket"
+      ],
       "DismountInfo": {
         "Position": "dismount_1"
       },
@@ -74,7 +85,12 @@
   ],
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": ["animation.cannon.fire", "animation.cannon.fire.1"] },
+      "Animations": {
+        "Fire": [
+          "animation.cannon.fire",
+          "animation.cannon.fire.1"
+        ]
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "DefaultFireMode": "Auto",
@@ -105,7 +121,10 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_cannon",
         "ShootDirectionForHud": "shoot_hud_cannon",
-        "Positions": ["muzzle_cannon_1", "muzzle_cannon_2"]
+        "Positions": [
+          "muzzle_cannon_1",
+          "muzzle_cannon_2"
+        ]
       }
     },
     "Rocket": {
@@ -130,7 +149,10 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_rocket",
         "ShootDirectionForHud": "shoot_hud_rocket",
-        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"]
+        "Positions": [
+          "muzzle_rocket_1",
+          "muzzle_rocket_2"
+        ]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -203,6 +225,10 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/helicopter.png",
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
-
-  "HudType": "@Helicopter"
+  "HudType": "@Helicopter",
+  "Physics": {
+    "Air": {
+      "MaxSpeedMps": 46.0
+    }
+  }
 }

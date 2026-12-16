@@ -55,6 +55,12 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 import org.joml.Quaternionf
+import com.atsuishio.superbwarfare.data.vehicle.VehicleData
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
+import com.atsuishio.superbwarfare.physics.VehicleSnapshot
+import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 
 open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     EntityRenderer<T>(manager) where T : VehicleEntity, T : BasicGeoVehicleEntity {
@@ -70,11 +76,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var rightTrack = 0f
     /** Resolved track phase spacing for the current model instance. */
     protected var resolvedTrackDistance = 2f
-    private var wheelRenderStates: Map<Pair<Int, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide>, WheelRenderState> = emptyMap()
+    private var wheelRenderStates: Map<Pair<Int, WheelSide>, WheelRenderState> = emptyMap()
 
 
     private var seatsCache: MutableList<SeatInfo>? = null
-    private var framePhysics: com.atsuishio.superbwarfare.physics.VehicleSnapshot? = null
+    private var framePhysics: VehicleSnapshot? = null
 
     private fun physicsRender(entity: T) = framePhysics?.render ?: VehiclePhysics.renderState(entity)
 
@@ -407,7 +413,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         yaw = entity.getYaw(partialTicks)
         roll = entity.getRoll(partialTicks)
         framePhysics?.let {
-            val attitude = com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+            val attitude = AttitudeIndicators
                 .fromQuaternion(it.rigid.rotation, yaw, roll)
             pitch = attitude.pitchDeg
             yaw = attitude.yawDeg
@@ -525,12 +531,12 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val rightTrackRoot = instance.getBone("TrackR") ?: instance.getBone("trackR")
 
         if (trackedGear == null) {
-            val trackedId = com.atsuishio.superbwarfare.data.vehicle.VehicleData.getRegistryId(entity.type)
-            if (com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist.modelOf(trackedId) ==
-                com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist.Model.TRACK_RUN
+            val trackedId = VehicleData.getRegistryId(entity.type)
+            if (VehiclePhysicsAllowlist.modelOf(trackedId) ==
+                VehiclePhysicsAllowlist.Model.TRACK_RUN
             ) {
-                val loaded = com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.load(trackedId)
-                if (loaded is com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.Result.Loaded) {
+                val loaded = TrackedVehicleDefinitions.load(trackedId)
+                if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
                     TrackedBeltRenderer.hideMarkers(instance, loaded.spec.renders.values.flatMap { it.hiddenBones })
                 }
             }
@@ -545,14 +551,14 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         }
 
         // 车轮
-        fun wheelState(side: com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide, ordinal: Int): WheelRenderState? =
+        fun wheelState(side: WheelSide, ordinal: Int): WheelRenderState? =
             wheelRenderStates[ordinal to side]
         fun wheelId(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState): Int {
             val match = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*").find(bone.name())
             return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
         }
         fun applyWheel(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState,
-                       side: com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide,
+                       side: WheelSide,
                        fallbackTravel: Float, fallbackSpin: Float, turn: Boolean) {
             val id = wheelId(bone)
             val state = wheelState(side, id)
@@ -562,10 +568,10 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             WheelBonePose.apply(bone.rotation, state?.spin ?: (1.5f * fallbackSpin), steering)
         }
         if (trackedGear == null) {
-            boneGroups.leftWheels.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, false) }
-            boneGroups.rightWheels.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, false) }
-            boneGroups.leftWheelsTurn.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, true) }
-            boneGroups.rightWheelsTurn.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, true) }
+            boneGroups.leftWheels.forEach { applyWheel(it, WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, false) }
+            boneGroups.rightWheels.forEach { applyWheel(it, WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, false) }
+            boneGroups.leftWheelsTurn.forEach { applyWheel(it, WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, true) }
+            boneGroups.rightWheelsTurn.forEach { applyWheel(it, WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, true) }
         }
 
         val shipYaw = entity.vehicle?.let {

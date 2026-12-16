@@ -6,6 +6,11 @@ import com.jme3.bullet.collision.ManifoldPoints
 import com.jme3.math.Vector3f
 import net.minecraft.world.phys.Vec3
 import kotlin.math.min
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.sqrt
 
 /**
  * Bounds a contact-motion command by the authored torque.
@@ -89,7 +94,7 @@ internal object TrackedContactDrive {
     fun hasClimbBite(normalY: Double, faceY: Float): Boolean =
         !hasSupport(normalY, faceY) && normalY >= MIN_CLIMB_BITE_NORMAL_Y
 
-    private val inverseSqrtTwo = 1.0 / kotlin.math.sqrt(2.0)
+    private val inverseSqrtTwo = 1.0 / sqrt(2.0)
 
     /** A belt moves perpendicular to its axle, in the real contact plane.
      * The contact response hook uses this cross product, rather than projecting
@@ -99,7 +104,7 @@ internal object TrackedContactDrive {
         val direction = axle.cross(normal)
         if (direction.lengthSqr() < 1e-10) return null
         val alignment = direction.dot(forward)
-        if (kotlin.math.abs(alignment) < 1e-8) return null
+        if (abs(alignment) < 1e-8) return null
         return direction.normalize().scale(if (alignment > 0.0) 1.0 else -1.0)
     }
 
@@ -237,7 +242,7 @@ internal object TrackedContactDrive {
         if (!rollingLoss.isFinite() || rollingLoss <= 0.0) return currentSurfaceSpeedMps
         if (!tps.isFinite() || tps <= 0.0) return currentSurfaceSpeedMps
         val loss = rollingLoss.coerceIn(0.0, 1.0)
-        val factor = kotlin.math.exp(-loss / tps)
+        val factor = exp(-loss / tps)
         if (!factor.isFinite() || factor <= 0.0 || factor > 1.0) return currentSurfaceSpeedMps
         val decayed = currentSurfaceSpeedMps * factor
         return if (!decayed.isFinite()) 0.0 else decayed
@@ -266,7 +271,7 @@ internal object TrackedContactDrive {
         val uDotN = upAxis.dot(normal)
         if (uDotN < MIN_SUPPORT_NORMAL_Y) return baseProj
         val uDotT = upAxis.dot(tangent)
-        if (kotlin.math.abs(uDotT) <= 1.0e-4) return baseProj
+        if (abs(uDotT) <= 1.0e-4) return baseProj
         val requiredSuspensionRate = (intoSurface / uDotN).coerceAtMost(24.0)
         return baseProj + requiredSuspensionRate * uDotT
     }
@@ -291,8 +296,8 @@ internal object TrackedContactDrive {
         val baseProj = baseVel.dot(tangent)
         val baseNonBraking = nonBrakingDriveTarget(commandedTargetMps, steadyLimitMps, baseProj, stepLeadMps)
         val kinSpeed = kinematicSlopeSpeed(baseVel, normal, tangent, upAxis)
-        val horizSpeed = kotlin.math.hypot(baseVel.x, baseVel.z)
-        val limitMag = kotlin.math.abs(steadyLimitMps)
+        val horizSpeed = hypot(baseVel.x, baseVel.z)
+        val limitMag = abs(steadyLimitMps)
         if (!kinSpeed.isFinite() || limitMag <= 0.0 || horizSpeed > limitMag + 0.25) {
             return baseNonBraking
         }
@@ -363,7 +368,7 @@ internal object TrackedContactDrive {
             // 倒车下坡在低中速脱困与过阶过渡期（0..-6.5 m/s）启用单向防尾轮互锁；
             // 高速倒退（<-6.5 m/s）自动恢复双边摩擦，保留完整左右轨抗甩尾偏航阻尼与发动机制动。
             steadySpeedMps < -0.1 && targetSpeedMps < -0.1 &&
-                measuredSideSpeedMps > kotlin.math.max(steadySpeedMps + 0.05, -6.5) -> -1
+                measuredSideSpeedMps > max(steadySpeedMps + 0.05, -6.5) -> -1
             else -> 0
         }
     }
@@ -388,16 +393,16 @@ internal object TrackedContactDrive {
         if (!commandedTargetMps.isFinite() || !steadyLimitMps.isFinite() || !localPointSpeedMps.isFinite()) {
             return commandedTargetMps
         }
-        val lead = if (stepLeadMps.isFinite() && stepLeadMps > 0.0 && kotlin.math.abs(commandedTargetMps) < 4.5) {
+        val lead = if (stepLeadMps.isFinite() && stepLeadMps > 0.0 && abs(commandedTargetMps) < 4.5) {
             stepLeadMps
         } else {
             0.0
         }
         return when {
             commandedTargetMps > 0.0 && steadyLimitMps > 0.0 && localPointSpeedMps > commandedTargetMps ->
-                kotlin.math.min(localPointSpeedMps + lead, steadyLimitMps)
+                min(localPointSpeedMps + lead, steadyLimitMps)
             commandedTargetMps < 0.0 && steadyLimitMps < 0.0 && localPointSpeedMps < commandedTargetMps ->
-                kotlin.math.max(localPointSpeedMps - lead, steadyLimitMps)
+                max(localPointSpeedMps - lead, steadyLimitMps)
             else -> commandedTargetMps
         }
     }

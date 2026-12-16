@@ -41,6 +41,11 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import java.util.Queue
 import kotlin.math.max
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 
 /**
  * 空中载具多体树运行时（统一服务全部直升机、固定翼及超轻飞行器）。
@@ -90,11 +95,11 @@ internal class AirVehicleTreeRuntime(
     private var aimPitchRad = 0.0
     private var aimActive = false
     private var aimWorldDir: Vec3? = null
-    private var aimStabilizer = com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
-    private val stabilizerInput = com.atsuishio.superbwarfare.physics.tracked.TurretStabilizerInput()
+    private var aimStabilizer = StabilizerType.NONE
+    private val stabilizerInput = TurretStabilizerInput()
     @Volatile internal var captureCollisionForDiagnostics = false
     @Volatile private var collisionDebug: TrackedCollisionDebug.Snapshot? = null
-    private val collisionDebugEpoch = java.util.concurrent.atomic.AtomicLong()
+    private val collisionDebugEpoch = AtomicLong()
 
     // 预分配每步零 GC 工作对象
     private val stepContext = AirStepContext()
@@ -238,12 +243,12 @@ internal class AirVehicleTreeRuntime(
         val airIn = input.airInput
         val wantsActive = input.awake || !landingGear.supported || input.engineActive ||
             (airIn != null && (airIn.engineActive || airIn.hasPilot ||
-                kotlin.math.abs(airIn.powerNormalized) > 1.0e-3 ||
-                kotlin.math.abs(airIn.throttleDeltaCommand) > 1.0e-3 ||
-                kotlin.math.abs(airIn.collectiveInput) > 1.0e-3 ||
-                kotlin.math.abs(airIn.pitchStick) > 1.0e-3 ||
-                kotlin.math.abs(airIn.rollStick) > 1.0e-3 ||
-                kotlin.math.abs(airIn.yawStick) > 1.0e-3 ||
+                abs(airIn.powerNormalized) > 1.0e-3 ||
+                abs(airIn.throttleDeltaCommand) > 1.0e-3 ||
+                abs(airIn.collectiveInput) > 1.0e-3 ||
+                abs(airIn.pitchStick) > 1.0e-3 ||
+                abs(airIn.rollStick) > 1.0e-3 ||
+                abs(airIn.yawStick) > 1.0e-3 ||
                 airIn.gearUpCommanded)) ||
             aimActive
         if (query.isSleeping()) {
@@ -405,7 +410,7 @@ internal class AirVehicleTreeRuntime(
         barrelPitchRad: Double,
         active: Boolean,
         worldAimDir: Vec3?,
-        stabilizerType: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+        stabilizerType: StabilizerType,
     ) {
         aimYawRad = turretYawRad
         aimPitchRad = barrelPitchRad
@@ -431,7 +436,7 @@ internal class AirVehicleTreeRuntime(
     ): VehiclePhysicsRenderState {
         val dt = level.substepStamp?.dtSeconds ?: nominalStepSeconds
         if (captureCollisionForDiagnostics ||
-            com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService.watchingAnyone()
+            TrackedTerrainDebugService.watchingAnyone()
         ) {
             collisionDebug = TrackedCollisionDebug.captureTreeSnapshot(
                 epoch = collisionDebugEpoch.incrementAndGet(),
