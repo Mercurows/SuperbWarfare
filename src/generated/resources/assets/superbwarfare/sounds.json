@@ -401,6 +401,21 @@
       "superbwarfare:bl_132/bl_132_reload_03"
     ]
   },
+  "black_hole_explosion": {
+    "sounds": [
+      "superbwarfare:gun/reforging/black_hole_explosion"
+    ]
+  },
+  "black_hole_loop": {
+    "sounds": [
+      "superbwarfare:gun/reforging/black_hole_loop"
+    ]
+  },
+  "black_hole_start": {
+    "sounds": [
+      "superbwarfare:gun/reforging/black_hole_start"
+    ]
+  },
   "bmp_2_cannon_fire_1p": {
     "sounds": [
       "superbwarfare:vehicle/bmp_2/bmp_2_cannon_fire_1p"

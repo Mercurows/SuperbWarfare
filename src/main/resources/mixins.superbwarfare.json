@@ -28,6 +28,7 @@
     "tacz.EntityUtilMixin"
   ],
   "client": [
+    "AudioChannelAccessor",
     "CameraMixin",
     "ClientPacketListenerMixin",
     "ClientPlayerEntityMixin",

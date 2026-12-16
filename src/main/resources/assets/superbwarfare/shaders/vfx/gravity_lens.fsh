@@ -153,6 +153,24 @@ void debris(vec3 origin, vec3 ray, float age, float left, float speed, float cou
     }
 }
 
+// Schwarzschild null orbit in the ray's plane: u = Rs/r, u'' + u = 3u^2/2.
+// Integrate to a disk node rather than stepping in world-space distances.
+vec2 orbitDerivative(vec2 uv) {
+    return vec2(uv.y,uv.x*(1.5*uv.x-1.0));
+}
+vec2 advanceLight(vec2 uv, float angle) {
+    float h = angle/10.0;
+    for (int i=0;i<10;++i) {
+        vec2 a = orbitDerivative(uv);
+        vec2 b = orbitDerivative(uv+0.5*h*a);
+        vec2 c = orbitDerivative(uv+0.5*h*b);
+        vec2 d = orbitDerivative(uv+h*c);
+        uv += (h/6.0)*(a+2.0*(b+c)+d);
+        if (uv.x<=0.0 || uv.x>=1.0) break; // escaped or captured
+    }
+    return uv;
+}
+
 // The sprite only bounds rasterization. LumenFX exports its camera-relative
 // center in XZY centimetres, but fragment positions in XYZ blocks.
 in vec3 effectPosition;
@@ -167,26 +185,106 @@ void main() {
     vec2 p = vec2(dot(radial,CameraRight.xyz),dot(radial,CameraUp.xyz));
     float s = length(radial);
     float coreAA = clamp(fwidth(s)*0.55,0.001,0.025);
-    // A small fixed clearance prevents z-fighting on a flat block surface.
-    float dy = abs(ray.y)>0.00001 ? ray.y : 0.00001;
-    float diskY = center.y+0.035;
-    float planeDist = diskY/dy;
-    vec2 disk = (ray.xz*planeDist-center.xz)*vec2(1.0,-1.0)/extent;
+    // Rotate the ray into the disk frame, never the core. Use one angle for
+    // the whole emitter so the plane stays flat even off the screen axis.
+    vec3 diskCenter = center + vec3(0.0,0.035,0.0);
+    vec3 diskRay = ray;
+    float horizontal = length(diskCenter.xz);
+    float slope = abs(diskCenter.y)/max(horizontal,0.00001);
+    float grazing = 1.0-smoothstep(0.0,tan(radians(3.0)),slope);
+    if (grazing>0.0 && horizontal>0.00001) {
+        vec2 axis = diskCenter.xz/horizontal;
+        float angle = radians(1.0)*grazing*(diskCenter.y>0.0 ? -1.0 : 1.0);
+        float c = cos(angle), sn = sin(angle);
+        float along = dot(ray.xz,axis);
+        diskRay.xz += axis*((c-1.0)*along+sn*ray.y);
+        diskRay.y = c*ray.y-sn*along;
+        diskCenter.xz += axis*((c-1.0)*horizontal+sn*diskCenter.y);
+        diskCenter.y = c*diskCenter.y-sn*horizontal;
+    }
+    float dy = abs(diskRay.y)>0.00001 ? diskRay.y : 0.00001;
+    float planeDist = diskCenter.y/dy;
+    vec2 disk = (diskRay.xz*planeDist-diskCenter.xz)*vec2(1.0,-1.0)/extent;
     float r = length(disk);
-    bool onDisk = planeDist>0.0 && abs(ray.y)>0.00001 && r<1.0;
+    bool onDisk = planeDist>0.0 && abs(diskRay.y)>0.00001 && r<1.0;
     float aa = clamp(fwidth(r)*0.55,0.001,0.025);
     float t = MaterialParameters.x, left = max(MaterialParameters.y,0.0);
-    vec3 rockOrigin = vec3(-center.x,-diskY,center.z)/extent;
-    vec3 rockRay = ray*vec3(1.0,1.0,-1.0);
+    vec3 rockOrigin = diskCenter*vec3(-1.0,-1.0,1.0)/extent;
+    vec3 rockRay = diskRay*vec3(1.0,1.0,-1.0);
     // Restrict work to the vertical extent of the orbit, not a zero-thickness plane.
     float rockMid = -dot(rockOrigin,rockRay);
     vec3 rockClosest = rockOrigin+rockMid*rockRay;
     bool onRocks = t>1.24 && rockMid> -0.94 && dot(rockClosest,rockClosest)<0.94*0.94
-                && abs(rockClosest.y)<0.030+0.94*abs(ray.y);
+                && abs(rockClosest.y)<0.030+0.94*abs(rockRay.y);
+    float collapse = 1.0 - smoothstep(0.0,0.92,left);
+    // The horizon is born white, opens into shadow, then fills from below.
+    // Keep the charged sphere intact after the entire disk has drained.
+    float radius = 0.036 + 0.069*smoothstep(0.09,0.71,t) + 0.038*smoothstep(1.0,2.45,t) - 0.028*collapse;
+    // Only the captive core shudders. Continuous time noise keeps the motion
+    // independent of frame rate and recentres it before the terminal flash.
+    float strain = smoothstep(0.49,1.4,t)*smoothstep(0.035,0.18,left);
+    // Integrate a rising noise rate (5 + 6u + 15u²) without phase jumps.
+    float u = t / max(t + left, 0.001);
+    float beat = t*(5.0 + u*(3.0 + 5.0*u));
+    vec2 kick = vec2(noise2d(vec2(beat,13.0)), noise2d(vec2(beat*1.17,29.0)))*2.0-1.0;
+    float surge = noise2d(vec2(t*4.3,53.0));
+    float tension = strain*(0.66 + 0.64*surge + 0.8*collapse);
+    vec2 local = p - radius*0.067*tension*kick;
+    float pulse = 2.0*noise2d(vec2(beat*0.79,71.0))-1.0;
+    radius *= 1.0 + 0.045*tension*pulse;
+    float sphereR = max(0.0,s+length(local)-length(p));
+    // Treat the visible shadow as b_crit = 3 sqrt(3) Rs / 2. Fade gravity
+    // with ignition and collapse. Never read or remap the scene framebuffer.
+    float lens = smoothstep(0.48,1.55,t)*smoothstep(0.12,0.65,left);
+    float observer = length(diskCenter)/extent;
+    lens *= smoothstep(0.35,0.80,observer);
+    float rs = radius*0.38490018*lens;
+    bool indirect = false;
+    if (closest>0.0 && rs>0.0001 && s<1.08 && s>0.055) {
+        vec3 eye = -diskCenter/(observer*extent);
+        float toward = -dot(eye,diskRay);
+        vec3 tangent = diskRay+toward*eye;
+        float sine = length(tangent);
+        tangent /= max(sine,0.000001);
+        float node = mod(atan(-eye.y,tangent.y)+TAU,0.5*TAU);
+        vec3 crossing = eye*cos(node)+tangent*sin(node);
+        float u0 = rs/observer;
+        vec2 orbit = vec2(u0,u0*sqrt(1.0-u0)*toward/max(sine,0.000001));
+        orbit = advanceLight(orbit,node);
+        // Show the opposite side after a half-turn when the first node
+        // lies beyond the outer disk. Keep plunging gas at the inner node.
+        if (orbit.x>0.0 && orbit.x<rs && s<0.44 && sphereR>radius) {
+            orbit = advanceLight(orbit,0.5*TAU);
+            crossing = -crossing;
+            indirect = true;
+        }
+        r = rs/max(orbit.x,0.000001);
+        // Continue the gas texture down to the animated shadow. Compress
+        // only inner radii; leave foreground crossings and outer arcs intact.
+        float gap = (sphereR-radius)/radius;
+        float plunge = lens*smoothstep(-0.07,0.0,gap)*(1.0-smoothstep(0.0,0.68,gap));
+        float inner = 0.20 + 0.09*clamp(gap,0.0,0.68);
+        float hitRadius = r;
+        r = mix(r,max(r,inner),plunge);
+        onDisk = orbit.x>0.0 && orbit.x<1.0 && r<1.0 && r>2.6*rs;
+        disk = crossing.xz*vec2(1.0,-1.0)*r;
+        // Use the closest approach for background arcs, not the depth of
+        // the flat disk behind the terrain. Foreground hits keep their depth.
+        planeDist = closest+min(0.0,dot(crossing,diskRay))*min(hitRadius,1.0)*extent;
+        // The orbit is locally straight across one cube. Reconstruct its
+        // tangent at the disk crossing for the existing box intersections.
+        onRocks = onDisk && t>1.24 && hitRadius<0.96;
+        if (onRocks) {
+            vec3 angular = tangent*cos(node)-eye*sin(node);
+            if (indirect) angular = -angular;
+            vec3 direction = normalize(orbit.x*angular-orbit.y*crossing);
+            rockRay = direction*vec3(1.0,1.0,-1.0);
+            rockOrigin = crossing*vec3(1.0,0.0,-1.0)*hitRadius-rockRay*(planeDist/extent);
+        }
+    }
     if (!onDisk && !onRocks && (closest<=0.0 || s>=(t>0.65 ? 0.32 : 1.0))) discard;
     if (!onDisk) { disk = vec2(1.1,0.0); r = 1.1; }
 
-    float collapse = 1.0 - smoothstep(0.0,0.92,left);
     float a = atan(disk.y, disk.x + 0.000001);
     vec2 dir = disk/max(r,0.001);
     // Advect in log-polar coordinates: constant phase moves inward while
@@ -202,6 +300,9 @@ void main() {
     float threads = cloud(spin(3.7*lane - clock)*curl*7.0 + vec2(0.0,travel*12.0));
     float veil = smoothstep(0.24,0.77,gas*0.44+dust*0.56);
     float edge = 1.0 - smoothstep(0.65,0.99,r);
+    float transmission = smoothstep(2.6,3.4,r/max(rs,0.00001));
+    if (indirect) transmission *= 0.74;
+    edge *= transmission;
     // The outer dust arrives first. The hot front travels through it;
     // neither the underlying noise nor the debris field scales with it.
     float intake = smoothstep(0.11,0.61,t+0.22*r);
@@ -210,7 +311,9 @@ void main() {
     float diskLife = heat*drain;
     float smoke = intake*smoothstep(0.0,0.44,left+0.11-0.24*lane)*edge;
     smoke *= smoothstep(0.12,0.67,t-0.24*lane+0.28*gas);
-    float opacity = smoke*(0.69+0.30*veil);
+    float shadow = lens*(1.0-smoothstep(1.04,1.58,sphereR/radius));
+    edge = max(edge,shadow);
+    float opacity = max(shadow,smoke*(0.69+0.30*veil));
     vec3 rgb = vec3(0.021,0.008,0.005)*opacity;
     vec3 ash = vec3(0.48,0.34,0.23);
     float stream = bell((dust + 0.22*threads - 0.73)/0.075);
@@ -239,25 +342,9 @@ void main() {
     float spark = hash(floor(sparks));
     rgb += HOT*step(0.94,spark)*bell(length(fract(sparks)-0.5)/0.14)*(1.6+1.4*sin(9.0*t+spark*420.0))*smoke;
 
-    // The horizon is born white, opens into shadow, then fills from below.
-    // Keep the charged sphere intact after the entire disk has drained.
-    float radius = 0.036 + 0.069*smoothstep(0.09,0.71,t) + 0.038*smoothstep(1.0,2.45,t) - 0.028*collapse;
-    // Only the captive core shudders. Continuous time noise keeps the motion
-    // independent of frame rate and recentres it before the terminal flash.
-    float strain = smoothstep(0.49,1.4,t)*smoothstep(0.035,0.18,left);
-    // Integrate a rising noise rate (5 + 6u + 15u²) without phase jumps.
-    float u = t / max(t + left, 0.001);
-    float beat = t*(5.0 + u*(3.0 + 5.0*u));
-    vec2 kick = vec2(noise2d(vec2(beat,13.0)), noise2d(vec2(beat*1.17,29.0)))*2.0-1.0;
-    float surge = noise2d(vec2(t*4.3,53.0));
-    float tension = strain*(0.66 + 0.64*surge + 0.8*collapse);
-    vec2 local = p - radius*0.067*tension*kick;
-    float pulse = 2.0*noise2d(vec2(beat*0.79,71.0))-1.0;
-    radius *= 1.0 + 0.045*tension*pulse;
-    float sphereR = max(0.0,s+length(local)-length(p));
     float horizon = sphereR-radius;
     float sphereDist = closest-extent*sqrt(max(0.0,radius*radius-sphereR*sphereR));
-    float diskFront = onDisk && planeDist<sphereDist ? opacity : 0.0;
+    float diskFront = onDisk && !indirect && planeDist<sphereDist ? smoke*(0.69+0.30*veil)*transmission : 0.0;
     float sphereMask = 1.0-smoothstep(-coreAA,coreAA,horizon);
     if (rockDist<sphereDist) diskFront = max(diskFront,coverage);
     float hit = onDisk ? planeDist : closest;
@@ -266,6 +353,8 @@ void main() {
     // Convert the sprite depth to the ray hit with Minecraft's 0.05 near plane.
     gl_FragDepth = clamp(gl_FragCoord.z+0.05*gl_FragCoord.w*(1.0-rayLength/max(hit,0.001)),0.0,1.0);
     float light = bell(horizon/0.047)*(0.45+threads) + 1.8*bell(horizon/0.009);
+    // Resolve the narrow critical curve without flooding the secondary image.
+    light = mix(light,0.20*light+1.5*bell(horizon/max(0.003,coreAA)),lens);
     float impact = 1.0-smoothstep(0.0,0.17,left);
     rgb += (HOT*light + AMBER*bell(horizon/0.12)*0.54)*mix(0.16,1.0,drain)*(1.0-0.92*coverage);
     rgb += HOT*impact*bell(horizon/0.046)*0.58*(1.0-coverage);
