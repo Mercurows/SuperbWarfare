@@ -3,138 +3,49 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [
-        1.375,
-        1.625,
-        4.406
-      ],
-      "Position": [
-        0,
-        1.625,
-        0.71875
-      ]
-    },
-    {
-      "Size": [
-        0.2656,
-        0.547,
-        0.547
-      ],
-      "Position": [
-        1.0156,
-        0.547,
-        3.203
-      ],
+      "Size": [0.2656, 0.547, 0.547],
+      "Position": [1.0156, 0.547, 3.203],
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        0.547
-      ],
-      "Position": [
-        -1.0156,
-        0.547,
-        3.203
-      ],
+      "Size": [0.2656, 0.547, 0.547],
+      "Position": [-1.0156, 0.547, 3.203],
       "Part": "WheelRight"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        1.1563
-      ],
-      "Position": [
-        1.0156,
-        0.547,
-        -1.66
-      ],
+      "Size": [0.2656, 0.547, 1.1563],
+      "Position": [1.0156, 0.547, -1.66],
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        1.1563
-      ],
-      "Position": [
-        -1.0156,
-        0.547,
-        -1.66
-      ],
+      "Size": [0.2656, 0.547, 1.1563],
+      "Position": [-1.0156, 0.547, -1.66],
       "Part": "WheelRight"
     },
     {
-      "Size": [
-        1.25,
-        0.6875,
-        4.2188
-      ],
-      "Position": [
-        0,
-        1.1875,
-        0.8438
-      ]
+      "Size": [1.25, 0.6875, 4.2188],
+      "Position": [0, 1.1875, 0.8438]
     },
     {
-      "Size": [
-        1.25,
-        0.6875,
-        1.4375
-      ],
-      "Position": [
-        0,
-        2.5625,
-        3.5
-      ]
+      "Size": [1.25, 0.6875, 1.4375],
+      "Position": [0, 2.5625, 3.5]
     },
     {
-      "Size": [
-        1.25,
-        0.625,
-        0.15625
-      ],
-      "Position": [
-        0,
-        2.5,
-        -3.53125
-      ]
+      "Size": [1.25, 0.625, 0.15625],
+      "Position": [0, 2.5, -3.53125]
     },
     {
-      "Size": [
-        0.15625,
-        0.5,
-        2.7188
-      ],
-      "Position": [
-        1.1563,
-        2.375,
-        -0.6563
-      ]
+      "Size": [0.15625, 0.5, 2.7188],
+      "Position": [1.1563, 2.375, -0.6563]
     },
     {
-      "Size": [
-        0.15625,
-        0.5,
-        2.7188
-      ],
-      "Position": [
-        -1.1563,
-        2.375,
-        -0.6563
-      ]
+      "Size": [0.15625, 0.5, 2.7188],
+      "Position": [-1.1563, 2.375, -0.6563]
     }
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        5
-      ],
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -147,11 +58,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        5
-      ],
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -221,40 +128,8 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.15,
-        0.09,
-        false
-      ],
-      [
-        1,
-        0.3,
-        false
-      ]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false], [1, 0.3, false]]
   },
   "EngineSound": "superbwarfare:truck_engine",
-  "HornSound": "superbwarfare:truck_horn",
-  "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.65,
-      0.0
-    ]
-  }
+  "HornSound": "superbwarfare:truck_horn"
 }

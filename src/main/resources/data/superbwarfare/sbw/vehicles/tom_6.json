@@ -1,10 +1,4 @@
 {
-  "TerrainCompat": [
-    [0.562, 0, 0.6375],
-    [-0.562, 0, 0.6375],
-    [0.562, 0, -0.6375],
-    [-0.562, 0, -0.6375]
-  ],
   "MaxHealth": 40,
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,

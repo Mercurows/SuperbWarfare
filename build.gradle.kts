@@ -1,5 +1,5 @@
 import java.time.Instant
-import java.util.UUID
+import java.util.*
 
 plugins {
     eclipse
@@ -541,46 +541,6 @@ tasks.named<Test>("test") {
         inputs.property("articulationApiSha256", hash)
         systemProperty("spark.physics.articulation.api.library", library.absolutePath)
         systemProperty("spark.physics.articulation.api.sha256", hash)
-    }
-    testLogging {
-        events("passed", "failed", "skipped")
-        showStandardStreams = true
-    }
-}
-
-// Opt-in loaded endpoint experiments share Core's test-only JNI fixture and SBW's terrain/ownership kernel.
-val trackedEndpointTest: SourceSet by sourceSets.creating {
-    compileClasspath += sourceSets.main.get().output + configurations.testRuntimeClasspath.get()
-    runtimeClasspath += output + compileClasspath
-    providers.gradleProperty("endpointProofSources").orNull?.let { java.srcDir(it) }
-}
-configurations[trackedEndpointTest.implementationConfigurationName]
-    .extendsFrom(configurations.testImplementation.get())
-configurations[trackedEndpointTest.runtimeOnlyConfigurationName]
-    .extendsFrom(configurations.testRuntimeOnly.get())
-tasks.named<JavaCompile>(trackedEndpointTest.compileJavaTaskName) {
-    doFirst {
-        require(providers.gradleProperty("endpointProofSources").isPresent) {
-            "Set -PendpointProofSources to Core's src/nativeExtensionTest/java directory"
-        }
-    }
-}
-tasks.register<Test>("trackedEndpointTest") {
-    testClassesDirs = trackedEndpointTest.output.classesDirs
-    classpath = trackedEndpointTest.runtimeClasspath
-    useJUnitPlatform()
-    providers.gradleProperty("endpointProofLibrary").orNull?.let {
-        inputs.file(it)
-            .withPropertyName("endpointProofLibrary")
-            .withPathSensitivity(PathSensitivity.NONE)
-        systemProperty("spark.physics.endpointProof.library", file(it).absolutePath)
-    }
-    filter {
-        includeTestsMatching("*TrackedCornerExitNativeTest")
-        includeTestsMatching("*TrackedTangentLoadedNativeTest")
-        includeTestsMatching("*TrackedArticulatedLoadNativeTest")
-        includeTestsMatching("*TrackedDualSideLoadNativeTest")
-        includeTestsMatching("*TrackedJoinedIntervalsNativeTest")
     }
     testLogging {
         events("passed", "failed", "skipped")

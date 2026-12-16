@@ -1,9 +1,4 @@
 {
-  "TerrainCompat": [
-    [-1.388, 0, 2.414],
-    [1.388, 0, 2.414],
-    [0, 1.1, -4.544]
-  ],
   "MaxHealth": 250,
   "MaxEnergy": 5000000,
   "MouseSensitivity": 0.25,

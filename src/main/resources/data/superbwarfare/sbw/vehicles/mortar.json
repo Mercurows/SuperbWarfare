@@ -11,6 +11,10 @@
     },
     {
       "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
       "Bone": "obb_barrel"
     },
     {

@@ -7,11 +7,13 @@
   "item_group.superbwarfare.ammo": "Superb Warfare Ammo",
   "item_group.superbwarfare.vehicle": "Superb Warfare Vehicles",
   "item_group.superbwarfare.attachment": "Superb Warfare Attachments",
+
   "item.superbwarfare.ammo.shotgun": "Shotgun Ammo",
   "item.superbwarfare.ammo.handgun": "Handgun Ammo",
   "item.superbwarfare.ammo.rifle": "Rifle Ammo",
   "item.superbwarfare.ammo.sniper": "Sniper Ammo",
   "item.superbwarfare.ammo.heavy": "Heavy Ammo",
+
   "item.superbwarfare.sentinel": "Sentinel",
   "item.superbwarfare.rpk": "RPK",
   "item.superbwarfare.m_870": "M870 MCS",
@@ -67,10 +69,13 @@
   "item.superbwarfare.reforging": "Reforging",
   "item.superbwarfare.raubtier": "Custom-made Companion Rigging Raubtier",
   "item.superbwarfare.nail_gun": "Nail Gun",
+
   "item.superbwarfare.vehicle_gun": "Vehicle Gun",
   "des.superbwarfare.vehicle_gun": "You should not have got this",
+
   "item.superbwarfare.empty_gun": "Empty Gun",
   "des.superbwarfare.empty_gun": "Warning: You have obtained a gun that does not exist",
+
   "des.superbwarfare.guns.damage": "Damage: ",
   "des.superbwarfare.guns.level": "Level: ",
   "des.superbwarfare.guns.bypass": "Armor Piercing: ",
@@ -78,6 +83,7 @@
   "des.superbwarfare.guns.rpm": "RPM: ",
   "des.superbwarfare.guns.headshot": "Headshot: ",
   "des.superbwarfare.guns.edit": "Press %1$s key to open Edit Screen",
+
   "item.superbwarfare.ammo_box": "Ammo Box",
   "des.superbwarfare.ammo_box.rifle": "Storage Rifle Ammo: ",
   "des.superbwarfare.ammo_box.handgun": "Storage Handgun Ammo: ",
@@ -91,6 +97,7 @@
   "des.superbwarfare.ammo_box.type.sniper": "Sniper Ammo Chosen",
   "des.superbwarfare.ammo_box.type.heavy": "Heavy Ammo Chosen",
   "des.superbwarfare.ammo_box": "When sneaking, left-click to switch ammo types, right-click to store that type of ammo. Right-click without sneaking to take out the corresponding type of ammo ",
+
   "item.superbwarfare.vector_blueprint": "Vector Blueprint",
   "item.superbwarfare.m_60_blueprint": "M60 Blueprint",
   "item.superbwarfare.hk_416_blueprint": "HK-416 Blueprint",
@@ -145,6 +152,7 @@
   "item.superbwarfare.raubtier_blueprint": "Custom-made Companion Rigging Raubtier Blueprint",
   "item.superbwarfare.reforging_blueprint": "Reforging Blueprint",
   "item.superbwarfare.nail_gun_blueprint": "Nail Gun Blueprint",
+
   "item.superbwarfare.common_material_pack": "Common Material Pack",
   "item.superbwarfare.rare_material_pack": "Rare Material Pack",
   "item.superbwarfare.epic_material_pack": "Epic Material Pack",
@@ -177,6 +185,7 @@
   "item.superbwarfare.crystal_action": "Crystal Action",
   "item.superbwarfare.crystal_spring": "Crystal Spring",
   "item.superbwarfare.crystal_trigger": "Crystal Trigger",
+
   "item.superbwarfare.buckshot": "Buckshot",
   "item.superbwarfare.taser_electrode": "Taser Electrode",
   "item.superbwarfare.mortar_shell": "Mortar Shell",
@@ -404,10 +413,13 @@
   "des.superbwarfare.sea_mine.moored": "Moored",
   "des.superbwarfare.sea_mine.chain": "Chain length: %s m",
   "item.superbwarfare.decoy_grenade": "Decoy Grenade",
+
   "item.superbwarfare.tow_bar": "Tow Bar",
   "des.superbwarfare.tow_bar.hint": "Right-click a catapult shuttle to select towing target. Shift+Right-click to unlink",
   "des.superbwarfare.tow_bar.target_selected": "Catapult shuttle selected",
+
   "attribute.superbwarfare.bullet_resistance": "Bullet Resistance",
+
   "block.superbwarfare.jump_pad": "Jump Pad",
   "block.superbwarfare.sandbag": "Sandbag",
   "block.superbwarfare.barbed_wire": "Barbed Wire",
@@ -503,6 +515,7 @@
   "block.superbwarfare.niter_block": "Niter Block",
   "block.superbwarfare.weapon_repair_station": "Equipment Repair Station",
   "block.superbwarfare.shelf": "Shelf",
+
   "item.superbwarfare.high_energy_explosives": "High Energy Explosives",
   "item.superbwarfare.nitrocellulose": "Nitrocellulose",
   "item.superbwarfare.grain": "Grain",
@@ -546,6 +559,7 @@
   "item.superbwarfare.ge_helmet_m_35": "German M35 Helmet",
   "item.superbwarfare.parachute": "Parachute",
   "item.superbwarfare.thermal_imaging_goggles": "Thermal Imaging Goggles",
+
   "item.superbwarfare.ap_bullet": "AP Bullet",
   "des.superbwarfare.ap_bullet": "Increased the armor-piercing ratio of bullets.",
   "item.superbwarfare.flame_blade": "Flame Blade",
@@ -596,6 +610,7 @@
   "des.superbwarfare.irradiation_bullet": "Fires bullets carrying a potent radiation source.",
   "item.superbwarfare.rusted_blade": "Rusted Blade",
   "des.superbwarfare.rusted_blade": "Melee hits apply Trauma to targets.",
+
   "item.superbwarfare.heal_clip": "Heal Clip",
   "des.superbwarfare.heal_clip": "Reloading after defeating a mob will heal you and your nearby allies.",
   "item.superbwarfare.fourth_times_charm": "Fourth Time's The Charm",
@@ -644,6 +659,7 @@
   "des.superbwarfare.snapshot_sights": "Faster time to aim down sights. Stability is increased.",
   "item.superbwarfare.triple_tap": "Triple Tap",
   "des.superbwarfare.triple_tap": "Landing precision hits will return one round to the magazine.",
+
   "item.superbwarfare.kill_clip": "Kill Clip",
   "des.superbwarfare.kill_clip": "Increases the damage of weapon after dealing a final blow.",
   "item.superbwarfare.killing_tally": "Killing Tally",
@@ -680,15 +696,18 @@
   "des.superbwarfare.soul_reaver": "Deals bonus damage to low-health targets, with the bonus increasing proportionally to their current health.",
   "item.superbwarfare.steady_resolve": "Steady Resolve",
   "des.superbwarfare.steady_resolve": "Continuously restores Focus. When Focus is full, consumes all Focus to grant a temporary damage bonus.",
+
   "item.superbwarfare.empty_perk": "Empty Perk",
   "item.superbwarfare.shortcut_pack": "Shortcut Pack",
   "des.superbwarfare.shortcut_pack_1": "Really?",
   "des.superbwarfare.shortcut_pack_2": "Put a gun and shortcut pack at the anvil to upgrade gun level",
+
   "perk.superbwarfare.tips": "[Perks]",
   "perk.superbwarfare.slot": "Type: ",
   "perk.superbwarfare.slot_Ammo": "Bullet Perk",
   "perk.superbwarfare.slot_Functional": "Functional Perk",
   "perk.superbwarfare.slot_Damage": "Damage Perk",
+
   "attachment.superbwarfare.slot.scope": "[Scope Attachment]",
   "attachment.superbwarfare.slot.magazine": "[Magazine Attachment]",
   "attachment.superbwarfare.slot.muzzle": "[Muzzle Attachment]",
@@ -707,6 +726,7 @@
   "attachment.superbwarfare.additional_slots": "Can also be used as %1$s",
   "attachment.superbwarfare.modify": "Modify ",
   "attachment.superbwarfare.scope_mode": "Scope",
+
   "item.superbwarfare.meowlencer": "Meowlencer",
   "item.superbwarfare.hissilencer": "Hissilencer",
   "item.superbwarfare.silaowuncer": "Silaowuncer",
@@ -872,6 +892,7 @@
   "item.superbwarfare.standard_gun_shield": "Standard Gun Shield",
   "item.superbwarfare.handgun_shield": "Handgun Shield",
   "item.superbwarfare.hyperion_shield_module": "Hyperion Shield Module",
+
   "death.attack.gunfire": "%1$s was gunned down by %2$s",
   "death.attack.gunfire.entity": "%1$s was gunned down by %2$s",
   "death.attack.gunfire.item": "%1$s was gunned down by %2$s using %3$s",
@@ -945,6 +966,7 @@
   "death.attack.gun_melee_headshot": "%1$s hit their head while being taken down in melee",
   "death.attack.gun_melee_headshot.entity": "%1$s hit their head while being taken down in melee by %2$s",
   "death.attack.gun_melee_headshot.item": "%1$s hit their head while being taken down in melee by %2$s using %3$s",
+
   "entity.superbwarfare.projectile": "Bullet",
   "entity.superbwarfare.mortar_shell": "Mortar Shell",
   "entity.superbwarfare.smoke_gun_grenade": "Smoke Gun Grenade",
@@ -1056,6 +1078,7 @@
   "entity.superbwarfare.food_rain_atom_bomb": "Food Rain Atom Bomb",
   "entity.superbwarfare.food_rain_item": "Food Rain Item",
   "entity.superbwarfare.smelly_boy": "\"Smelly Boy\" Atom Bomb",
+
   "key.categories.superbwarfare": "Superb Warfare",
   "key.superbwarfare.move_forward": "Forward / Throttle Up",
   "key.superbwarfare.move_backward": "Backward / Throttle Down",
@@ -1091,11 +1114,25 @@
   "key.superbwarfare.change_fire_mode_forward": "Change Fire Mode Forward",
   "key.superbwarfare.change_fire_mode_backward": "Change Fire Mode Backward",
   "key.superbwarfare.vehicle_seek": "Vehicle Lock Target",
+  "key.superbwarfare.vehicle_prev_weapon": "Previous Vehicle Weapon",
+  "key.superbwarfare.vehicle_next_weapon": "Next Vehicle Weapon",
   "key.superbwarfare.active_thermal_imaging": "Toggle Thermal Imaging / Fusion",
   "key.superbwarfare.loiter_config": "Auto-Orbit Config",
   "key.superbwarfare.toggle_tactical_map": "Open Tactical Map",
   "key.superbwarfare.toggle_light": "Toggle Light / Laser",
+  "key.superbwarfare.toggle_bullet_terrain": "Toggle Bullet Terrain Lines",
   "key.superbwarfare.change_seat": "Change Seat (+Index)",
+  "key.superbwarfare.flight_roll_left": "Aircraft: Roll left",
+  "key.superbwarfare.flight_roll_right": "Aircraft: Roll right",
+  "key.superbwarfare.flight_pitch_up": "Aircraft: Pitch up",
+  "key.superbwarfare.flight_pitch_down": "Aircraft: Pitch down",
+  "key.superbwarfare.flight_change_seat": "Aircraft: Change seat (hold with number)",
+  "key.superbwarfare.flight_boost": "Aircraft: Afterburner",
+  "key.superbwarfare.flight_brake": "Aircraft: Airbrake / wheel brake",
+  "key.superbwarfare.flight_camera": "Aircraft: Switch cockpit / chase camera",
+  "key.superbwarfare.flight_freelook": "Aircraft: Freelook",
+  "key.superbwarfare.flight_decoy": "Aircraft: Release decoy",
+
   "effect.superbwarfare.shock": "Shock",
   "effect.superbwarfare.stun": "Stunned",
   "effect.superbwarfare.burn": "Burn",
@@ -1206,6 +1243,7 @@
   "commands.superbwarfare.skin.fail.gun_skin": "Unknown or unusable skin for this gun: %1$s",
   "commands.superbwarfare.skin.success.gun.set": "Set the skin of %1$s's main-hand gun to %2$s",
   "commands.superbwarfare.skin.success.gun.clear": "Cleared the skin of %1$s's main-hand gun",
+
   "tips.superbwarfare.sensitivity": "Current Sensitivity of This Gun: %1$s",
   "tips.superbwarfare.monitor.linked": "Connect!",
   "tips.superbwarfare.monitor.already_linked": "This monitor has been connected!",
@@ -1249,6 +1287,7 @@
   "tips.superbwarfare.vehicle.lock_hurt": "Your vehicle %4$s at [%1$s, %2$s, %3$s] is under attack",
   "tips.superbwarfare.vehicle.lock_destroy": "Your vehicle %4$s at [%1$s, %2$s, %3$s] has been destroyed",
   "tips.superbwarfare.vehicle.lock_not_empty": "Only empty vehicle can be locked",
+
   "tips.superbwarfare.towline.select_towing": "Selected towing vehicle: %1$s",
   "tips.superbwarfare.towline.target_lost": "Towing target lost! The previously selected vehicle no longer exists",
   "tips.superbwarfare.towline.same_entity": "Cannot link an entity to itself!",
@@ -1257,6 +1296,7 @@
   "tips.superbwarfare.towline.linked": "Linked: %1$s towing %2$s",
   "tips.superbwarfare.towline.unlinked": "Towing link cleared",
   "tips.superbwarfare.towline.selection_cleared": "Stored target selection cleared",
+
   "tips.superbwarfare.tow_bar.select_shuttle": "Selected catapult shuttle: %1$s",
   "tips.superbwarfare.tow_bar.target_lost": "Towing target lost! The previously selected shuttle no longer exists",
   "tips.superbwarfare.tow_bar.same_entity": "Cannot link an entity to itself!",
@@ -1267,11 +1307,13 @@
   "tips.superbwarfare.tow_bar.target_in_front": "Target is in front of the shuttle, cannot connect",
   "tips.superbwarfare.tow_bar.select_shuttle_first": "Right-click a catapult shuttle first to select the towing source",
   "tips.superbwarfare.tow_bar.selection_cleared": "Stored target selection cleared",
+
   "tips.superbwarfare.target.yaw": "Target Yaw: ",
   "tips.superbwarfare.target.pitch": "Target Pitch: ",
   "tips.superbwarfare.barrel_empty": "EMPTY",
   "tips.superbwarfare.mortar.out_of_range": "Out of Range",
   "tips.superbwarfare.vehicle_assembling_table.warn": "Not enough place to disassemble vehicle",
+
   "tips.superbwarfare.modify_result.function": "[Custom Function]",
   "tips.superbwarfare.modify_result.all": "[All Damage]",
   "tips.superbwarfare.modify_result.resource_key": "[Damage Type] <%1$s>",
@@ -1279,12 +1321,14 @@
   "tips.superbwarfare.modify_result.entity_type": "[Entity Type] <%1$s>",
   "tips.superbwarfare.modify_result.entity_id": "[Entity ID] <%1$s>",
   "tips.superbwarfare.modify_result.entity_tag": "[Entity Tag] <%1$s>",
+
   "tips.superbwarfare.category.land": "Land Vehicles",
   "tips.superbwarfare.category.defense": "Fixed Weapon",
   "tips.superbwarfare.category.aircraft": "Aircraft",
   "tips.superbwarfare.category.civilian": "Civilian Vehicles",
   "tips.superbwarfare.category.water": "Water Vehicles",
   "tips.superbwarfare.category.misc": "Miscellaneous",
+
   "tips.superbwarfare.switch_ammo": "Switch",
   "tips.superbwarfare.flare.ready": "FLARE READY",
   "tips.superbwarfare.hover_mode_on": "HOVER ON",
@@ -1309,9 +1353,11 @@
   "tips.superbwarfare.not.enough.energy": "Not Enough Energy",
   "tips.superbwarfare.fh77bw.body_tilted": "Vehicle body tilted, cannot fire",
   "tips.superbwarfare.fh77bw.not_stopped": "Vehicle not fully stopped, cannot fire",
+
   "tips.superbwarfare.vehicle_reset_kit_1": "[Warning] Detected Superb Warfare version change [%1$s=>%2$s]. Vehicles from previous version may not work properly.",
   "tips.superbwarfare.vehicle_reset_kit_2": "After taking all items from the old vehicle, use %1$s to craft with the vehicle container to complete the reset.",
   "tips.superbwarfare.vehicle_reset_kit_3": "If you don't want to see this warning, you can disable it in Client Config.",
+
   "tips.superbwarfare.battle_of_wits.active": "Your words add %1$s damage to your next shot.",
   "tips.superbwarfare.battle_of_wits.cooldown": "Battle of Wits is now ready",
   "tips.superbwarfare.turret_configurator.empty": "Copy a turret configuration first",
@@ -1319,6 +1365,7 @@
   "tips.superbwarfare.turret_configurator.unchanged": "The turret already uses this configuration",
   "tips.superbwarfare.turret_configurator.invalid": "The copied configuration cannot be applied",
   "tips.superbwarfare.turret_configurator.applied": "Configuration applied",
+
   "container.superbwarfare.reforging_table": "Gun Reforge Table",
   "container.superbwarfare.reforging_table.min_level": "MIN",
   "container.superbwarfare.reforging_table.max_level": "MAX",
@@ -1380,6 +1427,7 @@
   "container.superbwarfare.weapon_repair_station.seconds": "%s sec",
   "container.superbwarfare.weapon_repair_station.pause": "PAUSE RESTORATION",
   "container.superbwarfare.weapon_repair_station.resume": "RESUME RESTORATION",
+
   "subtitle.superbwarfare.explosion": "Explosion",
   "subtitle.superbwarfare.ouch": "Beast Senpai: Beautiful Voice",
   "subtitle.superbwarfare.heng": "Beast Senpai: Hmph",
@@ -1387,6 +1435,7 @@
   "subtitle.superbwarfare.yarimasune": "Beast Senpai: Yarimasune",
   "subtitle.superbwarfare.growl": "Beast Senpai: Hmph aaah",
   "subtitle.superbwarfare.idle": "Beast Senpai: Hmph",
+
   "info.superbwarfare.mod_id": "Superb Warfare",
   "info.superbwarfare.no_info": "[No Info]",
   "info.superbwarfare.prism_tank": "The Prism Tank is a specialized tank capable of firing high-energy lasers at enemies. It accommodates 2 crew members and lacks fording capability.",
@@ -1428,6 +1477,7 @@
   "info.superbwarfare.ac_130h": "The AC-130H \"Spectre\" is a U.S. heavy gunship. Its primary armament comprises two 20mm Gatling cannons, one 40mm Bofors cannon, and one 105mm howitzer. Designed for prolonged loitering to suppress ground targets, it excels at destroying fortifications and light armor, renowned for its fierce firepower and endurance",
   "info.superbwarfare.air_sheep": "A real flying sheep",
   "info.superbwarfare.fh_77bw": "The FH77BW \"Archer\" is a Swedish wheeled self-propelled howitzer. Its primary armament is a 155mm/L52 gun with a fully automatic loading system. Designed for rapid response and precision fire support, it features high mobility and automated operation",
+
   "weapon.superbwarfare.20mm_cannon": "20MM CANNON %1$s",
   "weapon.superbwarfare.20mm_cannon_ap": "20MM CANNON AP %1$s",
   "weapon.superbwarfare.20mm_cannon_he": "20MM CANNON HE %1$s",
@@ -1486,6 +1536,7 @@
   "weapon.superbwarfare.107mm_rocket_ap": "107MM AP Rocket %1$s",
   "weapon.superbwarfare.107mm_rocket_he": "107MM HE Rocket %1$s",
   "weapon.superbwarfare.107mm_rocket_cm": "107MM CM Rocket %1$s",
+
   "rarity.superbwarfare_legendary": "Legendary",
   "rarity.superbwarfare_superb": "Superb",
   "rarity.superbwarfare_virtual": "Virtual",
@@ -1494,6 +1545,7 @@
   "rarity.superbwarfare_superb.name": "Superb",
   "rarity.superbwarfare_virtual.name": "Virtual",
   "rarity.superbwarfare_beast.name": "Beast",
+
   "config.superbwarfare.title": "SuperbWarfare: Config",
   "config.superbwarfare.client.reload": "Reload Config",
   "config.superbwarfare.client.reload.left_click_reload": "Rapid Reload",
@@ -1575,10 +1627,15 @@
   "config.superbwarfare.client.control": "Control Config",
   "config.superbwarfare.client.control.invert_aircraft_control": "Invert Aircraft Control",
   "config.superbwarfare.client.control.invert_aircraft_control.des": "Set TRUE to invert aircraft control",
+  "config.superbwarfare.client.control.standard_aircraft_controls": "Standard aircraft controls",
+  "config.superbwarfare.client.control.standard_aircraft_controls.des": "Use throttle and yaw on the left stick, pitch and roll on the right. Switch off for the SBW layout.",
   "config.superbwarfare.client.control.mouse_sensitivity": "Mouse Sensitivity",
   "config.superbwarfare.client.control.mouse_sensitivity.des": "Adjust mouse sensitivity while holding a gun",
   "config.superbwarfare.client.control.separate_vehicle_perspective": "Separate Vehicle Perspective",
   "config.superbwarfare.client.control.separate_vehicle_perspective.des": "Remember separate camera perspectives on foot and in Superb Warfare vehicles. Turn this off to share one perspective.",
+  "config.superbwarfare.client.control.controllable_compat": "Controller Support",
+  "config.superbwarfare.client.control.controllable_compat.des": "Let a connected game controller (Controllable) drive vehicles and fire weapons",
+
   "config.superbwarfare.common.gameplay": "Gameplay Config",
   "config.superbwarfare.common.gameplay.respawn_reload": "Respawn Reload",
   "config.superbwarfare.common.gameplay.respawn_reload.des": "Whether to reload all weapons in the inventory after respawning automatically",
@@ -1586,12 +1643,15 @@
   "config.superbwarfare.common.gameplay.global_indication.des": "Whether to show a kill indication around the cross hair when killing a creature with only the damage type of this module",
   "config.superbwarfare.common.gameplay.respawn_auto_armor": "Respawn Auto Armor Plate",
   "config.superbwarfare.common.gameplay.respawn_auto_armor.des": "Whether to refill your armor plate after respawning automatically",
+
   "des.superbwarfare.perk_damage_reduce": "Damage -",
   "des.superbwarfare.perk_damage_plus": "Damage +",
   "des.superbwarfare.perk_speed_reduce": "Velocity -",
   "des.superbwarfare.perk_speed_plus": "Velocity +",
   "des.superbwarfare.perk_slug": "Slug",
+
   "des.superbwarfare.developing": "This item is still under development",
+
   "jei.superbwarfare.ancient_cpu": "Mysterious ancient technology, can be found at ancient cities.",
   "jei.superbwarfare.upgrade": "Upgrade recipes: remove all weapon perks and attachments before upgrading a gun.",
   "jei.superbwarfare.charging_station": "Generates power by consuming fuel or food, and can also accept FE energy input. This block supplies FE energy to adjacent blocks, and can also charge rechargeable vehicles within range.",
@@ -1602,6 +1662,7 @@
   "jei.superbwarfare.vehicle_assembling": "Vehicle Assembling",
   "jei.superbwarfare.researching": "Blueprint Researching",
   "jei.superbwarfare.researching.selectable": "[Selectable]",
+
   "config.jade.plugin_superbwarfare.vehicle_energy": "Vehicle Energy",
   "config.jade.plugin_superbwarfare.vehicle_info": "Vehicle Info",
   "config.jade.plugin_superbwarfare.vehicle_skin": "Vehicle Skin: %1$s",
@@ -1614,6 +1675,7 @@
   "des.jade_plugin_superbwarfare.dps_generator.health": "Maximum Health: %1$s",
   "config.jade.plugin_superbwarfare.vehicle_deployer": "Vehicle Deployer",
   "config.jade.plugin_superbwarfare.catapult_controller": "Catapult Controller",
+
   "screen.superbwarfare.weapon_edit.title": "WEAPON MODIFICATION",
   "screen.superbwarfare.weapon_edit.empty": "No attachment installed",
   "screen.superbwarfare.weapon_edit.uninstall": "Remove attachment",
@@ -1671,7 +1733,9 @@
   "screen.superbwarfare.weapon_edit.code.error.skin": "Attachment skin not found: %s",
   "screen.superbwarfare.weapon_edit.code.error.items": "Missing attachments: %s",
   "screen.superbwarfare.weapon_edit.code.error.changed": "Held gun or configuration changed. Preview again.",
+
   "gamerule.sbwDoGenerateLoots": "Generate Superb Warfare Chest Loots",
+
   "superbwarfare.advancement.main.root": "Superb Warfare",
   "superbwarfare.advancement.main.root.des": "Welcome to the Superb Warfare!",
   "superbwarfare.advancement.main.best_friend": "\"Best Friends\" Forever",
@@ -1730,6 +1794,7 @@
   "superbwarfare.advancement.main.vehicle_reset_kit.des": "I've never used this thing. How am I supposed to know exactly how to use it?",
   "superbwarfare.advancement.main.flame_blade": "Slash, Slash, Flaming Slash",
   "superbwarfare.advancement.main.flame_blade.des": "An ancient sword art whose original teachings were long ago consumed by flames",
+
   "context.superbwarfare.tactical_map.create_marker": "Create Marker",
   "context.superbwarfare.tactical_map.edit_marker": "Edit",
   "context.superbwarfare.tactical_map.delete_marker": "Delete",
@@ -1782,17 +1847,22 @@
   "context.superbwarfare.tactical_map.relation.friendly": "Friendly",
   "context.superbwarfare.tactical_map.relation.hostile": "Hostile",
   "context.superbwarfare.tactical_map.relation.neutral": "Neutral",
+
   "warning.superbwarfare.title.mod_sell": "[SuperbWarfare Mod Warning]",
   "warning.superbwarfare.content.mod_sell": "This mod is Free And Open-Source, No Commercial Use\nCode: GPL-3.0 License; Asserts: Private (No Commercialization)\nBan on paid downloads or EULA-breaking purchases\nReport violations by submitting an issue in the mod's repository",
   "warning.superbwarfare.check.mod_sell": "I have read and agreed to the content. Do not show this message again",
   "warning.superbwarfare.title.snapshot": "[SuperbWarfare Gameplay Warning]",
   "warning.superbwarfare.content.snapshot": "It has been detected that Minecraft is running a snapshot version of SuperbWarfare mod. This version may be incompatible with some add-on mods, cause unknown bugs, or even have irreversible effects on existing save files. If you wish to continue playing this version, please create a new save file to do so!",
+
   "pack.superbwarfare.sbw_legacy": "Superb Warfare Legacy Textures",
+
   "skin.superbwarfare.truck.green": "Original skin from Limitless Vehicle",
   "skin.superbwarfare.bl_132.black": "Black Egg Camo",
   "skin.superbwarfare.mortar.firework": "Civilian Festive Disposable Launcher",
   "skin.superbwarfare.happiest_ghast.unhappy": "It looks unhappy",
+
   "skin.superbwarfare.ak_47.golden": "Golden AK-47",
+
   "prop.superbwarfare.velocity": "Velocity",
   "prop.superbwarfare.sound_radius": "Sound Radius",
   "prop.superbwarfare.bypasses_armor": "Armor Bypass",
@@ -1861,6 +1931,7 @@
   "prop.superbwarfare.auto_aim_range": "Auto Aim Range",
   "prop.superbwarfare.ally_heal_ratio": "Ally Healing Ratio",
   "prop.superbwarfare.knockback": "Projectile Knockback",
+
   "gun_type.superbwarfare.rifle": "Rifle",
   "gun_type.superbwarfare.shotgun": "Shotgun",
   "gun_type.superbwarfare.sniper": "Sniper Rifle",
@@ -1871,6 +1942,7 @@
   "gun_type.superbwarfare.curved_launcher": "Indirect-Fire Launcher",
   "gun_type.superbwarfare.special": "Special Weapon",
   "gun_type.superbwarfare.melee": "Melee Weapon",
+
   "superbwarfare.book.superb_warfare_manual": "Superb Warfare Manual",
   "superbwarfare.book.superb_warfare_manual.des": "A tutorial on Superb Warfare mod, teaching you how to become a superb soldier (WIP)",
   "superbwarfare.category.weapon": "Weapons",
@@ -1883,6 +1955,7 @@
   "superbwarfare.category.misc.des": "Understand how to use Superb Warfare's misc items",
   "superbwarfare.category.resources": "Resources",
   "superbwarfare.category.resources.des": "Understand how to get Superb Warfare's resources",
+
   "superbwarfare.entry.weapon.intro": "Weapon Basics",
   "superbwarfare.page.weapon.intro.1": "Most weapons in Superb Warfare require $(item)Blueprints$(), $(item)Material Packs$() of corresponding rarity, and $(thing)other materials$() for crafting.",
   "superbwarfare.page.weapon.intro.2": "This manual doesn't display complete forging recipes. Crafting $(item)weapons$() requires the weapon's corresponding $(item)Blueprint$() in addition to shown materials.",
@@ -1893,6 +1966,7 @@
   "superbwarfare.page.weapon.control.1": "This chapter introduces weapon controls in Superb Warfare.",
   "superbwarfare.page.weapon.control.2": "$(l)Basic Controls: $()$(p)$(thing)$(k:key.superbwarfare.fire)$() - Fire$(br)$(thing)$(k:key.superbwarfare.hold_zoom) / $(k:key.superbwarfare.switch_zoom)$() - Aim$(br)$(thing)$(k:key.superbwarfare.reload)$() - Reload$(br)$(thing)$(k:key.superbwarfare.unload)$() - Unload Ammo$(br)$(thing)$(k:key.superbwarfare.breath)$() - Hold Breath$(br)$(thing)$(k:key.superbwarfare.sensitivity_increase)$() - Increase Sensitivity$(br)$(thing)$(k:key.superbwarfare.sensitivity_reduce)$() - Decrease Sensitivity$(br)$(thing)$(k:key.superbwarfare.fire_mode)$() - Switch Fire Mode$(p)For melee-capable weapons:$(br)$(thing)$(k:key.superbwarfare.melee)$() - Melee",
   "superbwarfare.page.weapon.control.3": "$(l)Editing: $()$(p)For weapons that can be edited: $(br)$(thing)$(k:key.superbwarfare.edit_mode)$() - Open Edit Screen$(br)$(thing)$(k:key.superbwarfare.change_ammo_forward) / $(k:key.superbwarfare.change_ammo_backward)$() - Change Ammo Types",
+
   "superbwarfare.entry.vehicle.intro": "Vehicle Basics",
   "superbwarfare.page.vehicle.intro.1": "The vehicles in Superb Warfare are stored in $(item)Containers$() and need to be opened by a $(item)Crowbar$().$(p)Opening a container requires sufficient space. You can check the required space by aiming at the container when holding a crowbar.",
   "superbwarfare.page.vehicle.intro.2": "$(thing)Sneak and Right-Click$() an empty vehicle with a crowbar, you can store it into a container.",
@@ -1943,6 +2017,7 @@
   "superbwarfare.page.vehicle.wheel_chair.1": "$(thing)Wheelchair$() is a small vehicle with no armor protection.$(p)Repeat clicking $(thing)$(k:key.forward)$() to move forward when there is no energy.$(br)Hold $(thing)$(k:key.forward)$() to move forward rapidly when there is enough energy. Press $(thing)$(k:key.jump)$() to jump.",
   "superbwarfare.page.vehicle.wheel_chair.2": "$(l)Basic Attributes: $()$(p)Durability - 10$(br)Max Passengers - 1$(br)Climbing Height - 1.1m$(br)Max Energy - 24,000FE$(br)Energy Cost - 1FE/tick$(br)",
   "superbwarfare.page.vehicle.wheel_chair.3": "$(o)“Rush! Rush! Run!”$()",
+
   "superbwarfare.entry.perk.reforging_table": "Gun Reforge Table",
   "superbwarfare.page.perk.reforging_table.1": "$(item)Gun Reforge Table$() allows adding perks for guns in Superb Warfare to enhance their strength. $(p)Every gun can be added 3 types of perks: $(thing)Ammo Perk$(), $(thing)Functional Perk$() and $(thing)Damage Perk$().",
   "superbwarfare.page.perk.reforging_table.2": "Guns possess $(thing)Level$() and $(thing)Upgrade Points$(). Shooting or killing living entities grants experience. For every 2 levels gained, 1 Upgrade Point is obtained. Upgrade Points are used to upgrade $(thing)Perks$(). The max level of each perk is 20.",
@@ -1951,6 +2026,7 @@
   "superbwarfare.page.perk.ap_bullet.1": "$(l)Damage: $()-10%%$(br)$(l)Velocity: $()+20%%$(br)$(l)Armor Piercing: $()+(35 + 5 x $(thing)Perk Level$())%%$(br)Converts shotguns to fire slugs$(br)$(l)Bullet Color: $()$(#E64623)#E64623$()",
   "superbwarfare.entry.perk.jhp_bullet": "JHP Bullet",
   "superbwarfare.page.perk.jhp_bullet.1": "$(l)Damage: $()+10%%$(br)$(l)Velocity: $()-5%%$(br)$(l)Armor Piercing: $()-20%%$(br)Converts shotguns to fire slugs$(br)$(l)Bullet Color: $()$(#E68341)#E68341$()$(br)$(l)Effect: $()Deals bonus damage scaling inversely with target's armor upon hitting entities.",
+
   "superbwarfare.entry.misc.aircraft_catapult": "Aircraft Catapult",
   "superbwarfare.page.misc.aircraft_catapult.1": "$(item)Aircraft Catapult$() transports entities standing on it. Direction depends on the arrow orientation on the block.$(p)Requires redstone signal to activate. Higher signal strength increases transport speed.$(p)$(l)Redstone signal must be applied at the front end of the entire device!$()",
   "superbwarfare.page.misc.aircraft_catapult.2": "$(o)Essentially a conveyor belt.$()",
@@ -1971,6 +2047,7 @@
   "superbwarfare.page.misc.target_deployer.2": "$(o)Where it all began.$()",
   "superbwarfare.page.misc.target_deployer.3": "$(item)DPS Generator$() is a special target converting damage to FE.$(p)When downed, its $(item)Level$() increases, doubling effective HP and boosting FE output.",
   "superbwarfare.page.misc.target_deployer.4": "$(o)\"Have you tried doing more damage per second?\"$()",
+
   "superbwarfare.entry.resources.galena": "Galena Ore",
   "superbwarfare.page.resources.galena.1": "$(thing)Galena Ore$() is generated in the overworld $(thing)from Y=36 to Y=1$().",
   "superbwarfare.page.resources.galena.2": "$(thing)Deepslate Galena Ore$() is generated in the overworld $(thing)from Y=0 to Y=-64$().",
@@ -1981,6 +2058,7 @@
   "superbwarfare.entry.resources.silver": "Silver Ore",
   "superbwarfare.page.resources.silver.1": "$(thing)Silver Ore$() is generated in the overworld $(thing)from Y=48 to Y=1$().",
   "superbwarfare.page.resources.silver.2": "$(thing)Deepslate Silver Ore() is generated in the overworld $(thing)from Y=0 to Y=-64$().",
+
   "turret_targeting.superbwarfare.state_default": "Default",
   "turret_targeting.superbwarfare.state_custom": "Custom",
   "turret_targeting.superbwarfare.limits": "Range %s-%s blocks · Pitch %s-%s°",
@@ -2140,22 +2218,5 @@
   "turret_targeting.superbwarfare.condition.mass": "Vehicle mass",
   "turret_targeting.superbwarfare.condition.mass.desc": "The vehicle mass value",
   "turret_targeting.superbwarfare.copied": "Copied the saved configuration to the configurator",
-  "turret_targeting.superbwarfare.copied_draft": "Copied the last applied configuration. Unsaved edits are not included",
-  "key.superbwarfare.flight_roll_left": "Aircraft: Roll left",
-  "key.superbwarfare.flight_roll_right": "Aircraft: Roll right",
-  "key.superbwarfare.flight_pitch_up": "Aircraft: Pitch up",
-  "key.superbwarfare.flight_pitch_down": "Aircraft: Pitch down",
-  "key.superbwarfare.flight_change_seat": "Aircraft: Change seat (hold with number)",
-  "key.superbwarfare.flight_boost": "Aircraft: Afterburner",
-  "key.superbwarfare.flight_brake": "Aircraft: Airbrake / wheel brake",
-  "key.superbwarfare.flight_camera": "Aircraft: Switch cockpit / chase camera",
-  "key.superbwarfare.flight_freelook": "Aircraft: Freelook",
-  "key.superbwarfare.flight_decoy": "Aircraft: Release decoy",
-  "key.superbwarfare.toggle_bullet_terrain": "Toggle Bullet Terrain Lines",
-  "key.superbwarfare.vehicle_prev_weapon": "Previous Vehicle Weapon",
-  "key.superbwarfare.vehicle_next_weapon": "Next Vehicle Weapon",
-  "config.superbwarfare.client.control.standard_aircraft_controls": "Standard aircraft controls",
-  "config.superbwarfare.client.control.standard_aircraft_controls.des": "Use throttle and yaw on the left stick, pitch and roll on the right. Switch off for the SBW layout.",
-  "config.superbwarfare.client.control.controllable_compat": "Controller Support",
-  "config.superbwarfare.client.control.controllable_compat.des": "Let a connected game controller (Controllable) drive vehicles and fire weapons"
+  "turret_targeting.superbwarfare.copied_draft": "Copied the last applied configuration. Unsaved edits are not included"
 }

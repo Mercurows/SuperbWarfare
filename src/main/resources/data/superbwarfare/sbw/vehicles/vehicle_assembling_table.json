@@ -1,16 +1,4 @@
 {
-  "TerrainCompat": [
-    [-1, 0, 1],
-    [1, 0, 1],
-    [-1, 0, -1],
-    [1, 0, -1]
-  ],
-  "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
-    }
-  },
   "MaxHealth": 100,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,

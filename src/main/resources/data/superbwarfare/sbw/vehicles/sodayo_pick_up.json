@@ -3,71 +3,6 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [
-        1.25,
-        0.729,
-        3.375
-      ],
-      "Position": [
-        0,
-        0.719,
-        0.563
-      ]
-    },
-    {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        1,
-        0.5,
-        2.875
-      ],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        -1,
-        0.5,
-        2.875
-      ],
-      "Part": "WheelRight"
-    },
-    {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        1,
-        0.5,
-        -1.28
-      ],
-      "Part": "WheelLeft"
-    },
-    {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        -1,
-        0.5,
-        -1.28
-      ],
-      "Part": "WheelRight"
-    },
-    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -78,11 +13,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -95,11 +26,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -112,11 +39,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_3",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -126,11 +49,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_4",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -140,11 +59,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_5",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -154,11 +69,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_6",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -168,11 +79,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_7",
       "RotateWithVehicle": true,
       "MinYaw": -70,
@@ -185,11 +92,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_8",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -255,30 +158,8 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 2,
-    "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true]]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
-  "HornSound": "superbwarfare:car_horn",
-  "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.2,
-      0.0
-    ]
-  }
+  "HornSound": "superbwarfare:car_horn"
 }

@@ -3,54 +3,17 @@
   "MaxEnergy": 500000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [
-        1.15,
-        0.9,
-        4.87
-      ],
-      "Position": [
-        0,
-        0.906,
-        1.063
-      ]
+      "Size": [1.188, 0.906, 4.875],
+      "Position": [0, 0.906, 1.063]
     },
     {
-      "Size": [
-        1.188,
-        0.906,
-        4.875
-      ],
-      "Position": [
-        0,
-        0.906,
-        1.063
-      ]
-    },
-    {
-      "Size": [
-        1.0625,
-        0.594,
-        1.438
-      ],
-      "Position": [
-        0,
-        2.406,
-        0.0625
-      ]
+      "Size": [1.0625, 0.594, 1.438],
+      "Position": [0, 2.406, 0.0625]
     },
     {
       "Part": "Turret",
-      "Size": [
-        0.406,
-        0.344,
-        0.5
-      ],
-      "Position": [
-        0.098,
-        0.406,
-        0.188
-      ],
+      "Size": [0.406, 0.344, 0.5],
+      "Position": [0.098, 0.406, 0.188],
       "Transform": "Turret:main",
       "Rotation": "Turret:main",
       "Turret": "main"
@@ -58,11 +21,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        -0.5,
-        1.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Position": "seat_1",
       "RotateWithVehicle": true,
       "MinPitch": -60,
@@ -74,43 +33,25 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        -0.5,
-        1.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Position": "seat_2",
       "MinPitch": -20,
       "MaxPitch": 60,
       "CanRotateBody": true,
-      "Sensitivity": [
-        0.57,
-        0.75,
-        0.9
-      ],
+      "Sensitivity": [0.57, 0.75, 0.9],
       "CameraPos": {
         "Position": "camera_seat_2",
         "Direction": "Barrel:main"
       },
-      "Weapons": [
-        "MachineGun"
-      ],
+      "Weapons": ["MachineGun"],
       "DismountInfo": {
         "Position": "dismount_2"
       },
-      "Turrets": [
-        "main"
-      ],
-      "HideTurretsInAiming": [
-        "main"
-      ]
+      "Turrets": ["main"],
+      "HideTurretsInAiming": ["main"]
     },
     {
-      "ThirdPersonCameraPos": [
-        -0.5,
-        1.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Position": "seat_3",
       "RotateWithVehicle": true,
       "MinYaw": -90,
@@ -120,11 +61,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        -0.5,
-        1.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Position": "seat_4",
       "RotateWithVehicle": true,
       "MinYaw": -90,
@@ -134,11 +71,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        -0.5,
-        1.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
       "Position": "seat_5",
       "RotateWithVehicle": true,
       "MinYaw": -90,
@@ -150,9 +83,7 @@
   ],
   "Weapons": {
     "MachineGun": {
-      "Animations": {
-        "Fire": "animation.machine_gun.fire"
-      },
+      "Animations": { "Fire": "animation.machine_gun.fire" },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
@@ -170,12 +101,8 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": [
-          "muzzle_machinegun_1"
-        ],
-        "Directions": [
-          "Barrel:main"
-        ]
+        "Positions": ["muzzle_machinegun_1"],
+        "Directions": ["Barrel:main"]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -242,23 +169,7 @@
   "Type": "Boat",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        1,
-        0.15,
-        false
-      ]
-    ]
+    "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
   },
   "EngineSound": "superbwarfare:speedboat_engine",
   "Turrets": [
@@ -266,14 +177,8 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [
-        25,
-        25
-      ],
-      "BarrelPitchRange": [
-        -20,
-        60
-      ]
+      "TurnSpeed": [25, 25],
+      "BarrelPitchRange": [-20, 60]
     }
   ]
 }
