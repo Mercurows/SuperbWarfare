@@ -29,6 +29,17 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(17))
 }
 
+// 测试用插件 mod（loader test）。它作为"展开目录"参与 dev 加载：
+// ModDevGradle 把 mods { } 的每个 source set 转成环境变量
+// MOD_CLASSES 中的 <modid>%%<绝对路径> 条目，由 FML 的 ExplodedDirectoryLocator
+// 当作普通 mod 文件加载 —— 改 localmod/ 下的 JSON 后无需打包 jar 即可生效。
+// 注意：run/mods/ 只接受 .jar，目录形式的 mod 必须走这条路径。
+val loaderTest: SourceSet by sourceSets.creating {
+    java.srcDir("localmod/sbwloadertest/java")
+    kotlin.srcDir("localmod/sbwloadertest/kotlin")
+    resources.srcDir("localmod/sbwloadertest/resources")
+}
+
 // 99A / multibody opt-in: -ParticulationLevel=true sets SparkCore's articulated Level
 // for client, server and gameTestServer runs.
 val articulationLevel = providers.gradleProperty("articulationLevel").orNull?.also {
@@ -45,6 +56,10 @@ legacyForge {
     mods {
         create(project.property("mod_id").toString()) {
             sourceSet(sourceSets.main.get())
+        }
+        // 名字需与 localmod/sbwloadertest/resources/META-INF/mods.toml 里的 modId 一致。
+        create("sbwloadertest") {
+            sourceSet(loaderTest)
         }
     }
 
@@ -265,6 +280,10 @@ dependencies {
         }
     }
 
+    // loaderTest 夹具要 import @TestLoaderTarget 注解类：只给编译期可见，
+    // 运行期由 superbwarfare 本体提供（它在游戏的 module path 上）。
+    add(loaderTest.compileOnlyConfigurationName, sourceSets.main.get().output)
+
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
 
     jijImplement("top.theillusivec4.curios:curios-forge:5.14.1+1.20.1")
@@ -443,3 +462,9 @@ tasks.named<Test>("test") {
         showStandardStreams = true
     }
 }
+
+// 保证测试插件 mod 的 classes / processResources 输出在启动前就位
+tasks.matching { it.name in listOf("runClient", "runServer", "runData", "runGameTestServer") }
+    .configureEach {
+        dependsOn(loaderTest.classesTaskName, loaderTest.processResourcesTaskName)
+    }

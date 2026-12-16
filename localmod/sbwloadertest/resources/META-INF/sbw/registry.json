@@ -1,0 +1,27 @@
+{
+  "FormatVersion": 1,
+  "Items": {
+    "test": {
+      "Rarity": "common",
+      "ItemTabs": ["superbwarfare:item"]
+    }
+  },
+  "Guns": {
+    "ak_74": {
+      "ItemTabs": ["superbwarfare:guns"]
+    }
+  },
+  "Attachments": {
+    "charm_loader_senpai": {
+      "Rarity": "superb",
+      "ItemTabs": ["superbwarfare:attachment"]
+    }
+  },
+  "Vehicles": {
+    "tom_7": {
+      "Width": 1.05,
+      "Height": 1.0,
+      "CreativeContainer": true
+    }
+  }
+}
