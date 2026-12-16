@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.network.message.send.CloseTurretTargetingMess
 import com.atsuishio.superbwarfare.network.message.send.CopyTurretTargetingMessage
 import com.atsuishio.superbwarfare.serialization.ByteBufDecoder
 import com.atsuishio.superbwarfare.serialization.ByteBufEncoder
+import com.atsuishio.superbwarfare.sound.SpatialAudioMessage
 import kotlinx.serialization.serializer
 import net.minecraft.network.FriendlyByteBuf
 import java.util.function.BiConsumer
@@ -54,6 +55,12 @@ fun initializeNetwork() {
     playToClient<MountedGunSoundMessage>()
     registerTurretTargetingPayloads()
     playToClient<VehicleLaserMessage>()
+    registerManualPayload(
+        SpatialAudioMessage::class.java,
+        BiConsumer { value, buf -> value.writeTo(buf) },
+        Function { buf -> SpatialAudioMessage.readFrom(buf) },
+        false,
+    )
 }
 
 private fun <T : PacketPayload> registerManualPayload(

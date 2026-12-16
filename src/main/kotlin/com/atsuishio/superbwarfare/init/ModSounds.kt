@@ -226,6 +226,10 @@ object ModSounds {
     @JvmField val LAOWU = register("laowu")
     @JvmField val LAOWU_SINGLE = register("laowu_single")
     @JvmField val REFLECTIONS = register("reflections")
+
+    @JvmField val BLACK_HOLE_START = register("black_hole_start")
+    @JvmField val BLACK_HOLE_LOOP = register("black_hole_loop")
+    @JvmField val BLACK_HOLE_EXPLOSION = register("black_hole_explosion")
     // @formatter:on
 
     fun register(name: String): RegistryObject<SoundEvent> =

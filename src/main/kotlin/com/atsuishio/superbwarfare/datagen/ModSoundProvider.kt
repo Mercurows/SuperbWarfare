@@ -495,7 +495,8 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- gun/reforging --------------------
         group(
             "gun/reforging", "reforging_fire", "reforging_fire_3p", "reforging_fire_laser",
-            "reforging_fire_3p_laser", "reforging_fire_lightning", "reforging_fire_3p_lightning"
+            "reforging_fire_3p_laser", "reforging_fire_lightning", "reforging_fire_3p_lightning",
+            "black_hole_start", "black_hole_loop", "black_hole_explosion"
         )
         register(
             "lightning_ball_attack", "gun/reforging/lightning_ball_attack_1", "gun/reforging/lightning_ball_attack_2",
