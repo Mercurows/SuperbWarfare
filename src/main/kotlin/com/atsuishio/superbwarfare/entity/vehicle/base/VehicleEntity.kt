@@ -1,6 +1,12 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.event.ManualAircraftControls
+import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
+import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import cn.solarmoon.spark_core.physics.SkipDefaultPawn
+import cn.solarmoon.spark_core.physics.PhysicsVehicle
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
@@ -141,7 +147,7 @@ import kotlin.math.*
 
 open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEntityType, pLevel),
     VehiclePropertyModifier, HasCustomInventoryScreen, OBBEntity, BasicGeoVehicleEntity, IBvrSyncableEntity,
-    IEntityAdditionalSpawnData {
+    IEntityAdditionalSpawnData, SkipDefaultPawn, PhysicsVehicle {
 
     val anim: VehicleAnimationInstance<VehicleEntity>? =
         if (pLevel.isClientSide) VehicleAnimationInstance.create(this) else null
@@ -542,14 +548,24 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun getTurretYawO(index: Int): Float = getTurret(index)?.yawO ?: 0f
 
-    /** 渲染/脚本用插值角度 */
+    /** 渲染/脚本用插值角度（物理托管主炮塔优先返回 60 Hz 物理权威角，保证 fh_77bw.js 等脚本与物理炮管严丝合缝） */
     open fun getTurretYaw(index: Int, partialTicks: Float): Float {
         val turret = getTurret(index) ?: return 0f
+        if (turret === mainTurretRuntime()) {
+            VehiclePhysics.articulationState(this, partialTicks)?.let {
+                return Math.toDegrees(it.turretYawRad.toDouble()).toFloat()
+            }
+        }
         return Mth.lerp(partialTicks, turret.yawO, turret.yaw)
     }
 
     open fun getTurretPitch(index: Int, partialTicks: Float): Float {
         val turret = getTurret(index) ?: return 0f
+        if (turret === mainTurretRuntime()) {
+            VehiclePhysics.articulationState(this, partialTicks)?.let {
+                return Math.toDegrees(it.barrelPitchRad.toDouble()).toFloat()
+            }
+        }
         return Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
     }
 
@@ -596,6 +612,21 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun controlsAnyTurret(seatIndex: Int): Boolean =
         controlledTurretIds(seatIndex).isNotEmpty()
 
+    /** 主物理炮塔运行时：优先取 id="main"，否则取首个炮塔。 */
+    open fun mainTurretRuntime(): VehicleTurretRuntime? =
+        turretRuntime("main") ?: turrets.firstOrNull()
+
+    /** 主物理炮塔 Id，无炮塔时返回 null。 */
+    open fun mainTurretIdOrNull(): String? = mainTurretRuntime()?.def?.id
+
+    /** 判断某座位是否控制指定炮塔 Id。 */
+    open fun seatControlsTurret(seatIndex: Int, turretId: String): Boolean =
+        seatIndex >= 0 && controlledTurretIds(seatIndex).contains(turretId)
+
+    /** 解析指定炮塔定义的炮管枢轴（相对炮塔枢轴）。 */
+    open fun resolvedTurretBarrelPos(def: TurretInfo): Vec3 =
+        turretRuntime(def.id)?.barrelPos ?: Vec3.ZERO
+
     /** 客户端：把鼠标增量分发给该额外炮塔的直接输入 */
     open fun addTurretDirectInput(id: String, yawDeg: Float, pitchDeg: Float) {
         if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
@@ -637,46 +668,89 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         val pitchInput = Mth.clamp(turret.directPitchInput, -89f, 89f)
         turret.directYawInput = 0f
         turret.directPitchInput = 0f
+
+        // 普通四旋翼无人机单轴稳像云台：仅接受纯标量俯仰增量，彻底切断相机 upVector 正反馈闭环。
+        if (computed().engineType == EngineType.DRONE) {
+            val (minPitch, maxPitch) = turretPitchRangeFor(turret)
+            val maxPitchStep = (turretPitchSpeedFor(turret) * 2.5f).coerceAtLeast(15f)
+            val clampedDelta = Mth.clamp(pitchInput, -maxPitchStep, maxPitchStep)
+            turret.yaw = 0f
+            turret.pitch = Mth.clamp(turret.pitch + clampedDelta, minPitch, maxPitch)
+            turret.servoTargetYaw = 0f
+            turret.servoTargetPitch = turret.pitch
+            turret.servoTargetActive = true
+            turret.worldAimDir = null
+            turret.directYawVelocity = 0f
+            turret.directPitchVelocity = 0f
+            turret.directAimInitialized = true
+            return
+        }
         val hasInput = yawInput != 0f || pitchInput != 0f
         val released = !hasInput && turret.directInputHeld
         turret.directInputHeld = hasInput
-        if (hasInput) turret.directCoast = null
+        turret.directCoast = null
         if (released) turret.directAimAccumYaw = 0f
-        // 即使没有鼠标输入也要继续解算：车体旋转时要保持炮塔的世界朝向（双稳）。
+
+        val stabilizer = stabilizerTypeFor(turret)
+        val hasYawStab = stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE
+        val hasPitchStab = stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE ||
+            stabilizer == com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.VERTICAL
 
         val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, 1f))
         hullRot.setTranslation(0.0, 0.0, 0.0)
         val hullUp = hullRot.transformDirection(Vector3d(0.0, 1.0, 0.0))
 
-        // 先把上一 tick 实际炮管方向与用户转速搬到当前车体坐标系。
-        // 稳定补偿不参与惯性减速，否则松开鼠标会把反向补偿当成瞄准惯性。
-        if (!turret.directAimInitialized) turret.directCoast = null
-        // 非双稳炮塔：aim 跟随车体一起旋转，炮塔相对车体的角度保持不变。
-        if (!turret.def.stabilized) {
-            val previousHull = turret.directPreviousRotation
-            if (previousHull != null && turret.directAimInitialized) {
-                DirectAimMath.followMount(turret.directAimRotation, previousHull, hullRot)
-            }
-        }
-        val previousYaw = turret.yaw
-        val previousPitch = turret.pitch
-        val motion = if (turret.def.stabilized) {
-            DirectAimMath.stabilize(
-                turret.directPreviousRotation.takeIf { turret.directAimInitialized }, hullRot,
-                turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
-            )
+        val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
+        val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this, 1f) else null
+        val (yawMin, yawMax) = turretYawRangeFor(turret)
+        val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
+        val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(yawMin, yawMax)
+
+        // 物理托管主炮塔（决策 A3）：以物理权威实测角作为当前炮管参考基准，1P 视角死锁物理炮管，绝不抢跑穿墙。
+        val actualYaw = if (solved != null) {
+            Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
         } else {
-            DirectAimMath.Motion(
-                DirectAimMath.Angles(turret.yaw, turret.pitch),
-                turret.directYawVelocity, turret.directPitchVelocity
-            )
+            turret.yaw
         }
-        turret.yaw = motion.angles.yaw
-        turret.pitch = motion.angles.pitch
-        turret.directYawVelocity = motion.yawVelocity
-        turret.directPitchVelocity = motion.pitchVelocity
-        val stabilizedYaw = turret.yaw
-        val stabilizedPitch = turret.pitch
+        val actualPitch = if (solved != null) {
+            Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
+        } else {
+            turret.pitch
+        }
+
+        // 稳像坐标系传承：
+        // - TWO_PLANE：directAimRotation 锁定在世界系，天然双向稳像；
+        // - VERTICAL：偏航随车体旋转，俯仰保留世界仰角；
+        // - NONE：双轴随车体整转。
+        if (turret.directAimInitialized) {
+            val previousHull = turret.directPreviousRotation
+            if (previousHull != null && !hasYawStab) {
+                if (!hasPitchStab) {
+                    DirectAimMath.followMount(turret.directAimRotation, previousHull, hullRot)
+                } else {
+                    val prevAimWorld = turret.directAimRotation.transform(Vector3d(0.0, 0.0, 1.0))
+                    val targetWorldY = prevAimWorld.y.coerceIn(-1.0, 1.0)
+                    val keptYaw = turret.directTargetAngles.yaw
+                    val yawRad = Math.toRadians(keptYaw.toDouble())
+                    val fwd = hullRot.transformDirection(Vector3d(kotlin.math.sin(yawRad), 0.0, kotlin.math.cos(yawRad)))
+                    val r = kotlin.math.hypot(fwd.y, hullUp.y)
+                    val nextPitch = if (r > 1.0e-4) {
+                        val phi = kotlin.math.atan2(fwd.y, hullUp.y)
+                        val pitchRad = phi - kotlin.math.asin((targetWorldY / r).coerceIn(-1.0, 1.0))
+                        Math.toDegrees(pitchRad).toFloat().coerceIn(pitchMin, pitchMax)
+                    } else {
+                        turret.directTargetAngles.pitch
+                    }
+                    turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, keptYaw, nextPitch))
+                    turret.directTargetAngles = DirectAimMath.Angles(keptYaw, nextPitch)
+                }
+            }
+        } else {
+            // 完整 yaw/pitch 姿态保留极点处的 right/up，不从平行的 up/forward 重建。
+            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, actualYaw, actualPitch))
+            turret.directTargetAngles = DirectAimMath.Angles(actualYaw, actualPitch)
+            turret.directAimInitialized = true
+        }
 
         // 飞行器用相机屏幕轴，避免倒飞/大滚转时鼠标轴错乱；地面载具坚持车体上方向，
         // 否则第一人称抬头/低头时绕倾斜的相机 up 旋转会把水平鼠标输入变成炮塔自旋。
@@ -689,89 +763,115 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             if (camUp.lengthSquared() > 1.0E-8f) {
                 inputUp = Vector3d(camUp.x.toDouble(), camUp.y.toDouble(), camUp.z.toDouble()).normalize()
             }
-            // 相机直接提供完整屏幕轴，不能用 up × 滞后的目标方向替代屏幕 right。
             val camRight = camera.leftVector
             if (camRight.lengthSquared() > 1.0E-8f) {
                 inputRight = Vector3d(camRight.x.toDouble(), camRight.y.toDouble(), camRight.z.toDouble()).normalize()
             }
         }
 
-        if (!turret.directAimInitialized) {
-            // 完整 yaw/pitch 姿态保留极点处的 right/up，不从平行的 up/forward 重建。
-            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, turret.yaw, turret.pitch))
-            turret.directTargetAngles = DirectAimMath.Angles(turret.yaw, turret.pitch)
-            turret.directAimInitialized = true
+        var yawSpeed = turretYawSpeedFor(turret)
+        var pitchSpeed = turretPitchSpeedFor(turret)
+        if (turret.damaged) {
+            yawSpeed *= 0.2f
+            pitchSpeed *= 0.2f
         }
-        val (yawMin, yawMax) = turretYawRangeFor(turret)
-        val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
-        val yawSpeed = turretYawSpeedFor(turret)
-        val pitchSpeed = turretPitchSpeedFor(turret)
+        if (turret === mainTurretRuntime()) {
+            val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
+            if (physicalRates != null) {
+                yawSpeed = minOf(yawSpeed, physicalRates.first)
+                pitchSpeed = minOf(pitchSpeed, physicalRates.second)
+            }
+        }
+
         val target = DirectAimMath.applyInput(
-            turret.directAimRotation, hullRot, DirectAimMath.Angles(turret.yaw, turret.pitch),
+            turret.directAimRotation, hullRot, DirectAimMath.Angles(actualYaw, actualPitch),
             yawInput, pitchInput, inputUp, useCameraFrame,
             DirectAimMath.Limits(yawMin, yawMax, pitchMin, pitchMax), inputRight, turret.directTargetAngles,
             maxCameraStep = kotlin.math.hypot(yawSpeed.toDouble(), pitchSpeed.toDouble()).toFloat()
         )
-        turret.directTargetAngles = target.angles
         var targetYaw = target.angles.yaw
         var targetPitch = target.angles.pitch
 
-        val yawAccel = maxOf(yawSpeed * 0.18f, 0.02f)
-        val pitchAccel = maxOf(pitchSpeed * 0.18f, 0.02f)
+        // 物理撞墙防风积：受阻时仅截断向受阻同侧的超前目标（最多 0.5° 轻压探测），
+        // 鼠标向未受阻反方向移动则 100% 放行，立即带动炮塔与 1P 视角平滑脱困。
+        var clampedByObstacle = false
+        if (solved != null) {
+            if (solved.turretBlockedDirection != 0) {
+                val boundedYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                    targetYaw,
+                    actualYaw,
+                    solved.turretBlockedDirection,
+                    continuousYaw,
+                    maxAdvanceDeg = 0.5f,
+                )
+                if (boundedYaw != targetYaw) {
+                    targetYaw = boundedYaw
+                    clampedByObstacle = true
+                }
+            }
+            if (solved.barrelBlockedDirection != 0) {
+                val boundedPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                    targetPitch,
+                    actualPitch,
+                    solved.barrelBlockedDirection,
+                    continuous = false,
+                    maxAdvanceDeg = 0.5f,
+                ).coerceIn(pitchMin, pitchMax)
+                if (boundedPitch != targetPitch) {
+                    targetPitch = boundedPitch
+                    clampedByObstacle = true
+                }
+            }
+            if (clampedByObstacle) {
+                turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, targetYaw, targetPitch))
+            }
+        }
 
-        if (!hasInput && turret.def.stabilized) {
-            // 在释放瞬间冻结坐标系，只对用户瞄准转速做渐出；每 tick 重新解算当前车体角。
-            val coast = turret.directCoast ?: DirectAimCoast(
-                hullRot, turret.yaw, turret.pitch, turret.directYawVelocity, turret.directPitchVelocity
-            ).also { turret.directCoast = it }
-            val next = coast.step(hullRot, turret.yaw, yawAccel, pitchAccel, turret.pitch)
-            targetYaw = Mth.clamp(next.yaw, yawMin, yawMax)
-            targetPitch = Mth.clamp(next.pitch, pitchMin, pitchMax)
-            turret.directYawVelocity = next.yaw - turret.yaw
-            turret.directPitchVelocity = next.pitch - turret.pitch
+        // 保留持久化目标方向（松开鼠标绝不蒸发未追完的目标，让炮塔匀速无过冲追至终点停准）
+        turret.directTargetAngles = DirectAimMath.Angles(targetYaw, targetPitch)
+        turret.servoTargetYaw = targetYaw
+        turret.servoTargetPitch = targetPitch
+        turret.servoTargetActive = true
+        val aimWorld = turret.directAimRotation.transform(Vector3d(0.0, 0.0, 1.0))
+        turret.worldAimDir = if (aimWorld.lengthSquared() > 1.0e-10) {
+            aimWorld.normalize()
+            Vec3(aimWorld.x, aimWorld.y, aimWorld.z)
         } else {
-            val targetYawStep = Mth.clamp(targetYaw - turret.yaw, -yawSpeed, yawSpeed)
-            val targetPitchStep = Mth.clamp(targetPitch - turret.pitch, -pitchSpeed, pitchSpeed)
-            turret.directYawVelocity = approachAngleVelocity(
-                turret.directYawVelocity, targetYawStep, yawAccel, yawSpeed
-            )
-            turret.directPitchVelocity = approachAngleVelocity(
-                turret.directPitchVelocity, targetPitchStep, pitchAccel, pitchSpeed
-            )
+            null
         }
 
-        val remainingYaw = targetYaw - turret.yaw
-        val remainingPitch = targetPitch - turret.pitch
-        val appliedYaw = clampStepToRemaining(turret.directYawVelocity, remainingYaw)
-        val appliedPitch = clampStepToRemaining(turret.directPitchVelocity, remainingPitch)
-        turret.directYawVelocity = appliedYaw
-        turret.directPitchVelocity = appliedPitch
-        turret.yaw += appliedYaw
-        turret.pitch += appliedPitch
-        if (appliedYaw == 0f) turret.directYawVelocity = 0f
-        if (appliedPitch == 0f) turret.directPitchVelocity = 0f
-        val slewed = DirectAimMath.limitSlew(
-            previousYaw, previousPitch, turret.yaw, turret.pitch, yawSpeed, pitchSpeed, continuousYaw = true
-        )
-        turret.yaw = slewed.yaw
-        turret.pitch = slewed.pitch
-        clampTurretRuntime(turret)
-        turret.directYawVelocity = clampStepToRemaining(
-            turret.directYawVelocity, turret.yaw - stabilizedYaw
-        )
-        turret.directPitchVelocity = clampStepToRemaining(turret.directPitchVelocity, turret.pitch - stabilizedPitch)
-        // 达到硬限位时立即清除该轴向外的惯性，不把越极点预测带入下一 tick。
-        turret.directYawVelocity = DirectAimMath.stopAtLimits(turret.yaw, turret.directYawVelocity, yawMin, yawMax)
-        turret.directPitchVelocity = DirectAimMath.stopAtLimits(turret.pitch, turret.directPitchVelocity, pitchMin, pitchMax)
-        turret.directCoast?.accept(hullRot, turret.yaw, turret.pitch)
+        if (solved != null) {
+            // 物理托管主炮塔：逻辑角紧贴 60 Hz 物理权威实测角，1P 视角/炮管/碰撞箱同源无滞后。
+            turret.yaw = actualYaw
+            turret.pitch = actualPitch
+            turret.directYawVelocity = 0f
+            turret.directPitchVelocity = 0f
+        } else {
+            // 非物理副炮塔/未入物理载具：按固定最大角速度匀速直追持久化目标，零过冲、无滑行回弹。
+            val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
+                turret.yaw, targetYaw, yawMin, yawMax, continuousYaw
+            )
+            val stepY = Mth.clamp(safeDeltaY, -yawSpeed, yawSpeed)
+            val stepP = Mth.clamp(targetPitch - turret.pitch, -pitchSpeed, pitchSpeed)
+            turret.yaw += stepY
+            turret.pitch += stepP
+            turret.directYawVelocity = stepY
+            turret.directPitchVelocity = stepP
+            clampTurretRuntime(turret)
+        }
         turret.directPreviousRotation = Matrix4d(hullRot)
+    }
 
-        // 滑行每 tick 更新世界 aim，结束后仍保留最终世界方向，既不回弹也不重新带入车体转动。
-        // 限位时投影，避免越限累积。
-        if (!hasInput || target.clamped) {
-            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, turret.yaw, turret.pitch))
-            turret.directTargetAngles = DirectAimMath.Angles(turret.yaw, turret.pitch)
-        }
+    private fun rawTargetYawOr(local: Vector3d, fallback: Float): Float {
+        val horizontal = kotlin.math.hypot(local.x, local.z)
+        return if (horizontal > 1.0E-4) kotlin.math.atan2(local.x, local.z).let { java.lang.Math.toDegrees(it).toFloat() } else fallback
+    }
+
+    fun stabilizerTypeFor(turret: VehicleTurretRuntime): com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType {
+        val id = VehicleData.getRegistryId(type)
+        return com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.resolveStabilizerType(
+            id, computed().engineType, turret.def
+        )
     }
 
 
@@ -882,8 +982,16 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         turret.pitch = Mth.clamp(turret.pitch, minPitch, maxPitch)
     }
 
-    /** 服务端：接收客户端直接控制的额外炮塔绝对角 */
-    open fun applyDirectTurretRequest(turretId: String, active: Boolean, yRot: Float, xRot: Float) {
+    /** 服务端：接收客户端直接控制的额外炮塔目标角与世界瞄准方向，严格限位与防风积后立即推送 60 Hz 物理伺服。 */
+    open fun applyDirectTurretRequest(
+        turretId: String,
+        active: Boolean,
+        yRot: Float,
+        xRot: Float,
+        worldAimX: Float = Float.NaN,
+        worldAimY: Float = Float.NaN,
+        worldAimZ: Float = Float.NaN,
+    ) {
         val turret = turretRuntime(turretId) ?: return
         if (!active) {
             turret.directActive = false
@@ -895,9 +1003,90 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             return
         }
         turret.directActive = true
-        turret.yaw = yRot
-        turret.pitch = xRot
+        val (yawMin, yawMax) = turretYawRangeFor(turret)
+        val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
+        val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(yawMin, yawMax)
+
+        val validWorldAim = worldAimX.isFinite() && worldAimY.isFinite() && worldAimZ.isFinite() &&
+            (worldAimX * worldAimX + worldAimY * worldAimY + worldAimZ * worldAimZ) > 1.0e-6f
+        val parsedWorldAim = if (validWorldAim) {
+            Vec3(worldAimX.toDouble(), worldAimY.toDouble(), worldAimZ.toDouble()).normalize()
+        } else {
+            null
+        }
+
+        val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
+        val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this) else null
+        if (isManagedMain && solved != null) {
+            // 物理托管主炮塔：直接下发持久化最终目标角（不做 20 Hz 阶梯切片以彻底消灭惯性过冲），
+            // 由 60 Hz 物理伺服按真实电机恒定角速度匀速逼近并精准零过冲停准；
+            // 服务端逻辑角同步追随物理实测角，保证炮口/OBB/碰撞箱同源一致。
+            val solvedYaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
+            val solvedPitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
+            val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
+                solvedYaw, yRot, yawMin, yawMax, continuousYaw
+            )
+            var goalYaw = (solvedYaw + safeDeltaY).coerceIn(yawMin, yawMax)
+            var goalPitch = xRot.coerceIn(pitchMin, pitchMax)
+            goalYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                goalYaw,
+                solvedYaw,
+                solved.turretBlockedDirection,
+                continuousYaw,
+                maxAdvanceDeg = 0.5f,
+            ).coerceIn(yawMin, yawMax)
+            goalPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                goalPitch,
+                solvedPitch,
+                solved.barrelBlockedDirection,
+                continuous = false,
+                maxAdvanceDeg = 0.5f,
+            ).coerceIn(pitchMin, pitchMax)
+
+            turret.servoTargetYaw = goalYaw
+            turret.servoTargetPitch = goalPitch
+            turret.servoTargetActive = true
+            turret.worldAimDir = parsedWorldAim
+            turret.yaw = solvedYaw.coerceIn(yawMin, yawMax)
+            turret.pitch = solvedPitch
+            clampTurretRuntime(turret)
+            if (!level().isClientSide && hasTurret()) {
+                VehiclePhysics.syncAim(this)
+            }
+            return
+        }
+
+        // 非物理副炮塔或未组装物理体：按物理/配置限速匀速步进（保留 1.35× 网络抖动容差，杜绝瞬间跳变）
+        var maxYawStep = turretYawSpeedFor(turret) * 1.35f
+        var maxPitchStep = turretPitchSpeedFor(turret) * 1.35f
+        if (turret.damaged) {
+            maxYawStep *= 0.2f
+            maxPitchStep *= 0.2f
+        }
+        if (turret === mainTurretRuntime()) {
+            val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
+            if (physicalRates != null) {
+                maxYawStep = minOf(maxYawStep, physicalRates.first * 1.35f)
+                maxPitchStep = minOf(maxPitchStep, physicalRates.second * 1.35f)
+            }
+        }
+        val yawStep = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
+            turret.yaw, yRot, yawMin, yawMax, continuousYaw
+        ).coerceIn(-maxYawStep, maxYawStep)
+        val clampedTargetPitch = xRot.coerceIn(pitchMin, pitchMax)
+        val pitchStep = (clampedTargetPitch - turret.pitch).coerceIn(-maxPitchStep, maxPitchStep)
+
+        turret.yaw += yawStep
+        turret.pitch += pitchStep
+        turret.servoTargetYaw = turret.yaw
+        turret.servoTargetPitch = turret.pitch
+        turret.servoTargetActive = false
+        turret.worldAimDir = parsedWorldAim
         clampTurretRuntime(turret)
+
+        if (turret === mainTurretRuntime() && !level().isClientSide && hasTurret()) {
+            VehiclePhysics.syncAim(this)
+        }
     }
 
     /** 额外炮塔每 tick 更新：服务端按控制座位视线/自动瞄准，客户端消费同步角。 */
@@ -907,17 +1096,26 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val states = turretStates
             val local = mc.player
             val seatIndex = if (local == null) -1 else getSeatIndex(local)
+            val freeCam = local != null && ClientEventHandler.isFreeCam(local)
             val directMode = mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle ||
-                    seatHasThirdPersonBone(seatIndex)
-            val canDirect = directMode && local != null &&
-                    !ClientEventHandler.isFreeCam(local)
+                    seatHasThirdPersonBone(seatIndex) || computed().engineType == EngineType.DRONE
+            val canDirect = (directMode || freeCam) && local != null
             val pilotSeat = !isDroneEngine && seatIndex == 0 && isAerialVehicle && !pilotCanControlTurrets
             val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
             val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
                 val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
                 if (isLocalDirect) {
-                    applyTurretDirectInput(turret)
+                    if (freeCam) {
+                        // 按住自由视角（C）：冻结玩家鼠标输入，仅保留稳像维持原目标方向，绝不被自由视角带偏炮塔
+                        turret.directYawInput = 0f
+                        turret.directPitchInput = 0f
+                        if (turret.directAimInitialized) {
+                            applyTurretDirectInput(turret)
+                        }
+                    } else {
+                        applyTurretDirectInput(turret)
+                    }
                     // 直接控制只同步健康/燃烧状态，不回写客户端预测角度。
                     if (states.contains(turret.def.id, 10)) {
                         val tag = states.getCompound(turret.def.id)
@@ -929,8 +1127,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                         if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
                         if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
                     }
-                    // 第三人称瞄准也使用炮管视角，同步操控者朝向以免退出瞄准时跳回旧视角。
-                    if (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {
+                    // 决策 A3：非自由视角且非无人机时，1P/开镜玩家朝向严格锁死在物理炮管朝向上，受阻时同步卡停绝不可穿墙。
+                    if (!freeCam && computed().engineType != EngineType.DRONE &&
+                        (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle)
+                    ) {
                         syncLocalPlayerViewToTurret(turret)
                     }
                 } else {
@@ -938,6 +1138,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     turret.directInputHeld = false
                     turret.directYawInput = 0f
                     turret.directPitchInput = 0f
+                    turret.servoTargetActive = false
+                    turret.worldAimDir = null
                     if (states.contains(turret.def.id, 10)) {
                         val tag = states.getCompound(turret.def.id)
                         val sy = tag.getFloat("Yaw")
@@ -986,36 +1188,104 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             if (turret.directActive && controller !is Player) {
                 turret.directActive = false
             }
+            if (controller !is Player) {
+                turret.servoTargetActive = false
+                turret.worldAimDir = null
+            }
             if (!turret.directActive && controller is Mob && !turret.damaged) {
                 aiTurretTarget(turret.def.id)?.let { target ->
                     turretAutoAimFromUuid(target, controller, turret.def.id)
                 }
             }
             val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle && !pilotCanControlTurrets
+            if (turret.directActive && controller is Player && turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)) {
+                // 1P 物理托管主炮塔在包间隔 tick 保持服务端逻辑角与物理实测角一致
+                val solved = VehiclePhysics.solvedArticulationState(this)
+                if (solved != null) {
+                    val (yawMin, yawMax) = turretYawRangeFor(turret)
+                    val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
+                    turret.yaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat().coerceIn(yawMin, yawMax)
+                    turret.pitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
+                }
+            }
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
                 val hull = Matrix4d(getTurretMountTransformById(id, 1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
                 val invHull = hull.invert()
                 val view = controller.getViewVector(1f)
-                val local = invHull.transformDirection(Vector3d(view.x, view.y, view.z))
-                val targetYaw = Math.toDegrees(Math.atan2(local.x, local.z)).toFloat()
-                val targetPitch = Math.toDegrees(
-                    Math.asin((-local.y).coerceIn(-1.0, 1.0))
-                ).toFloat()
-                val scale = if (turret.damaged) 0.2f else 1f
-                val yawSpeed = turretYawSpeedFor(turret) * scale
-                val pitchSpeed = turretPitchSpeedFor(turret) * scale
-                turret.yaw += Mth.clamp(
-                    Mth.wrapDegrees(targetYaw - turret.yaw),
-                    -yawSpeed,
-                    yawSpeed
-                )
-                turret.pitch += Mth.clamp(
-                    targetPitch - turret.pitch,
-                    -pitchSpeed,
-                    pitchSpeed
-                )
-                clampTurretRuntime(turret)
+                val normView = if (view.lengthSqr() > 1.0e-10) view.normalize() else null
+                val (yawMin, yawMax) = turretYawRangeFor(turret)
+                val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
+                val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                    .isContinuousYaw(yawMin, yawMax)
+
+                val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
+                val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this) else null
+                if (isManagedMain && solved != null) {
+                    // 3P 物理托管主炮塔：直接将玩家真实视线目标（最终角 + 世界方向）下发给 60 Hz 伺服与稳像仪！
+                    // 彻底消除 20 Hz 阶梯切片导致的惯性转过头再回正，且撞墙受阻时向未受阻反向立即满额力矩脱困。
+                    val solvedYaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
+                    val solvedPitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
+                    val (rawTargetYaw, rawTargetPitch) = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                        .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, solvedYaw)
+                    val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
+                        solvedYaw, rawTargetYaw, yawMin, yawMax, continuousYaw
+                    )
+                    var goalYaw = (solvedYaw + safeDeltaY).coerceIn(yawMin, yawMax)
+                    var goalPitch = rawTargetPitch.coerceIn(pitchMin, pitchMax)
+                    goalYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                        goalYaw,
+                        solvedYaw,
+                        solved.turretBlockedDirection,
+                        continuousYaw,
+                        maxAdvanceDeg = 0.5f,
+                    ).coerceIn(yawMin, yawMax)
+                    goalPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                        goalPitch,
+                        solvedPitch,
+                        solved.barrelBlockedDirection,
+                        continuous = false,
+                        maxAdvanceDeg = 0.5f,
+                    ).coerceIn(pitchMin, pitchMax)
+
+                    turret.servoTargetYaw = goalYaw
+                    turret.servoTargetPitch = goalPitch
+                    turret.servoTargetActive = true
+                    turret.worldAimDir = normView
+                    turret.yaw = solvedYaw.coerceIn(yawMin, yawMax)
+                    turret.pitch = solvedPitch
+                    clampTurretRuntime(turret)
+                    if (hasTurret()) {
+                        VehiclePhysics.syncAim(this)
+                    }
+                } else {
+                    val (targetYaw, targetPitch) = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                        .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, turret.yaw)
+                    val scale = if (turret.damaged) 0.2f else 1f
+                    var yawSpeed = turretYawSpeedFor(turret) * scale
+                    var pitchSpeed = turretPitchSpeedFor(turret) * scale
+                    if (turret === mainTurretRuntime()) {
+                        val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
+                        if (physicalRates != null) {
+                            yawSpeed = minOf(yawSpeed, physicalRates.first)
+                            pitchSpeed = minOf(pitchSpeed, physicalRates.second)
+                        }
+                    }
+                    val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
+                        turret.yaw, targetYaw, yawMin, yawMax, continuousYaw
+                    )
+                    turret.yaw += Mth.clamp(safeDeltaY, -yawSpeed, yawSpeed)
+                    turret.pitch += Mth.clamp(
+                        targetPitch - turret.pitch,
+                        -pitchSpeed,
+                        pitchSpeed
+                    )
+                    turret.servoTargetYaw = turret.yaw
+                    turret.servoTargetPitch = turret.pitch
+                    turret.servoTargetActive = false
+                    turret.worldAimDir = normView
+                    clampTurretRuntime(turret)
+                }
             }
 
             if (turret.burnTimer > 0) turret.burnTimer--
@@ -1055,7 +1325,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return 0f
     }
 
-    /** 直接鼠标控炮时，第一人称及瞄准视角追随炮塔，鼠标增量只驱动炮塔，不反向影响瞄准。 */
+    /**
+     * Client only: the lay predicted for the local gunner. Presentation shows it instead of the
+     * solved or commanded angles; aiming and simulation never read it. Null everywhere else.
+     */
+    @Volatile
+    var predictedGunLay: GunAngles? = null
+
+    /** 直接鼠标控炮时，柔和同步玩家实体朝向至瞄准意图（而非滞后物理炮口），避免退出瞄准跳回旧视角且绝不锁死鼠标。 */
     private fun syncLocalPlayerViewToTurret(turret: VehicleTurretRuntime) {
         val local = mc.player ?: return
         val vec = getBarrelVectorById(turret.def.id, 1f)
@@ -1068,7 +1345,33 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         local.xRot = pitch
     }
 
-open fun saveExtraTurretStates(): CompoundTag {
+    /**
+     * 客户端本地直接控炮（1P / 开镜 / 3P 骨骼相机）时的零延迟主炮塔插值角（度），
+     * 供 [VehiclePhysics.articulationState] 在未撞墙受阻时直接渲染，1:1 还原 SBW 原版跟手感。
+     */
+    internal fun localDirectMainTurretDisplayAnglesDeg(partialTick: Float): Pair<Float, Float>? {
+        if (!level().isClientSide || isWreck || isDroneEngine) return null
+        val main = mainTurretRuntime() ?: return null
+        if (!main.directAimInitialized) return null
+        val local = mc.player ?: return null
+        val seatIndex = getSeatIndex(local)
+        if (seatIndex < 0) return null
+        if (ClientEventHandler.isFreeCam(local)) return null
+        val pilotSeat = seatIndex == 0 && isAerialVehicle
+        if (pilotSeat && !ClientEventHandler.isNacelleControl(local)) return null
+        if (!seatControlsTurret(seatIndex, main.def.id)) return null
+        val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
+            ClientEventHandler.zoomVehicle ||
+            seatHasThirdPersonBone(seatIndex)
+        if (!directMode) return null
+        val yawDiff = Mth.wrapDegrees(main.yaw - main.yawO)
+        val yawDeg = main.yawO + yawDiff * partialTick
+        val pitchDeg = Mth.lerp(partialTick, main.pitchO, main.pitch)
+        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return null
+        return yawDeg to pitchDeg
+    }
+
+    open fun saveExtraTurretStates(): CompoundTag {
         val tag = CompoundTag()
         for (turret in turrets) {
             val t = CompoundTag()
@@ -1173,6 +1476,24 @@ open fun saveExtraTurretStates(): CompoundTag {
     /** 当前正在循环播放的载具动画（数据 `LoopAnimation`），用于判断是否需要切换/停止。 */
     private var playingLoopAnimation: String? = null
 
+    @Transient var physicsRotation: org.joml.Quaternionf? = null
+    @Transient var physicsRotationO: org.joml.Quaternionf? = null
+
+    /** 兼容物理层与碰撞箱对齐测试：若 JSON 中保留了 COLLISION 锚点盒则返回它，否则返回 null。 */
+    open fun getCollisionOBBInfo(): com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo? =
+        computed().obb.firstOrNull { it.part == OBB.Part.COLLISION }
+
+    /** 兼容物理桥接（如 VS 代理区域计算）：返回载具全部 OBB 并集包围盒（无 OBB 时退回 entity.boundingBox）。 */
+    open fun getCombinedAABB(): AABB {
+        val list = getOBBs()
+        if (list.isEmpty()) return boundingBox
+        var merged = OBB.getWorldAABB(list[0])
+        for (i in 1 until list.size) {
+            merged = merged.minmax(OBB.getWorldAABB(list[i]))
+        }
+        return merged
+    }
+
     /** 已警告过的缺失循环动画名，避免每 tick 刷日志。 */
     private var warnedLoopAnimations: MutableSet<String>? = null
 
@@ -1216,7 +1537,40 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
     }
 
+    internal var rollInputMagnitude = 1.0
+        private set
+
+    internal var manualFlightAxes: AircraftAxes? = null
+        private set
+    private var flightToggleHeld = false
+
+    internal fun applyMovementInput(keys: Short, aircraft: AircraftAxes?) {
+        val togglePending = manualFlightAxes != null && upInputDown
+        manualFlightAxes = aircraft
+        if (aircraft == null) {
+            flightToggleHeld = false
+            processInput(keys)
+            return
+        }
+        val engine = computed().engineType
+        val heli = engine == EngineType.HELICOPTER || engine == EngineType.FPV_DRONE
+        mouseInput(AircraftAxes.decode(aircraft.yaw) / AircraftAxes.yawScale(heli),
+            AircraftAxes.decode(aircraft.pitch) / AircraftAxes.pitchScale(heli))
+        val toggle = heli || (engineInfo as? Aircraft)?.hasGear == true && engine == EngineType.AIRCRAFT
+        val effectiveKeys = if (toggle) VehicleMovementMessage.toggleKeys(keys, flightToggleHeld, togglePending) else keys
+        flightToggleHeld = keys.toInt() and VehicleMovementMessage.ACTION_KEY != 0
+        processInput(effectiveKeys)
+    }
+
+    private fun releaseFlightControls() {
+        if (manualFlightAxes != null) {
+            applyMovementInput(0, null)
+            mouseInput(0.0, 0.0)
+        }
+    }
+
     open fun processInput(keys: Short) {
+        rollInputMagnitude = VehicleMovementMessage.rollMagnitude(keys)
         leftInputDown =
             (keys.toInt() and 0b00000001) > 0
         rightInputDown =
@@ -1575,6 +1929,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (index == -1) {
             if (!this.passengers.contains(pPassenger)) return
         } else {
+            if (index == 0) releaseFlightControls()
             orderedPassengers[index] = null
         }
         this.passengers =
@@ -1649,6 +2004,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (orderedPassengers[index] != null) return false
         if (!orderedPassengers.contains(entity)) return false
 
+        if (entity === firstPassenger) releaseFlightControls()
         orderedPassengers[orderedPassengers.indexOf(entity)] = null
         orderedPassengers[index] = entity
 
@@ -1694,6 +2050,39 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun getYaw(tickDelta: Float) = Mth.lerp(tickDelta, yRotO, yRot)
     open fun getPitch(tickDelta: Float) = Mth.lerp(tickDelta, xRotO, xRot)
 
+    /** 权威物理四元数插值结果；未受物理托管时返回 null 以退回原欧拉角路径。 */
+    open fun getPhysicsQuaternion(partialTicks: Float): org.joml.Quaternionf? {
+        if (level().isClientSide) {
+            VehiclePhysics.renderSnapshot(this, partialTicks)?.rigid?.rotation?.let {
+                return org.joml.Quaternionf(it)
+            }
+        }
+        val curr = physicsRotation ?: return null
+        val prev = physicsRotationO ?: return org.joml.Quaternionf(curr)
+        return org.joml.Quaternionf(prev).slerp(curr, partialTicks.coerceIn(0f, 1f)).normalize()
+    }
+
+    /** 基于四元数的无万向节锁人工地平仪俯仰角（度），非物理载具退回 [getPitch]。 */
+    open fun getAttitudePitch(partialTicks: Float): Float {
+        val q = getPhysicsQuaternion(partialTicks) ?: return getPitch(partialTicks)
+        return com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+            .fromQuaternion(q, getYaw(partialTicks), getRoll(partialTicks)).pitchDeg
+    }
+
+    /** 基于四元数的无万向节锁全范围 [-180, 180] 滚转角（度），非物理载具退回 [getRoll]。 */
+    open fun getAttitudeRoll(partialTicks: Float): Float {
+        val q = getPhysicsQuaternion(partialTicks) ?: return getRoll(partialTicks)
+        return com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+            .fromQuaternion(q, getYaw(partialTicks), getRoll(partialTicks)).rollDeg
+    }
+
+    /** 基于四元数的连续水平航向（度），非物理载具退回 [getYaw]。 */
+    open fun getAttitudeYaw(partialTicks: Float): Float {
+        val q = getPhysicsQuaternion(partialTicks) ?: return getYaw(partialTicks)
+        return com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+            .fromQuaternion(q, getYaw(partialTicks), getRoll(partialTicks)).yawDeg
+    }
+
     override fun getViewXRot(partialTicks: Float): Float =
         if (usesQuaternionBody()) getPitch(partialTicks) else super.getViewXRot(partialTicks)
 
@@ -1714,9 +2103,9 @@ open fun saveExtraTurretStates(): CompoundTag {
     open fun isLocalPilot(): Boolean =
         level().isClientSide && getActiveDriver() === net.minecraft.client.Minecraft.getInstance().player
 
-    /** 获取插值后的本体朝向四元数 */
+    /** 获取插值后的本体朝向四元数；物理托管载具优先返回 Bullet 60Hz 权威四元数。 */
     open fun getBodyRotation(partialTicks: Float): Quaternionf =
-        if (usesQuaternionBody()) {
+        getPhysicsQuaternion(partialTicks) ?: if (usesQuaternionBody()) {
             VehicleVecUtils.slerpQuaternion(prevBodyQuat, bodyQuat, partialTicks)
         } else {
             VehicleVecUtils.eulerToQuaternion(
@@ -1727,7 +2116,8 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
     /** 获取当前帧不插值的本体朝向四元数 */
-    open fun getCurrentBodyRotation(): Quaternionf = Quaternionf(bodyQuat)
+    open fun getCurrentBodyRotation(): Quaternionf =
+        physicsRotation?.let { Quaternionf(it) } ?: Quaternionf(bodyQuat)
 
     /** 直接设置本体朝向（出生包/BVR/放置使用）：同时刷新 prev 与派生欧拉角 */
     open fun setBodyRotationDirect(rotation: Quaternionf) {
@@ -2216,23 +2606,33 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (isWreck) return
 
         val gunData = getGunData(weaponName) ?: return
-        val clientShot = if (automationGuard == null) clientShotFor(living, weaponName) else null
+        val delay = gunData.get(GunProp.SHOOT_DELAY_TIME)
+        val clientShot = if (automationGuard == null && delay <= 0) clientShotFor(living, weaponName) else null
         val shotDir = clientShot?.direction ?: getShootVec(weaponName, 1f)
 
-        queueServerWork(gunData.get(GunProp.SHOOT_DELAY_TIME)) {
+        queueServerWork(delay) {
             if (automationGuard?.invoke() == false) return@queueServerWork
             modifyGunData(weaponName) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
-                // Keep the render-frame origin and direction together, including queued/delayed fire.
-                val actualShotDir = clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                // 延迟发射（SHOOT_DELAY_TIME > 0）必须在真正击发刻重新采样当前物理炮口坐标与射向，严禁沿用延迟前冻结旧位姿。
+                val liveShotDir = if (delay > 0) {
+                    boneRuntime.shotDirection(data, 1f) ?: getShootVec(weaponName, 1f)
+                } else {
+                    clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                }
+                val liveShotPos = if (delay > 0) {
+                    getShootPos(weaponName, 1f)
+                } else {
+                    clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f)
+                }
                 data.shoot(
                     ShootParameters(
                         this.ammoSupplier,
                         living,
                         this.level() as ServerLevel,
-                        clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f),
-                        actualShotDir,
+                        liveShotPos,
+                        liveShotDir,
                         data,
                         data.get(GunProp.SPREAD),
                         true,
@@ -2266,20 +2666,29 @@ open fun saveExtraTurretStates(): CompoundTag {
     /** 按武器名发射，同时支持锁定实体 UUID 和指定目标位置 */
     open fun vehicleShoot(living: LivingEntity?, weaponName: String, uuid: UUID?, targetPos: Vec3?) {
         if (isWreck) return
-        val gunData = getGunData(weaponName)
-        val clientShot = clientShotFor(living, weaponName)
+        val gunData = getGunData(weaponName) ?: return
+        val delay = gunData.get(GunProp.SHOOT_DELAY_TIME)
+        val clientShot = if (delay <= 0) clientShotFor(living, weaponName) else null
         val shotDir = clientShot?.direction ?: getShootVec(weaponName, 1f)
 
-        queueServerWork(gunData!!.get(GunProp.SHOOT_DELAY_TIME)) {
+        queueServerWork(delay) {
             modifyGunData(weaponName) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
-                // Keep the render-frame origin and direction together, including queued/delayed fire.
-                val actualShotDir = clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                val liveShotDir = if (delay > 0) {
+                    boneRuntime.shotDirection(data, 1f) ?: getShootVec(weaponName, 1f)
+                } else {
+                    clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                }
+                val liveShotPos = if (delay > 0) {
+                    getShootPos(weaponName, 1f)
+                } else {
+                    clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f)
+                }
                 data.shoot(
                     ShootParameters(
                         this.ammoSupplier, living, this.level() as ServerLevel,
-                        clientShot?.spawnPosition() ?: getShootPos(weaponName, 1f), actualShotDir,
+                        liveShotPos, liveShotDir,
                         data, data.get(GunProp.SPREAD), true,
                         uuid, targetPos
                     )
@@ -2307,23 +2716,32 @@ open fun saveExtraTurretStates(): CompoundTag {
         if (isWreck) return
         val seatIndex = getSeatIndex(living)
 
-        val gunData = getGunData(seatIndex)
-        val clientShot = clientShotFor(living, getGunName(seatIndex))
+        val gunData = getGunData(seatIndex) ?: return
+        val delay = gunData.get(GunProp.SHOOT_DELAY_TIME)
+        val clientShot = if (delay <= 0) clientShotFor(living, getGunName(seatIndex)) else null
         val shotDir = clientShot?.direction ?: getShootVec(living, 1f)
 
-        queueServerWork(gunData!!.get(GunProp.SHOOT_DELAY_TIME)) {
+        queueServerWork(delay) {
             modifyGunData(seatIndex) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
-                // Keep the render-frame origin and direction together, including queued/delayed fire.
-                val actualShotDir = clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                val liveShotDir = if (delay > 0) {
+                    boneRuntime.shotDirection(data, 1f) ?: getShootVec(living, 1f)
+                } else {
+                    clientShot?.direction ?: boneRuntime.shotDirection(data, 1f) ?: shotDir
+                }
+                val liveShotPos = if (delay > 0) {
+                    getShootPos(living, 1f)
+                } else {
+                    clientShot?.spawnPosition() ?: getShootPos(living, 1f)
+                }
                 data.shoot(
                     ShootParameters(
                         this.ammoSupplier,
                         living,
                         this.level() as ServerLevel,
-                        clientShot?.spawnPosition() ?: getShootPos(living, 1f),
-                        actualShotDir,
+                        liveShotPos,
+                        liveShotDir,
                         data,
                         data.get(GunProp.SPREAD),
                         true,
@@ -2356,9 +2774,13 @@ open fun saveExtraTurretStates(): CompoundTag {
 
     open fun afterShoot(gunData: GunData?, shootVec: Vec3) {
         if (gunData != null) {
+            val shootPos = getShootPos(firstPassenger as? LivingEntity, 1f)
+            // A physical recoil slide owns the whole momentum of the shot; never apply both.
+            if (!VehiclePhysics.fireRecoil(this, gunData, shootVec, shootPos)) {
+                VehiclePhysics.impulse(this, shootVec.normalize().scale(-gunData.get(GunProp.RECOIL_FORCE) * computed().physics.recoilScale), shootPos)
+            }
             val recoilForce = gunData.get(GunProp.RECOIL_FORCE)
             if (recoilForce > 0) {
-                // TODO 物理系统接入后使用更好的物理后座系统
                 gunData.shakePlayers(this)
             }
         }
@@ -2747,6 +3169,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     override fun readAdditionalSaveData(compound: CompoundTag) {
+        VehiclePhysics.load(this, compound)
         if (!entityData.get(MOUNT_STATE).isEmpty) mounts.resetGuns()
         entityData.set(MOUNT_STATE, compound.getCompound("MountState").copy())
         VehicleData.from(this).update()
@@ -2909,6 +3332,7 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     public override fun addAdditionalSaveData(compound: CompoundTag) {
+        VehiclePhysics.save(this, compound)
         checkSeatsSize()
         if (!level().isClientSide) automation?.let { compound.put("Automation", it.save()) }
 
@@ -3037,6 +3461,7 @@ open fun saveExtraTurretStates(): CompoundTag {
      * @param tag destination compound tag.
      */
     override fun buildBvrSyncNbt(tag: CompoundTag) {
+        VehiclePhysics.save(this, tag)
         val encodeId = this.encodeId ?: return
         tag.putString("id", encodeId)
         tag.putInt("EntityId", this.id)
@@ -3222,7 +3647,8 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         // 计算减伤后的伤害
         var computedAmount = amount
-        if (!source.`is`(ModTags.DamageTypes.BYPASSES_VEHICLE)) {
+        val classifiedAirImpact = isSelfCollision && isAerialVehicle && VehiclePhysics.handlesAirImpacts(this)
+        if (!classifiedAirImpact && !source.`is`(ModTags.DamageTypes.BYPASSES_VEHICLE)) {
             computedAmount = this.getDamageModifier().compute(this, source, amount)
         }
 
@@ -3361,7 +3787,7 @@ open fun saveExtraTurretStates(): CompoundTag {
      * <p>Throttle strategy:
      * <ul>
      *   <li><b>Watercraft ([EngineInfo.Ship])</b>: Checked every 1 tick (full accuracy for buoyancy).</li>
-     *   <li><b>Airborne ([VehicleType.AIRPLANE], [VehicleType.HELICOPTER], [VehicleType.AIRSHIP])</b>: Checked every 20 ticks.</li>
+     *   <li><b>Aircraft</b>: Sample every tick so brief water entries are visible to flight physics.</li>
      *   <li><b>Ground vehicles</b>: Checked every 4 ticks (0.2s lag is imperceptible).</li>
      * </ul>
      */
@@ -3373,7 +3799,7 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         val interval = when {
             engineInfo is Ship -> 1
-            isAerialVehicle -> 20
+            isAerialVehicle -> 1
 
             else -> 4
         }
@@ -3488,6 +3914,15 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     override fun baseTick() {
+        // Previous-tick rotation must be captured before the physics pose is
+        // applied. Vanilla baseTick copies the *current* rotation into yRotO/xRotO,
+        // which would erase the step begin() just wrote and leave the model
+        // without rotational interpolation.
+        val previousYaw = yRot
+        val previousPitch = xRot
+        this.prevRoll = this.roll
+        this.physicsRotationO = this.physicsRotation?.let { org.joml.Quaternionf(it) }
+        VehiclePhysics.begin(this)
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
         if (!level().isClientSide) boneRuntime.tick()
@@ -3502,7 +3937,13 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
         if (usesQuaternionBody()) {
-            if (this.level().isClientSide) {
+            if (VehiclePhysics.isManaged(this)) {
+                physicsRotationO?.let { prevBodyQuat.set(it).normalize() }
+                physicsRotation?.let {
+                    bodyQuat.set(it).normalize()
+                    bodyQuatInitialized = true
+                }
+            } else if (this.level().isClientSide) {
                 quatPrevPitch = xRot
                 quatPrevYaw = yRot
                 quatPrevRoll = roll
@@ -3629,8 +4070,6 @@ open fun saveExtraTurretStates(): CompoundTag {
         this.wasHeliCrash = this.heliCrash()
         this.wasVehicleSkip = this.vehicleSkip()
 
-        this.prevRoll = this.roll
-
         //        this.wasInCarMusicPlaying = this.inCarMusicPlaying();
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
@@ -3646,7 +4085,9 @@ open fun saveExtraTurretStates(): CompoundTag {
         rightTrackO = this.rightTrack
 
         rudderRotO = this.rudderRot
-        propellerRotO = this.propellerRot
+        if (!VehiclePhysics.managesAirRender(this)) {
+            propellerRotO = this.propellerRot
+        }
 
         if (jumpCoolDown > 0 && onGround()) {
             jumpCoolDown--
@@ -3659,20 +4100,51 @@ open fun saveExtraTurretStates(): CompoundTag {
             collisionCoolDown--
         }
 
-        flap1LRotO = this.flap1LRot
-        flap1RRotO = this.flap1RRot
-        flap1L2RotO = this.flap1L2Rot
-        flap1R2RotO = this.flap1R2Rot
-        flap2LRotO = this.flap2LRot
-        flap2RRotO = this.flap2RRot
-        flap3RotO = this.flap3Rot
+        if (!VehiclePhysics.managesAirRender(this)) {
+            flap1LRotO = this.flap1LRot
+            flap1RRotO = this.flap1RRot
+            flap1L2RotO = this.flap1L2Rot
+            flap1R2RotO = this.flap1R2Rot
+            flap2LRotO = this.flap2LRot
+            flap2RRotO = this.flap2RRot
+            flap3RotO = this.flap3Rot
+        }
         deltaMovementO = deltaMovement
         positionO = position()
         absoluteSpeedO = absoluteSpeed
 
         super.baseTick()
+        // Restore the pre-physics rotation as the interpolation start, on the
+        // shortest arc so a heading across +-180 degrees does not spin the model.
+        // 客户端物理呈现载具由 VehiclePresentationTick 在 setOldPosAndRot() 之前写入了 tick 末位姿态，
+        // 必须从 snapshotTimeline.sample(0f) 恢复本 tick 真实起点，避免 xo == x / yRotO == yRot 导致 20Hz 硬跳。
+        val presentedStart = if (level().isClientSide) VehiclePhysics.presentedTickStartRigid(this) else null
+        if (presentedStart != null) {
+            xo = presentedStart.position.x
+            yo = presentedStart.position.y
+            zo = presentedStart.position.z
+            xOld = presentedStart.position.x
+            yOld = presentedStart.position.y
+            zOld = presentedStart.position.z
+            val startQuat = Quaternionf(presentedStart.rotation)
+            val startEuler = startQuat.getEulerAnglesYXZ(org.joml.Vector3f())
+            val startYaw = -Math.toDegrees(startEuler.y.toDouble()).toFloat()
+            val startPitch = Math.toDegrees(startEuler.x.toDouble()).toFloat()
+            val startRoll = Math.toDegrees(startEuler.z.toDouble()).toFloat()
+            yRotO = yRot + Mth.wrapDegrees(startYaw - yRot)
+            xRotO = xRot + Mth.wrapDegrees(startPitch - xRot)
+            prevRoll = roll + Mth.wrapDegrees(startRoll - roll)
+            physicsRotationO = startQuat
+            if (usesQuaternionBody()) {
+                prevBodyQuat.set(startQuat).normalize()
+            }
+        } else {
+            yRotO = yRot + Mth.wrapDegrees(previousYaw - yRot)
+            xRotO = xRot + Mth.wrapDegrees(previousPitch - xRot)
+            prevRoll = roll + Mth.wrapDegrees(prevRoll - roll)
+        }
 
-        if (usesQuaternionBody() && level().isClientSide) {
+        if (!VehiclePhysics.isManaged(this) && usesQuaternionBody() && level().isClientSide) {
             // 四元数载具的客户端已在 tick 开头用服务端姿态更新了 xRot/roll，
             // 这里恢复上一 tick 的值作为插值基准，避免 HUD/相机 20Hz 抖动。
             xRotO = quatPrevPitch
@@ -3760,7 +4232,7 @@ open fun saveExtraTurretStates(): CompoundTag {
             }
         }
 
-        this.travel()
+        VehiclePhysics.control(this) { this.travel() }
         this.towedTick()
         this.towingTick()
         vehicleRadar()
@@ -3835,18 +4307,23 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
         this.tickTurrets()
+        if (!level().isClientSide && hasTurret()) {
+            VehiclePhysics.syncAim(this)
+        }
 
-        val deltaT = abs(getTurretYaw(0) - getTurretYawO(0))
-        var normalizedYaw = getTurretYaw(0)
-        while (normalizedYaw > 360f) {
-            normalizedYaw -= 720f
-            setTurretYawO(0, normalizedYaw - deltaT)
+        // 仅在连续旋转炮塔累积多圈超出 ±3600° 时等量同步平移 yaw 与 yawO（保持有符号增量不变，绝不破坏插值方向）
+        for (i in turrets.indices) {
+            val runtime = turrets[i]
+            if (!com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(runtime.minYaw, runtime.maxYaw)) {
+                continue
+            }
+            if (runtime.yaw > 3600f || runtime.yaw < -3600f) {
+                val shift = kotlin.math.floor((runtime.yaw / 360f).toDouble()).toFloat() * 360f
+                runtime.yaw -= shift
+                runtime.yawO -= shift
+                runtime.syncedYaw -= shift
+            }
         }
-        while (normalizedYaw <= -360f) {
-            normalizedYaw += 720f
-            setTurretYawO(0, deltaT + normalizedYaw)
-        }
-        setTurretYaw(0, normalizedYaw)
 
         if (tickCount % 4 == 0) {
             this.clearArrow()
@@ -3857,8 +4334,10 @@ open fun saveExtraTurretStates(): CompoundTag {
 
         this.supportEntities()
         this.crushEntities()
-        this.setDeltaMovement(this.deltaMovement.add(0.0, -computed.gravity, 0.0))
-        this.move(MoverType.SELF, this.deltaMovement)
+        if (!VehiclePhysics.isManaged(this)) {
+            this.setDeltaMovement(this.deltaMovement.add(0.0, -computed.gravity, 0.0))
+            this.move(MoverType.SELF, this.deltaMovement)
+        }
 
         if (!level().isClientSide && isAlive) {
             if (onGround() && isWreck) {
@@ -3952,7 +4431,9 @@ open fun saveExtraTurretStates(): CompoundTag {
         }
 
         if (level().isClientSide) {
-            absoluteSpeedLerp = Mth.lerp(0.2, absoluteSpeedLerp, positionO.vectorTo(position()).length())
+            val physicsSpeed = com.atsuishio.superbwarfare.physics.VehiclePhysics.speedBlocksPerTick(this)
+            val sample = if (physicsSpeed.isFinite()) physicsSpeed else positionO.vectorTo(position()).length()
+            absoluteSpeedLerp = Mth.lerp(0.2, absoluteSpeedLerp, sample)
             absoluteSpeed = absoluteSpeedLerp
         }
 
@@ -4514,15 +4995,15 @@ open fun saveExtraTurretStates(): CompoundTag {
         entity.yRotO += f3 - f2
         entity.yRot = entity.yRot + f3 - f2
 
-        // 相机已经由炮管骨骼驱动时，玩家视角不需要再被硬夹到 turret ±16°；
+        // 相机已经由炮管骨骼驱动（含 "Barrel" 与 "Barrel:<id>"）时，玩家视角不需要再被硬夹到 turret ±16°；
         // 否则高灵敏度快速转视角会形成“视角撞墙、炮塔继续走”的反向观感。
-        val cameraFollowsBarrel = seat.cameraPos?.direction?.equals("barrel", ignoreCase = true) == true
+        val cameraFollowsBarrel = seat.cameraPos?.direction?.startsWith("barrel", ignoreCase = true) == true
         if (!cameraFollowsBarrel && mount != null && !mount.followsPitch && controlsAnyTurret(index)) {
             if (!entity.level().isClientSide) return
             if (mc.options.cameraType != CameraType.FIRST_PERSON) return
 
             val f4 = Mth.wrapDegrees(entity.yRot - -getYRotFromVector(vec3)).toFloat()
-            val f5 = Mth.clamp(f2, -16f, 16f)
+            val f5 = Mth.clamp(f4, -16f, 16f)
             entity.yRotO += f5 - f4
             entity.yRot = entity.yRot + f5 - f4
         }
@@ -4624,11 +5105,18 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getTransformFromString(string: String?, ticks: Float): Matrix4d {
-        if (string != null && string.startsWith("Turret:")) {
-            return getTurretTransformById(string.substringAfter(':'), ticks)
-        }
-        if (string != null && string.startsWith("Barrel:")) {
-            return getBarrelTransformById(string.substringAfter(':'), ticks)
+        if (string != null) {
+            if (string.equals("Turret", ignoreCase = true)) {
+                val mainId = mainTurretIdOrNull()
+                if (mainId != null) return getTurretTransformById(mainId, ticks)
+            } else if (string.startsWith("Turret:", ignoreCase = true)) {
+                return getTurretTransformById(string.substringAfter(':'), ticks)
+            } else if (string.equals("Barrel", ignoreCase = true)) {
+                val mainId = mainTurretIdOrNull()
+                if (mainId != null) return getBarrelTransformById(mainId, ticks)
+            } else if (string.startsWith("Barrel:", ignoreCase = true)) {
+                return getBarrelTransformById(string.substringAfter(':'), ticks)
+            }
         }
         return positionTransform
             .getOrDefault(string, positionTransform["Default"])!!
@@ -4640,11 +5128,18 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getVectorFromString(string: String?, ticks: Float): Vec3 {
-        if (string != null && string.startsWith("Turret:")) {
-            return getTurretVectorById(string.substringAfter(':'), ticks)
-        }
-        if (string != null && string.startsWith("Barrel:")) {
-            return getBarrelVectorById(string.substringAfter(':'), ticks)
+        if (string != null) {
+            if (string.equals("Turret", ignoreCase = true)) {
+                val mainId = mainTurretIdOrNull()
+                if (mainId != null) return getTurretVectorById(mainId, ticks)
+            } else if (string.startsWith("Turret:", ignoreCase = true)) {
+                return getTurretVectorById(string.substringAfter(':'), ticks)
+            } else if (string.equals("Barrel", ignoreCase = true)) {
+                val mainId = mainTurretIdOrNull()
+                if (mainId != null) return getBarrelVectorById(mainId, ticks)
+            } else if (string.startsWith("Barrel:", ignoreCase = true)) {
+                return getBarrelVectorById(string.substringAfter(':'), ticks)
+            }
         }
         return vectorTransform
             .getOrDefault(string, vectorTransform["Default"])!!
@@ -4675,7 +5170,9 @@ open fun saveExtraTurretStates(): CompoundTag {
     /** Keep registered/special direction tokens ahead of identically named model bones. */
     open fun isNamedShootDirection(source: String): Boolean =
         vectorTransform.containsKey(source) || source == "Bomb" || source == "Passenger" ||
-            source == "ClientCamera" || source.startsWith("Barrel:") || source.startsWith("Turret:")
+            source == "ClientCamera" ||
+            source.equals("Barrel", ignoreCase = true) || source.startsWith("Barrel:", ignoreCase = true) ||
+            source.equals("Turret", ignoreCase = true) || source.startsWith("Turret:", ignoreCase = true)
 
     /** Shared by shooting, HUD, SeekDirection and radar; named directions take precedence over model bones. */
     open fun resolveShootDirection(source: String, ticks: Float, seatIndex: Int? = null): Vec3? {
@@ -4692,11 +5189,17 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getRotationFromString(string: String?): Quaterniond {
-        return getRotationFromString(string, 0f)
+        return getRotationFromString(string, 1f)
     }
 
     open fun getRotationFromString(string: String?, ticks: Float): Quaterniond {
-        if (string != null && (string.startsWith("Turret:") || string.startsWith("Barrel:"))) {
+        if (string != null && (
+                string.equals("Turret", ignoreCase = true) ||
+                string.startsWith("Turret:", ignoreCase = true) ||
+                string.equals("Barrel", ignoreCase = true) ||
+                string.startsWith("Barrel:", ignoreCase = true)
+            )
+        ) {
             return Quaterniond().setFromUnnormalized(Matrix3d(getTransformFromString(string, ticks)))
         }
         return rotationTransform
@@ -5160,17 +5663,18 @@ open fun saveExtraTurretStates(): CompoundTag {
     }
 
     open fun getTurretTransformById(id: String, partialTicks: Float): Matrix4d =
-        turretTransformRecursive(id, partialTicks, HashSet(), true)
+        turretTransformRecursive(id, partialTicks, HashSet(), includeYaw = true, usePhysical = true)
 
     /** 炮塔安装架变换：父炮塔 yaw mount + 自身 Pivot，不含自身 yaw。 */
     open fun getTurretMountTransformById(id: String, partialTicks: Float): Matrix4d =
-        turretTransformRecursive(id, partialTicks, HashSet(), false)
+        turretTransformRecursive(id, partialTicks, HashSet(), includeYaw = false, usePhysical = true)
 
     private fun turretTransformRecursive(
         id: String,
         partialTicks: Float,
         visiting: MutableSet<String>,
-        includeYaw: Boolean
+        includeYaw: Boolean,
+        usePhysical: Boolean = true
     ): Matrix4d {
         if (id.isBlank()) return getVehicleTransformWithCustomPitch(partialTicks)
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
@@ -5178,7 +5682,7 @@ open fun saveExtraTurretStates(): CompoundTag {
         try {
             val parentId = turret.def.parent.trim()
             val transform = if (parentId.isNotEmpty() && parentId != id) {
-                turretTransformRecursive(parentId, partialTicks, visiting, true)
+                turretTransformRecursive(parentId, partialTicks, visiting, includeYaw = true, usePhysical = usePhysical)
             } else {
                 getVehicleTransformWithCustomPitch(partialTicks)
             }
@@ -5193,7 +5697,11 @@ open fun saveExtraTurretStates(): CompoundTag {
             }
             // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
             if (includeYaw) {
-                transform.rotate(Axis.YP.rotationDegrees(Mth.lerp(partialTicks, turret.yawO, turret.yaw)))
+                val physicalYawDeg = if (usePhysical && id == mainTurretIdOrNull()) {
+                    VehiclePhysics.articulationState(this, partialTicks)?.let { it.turretYawRad * Mth.RAD_TO_DEG }
+                } else null
+                val yawDeg = physicalYawDeg ?: Mth.lerp(partialTicks, turret.yawO, turret.yaw)
+                transform.rotate(Axis.YP.rotationDegrees(yawDeg))
             }
             return transform
         } finally {
@@ -5208,10 +5716,28 @@ open fun saveExtraTurretStates(): CompoundTag {
         return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
     }
 
-    /** 按 Id 获取炮管/炮口变换（多炮塔通用）：yaw → 炮管安装点 → pitch，保持旧炮口语义 */
+    /** 按 Id 获取炮管/炮口变换（多炮塔通用）：yaw → 炮管安装点 → pitch → 物理后坐滑移，物理主炮塔优先用物理伺服角 */
     open fun getBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
         val transform = getTurretTransformById(id, partialTicks)
+        turret.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
+        val physicalMount = if (id == mainTurretIdOrNull()) {
+            VehiclePhysics.articulationState(this, partialTicks)
+        } else null
+        val pitchDeg = physicalMount?.let { it.barrelPitchRad * Mth.RAD_TO_DEG }
+            ?: Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
+        transform.rotate(Axis.XP.rotationDegrees(pitchDeg))
+        if (physicalMount != null && physicalMount.barrelRecoilM != 0f) {
+            // 车体数据系 +Z 朝前，物理驻退正行程为向炮尾（-Z）滑动
+            transform.translate(0.0, 0.0, -physicalMount.barrelRecoilM.toDouble())
+        }
+        return transform
+    }
+
+    /** 按 Id 获取命令态炮管变换（不含物理伺服滞后，供准星目标与瞄准控制使用） */
+    open fun getCommandBarrelTransformById(id: String, partialTicks: Float): Matrix4d {
+        val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
+        val transform = turretTransformRecursive(id, partialTicks, HashSet(), includeYaw = true, usePhysical = false)
         turret.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
         transform.rotate(Axis.XP.rotationDegrees(Mth.lerp(partialTicks, turret.pitchO, turret.pitch)))
         return transform
@@ -5224,19 +5750,19 @@ open fun saveExtraTurretStates(): CompoundTag {
         return Vec3(root.x, root.y, root.z).vectorTo(Vec3(target.x, target.y, target.z))
     }
 
-    /** 按 Id 获取武器站炮管变换 */
-/** 按 Id 获取炮塔/炮管/武器站/武器站炮管的旋转 */
+    /** 按 Id 获取炮塔/炮管的旋转 */
     open fun getTurretRotationById(id: String, partialTicks: Float): Quaterniond =
         Quaterniond().setFromUnnormalized(Matrix3d(getTurretTransformById(id, partialTicks)))
 
     open fun getBarrelRotationById(id: String, partialTicks: Float): Quaterniond =
         Quaterniond().setFromUnnormalized(Matrix3d(getBarrelTransformById(id, partialTicks)))
 
-open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double): Vector4d {
+    open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double): Vector4d {
         return transform.transform(Vector4d(x, y, z, 1.0))
     }
 
     open fun handleClientSync() {
+        if (VehiclePhysics.isManaged(this)) return
         // Dont replace client values
         if (!level().isClientSide) {
             serverYaw = yRot
@@ -5277,6 +5803,10 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         interpolationSteps: Int,
         interpolate: Boolean
     ) {
+        if (VehiclePhysics.isManaged(this)) {
+            this.interpolationSteps = 0
+            return
+        }
         this.xO = x
         this.yO = y
         this.zO = z
@@ -5389,6 +5919,18 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     // 本方法留空
     override fun push(pX: Double, pY: Double, pZ: Double) {}
 
+    /** 主炮塔兼容重载：委托到主物理炮塔或 0 号炮塔，并优先采用本地炮手预测角。 */
+    open fun getTurretYaw(pPartialTick: Float): Float {
+        return predictedGunLay?.yawDeg ?: getTurretYaw(0, pPartialTick)
+    }
+
+    /** 主炮塔兼容重载：委托到主物理炮塔或 0 号炮塔，并优先采用本地炮手预测角。 */
+    open fun getTurretPitch(pPartialTick: Float): Float {
+        return predictedGunLay?.pitchDeg ?: getTurretPitch(0, pPartialTick)
+    }
+
+    open fun getBarrelVector(pPartialTicks: Float): Vec3 = getBarrelVector(0, pPartialTicks)
+
     open fun getCameraPos(entity: Entity, partialTicks: Float): Vec3 {
         return VehicleVecUtils.getCameraPos(this, entity, partialTicks)
     }
@@ -5409,11 +5951,30 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         return true
     }
 
+    private fun tom6ManualChaseCamera(): Boolean =
+        level().isClientSide && localPlayer?.vehicle === this &&
+            ManualAircraftControls.active(localPlayer) && !ManualAircraftControls.followsLook(this)
+
+    private fun tom6FreelookHeld(): Boolean =
+        level().isClientSide && localPlayer?.takeIf { it.vehicle === this }?.let { ClientEventHandler.isFreeCam(it) } == true
+
+    open fun useAircraftCamera(seatIndex: Int): Boolean {
+        val data = computed()
+        if (data.engineType == EngineType.TOM6) {
+            return (tom6FreelookHeld() || tom6ManualChaseCamera()) && !ClientEventHandler.zoom
+        }
+        return isAerialVehicle && seatIndex == 0
+    }
+
     open val mouseSensitivity: Double
         get() {
             val data = computed()
             if (data.engineType == EngineType.TOM6) {
-                return if (ModKeyMappings.FREE_CAMERA.isDown) 0.3 else 0.0
+                return when {
+                    tom6FreelookHeld() -> 0.3
+                    tom6ManualChaseCamera() -> data.mouseSensitivity
+                    else -> 0.0
+                }
             }
             return data.mouseSensitivity
         }
@@ -5425,6 +5986,12 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         get() = computed().mass
 
     override fun setDeltaMovement(pDeltaMovement: Vec3) {
+        if (!pDeltaMovement.x.isFinite() || !pDeltaMovement.y.isFinite() || !pDeltaMovement.z.isFinite()) return
+        VehiclePhysics.velocityChanged(this, deltaMovement, pDeltaMovement)
+        if (VehiclePhysics.isManaged(this)) {
+            super.setDeltaMovement(pDeltaMovement)
+            return
+        }
         val currentMomentum = this.deltaMovement
 
         // 计算当前速度和新速度的标量大小
@@ -5451,6 +6018,10 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     }
 
     override fun addDeltaMovement(pAddend: Vec3) {
+        if (VehiclePhysics.isManaged(this)) {
+            setDeltaMovement(deltaMovement.add(pAddend))
+            return
+        }
         var pAddend = pAddend
         val length = pAddend.length()
         if (length > 0.1) pAddend = pAddend.scale(0.1 / length)
@@ -5470,7 +6041,7 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
     open fun getSensitivity(original: Double, zoom: Boolean, seatIndex: Int, isOnGround: Boolean): Double {
         val data = computed()
         if (data.engineType == EngineType.TOM6) {
-            return if (ModKeyMappings.FREE_CAMERA.isDown) 0.0 else 0.6
+            return if (tom6FreelookHeld() || tom6ManualChaseCamera()) 0.0 else 0.6
         }
         val seat = data.seats()[seatIndex]
         val sensitivity = seat.sensitivity
@@ -5663,6 +6234,7 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
         get() = EntityFindUtil.findEntity(level(), lastAttackerUUID)
 
     override fun move(movementType: MoverType, movement: Vec3) {
+        if (VehiclePhysics.isManaged(this)) return
         val impactOrigin = if (!level().isClientSide && movementType == MoverType.SELF &&
             !entityData.get(MOUNT_STATE).isEmpty) position() else null
 
@@ -5951,7 +6523,10 @@ open fun transformPosition(transform: Matrix4d, x: Double, y: Double, z: Double)
 
     open fun hornWorking() = Math.abs(this.hornVolume) > 0.05
 
-    open fun stuka() = xRot > 5 && xRot < 175 && deltaMovement.y < -0.4 && !onGround()
+    open fun stuka(): Boolean {
+        val pitch = getAttitudePitch(1f)
+        return pitch > 5f && pitch < 175f && deltaMovement.y < -0.4 && !onGround()
+    }
     open fun heliCrash() = vehicleType == VehicleType.HELICOPTER && health < getMaxHealth() * 0.1f && !onGround()
     open fun vehicleSkip() =
         engineInfo is Wheel && engineInfo !is WheelChair && (if (engineInfo is Track) drift() else upInputDown) && onGround() && deltaMovement.horizontalDistanceSqr() > (if (engineInfo is Track) 0.0004 else 0.01)

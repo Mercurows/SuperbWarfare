@@ -66,6 +66,18 @@ class VehicleTurretRuntime(
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */
     var directActive: Boolean = false
 
+    /**
+     * 下发给 60 Hz 物理多体伺服的真实最终目标角（度，不做 20 Hz 阶梯切片以彻底消除惯性过冲）。
+     * 当 [servoTargetActive] 为 false（无操作员或由外部脚本/AI 直接写入 [yaw]/[pitch]）时，
+     * 物理伺服退回追踪 [yaw]/[pitch]。
+     */
+    var servoTargetYaw: Float = initialYaw
+    var servoTargetPitch: Float = initialPitch
+    var servoTargetActive: Boolean = false
+
+    /** 操作员当前世界空间瞄准单位向量（1P 来自持久化目标方向，3P 来自玩家视线），供 60 Hz 物理稳像实时逆解。 */
+    var worldAimDir: Vec3? = null
+
     /** 直接鼠标控制的瞄准惯性角速度（度/tick），不含车体稳定补偿。 */
     var directYawVelocity: Float = 0f
     var directPitchVelocity: Float = 0f

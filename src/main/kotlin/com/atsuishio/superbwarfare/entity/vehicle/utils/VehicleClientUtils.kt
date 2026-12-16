@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
+import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
@@ -9,6 +10,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotF
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.transformPosition
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
+import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
 import com.atsuishio.superbwarfare.tools.maxZoom
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Player
@@ -16,6 +18,8 @@ import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
+import org.joml.Quaternionf
+import org.joml.Vector3f
 
 /**
  * 处理载具客户端专用方法的工具类
@@ -59,12 +63,46 @@ object VehicleClientUtils {
             // must continue through the normal eye/simulated camera fallback here.
             val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
             if (data != null) {
+                if (vehicle.useAircraftCamera(index)) {
+                    val isNacelle = ClientEventHandler.isNacelleControl(player)
+                    val freeYaw = ClientMouseHandler.freeCameraYaw
+                    val freePitch = ClientMouseHandler.freeCameraPitch
+                    val q = vehicle.getPhysicsQuaternion(partialTicks)
+                    if (q != null) {
+                        val camBasis = if (isFirstPerson || isNacelle || ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()) {
+                            Quaternionf(q)
+                                .rotateY(Math.toRadians(freeYaw).toFloat())
+                                .rotateX(Math.toRadians(freePitch).toFloat())
+                        } else {
+                            AttitudeIndicators.aircraftCameraTransform(
+                                Vec3.ZERO, 0.0, q, freeYaw, freePitch, followRoll = false
+                            ).getNormalizedRotation(Quaternionf())
+                        }
+                        val dirVec = Vector3f().also { camBasis.transformPositiveZ(it) }
+                        val (camYaw, camPitch) = AttitudeIndicators.cameraYawPitchFromDirection(
+                            Vec3(dirVec.x.toDouble(), dirVec.y.toDouble(), dirVec.z.toDouble()),
+                            vehicle.getAttitudeYaw(partialTicks) - freeYaw.toFloat(),
+                        )
+                        return Vec2(camYaw, camPitch)
+                    }
+                    return Vec2(
+                        (vehicle.getYaw(partialTicks) - freeYaw).toFloat(),
+                        (vehicle.getPitch(partialTicks) + freePitch).toFloat()
+                    )
+                }
                 if (zoom || isFirstPerson) {
                     val directionName = VehicleCameraUtils.getDirectionSource(data, zoom).orEmpty()
                     val hasExplicitDirection = directionName.isNotEmpty() &&
                         directionName != "Default" && directionName != CameraPos.DIRECTION_BONE
-                    if (!hasExplicitDirection && vehicle.controlsAnyTurret(index)) {
-                        val barrelVector = vehicle.getBarrelVector(0, partialTicks)
+                    if (!hasExplicitDirection && vehicle.controlsAnyTurret(index) &&
+                        !vehicle.isDroneEngine && !ClientEventHandler.isFreeCam(player)
+                    ) {
+                        val controlled = vehicle.firstControlledTurret(index)
+                        val barrelVector = if (controlled != null) {
+                            vehicle.getBarrelVectorById(controlled.def.id, partialTicks)
+                        } else {
+                            vehicle.getBarrelVector(0, partialTicks)
+                        }
                         if (barrelVector.lengthSqr() > 1.0E-8) {
                             return Vec2(
                                 -getYRotFromVector(barrelVector).toFloat(),
@@ -78,6 +116,25 @@ object VehicleClientUtils {
                     )
                 }
             } else {
+                // 开放式炮塔/无 CameraPos 骨骼座位（如 M2HB / TOW / MK42）：
+                // 决策 A3 同样将 1P/开镜视角锁死在真实物理炮管上，杜绝炮塔受阻时 1P 仍可自由旋转穿墙。
+                if ((zoom || isFirstPerson) && vehicle.controlsAnyTurret(index) &&
+                    !vehicle.isDroneEngine && !ClientEventHandler.isFreeCam(player)
+                ) {
+                    val pilotSeat = index == 0 && vehicle.isAerialVehicle && !vehicle.pilotCanControlTurrets
+                    if (!pilotSeat || ClientEventHandler.isNacelleControl(player)) {
+                        val controlled = vehicle.firstControlledTurret(index)
+                        if (controlled != null) {
+                            val barrelVector = vehicle.getBarrelVectorById(controlled.def.id, partialTicks)
+                            if (barrelVector.lengthSqr() > 1.0E-8) {
+                                return Vec2(
+                                    -getYRotFromVector(barrelVector).toFloat(),
+                                    -getXRotFromVector(barrelVector).toFloat()
+                                )
+                            }
+                        }
+                    }
+                }
                 return null
             }
         }

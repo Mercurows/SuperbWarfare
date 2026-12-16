@@ -9,6 +9,8 @@ import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.inventory.menu.VehicleAssemblingMenu
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
 import net.minecraft.ChatFormatting
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -116,11 +118,16 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
             deltaX = 1f
         }
 
-        val f = if (onGround()) 0.85f else 0.9f
-        this.setDeltaMovement(this.deltaMovement.multiply(f.toDouble(), f.toDouble(), f.toDouble()))
+        val physicsManaged = VehiclePhysics.isManaged(this)
+        if (!physicsManaged) {
+            val f = if (onGround()) 0.85f else 0.9f
+            this.setDeltaMovement(this.deltaMovement.multiply(f.toDouble(), f.toDouble(), f.toDouble()))
+        }
 
         if (this.isInWater && this.tickCount % 4 == 0) {
-            this.setDeltaMovement(this.deltaMovement.multiply(0.6, 0.6, 0.6))
+            if (!physicsManaged) {
+                this.setDeltaMovement(this.deltaMovement.multiply(0.6, 0.6, 0.6))
+            }
             if (lastTickSpeed > 0.4) {
                 this.hurt(
                     causeVehicleStrikeDamage(
@@ -134,6 +141,7 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
     }
 
     override fun travel() {
+        val physicsManaged = VehiclePhysics.isManaged(this)
         val passenger = getActiveDriver()
 
         power *= 0.95f
@@ -142,7 +150,9 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
             rightInputDown = false
             forwardInputDown = false
             backInputDown = false
-            this.deltaMovement = this.deltaMovement.multiply(0.96, 1.0, 0.96)
+            if (!physicsManaged) {
+                this.deltaMovement = this.deltaMovement.multiply(0.96, 1.0, 0.96)
+            }
         } else if (passenger is Player) {
             if (forwardInputDown) {
                 power = min(power + 0.1f, 1f)
@@ -188,34 +198,46 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
                     .multiply(1.0, 0.0, 1.0)
                     .normalize()
                     .scale(0.7)
-                this.deltaMovement = this.deltaMovement.add(movement.x, 1.0, movement.z)
+                if (physicsManaged) {
+                    val massKg = VehiclePhysicsUnits.massKg(this.mass).toDouble()
+                    VehiclePhysics.impulse(
+                        this,
+                        net.minecraft.world.phys.Vec3(movement.x * 16.0, 11.5, movement.z * 16.0).scale(massKg),
+                    )
+                } else {
+                    this.deltaMovement = this.deltaMovement.add(movement.x, 1.0, movement.z)
+                }
             }
 
-            val diffY = Mth.wrapDegrees(passenger.getYHeadRot() - this.yRot).coerceIn(-90f, 90f)
-            val diffX = Mth.wrapDegrees(passenger.xRot - this.xRot).coerceIn(-60f, 60f)
+            if (!physicsManaged) {
+                val diffY = Mth.wrapDegrees(passenger.getYHeadRot() - this.yRot).coerceIn(-90f, 90f)
+                val diffX = Mth.wrapDegrees(passenger.xRot - this.xRot).coerceIn(-60f, 60f)
 
-            val addX = (min(max(deltaMovement.length() - 0.1, 0.01).toFloat(), 0.9f) * diffX).coerceIn(-4f, 4f)
-            val addZ = deltaRot - (if (this.onGround()) 0f else 0.01f) * diffY * deltaMovement.length().toFloat()
+                val addX = (min(max(deltaMovement.length() - 0.1, 0.01).toFloat(), 0.9f) * diffX).coerceIn(-4f, 4f)
+                val addZ = deltaRot - (if (this.onGround()) 0f else 0.01f) * diffY * deltaMovement.length().toFloat()
 
-            val yRotSync = (-(50 * this.deltaMovement.length()).coerceIn(2.0, 4.0) * deltaRot).toFloat()
+                val yRotSync = (-(50 * this.deltaMovement.length()).coerceIn(2.0, 4.0) * deltaRot).toFloat()
 
-            this.yRot += yRotSync
-            this.xRot = (this.xRot + addX).coerceIn(
-                (if (onGround()) -12 else -120).toFloat(),
-                (if (onGround()) 3 else 120).toFloat()
-            )
-            this.setZRot(this.roll - 0.2f * addZ)
+                this.yRot += yRotSync
+                this.xRot = (this.xRot + addX).coerceIn(
+                    (if (onGround()) -12 else -120).toFloat(),
+                    (if (onGround()) 3 else 120).toFloat()
+                )
+                this.setZRot(this.roll - 0.2f * addZ)
+            }
         }
 
-        val powerValue = 0.05 * power
-        this.setDeltaMovement(
-            this.deltaMovement.add(
-                forward
-                    .multiply(1.0, 0.0, 1.0)
-                    .normalize()
-                    .multiply(powerValue, powerValue, powerValue)
+        if (!physicsManaged) {
+            val powerValue = 0.05 * power
+            this.setDeltaMovement(
+                this.deltaMovement.add(
+                    forward
+                        .multiply(1.0, 0.0, 1.0)
+                        .normalize()
+                        .multiply(powerValue, powerValue, powerValue)
+                )
             )
-        )
+        }
     }
 
     override fun destroy() {

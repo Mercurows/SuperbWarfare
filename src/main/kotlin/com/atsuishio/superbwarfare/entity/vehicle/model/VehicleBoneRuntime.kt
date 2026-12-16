@@ -67,10 +67,29 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             val shipYaw = vehicle.vehicle?.let {
                 if (ValkyrienSkiesCompat.hasMod()) ValkyrienSkiesCompat.getShipYaw(it) else null
             } ?: 0f
+            val mainTurret = vehicle.mainTurretRuntime()
+            val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, partialTick)
             for (turret in vehicle.turrets) {
-                model.rotateYaw(turret.def.yawBone, (Mth.lerp(partialTick, turret.yawO, turret.yaw) + shipYaw) * Mth.DEG_TO_RAD)
-                model.rotatePitch(turret.def.pitchBone,
-                    Mth.clamp(-Mth.lerp(partialTick, turret.pitchO, turret.pitch), turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD)
+                val usePhysical = physicalMount != null && turret === mainTurret
+                val yawDeg = if (usePhysical) {
+                    Math.toDegrees(physicalMount!!.turretYawRad.toDouble()).toFloat()
+                } else {
+                    Mth.lerp(partialTick, turret.yawO, turret.yaw)
+                }
+                val pitchDeg = if (usePhysical) {
+                    Math.toDegrees(physicalMount!!.barrelPitchRad.toDouble()).toFloat()
+                } else {
+                    Mth.lerp(partialTick, turret.pitchO, turret.pitch)
+                }
+                model.setLocalRotation(turret.def.yawBone, yaw = (yawDeg + shipYaw) * Mth.DEG_TO_RAD, relativeToBind = true)
+                model.setLocalRotation(
+                    turret.def.pitchBone,
+                    pitch = Mth.clamp(-pitchDeg, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD,
+                    relativeToBind = true,
+                )
+                if (usePhysical && physicalMount!!.recoilBone.isNotBlank() && physicalMount.barrelRecoilM != 0f) {
+                    model.translateBoneZ(physicalMount.recoilBone, physicalMount.barrelRecoilM.toDouble())
+                }
             }
             applySyncedBoneOverrides(model)
             return model
@@ -208,6 +227,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun isBoneUnder(name: String, ancestors: Collection<String>): Boolean =
         ensureLoaded()?.isDescendantOf(name, ancestors) ?: false
 
+    /** 绑定姿态下 [name] 骨骼所有 cube 在 OBB/车体空间下的有向盒（供物理引擎静态构建碰撞体）。 */
+    fun bindCubes(name: String): List<VehicleSkeleton.BindCube>? =
+        ensureLoaded()?.bindCubes(name)
+
     /** Closest attachment ancestor, without evaluating animation or turret state. */
     fun closestBoneAncestor(name: String, ancestors: Collection<String>): String? =
         ensureLoaded()?.closestAncestor(name, ancestors)
@@ -229,12 +252,11 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         /** Same model axes/pivot/body rotation as the bone-camera renderer; no render classes involved. */
         @JvmStatic
         fun modelToWorld(vehicle: VehicleEntity, partialTick: Float): Matrix4d {
-            val transform = Matrix4d().translate(
-                Mth.lerp(partialTick.toDouble(), vehicle.xo, vehicle.x),
-                Mth.lerp(partialTick.toDouble(), vehicle.yo, vehicle.y),
-                Mth.lerp(partialTick.toDouble(), vehicle.zo, vehicle.z))
-            if (vehicle.usesQuaternionBody()) {
-                val q = Quaternionf(vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
+            val worldOrigin = com.atsuishio.superbwarfare.physics.VehiclePhysics.interpolatedWorldPosition(vehicle, partialTick)
+            val transform = Matrix4d().translate(worldOrigin.x, worldOrigin.y, worldOrigin.z)
+            val physQ = vehicle.getPhysicsQuaternion(partialTick)
+            if (physQ != null || vehicle.usesQuaternionBody()) {
+                val q = Quaternionf(physQ ?: vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
                 transform.rotate(Quaterniond(q.x.toDouble(), q.y.toDouble(), q.z.toDouble(), q.w.toDouble()))
             } else {
                 transform.rotateY(Math.toRadians((-Mth.lerp(partialTick, vehicle.yRotO, vehicle.yRot) + 180f).toDouble()))

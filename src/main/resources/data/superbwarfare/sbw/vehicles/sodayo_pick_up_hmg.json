@@ -3,6 +3,71 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
+      "Part": "Collision",
+      "Size": [
+        1.25,
+        0.729,
+        3.375
+      ],
+      "Position": [
+        0,
+        0.719,
+        0.563
+      ]
+    },
+    {
+      "Size": [
+        0.25,
+        0.5,
+        0.5
+      ],
+      "Position": [
+        1,
+        0.5,
+        2.875
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.25,
+        0.5,
+        0.5
+      ],
+      "Position": [
+        -1,
+        0.5,
+        2.875
+      ],
+      "Part": "WheelRight"
+    },
+    {
+      "Size": [
+        0.25,
+        0.5,
+        0.5
+      ],
+      "Position": [
+        1,
+        0.5,
+        -1.28
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.25,
+        0.5,
+        0.5
+      ],
+      "Position": [
+        -1,
+        0.5,
+        -1.28
+      ],
+      "Part": "WheelRight"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -17,7 +82,11 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 0.5, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        0.5,
+        3
+      ],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -30,7 +99,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 0.5, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        0.5,
+        3
+      ],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -43,7 +116,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 0.5, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        0.5,
+        3
+      ],
       "Position": "seat_3",
       "MinPitch": -45,
       "MaxPitch": 85,
@@ -52,17 +129,27 @@
         "Position": "camera_seat_3",
         "Direction": "barrel"
       },
-      "Weapons": ["MachineGun"],
-      "Sensitivity": [0.7, 0.75, 1],
+      "Weapons": [
+        "MachineGun"
+      ],
+      "Sensitivity": [
+        0.7,
+        0.75,
+        1
+      ],
       "DismountInfo": {
         "Position": "dismount_3"
       },
-      "Turrets": ["main"]
+      "Turrets": [
+        "main"
+      ]
     }
   ],
   "Weapons": {
     "MachineGun": {
-      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 3.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
@@ -82,8 +169,12 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": [
+          "muzzle_machinegun_1"
+        ],
+        "Directions": [
+          "Barrel:main"
+        ]
       },
       "Crosshair": "@NoCross",
       "SoundInfo": {
@@ -152,7 +243,18 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 2,
-    "PowerLimits": [[0, 0, true], [0, 0, true]]
+    "PowerLimits": [
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ]
+    ]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
@@ -161,9 +263,26 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [12, 12],
-      "BarrelPitchRange": [-45, 85],
+      "TurnSpeed": [
+        12,
+        12
+      ],
+      "BarrelPitchRange": [
+        -45,
+        85
+      ],
       "HasTurnSounds": false
     }
-  ]
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "CenterOfMassOffset": [
+      0.0,
+      -0.2,
+      0.0
+    ]
+  }
 }

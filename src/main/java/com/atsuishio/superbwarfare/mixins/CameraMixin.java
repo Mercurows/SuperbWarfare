@@ -96,6 +96,13 @@ public abstract class CameraMixin {
                 var position = vehicle.getCameraPosition(partialTicks, player, zoom, firstPerson);
                 if (position != null) {
                     setPosition(position.x, position.y, position.z);
+                } else if (rotation != null) {
+                    // 未配骨骼相机的固定翼/载具第三人称：不能跳过基准位置更新，否则相机原点滞留在上一帧导致错位。
+                    var smoothPos = com.atsuishio.superbwarfare.physics.VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks);
+                    double eyeY = Mth.lerp(partialTicks, entity.yo, entity.getY()) + entity.getEyeHeight();
+                    double vehicleY = Mth.lerp(partialTicks, vehicle.yo, vehicle.getY());
+                    double baseY = vehicle.level().isClientSide ? smoothPos.y + Math.max(0.0, eyeY - vehicleY) : eyeY;
+                    setPosition(smoothPos.x, baseY, smoothPos.z);
                 }
 
                 if (rotation != null || position != null) {

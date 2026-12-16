@@ -10,13 +10,16 @@ import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.ExplosionParticleRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer;
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat;
+import com.atsuishio.superbwarfare.config.client.ControlConfig;
 import com.atsuishio.superbwarfare.config.client.DisplayConfig;
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData;
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.init.ModMobEffects;
 import com.atsuishio.superbwarfare.init.ModTags;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
+import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -30,12 +33,14 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -91,6 +96,9 @@ public class GameRendererMixin {
     @Final
     private Camera mainCamera;
 
+    @Unique
+    private float superbWarfare$lastScreenRoll = 0f;
+
     @SuppressWarnings("ConstantValue")
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V", shift = At.Shift.AFTER))
     public void superbWarfare$renderWorld(float tickDelta, long limitTime, PoseStack matrices, CallbackInfo ci) {
@@ -108,45 +116,82 @@ public class GameRendererMixin {
             matrices.mulPose(Axis.ZP.rotationDegrees((float) Mth.nextDouble(RandomSource.create(), 8, 12) * shakeStrength));
         }
 
-        if (entity != null && entity.getRootVehicle() instanceof VehicleEntity vehicle && (!mainCamera.isDetached() || ClientEventHandler.zoomVehicle)) {
-            // rotate camera
-            float a = Mth.wrapDegrees(mainCamera.getYRot() - Mth.lerp(tickDelta, vehicle.yRotO, vehicle.getYRot()));
-
+        if (entity != null && entity.getRootVehicle() instanceof VehicleEntity vehicle) {
             var seats = VehicleData.compute(vehicle).seats();
             int index = vehicle.getSeatIndex(entity);
-            if (index < 0 || index >= seats.size()) return;
+            if (index < 0 || index >= seats.size()) {
+                superbWarfare$lastScreenRoll = 0f;
+                return;
+            }
+            var seat = seats.get(index);
 
-            float r = (Mth.abs(a) - 90f) / 90f;
-            float r2;
-            if (Mth.abs(a) <= 90f) {
-                r2 = a / 90f;
-            } else {
-                if (a < 0) {
-                    r2 = -(180f + a) / 90f;
+            boolean isAirVehicle = vehicle.getVehicleType() == VehicleType.AIRPLANE
+                    || vehicle.getVehicleType() == VehicleType.HELICOPTER;
+            boolean firstOrZoom = !mainCamera.isDetached() || ClientEventHandler.zoomVehicle;
+            boolean allow1pRoll = !isAirVehicle || ControlConfig.AIRCRAFT_CAMERA_ROLL_1P.get();
+            boolean allow3pRoll = isAirVehicle
+                    && mainCamera.isDetached()
+                    && !ClientEventHandler.zoomVehicle
+                    && vehicle.useAircraftCamera(index)
+                    && ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
+                    && !(entity instanceof Player player && ClientEventHandler.isNacelleCam(player));
+
+            if ((firstOrZoom && allow1pRoll) || allow3pRoll) {
+                Quaternionf physicsQ = vehicle.getPhysicsQuaternion(tickDelta);
+                if (physicsQ != null) {
+                    Vector3f look = mainCamera.getLookVector();
+                    float screenRoll = AttitudeIndicators.INSTANCE.cameraScreenRollDegrees(
+                            physicsQ,
+                            new Vec3(look.x(), look.y(), look.z()),
+                            superbWarfare$lastScreenRoll
+                    );
+                    superbWarfare$lastScreenRoll = screenRoll;
+                    matrices.mulPose(Axis.ZP.rotationDegrees(screenRoll));
                 } else {
-                    r2 = (180f - a) / 90f;
+                    // rotate camera
+                    float a = Mth.wrapDegrees(mainCamera.getYRot() - Mth.lerp(tickDelta, vehicle.yRotO, vehicle.getYRot()));
+
+                    float r = (Mth.abs(a) - 90f) / 90f;
+                    float r2;
+                    if (Mth.abs(a) <= 90f) {
+                        r2 = a / 90f;
+                    } else {
+                        if (a < 0) {
+                            r2 = -(180f + a) / 90f;
+                        } else {
+                            r2 = (180f - a) / 90f;
+                        }
+                    }
+
+                    float legacyRoll = -r * vehicle.getRoll(tickDelta) - r2 * vehicle.getViewXRot(tickDelta);
+                    superbWarfare$lastScreenRoll = legacyRoll;
+                    matrices.mulPose(Axis.ZP.rotationDegrees(legacyRoll));
                 }
+            } else {
+                superbWarfare$lastScreenRoll = 0f;
             }
 
-            matrices.mulPose(Axis.ZP.rotationDegrees(-r * vehicle.getRoll(tickDelta) - r2 * vehicle.getViewXRot(tickDelta)));
+            if (firstOrZoom) {
+                // fetch eye offset (the actual bone-camera path returned above)
+                float eye = entity.getEyeHeight();
 
-            // fetch eye offset (the actual bone-camera path returned above)
-            float eye = entity.getEyeHeight();
+                // transform eye offset to match aircraft rotation
+                Vector3f offset = new Vector3f(0, -eye, 0);
+                Quaternionf quaternion = Axis.XP.rotationDegrees(0.0f);
+                quaternion.mul(Axis.YP.rotationDegrees(-vehicle.getViewYRot(tickDelta)));
+                quaternion.mul(Axis.XP.rotationDegrees(vehicle.getViewXRot(tickDelta)));
+                quaternion.mul(Axis.ZP.rotationDegrees(vehicle.getRoll(tickDelta)));
+                offset.rotate(quaternion);
 
-            // transform eye offset to match aircraft rotation
-            Vector3f offset = new Vector3f(0, -eye, 0);
-            Quaternionf quaternion = Axis.XP.rotationDegrees(0.0f);
-            quaternion.mul(Axis.YP.rotationDegrees(-vehicle.getViewYRot(tickDelta)));
-            quaternion.mul(Axis.XP.rotationDegrees(vehicle.getViewXRot(tickDelta)));
-            quaternion.mul(Axis.ZP.rotationDegrees(vehicle.getRoll(tickDelta)));
-            offset.rotate(quaternion);
-
-            // apply camera offset
-            matrices.mulPose(Axis.XP.rotationDegrees(mainCamera.getXRot()));
-            matrices.mulPose(Axis.YP.rotationDegrees(mainCamera.getYRot() + 180.0f));
-            matrices.translate(offset.x(), offset.y() + eye, offset.z());
-            matrices.mulPose(Axis.YP.rotationDegrees(-mainCamera.getYRot() - 180.0f));
-            matrices.mulPose(Axis.XP.rotationDegrees(-mainCamera.getXRot()));
+                // apply camera offset
+                matrices.mulPose(Axis.XP.rotationDegrees(mainCamera.getXRot()));
+                matrices.mulPose(Axis.YP.rotationDegrees(mainCamera.getYRot() + 180.0f));
+                matrices.translate(offset.x(), offset.y() + eye, offset.z());
+                matrices.mulPose(Axis.YP.rotationDegrees(-mainCamera.getYRot() - 180.0f));
+                matrices.mulPose(Axis.XP.rotationDegrees(-mainCamera.getXRot()));
+            }
+        } else {
+            superbWarfare$lastScreenRoll = 0f;
         }
     }
 

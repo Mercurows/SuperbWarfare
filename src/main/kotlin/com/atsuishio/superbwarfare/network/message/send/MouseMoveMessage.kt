@@ -13,8 +13,9 @@ data class MouseMoveMessage(val speedX: Double, val speedY: Double) : ServerPack
         val player = sender()
         val entity = player.vehicle
 
-        if (entity is VehicleEntity) {
+        if (entity is VehicleEntity && entity.firstPassenger === player) {
             entity.mouseInput(speedX, speedY)
+            com.atsuishio.superbwarfare.physics.VehiclePhysics.serverMouseInput(entity, speedX, speedY, player)
         }
     }
 }

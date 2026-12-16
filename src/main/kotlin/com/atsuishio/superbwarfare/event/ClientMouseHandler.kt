@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.event
 
 import com.atsuishio.superbwarfare.client.MouseMovementHandler
+import com.atsuishio.superbwarfare.compat.controllable.ControllableCompatHolder
 import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.data.gun.ActiveGun
 import com.atsuishio.superbwarfare.data.gun.GunData
@@ -13,6 +14,7 @@ import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.send.MouseMoveMessage
 import com.atsuishio.superbwarfare.network.message.send.TurretAngleMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import com.atsuishio.superbwarfare.tools.notInGame
@@ -27,6 +29,8 @@ import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
 object ClientMouseHandler {
@@ -69,13 +73,18 @@ object ClientMouseHandler {
     var mouseYMoveTick: Double = 0.0
 
 
+    internal fun manualMouseGain(helicopter: Boolean): Double =
+        (if (helicopter) 0.16 else 0.24) * ControlConfig.MOUSE_SENSITIVITY.get() / 100.0
+
     @SubscribeEvent
-    fun handleClientTick(event: TickEvent.ClientTickEvent) {
+    fun handleClientTickStart(event: TickEvent.ClientTickEvent) {
+        if (event.phase != TickEvent.Phase.START) return
         val player = localPlayer ?: return
-        if (event.phase == TickEvent.Phase.START) {
-            this.accumulateDirectTurretInput(player)
-            return
-        }
+        this.accumulateDirectTurretInput(player)
+    }
+
+    fun sampleMouse() {
+        val player = localPlayer ?: return
         val controllerMove = controllerMovement
         controllerMovement = Vec2.ZERO
 
@@ -94,14 +103,27 @@ object ClientMouseHandler {
                 val nacelleControl = ClientEventHandler.isNacelleControl(player)
                 val canUseTurrets = !pilot || nacelleControl
                 val controlled = if (seatIndex >= 0 && canUseTurrets) directVehicle.controlledTurretIds(seatIndex) else emptyList()
-                val directMode = canUseTurrets && (mc.options.cameraType == CameraType.FIRST_PERSON ||
+                val freeCam = ClientEventHandler.isFreeCam(player)
+                val directMode = canUseTurrets && (freeCam ||
+                        mc.options.cameraType == CameraType.FIRST_PERSON ||
                         ClientEventHandler.zoomVehicle ||
-                        directVehicle.seatHasThirdPersonBone(seatIndex)) &&
-                        !ClientEventHandler.isFreeCam(player)
+                        directVehicle.seatHasThirdPersonBone(seatIndex) ||
+                        directVehicle.computed().engineType == EngineType.DRONE)
                 for (extra in directVehicle.turrets) {
                     if (controlled.any { it == extra.def.id }) {
+                        val sendYaw = if (directMode && extra.servoTargetActive) extra.servoTargetYaw else extra.yaw
+                        val sendPitch = if (directMode && extra.servoTargetActive) extra.servoTargetPitch else extra.pitch
+                        val aim = if (directMode) extra.worldAimDir else null
                         sendPacketToServer(
-                            TurretAngleMessage(directMode, extra.yaw, extra.pitch, extra.def.id)
+                            TurretAngleMessage(
+                                active = directMode,
+                                yRot = sendYaw,
+                                xRot = sendPitch,
+                                turretId = extra.def.id,
+                                worldAimX = aim?.x?.toFloat() ?: Float.NaN,
+                                worldAimY = aim?.y?.toFloat() ?: Float.NaN,
+                                worldAimZ = aim?.z?.toFloat() ?: Float.NaN,
+                            )
                         )
                     }
                 }
@@ -115,6 +137,51 @@ object ClientMouseHandler {
                 sendPacketToServer(MouseMoveMessage(0.0, 0.0))
                 return
             }
+            val standardFlight = ManualAircraftControls.active(player)
+            val useControllerFlight = ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse()
+            if (useControllerFlight) {
+                val engineType = vehicle.computed().engineType
+                val isFirstPerson = mc.options.cameraType == CameraType.FIRST_PERSON
+                val freeCam = ClientEventHandler.isFreeCam(player)
+
+                if (freeCam) {
+                    val rx = ControllableCompatHolder.shapeFlightAxis(
+                        ControllableCompatHolder.rightStickX(),
+                        ControllableCompatHolder.FLIGHT_AXIS_DEADZONE,
+                    )
+                    val ry = ControllableCompatHolder.shapeFlightAxis(
+                        ControllableCompatHolder.rightStickY(),
+                        ControllableCompatHolder.FLIGHT_AXIS_DEADZONE,
+                    )
+                    lerpSpeedX = rx * 22.0
+                    lerpSpeedY = ry * 22.0
+                }
+
+                if (standardFlight) return
+
+                // 盘旋模式下禁止操控
+                if (vehicle.loiterActive && engineType == EngineType.AIRCRAFT) {
+                    return
+                }
+                if (player != vehicle.firstPassenger || vehicle.getSeatIndex(player) != 0) return
+
+                if (notInGame || freeCam) {
+                    sendPacketToServer(MouseMoveMessage(0.0, 0.0))
+                } else if (!(isFirstPerson && engineType == EngineType.TOM6)) {
+                    // 布局 A：左摇杆左右控方向舵/尾桨偏航，右摇杆上下控俯仰，机身本地坐标直发
+                    val stick = ControllableCompatHolder.computeAirStickMouseSpeed(
+                        ControllableCompatHolder.leftStickX(),
+                        ControllableCompatHolder.rightStickY(),
+                        vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.isDroneEngine,
+                        ControlConfig.INVERT_AIRCRAFT_CONTROL.get(),
+                    )
+                    lerpSpeedX = stick[0]
+                    lerpSpeedY = stick[1]
+                    sendPacketToServer(MouseMoveMessage(stick[0], stick[1]))
+                }
+                return
+            }
+
             val y = if (ControlConfig.INVERT_AIRCRAFT_CONTROL.get()) -1 else 1
             val sensitivity = vehicle.mouseSensitivity
 
@@ -133,6 +200,8 @@ object ClientMouseHandler {
                 lerpSpeedY = Mth.lerp((0.0035 * abs(mouseYMoveTick)).coerceAtLeast(0.1), lerpSpeedY, speedY * 0.5)
             }
 
+            if (standardFlight) return
+
             // 盘旋模式下禁止操控
             if (vehicle.loiterActive && vehicle.computed().engineType == EngineType.AIRCRAFT) {
                 return
@@ -140,18 +209,46 @@ object ClientMouseHandler {
 
             if (player != vehicle.firstPassenger || vehicle.getSeatIndex(player) != 0) return
 
-            if (notInGame) {
-                sendPacketToServer(MouseMoveMessage(0.0, 0.0))
-            } else if (ClientEventHandler.isFreeCam(player)) {
+            if (notInGame || ClientEventHandler.isFreeCam(player)) {
                 sendPacketToServer(MouseMoveMessage(0.0, 0.0))
             } else {
-                // 三轴全部本体局部操控：鼠标 X/Y 直接对应本体 yaw/pitch，
-                // 不再按 roll 做欧拉万向混合（既然引擎侧也是局部轴）。
-                sendPacketToServer(MouseMoveMessage(lerpSpeedX, lerpSpeedY))
+                val engineType = vehicle.computed().engineType
+                val isFirstPerson = mc.options.cameraType == CameraType.FIRST_PERSON
+                if (isFirstPerson && engineType == EngineType.TOM6) {
+                    // TOM6 在第一人称沿用玩家视线跟踪模式，不经由鼠标位移增量发包
+                } else if (VehiclePhysics.managesAirRender(vehicle)) {
+                    val cameraFollowsRoll = when {
+                        isFirstPerson -> ControlConfig.AIRCRAFT_CAMERA_ROLL_1P.get()
+                        else -> ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
+                    }
+                    // The multibody rate controller already smooths angular motion. Send this
+                    // tick's displacement so a stationary mouse immediately commands zero rate.
+                    val flightSensitivity = manualMouseGain(
+                        vehicle.vehicleType == VehicleType.HELICOPTER || vehicle.isDroneEngine
+                    )
+                    lerpSpeedX = speedX * flightSensitivity
+                    lerpSpeedY = speedY * flightSensitivity
+                    if (cameraFollowsRoll || vehicle.isDroneEngine) {
+                        val sendY = if (engineType == EngineType.DRONE) 0.0 else lerpSpeedY
+                        sendPacketToServer(MouseMoveMessage(lerpSpeedX, sendY))
+                    } else {
+                        val rollRad = Math.toRadians(vehicle.getAttitudeRoll(1f).toDouble())
+                        val c = cos(rollRad)
+                        val s = sin(rollRad)
+                        sendPacketToServer(
+                            MouseMoveMessage(
+                                c * lerpSpeedX + s * lerpSpeedY,
+                                -s * lerpSpeedX + c * lerpSpeedY,
+                            )
+                        )
+                    }
+                } else {
+                    // 三轴全部本体局部操控：鼠标 X/Y 直接对应本体 yaw/pitch，
+                    // 不再按 roll 做欧拉万向混合（既然引擎侧也是局部轴）。
+                    sendPacketToServer(MouseMoveMessage(lerpSpeedX, lerpSpeedY))
+                }
             }
-
         }
-
     }
 
     private var directTurretLastPos: Vec2? = null
@@ -159,7 +256,9 @@ object ClientMouseHandler {
         val vehicle = player.vehicle as? VehicleEntity
         // 第一人称/瞄准，或该座位有第三人称视角定位骨时，使用鼠标直接控制
         val seatIndex = vehicle?.getSeatIndex(player) ?: -1
-        val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
+        val isStandardDrone = vehicle != null && vehicle.computed().engineType == EngineType.DRONE
+        val directMode = isStandardDrone ||
+                mc.options.cameraType == CameraType.FIRST_PERSON ||
                 ClientEventHandler.zoomVehicle ||
                 (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
         val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle &&
@@ -177,8 +276,8 @@ object ClientMouseHandler {
                 !vehicle.isWreck &&
                 !notInGame &&
                 !ClientEventHandler.isFreeCam(player) &&
-                mc.mouseHandler.isMouseGrabbed &&
-                mc.isWindowActive
+                mc.isWindowActive &&
+                mc.mouseHandler.isMouseGrabbed
 
         if (!active) {
             directTurretLastPos = null
@@ -195,6 +294,19 @@ object ClientMouseHandler {
         val dy = Mth.clamp(current.y - last.y, -256.0f, 256.0f).toDouble()
         if (dx == 0.0 && dy == 0.0) return
 
+        if (isStandardDrone) {
+            // 普通四旋翼无人机：鼠标左右专门驱动机身 60Hz 偏航，鼠标上下专门驱动单轴稳像云台俯仰，绝不互相干扰。
+            val dronePitchSens = (mc.options.sensitivity().get() * 0.6 + 0.2).let { s -> s * s * s * 8.0 * 0.15 }
+            val droneInvert = if (mc.options.invertYMouse().get()) -1.0 else 1.0
+            val dronePitchDeg = dy * dronePitchSens * droneInvert
+            if (dronePitchDeg != 0.0) {
+                for (turret in extraControlled) {
+                    vehicle.addTurretDirectInput(turret.def.id, 0f, dronePitchDeg.toFloat())
+                }
+            }
+            return
+        }
+
         val baseSensitivity = mc.options.sensitivity().get() * 0.6 + 0.2
         val sensitivity = changeSensitivity(baseSensitivity)
         if (sensitivity <= 0.0) return
@@ -202,28 +314,11 @@ object ClientMouseHandler {
         val h = sensitivity * sensitivity * sensitivity * 8.0 * 0.15
         val invert = (if (mc.options.invertYMouse().get()) -1.0 else 1.0) * invertY()
 
-        var yawDeg = dx * h
-        var pitchDeg = dy * h * invert
+        val yawDeg = dx * h
+        val pitchDeg = dy * h * invert
 
-        // 飞行器用相机屏幕轴（tickTurrets / applyTurretDirectInput），不再做此欧拉混合；
-        // 其它载具保留原有车体 roll 补偿，避免坡面/侧倾时回归。
-        if (mc.options.cameraType == CameraType.FIRST_PERSON && !vehicle.isAerialVehicle) {
-            val roll = vehicle.roll
-            val absRoll = abs(roll)
-            if (absRoll > 1f) {
-                val a = (absRoll / 90f).coerceAtMost(1f)
-                var i = if (roll < 0f) 1.0 else -1.0
-                if (absRoll > 90f) {
-                    i *= 1 - (absRoll - 90f) / 90f
-                }
-                val newYawDeg = (1 - a) * yawDeg + a * directTurretLastPitchDelta * i
-                val newPitchDeg = (1 - a) * pitchDeg + a * yawDeg * (if (roll < 0f) -1.0 else 1.0)
-                yawDeg = newYawDeg
-                pitchDeg = newPitchDeg
-            }
-        }
-        directTurretLastPitchDelta = dy * h * invert
-
+        // 下游 applyTurretDirectInput 本身就在已含车体 roll 的 hullUp / 相机坐标系中做 3D 旋转，
+        // 不再在此处叠加一层滞后 1 tick 的欧拉 roll 混合，彻底杜绝斜坡 X/Y 串扰甩动。
         for (turret in extraControlled) {
             vehicle.addTurretDirectInput(turret.def.id, yawDeg.toFloat(), pitchDeg.toFloat())
         }
@@ -244,13 +339,17 @@ object ClientMouseHandler {
 
         val times = mc.deltaFrameTime
 
-        freeCameraYaw -= 0.2f * times * lerpSpeedX
-        freeCameraPitch += 0.15f * times * lerpSpeedY
-
         val vehicle = player.vehicle
+        val freeCam = ClientEventHandler.isFreeCam(player)
+        val isDrone = vehicle is VehicleEntity && vehicle.isDroneEngine
+        if (freeCam || (!isDrone && !ManualAircraftControls.active(player))) {
+            freeCameraYaw -= 0.2f * times * lerpSpeedX
+            freeCameraPitch += 0.15f * times * lerpSpeedY
+        }
+
         val hover = vehicle is VehicleEntity && vehicle.vehicleType == VehicleType.HELICOPTER && vehicle.hoverMode
 
-        if (!ClientEventHandler.isFreeCam(player)) {
+        if (!freeCam) {
             var s = if (mc.options.cameraType == CameraType.FIRST_PERSON) 0.6 else 0.2
             if (hover) {
                 s *= 0.5

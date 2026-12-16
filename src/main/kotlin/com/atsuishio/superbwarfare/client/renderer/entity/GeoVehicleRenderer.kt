@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.client.debug.TrackedTerrainDebugClient
+import com.atsuishio.superbwarfare.client.debug.TrackedTerrainDebugRenderer
+import com.atsuishio.superbwarfare.client.debug.VehicleRenderTransform
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.TextureBrightnessHandler
@@ -17,6 +20,9 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.WheelRenderState
+import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.tools.RenderDistanceHelper
@@ -62,9 +68,16 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var rightWheelRot = 0f
     var leftTrack = 0f
     var rightTrack = 0f
+    /** Resolved track phase spacing for the current model instance. */
+    protected var resolvedTrackDistance = 2f
+    private var wheelRenderStates: Map<Pair<Int, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide>, WheelRenderState> = emptyMap()
 
 
     private var seatsCache: MutableList<SeatInfo>? = null
+    private var framePhysics: com.atsuishio.superbwarfare.physics.VehicleSnapshot? = null
+
+    private fun physicsRender(entity: T) = framePhysics?.render ?: VehiclePhysics.renderState(entity)
+
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
 
     override fun getTextureLocation(entity: T): ResourceLocation {
@@ -121,6 +134,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val basePose = poseStack.last()
         poseStack.pushPose()
 
+        framePhysics = VehiclePhysics.renderSnapshot(entity, partialTick)
+        framePhysics?.let { snapshot ->
+            val interpolated = Vec3(Mth.lerp(partialTick.toDouble(), entity.xOld, entity.x),
+                Mth.lerp(partialTick.toDouble(), entity.yOld, entity.y), Mth.lerp(partialTick.toDouble(), entity.zOld, entity.z))
+            val delta = snapshot.rigid.position.subtract(interpolated)
+            poseStack.translate(delta.x, delta.y, delta.z)
+        }
         this.rotateVehicleAxis(entity, poseStack, yaw, partialTick)
 
         this.poseModel(entity, instance, partialTick, yaw, poseStack, animate = true, isLOD = isLOD, tickAnimation = true)
@@ -163,6 +183,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             // 实际火光由 [VehicleMuzzleFlash] 在武器射击点绘制。
             flareBones.forEach { it.visible = false }
         }
+        hideTrackInspectionArmor(instance)
 
         instance.renderToBuffer(
             poseStack,
@@ -172,6 +193,22 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             packedLight,
             OverlayTexture.NO_OVERLAY
         )
+        framePhysics?.let { VehiclePhysics.observeDraw(entity, it) }
+        val trackedRender = physicsRender(entity).tracked
+        if (trackedRender != null) {
+            TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender)
+            (trackedRender.collision?.let { snapshot ->
+                TrackedTerrainDebugClient.ShapeView(snapshot.epoch, snapshot.update, snapshot.truncated, snapshot.segments,
+                    entity.id, floatArrayOf(snapshot.originX, snapshot.originY, snapshot.originZ))
+            }?.takeIf { TrackedTerrainDebugClient.shapesVisible(entity.id) }
+                ?: TrackedTerrainDebugClient.shapesFor(entity.id, trackedRender.update))?.let { shape ->
+                TrackedTerrainDebugRenderer.drawShapes(poseStack, buffer.getBuffer(RenderType.lines()), trackedRender, shape)
+            }
+        } else {
+            TrackedTerrainDebugClient.sampleShapesFor(entity.id, framePhysics?.presentationUpdate)?.let { shape ->
+                TrackedTerrainDebugRenderer.drawShapeSegments(poseStack, buffer.getBuffer(RenderType.lines()), 1.0, shape)
+            }
+        }
 
         this.renderEmissive(entity, instance, yaw, partialTick, poseStack, buffer, packedLight)
 
@@ -237,6 +274,20 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             renderMounts(entity, instance, partialTick, basePose, poseStack, buffer, packedLight)
         }
         poseStack.popPose()
+        framePhysics = null
+    }
+
+    /** Temporary inspection hide. The side skirts otherwise cover the physical belt. */
+    private fun hideTrackInspectionArmor(instance: VehicleModelInstance) {
+        for (bone in instance.boneIndexes) {
+            val name = bone.name()
+            if (name.equals("wheel_armor_left", true) || name.equals("wheel_armor_right", true)) {
+                bone.visible = false
+                bone.xScale = 0f
+                bone.yScale = 0f
+                bone.zScale = 0f
+            }
+        }
     }
 
     open fun shouldRenderMounts(entity: T): Boolean {
@@ -339,6 +390,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     ) {
         val emissiveTexture = this.getEmissiveTextureLocation(poseStack, entity)
         if (emissiveTexture != null) {
+            hideTrackInspectionArmor(instance)
             instance.renderToBuffer(
                 poseStack,
                 buffer,
@@ -354,12 +406,23 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         pitch = entity.getPitch(partialTicks)
         yaw = entity.getYaw(partialTicks)
         roll = entity.getRoll(partialTicks)
+        framePhysics?.let {
+            val attitude = com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+                .fromQuaternion(it.rigid.rotation, yaw, roll)
+            pitch = attitude.pitchDeg
+            yaw = attitude.yawDeg
+            roll = attitude.rollDeg
+        }
 
         leftWheelRot = Mth.lerp(partialTicks, entity.leftWheelRotO, entity.leftWheelRot)
         rightWheelRot = Mth.lerp(partialTicks, entity.rightWheelRotO, entity.rightWheelRot)
 
-        leftTrack = Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
-        rightTrack = Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
+        val physicsRender = physicsRender(entity)
+        wheelRenderStates = physicsRender.wheels.associateBy { it.index to it.side }
+        leftTrack = if (VehiclePhysics.hasBody(entity)) physicsRender.leftTrackPhase
+        else Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
+        rightTrack = if (VehiclePhysics.hasBody(entity)) physicsRender.rightTrackPhase
+        else Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
     }
 
     open fun renderCustomPart(
@@ -451,46 +514,58 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         partialTicks: Float
     ) {
         val boneGroups = instance.boneGroups
+        // Track profile: a JSON override wins, otherwise the spacing is derived
+        // from the authored track bones so every belt is covered evenly.
+        resolvedTrackDistance = resolveTrackDistance(entity, boneGroups)
+        val suspension = physicsRender(entity)
+        val leftSuspensionOffset = suspension.leftTravel * 16f
+        val rightSuspensionOffset = suspension.rightTravel * 16f
+        val trackedGear = suspension.tracked
+        val leftTrackRoot = instance.getBone("TrackL") ?: instance.getBone("trackL")
+        val rightTrackRoot = instance.getBone("TrackR") ?: instance.getBone("trackR")
+
+        if (trackedGear == null) {
+            val trackedId = com.atsuishio.superbwarfare.data.vehicle.VehicleData.getRegistryId(entity.type)
+            if (com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist.modelOf(trackedId) ==
+                com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist.Model.TRACK_RUN
+            ) {
+                val loaded = com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.load(trackedId)
+                if (loaded is com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions.Result.Loaded) {
+                    TrackedBeltRenderer.hideMarkers(instance, loaded.spec.renders.values.flatMap { it.hiddenBones })
+                }
+            }
+            leftTrackRoot?.let { root ->
+                root.y = root.definition().pivotY() * 16f + leftSuspensionOffset
+            }
+            rightTrackRoot?.let { root ->
+                root.y = root.definition().pivotY() * 16f + rightSuspensionOffset
+            }
+        } else {
+            TrackedBeltRenderer.prepare(instance, trackedGear)
+        }
 
         // 车轮
-        boneGroups.leftWheels.forEach {
-            it.rotation.rotationX(1.5f * leftWheelRot)
+        fun wheelState(side: com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide, ordinal: Int): WheelRenderState? =
+            wheelRenderStates[ordinal to side]
+        fun wheelId(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState): Int {
+            val match = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*").find(bone.name())
+            return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
         }
-        boneGroups.rightWheels.forEach {
-            it.rotation.rotationX(1.5f * rightWheelRot)
+        fun applyWheel(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState,
+                       side: com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide,
+                       fallbackTravel: Float, fallbackSpin: Float, turn: Boolean) {
+            val id = wheelId(bone)
+            val state = wheelState(side, id)
+            bone.y = bone.definition().pivotY() * 16f + (state?.suspensionTravel?.times(16f) ?: fallbackTravel)
+            val steering = if (!turn) 0f else state?.takeIf { it.steerable }?.steeringAngle
+                ?: Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot)
+            WheelBonePose.apply(bone.rotation, state?.spin ?: (1.5f * fallbackSpin), steering)
         }
-        boneGroups.leftWheelsTurn.forEach {
-            it.rotation.rotationY(Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot))
-            it.rotation.rotateX(1.5f * leftWheelRot)
-        }
-        boneGroups.rightWheelsTurn.forEach {
-            it.rotation.rotationY(Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot))
-            it.rotation.rotateX(1.5f * rightWheelRot)
-        }
-
-        boneGroups.leftTrackMove.forEachIndexed { index, bone ->
-            val t = wrap(leftTrack + getTrackDistance() * index, entity)
-            val bd = bone.definition()
-            // Fold pivot into y/z — translateAndRotateAndScale discards pivot for unrotated bones
-            bone.y = bd.pivotY() * 16f + getBoneMoveY(t)
-            bone.z = bd.pivotZ() * 16f + getBoneMoveZ(t)
-        }
-
-        boneGroups.rightTrackMove.forEachIndexed { index, bone ->
-            val t = wrap(rightTrack + getTrackDistance() * index, entity)
-            val bd = bone.definition()
-            bone.y = bd.pivotY() * 16f + getBoneMoveY(t)
-            bone.z = bd.pivotZ() * 16f + getBoneMoveZ(t)
-        }
-
-        boneGroups.leftTrackRot.forEachIndexed { index, bone ->
-            val t = wrap(leftTrack + getTrackDistance() * index, entity)
-            bone.rotation.rotationX(-getBoneRotX(t) * Mth.DEG_TO_RAD)
-        }
-
-        boneGroups.rightTrackRot.forEachIndexed { index, bone ->
-            val t = wrap(rightTrack + getTrackDistance() * index, entity)
-            bone.rotation.rotationX(-getBoneRotX(t) * Mth.DEG_TO_RAD)
+        if (trackedGear == null) {
+            boneGroups.leftWheels.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, false) }
+            boneGroups.rightWheels.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, false) }
+            boneGroups.leftWheelsTurn.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT, leftSuspensionOffset, leftWheelRot, true) }
+            boneGroups.rightWheelsTurn.forEach { applyWheel(it, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, true) }
         }
 
         val shipYaw = entity.vehicle?.let {
@@ -517,25 +592,37 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        // 额外炮塔（多炮塔数据；main 仍走上面的旧字段）
+        val physicalMount = VehiclePhysics.articulationState(entity, partialTicks)
+        val primaryTurret = entity.mainTurretRuntime()
+
+        // 统一多炮塔渲染（主物理炮塔优先应用 Bullet 伺服与驻退解算，嵌套子炮塔自动跟随父骨骼）
         for (turretRuntime in entity.turrets) {
+            val usePhysical = physicalMount != null && turretRuntime === primaryTurret
             val yawBone = instance.getBone(turretRuntime.def.yawBone)
             if (yawBone != null) {
-                // 保留模型绑定旋转（如炮塔安装俯仰/横滚），再叠加 yaw；直接 rotationY 会丢掉 bind 角。
-                yawBone.rotation.set(yawBone.definition().bindRotation()).rotateY(
+                val yawRad = if (usePhysical) {
+                    physicalMount!!.turretYawRad + shipYaw * Mth.DEG_TO_RAD
+                } else {
                     (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
-                )
+                }
+                yawBone.rotation.set(yawBone.definition().bindRotation()).rotateY(yawRad)
                 yawBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
             }
             val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
             if (pitchBone != null) {
-                val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
-                pitchBone.rotation.set(pitchBone.definition().bindRotation()).rotateX(
+                val pitchRad = if (usePhysical) {
+                    -physicalMount!!.barrelPitchRad
+                } else {
+                    val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
                     Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
-                )
+                }
+                pitchBone.rotation.set(pitchBone.definition().bindRotation()).rotateX(pitchRad)
                 pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
+            }
+            if (usePhysical) {
+                GunMountPose.slideRecoilBone(instance, physicalMount!!, 1f)
             }
         }
 
@@ -597,7 +684,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
      */
     @Suppress("UNCHECKED_CAST")
     fun poseModelForCamera(entity: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float, entityYaw: Float) {
-        poseModel(entity as T, instance, partialTicks, entityYaw, PoseStack(), animate = true, isLOD = false, tickAnimation = false)
+        val previousPhysics = framePhysics
+        framePhysics = VehiclePhysics.renderSnapshot(entity, partialTicks)
+        try {
+            poseModel(entity as T, instance, partialTicks, entityYaw, PoseStack(), animate = true, isLOD = false, tickAnimation = false)
+        } finally {
+            framePhysics = previousPhysics
+        }
     }
 
     /**
@@ -611,9 +704,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     }
 
     open fun rotateVehicleAxis(entity: T, poseStack: PoseStack, entityYaw: Float, partialTicks: Float) {
+        val activeSnapshot = framePhysics ?: VehiclePhysics.renderSnapshot(entity, partialTicks)
+        if (activeSnapshot != null) {
+            poseStack.mulPose(VehicleRenderTransform.modelRotation(activeSnapshot.rigid.rotation))
+            return
+        }
         if (entity.usesQuaternionBody()) {
-            // 四元数载具（直升机/固定翼）：模型旋转 = 数据四元数 * Ry(180°)
-            // （模型朝 -Z、数据朝 +Z）。这里不经过欧拉分解，因此不会在 ±90° 附近丢失姿态。
+            // 四元数载具（未入 Bullet 物理时）：模型旋转 = 数据四元数 * Ry(180°)
             val q = Quaternionf(entity.getBodyRotation(partialTicks))
                 .mul(CAMERA_TO_MODEL_180)
             poseStack.mulPose(q)
@@ -674,7 +771,17 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     open fun getBoneMoveZ(t: Float) = t
 
-    open fun getTrackDistance() = 2f
+    /**
+     * Track phase spacing between consecutive authored track bones. Subclasses
+     * may still override it, but the default now honours the JSON `TrackDistance`
+     * override and otherwise derives the spacing from the model bones.
+     */
+    open fun getTrackDistance() = resolvedTrackDistance
+
+    /** JSON override first, then the bone-derived spacing. */
+    private fun resolveTrackDistance(entity: T, boneGroups: VehicleModelBoneGroups): Float =
+        entity.computed().trackAnimationDistance?.toFloat()?.takeIf { it.isFinite() && it > 0f }
+            ?: boneGroups.derivedTrackDistance(entity.getTrackAnimationLength())
 
     open fun wrap(value: Float, range: Int) = ((value % range) + range) % range
 

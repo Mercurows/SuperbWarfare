@@ -10,14 +10,36 @@ object ControlClothConfig {
         val category = root.getOrCreateCategory(Component.translatable("config.superbwarfare.client.control"))
 
         category.addEntry(
+            entryBuilder.startBooleanToggle(
+                Component.translatable("config.superbwarfare.client.control.standard_aircraft_controls"),
+                ControlConfig.STANDARD_AIRCRAFT_CONTROLS.get()
+            ).setDefaultValue(false)
+                .setSaveConsumer { ControlConfig.STANDARD_AIRCRAFT_CONTROLS.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.control.standard_aircraft_controls.des"))
+                .build()
+        )
+
+        category.addEntry(
             entryBuilder
                 .startBooleanToggle(
                     Component.translatable("config.superbwarfare.client.control.invert_aircraft_control"),
                     ControlConfig.INVERT_AIRCRAFT_CONTROL.get()
                 )
-                .setDefaultValue(true)
+                .setDefaultValue(false)
                 .setSaveConsumer { ControlConfig.INVERT_AIRCRAFT_CONTROL.set(it) }
                 .setTooltip(Component.translatable("config.superbwarfare.client.control.invert_aircraft_control.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startBooleanToggle(
+                    Component.translatable("config.superbwarfare.client.control.controllable_compat"),
+                    ControlConfig.CONTROLLABLE_COMPAT.get()
+                )
+                .setDefaultValue(true)
+                .setSaveConsumer { ControlConfig.CONTROLLABLE_COMPAT.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.control.controllable_compat.des"))
                 .build()
         )
 

@@ -8,9 +8,27 @@ import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.BakerO
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.util.profiling.ProfilerFiller
+import com.atsuishio.superbwarfare.physics.tracked.TrackedModelMarkers
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
+import com.google.gson.JsonObject
+import kotlinx.serialization.json.Json
 import java.util.regex.Pattern
 
 object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
+    private val trackedJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    /** The physics definition loader uses the same classpath data source. */
+    private fun trackedDefinition(id: ResourceLocation): TrackedVehicleDefinition? =
+        javaClass.classLoader.getResourceAsStream(TrackedVehicleDefinitions.definitionPath(id.toString()))
+            ?.use { trackedJson.decodeFromString(TrackedVehicleDefinition.serializer(), it.readBytes().toString(Charsets.UTF_8)) }
+
+    override fun prepareModelJson(id: ResourceLocation, location: ResourceLocation, source: JsonObject): JsonObject {
+        val definition = trackedDefinition(id) ?: return source
+        if (ResourceLocation(definition.model) != location) return source
+        return TrackedModelMarkers.prepareRenderModel(source, definition)
+    }
+
     @JvmStatic
     val PATTERNS = setOf(
         "^w_.*",        // wheel bones: w_lb, w_rb, w_lr, w_rr
@@ -19,6 +37,9 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         "^flare.*",     // flare bones
         "^laser.*",     // laser bones
         "^wheel[LR].*", // alternative wheel naming
+        "^lead[LR]$",   // tracked drive sprockets
+        "^follow[LR]$", // tracked idlers
+        "^Point[LR]$",  // tracked belt envelope anchor markers (hidden)
         "^track.*",     // track bones
         "^shell.*",     // shell bones
         "^.*_dogTag_(?<w>\\d+)x(?<h>\\d+)$",
@@ -38,6 +59,15 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         VEHICLE_OBB_BONE_PATTERN_REGEX,
     )
 
+    /**
+     * [PATTERNS] plus the bone the simulation slides on firing, which must stay posable whether
+     * or not any animation clip happens to reference it.
+     */
+    fun preservedBones(definition: TrackedVehicleDefinition?): Set<String> {
+        val recoilBone = definition?.barrelRecoil?.recoilBone?.takeIf { it.isNotBlank() } ?: return PATTERNS
+        return PATTERNS + "^${Regex.escape(recoilBone)}$"
+    }
+
     override fun apply(
         map: Map<ResourceLocation, BedrockModelPOJO>,
         resourceManager: ResourceManager,
@@ -55,7 +85,7 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
                 BakerOptions.ofAnimationFile(anim)
             } else {
                 BakerOptions.defaults()
-            }.withPreservedBoneRegexes(PATTERNS + getAttachmentMarkerPatterns(pojo))
+            }.withPreservedBoneRegexes(preservedBones(id?.let(::trackedDefinition)) + getAttachmentMarkerPatterns(pojo))
 
             this.models[location] = BakedBedrockModel.bake(pojo, options)
         }

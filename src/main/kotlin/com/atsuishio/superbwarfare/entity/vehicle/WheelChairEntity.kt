@@ -4,6 +4,8 @@ import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModItems
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -27,14 +29,16 @@ open class WheelChairEntity(type: EntityType<out WheelChairEntity>, level: Level
             val entitySize = (pPlayer.bbWidth * pPlayer.bbHeight).toDouble()
             val thisSize = (this.bbWidth * this.bbHeight).toDouble()
             val f = Math.min(entitySize / thisSize, 2.0)
-            this.setDeltaMovement(
-                this.deltaMovement.add(
-                    Vec3(
-                        pPlayer.position().vectorTo(this.position()).toVector3f()
-                    ).scale(0.5 * f * pPlayer.deltaMovement.length())
-                )
-            )
-            this.yRot = pPlayer.getYHeadRot()
+            val pushVec = Vec3(
+                pPlayer.position().vectorTo(this.position()).toVector3f()
+            ).scale(0.5 * f * pPlayer.deltaMovement.length())
+            if (VehiclePhysics.isManaged(this)) {
+                val massKg = VehiclePhysicsUnits.massKg(this.mass).toDouble()
+                VehiclePhysics.impulse(this, Vec3(pushVec.x, 0.0, pushVec.z).scale(20.0 * massKg))
+            } else {
+                this.setDeltaMovement(this.deltaMovement.add(pushVec))
+                this.yRot = pPlayer.getYHeadRot()
+            }
         }
     }
 

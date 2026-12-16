@@ -395,7 +395,6 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
         poseStack.popPose()
     }
 
-
     private fun resetScale() {
         scopeScale = 0.7f
     }

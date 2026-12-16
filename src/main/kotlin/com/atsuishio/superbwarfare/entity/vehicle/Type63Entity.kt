@@ -12,6 +12,8 @@ import com.atsuishio.superbwarfare.init.ModSerializers
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.projectile.MediumRocketItem
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
 import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.OBB.Companion.getLookingObb
 import com.atsuishio.superbwarfare.tools.OBB.Companion.vector3dToVec3
@@ -66,12 +68,16 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
             val entitySize = (pPlayer.bbWidth * pPlayer.bbHeight).toDouble()
             val thisSize = (this.bbWidth * this.bbHeight).toDouble()
             val f = Math.min(entitySize / thisSize, 2.0)
-            this.deltaMovement = this.deltaMovement.add(
-                Vec3(
-                    pPlayer.position().vectorTo(this.position()).toVector3f()
-                ).scale(0.5 * f * pPlayer.deltaMovement.length())
-            )
-            this.yRot = pPlayer.getYHeadRot()
+            val pushVec = Vec3(
+                pPlayer.position().vectorTo(this.position()).toVector3f()
+            ).scale(0.5 * f * pPlayer.deltaMovement.length())
+            if (VehiclePhysics.isManaged(this)) {
+                val massKg = VehiclePhysicsUnits.massKg(this.mass).toDouble()
+                VehiclePhysics.impulse(this, Vec3(pushVec.x, 0.0, pushVec.z).scale(22.0 * massKg))
+            } else {
+                this.deltaMovement = this.deltaMovement.add(pushVec)
+                this.yRot = pPlayer.getYHeadRot()
+            }
         }
     }
 
@@ -369,31 +375,34 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
 
         super.baseTick()
 
-        val fluidFloat = 0.052 * getSubmergedHeight(this)
-        this.setDeltaMovement(this.deltaMovement.add(0.0, fluidFloat, 0.0))
+        val physicsManaged = VehiclePhysics.isManaged(this)
+        if (!physicsManaged) {
+            val fluidFloat = 0.052 * getSubmergedHeight(this)
+            this.setDeltaMovement(this.deltaMovement.add(0.0, fluidFloat, 0.0))
 
-        if (this.onGround()) {
-            val f0 = 0.35f + 0.5f * abs(90 - calculateAngle(this.deltaMovement, this.getViewVector(1f)).toFloat()) / 90
-            this.setDeltaMovement(
-                this.deltaMovement
-                    .add(this.getViewVector(1f).normalize().scale(0.05 * deltaMovement.dot(getViewVector(1f))))
-            )
-            this.setDeltaMovement(this.deltaMovement.multiply(f0.toDouble(), 0.99, f0.toDouble()))
-        } else {
-            this.setDeltaMovement(this.deltaMovement.multiply(0.99, 0.99, 0.99))
-        }
+            if (this.onGround()) {
+                val f0 = 0.35f + 0.5f * abs(90 - calculateAngle(this.deltaMovement, this.getViewVector(1f)).toFloat()) / 90
+                this.setDeltaMovement(
+                    this.deltaMovement
+                        .add(this.getViewVector(1f).normalize().scale(0.05 * deltaMovement.dot(getViewVector(1f))))
+                )
+                this.setDeltaMovement(this.deltaMovement.multiply(f0.toDouble(), 0.99, f0.toDouble()))
+            } else {
+                this.setDeltaMovement(this.deltaMovement.multiply(0.99, 0.99, 0.99))
+            }
 
-        if (this.isInWater) {
-            val f1 = (0.7f - (0.04f * Math.min(
-                getSubmergedHeight(this),
-                this.bbHeight.toDouble()
-            )) + 0.08f * abs(
-                90 - calculateAngle(this.deltaMovement, this.getViewVector(1f)).toFloat()
-            ) / 90).toFloat()
-            this.deltaMovement = this.deltaMovement.add(
-                this.getViewVector(1f).normalize().scale(0.04 * deltaMovement.dot(getViewVector(1f)))
-            )
-            this.deltaMovement = this.deltaMovement.multiply(f1.toDouble(), 0.85, f1.toDouble())
+            if (this.isInWater) {
+                val f1 = (0.7f - (0.04f * Math.min(
+                    getSubmergedHeight(this),
+                    this.bbHeight.toDouble()
+                )) + 0.08f * abs(
+                    90 - calculateAngle(this.deltaMovement, this.getViewVector(1f)).toFloat()
+                ) / 90).toFloat()
+                this.deltaMovement = this.deltaMovement.add(
+                    this.getViewVector(1f).normalize().scale(0.04 * deltaMovement.dot(getViewVector(1f)))
+                )
+                this.deltaMovement = this.deltaMovement.multiply(f1.toDouble(), 0.85, f1.toDouble())
+            }
         }
 
         if (cooldown > 0) {
@@ -407,8 +416,15 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
             entityData.set(SHOOT_YAW, -getYRotFromVector(getBarrelVector(0, 1f)).toFloat())
         }
 
-        entityData.set(BODY_YAW, entityData.get(BODY_YAW) * 0.8f)
-        yRot += entityData.get(BODY_YAW)
+        val bodyYawStep = entityData.get(BODY_YAW) * 0.8f
+        entityData.set(BODY_YAW, bodyYawStep)
+        if (physicsManaged) {
+            if (abs(bodyYawStep) > 0.005f) {
+                VehiclePhysics.angularImpulse(this, Vec3(0.0, -Math.toRadians(bodyYawStep.toDouble()) * 10.0, 0.0))
+            }
+        } else {
+            yRot += bodyYawStep
+        }
 
         this.refreshDimensions()
     }

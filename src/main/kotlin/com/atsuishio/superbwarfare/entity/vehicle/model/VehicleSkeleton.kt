@@ -201,16 +201,34 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         "animation.${key.substringBeforeLast('#')}.fire" +
                 if ('#' in key) ".${key.substringAfterLast('#')}" else ""
 
-    /** Replace local rotation with model-space yaw, matching the vehicle renderer; null/unknown names are harmless. */
+    /** Replace local rotation. A missing bone is harmless. */
     fun rotateYaw(name: String?, radians: Float) {
-        require(radians.isFinite()) { "Non-finite yaw" }
-        indices[name]?.let { bones[it].rotation.set(0.0, radians.toDouble(), 0.0) }
+        setLocalRotation(name, yaw = radians)
     }
 
-    /** Replace local rotation with model-space pitch, matching the vehicle renderer; null/unknown names are harmless. */
     fun rotatePitch(name: String?, radians: Float) {
-        require(radians.isFinite()) { "Non-finite pitch" }
-        indices[name]?.let { bones[it].rotation.set(radians.toDouble(), 0.0, 0.0) }
+        setLocalRotation(name, pitch = radians)
+    }
+
+    /** Model-relative animation uses the authored pivot axes. Absolute overrides omit the bind rotation. */
+    internal fun setLocalRotation(name: String?, yaw: Float = 0f, pitch: Float = 0f, relativeToBind: Boolean = false) {
+        require(yaw.isFinite() && pitch.isFinite()) { "Non-finite bone rotation" }
+        val bone = bones[indices[name] ?: return]
+        if (relativeToBind && bone.bind.lengthSquared() > 0.0) {
+            bone.overrideRotation = (bone.overrideRotation ?: Quaterniond())
+                .rotationZYX(bone.bind.z, bone.bind.y, bone.bind.x)
+                .rotateY(yaw.toDouble())
+                .rotateX(pitch.toDouble())
+        } else {
+            bone.overrideRotation = null
+            bone.rotation.set(pitch.toDouble(), yaw.toDouble(), 0.0)
+        }
+    }
+
+    /** Adds a local Z translation (in blocks/metres, +Z rearward in Bedrock model space), e.g. physical barrel recoil. */
+    fun translateBoneZ(name: String?, blocksDelta: Double) {
+        if (name.isNullOrBlank() || !blocksDelta.isFinite() || blocksDelta == 0.0) return
+        indices[name]?.let { bones[it].translation.z += blocksDelta }
     }
 
     /** 模型空间绑定姿态下 [name] 骨骼的绝对 pivot（RH，方块）；未知骨骼返回 null。 */

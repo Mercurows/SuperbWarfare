@@ -3,6 +3,123 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
+      "Part": "Collision",
+      "Size": [
+        1.563,
+        1.219,
+        3.938
+      ],
+      "Position": [
+        0,
+        1.219,
+        0.25
+      ]
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        1.367,
+        0.625,
+        2.21
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        1.367,
+        0.625,
+        0.843
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        1.367,
+        0.625,
+        -0.85
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        1.367,
+        0.625,
+        -2.27
+      ],
+      "Part": "WheelLeft"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        -1.367,
+        0.625,
+        2.21
+      ],
+      "Part": "WheelRight"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        -1.367,
+        0.625,
+        0.843
+      ],
+      "Part": "WheelRight"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        -1.367,
+        0.625,
+        -0.85
+      ],
+      "Part": "WheelRight"
+    },
+    {
+      "Size": [
+        0.273,
+        0.625,
+        0.625
+      ],
+      "Position": [
+        -1.367,
+        0.625,
+        -2.27
+      ],
+      "Part": "WheelRight"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -23,77 +140,121 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "driver_camera",
         "ZoomPosition": "driver_zoom_camera",
         "Direction": "barrel"
       },
-      "Weapons": ["Cannon", "MachineGun", "Missile"],
+      "Weapons": [
+        "Cannon",
+        "MachineGun",
+        "Missile"
+      ],
       "Position": "seat_1",
       "CanRotateHead": false,
       "MinPitch": -6,
       "MaxPitch": 27,
-      "Sensitivity": [0.55, 0.73, 1],
+      "Sensitivity": [
+        0.55,
+        0.73,
+        1
+      ],
       "DismountInfo": {
         "Position": "dismount_pos"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"],
-      "HideTurretsInAiming": ["main"]
+      "Turrets": [
+        "main"
+      ],
+      "HideTurretsInAiming": [
+        "main"
+      ]
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "BanHand": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [6, 1]
+        "Simulate3PPos": [
+          6,
+          1
+        ]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_3",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [6, 1]
+        "Simulate3PPos": [
+          6,
+          1
+        ]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_4",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [6, 1]
+        "Simulate3PPos": [
+          6,
+          1
+        ]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_5",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [6, 1]
+        "Simulate3PPos": [
+          6,
+          1
+        ]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
@@ -102,7 +263,9 @@
   ],
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": "animation.cannon.fire" },
+      "Animations": {
+        "Fire": "animation.cannon.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "DefaultFireMode": "Auto",
@@ -163,11 +326,15 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["cannon_shoot_pos"]
+        "Positions": [
+          "cannon_shoot_pos"
+        ]
       }
     },
     "MachineGun": {
-      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 1.25,
       "DefaultFireMode": "Auto",
@@ -185,7 +352,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Positions": ["machine_gun_shoot_pos"]
+        "Positions": [
+          "machine_gun_shoot_pos"
+        ]
       },
       "Crosshair": "@VehicleCommonGun",
       "Name": "weapon.superbwarfare.7_62mm_coax",
@@ -218,7 +387,9 @@
       "Velocity": 3,
       "RecoilForce": 0.05,
       "ShootPos": {
-        "Positions": ["missile_shoot_pos"],
+        "Positions": [
+          "missile_shoot_pos"
+        ],
         "ShootDirectionForHud": "Barrel:main"
       },
       "Crosshair": "@VehicleCommonMissile",
@@ -291,7 +462,23 @@
   "Type": "APC",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false]]
+    "PowerLimits": [
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0.15,
+        0.09,
+        false
+      ]
+    ]
   },
   "EngineSound": "superbwarfare:lav_150_engine",
   "HudType": "@Land",
@@ -300,10 +487,27 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [15, 15],
-      "BarrelPitchRange": [-6, 27],
+      "TurnSpeed": [
+        15,
+        15
+      ],
+      "BarrelPitchRange": [
+        -6,
+        27
+      ],
       "HasTurnSounds": true,
       "CanBurn": true
     }
-  ]
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    },
+    "CenterOfMassOffset": [
+      0.0,
+      -0.42,
+      0.0
+    ]
+  }
 }

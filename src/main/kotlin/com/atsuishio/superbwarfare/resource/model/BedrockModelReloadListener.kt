@@ -6,6 +6,8 @@ import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.GsonUtil
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.BedrockAnimationFile
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.BedrockModelPOJO
 import com.google.gson.Gson
+import com.google.gson.JsonParser
+import com.google.gson.JsonObject
 import net.minecraft.resources.FileToIdConverter
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
@@ -37,7 +39,8 @@ abstract class BedrockModelReloadListener<T> @JvmOverloads constructor(
             id = Mod.rl(id.namespace, id.path.removeSuffix(".geo"))
             try {
                 resource.openAsReader().use {
-                    val pojo = GsonHelper.fromJson(this.gson, it, BedrockModelPOJO::class.java)
+                    val source = JsonParser.parseReader(it).asJsonObject
+                    val pojo = this.gson.fromJson(prepareModelJson(id, location, source), BedrockModelPOJO::class.java)
                     val existed = map.put(location, pojo)
                     idToModelPaths[id] = location
                     if (existed != null) {
@@ -73,6 +76,9 @@ abstract class BedrockModelReloadListener<T> @JvmOverloads constructor(
 
         return map
     }
+
+    /** Transform render input only; resource bytes remain authoritative for physics. */
+    protected open fun prepareModelJson(id: ResourceLocation, location: ResourceLocation, source: JsonObject): JsonObject = source
 
     public override fun apply(
         map: Map<ResourceLocation, BedrockModelPOJO>,

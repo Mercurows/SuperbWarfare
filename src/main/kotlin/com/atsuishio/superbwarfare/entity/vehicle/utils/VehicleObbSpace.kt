@@ -24,7 +24,7 @@ object VehicleObbSpace {
      */
     @JvmStatic
     fun isPoseBlocking(obb: OBB): Boolean {
-        return obb.part != OBB.Part.INTERACTIVE
+        return obb.part != OBB.Part.INTERACTIVE && obb.part != OBB.Part.COLLISION
     }
 
     /** [box] 是否与任意占位 OBB 相交。 */

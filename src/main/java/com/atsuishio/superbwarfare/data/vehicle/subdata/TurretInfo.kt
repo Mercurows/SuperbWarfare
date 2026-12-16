@@ -7,6 +7,24 @@ import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec2
 
 /**
+ * 载具 JSON 可通过 `StabilizerType` 显式指定炮塔稳像仪等级。
+ * - [NONE]：无稳像，炮塔方位与高低均绑定车体局部系，车身转弯与颠簸直接传导；
+ * - [VERTICAL]：单向垂直稳像，高低机在物理限速内补偿车体纵倾，方位机随车体转动；
+ * - [TWO_PLANE]：双向稳像，方位与高低机均在物理限速与限力矩内跟踪世界惯性系目标。
+ */
+@Serializable
+enum class StabilizerType {
+    @SerialName("None")
+    NONE,
+
+    @SerialName("Vertical")
+    VERTICAL,
+
+    @SerialName("TwoPlane")
+    TWO_PLANE,
+}
+
+/**
  * 一个可独立旋转/独立损伤的炮塔定义。
  *
  * 只在载具数据里描述“结构与状态”，不持有武器。
@@ -43,9 +61,13 @@ class TurretInfo {
     @SerialName("CanBurn")
     var canBurn: Boolean = false
 
-    /** 炮塔双稳：false 时炮塔偏航/俯仰会随车体旋转，不保持世界朝向。 */
+    /** 炮塔双稳：false 时炮塔偏航/俯仰会随车体旋转，不保持世界朝向（向后兼容旧字段）。 */
     @SerialName("Stabilized")
     var stabilized: Boolean = true
+
+    /** 显式稳像仪分级（None / Vertical / TwoPlane）；未配置时按载具时代与 [stabilized] 自动分级。 */
+    @SerialName("StabilizerType")
+    var stabilizerType: StabilizerType? = null
 
     /** 炮管俯仰（pitch）限位，`[min, max]` 为仰角范围。 */
     @SerialName("BarrelPitchRange")

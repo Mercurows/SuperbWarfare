@@ -197,13 +197,31 @@ object VehicleCameraUtils {
     private fun applyVehicleBonePose(vehicle: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float) {
         instance.resetPose()
 
-        // 额外炮塔（hmg 等）也必须同步到骨骼；否则 HUD/相机路径会拿到静态骨骼
+        // 主炮塔优先读取物理权威解算角，并与模型绑定倾角（如 ZTZ-99A 的 3°）合成；其余额外炮塔同步自身 runtime。
+        val mainTurret = vehicle.mainTurretRuntime()
+        val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, partialTicks)
         for (turret in vehicle.turrets) {
-            val extraYaw = Mth.lerp(partialTicks, turret.yawO, turret.yaw)
-            instance.getBone(turret.def.yawBone)?.rotation?.rotationY(
-                (extraYaw + getShipYaw(vehicle)) * Mth.DEG_TO_RAD
-            )
-            val extraPitch = Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
+            val usePhysical = physicalMount != null && turret === mainTurret
+            val extraYaw = if (usePhysical) {
+                Math.toDegrees(physicalMount!!.turretYawRad.toDouble()).toFloat()
+            } else {
+                Mth.lerp(partialTicks, turret.yawO, turret.yaw)
+            }
+            instance.getBone(turret.def.yawBone)?.let { yawBone ->
+                val bindRot = vehicle.boneRuntime.bindRotationData(turret.def.yawBone)
+                if (bindRot != null && (Math.abs(bindRot.x) > 1e-6 || Math.abs(bindRot.z) > 1e-6)) {
+                    yawBone.rotation
+                        .rotationZYX(bindRot.z.toFloat(), bindRot.y.toFloat(), bindRot.x.toFloat())
+                        .rotateY((extraYaw + getShipYaw(vehicle)) * Mth.DEG_TO_RAD)
+                } else {
+                    yawBone.rotation.rotationY((extraYaw + getShipYaw(vehicle)) * Mth.DEG_TO_RAD)
+                }
+            }
+            val extraPitch = if (usePhysical) {
+                Math.toDegrees(physicalMount!!.barrelPitchRad.toDouble()).toFloat()
+            } else {
+                Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
+            }
             instance.getBone(turret.def.pitchBone)?.rotation?.rotationX(
                 Mth.clamp(-extraPitch, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD
             )
@@ -273,12 +291,8 @@ object VehicleCameraUtils {
 
     private fun getModelToWorldTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
         val transform = Matrix4d()
-
-        transform.translate(
-            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
-            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
-        )
+        val worldOrigin = com.atsuishio.superbwarfare.physics.VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks)
+        transform.translate(worldOrigin.x, worldOrigin.y, worldOrigin.z)
 
         if (vehicle.usesQuaternionBody()) {
             val q = Quaternionf(vehicle.getBodyRotation(partialTicks))

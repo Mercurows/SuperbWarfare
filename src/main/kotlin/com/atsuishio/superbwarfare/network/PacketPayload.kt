@@ -21,6 +21,8 @@ abstract class ServerPacketPayload : PacketPayload() {
         context: PayloadContext,
     ) {
         with(context.get()) {
+            if (message is com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage)
+                message.receivedNanos = System.nanoTime()
             enqueueWork {
                 with(message) { context.handler() }
             }
@@ -32,6 +34,8 @@ abstract class ServerPacketPayload : PacketPayload() {
 abstract class ClientPacketPayload : PacketPayload() {
     override fun handleInternal(message: PacketPayload, context: PayloadContext) {
         with(context.get()) {
+            if (message is com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage)
+                message.receivedNanos = System.nanoTime()
             enqueueWork {
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT) {
                     DistExecutor.SafeRunnable { with(message) { context.handler() } }

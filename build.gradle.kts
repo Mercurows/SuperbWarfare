@@ -1,4 +1,5 @@
 import java.time.Instant
+import java.util.UUID
 
 plugins {
     eclipse
@@ -39,6 +40,12 @@ val loaderTest: SourceSet by sourceSets.creating {
     resources.srcDir("localmod/sbwloadertest/resources")
 }
 
+// 99A / multibody opt-in: -ParticulationLevel=true sets SparkCore's articulated Level
+// for client, server and gameTestServer runs.
+val articulationLevel = providers.gradleProperty("articulationLevel").orNull?.also {
+    require(it == "true") { "articulationLevel only accepts true" }
+}
+
 legacyForge {
     version = "${project.property("minecraft_version")}-${project.property("forge_version")}"
     parchment {
@@ -61,7 +68,8 @@ legacyForge {
             // 需要使用 JetBrains 的 JBR 作为运行时才能发挥作用
             jvmArguments.addAll(
                 "-XX:+IgnoreUnrecognizedVMOptions",
-                "-XX:+AllowEnhancedClassRedefinition"
+                "-XX:+AllowEnhancedClassRedefinition",
+                "-Xmx4G"
             )
             gameDirectory = project.file("run")
             systemProperty("forge.logging.markers", "REGISTRIES")
@@ -73,11 +81,35 @@ legacyForge {
         create("client") {
             client()
             systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
+            articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
         }
 
         create("server") {
             server()
             systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
+            articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
+        }
+
+        create("gameTestServer") {
+            type = "gameTestServer"
+            providers.gradleProperty("gameTestRunDirectory").orNull?.let { gameDirectory = project.file(it) }
+            systemProperty(
+                "forge.enabledGameTestNamespaces",
+                providers.gradleProperty("gameTestNamespaces").getOrElse(project.property("mod_id").toString())
+            )
+            articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
+            systemProperty("superbwarfare.physics.traceSteps", providers.gradleProperty("physicsTraceSteps").getOrElse("0"))
+            providers.gradleProperty("physicsTestGroup").orNull?.let {
+                systemProperty("superbwarfare.physics.testGroup", it)
+            }
+            providers.gradleProperty("physicsTraceClimb").orNull?.let {
+                systemProperty("superbwarfare.physics.traceClimb", it)
+            }
+            systemProperty("spark.physics.terrainTraceUpdates", providers.gradleProperty("terrainTraceUpdates").getOrElse("0"))
+            systemProperty("spark.physics.terrainTraceRebuilds", providers.gradleProperty("terrainTraceRebuilds").getOrElse("0"))
+            systemProperty("spark.physics.terrainTraceChanges", providers.gradleProperty("terrainTraceChanges").getOrElse("0"))
+            providers.gradleProperty("terrainTraceArea").orNull?.let { systemProperty("spark.physics.terrainTraceArea", it) }
+            programArguments.addAll("--world", "gametest-${UUID.randomUUID()}")
         }
 
         create("data") {
@@ -101,10 +133,38 @@ sourceSets.main.get().resources {
 }
 
 repositories {
+    providers.gradleProperty("sparkCoreRepository").orNull?.let { path ->
+        val directory = file(path)
+        require(directory.isDirectory) { "Spark Core repository does not exist: $directory" }
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "sparkCorePrototype"
+                    url = directory.toURI()
+                }
+            }
+            filter { includeVersion("cn.solarmoon", "spark_core", project.property("spark_core_version").toString()) }
+        }
+    }
+    val bundledSparkCoreRepo = file("libs/maven")
+    if (bundledSparkCoreRepo.isDirectory) {
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "bundledSparkCore"
+                    url = bundledSparkCoreRepo.toURI()
+                }
+            }
+            filter { includeGroup("cn.solarmoon") }
+        }
+    }
     mavenLocal()
     mavenCentral()
     flatDir {
         dir("libs")
+    }
+    flatDir {
+        dir("tools/client-test/mods")
     }
     maven {
         url = uri("https://api.modrinth.com/maven")
@@ -204,15 +264,42 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
+    // Match Minecraft 1.20.1's math library for standalone direct-aim regression checks.
+    testImplementation("org.joml:joml:1.10.5")
+    testImplementation("com.google.code.gson:gson:2.10.1")
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testImplementation("com.maydaymemory:mae:1.1.2") {
+        isTransitive = false
+    }
+
     ksp(project(":ksp"))
     compileOnly(project(":ksp"))
 
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
+    // SparkCore (Bullet 60Hz multibody physics backend, bundled via Jar-in-Jar)
+    val sparkCoreVersion = project.property("spark_core_version").toString()
+    val sparkCoreClassifier = providers.gradleProperty("sparkCoreClassifier").orNull
+    val sparkCoreNotation = listOfNotNull(
+        "cn.solarmoon:spark_core:$sparkCoreVersion",
+        sparkCoreClassifier,
+    ).joinToString(":")
+    modImplementation(sparkCoreNotation) {
+        isTransitive = false
+    }
+    configurations.named("jarJar") {
+        resolutionStrategy.force(sparkCoreNotation)
+    }
+    jarJar(sparkCoreNotation) {
+        isTransitive = false
+        version {
+            strictly("[1.20.1-1.4.8,1.20.2)")
+            prefer(sparkCoreVersion)
+        }
+    }
+
     // loaderTest 夹具要 import @TestLoaderTarget 注解类：只给编译期可见，
     // 运行期由 superbwarfare 本体提供（它在游戏的 module path 上）。
-    // 夹具默认用 lowcodefml，不碰 Forge API；要自己写 @Mod 的插件才需要额外
-    // legacyForge.addModdingDependenciesTo(loaderTest)。
     add(loaderTest.compileOnlyConfigurationName, sourceSets.main.get().output)
 
     annotationProcessor("org.spongepowered:mixin:0.8.5:processor")
@@ -249,27 +336,45 @@ dependencies {
     annotationProcessor("io.github.llamalad7:mixinextras-common:0.3.6")
     jijImplement("io.github.llamalad7:mixinextras-forge:0.3.6")
 
-    // TODO 我需要掌中明月 我需要掌中明月 我需要掌中明月 我需要掌中明月 我需要掌中明月 但是这个JIJ写法不对
-//    jijImplement("curse.maven:handheld-moon-1398036:7300858")
-
     // AUI
     jijImplement("com.sighs:ApricityUI-forge-1.20.1:1.3.0")
 
     // LumenFX
     jijImplement("com.kltyton.lumenfx:lumenfx-forge-1.20.1:0.4.7")
 
-    // 可选 mod 依赖
-
-    modCompileOnly("curse.maven:controlify-forgified-1377533:7719971")
+    // 可选 mod 依赖（手柄适配统一使用 Controllable，已移除 Controlify）
+    val testModDir = layout.projectDirectory.dir("tools/client-test/mods").asFile
+    val controllableTest = testModDir.resolve("controllable-forge-1.20.1-0.21.9.jar")
+    val frameworkTest = testModDir.resolve("framework-forge-1.20.1-0.8.0.jar")
+    val isServerTask = gradle.startParameter.taskNames.any { it.contains("server", ignoreCase = true) }
+    val hasLocalControllable = controllableTest.isFile && frameworkTest.isFile
+    val clientTestMods = providers.gradleProperty("clientTestMods").map(String::toBoolean).getOrElse(!isServerTask)
+    val defaultGamepadMod = when {
+        isServerTask || !clientTestMods -> "none"
+        hasLocalControllable -> "controllable"
+        else -> "none"
+    }
+    val gamepadMod = providers.gradleProperty("gamepadMod")
+        .map { it.trim().lowercase() }
+        .getOrElse(defaultGamepadMod)
+    require(gamepadMod in setOf("controllable", "none")) {
+        "gamepadMod 仅支持 controllable / none，当前值：$gamepadMod"
+    }
+    if (!isServerTask && gamepadMod == "controllable" && hasLocalControllable) {
+        modRuntimeOnly("superbwarfare.test:controllable-forge-1.20.1:0.21.9")
+        modRuntimeOnly("superbwarfare.test:framework-forge-1.20.1:0.8.0")
+    }
+    if (hasLocalControllable) {
+        modCompileOnly("superbwarfare.test:controllable-forge-1.20.1:0.21.9")
+        modCompileOnly("superbwarfare.test:framework-forge-1.20.1:0.8.0")
+    }
 
     // 加速渲染
     modCompileOnly("curse.maven:accelerated-rendering-1314021:7342975")
 
     // JEI相关
-    // compile against the JEI API but do not include it at runtime
     modCompileOnly("mezz.jei:jei-${project.property("minecraft_version")}-common-api:${project.property("jei_version")}")
     modCompileOnly("mezz.jei:jei-${project.property("minecraft_version")}-forge-api:${project.property("jei_version")}")
-    // at runtime, use the full JEI jar for Forge
     modRuntimeOnly("mezz.jei:jei-${project.property("minecraft_version")}-forge:${project.property("jei_version")}")
 
     // 帕秋莉手册
@@ -299,24 +404,20 @@ dependencies {
     modImplementation("curse.maven:architectury-api-419699:5137938")
     modImplementation("curse.maven:rhino-416294:6186971")
 
-    // 测试用mod
-    // 这俩是仅客户端mod
-    if (!project.gradle.startParameter.taskNames.any { it.contains("runServer") }) {
+    // 测试用mod（仅客户端）
+    if (!isServerTask) {
         modRuntimeOnly("curse.maven:oculus-581495:6020952")
         modRuntimeOnly("curse.maven:embeddium-908741:5681725")
-        modRuntimeOnly("curse.maven:controlify-forgified-1377533:7719971")
-        modRuntimeOnly("maven.modrinth:yacl:3.6.6+1.20.1-forge")
     }
 
     modImplementation("curse.maven:timeless-and-classics-zero-1028108:9454481")
     modImplementation("curse.maven:create-328085:7178761")
     modImplementation("curse.maven:mmmmmmmmmmmm-225738:6237015")
     modImplementation("curse.maven:selene-499980:6249659")
-//    modImplementation("curse.maven:limitless-vehicle-1446269:7675116")
     modImplementation("curse.maven:create-power-loader-936020:6549987")
 
-    // vs
-    compileOnly("org.valkyrienskies.core:api:1.1.0+") {
+    // vs（与 valkyrien-skies-258371:7906689 内嵌的 api-1.1.0+cf208d8b56.jar 保持一致）
+    compileOnly("org.valkyrienskies.core:api:1.1.0+cf208d8b56") {
         exclude("org.joml", "joml")
     }
     modImplementation("curse.maven:valkyrien-skies-258371:7906689")
@@ -333,6 +434,21 @@ tasks.withType<JavaCompile> {
 }
 
 tasks.named<ProcessResources>("processResources") {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    for (namespace in listOf(
+        "sbw_physics_right_pivot", "sbw_physics_left_pivot",
+        "sbw_physics_forward_seconds", "sbw_physics_reverse_seconds", "sbw_physics_right_seconds",
+        "sbw_physics_left_seconds", "sbw_physics_right_pivot_seconds", "sbw_physics_left_pivot_seconds",
+        "sbw_physics_brake_seconds", "sbw_physics_coast_seconds", "sbw_physics_closed_belt", "sbw_physics_closed_belt_fast",
+        "sbw_physics_closed_belt_maneuvers", "sbw_physics_closed_belt_slope",
+        "sbw_physics_long_drive", "sbw_physics_long_soak", "sbw_physics_structure", "sbw_physics_multibody",
+        "sbw_physics_animated_belt", "sbw_physics_wheeled", "sbw_physics_air", "sbw_physics_drone", "sbw_physics_all_extra",
+        "superbwarfare_physics", "sbw_physics_parked_creep", "sbw_physics_entity_park"
+    )) {
+        from("src/main/resources/data/superbwarfare/structures/empty.nbt") {
+            into("data/$namespace/structures")
+        }
+    }
     val replaceProperties = mapOf(
         "minecraft_version" to project.property("minecraft_version"),
         "minecraft_version_range" to project.property("minecraft_version_range"),
@@ -373,8 +489,6 @@ java {
     withSourcesJar()
 }
 
-// 让 idea 主动下载前置库的源码和 Javadoc
-// 新版本 idea 默认不会下载这两个，这虽然加快了构建速度，但是不方便调试
 idea {
     module {
         isDownloadSources = true
@@ -386,9 +500,121 @@ kotlin {
     jvmToolchain(17)
 }
 
+// Plain JVM unit tests for the physics, tracked/wheeled/air/drone and gamepad mapping suites.
+sourceSets.named("test") {
+    compileClasspath += sourceSets.main.get().compileClasspath
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+
+tasks.named<Test>("test") {
+    useJUnitPlatform()
+    providers.gradleProperty("obliqueRepeats").orNull?.let {
+        require(it.toInt() in 1..16) { "obliqueRepeats must be between 1 and 16" }
+        systemProperty("sbw.physics.test.obliqueRepeats", it)
+    }
+    providers.gradleProperty("runtimeTestIterations").orNull?.let {
+        require(it.toInt() > 0) { "runtimeTestIterations must be positive" }
+        systemProperty("sbw.physics.test.iterations", it)
+    }
+    providers.gradleProperty("runtimeRowsLibrary").orNull?.let {
+        val library = file(it)
+        require(library.isFile) { "Runtime row library does not exist: $library" }
+        inputs.file(library).withPropertyName("runtimeRowsLibrary").withPathSensitivity(PathSensitivity.NONE)
+        systemProperty("spark.physics.rows.library", library.absolutePath)
+    }
+    providers.gradleProperty("bulletLibrary").orNull?.let {
+        val library = file(it)
+        require(library.isFile) { "Bullet library does not exist: $library" }
+        val hash = providers.gradleProperty("bulletSha256").orNull
+            ?: error("Explicit Bullet library requires -PbulletSha256")
+        inputs.file(library).withPropertyName("bulletLibrary").withPathSensitivity(PathSensitivity.NONE)
+        inputs.property("bulletSha256", hash)
+        systemProperty("spark.physics.bullet.library", library.absolutePath)
+        systemProperty("spark.physics.bullet.sha256", hash)
+    }
+    providers.gradleProperty("articulationApiLibrary").orNull?.let {
+        val library = file(it)
+        require(library.isFile) { "Articulation API library does not exist: $library" }
+        val hash = providers.gradleProperty("articulationApiSha256").orNull
+            ?: error("Explicit Articulation API library requires -ParticulationApiSha256")
+        inputs.file(library).withPropertyName("articulationApiLibrary").withPathSensitivity(PathSensitivity.NONE)
+        inputs.property("articulationApiSha256", hash)
+        systemProperty("spark.physics.articulation.api.library", library.absolutePath)
+        systemProperty("spark.physics.articulation.api.sha256", hash)
+    }
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true
+    }
+}
+
+// Opt-in loaded endpoint experiments share Core's test-only JNI fixture and SBW's terrain/ownership kernel.
+val trackedEndpointTest: SourceSet by sourceSets.creating {
+    compileClasspath += sourceSets.main.get().output + configurations.testRuntimeClasspath.get()
+    runtimeClasspath += output + compileClasspath
+    providers.gradleProperty("endpointProofSources").orNull?.let { java.srcDir(it) }
+}
+configurations[trackedEndpointTest.implementationConfigurationName]
+    .extendsFrom(configurations.testImplementation.get())
+configurations[trackedEndpointTest.runtimeOnlyConfigurationName]
+    .extendsFrom(configurations.testRuntimeOnly.get())
+tasks.named<JavaCompile>(trackedEndpointTest.compileJavaTaskName) {
+    doFirst {
+        require(providers.gradleProperty("endpointProofSources").isPresent) {
+            "Set -PendpointProofSources to Core's src/nativeExtensionTest/java directory"
+        }
+    }
+}
+tasks.register<Test>("trackedEndpointTest") {
+    testClassesDirs = trackedEndpointTest.output.classesDirs
+    classpath = trackedEndpointTest.runtimeClasspath
+    useJUnitPlatform()
+    providers.gradleProperty("endpointProofLibrary").orNull?.let {
+        inputs.file(it)
+            .withPropertyName("endpointProofLibrary")
+            .withPathSensitivity(PathSensitivity.NONE)
+        systemProperty("spark.physics.endpointProof.library", file(it).absolutePath)
+    }
+    filter {
+        includeTestsMatching("*TrackedCornerExitNativeTest")
+        includeTestsMatching("*TrackedTangentLoadedNativeTest")
+        includeTestsMatching("*TrackedArticulatedLoadNativeTest")
+        includeTestsMatching("*TrackedDualSideLoadNativeTest")
+        includeTestsMatching("*TrackedJoinedIntervalsNativeTest")
+    }
+    testLogging {
+        events("passed", "failed", "skipped")
+        showStandardStreams = true
+    }
+}
+
+// Upstream pure math & skeleton regression checks
+val checkDirectAim by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMathTestKt")
+}
+tasks.check { dependsOn(checkDirectAim) }
+
+val checkVehicleSkeleton by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    classpath += sourceSets.main.get().compileClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeletonTestKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+tasks.check { dependsOn(checkVehicleSkeleton) }
+
+val checkVehicleShotPose by tasks.registering(JavaExec::class) {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotPoseValidationTestKt")
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) })
+}
+tasks.check { dependsOn(checkVehicleShotPose) }
+
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
-// （ModDevGradle 会把 source set 的输出目录整体塞进 MOD_CLASSES）。
-tasks.matching { it.name in listOf("runClient", "runServer", "runData") }
+tasks.matching { it.name in listOf("runClient", "runServer", "runData", "runGameTestServer") }
     .configureEach {
         dependsOn(loaderTest.classesTaskName, loaderTest.processResourcesTaskName)
     }

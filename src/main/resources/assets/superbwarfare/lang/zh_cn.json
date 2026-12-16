@@ -7,13 +7,11 @@
   "item_group.superbwarfare.ammo": "卓越前线：弹药",
   "item_group.superbwarfare.vehicle": "卓越前线：载具",
   "item_group.superbwarfare.attachment": "卓越前线：配件",
-
   "item.superbwarfare.ammo.shotgun": "霰弹枪弹药",
   "item.superbwarfare.ammo.handgun": "手枪弹药",
   "item.superbwarfare.ammo.rifle": "步枪弹药",
   "item.superbwarfare.ammo.sniper": "狙击枪弹药",
   "item.superbwarfare.ammo.heavy": "重型弹药",
-
   "item.superbwarfare.sentinel": "哨兵狙击步枪",
   "item.superbwarfare.rpk": "RPK轻机枪",
   "item.superbwarfare.m_870": "M870霰弹枪",
@@ -69,13 +67,10 @@
   "item.superbwarfare.reforging": "重塑",
   "item.superbwarfare.raubtier": "特制舰装铁血兽Raubtier",
   "item.superbwarfare.nail_gun": "射钉枪",
-
   "item.superbwarfare.vehicle_gun": "载具武器",
   "des.superbwarfare.vehicle_gun": "你不应该拿到这个的",
-
   "item.superbwarfare.empty_gun": "空枪",
   "des.superbwarfare.empty_gun": "警告：你拿到了一把不存在的枪",
-
   "des.superbwarfare.guns.upgrade_point": "升级点数: ",
   "des.superbwarfare.guns.damage": "伤害: ",
   "des.superbwarfare.guns.level": "等级: ",
@@ -83,7 +78,6 @@
   "des.superbwarfare.guns.rpm": "射速: ",
   "des.superbwarfare.guns.headshot": "爆头倍率: ",
   "des.superbwarfare.guns.edit": "按下 %1$s 键打开改装界面",
-
   "item.superbwarfare.ammo_box": "弹药盒",
   "des.superbwarfare.ammo_box.rifle": "已存储的步枪弹药: ",
   "des.superbwarfare.ammo_box.handgun": "已存储的手枪弹药: ",
@@ -97,7 +91,6 @@
   "des.superbwarfare.ammo_box.type.sniper": "已选择狙击弹药",
   "des.superbwarfare.ammo_box.type.heavy": "已选择重型弹药",
   "des.superbwarfare.ammo_box": "潜行时，左击选择弹药类型，右击存入该类型的弹药，非潜行时右击取出对应类型的弹药",
-
   "item.superbwarfare.vector_blueprint": "短剑冲锋枪蓝图",
   "item.superbwarfare.m_60_blueprint": "M60通用机枪蓝图",
   "item.superbwarfare.hk_416_blueprint": "Hk-416突击步枪蓝图",
@@ -152,7 +145,6 @@
   "item.superbwarfare.raubtier_blueprint": "特制舰装铁血兽Raubtier蓝图",
   "item.superbwarfare.reforging_blueprint": "重塑蓝图",
   "item.superbwarfare.nail_gun_blueprint": "射钉枪蓝图",
-
   "item.superbwarfare.common_material_pack": "普通枪械材料包",
   "item.superbwarfare.rare_material_pack": "稀有枪械材料包",
   "item.superbwarfare.epic_material_pack": "史诗枪械材料包",
@@ -185,7 +177,6 @@
   "item.superbwarfare.crystal_action": "水晶枪机",
   "item.superbwarfare.crystal_spring": "水晶弹簧",
   "item.superbwarfare.crystal_trigger": "水晶扳机",
-
   "item.superbwarfare.buckshot": "霰弹弹丸",
   "item.superbwarfare.taser_electrode": "泰瑟枪电极",
   "item.superbwarfare.mortar_shell": "迫击炮弹",
@@ -413,13 +404,10 @@
   "des.superbwarfare.sea_mine.moored": "铁链型",
   "des.superbwarfare.sea_mine.chain": "铁链长度：%s米",
   "item.superbwarfare.decoy_grenade": "诱饵弹",
-
   "item.superbwarfare.tow_bar": "牵引杆",
   "des.superbwarfare.tow_bar.hint": "右键弹射器滑块选择拖拽目标，Shift+右键清除连接",
   "des.superbwarfare.tow_bar.target_selected": "已选择弹射器滑块",
-
   "attribute.superbwarfare.bullet_resistance": "子弹防护",
-
   "block.superbwarfare.jump_pad": "弹射台",
   "block.superbwarfare.sandbag": "沙袋",
   "block.superbwarfare.barbed_wire": "铁丝网",
@@ -515,7 +503,6 @@
   "block.superbwarfare.niter_block": "硝石块",
   "block.superbwarfare.weapon_repair_station": "装备维修站",
   "block.superbwarfare.shelf": "货架",
-
   "item.superbwarfare.high_energy_explosives": "高能炸药",
   "item.superbwarfare.nitrocellulose": "硝化纤维",
   "item.superbwarfare.grain": "推进药柱",
@@ -559,7 +546,6 @@
   "item.superbwarfare.ge_helmet_m_35": "德国M35头盔",
   "item.superbwarfare.parachute": "降落伞",
   "item.superbwarfare.thermal_imaging_goggles": "热成像护目镜",
-
   "item.superbwarfare.ap_bullet": "穿甲弹",
   "des.superbwarfare.ap_bullet": "增加子弹的穿甲比例",
   "item.superbwarfare.flame_blade": "烈焰利刃",
@@ -610,7 +596,6 @@
   "des.superbwarfare.irradiation_bullet": "发射带有强力辐射源的子弹",
   "item.superbwarfare.rusted_blade": "破伤风之刃",
   "des.superbwarfare.rusted_blade": "近战命中后会创伤目标",
-
   "item.superbwarfare.heal_clip": "治疗弹匣",
   "des.superbwarfare.heal_clip": "最后一击后短时间内填装，可治疗自身和附近队友",
   "item.superbwarfare.fourth_times_charm": "事不过四",
@@ -659,7 +644,6 @@
   "des.superbwarfare.snapshot_sights": "提高瞄准速度，提高稳定性",
   "item.superbwarfare.triple_tap": "精准连击",
   "des.superbwarfare.triple_tap": "精准命中目标会向弹匣里填装一枚弹药",
-
   "item.superbwarfare.kill_clip": "杀戮弹匣",
   "des.superbwarfare.kill_clip": "完成击杀后填装可提升武器伤害",
   "item.superbwarfare.killing_tally": "击杀记录",
@@ -696,18 +680,15 @@
   "des.superbwarfare.soul_reaver": "对低生命值的生物造成与当前生命值正相关的额外伤害",
   "item.superbwarfare.steady_resolve": "静心凝势",
   "des.superbwarfare.steady_resolve": "持续恢复专注值，专注值满时消耗全部专注值并提供一段时间的伤害加成",
-
   "item.superbwarfare.empty_perk": "空白模组",
   "item.superbwarfare.shortcut_pack": "捷径包",
   "des.superbwarfare.shortcut_pack_1": "真的吗?",
   "des.superbwarfare.shortcut_pack_2": "将枪械和捷径包在铁砧处合成，可直接提升1级枪械等级",
-
   "perk.superbwarfare.tips": "[武器模组]",
   "perk.superbwarfare.slot": "类型: ",
   "perk.superbwarfare.slot_Ammo": "子弹模组",
   "perk.superbwarfare.slot_Functional": "功能模组",
   "perk.superbwarfare.slot_Damage": "伤害模组",
-
   "attachment.superbwarfare.slot.scope": "[瞄准镜配件]",
   "attachment.superbwarfare.slot.magazine": "[弹匣配件]",
   "attachment.superbwarfare.slot.muzzle": "[枪口配件]",
@@ -726,7 +707,6 @@
   "attachment.superbwarfare.additional_slots": "可以作为 %1$s 使用",
   "attachment.superbwarfare.modify": "修改",
   "attachment.superbwarfare.scope_mode": "瞄准镜",
-
   "item.superbwarfare.meowlencer": "喵音器",
   "item.superbwarfare.hissilencer": "哈音器",
   "item.superbwarfare.silaowuncer": "吴音器",
@@ -892,7 +872,6 @@
   "item.superbwarfare.standard_gun_shield": "基础枪盾",
   "item.superbwarfare.handgun_shield": "手枪枪盾",
   "item.superbwarfare.hyperion_shield_module": "亥伯龙护盾模块",
-
   "death.attack.gunfire": "%1$s被%2$s射爆了",
   "death.attack.gunfire.entity": "%1$s被%2$s射爆了",
   "death.attack.gunfire.item": "%1$s被%2$s用%3$s射爆了",
@@ -966,7 +945,6 @@
   "death.attack.gun_melee_headshot": "%1$s被近战放倒时磕到了头部",
   "death.attack.gun_melee_headshot.entity": "%1$s被%2$s近战放倒时磕到了头部",
   "death.attack.gun_melee_headshot.item": "%1$s被%2$s用%3$s近战放倒时磕到了头部",
-
   "entity.superbwarfare.projectile": "子弹",
   "entity.superbwarfare.mortar_shell": "迫击炮弹",
   "entity.superbwarfare.gun_grenade": "枪榴弹",
@@ -1078,7 +1056,6 @@
   "entity.superbwarfare.food_rain_atom_bomb": "食物雨核弹",
   "entity.superbwarfare.food_rain_item": "食物雨滴",
   "entity.superbwarfare.smelly_boy": "“臭小子”核弹",
-
   "key.categories.superbwarfare": "卓越前线",
   "key.superbwarfare.move_forward": "前进/提升油门",
   "key.superbwarfare.move_backward": "后退/降低油门",
@@ -1119,7 +1096,6 @@
   "key.superbwarfare.toggle_tactical_map": "打开战术地图",
   "key.superbwarfare.toggle_light": "手电/激光开关",
   "key.superbwarfare.change_seat": "切换座位(+数字)",
-
   "effect.superbwarfare.shock": "电击",
   "effect.superbwarfare.stun": "震撼",
   "effect.superbwarfare.burn": "点燃",
@@ -1230,7 +1206,6 @@
   "commands.superbwarfare.skin.fail.gun_skin": "此枪械没有可用的皮肤：%1$s",
   "commands.superbwarfare.skin.success.gun.set": "已将%1$s主手枪械的皮肤设为%2$s",
   "commands.superbwarfare.skin.success.gun.clear": "已清除%1$s主手枪械的皮肤",
-
   "tips.superbwarfare.sensitivity": "当前枪械的灵敏度为：%1$s",
   "tips.superbwarfare.monitor.linked": "连接成功！",
   "tips.superbwarfare.monitor.already_linked": "这个遥控器已连接到一个设备！",
@@ -1274,7 +1249,6 @@
   "tips.superbwarfare.vehicle.lock_hurt": "你的位于[%1$s, %2$s, %3$s]的载具%4$s正在遭受攻击",
   "tips.superbwarfare.vehicle.lock_destroy": "你的位于[%1$s, %2$s, %3$s]的载具%4$s已被损毁",
   "tips.superbwarfare.vehicle.lock_not_empty": "只有空车才能上锁",
-
   "tips.superbwarfare.towline.select_towing": "已选择牵引载具: %1$s",
   "tips.superbwarfare.towline.target_lost": "牵引目标丢失！先前选择的载具已不存在",
   "tips.superbwarfare.towline.same_entity": "不能将载具连接到自身！",
@@ -1283,7 +1257,6 @@
   "tips.superbwarfare.towline.linked": "已连接: %1$s 牵引 %2$s",
   "tips.superbwarfare.towline.unlinked": "已解除牵引连接",
   "tips.superbwarfare.towline.selection_cleared": "已清除牵引目标选择",
-
   "tips.superbwarfare.tow_bar.select_shuttle": "已选择弹射器滑块: %1$s",
   "tips.superbwarfare.tow_bar.target_lost": "拖拽目标丢失！先前选择的弹射器滑块已不存在",
   "tips.superbwarfare.tow_bar.same_entity": "不能将实体连接到自身！",
@@ -1294,13 +1267,11 @@
   "tips.superbwarfare.tow_bar.target_in_front": "目标位于弹射器滑块前方，无法连接",
   "tips.superbwarfare.tow_bar.select_shuttle_first": "请先右键弹射器滑块选择拖拽源",
   "tips.superbwarfare.tow_bar.selection_cleared": "已清除拖拽目标选择",
-
   "tips.superbwarfare.target.yaw": "目标偏航角: ",
   "tips.superbwarfare.target.pitch": "目标俯仰角: ",
   "tips.superbwarfare.barrel_empty": "空",
   "tips.superbwarfare.mortar.out_of_range": "超出射程",
   "tips.superbwarfare.vehicle_assembling_table.warn": "没有足够的空间拆卸载具",
-
   "tips.superbwarfare.modify_result.function": "[自定计算]",
   "tips.superbwarfare.modify_result.all": "[全局减伤]",
   "tips.superbwarfare.modify_result.resource_key": "[伤害类型] <%1$s>",
@@ -1308,14 +1279,12 @@
   "tips.superbwarfare.modify_result.entity_type": "[实体类型] <%1$s>",
   "tips.superbwarfare.modify_result.entity_id": "[实体ID] <%1$s>",
   "tips.superbwarfare.modify_result.entity_tag": "[实体标签] <%1$s>",
-
   "tips.superbwarfare.category.land": "地面载具",
   "tips.superbwarfare.category.defense": "固定武器",
   "tips.superbwarfare.category.aircraft": "飞行器",
   "tips.superbwarfare.category.civilian": "民用载具",
   "tips.superbwarfare.category.water": "水上载具",
   "tips.superbwarfare.category.misc": "杂项",
-
   "tips.superbwarfare.switch_ammo": "切换",
   "tips.superbwarfare.flare.ready": "干扰弹 就绪",
   "tips.superbwarfare.flare.reloading": "干扰弹 装填中",
@@ -1340,11 +1309,9 @@
   "tips.superbwarfare.not.enough.energy": "能量不足",
   "tips.superbwarfare.fh77bw.body_tilted": "车体倾斜，无法发射",
   "tips.superbwarfare.fh77bw.not_stopped": "车未停稳，无法发射",
-
   "tips.superbwarfare.vehicle_reset_kit_1": "[警告] 检测到卓越前线版本变化[%1$s=>%2$s]，之前版本的载具可能无法正常使用",
   "tips.superbwarfare.vehicle_reset_kit_2": "你可以在取出旧版本载具的所有物品后，使用%1$s与装有载具的集装箱进行合成，以完成重置",
   "tips.superbwarfare.vehicle_reset_kit_3": "如果你不想看到此警告，可以在客户端配置中关闭",
-
   "tips.superbwarfare.battle_of_wits.active": "你的这句话为下一次射击增加了%1$s的伤害",
   "tips.superbwarfare.battle_of_wits.cooldown": "唇枪舌剑现已可用",
   "tips.superbwarfare.turret_configurator.empty": "请先复制一份炮塔配置",
@@ -1352,7 +1319,6 @@
   "tips.superbwarfare.turret_configurator.unchanged": "炮塔已经使用该配置",
   "tips.superbwarfare.turret_configurator.invalid": "复制的配置无法套用",
   "tips.superbwarfare.turret_configurator.applied": "配置已套用",
-
   "container.superbwarfare.reforging_table": "枪械重塑台",
   "container.superbwarfare.reforging_table.min_level": "MIN",
   "container.superbwarfare.reforging_table.max_level": "MAX",
@@ -1414,7 +1380,6 @@
   "container.superbwarfare.weapon_repair_station.seconds": "%s 秒",
   "container.superbwarfare.weapon_repair_station.pause": "暂停维修",
   "container.superbwarfare.weapon_repair_station.resume": "继续维修",
-
   "subtitle.superbwarfare.explosion": "爆炸",
   "subtitle.superbwarfare.ouch": "野兽先辈：美声",
   "subtitle.superbwarfare.heng": "野兽先辈：哼",
@@ -1422,7 +1387,6 @@
   "subtitle.superbwarfare.yarimasune": "野兽先辈：压力马斯内",
   "subtitle.superbwarfare.growl": "野兽先辈：哼哼啊啊啊",
   "subtitle.superbwarfare.idle": "野兽先辈：哼",
-
   "info.superbwarfare.mod_id": "卓越前线",
   "info.superbwarfare.no_info": "[暂无信息]",
   "info.superbwarfare.prism_tank": "光棱坦克是一款能向敌人发射高能激光的特种坦克，可搭载2人，不具备浮渡能力",
@@ -1464,7 +1428,6 @@
   "info.superbwarfare.ac_130h": "AC-130H“幽灵”是美军重型空中炮艇。主武器为两门20毫米加特林机炮、一门40毫米博福斯机炮及一门105毫米榴弹炮，专为长时间盘旋压制地面目标设计，擅长摧毁据点和轻型装甲，以凶猛火力和持久滞空能力著称",
   "info.superbwarfare.air_sheep": "一只真正的会飞的羊",
   "info.superbwarfare.fh_77bw": "FH77BW“弓箭手”是瑞典的轮式自行火炮。主武器为一门155毫米/L52榴弹炮，配全自动装填系统。专为快速反应与精确火力支援设计，具备高机动性和自动化操作能力",
-
   "weapon.superbwarfare.20mm_cannon": "20毫米机炮 %1$s",
   "weapon.superbwarfare.20mm_cannon_ap": "20毫米机炮 穿甲弹 %1$s",
   "weapon.superbwarfare.20mm_cannon_he": "20毫米机炮 高爆弹 %1$s",
@@ -1523,7 +1486,6 @@
   "weapon.superbwarfare.107mm_rocket_ap": "107毫米穿甲火箭弹 %1$s",
   "weapon.superbwarfare.107mm_rocket_he": "107毫米高爆火箭弹 %1$s",
   "weapon.superbwarfare.107mm_rocket_cm": "107毫米集束火箭弹 %1$s",
-
   "rarity.superbwarfare_legendary": "传说",
   "rarity.superbwarfare_superb": "卓越",
   "rarity.superbwarfare_virtual": "虚幻",
@@ -1532,7 +1494,6 @@
   "rarity.superbwarfare_superb.name": "卓越",
   "rarity.superbwarfare_virtual.name": "虚幻",
   "rarity.superbwarfare_beast.name": "野兽",
-
   "config.superbwarfare.title": "卓越前线",
   "config.superbwarfare.client.reload": "换弹配置",
   "config.superbwarfare.client.reload.left_click_reload": "快捷换弹",
@@ -1612,13 +1573,12 @@
   "config.superbwarfare.client.display.anti_flash_mode": "防闪光模式",
   "config.superbwarfare.client.display.anti_flash_mode.des": "关闭可能导致光敏性癫痫的强烈闪光效果。",
   "config.superbwarfare.client.control": "控制配置",
-  "config.superbwarfare.client.control.invert_aircraft_control": "飞行器鼠标反转",
-  "config.superbwarfare.client.control.invert_aircraft_control.des": "开启飞行器鼠标反转",
+  "config.superbwarfare.client.control.invert_aircraft_control": "飞行器俯仰反转",
+  "config.superbwarfare.client.control.invert_aircraft_control.des": "开启飞行器俯仰反转",
   "config.superbwarfare.client.control.mouse_sensitivity": "鼠标灵敏度",
   "config.superbwarfare.client.control.mouse_sensitivity.des": "调整持枪时的鼠标灵敏度",
   "config.superbwarfare.client.control.separate_vehicle_perspective": "独立载具视角",
   "config.superbwarfare.client.control.separate_vehicle_perspective.des": "分别记忆步行和乘坐本模组载具时的视角；关闭后，上下车共用当前视角",
-
   "config.superbwarfare.common.gameplay": "游戏内容配置",
   "config.superbwarfare.common.gameplay.respawn_reload": "重生换弹",
   "config.superbwarfare.common.gameplay.respawn_reload.des": "开启时，玩家在重生时会自动装填全部武器的弹药",
@@ -1626,15 +1586,12 @@
   "config.superbwarfare.common.gameplay.global_indication.des": "是否在仅使用本模组的伤害类型击杀生物时，在准星周围显示击杀提示",
   "config.superbwarfare.common.gameplay.respawn_auto_armor": "重生自动装备防弹插板",
   "config.superbwarfare.common.gameplay.respawn_auto_armor.des": "开启时，玩家在重生时会自动补满防弹插板",
-
   "des.superbwarfare.perk_damage_reduce": "伤害 -",
   "des.superbwarfare.perk_damage_plus": "伤害 +",
   "des.superbwarfare.perk_speed_reduce": "子弹初速 -",
   "des.superbwarfare.perk_speed_plus": "子弹初速 +",
   "des.superbwarfare.perk_slug": "独头弹",
-
   "des.superbwarfare.developing": "本物品还在开发中",
-
   "jei.superbwarfare.ancient_cpu": "神秘的古代科技，可以在古城找到。",
   "jei.superbwarfare.upgrade": "升级改造配方：改造枪械前，必须卸下所有武器模组和配件。",
   "jei.superbwarfare.charging_station": "使用燃料或食物进行发电，也可以接收主动输入的FE能量。能够为相邻的方块提供FE能量，为周围一定范围内的可充能载具充能。",
@@ -1645,7 +1602,6 @@
   "jei.superbwarfare.vehicle_assembling": "载具装配",
   "jei.superbwarfare.researching": "蓝图研究",
   "jei.superbwarfare.researching.selectable": "[可自选]",
-
   "config.jade.plugin_superbwarfare.vehicle_energy": "载具能量",
   "config.jade.plugin_superbwarfare.vehicle_info": "载具信息",
   "config.jade.plugin_superbwarfare.vehicle_skin": "载具皮肤：%1$s",
@@ -1658,7 +1614,6 @@
   "des.jade_plugin_superbwarfare.dps_generator.health": "当前最大血量：%1$s",
   "config.jade.plugin_superbwarfare.vehicle_deployer": "载具部署器",
   "config.jade.plugin_superbwarfare.catapult_controller": "弹射器控制器",
-
   "screen.superbwarfare.weapon_edit.title": "武器改装",
   "screen.superbwarfare.weapon_edit.empty": "未安装配件",
   "screen.superbwarfare.weapon_edit.uninstall": "卸下配件",
@@ -1716,9 +1671,7 @@
   "screen.superbwarfare.weapon_edit.code.error.skin": "找不到配件皮肤：%s",
   "screen.superbwarfare.weapon_edit.code.error.items": "缺少配件：%s",
   "screen.superbwarfare.weapon_edit.code.error.changed": "手持枪械或配置已改变，请重新预览",
-
   "gamerule.sbwDoGenerateLoots": "生成卓越前线的箱子战利品",
-
   "superbwarfare.advancement.main.root": "卓越前线",
   "superbwarfare.advancement.main.root.des": "欢迎来到卓越前线！",
   "superbwarfare.advancement.main.best_friend": "永恒的“伙伴”",
@@ -1777,7 +1730,6 @@
   "superbwarfare.advancement.main.vehicle_reset_kit.des": "我没玩过这玩意我咋知道这具体咋用？",
   "superbwarfare.advancement.main.flame_blade": "一刀一刀燃烧刀",
   "superbwarfare.advancement.main.flame_blade.des": "来自上古时期的剑术，原典早已被焚毁",
-
   "context.superbwarfare.tactical_map.create_marker": "创建标记点",
   "context.superbwarfare.tactical_map.edit_marker": "编辑",
   "context.superbwarfare.tactical_map.delete_marker": "删除",
@@ -1830,22 +1782,17 @@
   "context.superbwarfare.tactical_map.relation.friendly": "友方",
   "context.superbwarfare.tactical_map.relation.hostile": "敌对",
   "context.superbwarfare.tactical_map.relation.neutral": "中立",
-
   "warning.superbwarfare.title.mod_sell": "【卓越前线 警示声明】",
   "warning.superbwarfare.content.mod_sell": "== 本模组完全免费开源，禁止用于任何商业行为 ==\n本模组代码采用GPL-3协议开源，美术资源私有禁止商用\n禁止付费下载、充值获取道具等违反协议和Mojang EULA的行为\n如遇以上行为，请到本模组仓库处提交Issue进行举报",
   "warning.superbwarfare.check.mod_sell": "我已阅读并同意，不再显示此警告",
   "warning.superbwarfare.title.snapshot": "【卓越前线 游玩警告】",
   "warning.superbwarfare.content.snapshot": "检测到Minecraft加载了测试版本的卓越前线模组，该版本可能会不兼容部分附属模组，或出现未知的BUG，甚至对已有的存档产生不可逆的影响。如果你希望继续游玩此版本，请创建新的存档进行游玩！",
-
   "pack.superbwarfare.sbw_legacy": "卓越前线旧版材质包",
-
   "skin.superbwarfare.truck.green": "来自永无止境载具的原版绿色大运皮肤",
   "skin.superbwarfare.bl_132.black": "黑色彩蛋涂装",
   "skin.superbwarfare.mortar.firework": "民用节庆一次性发射器",
   "skin.superbwarfare.happiest_ghast.unhappy": "它急了",
-
   "skin.superbwarfare.ak_47.golden": "黄金AK-47",
-
   "prop.superbwarfare.velocity": "子弹初速",
   "prop.superbwarfare.sound_radius": "枪声传播半径",
   "prop.superbwarfare.bypasses_armor": "穿甲倍率",
@@ -1914,7 +1861,6 @@
   "prop.superbwarfare.auto_aim_range": "自动瞄准范围",
   "prop.superbwarfare.ally_heal_ratio": "队友治疗倍率",
   "prop.superbwarfare.knockback": "投射物击退",
-
   "gun_type.superbwarfare.rifle": "步枪",
   "gun_type.superbwarfare.shotgun": "霰弹枪",
   "gun_type.superbwarfare.sniper": "狙击枪",
@@ -1925,7 +1871,6 @@
   "gun_type.superbwarfare.curved_launcher": "曲射发射器",
   "gun_type.superbwarfare.special": "特殊武器",
   "gun_type.superbwarfare.melee": "近战武器",
-
   "superbwarfare.book.superb_warfare_manual": "卓越单兵手册",
   "superbwarfare.book.superb_warfare_manual.des": "卓越前线模组的教程，教你如何成为一名卓越的士兵（编写中）",
   "superbwarfare.category.weapon": "武器",
@@ -1938,7 +1883,6 @@
   "superbwarfare.category.misc.des": "了解卓越前线的其他物品用法",
   "superbwarfare.category.resources": "资源",
   "superbwarfare.category.resources.des": "了解如何获取卓越前线的资源材料",
-
   "superbwarfare.entry.weapon.intro": "武器基础",
   "superbwarfare.page.weapon.intro.1": "卓越前线的大多数武器需要使用$(item)蓝图$()、对应稀有度的$(item)材料包$()和$(thing)其他材料$()合成。",
   "superbwarfare.page.weapon.intro.2": "本手册无法将锻造的配方完全显示，制造$(item)枪械$()除了需要图中显示的材料外，还需要该枪械所对应的$(item)蓝图$()。",
@@ -1949,7 +1893,6 @@
   "superbwarfare.page.weapon.control.1": "本章节会对卓越前线的武器操作进行简单介绍，让你了解如何使用武器。",
   "superbwarfare.page.weapon.control.2": "$(l)基础操作：$()$(p)$(thing)$(k:key.superbwarfare.fire)$() - 开火$(br)$(thing)$(k:key.superbwarfare.hold_zoom) / $(k:key.superbwarfare.switch_zoom)$() - 瞄准$(br)$(thing)$(k:key.superbwarfare.reload)$() - 装填子弹$(br)$(thing)$(k:key.superbwarfare.unload)$() - 卸载子弹$(br)$(thing)$(k:key.superbwarfare.breath)$() - 屏息$(br)$(thing)$(k:key.superbwarfare.sensitivity_increase)$() - 增加灵敏度$(br)$(thing)$(k:key.superbwarfare.sensitivity_reduce)$() - 减少灵敏度$(br)$(thing)$(k:key.superbwarfare.fire_mode)$() - 切换开火模式$(p)对于可以近战的武器$(br)$(thing)$(k:key.superbwarfare.melee)$() - 近战",
   "superbwarfare.page.weapon.control.3": "$(l)改装：$()$(p)对于可以改装的武器：$(br)$(thing)$(k:key.superbwarfare.edit_mode)$() - 进入改装界面$(br)$(thing)$(k:key.superbwarfare.change_ammo_forward) / $(k:key.superbwarfare.change_ammo_backward)$() - 切换弹药种类",
-
   "superbwarfare.entry.vehicle.intro": "载具基础",
   "superbwarfare.page.vehicle.intro.1": "卓越前线的载具平时被储存在$(item)集装箱$()中，需要使用$(item)撬棍$()打开。$(p)开启集装箱需要足够的空间，手持撬棍时瞄准集装箱，即可查看集装箱所需空间大小。集装箱可以直接放置在水面上。",
   "superbwarfare.page.vehicle.intro.2": "使用撬棍对准无人的载具$(thing)潜行右击$()，即可将载具回收到集装箱中。",
@@ -2000,7 +1943,6 @@
   "superbwarfare.page.vehicle.wheel_chair.1": "$(thing)轮椅$()是一款轻型代步工具，几乎没有装甲防护。$(p)没有能量时可以点按 $(thing)$(k:key.forward)$() 前进。$(br)有能量时按住 $(thing)$(k:key.forward)$() 快速冲刺,按 $(thing)$(k:key.jump)$() 跳跃。",
   "superbwarfare.page.vehicle.wheel_chair.2": "$(l)基础属性：$()$(p)耐久值 - 10$(br)最大乘员数 - 1$(br)爬坡高度 - 1.1m$(br)最大能量 - 24,000FE$(br)能耗 - 1FE/tick$(br)",
   "superbwarfare.page.vehicle.wheel_chair.3": "$(o)“冲刺！冲刺！冲！”$()",
-
   "superbwarfare.entry.perk.reforging_table": "枪械重塑台",
   "superbwarfare.page.perk.reforging_table.1": "$(item)枪械重塑台$()可以为卓越前线的枪械安装模组，提升枪械的强度。$(p)每个枪械可以安装三种不同的模组，分别为$(thing)子弹模组$()、$(thing)功能模组$()和$(thing)伤害模组$()。",
   "superbwarfare.page.perk.reforging_table.2": "枪械拥有$(thing)等级$()和$(thing)升级点数$()属性，射击生物或击杀生物时会获得经验值，每提升2级可以获得1点升级点数。升级点数用于提升$(thing)枪械模组$()的等级，最高提升至20级。",
@@ -2009,7 +1951,6 @@
   "superbwarfare.page.perk.ap_bullet.1": "$(l)武器伤害：$()-10%%$(br)$(l)子弹初速：$()+20%%$(br)$(l)护甲穿透：$()+(35 + 5 x $(thing)模组等级$())%%$(br)使霰弹枪发射独头弹$(br)$(l)子弹颜色：$()$(#E64623)#E64623$()",
   "superbwarfare.entry.perk.jhp_bullet": "空尖弹",
   "superbwarfare.page.perk.jhp_bullet.1": "$(l)武器伤害：$()+10%%$(br)$(l)子弹初速：$()-5%%$(br)$(l)护甲穿透：$()-20%%$(br)使霰弹枪发射独头弹$(br)$(l)子弹颜色：$()$(#E68341)#E68341$()$(br)$(l)功能：$()命中生物时，根据目标的盔甲造成额外的伤害，盔甲越低伤害越高。",
-
   "superbwarfare.entry.misc.aircraft_catapult": "飞行器弹射装置",
   "superbwarfare.page.misc.aircraft_catapult.1": "$(item)飞行器弹射装置$()是一个能够运输站在上面的$(thing)实体$()的方块，运输方向和方块上方箭头的朝向有关。$(p)需要红石信号激活才有运输能力，红石信号强度越高，运输速度越快。$(p)$(l)红石信号需要在整条装置的最前端！$()",
   "superbwarfare.page.misc.aircraft_catapult.2": "$(o)也是一种传送带。$()",
@@ -2030,7 +1971,6 @@
   "superbwarfare.page.misc.target_deployer.2": "$(o)一切的开始。$()",
   "superbwarfare.page.misc.target_deployer.3": "$(item)DPS发电机$()是一种特殊的标靶，能将受到的伤害转化为FE。$(p)当发电机被击倒时，DPS发电机的$(item)等级$()会提升，等效血量翻倍并且增加发电量。 ",
   "superbwarfare.page.misc.target_deployer.4": "$(o)“您是否尝试过造成更高的DPS？”$()",
-
   "superbwarfare.entry.resources.galena": "方铅矿石",
   "superbwarfare.page.resources.galena.1": "$(thing)方铅矿石$()生成于主世界的$(thing)36 ~ 1$()层。",
   "superbwarfare.page.resources.galena.2": "$(thing)深层方铅矿石$()生成于主世界的$(thing)0 ~ -64$()层。",
@@ -2041,14 +1981,6 @@
   "superbwarfare.entry.resources.silver": "银矿石",
   "superbwarfare.page.resources.silver.1": "$(thing)银矿石$()生成于主世界的$(thing)48 ~ 1$()层。",
   "superbwarfare.page.resources.silver.2": "$(thing)深层银矿石$()生成于主世界的$(thing)0 ~ -64$()层。",
-
-  "controlify.binding.superbwarfare.next_weapon": "下一个武器 / 瞄准 / 缩放",
-  "controlify.binding.superbwarfare.previous_weapon": "上一个武器 / 瞄准 / 缩放",
-  "controlify.binding.superbwarfare.vehicle_reload": "载具武器换弹",
-  "controlify.binding.superbwarfare.seek_or_free_camera": "锁定 / 自由视角",
-  "controlify.radial.superbwarfare.vehicle": "载具操控",
-  "controlify.radial.superbwarfare.eject": "弹射",
-
   "turret_targeting.superbwarfare.state_default": "默认",
   "turret_targeting.superbwarfare.state_custom": "自定义",
   "turret_targeting.superbwarfare.limits": "距离 %s-%s 格 · 俯仰 %s-%s°",
@@ -2208,5 +2140,22 @@
   "turret_targeting.superbwarfare.condition.mass": "载具质量",
   "turret_targeting.superbwarfare.condition.mass.desc": "载具的质量值",
   "turret_targeting.superbwarfare.copied": "已将上次应用的配置复制到配置器",
-  "turret_targeting.superbwarfare.copied_draft": "已复制上次应用的配置，未保存的修改不包含在内"
+  "turret_targeting.superbwarfare.copied_draft": "已复制上次应用的配置，未保存的修改不包含在内",
+  "key.superbwarfare.flight_roll_left": "航空驾驶：向左滚转",
+  "key.superbwarfare.flight_roll_right": "航空驾驶：向右滚转",
+  "key.superbwarfare.flight_pitch_up": "航空驾驶：抬头",
+  "key.superbwarfare.flight_pitch_down": "航空驾驶：压头",
+  "key.superbwarfare.flight_change_seat": "航空驾驶：换座（按住后按数字键）",
+  "key.superbwarfare.flight_boost": "航空驾驶：加力",
+  "key.superbwarfare.flight_brake": "航空驾驶：减速板／机轮刹车",
+  "key.superbwarfare.flight_camera": "航空驾驶：切换座舱／机外视角",
+  "key.superbwarfare.flight_freelook": "航空驾驶：自由观察",
+  "key.superbwarfare.flight_decoy": "航空驾驶：释放诱饵",
+  "key.superbwarfare.toggle_bullet_terrain": "开关 Bullet 地形线框",
+  "key.superbwarfare.vehicle_prev_weapon": "载具上一武器",
+  "key.superbwarfare.vehicle_next_weapon": "载具下一武器",
+  "config.superbwarfare.client.control.standard_aircraft_controls": "标准航空驾驶",
+  "config.superbwarfare.client.control.standard_aircraft_controls.des": "左杆控制油门和偏航，右杆控制俯仰和滚转。关闭后使用原 SBW 布局。",
+  "config.superbwarfare.client.control.controllable_compat": "手柄操控",
+  "config.superbwarfare.client.control.controllable_compat.des": "是否允许手柄（Controllable）操控载具与开火"
 }

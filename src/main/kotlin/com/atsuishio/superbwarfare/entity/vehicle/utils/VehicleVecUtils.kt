@@ -6,6 +6,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.tools.angleTo
+import com.atsuishio.superbwarfare.physics.ArticulationRenderState
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.mojang.math.Axis
 import net.minecraft.util.Mth
 import net.minecraft.world.damagesource.DamageSource
@@ -358,6 +360,20 @@ object VehicleVecUtils {
     // From Immersive_Aircraft
     @JvmStatic
     fun getVehicleYOffsetTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
+        if (vehicle.level().isClientSide) {
+            VehiclePhysics.renderSnapshot(vehicle, partialTicks)
+                ?.let { snapshot ->
+                    return Matrix4d().translation(snapshot.rigid.position.x,
+                        snapshot.rigid.position.y, snapshot.rigid.position.z)
+                        .rotate(snapshot.rigid.rotation)
+                }
+        }
+        vehicle.getPhysicsQuaternion(partialTicks)?.let { q ->
+            val px = Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x)
+            val py = Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y)
+            val pz = Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
+            return Matrix4d().translation(px, py, pz).rotate(q)
+        }
         val transform = Matrix4d()
         transform.translate(
             Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
@@ -376,6 +392,20 @@ object VehicleVecUtils {
 
     @JvmStatic
     fun getVehicleFlatTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
+        vehicle.getPhysicsQuaternion(partialTicks)?.let { q ->
+            val pos = if (vehicle.level().isClientSide) {
+                VehiclePhysics.renderSnapshot(vehicle, partialTicks)?.rigid?.position ?: vehicle.position()
+            } else {
+                Vec3(
+                    Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
+                    Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
+                    Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z),
+                )
+            }
+            val yawDeg = com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
+                .fromQuaternion(q, vehicle.getYaw(partialTicks), vehicle.getRoll(partialTicks)).yawDeg
+            return Matrix4d().translation(pos.x, pos.y, pos.z).rotateY(Math.toRadians(-yawDeg.toDouble()))
+        }
         val transform = Matrix4d()
         transform.translate(
             Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
@@ -393,6 +423,19 @@ object VehicleVecUtils {
 
     @JvmStatic
     fun getClientVehicleTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
+        if (vehicle.level().isClientSide) {
+            VehiclePhysics.renderSnapshot(vehicle, partialTicks)?.let { snapshot ->
+                val followRoll = com.atsuishio.superbwarfare.config.client.ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
+                return com.atsuishio.superbwarfare.physics.air.AttitudeIndicators.aircraftCameraTransform(
+                    position = snapshot.rigid.position,
+                    pivotHeight = 0.0,
+                    vehicleRotation = snapshot.rigid.rotation,
+                    freeYawDeg = ClientMouseHandler.freeCameraYaw,
+                    freePitchDeg = ClientMouseHandler.freeCameraPitch,
+                    followRoll = followRoll,
+                )
+            }
+        }
         val transform = Matrix4d()
         transform.translate(
             Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
@@ -435,6 +478,40 @@ object VehicleVecUtils {
             )
         }
         return transform
+    }
+
+    /** 兼容入口：获取主炮塔世界变换矩阵（已接入多炮塔树与物理伺服角）。 */
+    @JvmStatic
+    fun getTurretTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
+        val mainId = vehicle.mainTurretIdOrNull() ?: return vehicle.getVehicleTransform(partialTicks)
+        return vehicle.getTurretTransformById(mainId, partialTicks)
+    }
+
+    @JvmStatic
+    fun getTurretVector(vehicle: VehicleEntity, partialTicks: Float): Vec3 {
+        val transform = getTurretTransform(vehicle, partialTicks)
+        val rootPosition = transformPosition(transform, 0.0, 0.0, 0.0)
+        val targetPosition = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(rootPosition.x, rootPosition.y, rootPosition.z).vectorTo(
+            Vec3(targetPosition.x, targetPosition.y, targetPosition.z)
+        )
+    }
+
+    /** 兼容入口：获取主炮管世界变换矩阵（已接入多炮塔树与物理伺服角）。 */
+    @JvmStatic
+    fun getBarrelTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
+        val mainId = vehicle.mainTurretIdOrNull() ?: return vehicle.getVehicleTransform(partialTicks)
+        return vehicle.getBarrelTransformById(mainId, partialTicks)
+    }
+
+    /** 兼容入口：仅使用指令角（不掺杂物理伺服/预测角）的主炮管指向向量。 */
+    @JvmStatic
+    fun getCommandBarrelVector(vehicle: VehicleEntity, partialTicks: Float): Vec3 {
+        val mainId = vehicle.mainTurretIdOrNull() ?: return vehicle.getViewVector(partialTicks)
+        val transform = vehicle.getCommandBarrelTransformById(mainId, partialTicks)
+        val root = transformPosition(transform, 0.0, 0.0, 0.0)
+        val tip = transformPosition(transform, 0.0, 0.0, 1.0)
+        return Vec3(root.x, root.y, root.z).vectorTo(Vec3(tip.x, tip.y, tip.z))
     }
 
 }

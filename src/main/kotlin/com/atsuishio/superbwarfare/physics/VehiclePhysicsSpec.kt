@@ -1,0 +1,183 @@
+package com.atsuishio.superbwarfare.physics
+
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
+import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
+
+/** One fixed OBB component that belongs to the Bullet chassis shape. */
+internal data class CollisionPart(
+    val half: Vec3,
+    /** Position relative to the collision reference and centre of mass. */
+    val center: Vec3,
+    val rotation: Quaternionf = Quaternionf(),
+)
+
+/**
+ * One complete wheel group or track side in the chassis' local frame.
+ * Coordinates are relative to the collision OBB centre and use the same axes
+ * as the authored vehicle data: +X left, +Y up, +Z forward.
+ */
+internal data class SideSuspensionSpec(
+    val side: WheelSide,
+    /** Lateral centre of the continuous side support face. */
+    val anchorX: Double,
+    /** Bottom support plane in chassis-local coordinates. */
+    val bottomY: Double,
+    /** Centre of the longitudinal support footprint. */
+    val centerZ: Double,
+    /** Half width of the continuous bottom face. */
+    val halfWidth: Double,
+    /** Half length of the continuous bottom face. */
+    val halfLength: Double,
+) {
+    val sign: Double get() = if (side == WheelSide.LEFT) 1.0 else -1.0
+}
+
+/** One normalized wheel or track station in the chassis-local frame. */
+internal data class WheelStationSpec(
+    val index: Int,
+    val side: WheelSide,
+    val role: WheelRole,
+    val center: Vec3,
+    val radius: Double,
+    val halfWidth: Double,
+    /** Longitudinal half extent used for side support probes. */
+    val halfLength: Double = radius,
+    val steerable: Boolean = false,
+    val contactRadius: Double = radius,
+)
+
+/** Immutable wheel projection sent to the render thread. */
+data class WheelRenderState(
+    val index: Int,
+    val side: WheelSide,
+    val suspensionTravel: Float = 0f,
+    val steeringAngle: Float = 0f,
+    val spin: Float = 0f,
+    val grounded: Boolean = false,
+    /**
+     * True when this station physically steers. Model bones for non-steering
+     * wheels must keep following the vehicle rudder instead of a fixed zero.
+     */
+    val steerable: Boolean = false,
+) {
+    fun finite(): Boolean = suspensionTravel.isFinite() && steeringAngle.isFinite() && spin.isFinite()
+}
+
+/**
+ * One articulated sub-body (the turret or the gun barrel).
+ *
+ * [pivot] is the revolute anchor expressed in the parent body's local frame and
+ * every part centre is expressed relative to that same pivot, so the whole
+ * structure can be built without referencing a live Entity.
+ */
+internal data class ArticulationSpec(
+    val pivot: Vec3,
+    val parts: List<CollisionPart>,
+    /** Free rotation axis: 0 = X (barrel pitch), 1 = Y (turret yaw), 2 = Z. */
+    val axis: Int,
+    val lowerLimit: Double,
+    val upperLimit: Double,
+    /** True when the joint turns without end stops (a turret whose authored yaw range spans the full circle). */
+    val continuous: Boolean = false,
+    /** Servo slew limit, rad/s. */
+    val maxRateRadPerS: Double = Math.toRadians(40.0),
+    /** Servo acceleration limit, rad/s^2. */
+    val maxAccelRadPerS2: Double = Math.toRadians(180.0),
+    /** Servo torque cap, N m. */
+    val maxTorqueNm: Double = 350_000.0,
+    /** Authored mount pitch tilt (rad, +X lowers muzzle, e.g. ZTZ-99A turret ring +3 deg). */
+    val mountPitchRad: Double = 0.0,
+    /** Authored mount roll tilt (rad, +Z tilts right). */
+    val mountRollRad: Double = 0.0,
+)
+
+/**
+ * Barrel recoil slide and recuperator on the pitch body.
+ *
+ * The slide is a prismatic joint along [axis] in the barrel's local frame (default rearward -Z),
+ * limited to `[0, maxStrokeM]`. The recuperator is a spring [stiffnessNPerM] with asymmetric
+ * damping: [recoilDampingNsPerM] while the barrel moves rearward, [returnDampingNsPerM] while it
+ * returns. [recoilImpulseNs] is the recoil impulse of a gun whose `RecoilForce` is 1.0, so a gun's
+ * impulse is `recoilImpulseNs * RecoilForce`. Masses of 0 mean "use the mass plan's split".
+ */
+internal data class BarrelRecoilSpec(
+    val axis: Vec3 = Vec3(0.0, 0.0, -1.0),
+    val maxStrokeM: Double = 0.55,
+    val stiffnessNPerM: Double = 260_000.0,
+    val recoilDampingNsPerM: Double = 52_000.0,
+    val returnDampingNsPerM: Double = 82_000.0,
+    /** Constant force toward battery, newtons. */
+    val preloadN: Double = 12_000.0,
+    val maxForceN: Double = 800_000.0,
+    val recoilImpulseNs: Double = 38_000.0,
+    val recoilBone: String = "barrel_action",
+    val turretMassKg: Double? = null,
+    val cradleMassKg: Double? = null,
+    val recoilMassKg: Double? = null,
+)
+
+/**
+ * Everything the Spark physics worker needs, captured on the game thread.
+ *
+ * Nothing in here references a Minecraft or Bullet object, so the worker can
+ * consume it without touching the game thread's world.
+ */
+internal data class VehiclePhysicsSpec(
+    val clientSide: Boolean,
+    val half: Vec3,
+    val localCenter: Vec3,
+    val pivot: Double,
+    val massKg: Float,
+    val anchored: Boolean,
+    val groundVehicle: Boolean,
+    val trackedVehicle: Boolean,
+    val flightVehicle: Boolean,
+    val fixedWing: Boolean,
+    val settings: VehiclePhysicsSettings,
+    val collisionParts: List<CollisionPart>,
+    val wheelStations: List<WheelStationSpec>,
+    val suspensionSides: List<SideSuspensionSpec>,
+    /** Constrained turret body, when the vehicle authors turret OBBs. */
+    val turret: ArticulationSpec? = null,
+    /** Constrained barrel body, when the vehicle authors barrel OBBs. */
+    val barrel: ArticulationSpec? = null,
+    val initial: RigidState,
+    /**
+     * Where the authored mass goes. Built on the game thread from the same
+     * compiled mechanism the runtime assembles, so the hull cannot silently
+     * carry a running-gear share that was also given to separate bodies.
+     */
+    val massPlan: VehicleMassPlan,
+    val diagnosticName: String = "vehicle",
+    val initialTurretYaw: Float = 0f,
+    val initialBarrelPitch: Float = 0f,
+    /** Barrel recoil slide; null keeps the barrel a single pitch body with no slide. */
+    val barrelRecoil: BarrelRecoilSpec? = null,
+    val trackAnimationLength: Float = 100f,
+    /**
+     * Compiled S2 running gear, present only for tracked vehicles whose
+     * definition compiled cleanly. Null means the vehicle stays outside the
+     * tracked path rather than silently falling back to wheeled suspension.
+     */
+    val trackedSpec: com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec? = null,
+    /**
+     * 空中载具（直升机、固定翼、超轻机、无人机与飞艇）6-DOF 气动/浮力与起落架多体规格；非空中载具为 null。
+     */
+    val airSpec: com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec? = null,
+    /**
+     * 水面舰艇（快艇、玩具小艇）60 Hz 五点浮力与水动力多体规格；非船舰载具为 null。
+     */
+    val shipSpec: com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec? = null,
+    /**
+     * 两栖地面载具（`EngineInfo.Buoyancy > 0` 的履带与轮式车）60 Hz 浮水与水上行进规格；非两栖载具为 null。
+     */
+    val amphibiousSpec: com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec? = null,
+    /**
+     * 固定炮台、防空塔与 63 式牵引火炮 60 Hz 多体物理规格；非炮台类载具为 null。
+     */
+    val staticTurretSpec: com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec? = null,
+) {
+    fun side(side: WheelSide): SideSuspensionSpec? = suspensionSides.firstOrNull { it.side == side }
+}

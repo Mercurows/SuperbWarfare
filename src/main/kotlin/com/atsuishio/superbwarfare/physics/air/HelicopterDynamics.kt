@@ -1,0 +1,287 @@
+package com.atsuishio.superbwarfare.physics.air
+
+import org.joml.Vector3f
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * 直升机 6-DOF 真实旋翼与空气动力学模型（服务 AH-6、Mi-28 等所有注册旋翼机型）。
+ *
+ * 模型组成：
+ * 1. 主旋翼 RPM 一阶惯性 + 空中失电自转维持（Autorotation）；
+ * 2. 总距推力映射 + 地效（IGE）气垫增升 + 前飞过渡升力（ETL）+ 温和可改出涡环区（VRS）；
+ * 3. 三轴二次/线性机身气动阻力、高速风标偏航安定性与尾桨反扭矩（`subEngineDamaged` 引发真实自旋）；
+ * 4. 基于 [AirStepContext.inertiaLocal] 归一化的 SAS 电传增稳角速度环与悬停双闭环。
+ */
+internal class HelicopterDynamics(
+    private val spec: AirPhysicsSpec,
+) : AirFlightDynamics {
+
+    private var rotorRpm = 0.0
+    private var rotorPhaseRad = 0.0
+    private var hoverAltVelIntegral = 0.0
+
+    // 预分配每步零 GC 工作向量
+    private val localForce = Vector3f()
+    private val localTorque = Vector3f()
+    private val bodyForward = Vector3f()
+    private val bodyUp = Vector3f()
+    private val bodyLeft = Vector3f()
+
+    override fun reset() {
+        rotorRpm = 0.0
+        rotorPhaseRad = 0.0
+        hoverAltVelIntegral = 0.0
+    }
+
+    override fun step(ctx: AirStepContext, out: AirWrenchOutput) {
+        out.resetWrench()
+        val dt = ctx.dtSeconds
+        if (dt <= 0.0) return
+
+        val aero = spec.aero
+        val inp = ctx.input
+        val weightN = ctx.massKg * ctx.gravity
+
+        val vx = ctx.localVelocity.x.toDouble()
+        val vy = ctx.localVelocity.y.toDouble()
+        val vz = ctx.localVelocity.z.toDouble()
+        val horizSpeed = hypot(ctx.worldVelocity.x.toDouble(), ctx.worldVelocity.z.toDouble())
+        val totalSpeed = sqrt(vx * vx + vy * vy + vz * vz)
+
+        // 1. 涡轴发动机 RPM 恒速调速器一阶响应 + 空中上洗气流自转 (Autorotation)
+        val collectiveRaw = inp.powerNormalized.coerceIn(0.0, 1.0)
+        val engineTargetRpm = when {
+            inp.wreckedOrCritical -> 0.30
+            !inp.engineActive -> 0.0
+            inp.mainEngineDamaged -> (0.70 + 0.12 * collectiveRaw).coerceIn(0.70, 0.82)
+            else -> (0.90 + 0.10 * collectiveRaw).coerceIn(0.90, 1.0)
+        }
+        val windmillRpm = if (!ctx.grounded) {
+            val upwash = max(0.0, -vy)
+            val forwardFlow = max(0.0, vz)
+            min(0.82, upwash * 0.095 + forwardFlow * 0.018)
+        } else 0.0
+
+        val targetRpm = max(engineTargetRpm, windmillRpm)
+        val tau = if (targetRpm >= rotorRpm) aero.rotorSpinUpTauSec else aero.rotorSpinUpTauSec * 3.2
+        val alphaRpm = (dt / max(tau, 0.08)).coerceIn(0.0, 1.0)
+        rotorRpm = (rotorRpm + (targetRpm - rotorRpm) * alphaRpm).coerceIn(0.0, 1.05)
+
+        val visualOmega = 36.0 * rotorRpm
+        rotorPhaseRad = ((rotorPhaseRad + visualOmega * dt + PI) % (2.0 * PI) + 2.0 * PI) % (2.0 * PI) - PI
+
+        // 2. 总距 -> 推力与悬停垂向闭环配平
+        ctx.worldRotation.transformPositiveY(bodyUp)
+        val uprightCos = bodyUp.y.toDouble().coerceIn(0.25, 1.0)
+        var effectiveCollective = if (inp.engineActive && !inp.wreckedOrCritical) collectiveRaw else 0.0
+
+        if (inp.hoverEngaged && inp.engineActive && !ctx.grounded && !inp.wreckedOrCritical) {
+            val vyErr = -ctx.worldVelocity.y.toDouble()
+            hoverAltVelIntegral = (hoverAltVelIntegral + vyErr * dt).coerceIn(-1.2, 1.2)
+            val hoverTargetRatio = (1.0 / uprightCos).coerceIn(1.0, 1.65)
+            // 由总距基值映射到约 0.50 作为 1g 悬停点，附加垂向速度 PD 纠正
+            val desiredCollectiveFor1g = 0.50 * hoverTargetRatio
+            val vertAssist = (vyErr * 0.145 + hoverAltVelIntegral * 0.075).coerceIn(-0.35, 0.48)
+            effectiveCollective = (desiredCollectiveFor1g + vertAssist).coerceIn(0.08, 1.0)
+        } else {
+            hoverAltVelIntegral *= exp(-2.5 * dt)
+        }
+
+        // 将总距 [0, 1] 映射到推重倍数：0.0->0.06g（地面怠速贴实），0.5->1.0g（悬停平衡），1.0->1.95g
+        val baseTwRatio = if (effectiveCollective <= 0.5) {
+            0.06 + (1.0 - 0.06) * (effectiveCollective / 0.5)
+        } else {
+            1.0 + (1.95 - 1.0) * ((effectiveCollective - 0.5) / 0.5)
+        }
+        val damagedThrustScale = when {
+            inp.wreckedOrCritical -> 0.25
+            inp.mainEngineDamaged -> 0.72
+            else -> 1.0
+        }
+
+        // 地效 IGE：距地低于一倍旋翼直径时，地面气垫至多放大 ~28% 升力
+        val agl = ctx.radarAltitudeM.coerceAtLeast(0.0)
+        val rotorDiam = (aero.rotorRadiusM * 2.0).coerceAtLeast(2.0)
+        val igeFactor = 1.0 + 0.28 * exp(-1.8 * agl / rotorDiam)
+
+        // 前飞过渡升力 ETL：前飞速度抬升桨盘净迎风流量，额外最高提升 ~22% 升力
+        val etlFactor = 1.0 + 0.22 * (horizSpeed * horizSpeed) / (horizSpeed * horizSpeed + 11.0 * 11.0)
+
+        // 温和可控涡环状态 VRS：低前飞且大垂向快速下沉时适度衰减部分推力，推杆加速前飞即自动脱离
+        val sinkRate = (-ctx.worldVelocity.y.toDouble()).coerceAtLeast(0.0)
+        val lowSpeedGate = (1.0 - (horizSpeed / 8.5)).coerceIn(0.0, 1.0)
+        val highSinkGate = ((sinkRate - 6.5) / 8.0).coerceIn(0.0, 1.0)
+        val vrsSeverity = lowSpeedGate * highSinkGate
+        val vrsFactor = 1.0 - 0.22 * vrsSeverity
+
+        // 自转下降阻塞阻力/伞效应：高速下沉穿过旋翼面即使发动机停机也有明显空气减速阻尼与自转推力（等效降落伞阻塞盘面效应）
+        val autorotationLiftN = if (!ctx.grounded && rotorRpm > 0.20) {
+            val upflow = (-vy).coerceAtLeast(0.0)
+            0.5 * AIR_DENSITY * (PI * aero.rotorRadiusM * aero.rotorRadiusM) * 0.48 * upflow * upflow * rotorRpm
+        } else 0.0
+
+        val activeRotorThrustN = weightN * baseTwRatio * (rotorRpm * rotorRpm) * igeFactor * etlFactor * vrsFactor * damagedThrustScale
+        val totalRotorLiftN = min(aero.rotorMaxThrustN * 1.35, activeRotorThrustN + autorotationLiftN)
+
+        // 若前方撞近未加载的 MC Chunk，限制向下坠落加速度以防止直接跌入未加载虚空
+        val safeUpwardFloorN = if (ctx.unloadedChunkAhead && ctx.worldVelocity.y < -3.0f) {
+            weightN * 1.15 - ctx.worldVelocity.y.toDouble() * ctx.massKg * 2.0
+        } else 0.0
+
+        // 周期变距伴随微小水平倾斜前拉分量，同时保证地面姿态自然
+        val pitchThrustTilt = (inp.pitchStick * 0.045 * aero.speedRate).coerceIn(-0.14, 0.14)
+        val rollThrustTilt = (inp.rollStick * 0.045 * aero.speedRate).coerceIn(-0.14, 0.14)
+
+        val rotorFx = -totalRotorLiftN * rollThrustTilt
+        val rotorFy = max(totalRotorLiftN, safeUpwardFloorN)
+        val rotorFz = totalRotorLiftN * pitchThrustTilt
+
+        // 3. 机身各向异性空气阻力（标定最大前飞极速，并加微弱线性阻尼避免超低速漂浮）
+        val drag = aero.fuselageDragCoeff
+        val dragFx = -0.5 * AIR_DENSITY * (drag.x * 1.35) * vx * abs(vx) - ctx.massKg * 0.22 * vx
+        val dragFy = -0.5 * AIR_DENSITY * (drag.y * 1.15) * vy * abs(vy) - ctx.massKg * 0.08 * vy
+        val dragFz = -0.5 * AIR_DENSITY * drag.z * vz * abs(vz) - ctx.massKg * FORWARD_DAMPING_PER_S * vz
+
+        localForce.set(
+            (rotorFx + dragFx).toFloat(),
+            (rotorFy + dragFy).toFloat(),
+            (rotorFz + dragFz).toFloat(),
+        )
+
+        // 4. 姿态增稳 SAS / 自动悬停 / 尾桨受损与濒毁失效动力学
+        ctx.worldRotation.transformPositiveZ(bodyForward)
+        ctx.worldRotation.transformPositiveX(bodyLeft)
+        val worldYawRad = atan2(-bodyForward.x.toDouble(), bodyForward.z.toDouble())
+        val horizForwardLen = hypot(bodyForward.x.toDouble(), bodyForward.z.toDouble()).coerceAtLeast(1e-3)
+        val currentPitchRad = atan2(-bodyForward.y.toDouble(), horizForwardLen)
+        val currentRollRad = asin(bodyLeft.y.toDouble().coerceIn(-1.0, 1.0))
+
+        val maxPitchRad = Math.toRadians(aero.fbwMaxPitchRateDegPerS)
+        val maxYawRad = Math.toRadians(aero.fbwMaxYawRateDegPerS)
+        val maxRollRad = Math.toRadians(aero.fbwMaxRollRateDegPerS)
+
+        val (targetWx, targetWy, targetWz) = when {
+            inp.wreckedOrCritical -> {
+                // 濒毁自旋坠落：强烈偏航翻滚螺旋
+                val spinDir = 1.0
+                val pErr = (Math.toRadians(-18.0) - currentPitchRad) * 1.4
+                val rErr = (Math.toRadians(35.0) - currentRollRad) * 1.6
+                Triple(pErr, -spinDir * 2.1 * max(0.35, rotorRpm), rErr)
+            }
+            !inp.hasPilot -> {
+                // 空中无人驾驶缓慢回正至水平并维持阻尼
+                val pErr = if (ctx.grounded) 0.0 else (-currentPitchRad * 1.4).coerceIn(-0.8, 0.8)
+                val rErr = if (ctx.grounded) 0.0 else (-currentRollRad * 1.6).coerceIn(-1.0, 1.0)
+                Triple(pErr, 0.0, rErr)
+            }
+            ctx.grounded -> {
+                // 在地上仅保留极微弱转向微调且不硬拉翘翻机身
+                val yCmd = -inp.yawStick * 0.35 * maxYawRad * rotorRpm
+                Triple(-currentPitchRad * 0.5, yCmd, -currentRollRad * 0.6)
+            }
+            inp.hoverEngaged -> {
+                // 自动悬停：将世界水平速度精准投影到机头与右翼水平参考轴，压出反倾制动姿态
+                val invHfLen = 1.0 / horizForwardLen
+                val hfX = bodyForward.x * invHfLen
+                val hfZ = bodyForward.z * invHfLen
+                val hrX = -hfZ
+                val hrZ = hfX
+                val vFwd = ctx.worldVelocity.x * hfX + ctx.worldVelocity.z * hfZ
+                val vRight = ctx.worldVelocity.x * hrX + ctx.worldVelocity.z * hrZ
+                val maxBrakeTiltRad = Math.toRadians(24.0)
+                val stickTiltPitch = (inp.pitchStick * Math.toRadians(14.0)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
+                val stickTiltRoll = (inp.rollStick * Math.toRadians(14.0)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
+                // 前滑 (+vFwd) 需抬头 (-pitch)，右滑 (+vRight) 需左倾 (-roll)
+                val desiredPitch = (stickTiltPitch - (vFwd * 0.14)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
+                val desiredRoll = (stickTiltRoll - (vRight * 0.14)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
+
+                val pRate = ((desiredPitch - currentPitchRad) * 4.2).coerceIn(-0.8 * maxPitchRad, 0.8 * maxPitchRad)
+                val rRate = ((desiredRoll - currentRollRad) * 4.5).coerceIn(-0.8 * maxRollRad, 0.8 * maxRollRad)
+                val yRate = (-inp.yawStick * 0.55 * maxYawRad * max(0.35, rotorRpm))
+                Triple(pRate, yRate, rRate)
+            }
+            else -> {
+                // 常规直飞电传：按操纵杆速率直控，附带轻微姿态回中趋势与高仰角软保护
+                val authority = (0.20 + 0.80 * rotorRpm).coerceIn(0.20, 1.0)
+                var wX = inp.pitchStick * maxPitchRad * authority
+                val forwardFraction = (vz / aero.maxSpeedMps).coerceIn(0.0, 1.0)
+                val wY = -inp.yawStick * maxYawRad * authority * (1.0 - 0.45 * forwardFraction)
+                var wZ = inp.rollStick * maxRollRad * authority
+
+                // 当大前飞时松杆赋予极轻柔自平缓阻尼，防止长途直飞飘移失稳
+                if (abs(inp.pitchStick) < 0.02) {
+                    wX += (-currentPitchRad * 0.18).coerceIn(-0.25, 0.25)
+                }
+                if (abs(inp.rollStick) < 0.02) {
+                    wZ += (-currentRollRad * 0.25).coerceIn(-0.35, 0.35)
+                }
+                Triple(wX, wY, wZ)
+            }
+        }
+
+        // 垂尾风标偏航安定性：高速前飞侧滑时自动顺滑对准风向
+        val weathervaneRateY = if (!ctx.grounded && vz > 3.0) {
+            val sideslipAngle = atan2(-vx, vz)
+            (-sideslipAngle * aero.weathervaneYawGain * min(1.0, (vz - 3.0) / 14.0))
+        } else 0.0
+
+        // 旋翼有效控制扭矩随当前实际旋翼转速缩放；接地时关闭大部分抬头力矩免得原地倾翻
+        val authorityFactor = if (ctx.grounded) 0.25 else (0.18 + 0.82 * rotorRpm).coerceIn(0.18, 1.0)
+        val wx = ctx.localAngularVelocity.x.toDouble()
+        val wy = ctx.localAngularVelocity.y.toDouble()
+        val wz = ctx.localAngularVelocity.z.toDouble()
+
+        val ix = ctx.inertiaLocal.x.toDouble()
+        val iy = ctx.inertiaLocal.y.toDouble()
+        val iz = ctx.inertiaLocal.z.toDouble()
+
+        // 转动惯量归一化角速度闭环控制
+        val torqueX = ix * (5.8 * authorityFactor * (targetWx - wx) - 0.6 * wx)
+        val torqueY = if (inp.subEngineDamaged && !ctx.grounded) {
+            // 尾桨失效：失去偏航 SAS 阻尼锁与尾桨平衡力，主旋翼物理反扭矩持续驱动偏航旋转
+            val weathervaneMask = (1.0 - min(0.65, vz / 28.0)).coerceAtLeast(0.35)
+            val antiTorqueAccel = -2.8 * max(0.35, rotorRpm) * weathervaneMask * max(0.45, totalRotorLiftN / max(1.0, weightN))
+            iy * (antiTorqueAccel + weathervaneRateY * 1.6 - 0.40 * wy)
+        } else {
+            val effectiveTargetWy = targetWy + weathervaneRateY
+            iy * (4.6 * authorityFactor * (effectiveTargetWy - wy) - 0.5 * wy)
+        }
+        val torqueZ = iz * (6.2 * authorityFactor * (targetWz - wz) - 0.7 * wz)
+
+        // 涡环区轻微机头抖动提示
+        val vrsShudder = if (vrsSeverity > 0.15) {
+            sin(rotorPhaseRad * 2.0) * 0.35 * vrsSeverity * ix
+        } else 0.0
+
+        localTorque.set(
+            (torqueX + vrsShudder).toFloat(),
+            torqueY.toFloat(),
+            torqueZ.toFloat(),
+        )
+
+        ctx.worldRotation.transform(localForce, out.forceWorld)
+        ctx.worldRotation.transform(localTorque, out.torqueWorld)
+
+        out.rotorPhaseRad = rotorPhaseRad.toFloat()
+        out.rotorRpm = rotorRpm.toFloat()
+        out.powerDisplay = (collectiveRaw * 0.12).toFloat()
+        out.airspeedMps = totalSpeed.toFloat()
+        out.aoaDeg = if (totalSpeed > 1.5) Math.toDegrees(atan2(-vy, max(0.5, vz))).toFloat() else 0f
+        out.stalling = vrsSeverity > 0.35
+    }
+
+    companion object {
+        private const val AIR_DENSITY = 1.225
+        const val FORWARD_DAMPING_PER_S = 0.05
+    }
+}

@@ -7,9 +7,11 @@ import com.atsuishio.superbwarfare.data.*
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.*
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -65,8 +67,22 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("MaxEnergy")
     var maxEnergy: Int = Int.MAX_VALUE
 
+    /** Ground contact points in vehicle coordinates, in blocks. */
+    @SerialName("TerrainCompat")
+    var terrainCompat: MutableList<SerializedVec3> = mutableListOf()
+
     @SerialName("OBB")
     var obb: MutableList<OBBInfo> = mutableListOf()
+
+    /**
+     * Explicit wheel / track stations. WHEEL may derive points from legacy
+     * OBBs; TRACK must enumerate every road wheel and the two guide stations.
+     */
+    @SerialName("Wheels")
+    var wheels: MutableList<WheelInfo> = mutableListOf()
+
+    @SerialName("Physics")
+    var physics: VehiclePhysicsSettings = VehiclePhysicsSettings()
 
     @SerialName("Seats")
     private var seats: SingleOrList<SeatInfo>? = SingleOrList()
@@ -96,6 +112,14 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @JvmField
     @SerialName("TrackDistanceMultiply")
     var trackDistanceMultiply: Double = 1.0
+
+    /**
+     * Optional track animation phase spacing. When absent the renderer derives
+     * the spacing from the authored track bones, so this only has to be authored
+     * for vehicles whose belts do not use evenly spaced bones.
+     */
+    @SerialName("TrackAnimationDistance")
+    var trackAnimationDistance: Double? = null
 
     @SerialName("KeepChunkLoaded")
     var keepChunkLoaded: Boolean = true

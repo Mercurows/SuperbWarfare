@@ -16,6 +16,13 @@
   "SelfHurtAmount": 0.1,
   // I think you know what is this too
   "MaxEnergy": 10000000,
+  // Optional in the Physics object of each ground vehicle. Distances are in blocks.
+  // MaxClimb includes the stated height. MinRun and MaxRun bound the horizontal base.
+  // Equal values give a fixed base. Missing dimensions inherit the running gear policy.
+  // RunPerRise is the low-speed horizontal distance per block climbed, before clamping to the range.
+  // Speed extends supported approaches up to MaxRun. The highest tracked rise sets its own run from the 2:1 grade.
+  // Built-in tracked vehicles use the following values.
+  // "Physics": { "BulletRamps": { "MaxClimb": 2.0, "MinRun": 0.5, "MaxRun": 3.0, "RunPerRise": 2.0 } },
   // Up step
   "UpStep": 0,
   "AllowFreeCam": false,

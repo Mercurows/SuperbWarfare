@@ -62,11 +62,13 @@ object VehicleMotionUtils {
      */
     @JvmStatic
     fun preventStacking(vehicle: VehicleEntity) {
+        if (com.atsuishio.superbwarfare.physics.VehiclePhysics.isManaged(vehicle)) return
         val entities = vehicle.level().getEntities(
             EntityTypeTest.forClass(VehicleEntity::class.java),
             vehicle.boundingBox.inflate(6.0)
         ) { entity: VehicleEntity ->
-            entity !== vehicle && !vehicle.getPassengers().contains(entity) && entity.vehicle == null
+            entity !== vehicle && !vehicle.getPassengers().contains(entity) && entity.vehicle == null &&
+                !com.atsuishio.superbwarfare.physics.VehiclePhysics.isManaged(entity)
         }
 
         for (entity in entities) {
@@ -117,6 +119,7 @@ object VehicleMotionUtils {
         for (entity in entities) {
             if (!entity.isAlive) continue
             if (entity is Player && entity.isSpectator) continue
+            if (com.atsuishio.superbwarfare.physics.VehiclePhysics.isManaged(entity)) continue
 
             // 玩家：客户端和服务端都处理（客户端保证响应，服务端保证权威位置不被拉回）
             // 非玩家：仅服务端处理

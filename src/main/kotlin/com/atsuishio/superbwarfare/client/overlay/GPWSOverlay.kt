@@ -373,8 +373,8 @@ object GPWSOverlay : CommonOverlay("gpws") {
     private fun isStableLandingApproach(vehicle: VehicleEntity): Boolean {
         if (!isFixedWingWithGear(vehicle)) return false
         if (vehicle.gearUp) return false
-        if (kotlin.math.abs(vehicle.xRot) > 15f) return false
-        if (kotlin.math.abs(vehicle.roll) > 15f) return false
+        if (kotlin.math.abs(vehicle.getAttitudePitch(1f)) > 15f) return false
+        if (kotlin.math.abs(vehicle.getAttitudeRoll(1f)) > 15f) return false
         return true
     }
 

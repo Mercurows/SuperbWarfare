@@ -36,7 +36,11 @@
       "Id": "payload",
       "Capacity": 20,
       "ControlSeat": 0,
-      "Offset": [0, -0.11, 0],
+      "Offset": [
+        0,
+        -0.11,
+        0
+      ],
       "Definitions": [
         "superbwarfare:mortar_shell",
         "superbwarfare:c4_bomb",
@@ -50,13 +54,21 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 1, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        3
+      ],
       "HidePassenger": true,
       "IsEnclosed": true,
       "BanHand": true,
       "CanRotateHead": true,
       "Position": "seat_1",
-      "Sensitivity": [0, 0, 0],
+      "Sensitivity": [
+        0,
+        0,
+        0
+      ],
       "CameraPos": {
         "Position": "driver_camera",
         "Direction": "driver_camera",
@@ -72,5 +84,6 @@
   "HudType": "@FPVDrone",
   "HUDColor": "0xFFFFFF",
   "FirstPersonShader": "superbwarfare:drone",
-  "ThirdPersonShader": "superbwarfare:drone"
+  "ThirdPersonShader": "superbwarfare:drone",
+  "MouseSensitivity": 0.24
 }

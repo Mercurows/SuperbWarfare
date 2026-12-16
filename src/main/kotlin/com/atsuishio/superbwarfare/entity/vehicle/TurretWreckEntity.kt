@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
+import cn.solarmoon.spark_core.physics.PhysicsVehicle
+import cn.solarmoon.spark_core.physics.SkipDefaultPawn
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
@@ -52,7 +55,7 @@ import org.joml.Quaterniond
 import org.joml.Quaternionf
 import kotlin.random.Random
 
-open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level) {
+open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level), SkipDefaultPawn, PhysicsVehicle {
     companion object {
         @JvmField
         val QUATERNION: EntityDataAccessor<Quaternionf> =

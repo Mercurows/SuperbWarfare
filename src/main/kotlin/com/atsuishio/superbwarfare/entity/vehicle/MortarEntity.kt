@@ -10,6 +10,8 @@ import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem.Companion.createShell
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.ParticleTool.spawnMediumCannonMuzzleParticles
 import com.atsuishio.superbwarfare.tools.SoundTool
 import com.atsuishio.superbwarfare.tools.sendPacketToAll
@@ -36,9 +38,20 @@ import org.joml.Vector3d
 import kotlin.math.atan2
 
 open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : ArtilleryEntity(type, level) {
-    private var shooter: LivingEntity? = null
+    open var shooter: LivingEntity? = null
     var intelligent by INTELLIGENT
     var targetYaw by TARGET_YAW
+
+    override val turretMinPitch: Float
+        get() = if (super.turretMinPitch != 0f || super.turretMaxPitch != 0f) super.turretMinPitch else 20f
+
+    override val turretMaxPitch: Float
+        get() = if (super.turretMinPitch != 0f || super.turretMaxPitch != 0f) super.turretMaxPitch else 89f
+
+    constructor(level: Level, yRot: Float) : this(ModEntities.MORTAR.get(), level) {
+        this.yRot = yRot
+        this.entityData.set(TARGET_YAW, yRot)
+    }
 
     constructor(level: Level, entity: Entity) : this(ModEntities.MORTAR.get(), level) {
         this.entityData.set(TARGET_YAW, adjustTurretYawFromVector(entity))
@@ -284,15 +297,17 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
             }
         }
 
-        var f = 0.98f
-        if (this.onGround()) {
-            val pos = this.blockPosBelowThatAffectsMyMovement
-            f = this.level().getBlockState(pos).getFriction(this.level(), pos, this) * 0.98f
-        }
+        if (!VehiclePhysics.isManaged(this)) {
+            var f = 0.98f
+            if (this.onGround()) {
+                val pos = this.blockPosBelowThatAffectsMyMovement
+                f = this.level().getBlockState(pos).getFriction(this.level(), pos, this) * 0.98f
+            }
 
-        this.deltaMovement = this.deltaMovement.multiply(f.toDouble(), 0.98, f.toDouble())
-        if (this.onGround()) {
-            this.deltaMovement = this.deltaMovement.multiply(1.0, -0.9, 1.0)
+            this.deltaMovement = this.deltaMovement.multiply(f.toDouble(), 0.98, f.toDouble())
+            if (this.onGround()) {
+                this.deltaMovement = this.deltaMovement.multiply(1.0, -0.9, 1.0)
+            }
         }
 
         turn()

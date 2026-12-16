@@ -1,4 +1,9 @@
 {
+  "TerrainCompat": [
+    [0, 0, 13.875],
+    [-2.898, 0, -1.0475],
+    [2.898, 0, -1.0475]
+  ],
   "MaxHealth": 1000,
   "MaxEnergy": 40000000,
   "GearAnimations": {

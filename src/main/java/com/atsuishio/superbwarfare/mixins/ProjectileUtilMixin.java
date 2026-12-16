@@ -52,6 +52,7 @@ public class ProjectileUtilMixin {
                 }
                 var obbList = obbEntity.getOBBs();
                 for (var obb : obbList) {
+                    if (obb.part == OBB.Part.COLLISION) continue;
                     obb = obb.inflate(entity.getPickRadius() * 2);
                     Optional<Vector3d> optional = obb.clip(startVec, endVec);
                     if (obb.contains(pStartVec)) {

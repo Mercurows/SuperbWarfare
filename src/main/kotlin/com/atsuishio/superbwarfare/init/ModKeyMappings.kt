@@ -43,6 +43,17 @@ object ModKeyMappings {
     @JvmField
     val MOVE_CTRL = registerKey("move_ctrl", GLFW.GLFW_KEY_LEFT_CONTROL)
 
+    @JvmField val FLIGHT_ROLL_LEFT = registerKey("flight_roll_left", GLFW.GLFW_KEY_LEFT)
+    @JvmField val FLIGHT_ROLL_RIGHT = registerKey("flight_roll_right", GLFW.GLFW_KEY_RIGHT)
+    @JvmField val FLIGHT_PITCH_UP = registerKey("flight_pitch_up", GLFW.GLFW_KEY_UP)
+    @JvmField val FLIGHT_PITCH_DOWN = registerKey("flight_pitch_down", GLFW.GLFW_KEY_DOWN)
+    @JvmField val FLIGHT_CHANGE_SEAT = registerKey("flight_change_seat", GLFW.GLFW_KEY_RIGHT_SHIFT)
+    @JvmField val FLIGHT_BOOST = registerKey("flight_boost", GLFW.GLFW_KEY_LEFT_SHIFT)
+    @JvmField val FLIGHT_BRAKE = registerKey("flight_brake", GLFW.GLFW_KEY_LEFT_CONTROL)
+    @JvmField val FLIGHT_CAMERA = registerKey("flight_camera", GLFW.GLFW_KEY_C)
+    @JvmField val FLIGHT_FREELOOK = registerKey("flight_freelook", GLFW.GLFW_KEY_V)
+    @JvmField val FLIGHT_DECOY = registerKey("flight_decoy", GLFW.GLFW_KEY_Z)
+
     @JvmField
     val RELOAD = registerKey("reload", GLFW.GLFW_KEY_R)
 
@@ -141,6 +152,13 @@ object ModKeyMappings {
 
     @JvmField
     val TOGGLE_TACTICAL_MAP = registerKey("toggle_tactical_map", GLFW.GLFW_KEY_M)
+
+    /**
+     * F6 by default so the row is visible in Controls. Controllable has a
+     * separate unbound button binding with the same name.
+     */
+    @JvmField
+    val TOGGLE_BULLET_TERRAIN = registerKey("toggle_bullet_terrain", GLFW.GLFW_KEY_F6)
 
     @JvmField
     val TOGGLE_LIGHT = registerKey(

@@ -127,6 +127,7 @@ run/
 
 # Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
 !gradle-wrapper.jar
+!libs/maven/**/*.jar
 
 .mcreator
 *.bbmodel
@@ -144,6 +145,20 @@ bin/
 .mc-mcp-server/
 .mc-mcp-cache/
 .mc-mcp-cache-test/
+
+# Local agent settings, research notes and test records
 /.claude/
-/docs/research/
 /.agents/
+/AGENTS.md
+/.opencode/
+/docs/
+/records/
+/tools/physics/RESULTS-*.md
+/tools/client-test/mods/
+
+# Rebuildable local tracked-physics MCP index (source of truth is local only).
+/.local/physics-mcp/
+
+# Python bytecode caches from tools/
+__pycache__/
+*.pyc

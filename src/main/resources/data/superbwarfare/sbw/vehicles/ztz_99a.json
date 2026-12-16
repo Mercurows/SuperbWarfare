@@ -3,40 +3,119 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Size": [2.25, 0.813, 1.531],
-      "Position": [0, 1.438, -2.906]
+      "Part": "Collision",
+      "Size": [
+        2.216,
+        1.094,
+        4.406
+      ],
+      "Position": [
+        0,
+        1.0938,
+        -0.094
+      ]
     },
     {
-      "Size": [2.25, 0.689, 2.844],
-      "Position": [0, 1.313, 1.469]
+      "Size": [
+        1.4433125,
+        0.568359375,
+        1.44181225
+      ],
+      "Position": [
+        0,
+        1.682640625,
+        -2.81681225
+      ]
+    },
+    {
+      "Size": [
+        1.4433125,
+        0.443859375,
+        2.833531
+      ],
+      "Position": [
+        0,
+        1.558140625,
+        1.458531
+      ]
     },
     {
       "Part": "WheelLeft",
-      "Size": [0.344, 0.531, 3.906],
-      "Position": [1.844, 0.531, 0.031]
+      "Size": [
+        0.344,
+        0.531,
+        3.906
+      ],
+      "Position": [
+        1.844,
+        0.531,
+        0.031
+      ]
     },
     {
       "Part": "WheelRight",
-      "Size": [0.344, 0.531, 3.906],
-      "Position": [-1.844, 0.531, 0.031]
+      "Size": [
+        0.344,
+        0.531,
+        3.906
+      ],
+      "Position": [
+        -1.844,
+        0.531,
+        0.031
+      ]
     },
     {
       "Part": "MainEngine",
-      "Size": [1.375, 0.531, 0.75],
-      "Position": [0, 1.781, -3.813]
+      "Size": [
+        1.375,
+        0.531,
+        0.59781225
+      ],
+      "Position": [
+        0,
+        1.781,
+        -3.66081225
+      ]
     },
     {
       "Part": "Turret",
-      "Size": [1.813, 0.594, 2.313],
-      "Position": [0, 0.656, -0.5],
+      "Size": [
+        1.813,
+        0.594,
+        2.313
+      ],
+      "Position": [
+        0,
+        0.656,
+        -0.5
+      ],
       "Transform": "Turret:main",
       "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Size": [
+        0.18,
+        0.18,
+        3.15
+      ],
+      "Position": [
+        0,
+        0.03,
+        3.85
+      ],
+      "Transform": "Barrel",
+      "Rotation": "Barrel"
     }
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [
+        -0.8669625,
+        1.5,
+        5
+      ],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "driver_camera",
@@ -44,39 +123,66 @@
         "Direction": "Barrel:main"
       },
       "Position": "seat_1",
-      "Weapons": ["Cannon", "MachineGun"],
+      "Weapons": [
+        "Cannon",
+        "MachineGun"
+      ],
       "CanRotateHead": false,
       "MinPitch": -5,
       "MaxPitch": 20,
-      "Sensitivity": [0.45, 0.52, 0.8],
+      "Sensitivity": [
+        0.45,
+        0.52,
+        0.8
+      ],
       "DismountInfo": {
         "Position": "dismount_1"
       },
       "HasThermalImaging": true,
-      "Turrets": ["main"],
-      "HideTurretsInAiming": ["main"]
+      "Turrets": [
+        "main"
+      ],
+      "HideTurretsInAiming": [
+        "main"
+      ]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 3],
+      "ThirdPersonCameraPos": [
+        -0.8669625,
+        1.5,
+        3
+      ],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "gunner_camera",
         "Direction": "passengerWeaponStationPitch"
       },
       "Position": "seat_2",
-      "Weapons": ["PassengerMachineGun"],
+      "Weapons": [
+        "PassengerMachineGun"
+      ],
       "CanRotateHead": false,
       "MinPitch": -10,
       "MaxPitch": 66,
-      "Sensitivity": [0.57, 0.75, 0.9],
+      "Sensitivity": [
+        0.57,
+        0.75,
+        0.9
+      ],
       "DismountInfo": {
         "Position": "dismount_2"
       },
       "HasThermalImaging": true,
-      "Turrets": ["passenger"]
+      "Turrets": [
+        "passenger"
+      ]
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [
+        -0.8669625,
+        1.5,
+        5
+      ],
       "Position": "seat_3",
       "CanRotateBody": true,
       "RotateWithVehicle": true,
@@ -87,7 +193,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [
+        -0.8669625,
+        1.5,
+        5
+      ],
       "BanHand": true,
       "Position": "seat_4",
       "RotateWithVehicle": true,
@@ -99,7 +209,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.8669625, 1.5, 5],
+      "ThirdPersonCameraPos": [
+        -0.8669625,
+        1.5,
+        5
+      ],
       "BanHand": true,
       "Position": "seat_5",
       "RotateWithVehicle": true,
@@ -113,7 +227,9 @@
   ],
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": "animation.cannon.fire" },
+      "Animations": {
+        "Fire": "animation.cannon.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
@@ -132,7 +248,11 @@
       "ExplosionDamage": 80,
       "ExplosionRadius": 4,
       "RecoilForce": 1.0,
-      "ShootShake": [8, 10, 60],
+      "ShootShake": [
+        8,
+        10,
+        60
+      ],
       "Spread": 0.02,
       "Crosshair": "@VehicleCnTank",
       "CrosshairColor": "0x66FF00",
@@ -173,15 +293,21 @@
         "Fire3PVeryFar": "superbwarfare:ztz_99a_veryfar",
         "VehicleReload": "superbwarfare:ztz_99a_reload",
         "Change": "superbwarfare:into_cannon",
-        "CancellableSounds": ["superbwarfare:ztz_99a_reload"]
+        "CancellableSounds": [
+          "superbwarfare:ztz_99a_reload"
+        ]
       },
       "SoundRadius": 32,
       "ShootPos": {
-        "Positions": ["main_gun_shoot_pos"]
+        "Positions": [
+          "main_gun_shoot_pos"
+        ]
       }
     },
     "MachineGun": {
-      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 1.25,
       "DefaultFireMode": "Auto",
@@ -198,7 +324,9 @@
       "RecoilForce": 0.08,
       "Spread": 0.5,
       "ShootPos": {
-        "Positions": ["machine_gun_shoot_pos"]
+        "Positions": [
+          "machine_gun_shoot_pos"
+        ]
       },
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0x66FF00",
@@ -214,7 +342,9 @@
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_5_8mm.png"
     },
     "PassengerMachineGun": {
-      "Animations": { "Fire": "animation.passenger_machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.passenger_machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.75,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
@@ -232,7 +362,9 @@
       "NaturalCooldown": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["passenger_machine_gun_shoot_pos"]
+        "Positions": [
+          "passenger_machine_gun_shoot_pos"
+        ]
       },
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0x00ff66",
@@ -312,11 +444,31 @@
   "Type": "Tank",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.1, 0.05, false], [1, 0.3, false]]
+    "PowerLimits": [
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0.1,
+        0.05,
+        false
+      ],
+      [
+        1,
+        0.3,
+        false
+      ]
+    ]
   },
   "EngineSound": "superbwarfare:ztz_99a_engine",
   "HudType": "@Land",
-
   "PartHealth": {
     "LeftWheel": 100,
     "RightWheel": 100,
@@ -329,19 +481,236 @@
       "MaxHealth": 100,
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [3.3, 3.3],
-      "BarrelPitchRange": [-5, 20],
-      "DefaultBarrelDirection": [-3, 0],
+      "TurnSpeed": [
+        3.3,
+        3.3
+      ],
+      "BarrelPitchRange": [
+        -5,
+        20
+      ],
+      "DefaultBarrelDirection": [
+        -3,
+        0
+      ],
       "HasTurnSounds": true,
       "CanBurn": true
     },
     {
       "Id": "passenger",
-      "TurnSpeed": [15, 15],
-      "BarrelPitchRange": [-10, 66],
+      "TurnSpeed": [
+        15,
+        15
+      ],
+      "BarrelPitchRange": [
+        -10,
+        66
+      ],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
       "Parent": "main"
+    }
+  ],
+  "Physics": {
+    "BulletRamps": {
+      "MaxClimb": 2.0,
+      "MinRun": 0.5,
+      "MaxRun": 3.0,
+      "RunPerRise": 2.0
+    }
+  },
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "IdlerGuide",
+      "Index": 0,
+      "Position": [
+        1.840821,
+        1.113281,
+        3.844844
+      ],
+      "Radius": 0.351562,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 1,
+      "Position": [
+        2.055664,
+        0.585938,
+        2.858516
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 2,
+      "Position": [
+        2.055664,
+        0.585938,
+        1.725703
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 3,
+      "Position": [
+        2.055664,
+        0.585938,
+        0.592891
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 4,
+      "Position": [
+        2.055664,
+        0.585938,
+        -0.520391
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 5,
+      "Position": [
+        2.055664,
+        0.585938,
+        -1.653203
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Index": 6,
+      "Position": [
+        2.055664,
+        0.585938,
+        -2.786016
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Left",
+      "Role": "DriveGuide",
+      "Index": 7,
+      "Position": [
+        1.840821,
+        1.113281,
+        -3.811406
+      ],
+      "Radius": 0.351562,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "IdlerGuide",
+      "Index": 0,
+      "Position": [
+        -1.84082,
+        1.113281,
+        3.844844
+      ],
+      "Radius": 0.351562,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 1,
+      "Position": [
+        -2.055664,
+        0.585938,
+        2.858516
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 2,
+      "Position": [
+        -2.055664,
+        0.585938,
+        1.725703
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 3,
+      "Position": [
+        -2.055664,
+        0.585938,
+        0.592891
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 4,
+      "Position": [
+        -2.055664,
+        0.585938,
+        -0.520391
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 5,
+      "Position": [
+        -2.055664,
+        0.585938,
+        -1.653203
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Index": 6,
+      "Position": [
+        -2.055664,
+        0.585938,
+        -2.786016
+      ],
+      "Radius": 0.53125,
+      "Width": 0.2
+    },
+    {
+      "Side": "Right",
+      "Role": "DriveGuide",
+      "Index": 7,
+      "Position": [
+        -1.84082,
+        1.113281,
+        -3.811406
+      ],
+      "Radius": 0.351562,
+      "Width": 0.2
     }
   ]
 }

@@ -14,7 +14,11 @@ data class TurretAngleMessage(
     val yRot: Float,
     val xRot: Float,
     /** 炮塔 Id（main 也显式传 "main"） */
-    val turretId: String
+    val turretId: String,
+    /** 可选：客户端 1P 持久化世界空间瞄准单位向量，供服务端 60 Hz 物理稳像实时逆解（NaN 表示不携带）。 */
+    val worldAimX: Float = Float.NaN,
+    val worldAimY: Float = Float.NaN,
+    val worldAimZ: Float = Float.NaN,
 ) : ServerPacketPayload() {
     override fun PayloadContext.handler() {
         val player = sender()
@@ -22,6 +26,6 @@ data class TurretAngleMessage(
         val seatIndex = entity.getSeatIndex(player)
         if (seatIndex < 0 || !entity.controlledTurretIds(seatIndex).contains(turretId)) return
 
-        entity.applyDirectTurretRequest(turretId, active, yRot, xRot)
+        entity.applyDirectTurretRequest(turretId, active, yRot, xRot, worldAimX, worldAimY, worldAimZ)
     }
 }

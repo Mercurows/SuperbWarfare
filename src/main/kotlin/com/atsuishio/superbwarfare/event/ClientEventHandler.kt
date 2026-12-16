@@ -24,6 +24,7 @@ import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensPostProcessor
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer
 import com.atsuishio.superbwarfare.client.shader.RadiationShaderHandler
 import com.atsuishio.superbwarfare.client.shader.VehicleCameraShaderHandler
+import com.atsuishio.superbwarfare.compat.controllable.ControllableCompatHolder
 import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
@@ -31,6 +32,7 @@ import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
 import com.atsuishio.superbwarfare.data.attachment.SubWeaponInfo
 import com.atsuishio.superbwarfare.data.gun.*
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.init.*
@@ -840,8 +842,14 @@ object ClientEventHandler {
     @JvmStatic
     fun isFreeCam(player: Player): Boolean {
         if (isNacelleControl(player)) return false
-        val vehicle = player.vehicle
-        if (vehicle !is VehicleEntity || !vehicle.allowFreeCam() || !ModKeyMappings.FREE_CAMERA.isDown) return false
+        val vehicle = player.vehicle as? VehicleEntity ?: return false
+        if (!vehicle.allowFreeCam()) return false
+        val standard = ManualAircraftControls.active(player)
+        val key = if (standard) ModKeyMappings.FLIGHT_FREELOOK else ModKeyMappings.FREE_CAMERA
+        val pressed = key.isDown ||
+            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
+                if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
+        if (!pressed) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return true
         // 第一人称（含载具瞄准）与第三人称的自由视角能力分别由座位 CameraPos 的开关控制
@@ -861,9 +869,18 @@ object ClientEventHandler {
     fun canAdjustCameraDistance(player: Player): Boolean {
         if (isNacelleControl(player)) return false
         val vehicle = player.vehicle as? VehicleEntity ?: return false
-        if (!ModKeyMappings.FREE_CAMERA.isDown) return false
+        val standard = ManualAircraftControls.active(player)
+        val key = if (standard) ModKeyMappings.FLIGHT_FREELOOK else ModKeyMappings.FREE_CAMERA
+        val pressed = key.isDown ||
+            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
+                if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
+        if (!pressed) return false
         return if (!vehicle.allowFreeCam()) true else isFreeCam(player)
     }
+
+    /** 吊舱相机兼容别名（与上游 isNacelleControl 一致）。 */
+    @JvmStatic
+    fun isNacelleCam(player: Player): Boolean = isNacelleControl(player)
 
     /** 当前武器启用吊舱相机且正在右键瞄准：鼠标被炮塔劫持，飞机操控禁用。 */
     @JvmStatic
@@ -986,6 +1003,7 @@ object ClientEventHandler {
             NuclearExplosionRenderer.tick()
         }
         val player = localPlayer ?: run {
+            ManualAircraftControls.releaseControls()
             syncMeleePlayer(null)
             calculateBombHitPos(null)
             RadiationShaderHandler.setDosage(0f)
@@ -1036,6 +1054,11 @@ object ClientEventHandler {
         handleThermalImaging(player)
         handleHandsomeGoggles(player)
         handleShootDelay(player, stack)
+        // 手柄扳机不产生原生鼠标／键盘事件，开火与瞄准要每 tick 轮询（未安装 Controllable 时无操作）
+        ClickEventHandler.handleControllerTriggers(player, stack)
+        // 地形线框开关要在没装 Controllable 时也能用键盘边沿。
+        ClickEventHandler.pollBulletTerrainToggle()
+        ClientMouseHandler.sampleMouse()
         handleControlVehicle(player, stack)
         handleArtilleryIndicator(player, stack)
         calculateBombHitPos(player)
@@ -1208,13 +1231,62 @@ object ClientEventHandler {
         return interpolatedBombHitPos(partialTick)
     }
 
+    /**
+     * 手柄（Controllable，可选依赖）折算出的载具输入位。
+     *
+     * 摇杆与载具专属按钮不会写 `KeyMapping`，所以手柄必须在这里单独折算；键盘路径不受任何影响。
+     * 空中载具采用主机飞行游戏习惯（布局 A）：左摇杆上下控油门/总距，右摇杆左右控滚转（左摇杆左右留给偏航舵）；
+     * 地面载具保持左摇杆上下前进后退、左右转向。
+     */
+    private fun controllerVehicleBits(player: Player, vehicle: Entity?, keyboardRoll: Boolean): Int {
+        if (!ControlConfig.CONTROLLABLE_COMPAT.get()) return 0
+        if (!ControllableCompatHolder.isControllerInUse()) return 0
+
+        val isAirVehicle = vehicle is VehicleEntity &&
+            (vehicle.vehicleType == VehicleType.AIRPLANE ||
+                vehicle.vehicleType == VehicleType.HELICOPTER ||
+                vehicle.computed().engineType == EngineType.FPV_DRONE)
+        val isTomFirstPerson = vehicle is VehicleEntity &&
+            vehicle.computed().engineType == EngineType.TOM6 &&
+            mc.options.cameraType == CameraType.FIRST_PERSON
+        val airLayoutA = isAirVehicle && !isTomFirstPerson
+        val cameraOnlyRightStick = isFreeCam(player) || isNacelleCam(player)
+
+        val managedRoll = airLayoutA && vehicle is VehicleEntity &&
+            com.atsuishio.superbwarfare.physics.VehiclePhysics.managesAirRender(vehicle)
+        val rightStickX = ControllableCompatHolder.rightStickX()
+        val bits = ControllableCompatHolder.computeVehicleInputBits(
+            ControllableCompatHolder.leftStickX(),
+            ControllableCompatHolder.leftStickY(),
+            if (managedRoll) 0f else rightStickX,
+            airLayoutA,
+            isTomFirstPerson,
+            cameraOnlyRightStick,
+            ControllableCompatHolder.vehicleSpaceDown(),
+            ControllableCompatHolder.vehicleBrakeDown(),
+            ControllableCompatHolder.vehicleDecoyDown(),
+            ControllableCompatHolder.vehicleBoostDown(),
+        )
+        if (!managedRoll || keyboardRoll || cameraOnlyRightStick) return bits
+        val axis = ControllableCompatHolder.shapeFlightAxis(rightStickX, ControllableCompatHolder.FLIGHT_AXIS_DEADZONE)
+        return bits or VehicleMovementMessage.analogRollBits(axis)
+    }
+
     fun handleControlVehicle(player: Player, stack: ItemStack) {
         var keys: Short = 0
         val vehicle = player.vehicle
         val drivenVehicle = (vehicle as? VehicleEntity)?.takeIf { it.firstPassenger === player }
 
+        val flight = if (drivenVehicle != null && ManualAircraftControls.active(player)) {
+            ManualAircraftControls.sample(drivenVehicle, player)
+        } else {
+            ManualAircraftControls.releaseControls()
+            null
+        }
         // 正在游戏内控制载具
-        if (!notInGame && drivenVehicle != null) {
+        if (flight != null) {
+            keys = flight.keys
+        } else if (!notInGame && drivenVehicle != null) {
             if (ModKeyMappings.MOVE_LEFT.isDown) {
                 keys = keys or 0b000000001
             }
@@ -1242,15 +1314,22 @@ object ClientEventHandler {
             if (ModKeyMappings.MOVE_CTRL.isDown) {
                 keys = keys or 0b100000000
             }
+            // 手柄摇杆与载具功能按键叠加到同一套输入位；未安装 Controllable 时恒为 0
+            val keyboardRoll = (keys.toInt() and 3) != 0
+            keys = (keys.toInt() or controllerVehicleBits(player, drivenVehicle, keyboardRoll)).toShort()
         }
 
-        if (keys != keysCache || drivenVehicle !== movementVehicle) {
+        if (keys != keysCache || drivenVehicle != null || drivenVehicle !== movementVehicle) {
             // 盘旋模式下阻止操控包发往服务端，但检测双击前进键夺回操控权
-            val blockLoiter = vehicle is VehicleEntity
-                    && vehicle.loiterActive
-                    && vehicle.computed().engineType == EngineType.AIRCRAFT
+            val blockLoiter = drivenVehicle?.loiterActive == true && drivenVehicle.computed().engineType == EngineType.AIRCRAFT
             if (!blockLoiter) {
-                sendPacketToServer(VehicleMovementMessage(keys))
+                if (drivenVehicle != null) {
+                    val sampledNanos = System.nanoTime()
+                    val sequence = com.atsuishio.superbwarfare.physics.VehiclePhysics.localInput(drivenVehicle, keys, sampledNanos, flight?.axes)
+                    sendPacketToServer(VehicleMovementMessage(keys, drivenVehicle.id, sequence, sampledNanos, flight?.axes))
+                } else {
+                    sendPacketToServer(VehicleMovementMessage(keys, 0))
+                }
             } else {
                 // 检测双击前进键(W)在0.5s(10tick)内夺回操控权
                 val forwardBit = 0b000000100
@@ -1277,7 +1356,9 @@ object ClientEventHandler {
             movementVehicle = drivenVehicle
         }
 
-        if (vehicle is VehicleEntity && vehicle.allowEjection(vehicle.getSeatIndex(player)) && ModKeyMappings.DISMOUNT.isDown()) {
+        val dismountHeld = ModKeyMappings.DISMOUNT.isDown() ||
+            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() && ControllableCompatHolder.vehicleDismountDown())
+        if (vehicle is VehicleEntity && vehicle.allowEjection(vehicle.getSeatIndex(player)) && dismountHeld) {
             holdToEjection = (holdToEjection + 1).coerceIn(0, 10)
             if (holdToEjection >= 10) {
                 sendPacketToServer(PlayerStopRidingMessage(true))
@@ -1969,8 +2050,9 @@ object ClientEventHandler {
         val swung = MeleeClientHandler.tick(
             player = player,
             stack = stack,
-            // 冲锋窗口里 V 不再挥击：按住不放/再按一下都不能抢在冲锋那一击前面
-            meleeKeyDown = ModKeyMappings.MELEE.isDown() && !GunChargeHandler.isCharging(),
+            // 冲锋窗口里 V 不再挥击。标准飞控模式下避免与自由视角热键冲突。
+            meleeKeyDown = ModKeyMappings.MELEE.isDown() && !GunChargeHandler.isCharging() &&
+                !(ModKeyMappings.MELEE.key == ModKeyMappings.FLIGHT_FREELOOK.key && ManualAircraftControls.active(player)),
             subWeaponFireKeyDown = ModKeyMappings.SUBWEAPON_SWITCH.isDown(),
             holdingFireKey = holdingFireKey,
             drawTime = drawTime,

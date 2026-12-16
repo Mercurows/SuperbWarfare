@@ -3,7 +3,10 @@ package com.atsuishio.superbwarfare.client.animation.entity
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
+import com.atsuishio.superbwarfare.tools.camelToSnake
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.animation.BedrockAnimation
 import com.maydaymemory.mae.basic.*
 import com.maydaymemory.mae.blend.EulerAdditiveBlender
@@ -85,6 +88,18 @@ class VehicleAnimationContext<T>(
     }
 
     /**
+     * True when the simulation strokes this weapon's barrel, so the canned fire clip would
+     * recoil it a second time. Other weapons keep their clips (muzzle flashes live there).
+     */
+    private fun isStrokedBySimulation(weaponName: String): Boolean {
+        val vehicle = entity as? VehicleEntity ?: return false
+        if (!VehiclePhysics.hasPhysicalBarrelRecoil(vehicle)) return false
+        // Weapon names arrive in snake case while the vehicle's gun map keeps the data names.
+        val gunData = vehicle.gunDataMap.entries.firstOrNull { it.key.camelToSnake() == weaponName }?.value
+        return gunData?.let { VehiclePhysics.drivesRecoilSlide(it, vehicle) } ?: (weaponName == "cannon")
+    }
+
+    /**
      * 触发开火动画。
      *
      * @param weaponName 武器名（snake_case），用于键位与旧命名回退
@@ -93,6 +108,7 @@ class VehicleAnimationContext<T>(
      *        `animation.<weaponName>.fire[.<index>]` 的旧约定
      */
     fun fire(weaponName: String, index: Int, animationName: String? = null) {
+        if (isStrokedBySimulation(weaponName)) return
         val key: String
         val fireAnimName: String
         if (!animationName.isNullOrBlank()) {
