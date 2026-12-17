@@ -12,7 +12,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevelNotRunningException
 import cn.solarmoon.spark_core.physics.query.sweepBody
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime
 import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRuntime
@@ -537,25 +537,28 @@ internal class VehicleBody(
         return TerrainEnvelope(minX, maxX, minY, maxY, minZ, maxZ)
     }
 
-    private val movingParts = spec.collisionParts.filter { it.motionBone != null }
-    val motionBones = movingParts.mapNotNullTo(linkedSetOf()) { it.motionBone }
+    private val movingParts = spec.collisionParts.filter { it.obbIndex >= 0 }
     @Volatile private var hullPose: List<CollisionPart>? = null
     private var appliedHullPose: List<CollisionPart>? = null
     private var compoundHull: CompoundCollisionShape? = null
     private val movingChildren = ArrayList<BoxCollisionShape>()
 
-    /** Game thread: publish one complete local pose, never mutable skeleton or entity state. */
-    fun publishHullPose(cubes: Map<String, List<VehicleSkeleton.BindCube>>) {
-        val origin = localCenter.add(0.0, pivot, 0.0)
-        hullPose = movingParts.map { part ->
-            val cube = cubes[part.motionBone]?.getOrNull(part.cubeIndex) ?: return@map part
-            val c = cube.center
-            val h = cube.halfExtents
-            val q = Quaternionf(cube.rotation)
-            if (!c.isFinite || !h.isFinite || minOf(h.x, h.y, h.z) <= .001 ||
-                !q.isFinite || q.lengthSquared() < 1e-6f) return@map part
-            CollisionPart(Vec3(h.x, h.y, h.z), Vec3(c.x, c.y, c.z).subtract(origin), q.normalize())
+    /** Game thread: only publish a new snapshot if at least one local OBB changed. */
+    fun publishHullPose(entity: VehicleEntity) {
+        if (movingParts.isEmpty()) return
+        val frame = HullObbFrame(entity.getVehicleYOffsetTransform(1f), localCenter)
+        val previous = hullPose ?: movingParts
+        var changed: MutableList<CollisionPart>? = null
+        for (i in movingParts.indices) {
+            val part = movingParts[i]
+            val box = entity.obb.getOrNull(part.obbIndex)?.getOBBs()?.getOrNull(part.cubeIndex)
+            val next = if (box == null) previous[i].disabled()
+                else frame.sample(box.center, box.extents, box.rotation, previous[i], part.heightFraction)
+            if (next === previous[i]) continue
+            if (changed == null) changed = previous.toMutableList()
+            changed[i] = next
         }
+        if (changed != null) hullPose = changed
     }
 
     /** Physics worker only. Update the existing children, retaining body, inertia and joints. */
@@ -567,16 +570,26 @@ internal class VehicleBody(
             val bind = movingParts[i]
             val old = bind.appliedPose ?: bind
             val next = pose[i]
-            if (next == old) continue
+            if (next === old) continue
             val child = movingChildren[i]
+            if (next.half == Vec3.ZERO) {
+                if (old.half != Vec3.ZERO) compound.removeChildShape(child)
+                bind.appliedPose = next
+                continue
+            }
             if (old.half != next.half) {
                 child.setScale(Vector3f((next.half.x / bind.half.x).toFloat(),
                     (next.half.y / bind.half.y).toFloat(), (next.half.z / bind.half.z).toFloat()))
             }
-            compound.setChildTransform(child, Transform(next.center.bullet(), next.rotation.bullet()))
+            if (old.half == Vec3.ZERO) {
+                compound.addChildShape(child, next.center.bullet(), next.rotation.bullet().toRotationMatrix(Matrix3f()))
+            } else {
+                compound.setChildTransform(child, Transform(next.center.bullet(), next.rotation.bullet()))
+            }
             bind.appliedPose = next
         }
         appliedHullPose = pose
+        if (::body.isInitialized && !body.isActive) body.activate(true)
     }
 
     private fun createHullShape(): CollisionShape {
@@ -597,7 +610,7 @@ internal class VehicleBody(
                 if (movingParts.isNotEmpty()) compoundHull = this
                 spec.collisionParts.forEach { part ->
                     val child = BoxCollisionShape(part.half.bullet()).apply { margin = .001f }
-                    if (part.motionBone != null) {
+                    if (part.obbIndex >= 0) {
                         part.appliedPose = null
                         movingChildren.add(child)
                     }

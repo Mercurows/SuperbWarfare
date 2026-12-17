@@ -188,12 +188,16 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     /** Evaluate authored motion on the server even with no client tracking the vehicle. */
-    internal fun poseHull(loop: String, age: Double, gear: String?, progress: Float, allowed: Set<String>) {
-        clips[loop]?.takeIf { it.duration > 0f }?.let { applyClip(it, (age % it.duration).toFloat(), allowed) }
+    internal fun poseSyncedBones(loop: String, age: Float, gear: String?, progress: Float, allowed: Set<String>) {
+        clips[loop]?.takeIf { it.duration > 0f }?.let { applyClip(it, age % it.duration, allowed) }
         gear?.let { clips[it] }?.let { applyClip(it, progress.coerceIn(0f, 1f) * it.duration, allowed) }
     }
 
-    private fun applyClip(clip: Clip, time: Float, allowed: Set<String>? = null) {
+    internal fun blendPose(name: String, weight: Float, allowed: Set<String>) {
+        clips[name]?.let { applyClip(it, 0f, allowed, weight) }
+    }
+
+    private fun applyClip(clip: Clip, time: Float, allowed: Set<String>? = null, weight: Float = 1f) {
         for (transform in clip.animation.evaluate(time).boneTransforms) {
             val bone = bones[transform.boneIndex()]
             if (allowed != null && bone.name !in allowed) continue
@@ -201,9 +205,10 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             val rotation = transform.rotation().asEulerAngle()
             val scale = transform.scale()
             // Same semantics as MAE EulerAdditiveBlender: add translations/Euler angles, multiply scale.
-            bone.translation.add(translation.x() / 16.0, translation.y() / 16.0, translation.z() / 16.0)
-            bone.rotation.add(rotation.x().toDouble(), rotation.y().toDouble(), rotation.z().toDouble())
-            bone.scale.mul(scale.x().toDouble(), scale.y().toDouble(), scale.z().toDouble())
+            val w = weight.toDouble()
+            bone.translation.add(translation.x() * w / 16, translation.y() * w / 16, translation.z() * w / 16)
+            bone.rotation.add(rotation.x() * w, rotation.y() * w, rotation.z() * w)
+            bone.scale.mul(1 + (scale.x() - 1.0) * w, 1 + (scale.y() - 1.0) * w, 1 + (scale.z() - 1.0) * w)
         }
     }
 

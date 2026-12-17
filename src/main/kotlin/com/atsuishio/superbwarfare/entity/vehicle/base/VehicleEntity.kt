@@ -4522,6 +4522,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             // 处理部件血量
             this.handlePartHealth()
             this.updateOBB()
+            // Publish after the virtual call so subclasses can finish adjusting their boxes.
+            if (!level().isClientSide) VehiclePhysics.publishHullObbs(this)
         }
 
         if (level() is ServerLevel && VehicleConfig.VEHICLE_CHUNK_LOADING.get() && computed.keepChunkLoaded) {

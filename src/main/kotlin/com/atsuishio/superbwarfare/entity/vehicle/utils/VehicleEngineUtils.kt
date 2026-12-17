@@ -27,202 +27,202 @@ import kotlin.math.*
 object VehicleEngineUtils {
     @JvmStatic
     fun VehicleEntity.trackEngine(engineInfo: EngineInfo.Track) {
-        val buoyancy = engineInfo.buoyancy
-        val energyCost = (engineInfo.energyCostRate * Mth.abs(power)).toInt()
-        val wheelRotSpeed = engineInfo.wheelRotSpeed
-        val wheelDifferential = engineInfo.wheelDifferential
-        val trackSpeed = engineInfo.trackRotSpeed
-        val trackDifferential = engineInfo.trackDifferential
-        val maxForwardSpeedRate = engineInfo.maxForwardSpeedRate
-        val maxBackwardSpeedRate = engineInfo.maxBackwardSpeedRate
-        var powerAdd = engineInfo.increment
-        var powerReduce = engineInfo.decrement
-        val steeringSpeed = engineInfo.steeringSpeed
-
-        if (buoyancy != 0.0) {
-            val fluidFloat = buoyancy * VehicleVecUtils.getSubmergedHeight(this)
-            deltaMovement = deltaMovement.add(0.0, fluidFloat, 0.0)
-        }
-
-        val rightDrift = if (drift() && rightInputDown) 0f else 1f
-        val leftDrift = if (drift() && leftInputDown) 0f else 1f
-
-        if (onGround()) {
-
-            var f0 = (if (drift()) 0.95f
-            else 0.54f + 0.25f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat()))
-
-            if (isInFluidType) {
-                f0 -= 3f * VehicleVecUtils.getSubmergedHeight(this).toFloat() * deltaMovement.lengthSqr().toFloat()
-            }
-
-            deltaMovement = deltaMovement.add(
-                getViewVector(1f).normalize()
-                    .scale((if (drift()) 0.001 else 0.05) * deltaMovement.dot(getViewVector(1f)))
-            )
-
-            deltaMovement = deltaMovement.multiply(f0.toDouble(), 0.99, f0.toDouble())
-
-        } else if (isInFluidType) {
-
-            powerAdd *= 0.1f
-            powerReduce *= 0.1f
-
-            val f1 = Mth.clamp(
-                0.9f
-                        + 0.09f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat())
-                        - 4f * deltaMovement.lengthSqr().toFloat()
-                        - VehicleVecUtils.getSubmergedHeight(this).toFloat() * 0.02f, 0f, 0.99f
-            )
-
-            deltaMovement = deltaMovement.add(
-                getViewVector(1f).normalize()
-                    .scale(0.04 * deltaMovement.dot(getViewVector(1f)))
-            )
-            deltaMovement = deltaMovement.multiply(f1.toDouble(), 0.85, f1.toDouble())
-        } else {
-            deltaMovement = deltaMovement.multiply(0.99, 0.99, 0.99)
-        }
-
-        if (level().isClientSide) {
-            if (isInFluidType && deltaMovement.horizontalDistanceSqr() > 0.3162) {
-                addRandomParticle(
-                    ParticleTypes.CLOUD, position().add(
-                        0.0,
-                        VehicleVecUtils.getSubmergedHeight(this) - 0.2,
-                        0.0
-                    ),
-                    1f, level(), 0f, (2 + 4 * deltaMovement.length()).toInt()
-                )
-
-                addRandomParticle(
-                    ParticleTypes.BUBBLE_COLUMN_UP, position().add(
-                        0.0,
-                        VehicleVecUtils.getSubmergedHeight(this) - 0.2,
-                        0.0
-                    ), 1f, level(), 0f, (2 + 10 * deltaMovement.length()).toInt()
-                )
-
-            }
-        }
-
-        val passenger0 = getActiveDriver()
-
-        if (energy <= energyCost || (maxEnergy > 0 && energy <= 0)) {
-            forwardInputDown = false
-            backInputDown = false
-            leftInputDown = false
-            rightInputDown = false
-            power *= 0.95f
-        }
-
-        if (passenger0 == null) {
-            leftInputDown = false
-            rightInputDown = false
-            forwardInputDown = false
-            backInputDown = false
-            power = 0f
-        }
-
-        val maxPower = if (sprintInputDown) 1.25f else (if (power > 1) power - 0.002f else 1f)
-
-        if (forwardInputDown && !backInputDown) {
-            power = Math.min(
-                power + (if (power < 0) powerAdd * 2f else powerAdd) * (maxPower - (Mth.abs(power) / 1.02f)),
-                maxPower
-            )
-        }
-
-        if (backInputDown) {
-            power = Math.max(
-                power - (if (power > 0) powerReduce * 4f else powerReduce) * (maxPower - (Mth.abs(power) / 1.02f)),
-                -1f
-            )
-            if (rightInputDown) {
-                holdTick++
-                deltaRot += steeringSpeed * 0.12f * Math.min(holdTick, 10)
-            } else if (leftInputDown) {
-                holdTick++
-                deltaRot -= steeringSpeed * 0.12f * Math.min(holdTick, 10)
-            } else {
-                holdTick = 0
-            }
-        } else {
-            if (rightInputDown) {
-                holdTick++
-                deltaRot -= steeringSpeed * 0.12f * Math.min(holdTick, 10)
-            } else if (leftInputDown) {
-                holdTick++
-                deltaRot += steeringSpeed * 0.12f * Math.min(holdTick, 10)
-            } else {
-                holdTick = 0
-            }
-        }
-
-        targetSpeed = if (power > 0) {
-            (maxForwardSpeedRate * (1 + xRot / 60)).toDouble()
-        } else {
-            (maxBackwardSpeedRate * (1 - xRot / 60)).toDouble()
-        }
-
-        if (!forwardInputDown && !backInputDown) {
-            power *= 0.96f
-        }
-
-        if (upInputDown) {
-            power *= if (isInFluidType) 0.97f else (if (drift()) 0.96f else 0.6f)
-        }
-
-        if (rightInputDown || leftInputDown) {
-            power *= 0.995f
-        }
-
-        if (level() is ServerLevel) {
-            consumeEnergy(energyCost)
-        }
-
-        deltaRot *= Math.max(0.76f - 0.1f * deltaMovement.horizontalDistance(), 0.3).toFloat()
-
-        val s0 = deltaMovement.dot(getViewVector(1f))
-
-        leftWheelRot = ((leftWheelRot - wheelRotSpeed * s0 * leftDrift) + Mth.clamp(
-            wheelDifferential * deltaRot * leftDrift, -5.0, 5.0
-        )).toFloat()
-        rightWheelRot = ((rightWheelRot - wheelRotSpeed * s0 * rightDrift) - Mth.clamp(
-            wheelDifferential * deltaRot * rightDrift, -5.0, 5.0
-        )).toFloat()
-
-        leftTrack = ((leftTrack - trackSpeed * java.lang.Math.PI * s0 * leftDrift) + Mth.clamp(
-            trackDifferential * java.lang.Math.PI * deltaRot * leftDrift, -5.0, 5.0
-        )).toFloat()
-        rightTrack = ((rightTrack - trackSpeed * java.lang.Math.PI * s0 * rightDrift) - Mth.clamp(
-            trackDifferential * java.lang.Math.PI * deltaRot * rightDrift, -5.0, 5.0
-        )).toFloat()
-
-        val i: Int
-        if (leftWheelDamaged && rightWheelDamaged) {
-            power *= 0.93f
-            i = 0
-        } else if (leftWheelDamaged) {
-            power *= 0.975f
-            i = 3
-        } else if (rightWheelDamaged) {
-            power *= 0.975f
-            i = -3
-        } else {
-            i = 0
-        }
-
-        if (mainEngineDamaged) {
-            power *= 0.96f
-        }
-
-        yRot = (yRot - (if (isInFluidType && !onGround()) 2.5 else 8.0) * deltaRot - i * s0).toFloat()
-
-        if (isInFluidType || onGround()) {
-            deltaMovement =
-                deltaMovement.add(getViewVector(1f).scale((if (drift()) 0.03 else 0.15) * targetSpeed * power))
-        }
+//        val buoyancy = engineInfo.buoyancy
+//        val energyCost = (engineInfo.energyCostRate * Mth.abs(power)).toInt()
+//        val wheelRotSpeed = engineInfo.wheelRotSpeed
+//        val wheelDifferential = engineInfo.wheelDifferential
+//        val trackSpeed = engineInfo.trackRotSpeed
+//        val trackDifferential = engineInfo.trackDifferential
+//        val maxForwardSpeedRate = engineInfo.maxForwardSpeedRate
+//        val maxBackwardSpeedRate = engineInfo.maxBackwardSpeedRate
+//        var powerAdd = engineInfo.increment
+//        var powerReduce = engineInfo.decrement
+//        val steeringSpeed = engineInfo.steeringSpeed
+//
+//        if (buoyancy != 0.0) {
+//            val fluidFloat = buoyancy * VehicleVecUtils.getSubmergedHeight(this)
+//            deltaMovement = deltaMovement.add(0.0, fluidFloat, 0.0)
+//        }
+//
+//        val rightDrift = if (drift() && rightInputDown) 0f else 1f
+//        val leftDrift = if (drift() && leftInputDown) 0f else 1f
+//
+//        if (onGround()) {
+//
+//            var f0 = (if (drift()) 0.95f
+//            else 0.54f + 0.25f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat()))
+//
+//            if (isInFluidType) {
+//                f0 -= 3f * VehicleVecUtils.getSubmergedHeight(this).toFloat() * deltaMovement.lengthSqr().toFloat()
+//            }
+//
+//            deltaMovement = deltaMovement.add(
+//                getViewVector(1f).normalize()
+//                    .scale((if (drift()) 0.001 else 0.05) * deltaMovement.dot(getViewVector(1f)))
+//            )
+//
+//            deltaMovement = deltaMovement.multiply(f0.toDouble(), 0.99, f0.toDouble())
+//
+//        } else if (isInFluidType) {
+//
+//            powerAdd *= 0.1f
+//            powerReduce *= 0.1f
+//
+//            val f1 = Mth.clamp(
+//                0.9f
+//                        + 0.09f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat())
+//                        - 4f * deltaMovement.lengthSqr().toFloat()
+//                        - VehicleVecUtils.getSubmergedHeight(this).toFloat() * 0.02f, 0f, 0.99f
+//            )
+//
+//            deltaMovement = deltaMovement.add(
+//                getViewVector(1f).normalize()
+//                    .scale(0.04 * deltaMovement.dot(getViewVector(1f)))
+//            )
+//            deltaMovement = deltaMovement.multiply(f1.toDouble(), 0.85, f1.toDouble())
+//        } else {
+//            deltaMovement = deltaMovement.multiply(0.99, 0.99, 0.99)
+//        }
+//
+//        if (level().isClientSide) {
+//            if (isInFluidType && deltaMovement.horizontalDistanceSqr() > 0.3162) {
+//                addRandomParticle(
+//                    ParticleTypes.CLOUD, position().add(
+//                        0.0,
+//                        VehicleVecUtils.getSubmergedHeight(this) - 0.2,
+//                        0.0
+//                    ),
+//                    1f, level(), 0f, (2 + 4 * deltaMovement.length()).toInt()
+//                )
+//
+//                addRandomParticle(
+//                    ParticleTypes.BUBBLE_COLUMN_UP, position().add(
+//                        0.0,
+//                        VehicleVecUtils.getSubmergedHeight(this) - 0.2,
+//                        0.0
+//                    ), 1f, level(), 0f, (2 + 10 * deltaMovement.length()).toInt()
+//                )
+//
+//            }
+//        }
+//
+//        val passenger0 = getActiveDriver()
+//
+//        if (energy <= energyCost || (maxEnergy > 0 && energy <= 0)) {
+//            forwardInputDown = false
+//            backInputDown = false
+//            leftInputDown = false
+//            rightInputDown = false
+//            power *= 0.95f
+//        }
+//
+//        if (passenger0 == null) {
+//            leftInputDown = false
+//            rightInputDown = false
+//            forwardInputDown = false
+//            backInputDown = false
+//            power = 0f
+//        }
+//
+//        val maxPower = if (sprintInputDown) 1.25f else (if (power > 1) power - 0.002f else 1f)
+//
+//        if (forwardInputDown && !backInputDown) {
+//            power = Math.min(
+//                power + (if (power < 0) powerAdd * 2f else powerAdd) * (maxPower - (Mth.abs(power) / 1.02f)),
+//                maxPower
+//            )
+//        }
+//
+//        if (backInputDown) {
+//            power = Math.max(
+//                power - (if (power > 0) powerReduce * 4f else powerReduce) * (maxPower - (Mth.abs(power) / 1.02f)),
+//                -1f
+//            )
+//            if (rightInputDown) {
+//                holdTick++
+//                deltaRot += steeringSpeed * 0.12f * Math.min(holdTick, 10)
+//            } else if (leftInputDown) {
+//                holdTick++
+//                deltaRot -= steeringSpeed * 0.12f * Math.min(holdTick, 10)
+//            } else {
+//                holdTick = 0
+//            }
+//        } else {
+//            if (rightInputDown) {
+//                holdTick++
+//                deltaRot -= steeringSpeed * 0.12f * Math.min(holdTick, 10)
+//            } else if (leftInputDown) {
+//                holdTick++
+//                deltaRot += steeringSpeed * 0.12f * Math.min(holdTick, 10)
+//            } else {
+//                holdTick = 0
+//            }
+//        }
+//
+//        targetSpeed = if (power > 0) {
+//            (maxForwardSpeedRate * (1 + xRot / 60)).toDouble()
+//        } else {
+//            (maxBackwardSpeedRate * (1 - xRot / 60)).toDouble()
+//        }
+//
+//        if (!forwardInputDown && !backInputDown) {
+//            power *= 0.96f
+//        }
+//
+//        if (upInputDown) {
+//            power *= if (isInFluidType) 0.97f else (if (drift()) 0.96f else 0.6f)
+//        }
+//
+//        if (rightInputDown || leftInputDown) {
+//            power *= 0.995f
+//        }
+//
+//        if (level() is ServerLevel) {
+//            consumeEnergy(energyCost)
+//        }
+//
+//        deltaRot *= Math.max(0.76f - 0.1f * deltaMovement.horizontalDistance(), 0.3).toFloat()
+//
+//        val s0 = deltaMovement.dot(getViewVector(1f))
+//
+//        leftWheelRot = ((leftWheelRot - wheelRotSpeed * s0 * leftDrift) + Mth.clamp(
+//            wheelDifferential * deltaRot * leftDrift, -5.0, 5.0
+//        )).toFloat()
+//        rightWheelRot = ((rightWheelRot - wheelRotSpeed * s0 * rightDrift) - Mth.clamp(
+//            wheelDifferential * deltaRot * rightDrift, -5.0, 5.0
+//        )).toFloat()
+//
+//        leftTrack = ((leftTrack - trackSpeed * java.lang.Math.PI * s0 * leftDrift) + Mth.clamp(
+//            trackDifferential * java.lang.Math.PI * deltaRot * leftDrift, -5.0, 5.0
+//        )).toFloat()
+//        rightTrack = ((rightTrack - trackSpeed * java.lang.Math.PI * s0 * rightDrift) - Mth.clamp(
+//            trackDifferential * java.lang.Math.PI * deltaRot * rightDrift, -5.0, 5.0
+//        )).toFloat()
+//
+//        val i: Int
+//        if (leftWheelDamaged && rightWheelDamaged) {
+//            power *= 0.93f
+//            i = 0
+//        } else if (leftWheelDamaged) {
+//            power *= 0.975f
+//            i = 3
+//        } else if (rightWheelDamaged) {
+//            power *= 0.975f
+//            i = -3
+//        } else {
+//            i = 0
+//        }
+//
+//        if (mainEngineDamaged) {
+//            power *= 0.96f
+//        }
+//
+//        yRot = (yRot - (if (isInFluidType && !onGround()) 2.5 else 8.0) * deltaRot - i * s0).toFloat()
+//
+//        if (isInFluidType || onGround()) {
+//            deltaMovement =
+//                deltaMovement.add(getViewVector(1f).scale((if (drift()) 0.03 else 0.15) * targetSpeed * power))
+//        }
     }
 
     @JvmStatic

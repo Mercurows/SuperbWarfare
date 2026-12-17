@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.HandLoadedPayload
 import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
 import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.transformPosition
@@ -71,9 +72,6 @@ object VehicleWeaponUtils {
         if (vehicle.isWreck) return
         val turret = (if (turretId.isBlank()) vehicle.getTurret(0) else vehicle.turretRuntime(turretId))
             ?: return
-        var ySpeed = turret.yawSpeed
-        var xSpeed = turret.pitchSpeed
-
         val mount = vehicle.getTurretMountTransformById(turret.def.id, 1f)
         mount.setTranslation(0.0, 0.0, 0.0)
         val local = Matrix4d(mount).invert().transformDirection(
@@ -86,6 +84,12 @@ object VehicleWeaponUtils {
             turret.yaw
         }
         val targetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
+        aimTurretLocal(vehicle, turret, targetYaw, targetPitch)
+    }
+
+    internal fun aimTurretLocal(vehicle: VehicleEntity, turret: VehicleTurretRuntime, targetYaw: Float, targetPitch: Float) {
+        var ySpeed = turret.yawSpeed
+        var xSpeed = turret.pitchSpeed
         val (yawLow, yawHigh) = vehicle.turretYawRangeFor(turret)
         val (pitchLow, pitchHigh) = vehicle.turretPitchRangeFor(turret)
         val diffY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(

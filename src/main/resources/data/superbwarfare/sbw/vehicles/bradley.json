@@ -989,6 +989,7 @@
         "MaxBrakeTorque": 104000.0,
         "MaxSpeed": 18.0,
         "Differential": 1.7,
+        "SteerTime": 0.55,
         "PivotSpeed": 3.5,
         "Accel": 3.5,
         "Brake": 6.5,

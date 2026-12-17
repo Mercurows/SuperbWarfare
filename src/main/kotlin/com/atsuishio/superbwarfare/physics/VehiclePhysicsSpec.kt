@@ -12,17 +12,21 @@ import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
 import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
 
-/** Bind geometry; cube indices refer to the original bone, before filtering degenerate boxes. */
+/** Source indices precede filtering. Synthetic supports/fallbacks have no source OBB. */
 data class CollisionPart(
     val half: Vec3,
     /** Position relative to the physics chassis reference and centre of mass. */
     val center: Vec3,
     val rotation: Quaternionf = Quaternionf(),
-    val motionBone: String? = null,
+    val obbIndex: Int = -1,
     val cubeIndex: Int = 0,
+    /** Fraction retained after trimming the bottom for gear/ski clearance. */
+    val heightFraction: Double = 1.0,
 ) {
     /** Physics-thread only: debug draws the pose actually committed to the compound. */
     internal var appliedPose: CollisionPart? = null
+
+    internal fun disabled(): CollisionPart = if (half == Vec3.ZERO) this else CollisionPart(Vec3.ZERO, center)
 }
 
 /**

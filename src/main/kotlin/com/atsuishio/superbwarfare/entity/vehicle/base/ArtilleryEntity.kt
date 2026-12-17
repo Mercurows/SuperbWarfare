@@ -225,9 +225,11 @@ open class ArtilleryEntity(type: EntityType<*>, world: Level) : VehicleEntity(ty
             // 有乘员时 shootVec 跟随当前炮塔角（自行火炮），下车后 autoAim 目标即当前角
             shootVec = controlledShootVec(controller)
         } else if (!lockTurret) {
-            turretAutoAimFromVector(Vec3(shootVec))
+            aimUnmannedTurret()
         }
     }
+
+    protected open fun aimUnmannedTurret() = turretAutoAimFromVector(Vec3(shootVec))
 
     override fun vehicleShoot(living: LivingEntity?, weaponName: String, targetPos: Vec3?) {
         beforeShoot(living, weaponName)

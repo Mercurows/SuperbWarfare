@@ -1,15 +1,15 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
-import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.SpArtilleryEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleWeaponUtils
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.VectorTool
 import com.atsuishio.superbwarfare.tools.angleTo
-import com.atsuishio.superbwarfare.tools.toVec3
 import net.minecraft.ChatFormatting
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
@@ -27,58 +27,17 @@ import net.minecraft.world.phys.Vec3
 open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtilleryEntity(type, world) {
     private var wasClose = false
     private var wasOut = false
-    private var wasHoeUp = false
+    private val stow = Fh77bwStow()
     open var close by CLOSE
     open var opened by OPENED
     open var out by OUT
     open var hoeUp by HOE_UP
 
     override fun baseTick() {
+        if (!level().isClientSide) hoeUp = deltaMovement.horizontalDistanceSqr() > 0.004
+        boneRuntime.fadePose("animation.fh_77bw.hoe_up", hoeUp, 20)
+        if (!isWreck) updateTravelLock()
         super.baseTick()
-
-        val tryMove = forwardInputDown || backInputDown
-
-        if (getNthEntity(turretControllerSeatFor(0)) == null) {
-            if ((deltaMovement.horizontalDistanceSqr() > 0.007 || tryMove) && !lockTurret) {
-                shootVec = getShootVec(this, 1f).toVector3f()
-                if (shootVec.toVec3().angleTo(getShootVec("Main", 1f)) < 0.5) {
-                    close = true
-                    Mod.queueServerWork(3) {
-                        lockTurret = true
-                    }
-                } else {
-                    close = false
-                }
-
-                if (shootVec.toVec3().angleTo(getShootVec("Main", 1f).multiply(1.0, 0.0, 1.0)) > 2) {
-                    setTurretPitch(0, getTurretPitch(0).coerceAtMost(-10f * Mth.clamp((25 - Mth.abs(wrappedTurretYRot)) * 0.15f, 0f, 1f)))
-                }
-
-                if (shootVec.toVec3().angleTo(getShootVec("Main", 1f)) < 25) {
-                    out = false
-                }
-            }
-            opened = false
-        } else {
-            Mod.queueServerWork(10) {
-                lockTurret = false
-            }
-            close = false
-            if (opened) {
-                close = true
-                out = true
-            }
-        }
-
-        if (getNthEntity(turretControllerSeatFor(0)) != null && lookAngle.angleTo(getShootVec("Main", 1f)) > 25) {
-            opened = true
-        }
-
-        if (deltaMovement.horizontalDistanceSqr() > 0.004) {
-            hoeUp = true
-        } else {
-            hoeUp = false
-        }
 
         if (level().isClientSide) {
             val ctx = anim?.context ?: return
@@ -94,21 +53,48 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
                 ctx.stopAnimation("animation.fh_77bw.out", 80)
             }
 
-            if (hoeUp && !wasHoeUp) {
-                ctx.playAnimation("animation.fh_77bw.hoe_up", AnimationPlayType.LOOP, 80)
-            } else if (!hoeUp && wasHoeUp) {
-                ctx.stopAnimation("animation.fh_77bw.hoe_up", 80)
-            }
-
             wasClose = close
             wasOut = out
-            wasHoeUp = hoeUp
         }
 
         if (!lockTurret) {
             power = 0f
         }
     }
+
+    private fun updateTravelLock() {
+        val manned = getNthEntity(turretControllerSeatFor(0)) != null
+        val moving = forwardInputDown || backInputDown || deltaMovement.horizontalDistanceSqr() > 0.007
+        val joint = VehiclePhysics.solvedArticulationState(this)
+        val yaw = joint?.let { Mth.wrapDegrees(Math.toDegrees(it.turretYawRad.toDouble()).toFloat()) } ?: wrappedTurretYRot
+        val pitch = joint?.let { Math.toDegrees(it.barrelPitchRad.toDouble()).toFloat() } ?: getTurretPitch(0)
+        val locked = stow.updateLock(manned, moving, lockTurret, yaw, pitch)
+        if (!level().isClientSide) lockTurret = locked
+        if (!manned && lockTurret) {
+            setTurretYaw(0, 0f)
+            setTurretPitch(0, 0f)
+        }
+        if (level().isClientSide) return
+        if (manned) {
+            if (lookAngle.angleTo(getShootVec("Main", 1f)) > 25) opened = true
+            close = opened
+            if (opened) out = true
+        } else {
+            opened = false
+            if (stow.returning || locked) {
+                close = locked || (stow.lowering && Mth.abs(pitch) <= 0.5f)
+                if (Mth.abs(yaw) < 25f) out = false
+            }
+        }
+    }
+
+    override fun aimUnmannedTurret() {
+        if (!stow.returning) return super.aimUnmannedTurret()
+        val turret = getTurret(0) ?: return
+        VehicleWeaponUtils.aimTurretLocal(this, turret, 0f, 0f)
+    }
+
+    override fun holdsUnmannedTurretServo() = lockTurret || stow.returning || super.holdsUnmannedTurretServo()
 
     override fun beforeShoot(living: LivingEntity?, weaponName: String?) {
         val level = living?.level()
@@ -130,7 +116,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
         get() = if (lockTurret) 0f else super.turretTurnYSpeed
 
     override val customTurretMinPitch: Float
-        get() = if (Mth.abs(wrappedTurretYRot) < 18 && !lockTurret && shootVec != getShootVec(this, 1f).toVector3f()) 10f * Mth.clamp((18 - Mth.abs(wrappedTurretYRot)) * 0.4f, 0f, 1f) else 0f
+        get() = if (lockTurret) 0f else stow.clearance(wrappedTurretYRot)
 
     override fun canShoot(living: LivingEntity?): Boolean {
         if (living == getNthEntity(1)) {

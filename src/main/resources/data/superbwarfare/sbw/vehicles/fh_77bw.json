@@ -344,81 +344,27 @@
   "OBB": [
     {
       "Part": "WheelLeft",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        1.8125,
-        0.96875,
-        5.723
-      ]
+      "Bone": "obb_wheelL0Turn"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        -1.8125,
-        0.96875,
-        5.723
-      ]
+      "Bone": "obb_wheelR0Turn"
     },
     {
       "Part": "WheelLeft",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        1.8125,
-        0.96875,
-        -2.574
-      ]
+      "Bone": "obb_wheelL1"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        -1.8125,
-        0.96875,
-        -2.574
-      ]
+      "Bone": "obb_wheelR1"
     },
     {
       "Part": "WheelLeft",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        1.8125,
-        0.96875,
-        -4.637
-      ]
+      "Bone": "obb_wheelL2"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.53125,
-        0.96875,
-        0.96875
-      ],
-      "Position": [
-        -1.8125,
-        0.96875,
-        -4.637
-      ]
+      "Bone": "obb_wheelR2"
     },
     {
       "Bone": "obb_engine",
@@ -472,23 +418,6 @@
       "CanBurn": true
     },
     {
-      "Id": "head",
-      "YawBone": "head_yaw",
-      "PitchBone": "head_pitch",
-      "TurnSpeed": [
-        5,
-        5
-      ],
-      "TurretYawRange": [
-        -10,
-        10
-      ],
-      "BarrelPitchRange": [
-        -10,
-        10
-      ]
-    },
-    {
       "Id": "hmg",
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
@@ -501,7 +430,7 @@
         60
       ],
       "MaxHealth": 60,
-      "Parent": "head"
+      "Parent": "body"
     }
   ],
   "Physics": {

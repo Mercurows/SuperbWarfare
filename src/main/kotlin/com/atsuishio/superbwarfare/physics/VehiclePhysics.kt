@@ -177,7 +177,10 @@ object VehiclePhysics {
     /** True while an eligible entity is being created or is already physical. */
     fun isManaged(entity: Entity) = bodies.containsKey(entity)
 
-    internal fun hasAnimatedHull(entity: Entity): Boolean = bodies[entity]?.motionBones?.isNotEmpty() == true
+    internal fun publishHullObbs(entity: VehicleEntity) {
+        val handle = bodies[entity] ?: return
+        if (!handle.clientSide) handle.publishHullPose(entity)
+    }
 
     internal fun handlesAirImpacts(entity: Entity): Boolean = bodies[entity]?.airMultibody == true
     /** True only after the Spark body has been inserted into the physics space. */
@@ -1292,7 +1295,6 @@ object VehiclePhysics {
         if (data == null) return emptyList()
         val obbSource = vehicle?.obb?.takeIf { it.isNotEmpty() } ?: data.obb
         val runtime = vehicle?.boneRuntime
-        val movingBones = runtime?.takeIf { it.hasAuthoredHullMotion() }?.allowedSyncedBones().orEmpty()
         return resolveLocalCollisionParts(
             obbSource = obbSource,
             engineType = model?.controlEngine(data.engineType) ?: data.engineType,
@@ -1303,7 +1305,6 @@ object VehiclePhysics {
             separateGear = model?.isAir == true && data.wheels.any { wheel ->
                 wheel.resolvePosition { runtime?.bindPivotData(it) } != null
             },
-            movingBones = movingBones,
             vehicleId = vehicleId,
             fallbackWidth = vehicle?.bbWidth?.toDouble() ?: 1.0,
             fallbackHeight = vehicle?.bbHeight?.toDouble() ?: 2.0,
@@ -1333,7 +1334,6 @@ object VehiclePhysics {
         bindCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         isBoneUnder: (String, Collection<String>) -> Boolean = { _, _ -> false },
         separateGear: Boolean = false,
-        movingBones: Collection<String> = emptyList(),
     ): List<CollisionPart> {
         val chassisOrigin = reference ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
         val turretBones = turrets.flatMap { listOfNotNull(it.yawBone, it.pitchBone) }.filter { it.isNotBlank() }
@@ -1358,7 +1358,7 @@ object VehiclePhysics {
             }
 
         val parts = ArrayList<CollisionPart>()
-        for (info in obbSource) {
+        for ((obbIndex, info) in obbSource.withIndex()) {
             if (info.part == OBB.Part.INTERACTIVE) continue
             val transform = info.transform?.lowercase() ?: "default"
             val bone = info.bone
@@ -1379,7 +1379,6 @@ object VehiclePhysics {
             if (bone != null) {
                 val cubes = bindCubes(bone)
                 if (!cubes.isNullOrEmpty()) {
-                    val moving = movingBones.isNotEmpty() && isBoneUnder(bone, movingBones)
                     for ((index, cube) in cubes.withIndex()) {
                         val h = cube.halfExtents
                         val c = cube.center
@@ -1392,7 +1391,7 @@ object VehiclePhysics {
                             half = Vec3(h.x, h.y, h.z),
                             center = Vec3(c.x, c.y, c.z).subtract(chassisOrigin).subtract(settings.centerOfMassOffset),
                             rotation = rot,
-                            motionBone = if (moving) bone else null,
+                            obbIndex = obbIndex,
                             cubeIndex = index,
                         )
                     }
@@ -1407,6 +1406,7 @@ object VehiclePhysics {
             parts += CollisionPart(
                 half = half,
                 center = info.position.subtract(chassisOrigin).subtract(settings.centerOfMassOffset),
+                obbIndex = obbIndex,
                 rotation = Quaternionf()
                     .rotateY(Math.toRadians(info.customRotate.y).toFloat())
                     .rotateX(Math.toRadians(info.customRotate.x).toFloat())
@@ -1600,9 +1600,6 @@ object VehiclePhysics {
         appliedRotations[entity] = rotation(entity)
         if (entity is VehicleEntity) {
             appliedEuler[entity] = VehiclePoseGuard.EulerPose(entity.yRot, entity.xRot, entity.roll)
-            if (!handle.clientSide && handle.motionBones.isNotEmpty()) {
-                handle.publishHullPose(entity.boneRuntime.localHullCubes(handle.motionBones))
-            }
         }
         if (!entity.level().isClientSide) {
             var maxImpact = 0.0

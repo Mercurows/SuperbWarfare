@@ -92,11 +92,9 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                     model.translateBoneZ(physicalMount.recoilBone, physicalMount.barrelRecoilM.toDouble())
                 }
             }
-            if (VehiclePhysics.hasAnimatedHull(vehicle)) {
-                // Never let a nearby client's visual pose packet move a solid Bullet collider.
-                val gear = hullGear()
-                model.poseHull(vehicle.computed().loopAnimation.trim(), hullTime(partialTick), gear?.first,
-                    gear?.second ?: 0f, allowedSyncedBones())
+            if (!vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) {
+                // Never let a client's rendered pose move a solid collider.
+                poseServerBones(model, partialTick)
             } else {
                 applySyncedBoneOverrides(model)
             }
@@ -110,27 +108,30 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
 
     private fun age(partialTick: Float) = (vehicle.tickCount.toFloat() + partialTick - 1f).coerceAtLeast(0f) / 20f
 
-    // Tracking can start long after spawn: entity.tickCount is not a shared clock.
-    internal fun hullTime(partialTick: Float) = (vehicle.level().gameTime.toDouble() + partialTick - 1.0).coerceAtLeast(0.0) / 20.0
-
-    internal fun hullGear(): Pair<String, Float>? {
-        val gear = vehicle.computed().gearAnimations
+    private fun poseServerBones(model: VehicleSkeleton, partialTick: Float) {
+        val allowed = allowedSyncedBones()
+        if (allowed.isEmpty()) return
+        val data = vehicle.computed()
+        val gear = data.gearAnimations
         val up = gear.up?.takeIf { it.isNotBlank() }
         val down = gear.down?.takeIf { it.isNotBlank() }
         val closed = vehicle.synchedGearRot.coerceIn(0f, 1f)
-        if (up != null && (vehicle.gearUp || down == null)) return up to closed
-        return down?.let { it to (1f - closed) }
+        val raising = up != null && (vehicle.gearUp || down == null)
+        model.poseSyncedBones(data.loopAnimation.trim(), age(partialTick), if (raising) up else down,
+            if (raising) closed else 1f - closed, allowed)
+        for ((name, weight) in poseWeights) model.blendPose(name, weight, allowed)
     }
 
-    internal fun hasAuthoredHullMotion(): Boolean {
-        val data = vehicle.computed()
-        return data.syncedBones.isNotEmpty() && (data.loopAnimation.isNotBlank() ||
-            !data.gearAnimations.up.isNullOrBlank() || !data.gearAnimations.down.isNullOrBlank())
-    }
+    private var weights: MutableMap<String, Float>? = null
+    internal val poseWeights: Map<String, Float> get() = weights.orEmpty()
 
-    internal fun localHullCubes(names: Set<String>): Map<String, List<VehicleSkeleton.BindCube>> {
-        val model = pose(1f) ?: return emptyMap()
-        return names.associateWith { model.posedCubes(it).orEmpty() }
+    /** Advance once per entity tick, not once per render or OBB query. */
+    internal fun fadePose(name: String, active: Boolean, ticks: Int) {
+        val current = poseWeights[name] ?: 0f
+        if (current == (if (active) 1f else 0f)) return
+        val poses = weights ?: mutableMapOf<String, Float>().also { weights = it }
+        val next = current + (if (active) 1f else -1f) / ticks.coerceAtLeast(1)
+        if (next <= 0f) poses.remove(name) else poses[name] = next.coerceAtMost(1f)
     }
 
     /**

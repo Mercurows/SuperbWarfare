@@ -388,6 +388,7 @@ object AirVehicleSpecResolver {
                     if (rem >= MIN_COLLISION_THICKNESS_M) {
                         result += part.copy(
                             half = Vec3(part.half.x, rem * 0.5, part.half.z),
+                            heightFraction = rem * 0.5 / part.half.y,
                             center = Vec3(part.center.x, skidTopY + rem * 0.5, part.center.z),
                         )
                     }
@@ -462,6 +463,7 @@ object AirVehicleSpecResolver {
         val newCenterY = requiredMinY + newHalfY
         return part.copy(
             half = Vec3(part.half.x, newHalfY, part.half.z),
+            heightFraction = newHalfY / part.half.y,
             center = Vec3(part.center.x, newCenterY, part.center.z),
         )
     }

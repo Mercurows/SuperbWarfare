@@ -1822,6 +1822,7 @@ internal class AnimatedBeltRuntime(
         }
         for (bind in hullParts) {
             val part = bind.appliedPose ?: bind
+            if (part.half.lengthSqr() == 0.0) continue
             TrackedCollisionDebug.appendBox(
                 segments,
                 Vector3f(part.center.x.toFloat(), part.center.y.toFloat(), part.center.z.toFloat()),
