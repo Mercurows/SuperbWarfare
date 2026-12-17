@@ -321,6 +321,12 @@ object TraceTool {
                 continue
             }
 
+            if (entity is VehicleEntity && entity.physicsBoundsOnly) {
+                val hit = entity.clipVehicleParts(start, end) ?: continue
+                hitEntities.add(RayTraceResultEntity(entity, start.distanceTo(hit), hit))
+                continue
+            }
+
             // 获取实体当前tick的碰撞箱
             var entityBoundingBox = entity.boundingBox
             // 可选：稍微扩大碰撞箱，避免因精度问题错过

@@ -29,6 +29,7 @@ import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.EntityHitResult
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.entity.PartEntity
 import kotlin.math.min
@@ -248,7 +249,8 @@ open class SuperStarProjectileEntity(type: EntityType<out SuperStarProjectileEnt
             this.onHitWater(fluidResult.getLocation(), fluidResult)
 
             val target = this.currentTarget
-            if (target != null && this.boundingBox.intersects(target.boundingBox)) {
+            if (target != null && this.boundingBox.intersects(target.boundingBox) &&
+                (target !is VehicleEntity || !target.physicsBoundsOnly || target.intersectsVehicleParts(boundingBox))) {
                 this.hitAndSlash(target)
             }
         } else if (tickCount > 1 && tickCount % 3 == 0) {

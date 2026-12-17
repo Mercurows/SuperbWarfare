@@ -1486,14 +1486,59 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getTrackedChassisOrigin(): Vec3? = computed().physics.tracked?.chassisOrigin
 
     /** 兼容物理桥接（如 VS 代理区域计算）：返回载具全部 OBB 并集包围盒（无 OBB 时退回 entity.boundingBox）。 */
-    open fun getCombinedAABB(): AABB {
-        val list = getOBBs()
-        if (list.isEmpty()) return boundingBox
-        var merged = OBB.getWorldAABB(list[0])
-        for (i in 1 until list.size) {
-            merged = merged.minmax(OBB.getWorldAABB(list[i]))
+    open fun getCombinedAABB(): AABB = VehicleMotionUtils.calculateCombinedAABBOptimized(this)
+
+    // 物理载具的外框只供空间索引和渲染粗筛。setPos 会重建 bb，保留相对原点的偏移，
+    // 不能用外框中心反推载具坐标，也不能在 Entity 构造期间访问尚未初始化的骨架。
+    var physicsBoundsOnly = false
+        private set
+    private var relativePhysicsBounds: AABB? = null
+    private var boundsOrigin = Vec3.ZERO
+
+    override fun makeBoundingBox(): AABB = relativePhysicsBounds?.move(position()) ?: super.makeBoundingBox()
+
+    private fun refreshBoundsMode() {
+        val supported = VehiclePhysics.supportsPhysics(this)
+        if (supported == physicsBoundsOnly) return
+        physicsBoundsOnly = supported
+        relativePhysicsBounds = null
+        boundingBox = super.makeBoundingBox()
+    }
+
+    override fun onAddedToWorld() {
+        super.onAddedToWorld()
+        refreshBoundsMode()
+        if (physicsBoundsOnly) updateOBB()
+    }
+
+    override fun enableAABB() = !physicsBoundsOnly && getOBBs().isEmpty()
+
+    fun intersectsVehicleParts(box: AABB): Boolean {
+        // Fluid sampling can run after setPos but before the next skeleton update.
+        val sample = box.move(boundsOrigin.x - x, boundsOrigin.y - y, boundsOrigin.z - z)
+        return getOBBs().any { OBB.isColliding(it, sample) }
+    }
+
+    fun clipVehicleParts(start: Vec3, end: Vec3): Vec3? {
+        val from = OBB.vec3ToVector3d(start)
+        val to = OBB.vec3ToVector3d(end)
+        var nearest: Vec3? = null
+        var distance = Double.POSITIVE_INFINITY
+        for (obb in getOBBs()) {
+            val hit = obb.clip(from, to).orElse(null) ?: continue
+            val d = from.distanceSquared(hit)
+            if (d < distance) {
+                distance = d
+                nearest = OBB.vector3dToVec3(hit)
+            }
         }
-        return merged
+        return nearest
+    }
+
+    private fun missesVehicleParts(player: Player): Boolean {
+        if (!physicsBoundsOnly) return false
+        val eye = player.eyePosition
+        return clipVehicleParts(eye, eye.add(player.lookAngle.scale(player.entityReach))) == null
     }
 
     /** 已警告过的缺失循环动画名，避免每 tick 刷日志。 */
@@ -1547,27 +1592,31 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     private var flightToggleHeld = false
 
     internal fun applyMovementInput(keys: Short, aircraft: AircraftAxes?) {
-        val togglePending = manualFlightAxes != null && upInputDown
+        val wasManual = manualFlightAxes != null
         manualFlightAxes = aircraft
-        if (aircraft == null) {
-            flightToggleHeld = false
-            processInput(keys)
-            return
-        }
         val engine = computed().engineType
         val heli = engine == EngineType.HELICOPTER || engine == EngineType.FPV_DRONE
-        mouseInput(AircraftAxes.decode(aircraft.yaw) / AircraftAxes.yawScale(heli),
-            AircraftAxes.decode(aircraft.pitch) / AircraftAxes.pitchScale(heli))
-        val toggle = heli || (engineInfo as? Aircraft)?.hasGear == true && engine == EngineType.AIRCRAFT
-        val effectiveKeys = if (toggle) VehicleMovementMessage.toggleKeys(keys, flightToggleHeld, togglePending) else keys
-        flightToggleHeld = keys.toInt() and VehicleMovementMessage.ACTION_KEY != 0
+        if (aircraft != null) {
+            mouseInput(AircraftAxes.decode(aircraft.yaw) / AircraftAxes.yawScale(heli),
+                AircraftAxes.decode(aircraft.pitch) / AircraftAxes.pitchScale(heli))
+        }
+        // Keyboard packets have no axes. Keep the physical key latch separate from the
+        // one-shot input consumed by the engine, even when switching control modes.
+        val gear = engine == EngineType.AIRCRAFT && (engineInfo as? Aircraft)?.hasGear == true
+        val toggle = gear || (heli && aircraft != null)
+        val pending = (gear || wasManual) && upInputDown
+        val effectiveKeys = if (toggle) VehicleMovementMessage.toggleKeys(keys, flightToggleHeld, pending) else keys
+        flightToggleHeld = toggle && keys.toInt() and VehicleMovementMessage.ACTION_KEY != 0
         processInput(effectiveKeys)
     }
 
     private fun releaseFlightControls() {
-        if (manualFlightAxes != null) {
-            applyMovementInput(0, null)
-            mouseInput(0.0, 0.0)
+        val manual = manualFlightAxes != null
+        if (manual || flightToggleHeld || (upInputDown && computed().engineType == EngineType.AIRCRAFT)) {
+            manualFlightAxes = null
+            flightToggleHeld = false
+            processInput(0)
+            if (manual) mouseInput(0.0, 0.0)
         }
     }
 
@@ -3509,6 +3558,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     override fun interact(player: Player, hand: InteractionHand): InteractionResult {
+        if (missesVehicleParts(player)) return InteractionResult.PASS
         val payload = computed().handLoadedPayload
         if (payload != null && tryLoadHandPayload(this, payload, player)) return InteractionResult.SUCCESS
 
@@ -3849,12 +3899,25 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return this.enableAABB()
     }
 
+    override fun canCollideWith(other: Entity) = !physicsBoundsOnly && super.canCollideWith(other)
+
+    override fun push(other: Entity) {
+        if (!physicsBoundsOnly) super.push(other)
+    }
+
+    override fun isIgnoringBlockTriggers() = physicsBoundsOnly || super.isIgnoringBlockTriggers()
+
+    override fun checkInsideBlocks() {
+        if (!physicsBoundsOnly) super.checkInsideBlocks()
+    }
+
     override fun isPickable(): Boolean {
-        return !this.isRemoved
+        // ProjectileUtil 的 OBB 精判也使用此过滤器。
+        return !isRemoved && (!physicsBoundsOnly || getOBBs().isNotEmpty())
     }
 
     override fun skipAttackInteraction(attacker: Entity): Boolean {
-        return hasPassenger(attacker) || super.skipAttackInteraction(attacker)
+        return hasPassenger(attacker) || (attacker is Player && missesVehicleParts(attacker)) || super.skipAttackInteraction(attacker)
     }
 
     override fun canAddPassenger(pPassenger: Entity): Boolean {
@@ -3925,6 +3988,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         this.prevRoll = this.roll
         this.physicsRotationO = this.physicsRotation?.let { Quaternionf(it) }
         VehiclePhysics.begin(this)
+        refreshBoundsMode()
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
         if (!level().isClientSide) boneRuntime.tick()
@@ -4651,6 +4715,13 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val cached = this.obbCache
         if (cached != null && cached.size != this.obb.sumOf { it.getOBBs().size }) {
             this.obbCache = null
+        }
+        if (physicsBoundsOnly) {
+            val bounds = if (getOBBs().isEmpty()) super.makeBoundingBox()
+                else VehicleMotionUtils.calculateCombinedAABBOptimized(this)
+            boundsOrigin = position()
+            relativePhysicsBounds = bounds.move(-x, -y, -z)
+            boundingBox = bounds
         }
     }
 

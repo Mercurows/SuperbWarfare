@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.ServerVehicleModelResources
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import net.minecraft.world.entity.EntityType
@@ -91,7 +92,14 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                     model.translateBoneZ(physicalMount.recoilBone, physicalMount.barrelRecoilM.toDouble())
                 }
             }
-            applySyncedBoneOverrides(model)
+            if (VehiclePhysics.hasAnimatedHull(vehicle)) {
+                // Never let a nearby client's visual pose packet move a solid Bullet collider.
+                val gear = hullGear()
+                model.poseHull(vehicle.computed().loopAnimation.trim(), hullTime(partialTick), gear?.first,
+                    gear?.second ?: 0f, allowedSyncedBones())
+            } else {
+                applySyncedBoneOverrides(model)
+            }
             return model
         } catch (e: Exception) {
             Mod.LOGGER.error("Gameplay skeleton evaluation failed for {}; disabling until resource reload", vehicle.type.descriptionId, e)
@@ -101,6 +109,29 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     }
 
     private fun age(partialTick: Float) = (vehicle.tickCount.toFloat() + partialTick - 1f).coerceAtLeast(0f) / 20f
+
+    // Tracking can start long after spawn: entity.tickCount is not a shared clock.
+    internal fun hullTime(partialTick: Float) = (vehicle.level().gameTime.toDouble() + partialTick - 1.0).coerceAtLeast(0.0) / 20.0
+
+    internal fun hullGear(): Pair<String, Float>? {
+        val gear = vehicle.computed().gearAnimations
+        val up = gear.up?.takeIf { it.isNotBlank() }
+        val down = gear.down?.takeIf { it.isNotBlank() }
+        val closed = vehicle.synchedGearRot.coerceIn(0f, 1f)
+        if (up != null && (vehicle.gearUp || down == null)) return up to closed
+        return down?.let { it to (1f - closed) }
+    }
+
+    internal fun hasAuthoredHullMotion(): Boolean {
+        val data = vehicle.computed()
+        return data.syncedBones.isNotEmpty() && (data.loopAnimation.isNotBlank() ||
+            !data.gearAnimations.up.isNullOrBlank() || !data.gearAnimations.down.isNullOrBlank())
+    }
+
+    internal fun localHullCubes(names: Set<String>): Map<String, List<VehicleSkeleton.BindCube>> {
+        val model = pose(1f) ?: return emptyMap()
+        return names.associateWith { model.posedCubes(it).orEmpty() }
+    }
 
     /**
      * `SyncedBones` 经安全过滤后允许同步的骨骼集合；模型代际或载具数据变化时重新计算。

@@ -10,13 +10,18 @@ import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
 import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
 
-/** One fixed OBB component that belongs to the Bullet chassis shape. */
+/** Bind geometry; cube indices refer to the original bone, before filtering degenerate boxes. */
 data class CollisionPart(
     val half: Vec3,
     /** Position relative to the physics chassis reference and centre of mass. */
     val center: Vec3,
     val rotation: Quaternionf = Quaternionf(),
-)
+    val motionBone: String? = null,
+    val cubeIndex: Int = 0,
+) {
+    /** Physics-thread only: debug draws the pose actually committed to the compound. */
+    internal var appliedPose: CollisionPart? = null
+}
 
 /**
  * One complete wheel group or track side in the chassis' local frame.

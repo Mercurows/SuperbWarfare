@@ -12,6 +12,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevelNotRunningException
 import cn.solarmoon.spark_core.physics.query.sweepBody
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirVehicleTreeRuntime
 import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRuntime
@@ -55,6 +56,7 @@ import com.jme3.bullet.joints.New6Dof
 import com.jme3.bullet.joints.motors.MotorParam
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Matrix3f
+import com.jme3.math.Transform
 import com.jme3.math.Vector3f
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -535,7 +537,51 @@ internal class VehicleBody(
         return TerrainEnvelope(minX, maxX, minY, maxY, minZ, maxZ)
     }
 
+    private val movingParts = spec.collisionParts.filter { it.motionBone != null }
+    val motionBones = movingParts.mapNotNullTo(linkedSetOf()) { it.motionBone }
+    @Volatile private var hullPose: List<CollisionPart>? = null
+    private var appliedHullPose: List<CollisionPart>? = null
+    private var compoundHull: CompoundCollisionShape? = null
+    private val movingChildren = ArrayList<BoxCollisionShape>()
+
+    /** Game thread: publish one complete local pose, never mutable skeleton or entity state. */
+    fun publishHullPose(cubes: Map<String, List<VehicleSkeleton.BindCube>>) {
+        val origin = localCenter.add(0.0, pivot, 0.0)
+        hullPose = movingParts.map { part ->
+            val cube = cubes[part.motionBone]?.getOrNull(part.cubeIndex) ?: return@map part
+            val c = cube.center
+            val h = cube.halfExtents
+            val q = Quaternionf(cube.rotation)
+            if (!c.isFinite || !h.isFinite || minOf(h.x, h.y, h.z) <= .001 ||
+                !q.isFinite || q.lengthSquared() < 1e-6f) return@map part
+            CollisionPart(Vec3(h.x, h.y, h.z), Vec3(c.x, c.y, c.z).subtract(origin), q.normalize())
+        }
+    }
+
+    /** Physics worker only. Update the existing children, retaining body, inertia and joints. */
+    private fun applyHullPose() {
+        val compound = compoundHull ?: return
+        val pose = hullPose ?: return
+        if (pose === appliedHullPose) return
+        for (i in movingParts.indices) {
+            val bind = movingParts[i]
+            val old = bind.appliedPose ?: bind
+            val next = pose[i]
+            if (next == old) continue
+            val child = movingChildren[i]
+            if (old.half != next.half) {
+                child.setScale(Vector3f((next.half.x / bind.half.x).toFloat(),
+                    (next.half.y / bind.half.y).toFloat(), (next.half.z / bind.half.z).toFloat()))
+            }
+            compound.setChildTransform(child, Transform(next.center.bullet(), next.rotation.bullet()))
+            bind.appliedPose = next
+        }
+        appliedHullPose = pose
+    }
+
     private fun createHullShape(): CollisionShape {
+        movingChildren.clear()
+        appliedHullPose = null
         box = BoxCollisionShape(half.bullet()).apply {
             // Keep the physical hull flush with the authored OBB/model.  The
             // default Bullet margin is large enough to create visible gaps on
@@ -548,8 +594,13 @@ internal class VehicleBody(
             }
         } else {
             CompoundCollisionShape(spec.collisionParts.size).apply {
+                if (movingParts.isNotEmpty()) compoundHull = this
                 spec.collisionParts.forEach { part ->
                     val child = BoxCollisionShape(part.half.bullet()).apply { margin = .001f }
+                    if (part.motionBone != null) {
+                        part.appliedPose = null
+                        movingChildren.add(child)
+                    }
                     val rotation = Matrix3f()
                     part.rotation.bullet().toRotationMatrix(rotation)
                     addChildShape(child, part.center.bullet(), rotation)
@@ -1003,6 +1054,7 @@ internal class VehicleBody(
         runtime.chassis.onPrePhysicsTick {
             preparedInput = null
             if (ready && !disposed) {
+                applyHullPose()
                 val input = command
                 // Loads change velocities at once and the joint rows read those velocities,
                 // so the order is: aim, apply queued loads, then prepare the rows.
@@ -1323,6 +1375,7 @@ internal class VehicleBody(
     private fun preStep() {
         preparedInput = null
         if (disposed) return
+        applyHullPose()
         if (clientSide) {
             if (presented) {
                 presentation?.let { sample ->

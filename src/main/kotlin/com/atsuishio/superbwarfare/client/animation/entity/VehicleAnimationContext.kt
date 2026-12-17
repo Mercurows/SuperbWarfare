@@ -275,12 +275,22 @@ class VehicleAnimationContext<T>(
     }
 
     fun getPose(): Pose {
-        if (weaponRunners.isEmpty()) return DummyPose.INSTANCE
+        val hull = (entity as? VehicleEntity)?.takeIf { VehiclePhysics.hasAnimatedHull(it) }
+        if (weaponRunners.isEmpty() && hull == null) return DummyPose.INSTANCE
         val loopKey = loopRunnerKey
         var loopPose: Pose = DummyPose.INSTANCE
         var otherPose: Pose = DummyPose.INSTANCE
+        // Render the same animation phase as the gameplay OBBs, including mid-travel reversals.
+        val gear = hull?.boneRuntime?.hullGear()
+        val gearClip = gear?.let { animations[it.first] }
+        val gearNames = hull?.computed()?.gearAnimations
+        val loop = hull?.let { animations[it.computed().loopAnimation.trim()] }
         for ((weaponName, runner) in weaponRunners) {
-            var pose = runner.evaluate()
+            if (gearClip != null && (weaponName == gearNames?.up?.removePrefix("animation.") ||
+                    weaponName == gearNames?.down?.removePrefix("animation."))) continue
+            var pose = if (weaponName == loopKey && loop != null && loop.specifiedEndTimeS > 0f) {
+                loop.evaluate((hull.boneRuntime.hullTime(partialTick) % loop.specifiedEndTimeS).toFloat())
+            } else runner.evaluate()
             if (pose == DummyPose.INSTANCE) continue
             val alpha = fadeMap[weaponName]?.alpha() ?: 1f
             if (alpha < 1f) {
@@ -291,6 +301,10 @@ class VehicleAnimationContext<T>(
             } else {
                 otherPose = if (otherPose == DummyPose.INSTANCE) pose else BLENDER.blend(otherPose, pose)
             }
+        }
+        if (gearClip != null) {
+            val gearPose = gearClip.evaluate(gear.second * gearClip.specifiedEndTimeS)
+            otherPose = if (otherPose == DummyPose.INSTANCE) gearPose else overlayPose(otherPose, gearPose)
         }
         // 循环动画是底层：其它动画定义过的骨骼直接覆盖，未定义过的骨骼保留循环动画。
         return if (loopPose == DummyPose.INSTANCE) otherPose else overlayPose(loopPose, otherPose)

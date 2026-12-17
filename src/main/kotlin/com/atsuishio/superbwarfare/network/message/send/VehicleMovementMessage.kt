@@ -78,7 +78,7 @@ data class VehicleMovementMessage(
             com.atsuishio.superbwarfare.physics.VehiclePhysics.serverInput(vehicle, keys, sequence, player,
                 sampledNanos, receivedNanos, aircraft)
         } else {
-            vehicle.processInput(keys)
+            vehicle.applyMovementInput(keys, null)
         }
     }
 }

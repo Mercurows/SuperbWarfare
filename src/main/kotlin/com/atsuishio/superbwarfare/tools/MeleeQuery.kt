@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.tools
 
 import com.atsuishio.superbwarfare.data.gun.melee.*
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.tools.MeleeQuery.DebugShape.*
 import com.atsuishio.superbwarfare.tools.MeleeQuery.LOS_EPSILON
 import com.atsuishio.superbwarfare.tools.MeleeQuery.SEGMENT_SAMPLES
@@ -194,7 +195,11 @@ object MeleeQuery {
 
             for (entity in entityList) {
                 if (byEntity.containsKey(entity)) continue
-                val box = entity.boundingBox
+                // A sweep sample must touch a physical part, not the gap between parts.
+                val box = if (entity is VehicleEntity && entity.physicsBoundsOnly) {
+                    val contact = entity.clipVehicleParts(ctx.eyePos, ctx.eyePos.add(look.scale(ctx.reach))) ?: continue
+                    AABB(contact, contact).inflate(1.0e-6)
+                } else entity.boundingBox
                 if (box.xsize <= 0.0 || box.ysize <= 0.0 || box.zsize <= 0.0) continue
 
                 // 形状判定：为诊断顺手把圆锥的两个夹角也算出来（只在诊断开启时算）
@@ -306,7 +311,9 @@ object MeleeQuery {
         val box = entity.boundingBox
         if (box.xsize <= 0.0 || box.ysize <= 0.0 || box.zsize <= 0.0) return null
 
-        val hitPos = closestPointInBox(box, context.eyePos)
+        val hitPos = if (entity is VehicleEntity && entity.physicsBoundsOnly) {
+            entity.clipVehicleParts(context.eyePos, aimEnd) ?: return null
+        } else closestPointInBox(box, context.eyePos)
         if (hitPos.distanceTo(context.eyePos) > context.reach + FORCED_REACH_MARGIN) return null
 
         val zonePos = closestSegmentToBox(context.eyePos, aimEnd, box).second
@@ -413,9 +420,10 @@ object MeleeQuery {
 
         for (entity in list) {
             if (!entity.isAlive || entity.isSpectator) continue
-            val hit = entity.boundingBox.inflate(CROSSHAIR_INFLATE).clip(context.eyePos, end)
-            if (hit.isEmpty) continue
-            val distance = context.eyePos.distanceTo(hit.get())
+            val hit = if (entity is VehicleEntity && entity.physicsBoundsOnly) {
+                entity.clipVehicleParts(context.eyePos, end)
+            } else entity.boundingBox.inflate(CROSSHAIR_INFLATE).clip(context.eyePos, end).orElse(null)
+            val distance = context.eyePos.distanceTo(hit ?: continue)
             if (distance > bestDistance) continue
             bestDistance = distance
             best = entity

@@ -9,6 +9,8 @@ import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import com.atsuishio.superbwarfare.item.gun.launcher.SuperStarShooterItem;
 import com.atsuishio.superbwarfare.tools.OBB;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +19,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Math;
@@ -172,6 +177,19 @@ public abstract class EntityMixin implements OBBHitter {
             var z = bb.getZsize() - bb.getZsize() * s;
             cir.setReturnValue(bb.deflate(x, y, z));
         }
+    }
+
+    // Forge scans every cell of the broad-phase box, including the gaps between parts.
+    @WrapOperation(method = "updateFluidHeightAndDoFluidPushing(Ljava/util/function/Predicate;)V", remap = false,
+            at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/world/level/Level;getFluidState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;"))
+    private FluidState sbw$vehicleFluidContact(Level level, BlockPos pos, Operation<FluidState> original) {
+        var fluid = original.call(level, pos);
+        if ((Object) this instanceof VehicleEntity vehicle && vehicle.getPhysicsBoundsOnly() && !fluid.isEmpty()) {
+            var cell = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1,
+                    pos.getY() + fluid.getHeight(level, pos), pos.getZ() + 1);
+            if (!vehicle.intersectsVehicleParts(cell)) return Fluids.EMPTY.defaultFluidState();
+        }
+        return fluid;
     }
 
     @Inject(method = "checkInsideBlocks()V", at = @At("HEAD"), cancellable = true)

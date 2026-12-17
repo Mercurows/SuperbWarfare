@@ -388,29 +388,6 @@
       "Stabilized": false
     }
   ],
-  "Wheels": [
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Position": [-0.182, 0.550636956, 3.47],
-      "Radius": 0.550636956,
-      "Width": 0.24778663
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Position": [-1.935, 0.647808184, -0.555],
-      "Radius": 0.647808184,
-      "Width": 0.291513683
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Position": [1.935, 0.647808184, -0.555],
-      "Radius": 0.647808184,
-      "Width": 0.291513683
-    }
-  ],
   "Physics": {
     "Air": {
       "ReferenceComFoot": [0.0, 1.78, -0.094],

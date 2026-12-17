@@ -1625,7 +1625,8 @@ internal class AnimatedBeltRuntime(
         } else {
             listOf(CollisionPart(vehicle.half, vehicle.settings.centerOfMassOffset.scale(-1.0)))
         }
-        for (part in hullParts) {
+        for (bind in hullParts) {
+            val part = bind.appliedPose ?: bind
             TrackedCollisionDebug.appendBox(
                 segments,
                 Vector3f(part.center.x.toFloat(), part.center.y.toFloat(), part.center.z.toFloat()),

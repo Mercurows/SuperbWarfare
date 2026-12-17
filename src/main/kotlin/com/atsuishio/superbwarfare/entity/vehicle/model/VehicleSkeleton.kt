@@ -183,16 +183,27 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             val fire = clips[fireName] ?: continue
             val elapsed = ageSeconds - firedAt
             if (elapsed < 0f || elapsed >= fire.duration) continue
-            for (transform in fire.animation.evaluate(elapsed).boneTransforms) {
-                val bone = bones[transform.boneIndex()]
-                val translation = transform.translation()
-                val rotation = transform.rotation().asEulerAngle()
-                val scale = transform.scale()
-                // Same semantics as MAE EulerAdditiveBlender: add translations/Euler angles, multiply scale.
-                bone.translation.add(translation.x() / 16.0, translation.y() / 16.0, translation.z() / 16.0)
-                bone.rotation.add(rotation.x().toDouble(), rotation.y().toDouble(), rotation.z().toDouble())
-                bone.scale.mul(scale.x().toDouble(), scale.y().toDouble(), scale.z().toDouble())
-            }
+            applyClip(fire, elapsed)
+        }
+    }
+
+    /** Evaluate authored motion on the server even with no client tracking the vehicle. */
+    internal fun poseHull(loop: String, age: Double, gear: String?, progress: Float, allowed: Set<String>) {
+        clips[loop]?.takeIf { it.duration > 0f }?.let { applyClip(it, (age % it.duration).toFloat(), allowed) }
+        gear?.let { clips[it] }?.let { applyClip(it, progress.coerceIn(0f, 1f) * it.duration, allowed) }
+    }
+
+    private fun applyClip(clip: Clip, time: Float, allowed: Set<String>? = null) {
+        for (transform in clip.animation.evaluate(time).boneTransforms) {
+            val bone = bones[transform.boneIndex()]
+            if (allowed != null && bone.name !in allowed) continue
+            val translation = transform.translation()
+            val rotation = transform.rotation().asEulerAngle()
+            val scale = transform.scale()
+            // Same semantics as MAE EulerAdditiveBlender: add translations/Euler angles, multiply scale.
+            bone.translation.add(translation.x() / 16.0, translation.y() / 16.0, translation.z() / 16.0)
+            bone.rotation.add(rotation.x().toDouble(), rotation.y().toDouble(), rotation.z().toDouble())
+            bone.scale.mul(scale.x().toDouble(), scale.y().toDouble(), scale.z().toDouble())
         }
     }
 
