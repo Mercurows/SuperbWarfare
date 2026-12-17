@@ -310,27 +310,6 @@ class VehicleAnimationContext<T>(
         return if (loopPose == DummyPose.INSTANCE) otherPose else overlayPose(loopPose, otherPose)
     }
 
-    /** 用 [overlay] 定义过的骨骼覆盖 [base]，未覆盖的骨骼保留 [base] 的变换。 */
-    private fun overlayPose(base: Pose, overlay: Pose): Pose {
-        if (overlay == DummyPose.INSTANCE) return base
-        if (base == DummyPose.INSTANCE) return overlay
-
-        val overridden = hashSetOf<Int>()
-        for (transform in overlay.boneTransforms) {
-            overridden.add(transform.boneIndex())
-        }
-        val builder = ArrayPoseBuilder()
-        for (transform in base.boneTransforms) {
-            if (transform.boneIndex() !in overridden) {
-                builder.addBoneTransform(transform)
-            }
-        }
-        for (transform in overlay.boneTransforms) {
-            builder.addBoneTransform(transform)
-        }
-        return builder.toPose()
-    }
-
     private fun scalePose(pose: Pose, alpha: Float): Pose {
         if (alpha >= 1f) return pose
         if (alpha <= 0f) return DummyPose.INSTANCE
@@ -358,4 +337,29 @@ class VehicleAnimationContext<T>(
         }
         return builder.toPose()
     }
+}
+
+/**
+ * 用 [overlay] 定义过的骨骼覆盖 [base]，未覆盖的骨骼保留 [base] 的变换。
+ *
+ * `ArrayPoseBuilder` 要求骨骼索引严格递增且唯一；循环、起落架和武器动画可以覆盖互不相邻且
+ * 顺序任意的骨骼区间（例如极乐恶魂的触手位于模型末尾，而机炮炮管编号更靠前），
+ * 因此必须按索引归并而不是直接拼接两段姿态。
+ */
+internal fun overlayPose(base: Pose, overlay: Pose): Pose {
+    if (overlay == DummyPose.INSTANCE) return base
+    if (base == DummyPose.INSTANCE) return overlay
+
+    val merged = java.util.TreeMap<Int, BoneTransform>()
+    for (transform in base.boneTransforms) {
+        merged[transform.boneIndex()] = transform
+    }
+    for (transform in overlay.boneTransforms) {
+        merged[transform.boneIndex()] = transform
+    }
+    val builder = ArrayPoseBuilder()
+    for (transform in merged.values) {
+        builder.addBoneTransform(transform)
+    }
+    return builder.toPose()
 }
