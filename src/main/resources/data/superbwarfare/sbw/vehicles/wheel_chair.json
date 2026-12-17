@@ -1,10 +1,4 @@
 {
-  "TerrainCompat": [
-    [0.4375, 0, 0.5625],
-    [-0.4375, 0, 0.5625],
-    [0.5156, 0, -0.3125],
-    [-0.5156, 0, -0.3125]
-  ],
   "MaxHealth": 30,
   "MaxEnergy": 24000,
   "KeepChunkLoaded": false,
@@ -59,6 +53,32 @@
     "JumpCoolDown": 3,
     "JumpForce": 0.6
   },
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Position": [0.4375, 0.14, 0.5625],
+      "Radius": 0.14,
+      "Width": 0.06
+    },
+    {
+      "Side": "Right",
+      "Position": [-0.4375, 0.14, 0.5625],
+      "Radius": 0.14,
+      "Width": 0.06
+    },
+    {
+      "Side": "Left",
+      "Position": [0.5156, 0.22, -0.3125],
+      "Radius": 0.22,
+      "Width": 0.06
+    },
+    {
+      "Side": "Right",
+      "Position": [-0.5156, 0.22, -0.3125],
+      "Radius": 0.22,
+      "Width": 0.06
+    }
+  ],
   "Physics": {
     "BulletRamps": {
       "MaxRun": 3.0,

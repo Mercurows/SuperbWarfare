@@ -1,10 +1,4 @@
 {
-  "TerrainCompat": [
-    [0.4375, 0, 0.625],
-    [-0.4375, 0, 0.625],
-    [0.4375, 0, -0.625],
-    [-0.4375, 0, -0.625]
-  ],
   "MaxHealth": 100,
   "MaxEnergy": 500000,
   "MouseSensitivity": 0.25,
@@ -189,6 +183,36 @@
     "EngineSoundVolume": 0.8
   },
   "EngineSound": "superbwarfare:kv_16_engine",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.4375, 0.151658011, 0.625],
+      "Radius": 0.151658011,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.4375, 0.151658011, 0.625],
+      "Radius": 0.151658011,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.4375, 0.178421189, -0.625],
+      "Radius": 0.178421189,
+      "Width": 0.080289535
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.4375, 0.178421189, -0.625],
+      "Radius": 0.178421189,
+      "Width": 0.080289535
+    }
+  ],
   "Physics": {
     "Air": {
       "ReferenceComFoot": [0.0, 0.591, -0.109]

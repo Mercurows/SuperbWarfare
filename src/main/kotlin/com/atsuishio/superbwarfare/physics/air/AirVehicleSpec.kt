@@ -134,7 +134,7 @@ data class AirPhysicsSpec(
     val chassisHalfExtents: Vec3,
     /** 最终用于物理树质心对齐的参考偏移（实体地面脚点原点 -> Bullet Base COM）。 */
     val bodyLocalCenter: Vec3,
-    /** 从原始 OBB Collision 质心到稳定物理重心的修正偏移量（m），供零件重定基准。 */
+    /** 从原始物理参考原点到稳定物理重心的修正偏移量（m），供零件重定基准。 */
     val comCorrectionFromRaw: Vec3 = Vec3.ZERO,
     /** 飞艇无人自动悬停目标离地高度（m）。 */
     val airshipFloatHeightM: Double = 3.0,

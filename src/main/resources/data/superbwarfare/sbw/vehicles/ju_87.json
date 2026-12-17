@@ -1,9 +1,4 @@
 {
-  "TerrainCompat": [
-    [-1.388, 0, 2.414],
-    [1.388, 0, 2.414],
-    [0, 1.1, -4.544]
-  ],
   "MaxHealth": 250,
   "MaxEnergy": 5000000,
   "MouseSensitivity": 0.25,
@@ -307,6 +302,29 @@
       "BarrelPitchRange": [-10, 55],
       "HasTurnSounds": true,
       "DefaultBarrelDirection": [0, 180]
+    }
+  ],
+  "Wheels": [
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "wheel_fr",
+      "Radius": 0.373498239,
+      "Width": 0.168074207
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": "wheel_fl",
+      "Radius": 0.373498239,
+      "Width": 0.168074207
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": "wheel_b",
+      "Radius": 0.14,
+      "Width": 0.08
     }
   ],
   "Physics": {

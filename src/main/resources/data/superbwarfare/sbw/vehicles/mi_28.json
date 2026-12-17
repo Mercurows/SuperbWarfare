@@ -1,9 +1,4 @@
 {
-  "TerrainCompat": [
-    [-0.963, 0, 1.296],
-    [0.963, 0, 1.296],
-    [0, 0.435, -8.325]
-  ],
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
   "OBB": [
@@ -438,5 +433,32 @@
       "BarrelPitchRange": [-60, 10],
       "HasTurnSounds": true
     }
-  ]
+  ],
+  "Wheels": [
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.963, 0.477251944, 1.296],
+      "Radius": 0.477251944,
+      "Width": 0.214763375
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.963, 0.477251944, 1.296],
+      "Radius": 0.477251944,
+      "Width": 0.214763375
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0, 0.783113183, -8.325],
+      "Radius": 0.348113183,
+      "Width": 0.156650932
+    }
+  ],
+  "Physics": {
+    "Air": {
+    }
+  }
 }

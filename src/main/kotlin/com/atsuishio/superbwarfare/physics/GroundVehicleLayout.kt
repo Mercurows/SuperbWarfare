@@ -17,7 +17,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 
 /**
  * Immutable, validated ground-vehicle geometry captured from one vehicle data
- * definition.  The coordinates are relative to the collision OBB centre and
+ * definition.  The coordinates are relative to the physics chassis origin and
  * include the configured centre-of-mass offset, matching [CollisionPart].
  */
 data class GroundVehicleLayout(
@@ -45,62 +45,64 @@ object GroundVehicleLayouts {
     @JvmOverloads
     fun resolve(
         data: DefaultVehicleData,
-        collision: OBBInfo?,
+        referencePoint: Vec3?,
         fallbackOrigin: Vec3? = null,
-        allowTerrainCompatWheels: Boolean = false,
         model: VehiclePhysicsModel? = data.physics.model,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
+        bonePosition: (String) -> Vec3? = { null },
     ): GroundVehicleLayoutResult = resolve(
         engine = when {
             model == null -> data.engineType
             model.isGround -> model.controlEngine(data.engineType)
             else -> EngineType.EMPTY
         },
-        collision = collision,
+        referencePoint = referencePoint,
         obb = data.obb,
         wheels = data.wheels,
         com = data.physics.centerOfMassOffset,
-        terrainCompat = data.terrainCompat,
         fallbackOrigin = fallbackOrigin,
-        allowTerrainCompatWheels = model == VehiclePhysicsModel.WHEEL_JOINT || (model == null && allowTerrainCompatWheels),
         boneCubes = boneCubes,
+        bonePosition = bonePosition,
     )
 
     fun resolve(
         engine: EngineType,
-        collision: OBBInfo?,
+        referencePoint: Vec3?,
         obb: List<OBBInfo>,
         wheels: List<WheelInfo> = emptyList(),
         com: Vec3 = Vec3.ZERO,
-        terrainCompat: List<Vec3> = emptyList(),
         fallbackOrigin: Vec3? = null,
-        allowTerrainCompatWheels: Boolean = false,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
+        bonePosition: (String) -> Vec3? = { null },
     ): GroundVehicleLayoutResult {
-        val compatWheeled = engine == EngineType.WHEELCHAIR || (allowTerrainCompatWheels && terrainCompat.size >= 4)
+        val compatWheeled = engine == EngineType.WHEELCHAIR
         if (engine != EngineType.WHEEL && engine != EngineType.TRACK && !compatWheeled) {
             return GroundVehicleLayoutResult(reason = "engine type $engine is outside conventional ground physics")
         }
-        val origin: Vec3 = collision?.position
-            ?: (if (compatWheeled) fallbackOrigin else null)
-            ?: return GroundVehicleLayoutResult(reason = "missing Collision OBB")
+        // 履带载具沿用 Physics.Tracked.ChassisOrigin；其余载具以脚底 bbHeight/2 为参考原点，
+        // 质心偏差由既有 Physics.CenterOfMassOffset 表达。
+        val origin: Vec3 = referencePoint
+            ?: fallbackOrigin
+            ?: return GroundVehicleLayoutResult(reason = "missing physics floor origin")
 
         val explicit = wheels.isNotEmpty()
         val stations = when {
             explicit -> wheels.mapIndexed { index, wheel ->
+                val resolvedPosition = wheel.resolvePosition(bonePosition)
+                    ?: return GroundVehicleLayoutResult(
+                        reason = "wheel station $index has unresolved Position '${wheel.position.string ?: wheel.position.vec3}'"
+                    )
                 WheelStationSpec(
                     index = wheel.index ?: wheels.take(index).count { it.side == wheel.side },
                     side = wheel.side,
                     role = wheel.role,
-                    center = wheel.position.subtract(origin).subtract(com),
+                    center = resolvedPosition.subtract(origin).subtract(com),
                     radius = wheel.radius,
                     halfWidth = wheel.width,
                     halfLength = wheel.radius,
                     contactRadius = wheel.contactRadius ?: wheel.radius,
                 )
             }
-            compatWheeled && obb.none { it.part == OBB.Part.WHEEL_LEFT || it.part == OBB.Part.WHEEL_RIGHT } ->
-                terrainCompatStations(engine, terrainCompat, origin, com)
             else -> legacyStations(obb, origin, com, boneCubes)
         }
 
@@ -121,34 +123,6 @@ object GroundVehicleLayouts {
         val sides = buildSuspensionSides(indexed)
         if (sides.size != 2) return GroundVehicleLayoutResult(reason = "both LEFT and RIGHT support groups are required")
         return GroundVehicleLayoutResult(GroundVehicleLayout(engine, indexed, sides))
-    }
-
-    /** 将无轮 OBB 但声明了 4 点 TerrainCompat 的轻型轮式载具（轮椅、便携装配台）转为自研 4 轮独立悬挂站点。 */
-    private fun terrainCompatStations(
-        engine: EngineType,
-        points: List<Vec3>,
-        origin: Vec3,
-        com: Vec3,
-    ): List<WheelStationSpec> = points.mapIndexedNotNull { index, pt ->
-        if (!pt.finite() || abs(pt.x) <= 0.05) return@mapIndexedNotNull null
-        val side = if (pt.x > 0.0) WheelSide.LEFT else WheelSide.RIGHT
-        val isWheelChair = engine == EngineType.WHEELCHAIR
-        val radius = when {
-            isWheelChair && pt.z > 0.0 -> 0.14
-            isWheelChair -> 0.22
-            else -> 0.22
-        }
-        val halfWidth = if (isWheelChair) 0.06 else 0.12
-        WheelStationSpec(
-            index = index,
-            side = side,
-            role = WheelRole.SUPPORT,
-            center = Vec3(pt.x, pt.y + radius, pt.z).subtract(origin).subtract(com),
-            radius = radius,
-            halfWidth = halfWidth,
-            halfLength = radius,
-            contactRadius = radius,
-        )
     }
 
     /** Model wheel bones use side-local ordinals, so do not expose OBB list offsets. */

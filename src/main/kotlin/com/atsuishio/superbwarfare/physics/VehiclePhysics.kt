@@ -387,8 +387,9 @@ object VehiclePhysics {
         }
         val result = GroundVehicleLayouts.resolve(
             data = data,
-            collision = entity.getCollisionOBBInfo(),
+            referencePoint = entity.getTrackedChassisOrigin(),
             boneCubes = { bone -> entity.boneRuntime.bindCubes(bone) },
+            bonePosition = { bone -> entity.boneRuntime.bindPivotData(bone) },
             fallbackOrigin = Vec3(0.0, entity.bbHeight / 2.0, 0.0),
             model = model,
         )
@@ -957,7 +958,7 @@ object VehiclePhysics {
         val compiled = trackedSpecFor(entity) ?: return "missing compiled running gear"
         val data = entity.computed()
         val settings = data.physics ?: VehiclePhysicsSettings()
-        val reference = (entity.getCollisionOBBInfo()?.position ?: Vec3.ZERO).add(settings.centerOfMassOffset)
+        val reference = (entity.getTrackedChassisOrigin() ?: Vec3.ZERO).add(settings.centerOfMassOffset)
         val (turret, barrel) = if (settings.articulationEnabled) {
             resolveArticulation(entity, data, reference, compiled.turretMechanism)
         } else {
@@ -1010,7 +1011,7 @@ object VehiclePhysics {
     ): VehiclePhysicsSpec {
         val vehicle = entity as? VehicleEntity
         val data = vehicle?.computed()
-        val info = vehicle?.getCollisionOBBInfo()
+        val reference = vehicle?.getTrackedChassisOrigin()
         val settings = data?.physics ?: VehiclePhysicsSettings()
         val id = VehicleData.getRegistryId(entity.type)
         val layout = if (vehicle != null && data != null && resolvedModel?.isGround == true) {
@@ -1021,7 +1022,7 @@ object VehiclePhysics {
         // Collision parts are resolved directly in the vehicle's local data/skeleton
         // frame (never via world-space OBB inverse transforms, which previously
         // twisted non-bone OBBs by yRot - yRotO whenever spawned off south).
-        val center = (info?.position ?: Vec3(0.0, entity.bbHeight / 2.0, 0.0))
+        val center = (reference ?: Vec3(0.0, entity.bbHeight / 2.0, 0.0))
             .add(settings.centerOfMassOffset).add(0.0, -pivot, 0.0)
         if (vehicle != null && data != null) vehicle.updateOBB()
         val airRegistered = resolvedModel?.isAir == true
@@ -1036,15 +1037,16 @@ object VehiclePhysics {
             else -> rawMassKg
         }
         val rawParts = resolveCollisionParts(
-            vehicle, data, info, settings,
+            vehicle, data, reference, settings,
             model = resolvedModel,
             vehicleId = id,
         )
         val airSpec = if (airRegistered && data != null) {
             AirVehicleSpecResolver.resolve(
-                id, data, info, settings, authoredMass, rawParts,
+                id, data, settings, authoredMass, rawParts,
                 fallbackOriginY = entity.bbHeight / 2.0,
                 model = resolvedModel,
+                bonePosition = { bone -> vehicle?.boneRuntime?.bindPivotData(bone) },
             )
         } else null
         // 全部物理载具车身/机身/船体/炮台碰撞箱均采用 SBW 上游 OBB（轮子已跳过并由自研物理轮/悬挂承载）。
@@ -1053,7 +1055,7 @@ object VehiclePhysics {
                 AirVehicleSpecResolver.finalizeAirHullParts(rawParts, airSpec)
             else -> rawParts
         }
-        val half = info?.size ?: collisionParts.fold(Vec3.ZERO) { current, part ->
+        val half = collisionParts.fold(Vec3.ZERO) { current, part ->
             Vec3(max(current.x, abs(part.center.x) + part.half.x),
                 max(current.y, abs(part.center.y) + part.half.y),
                 max(current.z, abs(part.center.z) + part.half.z))
@@ -1062,7 +1064,6 @@ object VehiclePhysics {
             ShipPhysicsSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
-                collisionInfo = info,
                 settings = settings,
                 authoredMassKg = authoredMass,
                 hullParts = collisionParts,
@@ -1075,7 +1076,6 @@ object VehiclePhysics {
             StaticTurretSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
-                collision = info,
                 settings = settings,
                 authoredMassKg = authoredMass,
                 hullParts = collisionParts,
@@ -1088,7 +1088,6 @@ object VehiclePhysics {
             AmphibiousWaterSpecResolver.resolve(
                 vehicleId = id,
                 data = data,
-                collisionInfo = info,
                 settings = settings,
                 hullParts = collisionParts,
                 wheelStations = layout.stations,
@@ -1102,7 +1101,7 @@ object VehiclePhysics {
         val flight = airSpec != null
         val bodyReference = airSpec?.bodyLocalCenter
             ?: shipSpec?.bodyLocalCenter
-            ?: (info?.position ?: Vec3(0.0, entity.bbHeight / 2.0, 0.0)).add(settings.centerOfMassOffset)
+            ?: (reference ?: Vec3(0.0, entity.bbHeight / 2.0, 0.0)).add(settings.centerOfMassOffset)
         val (turret, barrel) = if (data != null && settings.articulationEnabled)
             resolveArticulation(
                 vehicle, data, bodyReference, trackedSpec?.turretMechanism,
@@ -1241,7 +1240,7 @@ object VehiclePhysics {
     private fun resolveCollisionParts(
         vehicle: VehicleEntity?,
         data: DefaultVehicleData?,
-        collision: OBBInfo?,
+        reference: Vec3?,
         settings: VehiclePhysicsSettings,
         model: VehiclePhysicsModel?,
         vehicleId: String = "",
@@ -1252,7 +1251,7 @@ object VehiclePhysics {
             obbSource = obbSource,
             engineType = model?.controlEngine(data.engineType) ?: data.engineType,
             turrets = data.turrets,
-            collision = collision,
+            reference = reference,
             settings = settings,
             detailedAirHull = model?.isAir == true,
             vehicleId = vehicleId,
@@ -1272,7 +1271,7 @@ object VehiclePhysics {
         obbSource: List<OBBInfo>,
         engineType: EngineType?,
         turrets: List<TurretInfo>,
-        collision: OBBInfo?,
+        reference: Vec3? = null,
         settings: VehiclePhysicsSettings,
         detailedAirHull: Boolean = false,
         vehicleId: String = "",
@@ -1284,7 +1283,7 @@ object VehiclePhysics {
         bindCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         isBoneUnder: (String, Collection<String>) -> Boolean = { _, _ -> false },
     ): List<CollisionPart> {
-        val reference = collision?.position ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
+        val chassisOrigin = reference ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
         val turretBones = turrets.flatMap { listOfNotNull(it.yawBone, it.pitchBone) }.filter { it.isNotBlank() }
         val isStaticTurret = settings.model?.isStaticTurret == true ||
             engineType == EngineType.FIXED ||
@@ -1298,8 +1297,7 @@ object VehiclePhysics {
                 isStaticTurret
             ) &&
             obbSource.any {
-                it.part != OBB.Part.COLLISION &&
-                    it.part != OBB.Part.INTERACTIVE &&
+                it.part != OBB.Part.INTERACTIVE &&
                     it.part != OBB.Part.WHEEL_LEFT &&
                     it.part != OBB.Part.WHEEL_RIGHT &&
                     it.part != OBB.Part.TURRET &&
@@ -1310,7 +1308,6 @@ object VehiclePhysics {
         val parts = ArrayList<CollisionPart>()
         for (info in obbSource) {
             if (info.part == OBB.Part.INTERACTIVE) continue
-            if (detailedGroundHull && info.part == OBB.Part.COLLISION) continue
             val transform = info.transform?.lowercase() ?: "default"
             val bone = info.bone
             val isTurretBox = info.part == OBB.Part.TURRET ||
@@ -1340,7 +1337,7 @@ object VehiclePhysics {
                         ).takeIf { it.isFinite && it.lengthSquared() > 1e-6f }?.normalize() ?: Quaternionf()
                         parts += CollisionPart(
                             half = Vec3(h.x, h.y, h.z),
-                            center = Vec3(c.x, c.y, c.z).subtract(reference).subtract(settings.centerOfMassOffset),
+                            center = Vec3(c.x, c.y, c.z).subtract(chassisOrigin).subtract(settings.centerOfMassOffset),
                             rotation = rot,
                         )
                     }
@@ -1354,7 +1351,7 @@ object VehiclePhysics {
             ) continue
             parts += CollisionPart(
                 half = half,
-                center = info.position.subtract(reference).subtract(settings.centerOfMassOffset),
+                center = info.position.subtract(chassisOrigin).subtract(settings.centerOfMassOffset),
                 rotation = Quaternionf()
                     .rotateY(Math.toRadians(info.customRotate.y).toFloat())
                     .rotateX(Math.toRadians(info.customRotate.x).toFloat())
@@ -1372,19 +1369,19 @@ object VehiclePhysics {
                     val (half, center) = explicitFallback
                     parts += CollisionPart(
                         half = half,
-                        center = center.subtract(reference).subtract(settings.centerOfMassOffset),
+                        center = center.subtract(chassisOrigin).subtract(settings.centerOfMassOffset),
                     )
                 }
                 engineType == EngineType.DRONE || engineType == EngineType.FPV_DRONE -> {
                     parts += CollisionPart(
                         half = Vec3(0.28, 0.08, 0.28),
-                        center = Vec3(0.0, 0.08 - reference.y, 0.0).subtract(settings.centerOfMassOffset),
+                        center = Vec3(0.0, 0.08 - chassisOrigin.y, 0.0).subtract(settings.centerOfMassOffset),
                     )
                 }
                 engineType == EngineType.WHEELCHAIR -> {
                     parts += CollisionPart(
                         half = Vec3(0.36, 0.34, 0.36),
-                        center = Vec3(0.0, 0.58 - reference.y, 0.0).subtract(settings.centerOfMassOffset),
+                        center = Vec3(0.0, 0.58 - chassisOrigin.y, 0.0).subtract(settings.centerOfMassOffset),
                     )
                 }
                 isStaticTurret -> {
@@ -1392,7 +1389,7 @@ object VehiclePhysics {
                     val hy = max(fallbackHeight * 0.48, 0.22)
                     parts += CollisionPart(
                         half = Vec3(hx, hy, hx),
-                        center = Vec3(0.0, hy - reference.y, 0.0).subtract(settings.centerOfMassOffset),
+                        center = Vec3(0.0, hy - chassisOrigin.y, 0.0).subtract(settings.centerOfMassOffset),
                     )
                 }
             }

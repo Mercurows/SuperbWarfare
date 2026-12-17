@@ -3,11 +3,6 @@
   "MaxEnergy": 20000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [2.215, 1.094, 4.281],
-      "Position": [0, 1.094, 0.344]
-    },
-    {
       "Size": [0.46875, 0.78125, 3.3125],
       "Position": [2.09375, 0.84375, 0],
       "Part": "WheelLeft"

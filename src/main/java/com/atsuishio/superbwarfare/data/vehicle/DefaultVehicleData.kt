@@ -67,10 +67,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("MaxEnergy")
     var maxEnergy: Int = Int.MAX_VALUE
 
-    /** Ground contact points in vehicle coordinates, in blocks. */
-    @SerialName("TerrainCompat")
-    var terrainCompat: MutableList<SerializedVec3> = mutableListOf()
-
     @SerialName("OBB")
     var obb: MutableList<OBBInfo> = mutableListOf()
 

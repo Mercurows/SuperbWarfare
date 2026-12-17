@@ -4,11 +4,6 @@
   "TrackDistanceMultiply": 0.5,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [2.289, 1.1504, 4.7248],
-      "Position": [0, 1.1504, 0.2248]
-    },
-    {
       "Bone": "obb_laser_1",
       "Part": "Interactive",
       "Turret": "laser_1"

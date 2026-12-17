@@ -1,10 +1,4 @@
 {
-  "TerrainCompat": [
-    [-1, 0, 1],
-    [1, 0, 1],
-    [-1, 0, -1],
-    [1, 0, -1]
-  ],
   "MaxHealth": 100,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
@@ -39,6 +33,32 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
   "Type": "Car",
   "VehicleContainerType": "Empty",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Position": [1, 0.22, 1],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Right",
+      "Position": [-1, 0.22, 1],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Left",
+      "Position": [1, 0.22, -1],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Right",
+      "Position": [-1, 0.22, -1],
+      "Radius": 0.22,
+      "Width": 0.12
+    }
+  ],
   "Physics": {
     "CanJump": true,
     "FallbackHullSize": [0.92, 0.74, 0.92],

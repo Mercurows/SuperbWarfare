@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.physics.water
 
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
-import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.physics.WheelStationSpec
@@ -89,7 +88,6 @@ object AmphibiousWaterSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
-        collisionInfo: OBBInfo?,
         settings: VehiclePhysicsSettings,
         hullParts: List<CollisionPart>,
         wheelStations: List<WheelStationSpec>,
@@ -99,7 +97,6 @@ object AmphibiousWaterSpecResolver {
     ): AmphibiousWaterSpec? = resolve(
         vehicleId = vehicleId,
         engineInfo = data.engineInfo,
-        collisionInfo = collisionInfo,
         settings = settings,
         hullParts = hullParts,
         wheelStations = wheelStations,
@@ -111,7 +108,6 @@ object AmphibiousWaterSpecResolver {
     fun resolve(
         vehicleId: String,
         engineInfo: JsonObject,
-        collisionInfo: OBBInfo?,
         settings: VehiclePhysicsSettings,
         hullParts: List<CollisionPart>,
         wheelStations: List<WheelStationSpec>,
@@ -162,12 +158,12 @@ object AmphibiousWaterSpecResolver {
             if (!maxZ.isFinite()) maxZ = max(maxZ, part.center.z + part.half.z)
         }
 
-        val fallbackHalfY = collisionInfo?.size?.y ?: (fallbackHeight * 0.5)
+        val fallbackHalfY = fallbackHeight * 0.5
         if (!minBottomY.isFinite()) minBottomY = -fallbackHalfY - settings.centerOfMassOffset.y
         if (!maxTopY.isFinite()) maxTopY = fallbackHalfY - settings.centerOfMassOffset.y
-        if (maxAbsX < 0.25) maxAbsX = (collisionInfo?.size?.x ?: fallbackHalfWidth).coerceAtLeast(0.4)
+        if (maxAbsX < 0.25) maxAbsX = fallbackHalfWidth.coerceAtLeast(0.4)
         if (!minZ.isFinite() || !maxZ.isFinite() || maxZ - minZ < 0.4) {
-            val hz = (collisionInfo?.size?.z ?: fallbackHalfWidth).coerceAtLeast(0.5)
+            val hz = fallbackHalfWidth.coerceAtLeast(0.5)
             minZ = -hz
             maxZ = hz
         }

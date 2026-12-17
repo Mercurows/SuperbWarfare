@@ -13,14 +13,14 @@ import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
 /** One fixed OBB component that belongs to the Bullet chassis shape. */
 data class CollisionPart(
     val half: Vec3,
-    /** Position relative to the collision reference and centre of mass. */
+    /** Position relative to the physics chassis reference and centre of mass. */
     val center: Vec3,
     val rotation: Quaternionf = Quaternionf(),
 )
 
 /**
  * One complete wheel group or track side in the chassis' local frame.
- * Coordinates are relative to the collision OBB centre and use the same axes
+ * Coordinates are relative to the physics chassis origin and use the same axes
  * as the authored vehicle data: +X left, +Y up, +Z forward.
  */
 data class SideSuspensionSpec(

@@ -1,12 +1,4 @@
 {
-  "TerrainCompat": [
-    [0.867, 0, 1.406],
-    [-0.867, 0, 1.406],
-    [0.867, 0, 0.656],
-    [-0.867, 0, 0.656],
-    [0.867, 0, -0.656],
-    [-0.867, 0, -0.656]
-  ],
   "MaxHealth": 250,
   "MaxEnergy": 5000000,
   "OBB": [
@@ -226,6 +218,50 @@
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
   "HudType": "@Helicopter",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.294665154, 1.406],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.294665154, 1.406],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.294665154, 0.656],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.294665154, 0.656],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.294665154, -0.656],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.294665154, -0.656],
+      "Radius": 0.294665154,
+      "Width": 0.132599319
+    }
+  ],
   "Physics": {
     "Air": {
       "MaxSpeedMps": 46.0

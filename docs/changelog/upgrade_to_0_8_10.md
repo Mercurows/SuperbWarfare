@@ -537,12 +537,15 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 ## 移除 Collision 类型 OBB
 
 - `OBB.Part.COLLISION` 已删除，载具数据不再支持 `"Part": "Collision"`。
-- 物理碰撞、接地、流体判定全部回退到原版 AABB；OBB 只用于命中判定等非物理世界碰撞逻辑。
-- 删除 `VehicleEntity.getCollisionOBB` / `getCollisionOBBInfo`、OBB 世界碰撞与接地辅助以及相关缓存。
+- 物理参考系沿用既有规则：默认以脚底 `bbHeight / 2` 为参考原点，质心偏差由既有 `Physics.CenterOfMassOffset` 表达；履带载具继续使用既有 `Physics.Tracked.ChassisOrigin`，空中载具继续使用既有 `Physics.Air.ReferenceComFoot`。`Collision` 不再参与物理碰撞箱、命中判定、调试渲染或实体占位。
+- 删除 `VehicleEntity.getCollisionOBB` / `getCollisionOBBInfo` 及按 `COLLISION` 部件分支的物理/渲染逻辑；物理车体碰撞箱由剩余车体/骨骼 OBB 与各模型兜底规则生成。
 
 ## 移除载具地形适应
 
-- 删除 `DefaultVehicleData.TerrainCompat` / `TerrainCompatRotateRate` 及所有内置载具的地形适应点配置。
+- 删除 `DefaultVehicleData.TerrainCompat` / `TerrainCompatRotateRate` 及所有内置载具的地形适应点配置；空中载具的起落架/滑撬站点、轮椅与便携装配台统一使用既有 `Wheels` 数据，质心偏移使用既有 `Physics.CenterOfMassOffset`，不再参与地形贴合或姿态修正。
 - 删除 `VehicleMotionUtils.terrainCompact` / `terrainCompactAABB` / `updateTerrainCompact` / `computeSupportedPosition` / `sampleTerrainTop` 等地形贴合与姿态修正代码。
 - 删除 `VehicleEntity.terrainCompact` 调用与基于 `TerrainCompat` 点的扬尘粒子。
 
+## Wheels.Position 支持骨骼定位
+
+- `Wheels[].Position` 现在既可填 `[x, y, z]` 坐标，也可填载具主模型骨骼名；骨骼名按该骨骼绑定姿态 pivot 解析到载具局部坐标（与 `OBB.Position` 同一空间），原有坐标输入保持兼容。

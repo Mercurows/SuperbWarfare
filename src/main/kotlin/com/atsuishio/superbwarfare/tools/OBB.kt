@@ -390,9 +390,6 @@ data class OBB(
         @SerialName("SubEngine")
         SUB_ENGINE,
 
-        @SerialName("Collision")
-        COLLISION,
-
         @SerialName("Body")
         BODY,
 

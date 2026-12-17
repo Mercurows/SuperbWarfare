@@ -155,10 +155,6 @@ object OBBRenderer {
                 poseStack, buffer, relative.x, relative.y, relative.z, rotation,
                 halfX, halfY, halfZ, 1f, 0.8f, 0f, 1f
             )
-            OBB.Part.COLLISION -> renderOBB(
-                poseStack, buffer, relative.x, relative.y, relative.z, rotation,
-                halfX, halfY, halfZ, 1f, 0f, 0f, 1f
-            )
             else -> renderOBB(
                 poseStack, buffer, relative.x, relative.y, relative.z, rotation,
                 halfX, halfY, halfZ, red, green, blue, alpha

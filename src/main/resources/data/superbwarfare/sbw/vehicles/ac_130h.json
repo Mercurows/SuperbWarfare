@@ -1,9 +1,4 @@
 {
-  "TerrainCompat": [
-    [0, 0, 13.875],
-    [-2.898, 0, -1.0475],
-    [2.898, 0, -1.0475]
-  ],
   "MaxHealth": 1000,
   "MaxEnergy": 40000000,
   "GearAnimations": {
@@ -413,6 +408,29 @@
       "BarrelPitchRange": [-35, -5],
       "DefaultBarrelDirection": [19.99998814766453, 90],
       "Stabilized": false
+    }
+  ],
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0, 0.612, 13.875],
+      "Radius": 0.612,
+      "Width": 0.2754
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-2.898, 0.72, -1.0475],
+      "Radius": 0.72,
+      "Width": 0.324
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [2.898, 0.72, -1.0475],
+      "Radius": 0.72,
+      "Width": 0.324
     }
   ],
   "Physics": {

@@ -6,7 +6,7 @@ import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
-import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
@@ -35,8 +35,8 @@ import kotlin.math.sqrt
 data class AirResolverSource(
     val vehicleId: String,
     val engineType: EngineType,
-    val terrainCompat: List<Vec3>,
-    val collisionInfo: OBBInfo?,
+    /** 起落架/滑撬轮站，来自既有 `Wheels` 数据。 */
+    val wheels: List<WheelInfo> = emptyList(),
     val settings: VehiclePhysicsSettings,
     val authoredMassKg: Float,
     val rawHullParts: List<CollisionPart>,
@@ -56,12 +56,16 @@ data class AirResolverSource(
     val maxUpSpeedRate: Double = 0.5,
     val maxDownSpeedRate: Double = 0.5,
     val floatHeightM: Double = 3.0,
+    /** 将 `Wheels.Position` 中的骨骼名解析为载具局部坐标（绑定姿态骨骼 pivot）。 */
+    val bonePosition: (String) -> Vec3? = { null },
 )
+
+private data class ResolvedAirWheel(val wheel: WheelInfo, val position: Vec3)
 
 /**
  * 空中载具物理参数、起落架站位及机身复合碰撞形状通用解析器。
  *
- * 所有 8 款空中载具均从其现有的 [DefaultVehicleData]、[EngineInfo]、`TerrainCompat` 与
+ * 所有 8 款空中载具均从其现有的 [DefaultVehicleData]、[EngineInfo]、`Wheels` 与
  * `OBB` 几何尺寸直接导出物理参数，不硬编码任何单一机型 ID；若在 `sbw/vehicles/<id>.json`
  * 中声明了 `Physics.Air` 可选覆盖块，则在自动基准之上叠加微调项。
  */
@@ -76,12 +80,12 @@ object AirVehicleSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
-        collisionInfo: OBBInfo?,
         settings: VehiclePhysicsSettings,
         authoredMassKg: Float,
         rawHullParts: List<CollisionPart>,
         fallbackOriginY: Double = 1.0,
         model: VehiclePhysicsModel? = settings.model ?: VehiclePhysicsRegistry.resolveModel(vehicleId, data),
+        bonePosition: (String) -> Vec3? = { null },
     ): AirPhysicsSpec? {
         if (model?.isAir != true) return null
         val obj: JsonObject = data.engineInfo
@@ -105,8 +109,7 @@ object AirVehicleSpecResolver {
             AirResolverSource(
                 vehicleId = vehicleId,
                 engineType = engine,
-                terrainCompat = data.terrainCompat,
-                collisionInfo = collisionInfo,
+                wheels = data.wheels,
                 settings = settings,
                 authoredMassKg = authoredMassKg,
                 rawHullParts = rawHullParts,
@@ -126,6 +129,7 @@ object AirVehicleSpecResolver {
                 maxUpSpeedRate = num("MaxUpSpeedRate", 0.5),
                 maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
                 floatHeightM = num("FloatHeight", 3.0),
+                bonePosition = bonePosition,
             ),
             model,
         )
@@ -174,16 +178,11 @@ object AirVehicleSpecResolver {
         val override = source.settings.air ?: loadOverride(vehicleId)
 
         // 原始参考原点（与 VehiclePhysics.buildSpec 提取 rawHullParts 所用参考原点严格一致）
-        val rawRefFoot = (source.collisionInfo?.position ?: Vec3(0.0, source.fallbackOriginY, 0.0))
-            .add(source.settings.centerOfMassOffset)
-        // 若上游删去 "Part": "Collision" 盒，优先采用显式标定参考质心，避免退化到 bbHeight / 2
-        val overrideRefFoot = if (source.collisionInfo == null) {
-            override?.referenceComFoot
-                ?.takeIf { it.size == 3 && it.all(Double::isFinite) }
-                ?.let { Vec3(it[0], it[1], it[2]).add(source.settings.centerOfMassOffset) }
-        } else {
-            null
-        }
+        val rawRefFoot = Vec3(0.0, source.fallbackOriginY, 0.0).add(source.settings.centerOfMassOffset)
+        // 与既有非 Collision 载具一致：有显式标定参考质心时优先采用，避免退化到 bbHeight / 2
+        val overrideRefFoot = override?.referenceComFoot
+            ?.takeIf { it.size == 3 && it.all(Double::isFinite) }
+            ?.let { Vec3(it[0], it[1], it[2]).add(source.settings.centerOfMassOffset) }
         val rawComFoot = overrideRefFoot ?: rawRefFoot
         val overrideShift = rawComFoot.subtract(rawRefFoot)
 
@@ -192,10 +191,23 @@ object AirVehicleSpecResolver {
         } else {
             source.authoredMassKg.toDouble().coerceAtLeast(1.0)
         }
-        val compatPoints = source.terrainCompat
+        // Wheels.Position 支持坐标或骨骼名；统一解析为轮心后，起落架分类、滑撬和重心修正使用轮心向下的触地点。
+        val resolvedWheels = source.wheels.mapNotNull { wheel ->
+            val position = wheel.resolvePosition(source.bonePosition) ?: return@mapNotNull null
+            ResolvedAirWheel(wheel, position)
+        }
+        if (resolvedWheels.size != source.wheels.size) {
+            Mod.LOGGER.warn(
+                "Air vehicle {} dropped {} wheel station(s) with unresolved Position bone",
+                vehicleId, source.wheels.size - resolvedWheels.size,
+            )
+        }
+        val gearPoints = resolvedWheels.map { resolved ->
+            Vec3(resolved.position.x, resolved.position.y - resolved.wheel.radius, resolved.position.z)
+        }
 
-        val gearLayout = classifyLandingGear(kind, hasRetractableGear, compatPoints)
-        val safeComCorrection = if (isAirship) Vec3.ZERO else computeSafeComCorrection(gearLayout, compatPoints, rawComFoot)
+        val gearLayout = classifyLandingGear(kind, hasRetractableGear, gearPoints)
+        val safeComCorrection = if (isAirship) Vec3.ZERO else computeSafeComCorrection(gearLayout, gearPoints, rawComFoot)
         val comCorrection = overrideShift.add(safeComCorrection)
         val bodyLocalCenter = rawRefFoot.add(comCorrection)
         val shiftedRawParts = if (comCorrection.lengthSqr() > 1.0e-8) {
@@ -211,13 +223,13 @@ object AirVehicleSpecResolver {
                 gearStations = emptyList()
                 skidFeet = when {
                     isAirship -> emptyList()
-                    isDrone && compatPoints.isEmpty() -> buildDroneSkidFeet(bodyLocalCenter)
-                    else -> buildSkidFeet(compatPoints, bodyLocalCenter)
+                    isDrone && gearPoints.isEmpty() -> buildDroneSkidFeet(bodyLocalCenter)
+                    else -> buildSkidFeet(gearPoints, bodyLocalCenter)
                 }
             }
             LandingGearLayout.FIXED_WHEEL, LandingGearLayout.RETRACTABLE_WHEEL -> {
                 skidFeet = emptyList()
-                gearStations = buildWheelStations(compatPoints, bodyLocalCenter, massKg)
+                gearStations = buildWheelStations(resolvedWheels, bodyLocalCenter)
             }
         }
 
@@ -235,7 +247,6 @@ object AirVehicleSpecResolver {
 
         val geometryBounds = computeChassisExtent(
             extentParts,
-            source.collisionInfo,
             gearStations,
             skidFeet,
             bodyLocalCenter,
@@ -282,50 +293,50 @@ object AirVehicleSpecResolver {
 
     /**
      * 检查默认包围盒几何中心是否落入三/四点起落架或双滑撬支撑多边形安全区内（防止巨大垂尾或尾椎
-     * 将外包 `Collision` 盒中心拖出主轮/滑撬之外导致地面向后翘头坐地），若越界则沿纵向将其平滑移入
+     * 将外包车体中心拖出主轮/滑撬之外导致地面向后翘头坐地），若越界则沿纵向将其平滑移入
      * 航空静稳定支撑重心位。
      */
     private fun computeSafeComCorrection(
         gearLayout: LandingGearLayout,
-        compatPoints: List<Vec3>,
+        gearPoints: List<Vec3>,
         rawComFoot: Vec3,
     ): Vec3 {
-        if (compatPoints.isEmpty()) return Vec3.ZERO
+        if (gearPoints.isEmpty()) return Vec3.ZERO
         if (gearLayout == LandingGearLayout.SKID) {
-            if (compatPoints.size < 2) return Vec3.ZERO
-            val minZ = compatPoints.minOf { it.z }
-            val maxZ = compatPoints.maxOf { it.z }
+            if (gearPoints.size < 2) return Vec3.ZERO
+            val minZ = gearPoints.minOf { it.z }
+            val maxZ = gearPoints.maxOf { it.z }
             val spanZ = (maxZ - minZ).coerceAtLeast(0.5)
             val safeMinZ = minZ + spanZ * 0.22
             val safeMaxZ = maxZ - spanZ * 0.22
             val idealZ = (minZ + maxZ) * 0.5
-            val minX = compatPoints.minOf { it.x } * 0.45
-            val maxX = compatPoints.maxOf { it.x } * 0.45
+            val minX = gearPoints.minOf { it.x } * 0.45
+            val maxX = gearPoints.maxOf { it.x } * 0.45
             val clampedX = rawComFoot.x.coerceIn(min(minX, maxX), max(minX, maxX))
             val targetZ = if (rawComFoot.z in safeMinZ..safeMaxZ) rawComFoot.z else idealZ
             return Vec3(clampedX - rawComFoot.x, 0.0, targetZ - rawComFoot.z)
         }
-        if (compatPoints.size < 3) return Vec3.ZERO
-        val minZ = compatPoints.minOf { it.z }
-        val maxZ = compatPoints.maxOf { it.z }
+        if (gearPoints.size < 3) return Vec3.ZERO
+        val minZ = gearPoints.minOf { it.z }
+        val maxZ = gearPoints.maxOf { it.z }
         val spanZ = maxZ - minZ
         if (spanZ < 0.5) return Vec3.ZERO
         val midZ = (minZ + maxZ) * 0.5
-        val frontCount = compatPoints.count { it.z >= midZ }
-        val rearCount = compatPoints.count { it.z < midZ }
+        val frontCount = gearPoints.count { it.z >= midZ }
+        val rearCount = gearPoints.count { it.z < midZ }
 
         val (safeMinZ, safeMaxZ, idealZ) = when {
             // 前三点构型（如 AC-130H、A-10A）：重心应位于主轮稍前方 18% 轮距处
             frontCount == 1 && rearCount >= 2 -> {
-                val mainZ = compatPoints.filter { it.z < midZ }.map { it.z }.average()
-                val noseZ = compatPoints.first { it.z >= midZ }.z
+                val mainZ = gearPoints.filter { it.z < midZ }.map { it.z }.average()
+                val noseZ = gearPoints.first { it.z >= midZ }.z
                 val wb = (noseZ - mainZ).coerceAtLeast(0.5)
                 Triple(mainZ + wb * 0.14, noseZ - wb * 0.18, mainZ + wb * 0.18)
             }
             // 后三点构型（如 Mi-28、Ju-87）：重心应位于主轮后方 18%～35% 轮距处
             rearCount == 1 && frontCount >= 2 -> {
-                val mainZ = compatPoints.filter { it.z >= midZ }.map { it.z }.average()
-                val tailZ = compatPoints.first { it.z < midZ }.z
+                val mainZ = gearPoints.filter { it.z >= midZ }.map { it.z }.average()
+                val tailZ = gearPoints.first { it.z < midZ }.z
                 val wb = (mainZ - tailZ).coerceAtLeast(0.5)
                 Triple(tailZ + wb * 0.18, mainZ - wb * 0.14, mainZ - wb * 0.28)
             }
@@ -333,8 +344,8 @@ object AirVehicleSpecResolver {
             else -> Triple(minZ + spanZ * 0.15, maxZ - spanZ * 0.15, midZ)
         }
 
-        val minX = compatPoints.minOf { it.x } * 0.65
-        val maxX = compatPoints.maxOf { it.x } * 0.65
+        val minX = gearPoints.minOf { it.x } * 0.65
+        val maxX = gearPoints.maxOf { it.x } * 0.65
         val clampedX = rawComFoot.x.coerceIn(min(minX, maxX), max(minX, maxX))
         val targetZ = if (rawComFoot.z in safeMinZ..safeMaxZ) rawComFoot.z else idealZ
         return Vec3(clampedX - rawComFoot.x, 0.0, targetZ - rawComFoot.z)
@@ -458,18 +469,18 @@ object AirVehicleSpecResolver {
     private fun classifyLandingGear(
         kind: AirCraftKind,
         hasRetractableGear: Boolean,
-        compatPoints: List<Vec3>,
+        gearPoints: List<Vec3>,
     ): LandingGearLayout {
         if (kind == AirCraftKind.DRONE || kind == AirCraftKind.FPV_DRONE || kind == AirCraftKind.AIRSHIP) {
             return LandingGearLayout.SKID
         }
-        if (compatPoints.isEmpty()) {
+        if (gearPoints.isEmpty()) {
             return if (kind == AirCraftKind.HELICOPTER) LandingGearLayout.SKID else LandingGearLayout.FIXED_WHEEL
         }
-        if (kind == AirCraftKind.HELICOPTER && compatPoints.size >= 4) {
-            val ySpread = (compatPoints.maxOf { it.y } - compatPoints.minOf { it.y })
-            val leftPts = compatPoints.count { it.x > 0.2 }
-            val rightPts = compatPoints.count { it.x < -0.2 }
+        if (kind == AirCraftKind.HELICOPTER && gearPoints.size >= 4) {
+            val ySpread = (gearPoints.maxOf { it.y } - gearPoints.minOf { it.y })
+            val leftPts = gearPoints.count { it.x > 0.2 }
+            val rightPts = gearPoints.count { it.x < -0.2 }
             if (ySpread < 0.15 && leftPts >= 2 && rightPts >= 2) {
                 return LandingGearLayout.SKID
             }
@@ -477,7 +488,7 @@ object AirVehicleSpecResolver {
         return if (hasRetractableGear) LandingGearLayout.RETRACTABLE_WHEEL else LandingGearLayout.FIXED_WHEEL
     }
 
-    /** 为无 TerrainCompat 的小型四旋翼生成紧凑对称的底部滑撬脚架。 */
+    /** 为无起落架点的小型四旋翼生成紧凑对称的底部滑撬脚架。 */
     private fun buildDroneSkidFeet(comFoot: Vec3): List<SkidSpec> {
         val halfH = 0.035
         val halfW = 0.045
@@ -491,9 +502,9 @@ object AirVehicleSpecResolver {
         }
     }
 
-    private fun buildSkidFeet(compatPoints: List<Vec3>, comFoot: Vec3): List<SkidSpec> {
-        val left = compatPoints.filter { it.x >= 0.0 }
-        val right = compatPoints.filter { it.x < 0.0 }
+    private fun buildSkidFeet(gearPoints: List<Vec3>, comFoot: Vec3): List<SkidSpec> {
+        val left = gearPoints.filter { it.x >= 0.0 }
+        val right = gearPoints.filter { it.x < 0.0 }
         val halfH = 0.06
         val halfW = 0.075
         val marginZ = 0.18
@@ -516,44 +527,39 @@ object AirVehicleSpecResolver {
     }
 
     private fun buildWheelStations(
-        compatPoints: List<Vec3>,
+        wheels: List<ResolvedAirWheel>,
         comFoot: Vec3,
-        massKg: Double,
     ): List<GearStationSpec> {
-        if (compatPoints.isEmpty()) return emptyList()
-        val mainRadius = ((massKg / 1000.0).pow(0.28) * 0.28).coerceIn(0.16, 0.72)
-        val minZ = compatPoints.minOf { it.z }
-        val maxZ = compatPoints.maxOf { it.z }
+        if (wheels.isEmpty()) return emptyList()
+        val minZ = wheels.minOf { it.position.z }
+        val maxZ = wheels.maxOf { it.position.z }
         val midZ = (minZ + maxZ) * 0.5
         val spanZ = (maxZ - minZ).coerceAtLeast(0.5)
 
-        val frontCount = compatPoints.count { it.z >= midZ }
-        val rearCount = compatPoints.count { it.z < midZ }
+        val frontCount = wheels.count { it.position.z >= midZ }
+        val rearCount = wheels.count { it.position.z < midZ }
 
-        return compatPoints.mapIndexed { idx, pt ->
-            val isFrontCenterSingle = frontCount == 1 && pt.z >= midZ
-            val isRearCenterSingle = rearCount == 1 && pt.z < midZ
+        return wheels.mapIndexed { idx, resolved ->
+            val wheel = resolved.wheel
+            val z = resolved.position.z
+            val isFrontCenterSingle = frontCount == 1 && z >= midZ
+            val isRearCenterSingle = rearCount == 1 && z < midZ
             val role = when {
                 isFrontCenterSingle -> GearWheelRole.NOSE
                 isRearCenterSingle -> GearWheelRole.TAIL
-                pt.z > midZ + 0.15 * spanZ -> GearWheelRole.NOSE
+                z > midZ + 0.15 * spanZ -> GearWheelRole.NOSE
                 else -> GearWheelRole.MAIN
             }
-            val radius = when (role) {
-                GearWheelRole.TAIL -> (mainRadius * 0.62).coerceAtLeast(0.14)
-                GearWheelRole.NOSE -> (mainRadius * 0.85).coerceAtLeast(0.15)
-                GearWheelRole.MAIN -> mainRadius
-            }
-            val halfWidth = (radius * 0.45).coerceIn(0.08, 0.34)
+            val radius = wheel.radius
+            val halfWidth = wheel.width
             val travelUp = (radius * 0.65).coerceIn(0.06, 0.45)
             val travelDown = (radius * 0.45).coerceIn(0.05, 0.28)
             val steerable = role == GearWheelRole.NOSE || role == GearWheelRole.TAIL
             val braked = role == GearWheelRole.MAIN
 
-            val hubFoot = Vec3(pt.x, pt.y + radius, pt.z)
             GearStationSpec(
                 index = idx,
-                hubPositionInCom = hubFoot.subtract(comFoot),
+                hubPositionInCom = resolved.position.subtract(comFoot),
                 radius = radius,
                 halfWidth = halfWidth,
                 role = role,
@@ -567,14 +573,13 @@ object AirVehicleSpecResolver {
 
     private fun computeChassisExtent(
         parts: List<CollisionPart>,
-        collisionInfo: OBBInfo?,
         stations: List<GearStationSpec>,
         skids: List<SkidSpec>,
         comFoot: Vec3,
     ): Vec3 {
-        var maxX = collisionInfo?.size?.x ?: 1.0
-        var maxY = collisionInfo?.size?.y ?: 1.0
-        var maxZ = collisionInfo?.size?.z ?: 1.0
+        var maxX = 1.0
+        var maxY = 1.0
+        var maxZ = 1.0
         if (parts.isNotEmpty()) {
             maxX = parts.maxOf { abs(it.center.x) + it.half.x }
             maxY = parts.maxOf { abs(it.center.y) + it.half.y }

@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
+import com.atsuishio.superbwarfare.data.StringOrVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
@@ -9,7 +9,9 @@ import net.minecraft.world.phys.Vec3
  * One wheel or track station of a vehicle.
  *
  * [position] is the wheel centre in the vehicle's local frame, in the same
- * space as `OBB.Position` (X left, Y up, Z forward).
+ * space as `OBB.Position` (X left, Y up, Z forward). It accepts either a
+ * coordinate triple (`[x, y, z]`) or a main-model bone name; a bone name
+ * resolves to that bone's bind-pose pivot in vehicle-local coordinates.
  *
  * [Side] groups contact/load reporting and drive commands. Every SUPPORT
  * wheel has its own contact, spring/damper and force application point. [Role] is
@@ -26,7 +28,7 @@ data class WheelInfo(
     var role: WheelRole = WheelRole.SUPPORT,
 
     @SerialName("Position")
-    var position: SerializedVec3 = Vec3.ZERO,
+    var position: StringOrVec3 = StringOrVec3(Vec3.ZERO),
 
     /** Wheel radius in blocks; also used as the vertical half extent. */
     @SerialName("Radius")
@@ -47,6 +49,14 @@ data class WheelInfo(
         if (width <= 0.0 || !width.isFinite()) width = 0.3
         radius = radius.coerceIn(0.05, 2.0)
         width = width.coerceIn(0.05, 2.0)
+    }
+
+    /** 解析轮心位置：坐标输入直接使用；骨骼名通过 [bonePosition] 取得绑定姿态下的局部坐标。 */
+    fun resolvePosition(bonePosition: (String) -> Vec3?): Vec3? {
+        position.vec3?.let { return it }
+        val bone = position.string?.trim().orEmpty()
+        if (bone.isEmpty()) return null
+        return bonePosition(bone)
     }
 }
 

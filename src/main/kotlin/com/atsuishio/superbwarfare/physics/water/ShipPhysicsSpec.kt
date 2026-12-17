@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.physics.water
 
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
-import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
@@ -79,7 +78,6 @@ object ShipPhysicsSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
-        collisionInfo: OBBInfo?,
         settings: VehiclePhysicsSettings,
         authoredMassKg: Float,
         hullParts: List<CollisionPart>,
@@ -92,7 +90,6 @@ object ShipPhysicsSpecResolver {
             obj[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
         return resolve(
             vehicleId = vehicleId,
-            collisionInfo = collisionInfo,
             settings = settings,
             authoredMassKg = authoredMassKg,
             hullParts = hullParts,
@@ -109,7 +106,6 @@ object ShipPhysicsSpecResolver {
 
     fun resolve(
         vehicleId: String,
-        collisionInfo: OBBInfo?,
         settings: VehiclePhysicsSettings,
         authoredMassKg: Float,
         hullParts: List<CollisionPart>,
@@ -123,17 +119,14 @@ object ShipPhysicsSpecResolver {
         admitted: Boolean = settings.model?.isShip ?: VehiclePhysicsAllowlist.isShipRegistered(vehicleId),
     ): ShipPhysicsSpec? {
         if (!admitted) return null
-        val comFoot = (collisionInfo?.position ?: Vec3(0.0, fallbackHeight * 0.5, 0.0))
+        val comFoot = Vec3(0.0, fallbackHeight * 0.5, 0.0)
             .add(settings.centerOfMassOffset)
 
         val maxX = hullParts.maxOfOrNull { abs(it.center.x) + it.half.x }
-            ?: collisionInfo?.size?.x
             ?: fallbackHalfWidth
         val maxY = hullParts.maxOfOrNull { abs(it.center.y) + it.half.y }
-            ?: collisionInfo?.size?.y
             ?: (fallbackHeight * 0.5)
         val maxZ = hullParts.maxOfOrNull { abs(it.center.z) + it.half.z }
-            ?: collisionInfo?.size?.z
             ?: fallbackHalfWidth
 
         val minLocalY = hullParts.minOfOrNull { it.center.y - it.half.y } ?: -maxY

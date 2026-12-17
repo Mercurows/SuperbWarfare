@@ -45,7 +45,6 @@ object StaticTurretSpecResolver {
     fun resolve(
         vehicleId: String,
         data: DefaultVehicleData,
-        collision: OBBInfo?,
         settings: VehiclePhysicsSettings,
         authoredMassKg: Float,
         hullParts: List<CollisionPart>,
@@ -55,7 +54,6 @@ object StaticTurretSpecResolver {
     ): StaticTurretSpec = resolve(
         vehicleId = vehicleId,
         obb = data.obb,
-        collision = collision,
         settings = settings,
         authoredMassKg = authoredMassKg,
         hullParts = hullParts,
@@ -67,7 +65,6 @@ object StaticTurretSpecResolver {
     fun resolve(
         vehicleId: String,
         obb: List<OBBInfo>,
-        collision: OBBInfo?,
         settings: VehiclePhysicsSettings,
         authoredMassKg: Float,
         hullParts: List<CollisionPart>,
@@ -75,7 +72,7 @@ object StaticTurretSpecResolver {
         fallbackOriginY: Double,
         preserveEntityAngles: Boolean,
     ): StaticTurretSpec {
-        val origin = collision?.position ?: Vec3(0.0, fallbackOriginY, 0.0)
+        val origin = Vec3(0.0, fallbackOriginY, 0.0)
         val com = settings.centerOfMassOffset
         val towedWheels = resolveTowedWheels(obb, origin, com)
         val isTowed = towedWheels.size >= 2

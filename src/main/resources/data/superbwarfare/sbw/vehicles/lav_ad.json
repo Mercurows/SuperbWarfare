@@ -3,11 +3,6 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [1.563, 1.219, 3.938],
-      "Position": [0, 1.219, 0.25]
-    },
-    {
       "Size": [0.273, 0.625, 0.625],
       "Position": [1.367, 0.625, 2.21],
       "Part": "WheelLeft"
@@ -326,6 +321,6 @@
       "MaxRun": 3.0,
       "RunPerRise": 2.0
     },
-    "CenterOfMassOffset": [0.0, -0.42, 0.0]
+    "CenterOfMassOffset": [0.0, -0.376, 0.25]
   }
 }

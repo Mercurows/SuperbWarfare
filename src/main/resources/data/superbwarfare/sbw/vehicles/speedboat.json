@@ -3,11 +3,6 @@
   "MaxEnergy": 500000,
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [1.15, 0.9, 4.87],
-      "Position": [0, 0.906, 1.063]
-    },
-    {
       "Size": [1.188, 0.906, 4.875],
       "Position": [0, 0.906, 1.063]
     },
@@ -201,5 +196,8 @@
       "TurnSpeed": [25, 25],
       "BarrelPitchRange": [-20, 60]
     }
-  ]
+  ],
+  "Physics": {
+    "CenterOfMassOffset": [0.0, -0.094, 1.063]
+  }
 }

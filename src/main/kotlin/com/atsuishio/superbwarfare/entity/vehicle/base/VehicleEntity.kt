@@ -1478,9 +1478,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     @Transient var physicsRotation: Quaternionf? = null
     @Transient var physicsRotationO: Quaternionf? = null
 
-    /** 兼容物理层与碰撞箱对齐测试：若 JSON 中保留了 COLLISION 锚点盒则返回它，否则返回 null。 */
-    open fun getCollisionOBBInfo(): OBBInfo? =
-        computed().obb.firstOrNull { it.part == COLLISION }
+    /**
+     * 履带载具的底盘原点（载具脚底局部坐标，米），直接读取既有 `Physics.Tracked.ChassisOrigin`。
+     *
+     * 非履带载具返回 null，由物理层沿用 `bbHeight / 2` 的脚底参考原点。
+     */
+    open fun getTrackedChassisOrigin(): Vec3? = computed().physics.tracked?.chassisOrigin
 
     /** 兼容物理桥接（如 VS 代理区域计算）：返回载具全部 OBB 并集包围盒（无 OBB 时退回 entity.boundingBox）。 */
     open fun getCombinedAABB(): AABB {

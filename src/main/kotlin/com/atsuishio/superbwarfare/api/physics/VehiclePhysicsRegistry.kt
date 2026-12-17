@@ -26,7 +26,7 @@ import java.util.function.BiPredicate
  * 公开可扩展的载具多体物理模型注册与解析中心。
  *
  * 附属模组添加任意新载具时，**无需硬编码修改主模组白名单**：
- * 1. 默认按载具 JSON 的 `EngineType`（以及 `Physics.Tracked` / `TerrainCompat` / `Turrets`）自动推导物理模型；
+ * 1. 默认按载具 JSON 的 `EngineType`（以及 `Physics.Tracked` / `Wheels` / `Turrets`）自动推导物理模型；
  * 2. 可在 `data/<modid>/sbw/vehicles/<id>.json` 的 `Physics.Model` 字段中直接覆写模型（含 `"None"` 禁用）；
  * 3. 也可通过 [register]、[registerModelResolver]、[registerAdmissionPredicate] 或监听
  *    [com.atsuishio.superbwarfare.api.event.RegisterVehiclePhysicsEvent] 进行编程式定制。
@@ -70,7 +70,7 @@ object VehiclePhysicsRegistry {
                     engine ?: EngineType.EMPTY,
                     physics?.get("Tracked") != null,
                     physics?.get("Air") != null,
-                    (json["TerrainCompat"] as? JsonArray)?.size ?: 0,
+                    (json["Wheels"] as? JsonArray)?.size ?: 0,
                     !(json["Turrets"] as? JsonArray).isNullOrEmpty(),
                 )
                 if (model != null) models["${Mod.MODID}:$path"] = model
@@ -159,7 +159,7 @@ object VehiclePhysicsRegistry {
      * 2. 数据包 JSON `Physics.Model` 显式声明
      * 3. 附属模组通过 [registerModelResolver] 注册的自定义解析器
      * 4. 通过 [register] 显式注册的表项
-     * 5. 基于 [DefaultVehicleData]（`EngineType` / `Physics.Tracked` / `TerrainCompat` / `Turrets`）的数据驱动自动推导
+     * 5. 基于 [DefaultVehicleData]（`EngineType` / `Physics.Tracked` / `Wheels` / `Turrets`）的数据驱动自动推导
      */
     @JvmStatic
     @JvmOverloads
@@ -185,7 +185,7 @@ object VehiclePhysicsRegistry {
         data.engineType,
         data.physics.tracked != null,
         data.physics.air != null,
-        data.terrainCompat.size,
+        data.wheels.size,
         data.turrets.isNotEmpty(),
     )
 
@@ -193,7 +193,7 @@ object VehiclePhysicsRegistry {
         engine: EngineType,
         tracked: Boolean,
         air: Boolean,
-        terrainPoints: Int,
+        wheelStations: Int,
         hasTurrets: Boolean,
     ): VehiclePhysicsModel? = when (engine) {
         EngineType.TRACK -> VehiclePhysicsModel.TRACK_RUN
@@ -207,7 +207,7 @@ object VehiclePhysicsRegistry {
         EngineType.EMPTY -> when {
             tracked -> VehiclePhysicsModel.TRACK_RUN
             air -> VehiclePhysicsModel.FIXED_WING_MULTIBODY
-            terrainPoints >= 4 -> VehiclePhysicsModel.WHEEL_JOINT
+            wheelStations >= 4 -> VehiclePhysicsModel.WHEEL_JOINT
             hasTurrets -> VehiclePhysicsModel.STATIC_TURRET
             else -> null
         }

@@ -291,11 +291,6 @@
   ],
   "OBB": [
     {
-      "Part": "Collision",
-      "Size": [2.3125, 2.1875, 8.3125],
-      "Position": [0, 2.1875, 1]
-    },
-    {
       "Part": "WheelLeft",
       "Size": [0.53125, 0.96875, 0.96875],
       "Position": [1.8125, 0.96875, 5.723]
@@ -390,6 +385,6 @@
       "MaxRun": 3.0,
       "RunPerRise": 2.0
     },
-    "CenterOfMassOffset": [0.0, -0.95, 0.0]
+    "CenterOfMassOffset": [0.0, -0.7625, 1.0]
   }
 }
