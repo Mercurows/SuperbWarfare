@@ -3,49 +3,125 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [0.2656, 0.547, 0.547],
-      "Position": [1.0156, 0.547, 3.203],
+      "Size": [
+        0.2656,
+        0.547,
+        0.547
+      ],
+      "Position": [
+        1.0156,
+        0.547,
+        3.203
+      ],
       "Part": "WheelLeft"
     },
     {
-      "Size": [0.2656, 0.547, 0.547],
-      "Position": [-1.0156, 0.547, 3.203],
+      "Size": [
+        0.2656,
+        0.547,
+        0.547
+      ],
+      "Position": [
+        -1.0156,
+        0.547,
+        3.203
+      ],
       "Part": "WheelRight"
     },
     {
-      "Size": [0.2656, 0.547, 1.1563],
-      "Position": [1.0156, 0.547, -1.66],
+      "Size": [
+        0.2656,
+        0.547,
+        1.1563
+      ],
+      "Position": [
+        1.0156,
+        0.547,
+        -1.66
+      ],
       "Part": "WheelLeft"
     },
     {
-      "Size": [0.2656, 0.547, 1.1563],
-      "Position": [-1.0156, 0.547, -1.66],
+      "Size": [
+        0.2656,
+        0.547,
+        1.1563
+      ],
+      "Position": [
+        -1.0156,
+        0.547,
+        -1.66
+      ],
       "Part": "WheelRight"
     },
     {
-      "Size": [1.25, 0.6875, 4.2188],
-      "Position": [0, 1.1875, 0.8438]
+      "Size": [
+        1.25,
+        0.6875,
+        4.2188
+      ],
+      "Position": [
+        0,
+        1.1875,
+        0.8438
+      ]
     },
     {
-      "Size": [1.25, 0.6875, 1.4375],
-      "Position": [0, 2.5625, 3.5]
+      "Size": [
+        1.25,
+        0.6875,
+        1.4375
+      ],
+      "Position": [
+        0,
+        2.5625,
+        3.5
+      ]
     },
     {
-      "Size": [1.25, 0.625, 0.15625],
-      "Position": [0, 2.5, -3.53125]
+      "Size": [
+        1.25,
+        0.625,
+        0.15625
+      ],
+      "Position": [
+        0,
+        2.5,
+        -3.53125
+      ]
     },
     {
-      "Size": [0.15625, 0.5, 2.7188],
-      "Position": [1.1563, 2.375, -0.6563]
+      "Size": [
+        0.15625,
+        0.5,
+        2.7188
+      ],
+      "Position": [
+        1.1563,
+        2.375,
+        -0.6563
+      ]
     },
     {
-      "Size": [0.15625, 0.5, 2.7188],
-      "Position": [-1.1563, 2.375, -0.6563]
+      "Size": [
+        0.15625,
+        0.5,
+        2.7188
+      ],
+      "Position": [
+        -1.1563,
+        2.375,
+        -0.6563
+      ]
     }
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 1, 5],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        5
+      ],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -58,7 +134,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 5],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        5
+      ],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -129,10 +209,26 @@
   "CollisionLevel": {
     "Level": 4,
     "PowerLimits": [
-      [0, 0, true],
-      [0, 0, true],
-      [0.15, 0.09, false],
-      [1, 0.3, false]
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0.15,
+        0.09,
+        false
+      ],
+      [
+        1,
+        0.3,
+        false
+      ]
     ]
   },
   "EngineSound": "superbwarfare:truck_engine",
@@ -142,6 +238,39 @@
       "MaxRun": 3.0,
       "RunPerRise": 2.0
     },
-    "CenterOfMassOffset": [0.0, -0.525, 0.71875]
+    "CenterOfMassOffset": [
+      0.0,
+      -0.525,
+      0.71875
+    ],
+    "Transmission": {
+      "DriveKind": "Wheeled",
+      "EnginePowerKw": 1450.0,
+      "IdleRpm": 650.0,
+      "PeakTorqueRpm": 1350.0,
+      "RedlineRpm": 2200.0,
+      "ForwardGears": [
+        6.2,
+        4.45,
+        3.2,
+        2.3,
+        1.68,
+        1.25,
+        0.96
+      ],
+      "ReverseGears": [
+        5.2,
+        2.6
+      ],
+      "Efficiency": 0.85,
+      "TorqueConverterRatio": 1.85,
+      "MaxForwardSpeedMps": 24.0,
+      "MaxReverseSpeedMps": 9.0,
+      "DragAreaM2": 5.5,
+      "RollingResistance": 0.024,
+      "MaxBrakeDecelMps2": 8.0,
+      "SteeringResponseSeconds": 0.23,
+      "LowSpeedAgilityBoost": 1.15
+    }
   }
 }

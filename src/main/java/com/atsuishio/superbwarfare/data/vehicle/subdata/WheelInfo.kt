@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.data.vehicle.subdata
 
 import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
@@ -43,6 +44,15 @@ data class WheelInfo(
     /** Contact envelope includes the belt/shoe below a TRACK road wheel. */
     @SerialName("ContactRadius")
     var contactRadius: Double? = null,
+    /** 可选悬挂部位名称（如 `wheelL0` / `front_left`），供 `Physics.SuspensionParts` 精确匹配；缺省时若 `Position` 为骨骼名则自动继承骨骼名。 */
+    @SerialName("Name")
+    var name: String? = null,
+    /** 是否将该车轮单独锁定为硬性悬挂（硬性悬挂不允许调整阻尼/硬度）。 */
+    @SerialName("Rigid")
+    var rigid: Boolean = false,
+    /** 该车轮内联悬挂调参（硬度、阻尼、行程等）；若整车或本轮为硬性悬挂将被锁定拒绝。 */
+    @SerialName("Suspension")
+    var suspension: SuspensionPartConfig? = null,
 ) {
     fun limit() {
         if (radius <= 0.0 || !radius.isFinite()) radius = 0.4

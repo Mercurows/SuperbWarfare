@@ -28,6 +28,12 @@ import com.atsuishio.superbwarfare.physics.VehiclePoseGuard
 import com.atsuishio.superbwarfare.physics.VehicleTreeRuntime
 import com.atsuishio.superbwarfare.physics.WheelRenderState
 import com.atsuishio.superbwarfare.physics.WheelStationSpec
+import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
+import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
 import com.atsuishio.superbwarfare.physics.joml
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterController
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput
@@ -119,6 +125,9 @@ internal class WheeledTreeRuntime(
         var extraReboundDampingNsPerM = 0.0
         var maxForceN = 0.0
         var limitUpM = 0.0
+        var limitDownM = 0.0
+        var restPositionM = 0.0
+        var rigidSuspension = false
         var steerGains: ServoGains? = null
         var steerRow: MultiBodyAttachment? = null
         var driveRow: MultiBodyAttachment? = null
@@ -237,6 +246,8 @@ internal class WheeledTreeRuntime(
     private val totalTreeMassKg: Double
     private val maxSteerRad = settings.wheelSteeringAngle.toDouble() * settings.steeringScale
     private val rolloverLateralAccelMps2: Double
+    private val transmission: GroundTransmission
+    private var lastTransmission: GroundTransmissionOutput
     private var antiRollPairs: List<AntiRollPair> = emptyList()
     private var leadSteerRad = 0.0
     private var supported = false
@@ -316,6 +327,23 @@ internal class WheeledTreeRuntime(
         rolloverLateralAccelMps2 = gravity * (minHalfTrack / cgHeight) * ROLLOVER_SAFETY_SHARE
 
         assignStaticLoads(links.subList(0, sprungLinkCount), baseMassKg)
+
+        val txSpec = vehicle.transmissionSpec ?: GroundTransmissionResolver.resolve(
+            config = settings.transmission,
+            vehicleMassKg = totalTreeMassKg,
+            driveWheelRadiusM = stations.map { it.contactRadius }.average(),
+            isTracked = false,
+            isElectricDefault = vehicle.rigidSuspension,
+            defaultMaxForwardSpeedMps = 22.0,
+            defaultMaxReverseSpeedMps = 8.5,
+            defaultRollingResistance = settings.wheelRollingResistance.toDouble(),
+            defaultMaxBrakeDecelMps2 = settings.wheelBrakeDeceleration.toDouble(),
+            gravity = gravity,
+        )
+        transmission = GroundTransmission(txSpec)
+        lastTransmission = transmission.step(
+            GroundTransmissionInput(0.0, 0.0, brake = false, powered = false, 0.0, 0.0, 1.0, nominalStepSeconds),
+        )
     }
 
     private fun wheelLink(
@@ -501,32 +529,78 @@ internal class WheeledTreeRuntime(
         val maxSafeTravel = (minWheelRadius * 0.72).coerceAtLeast(0.06)
         // 为冲坡折角冲击保留充足的压缩吸收行程（至少 0.26 m，受安全车轮半径比例约束），
         // 避免轮子在 0.18 m 处就撞死硬限位产生 15-20 倍静载的刚性踢飞冲击。
-        val limitUpM = min(max(settings.suspensionTravelUp.toDouble(), MIN_SAFE_COMPRESS_TRAVEL_M), maxSafeTravel)
-        val limitDownM = min(settings.suspensionTravelDown.toDouble(), maxSafeTravel)
-        val sagM = min(gravity / (omega * omega), limitDownM * 0.55)
+        val defaultLimitUpM = min(max(settings.suspensionTravelUp.toDouble(), MIN_SAFE_COMPRESS_TRAVEL_M), maxSafeTravel)
+        val defaultLimitDownM = min(settings.suspensionTravelDown.toDouble(), maxSafeTravel)
+        val defaultSagM = min(gravity / (omega * omega), defaultLimitDownM * 0.55)
+        val maxZ = wheels.maxOf { it.point.z }
+        val minZ = wheels.minOf { it.point.z }
         val inertiaY = DoubleArray(wheels.size)
 
         for ((ordinal, wheel) in wheels.withIndex()) {
-            val stiffness = wheel.staticLoadN / sagM
+            val defaultStiffness = wheel.staticLoadN / defaultSagM
             val cornerMassKg = wheel.staticLoadN / gravity
-            val damping = 2.0 * settings.wheelSuspensionDampingRatio * sqrt(stiffness * cornerMassKg)
-            val maxForce = max(settings.suspensionMaxForce.toDouble(), wheel.staticLoadN * MAX_LOAD_MULTIPLE)
-            wheel.stiffnessNPerM = stiffness
-            wheel.dampingNsPerM = damping
-            wheel.extraReboundDampingNsPerM = 2.0 * EXTRA_REBOUND_DAMPING_RATIO * sqrt(stiffness * cornerMassKg)
-            wheel.maxForceN = maxForce
-            wheel.limitUpM = limitUpM
-            // The wheel is placed where it rests under its static load, so the unloaded
-            // spring equilibrium lies one sag below and q = 0 is level-ground rest.
+            val defaultDamping = 2.0 * settings.wheelSuspensionDampingRatio * sqrt(defaultStiffness * cornerMassKg)
+            val defaultMaxForce = max(settings.suspensionMaxForce.toDouble(), wheel.staticLoadN * MAX_LOAD_MULTIPLE)
+            val wheelMaxSafeTravel = (wheel.station.contactRadius * 0.78).coerceAtLeast(0.06)
+            val isFront = wheel.point.z >= maxZ - 0.15
+            val isRear = wheel.point.z <= minZ + 0.15
+            val inlineOverride = wheel.station.suspensionOverride?.let {
+                listOf(it.copy(target = null, side = null, index = null, indices = null))
+            } ?: emptyList()
+            val resolved = GroundSuspensionResolver.resolveCorner(
+                vehicleRigid = vehicle.rigidSuspension || wheel.station.rigidSuspension,
+                defaults = CornerSuspensionDefaults(
+                    stiffnessNPerM = defaultStiffness,
+                    compressionDampingNsPerM = defaultDamping,
+                    reboundDampingNsPerM = defaultDamping,
+                    limitUpM = defaultLimitUpM,
+                    limitDownM = defaultLimitDownM,
+                    staticSagM = defaultSagM,
+                    maxForceN = defaultMaxForce,
+                ),
+                overrides = settings.suspensionParts + inlineOverride,
+                partName = wheel.station.name,
+                wheelSide = wheel.station.side,
+                wheelIndex = wheel.station.index,
+                isFront = isFront,
+                isRear = isRear,
+                staticLoadN = wheel.staticLoadN,
+                gravity = gravity,
+                maxSafeTravelM = wheelMaxSafeTravel,
+                partLabel = "${vehicle.diagnosticName}/${wheel.station.name ?: "${wheel.station.side.name.lowercase()}_${wheel.station.index}"}",
+            )
+
+            wheel.rigidSuspension = resolved.rigid
+            wheel.stiffnessNPerM = resolved.stiffnessNPerM
+            wheel.dampingNsPerM = resolved.baseDampingNsPerM
+            wheel.extraReboundDampingNsPerM = if (resolved.rigid) {
+                0.0
+            } else {
+                max(
+                    resolved.extraReboundDampingNsPerM,
+                    2.0 * EXTRA_REBOUND_DAMPING_RATIO * sqrt(resolved.stiffnessNPerM * cornerMassKg),
+                )
+            }
+            wheel.maxForceN = resolved.maxForceN
+            wheel.limitUpM = resolved.limitUpM
+            wheel.limitDownM = resolved.limitDownM
+            wheel.restPositionM = resolved.restPositionM
+
             val spring = MultiBodyAttachment.suspension(
-                current, tree, wheel.suspensionLink, stiffness, damping, -sagM, maxForce,
+                current, tree, wheel.suspensionLink,
+                resolved.stiffnessNPerM, resolved.baseDampingNsPerM, resolved.restPositionM, resolved.maxForceN,
             )
             bindings.addLast(spring)
             wheel.spring = spring
-            wheel.damperRow = MultiBodyAttachment.weightedRow(current, tree).also { bindings.addLast(it) }
+            wheel.damperRow = if (resolved.rigid) {
+                null
+            } else {
+                MultiBodyAttachment.weightedRow(current, tree).also { bindings.addLast(it) }
+            }
             bindings.addLast(
                 MultiBodyAttachment.prismaticLimit(
-                    current, tree, wheel.suspensionLink, -limitDownM, limitUpM, maxForce * nominalStepSeconds,
+                    current, tree, wheel.suspensionLink,
+                    -resolved.limitDownM, resolved.limitUpM, resolved.maxForceN * nominalStepSeconds,
                 ),
             )
 
@@ -559,7 +633,9 @@ internal class WheeledTreeRuntime(
             val leftWheels = wheels.filter { it.station.side == WheelSide.LEFT }
             val rightWheels = wheels.filter { it.station.side == WheelSide.RIGHT }
             for (left in leftWheels) {
+                if (left.rigidSuspension) continue
                 val right = rightWheels.minByOrNull { abs(it.point.z - left.point.z) } ?: continue
+                if (right.rigidSuspension) continue
                 if (abs(right.point.z - left.point.z) > ANTI_ROLL_AXLE_TOLERANCE_M) continue
                 val kMean = 0.5 * (left.stiffnessNPerM + right.stiffnessNPerM)
                 val cMean = 0.5 * (left.dampingNsPerM + right.dampingNsPerM)
@@ -791,9 +867,13 @@ internal class WheeledTreeRuntime(
             velocity.y() > max(2.2, baseForwardSpeed * 0.28)
 
         var totalEffectiveDriveLoadNs = 0.0
+        var groundedWheels = 0
+        var slopeSinSum = 0.0
         for (wheel in wheels) {
             val n = wheel.contact.normal()
             if (n != null && n.y >= SUPPORT_NORMAL_Y) {
+                groundedWheels++
+                slopeSinSum += (-n.dot(forward)).coerceIn(-0.85, 0.85)
                 val staticImp = wheel.staticLoadN * dt
                 val eff = if (staticImp > 0.0) {
                     min(wheel.contact.impulseNs, staticImp * MAX_EFFECTIVE_DRIVE_LOAD_MULTIPLE)
@@ -803,8 +883,22 @@ internal class WheeledTreeRuntime(
                 totalEffectiveDriveLoadNs += eff
             }
         }
+        val forwardSlopeSin = if (groundedWheels > 0) slopeSinSum / groundedWheels else forward.y.coerceIn(-0.85, 0.85)
+        val tx = transmission.step(
+            GroundTransmissionInput(
+                throttle = input.centerDrive,
+                steer = input.steering,
+                brake = input.brake,
+                powered = input.engineActive,
+                forwardSpeedMps = baseForwardSpeed,
+                forwardSlopeSin = forwardSlopeSin,
+                groundedFraction = if (wheels.isNotEmpty()) groundedWheels.toDouble() / wheels.size else 0.0,
+                dt = dt,
+            ),
+        )
+        lastTransmission = tx
 
-        prepareSteering(input, positions, groundSpeed, dt)
+        prepareSteering(input, positions, groundSpeed, dt, tx)
         prepareAntiRoll(positions)
         val parkedRest = (!input.engineActive || input.brake) && groundSpeed < PARKED_LOCK_SPEED_MPS
         for (wheel in wheels) {
@@ -813,6 +907,7 @@ internal class WheeledTreeRuntime(
                 kin, base, up, forward, wheel, input, dt, parkedRest,
                 baseForwardSpeed, onSlope, crestingUnload, totalEffectiveDriveLoadNs,
                 isFrontWheel = isFront, frontOnSlope = frontOnSlope, rearOnSlope = rearOnSlope,
+                tx = tx,
             )
         }
         val rotNow = rotation()
@@ -911,18 +1006,25 @@ internal class WheeledTreeRuntime(
         }
     }
 
-    private fun prepareSteering(input: DriveFrame, positions: DoubleArray, groundSpeed: Double, dt: Double) {
-        // Full lock falls with speed via the authority table, and never a turn tighter
-        // than the tyres (or the vehicle's static rollover margin) can safely hold.
+    private fun prepareSteering(
+        input: DriveFrame,
+        positions: DoubleArray,
+        groundSpeed: Double,
+        dt: Double,
+        tx: GroundTransmissionOutput,
+    ) {
+        // 结合变速箱转向敏捷度与防侧翻安全边界，低速灵活转弯、高速稳健防甩尾。
         val grip = settings.wheelLateralFriction.toDouble().coerceAtLeast(0.0) * gravity
         val corneringAccel = min(grip * settings.wheelCorneringGripShare, rolloverLateralAccelMps2)
+        val speedAuthority = (steeringAuthority(groundSpeed) * tx.steerAgilityScale).coerceIn(0.18, 1.0)
         val lock = min(
-            maxSteerRad * steeringAuthority(groundSpeed),
+            maxSteerRad * speedAuthority,
             corneringSteerLimit(groundSpeed, steering.baseM, corneringAccel),
         )
         // A positive steering command is a right turn; a positive angle turns left.
         val goal = -input.steering.coerceIn(-1.0, 1.0) * lock
-        val rate = maxSteerRad / settings.wheelSteerTime.toDouble().coerceAtLeast(0.05)
+        val steerTimeS = transmission.spec.steeringResponseSeconds.coerceAtLeast(0.08)
+        val rate = (maxSteerRad / steerTimeS) * tx.steerAgilityScale
         leadSteerRad += (goal - leadSteerRad).coerceIn(-rate * dt, rate * dt)
 
         for (wheel in wheels) {
@@ -959,18 +1061,17 @@ internal class WheeledTreeRuntime(
         isFrontWheel: Boolean,
         frontOnSlope: Boolean,
         rearOnSlope: Boolean,
+        tx: GroundTransmissionOutput,
     ) {
         val driveRow = wheel.driveRow ?: return
         val lateralRow = wheel.lateralRow ?: return
         wheel.targetSurfaceSpeedMps = Double.NaN
         val normal = wheel.contact.normal()
         val heading = kin.direction(wheel.wheelLink, FORWARD).toMinecraft()
-        val throttle = input.centerDrive.coerceIn(-1.0, 1.0)
-        val demand = throttle * input.targetSpeed * steering.speedFactor(wheel.point, leadSteerRad)
+        val throttle = tx.effectiveThrottle.coerceIn(-1.0, 1.0)
+        val directionalMaxSpeed = tx.directionalMaxSpeedMps
+        val demand = throttle * directionalMaxSpeed * steering.speedFactor(wheel.point, leadSteerRad)
         val radius = wheel.station.contactRadius
-        val minTorqueForWeight = wheel.staticLoadN * settings.wheelTyreFriction.toDouble().coerceAtLeast(0.0) *
-            MAX_EFFECTIVE_DRIVE_LOAD_MULTIPLE * radius
-        val torqueImpulse = max(settings.wheelDriveTorque.toDouble().coerceAtLeast(0.0), minTorqueForWeight) / radius * dt
 
         val along = normal?.let { heading.subtract(it.scale(heading.dot(it))) }
         if (normal == null || along == null || along.lengthSqr() < 1.0e-6) {
@@ -1004,8 +1105,19 @@ internal class WheeledTreeRuntime(
         val load = if (staticImpulse > 0.0) min(rawLoad, staticImpulse * MAX_EFFECTIVE_DRIVE_LOAD_MULTIPLE) else rawLoad
         val latLoad = if (staticImpulse > 0.0) min(rawLoad, staticImpulse * MAX_EFFECTIVE_LAT_LOAD_MULTIPLE) else rawLoad
         val tyreImpulse = settings.wheelTyreFriction.toDouble().coerceAtLeast(0.0) * load
-        val accel = settings.wheelAcceleration.toDouble()
-        val brake = settings.wheelBrakeDeceleration.toDouble()
+        val wheelShare = if (totalEffectiveDriveLoadNs > 1.0e-6) {
+            (load / totalEffectiveDriveLoadNs).coerceIn(0.0, 1.0)
+        } else {
+            1.0 / wheels.size.coerceAtLeast(1)
+        }
+        val brakeTorqueImpulse = max(
+            settings.wheelDriveTorque.toDouble().coerceAtLeast(0.0) / radius * dt,
+            wheel.staticLoadN * settings.wheelTyreFriction.toDouble().coerceAtLeast(0.0) * MAX_EFFECTIVE_DRIVE_LOAD_MULTIPLE * dt,
+        )
+        // 驱动方向轮边最大冲量直接由通用变速箱当前挡位输出总牵引力按载荷占比分配
+        val driveTorqueImpulse = (tx.maxDriveForceN * wheelShare * dt).coerceAtLeast(0.0)
+        val accel = tx.availableAccelMps2.coerceAtLeast(if (onSlope) 1.0 else 0.35)
+        val brake = tx.brakeDecelMps2
         val cornerMass = if (gravity > 0.0) (load / dt) / gravity else 0.0
         val sharedMass = if (totalEffectiveDriveLoadNs > 1.0e-6) {
             totalTreeMassKg * (load / totalEffectiveDriveLoadNs)
@@ -1016,25 +1128,27 @@ internal class WheeledTreeRuntime(
         val lowerBound: Double
         val upperBound: Double
         val driveCompliant: Boolean
-        val rollingBound = settings.wheelRollingResistance.toDouble().coerceAtLeast(0.0) * load
+        val rollingBound = transmission.spec.rollingResistance * load
+        val coastBrakeBound = rollingBound + tx.engineBrakeForceN * wheelShare * dt
         when {
-            // Unoccupied or braking: hold the tyre against the ground.
-            !input.engineActive || input.brake -> {
+            // 熄火、制动或变速箱换向先减速：施加行车制动
+            !input.engineActive || input.brake || tx.reversingBrake -> {
                 target = slewSurfaceSpeed(contactSpeed, 0.0, accel, brake, dt)
-                val bound = min(tyreImpulse, torqueImpulse)
+                val bound = min(tyreImpulse, brakeTorqueImpulse)
                 lowerBound = -bound
                 upperBound = bound
                 driveCompliant = !parkedRest
             }
-            // Coasting: only the rolling loss, Crr * ground reaction.
+            // 松油滑行：滚动阻力 + 变速箱当前挡位温和发动机制动
             abs(throttle) < COAST_THROTTLE -> {
                 target = 0.0
-                lowerBound = -rollingBound
-                upperBound = rollingBound
+                val bound = min(tyreImpulse, coastBrakeBound)
+                lowerBound = -bound
+                upperBound = bound
                 driveCompliant = false
             }
             else -> {
-                val bound = min(tyreImpulse, torqueImpulse)
+                val bound = min(tyreImpulse, driveTorqueImpulse)
                 val cmd = computeActiveWheeledDriveRow(
                     contactSpeed = contactSpeed,
                     chassisSpeed = chassisTangentSpeed,
@@ -1221,6 +1335,8 @@ internal class WheeledTreeRuntime(
             wheels = states,
             leftTravel = sideTravel(WheelSide.LEFT),
             rightTravel = sideTravel(WheelSide.RIGHT),
+            gear = lastTransmission.gear,
+            engineRpm = lastTransmission.engineRpm.toFloat(),
         )
         if (sleepCanReuse) {
             cachedSleepingRenderState = result

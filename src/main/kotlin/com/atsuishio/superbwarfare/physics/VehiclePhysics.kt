@@ -60,6 +60,8 @@ import com.atsuishio.superbwarfare.physics.air.AirImpactClassifier
 import com.atsuishio.superbwarfare.physics.air.AirImpactSeverity
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
 import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpecResolver
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpecResolver
@@ -1156,6 +1158,44 @@ object VehiclePhysics {
         val effectiveCenter = airSpec?.bodyLocalCenter?.add(0.0, -pivot, 0.0)
             ?: shipSpec?.bodyLocalCenter?.add(0.0, -pivot, 0.0)
             ?: center
+        val vehicleRigid = settings.rigidSuspension || engine == EngineType.WHEELCHAIR
+        if (ground) {
+            for (issue in GroundSuspensionResolver.validateRigidLocks(vehicleRigid, settings.suspensionParts)) {
+                Mod.LOGGER.warn("[vehicle-suspension] {}: {}", id, issue)
+            }
+        }
+        val transmissionSpec = if (ground && !anchored) {
+            val isTrackedGround = layout?.tracked == true && trackedSpec != null
+            val driveRadius = when {
+                isTrackedGround -> trackedSpec!!.sides.values.firstOrNull()
+                    ?.wheels?.firstOrNull { it.receivesDrive }?.radius
+                    ?: 0.45
+                else -> layout?.stations?.map { it.contactRadius }?.average() ?: 0.45
+            }
+            val defaultFwdMps = when {
+                isTrackedGround -> trackedSpec!!.drivetrain.maxSpeedMps
+                vehicle != null -> targetSpeed(vehicle, reversing = false)
+                else -> 18.0
+            }
+            val defaultRevMps = when {
+                vehicle != null -> targetSpeed(vehicle, reversing = true).coerceAtMost(defaultFwdMps)
+                else -> defaultFwdMps * 0.42
+            }
+            GroundTransmissionResolver.resolve(
+                config = settings.transmission,
+                vehicleMassKg = authoredMass.toDouble(),
+                driveWheelRadiusM = driveRadius,
+                isTracked = isTrackedGround,
+                isElectricDefault = engine == EngineType.WHEELCHAIR || vehicleRigid,
+                defaultMaxForwardSpeedMps = defaultFwdMps,
+                defaultMaxReverseSpeedMps = defaultRevMps,
+                defaultSteeringResponseSeconds = trackedSpec?.drivetrain?.steerTimeSeconds,
+                defaultPivotSpeedMps = trackedSpec?.drivetrain?.pivotSpeedMps,
+                defaultRollingResistance = trackedSpec?.drivetrain?.rollingResistance ?: settings.wheelRollingResistance.toDouble(),
+                defaultMaxBrakeDecelMps2 = trackedSpec?.drivetrain?.brakeMps2 ?: settings.wheelBrakeDeceleration.toDouble(),
+                gravity = settings.gravity,
+            )
+        } else null
         val mainTurret = vehicle?.mainTurretRuntime()
         return VehiclePhysicsSpec(
             clientSide = entity.level().isClientSide,
@@ -1188,6 +1228,8 @@ object VehiclePhysics {
             shipSpec = shipSpec,
             amphibiousSpec = amphibiousSpec,
             staticTurretSpec = staticTurretSpec,
+            rigidSuspension = vehicleRigid,
+            transmissionSpec = transmissionSpec,
         )
     }
 

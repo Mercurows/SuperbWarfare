@@ -5,6 +5,8 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
+import com.atsuishio.superbwarfare.physics.ground.ResolvedGroundTransmissionSpec
+import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec
 import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
@@ -56,6 +58,12 @@ data class WheelStationSpec(
     val halfLength: Double = radius,
     val steerable: Boolean = false,
     val contactRadius: Double = radius,
+    /** 可选悬挂部位名（骨骼名或轮位语义名），用于 `Physics.SuspensionParts` 精确匹配。 */
+    val name: String? = null,
+    /** 单轮是否锁定为硬性悬挂（为 true 时禁止调整阻尼/硬度）。 */
+    val rigidSuspension: Boolean = false,
+    /** 来自 `Wheels[*].Suspension` 的单轮内联悬挂调参。 */
+    val suspensionOverride: SuspensionPartConfig? = null,
 )
 
 /** Immutable wheel projection sent to the render thread. */
@@ -189,6 +197,10 @@ data class VehiclePhysicsSpec(
      * 固定炮台、防空塔与 63 式牵引火炮 60 Hz 多体物理规格；非炮台类载具为 null。
      */
     val staticTurretSpec: StaticTurretSpec? = null,
+    /** 整车是否锁定为不可调整的硬性悬挂（如轮椅或 `Physics.RigidSuspension = true` 的地面载具）。 */
+    val rigidSuspension: Boolean = false,
+    /** 通用地面物理变速箱规格（轮式与履带共用）；非活动地面载具为 null。 */
+    val transmissionSpec: ResolvedGroundTransmissionSpec? = null,
 ) {
     fun side(side: WheelSide): SideSuspensionSpec? = suspensionSides.firstOrNull { it.side == side }
 }

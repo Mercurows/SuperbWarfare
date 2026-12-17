@@ -125,9 +125,13 @@ data class VehiclePhysicsRenderState(
     val articulation: ArticulationRenderState? = null,
     /** Solved air vehicle telemetry and control surfaces; null for ground vehicles. */
     val air: AirRenderState? = null,
+    /** 地面载具通用变速箱当前挡位（>0 前进挡，0 空挡，<0 倒挡）。 */
+    val gear: Int = 0,
+    /** 地面载具发动机当前转速（RPM）。 */
+    val engineRpm: Float = 0f,
 ) {
     fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce,
-        leftTrackPhase, rightTrackPhase).all(Float::isFinite) && wheels.all { it.finite() } &&
+        leftTrackPhase, rightTrackPhase, engineRpm).all(Float::isFinite) && wheels.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
     /** Interpolates immutable server projections on the client render thread. */
@@ -168,6 +172,8 @@ data class VehiclePhysicsRenderState(
                 target.air == null -> air
                 else -> air.interpolate(target.air, t)
             },
+            gear = if (t < .5f) gear else target.gear,
+            engineRpm = engineRpm + (target.engineRpm - engineRpm) * t,
         )
     }
 

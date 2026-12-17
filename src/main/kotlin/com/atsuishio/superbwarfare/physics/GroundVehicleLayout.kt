@@ -101,6 +101,9 @@ object GroundVehicleLayouts {
                     halfWidth = wheel.width,
                     halfLength = wheel.radius,
                     contactRadius = wheel.contactRadius ?: wheel.radius,
+                    name = wheel.name ?: wheel.position.string?.trim()?.takeIf { it.isNotEmpty() },
+                    rigidSuspension = wheel.rigid,
+                    suspensionOverride = wheel.suspension,
                 )
             }
             else -> legacyStations(obb, origin, com, boneCubes)

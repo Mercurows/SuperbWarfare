@@ -1,8 +1,11 @@
 package com.atsuishio.superbwarfare.compat.controllable
 
+import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.event.ManualAircraftControls
+import com.mrcrayfish.controllable.Config
 import com.mrcrayfish.controllable.Controllable
 import com.mrcrayfish.controllable.client.binding.BindingContext
 import com.mrcrayfish.controllable.client.binding.BindingRegistry
@@ -81,11 +84,42 @@ object ControllableCompatHolderInner {
                 else -> false
             }
         }
-        ControllerEvents.UPDATE_CAMERA.register { _, _ ->
-            if (!manualFlight()) return@register false
-            val pilot = Minecraft.getInstance().player ?: return@register false
-            val aircraft = pilot.vehicle as? VehicleEntity ?: return@register false
-            !ManualAircraftControls.followsLook(aircraft) || ClientEventHandler.isFreeCam(pilot)
+        ControllerEvents.UPDATE_CAMERA.register { yawSpeed, pitchSpeed ->
+            if (!ControlConfig.CONTROLLABLE_COMPAT.get()) return@register false
+            val mc = Minecraft.getInstance()
+            if (mc.screen != null || mc.overlay != null || !mc.isWindowActive) return@register false
+            val pilot = mc.player ?: return@register false
+            val vehicle = pilot.vehicle as? VehicleEntity ?: return@register false
+
+            val options = Config.CLIENT.client.options
+            val delta = ControllableCompatHolder.computeControllerLookDelta(
+                stickX = rightStickX(),
+                stickY = rightStickY(),
+                yawSpeed = yawSpeed.get(),
+                pitchSpeed = pitchSpeed.get(),
+                invertYaw = options.invertRotation.get(),
+                invertPitch = options.invertLook.get(),
+            )
+
+            // 1. 任意载具自由视角（含第一人称/第三人称、地面与空中）：右摇杆直接驱动 freeCameraYaw/Pitch
+            if (ClientEventHandler.isFreeCam(pilot)) {
+                ClientMouseHandler.recordControllerFreeLook(delta[0], delta[1])
+                return@register true
+            }
+
+            // 2. 第一人称 / 开镜 / 第三人称骨骼相机 / 无人机云台 / 吊舱炮塔直控：
+            // 相机锁在炮塔骨骼上，右摇杆必须转入炮塔直控通道，同时阻止后台乱改 player.yRot/xRot。
+            if (ClientMouseHandler.isDirectTurretControlActive(pilot)) {
+                ClientMouseHandler.recordControllerDirectLook(delta[0], delta[1])
+                return@register true
+            }
+
+            // 3. 空中载具手动飞行布局（非第一人称视线跟随 TOM-6）：右摇杆用于机身滚转与俯仰
+            if (manualFlight()) {
+                return@register !ManualAircraftControls.followsLook(vehicle)
+            }
+
+            false
         }
     }
 

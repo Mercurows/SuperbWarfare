@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.api.physics
 
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.ArticulationRenderState
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
@@ -78,6 +79,22 @@ object VehiclePhysicsApi {
     /** 读取载具最新物理渲染状态（悬挂行程、车轮转速/转角、履带段位、炮塔与炮管状态）。 */
     @JvmStatic
     fun getRenderState(entity: Entity): VehiclePhysicsRenderState = VehiclePhysics.renderState(entity)
+
+    /** 读取地面载具通用变速箱当前挡位（>0 为前进挡，0 为空挡，<0 为倒挡）。 */
+    @JvmStatic
+    fun getCurrentGear(entity: Entity): Int = VehiclePhysics.renderState(entity).gear
+
+    /** 读取地面载具当前发动机转速（RPM）。 */
+    @JvmStatic
+    fun getEngineRpm(entity: Entity): Float = VehiclePhysics.renderState(entity).engineRpm
+
+    /** 查询该载具是否锁定为不可调整的硬性悬挂。 */
+    @JvmStatic
+    fun isRigidSuspension(vehicle: VehicleEntity): Boolean {
+        val data = vehicle.computed()
+        return data.physics.rigidSuspension ||
+            data.engineType == EngineType.WHEELCHAIR
+    }
 
     /** 读取载具炮塔/炮管的权威物理姿态状态（含主炮后座位移）。 */
     @JvmStatic

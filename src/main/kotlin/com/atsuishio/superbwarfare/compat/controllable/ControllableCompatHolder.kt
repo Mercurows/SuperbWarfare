@@ -134,4 +134,27 @@ object ControllableCompatHolder {
         val pitch = shapeFlightAxis(rightStickY, FLIGHT_AXIS_DEADZONE) * pitchGain
         return doubleArrayOf(yaw, if (invertY) -pitch else pitch)
     }
+
+    /**
+     * 与 Controllable 原生相机旋转公式一致的每 tick 角度增量（度）：
+     * `target = speed * stick * 0.33 * (invert ? -1 : 1)`。
+     * 抽取为纯函数，便于跨第一人称炮塔直控、自由视角与外部单元测试复用。
+     */
+    @JvmStatic
+    fun computeControllerLookDelta(
+        stickX: Float,
+        stickY: Float,
+        yawSpeed: Float,
+        pitchSpeed: Float,
+        invertYaw: Boolean,
+        invertPitch: Boolean,
+    ): DoubleArray {
+        val sx = if (stickX.isFinite()) stickX.toDouble().coerceIn(-1.0, 1.0) else 0.0
+        val sy = if (stickY.isFinite()) stickY.toDouble().coerceIn(-1.0, 1.0) else 0.0
+        val ys = if (yawSpeed.isFinite()) yawSpeed.toDouble() else 0.0
+        val ps = if (pitchSpeed.isFinite()) pitchSpeed.toDouble() else 0.0
+        val yawDeg = ys * sx * 0.33 * (if (invertYaw) -1.0 else 1.0)
+        val pitchDeg = ps * sy * 0.33 * (if (invertPitch) -1.0 else 1.0)
+        return doubleArrayOf(yawDeg, pitchDeg)
+    }
 }

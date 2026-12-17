@@ -3,7 +3,11 @@
   "MaxEnergy": 24000,
   "KeepChunkLoaded": false,
   "Seats": {
-    "ThirdPersonCameraPos": [0, 0, 0.1],
+    "ThirdPersonCameraPos": [
+      0,
+      0,
+      0.1
+    ],
     "Position": "seat_1",
     "MinYaw": -90,
     "MaxYaw": 90,
@@ -56,25 +60,41 @@
   "Wheels": [
     {
       "Side": "Left",
-      "Position": [0.4375, 0.14, 0.5625],
+      "Position": [
+        0.4375,
+        0.14,
+        0.5625
+      ],
       "Radius": 0.14,
       "Width": 0.06
     },
     {
       "Side": "Right",
-      "Position": [-0.4375, 0.14, 0.5625],
+      "Position": [
+        -0.4375,
+        0.14,
+        0.5625
+      ],
       "Radius": 0.14,
       "Width": 0.06
     },
     {
       "Side": "Left",
-      "Position": [0.5156, 0.22, -0.3125],
+      "Position": [
+        0.5156,
+        0.22,
+        -0.3125
+      ],
       "Radius": 0.22,
       "Width": 0.06
     },
     {
       "Side": "Right",
-      "Position": [-0.5156, 0.22, -0.3125],
+      "Position": [
+        -0.5156,
+        0.22,
+        -0.3125
+      ],
       "Radius": 0.22,
       "Width": 0.06
     }
@@ -83,6 +103,32 @@
     "BulletRamps": {
       "MaxRun": 3.0,
       "RunPerRise": 2.0
+    },
+    "Model": "Wheeled",
+    "RigidSuspension": true,
+    "CanJump": true,
+    "Transmission": {
+      "DriveKind": "ElectricDirect",
+      "EnginePowerKw": 2.4,
+      "PeakTorqueNm": 18.0,
+      "IdleRpm": 0.0,
+      "PeakTorqueRpm": 1200.0,
+      "RedlineRpm": 4800.0,
+      "ForwardGears": [
+        1.0
+      ],
+      "ReverseGears": [
+        1.0
+      ],
+      "Efficiency": 0.92,
+      "TorqueConverterRatio": 1.15,
+      "MaxForwardSpeedMps": 14.5,
+      "MaxReverseSpeedMps": 7.0,
+      "DragAreaM2": 0.45,
+      "RollingResistance": 0.015,
+      "MaxBrakeDecelMps2": 11.0,
+      "SteeringResponseSeconds": 0.11,
+      "LowSpeedAgilityBoost": 1.45
     }
   }
 }

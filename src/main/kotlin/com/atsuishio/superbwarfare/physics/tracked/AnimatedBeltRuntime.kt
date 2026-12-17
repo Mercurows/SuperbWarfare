@@ -24,8 +24,16 @@ import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.atsuishio.superbwarfare.physics.DriveFrame
 import com.atsuishio.superbwarfare.physics.GroundDynamicsControl
 import com.atsuishio.superbwarfare.physics.RigidState
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsRenderState
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSpec
 import com.atsuishio.superbwarfare.physics.VehiclePoseGuard
+import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
+import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
+import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
+import com.atsuishio.superbwarfare.physics.ground.ResolvedCornerSuspension
 import com.atsuishio.superbwarfare.physics.joml
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterController
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterInput
@@ -64,6 +72,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import kotlin.math.exp
 
 /**
@@ -141,6 +150,8 @@ internal class AnimatedBeltRuntime(
     private var lastResolvedStamp: SubstepStamp? = null
 
     private val driveController = TrackedDriveController.Controller()
+    private val transmission: GroundTransmission
+    private var lastTransmission: GroundTransmissionOutput
     private val amphibious: AmphibiousWaterController? = vehicle.amphibiousSpec?.let { AmphibiousWaterController(it) }
     private val currentAmphibiousInput = AmphibiousWaterInput()
     private var hasAmphibiousInput = false
@@ -254,6 +265,8 @@ internal class AnimatedBeltRuntime(
         val supportMotion = TrackedContactDrive.SupportMotion()
 
         val springs = ArrayList<MultiBodyAttachment>(roads.size)
+        val resolvedSuspensions = ArrayList<ResolvedCornerSuspension>(roads.size)
+        val damperRows = ArrayList<MultiBodyAttachment?>(roads.size)
         var softBeltRow: MultiBodyAttachment? = null
         var hardBeltRow: MultiBodyAttachment? = null
         val wheelLinks = wheels.map { it.link }.toIntArray()
@@ -449,6 +462,26 @@ internal class AnimatedBeltRuntime(
         val baseMaterial = linkMaterial(hullShape, baseMassKg.toFloat())
         baseInertia = baseMaterial.inertia()
         definition = MultiBodyDefinition(baseMaterial, anchored, true, links)
+
+        val driveWheelRadiusM = sides.values.map { it.driveRadius }.average().coerceAtLeast(0.18)
+        val txSpec = vehicle.transmissionSpec ?: GroundTransmissionResolver.resolve(
+            config = vehicle.settings.transmission,
+            vehicleMassKg = totalTreeMassKg,
+            driveWheelRadiusM = driveWheelRadiusM,
+            isTracked = true,
+            isElectricDefault = false,
+            defaultMaxForwardSpeedMps = spec.drivetrain.maxSpeedMps,
+            defaultMaxReverseSpeedMps = (spec.drivetrain.maxSpeedMps * 0.42).coerceAtLeast(4.0),
+            defaultSteeringResponseSeconds = spec.drivetrain.steerTimeSeconds,
+            defaultPivotSpeedMps = spec.drivetrain.pivotSpeedMps,
+            defaultRollingResistance = spec.drivetrain.rollingResistance,
+            defaultMaxBrakeDecelMps2 = spec.drivetrain.brakeMps2 ?: 7.5,
+            gravity = GRAVITY,
+        )
+        transmission = GroundTransmission(txSpec)
+        lastTransmission = transmission.step(
+            GroundTransmissionInput(0.0, 0.0, brake = false, powered = false, 0.0, 0.0, 1.0, nominalStepSeconds),
+        )
     }
 
     override fun place(center: Vec3, state: RigidState, turretYaw: Float, barrelPitch: Float) {
@@ -566,16 +599,58 @@ internal class AnimatedBeltRuntime(
 
         for (layout in sides.values) {
             layout.springs.clear()
+            layout.resolvedSuspensions.clear()
+            layout.damperRows.clear()
+            val wheelSide = if (layout.side == TrackedSide.LEFT) WheelSide.LEFT else WheelSide.RIGHT
             for (wheel in layout.roads) {
                 val row = requireNotNull(wheel.mount.springRow) {
                     "Sprung road wheel ${wheel.spec.bone} lacks a SuspensionRowSpec"
                 }
-                val stiffness = row.stiffnessNPerM.toDouble() * sprungScale
-                val damping = TrackedSuspensionSprings.jointDamping(row).toDouble() * sprungScale
-                val maxForce = row.maxForceN.toDouble() * sprungScale
+                val isFrontRoad = wheel.roadOrdinal == 0
+                val isRearRoad = wheel.roadOrdinal == layout.roads.lastIndex
+                val baseStiffness = row.stiffnessNPerM.toDouble() * sprungScale
+                val baseCompDamping = row.compressionDampingNsPerM.toDouble() * sprungScale
+                val baseRebDamping = row.reboundDampingNsPerM.toDouble() * sprungScale
+                val baseMaxForce = row.maxForceN.toDouble() * sprungScale
+                val baseStaticSag = row.staticSagM.toDouble()
+                val staticLoadN = (baseStiffness * baseStaticSag).coerceAtLeast(100.0)
+                val defaults = CornerSuspensionDefaults(
+                    stiffnessNPerM = baseStiffness,
+                    compressionDampingNsPerM = baseCompDamping,
+                    reboundDampingNsPerM = baseRebDamping,
+                    limitUpM = wheel.mount.limitUpM,
+                    limitDownM = wheel.mount.limitDownM,
+                    staticSagM = baseStaticSag,
+                    maxForceN = baseMaxForce,
+                )
+                val hasMatchedRule = vehicle.settings.suspensionParts.any {
+                    it.matches(wheel.spec.bone, wheelSide, wheel.roadOrdinal, isFrontRoad, isRearRoad)
+                }
+                val resolved = GroundSuspensionResolver.resolveCorner(
+                    vehicleRigid = vehicle.rigidSuspension,
+                    defaults = defaults,
+                    overrides = vehicle.settings.suspensionParts,
+                    partName = wheel.spec.bone,
+                    wheelSide = wheelSide,
+                    wheelIndex = wheel.roadOrdinal,
+                    isFront = isFrontRoad,
+                    isRear = isRearRoad,
+                    staticLoadN = staticLoadN,
+                    gravity = GRAVITY,
+                    maxSafeTravelM = max(wheel.mount.limitUpM, wheel.mount.limitDownM).coerceAtLeast(0.35),
+                    partLabel = "${spec.vehicleId}/${wheel.spec.bone}",
+                )
+                layout.resolvedSuspensions.add(resolved)
+
+                val applyResolved = resolved.rigid || hasMatchedRule
+                val stiffness = if (applyResolved) resolved.stiffnessNPerM else baseStiffness
+                val damping = if (applyResolved) resolved.baseDampingNsPerM else TrackedSuspensionSprings.jointDamping(row).toDouble() * sprungScale
+                val maxForce = if (applyResolved) resolved.maxForceN else baseMaxForce
                 // Wheel links are placed at restCenter = bindCenter + staticSagM, so
                 // unloaded spring equilibrium sits at q = -staticSagM.
-                val restPosition = -row.staticSagM.toDouble()
+                val restPosition = if (applyResolved) resolved.restPositionM else -baseStaticSag
+                val limitDown = if (applyResolved) resolved.limitDownM else wheel.mount.limitDownM
+                val limitUp = if (applyResolved) resolved.limitUpM else wheel.mount.limitUpM
                 val spring = MultiBodyAttachment.suspension(
                     current, tree, wheel.link, stiffness, damping, restPosition, maxForce,
                 )
@@ -584,10 +659,17 @@ internal class AnimatedBeltRuntime(
 
                 val limit = MultiBodyAttachment.prismaticLimit(
                     current, tree, wheel.link,
-                    -wheel.mount.limitDownM, wheel.mount.limitUpM,
+                    -limitDown, limitUp,
                     maxForce * nominalStepSeconds,
                 )
                 bindings.addLast(limit)
+
+                val damperRow = if (applyResolved && !resolved.rigid && resolved.extraReboundDampingNsPerM > 1.0) {
+                    MultiBodyAttachment.weightedRow(current, tree).also { bindings.addLast(it) }
+                } else {
+                    null
+                }
+                layout.damperRows.add(damperRow)
             }
 
             val softRow = MultiBodyAttachment.weightedRow(current, tree)
@@ -718,14 +800,19 @@ internal class AnimatedBeltRuntime(
         val prevStamp = lastResolvedStamp
         var frontGrounded = false
         var rearGrounded = false
+        var groundedWheels = 0
+        var totalWheels = 0
         for (layout in sides.values) {
             val midOrdinal = layout.wheels.size / 2
+            totalWheels += layout.wheels.size
             for (i in layout.wheels.indices) {
                 if (prevStamp != null && layout.wheelNormalStamps[i] == prevStamp && layout.wheelSupportImpulses[i] > 0.0) {
+                    groundedWheels++
                     if (i < midOrdinal) frontGrounded = true else rearGrounded = true
                 }
             }
         }
+        val groundedFraction = if (totalWheels > 0) groundedWheels.toDouble() / totalWheels else 0.0
         if (frontGrounded || rearGrounded) airborneSeconds = 0.0 else airborneSeconds += dt
 
         val leftSide = sides.getValue(TrackedSide.LEFT)
@@ -750,6 +837,7 @@ internal class AnimatedBeltRuntime(
         var rightMeasuredSpeed = centerSpeed
         var leftFullSpeed = centerSpeed
         var rightFullSpeed = centerSpeed
+        var effectiveDrivetrain = spec.drivetrain
         if (!anchored && !overturned) {
             val axleSpeedPerMeter = base.angularVelocity().cross(axle).dot(forward)
             // 传入 upAxis 剥离冲坡抬头/落地低头的俯仰角速度寄生项（保留偏航差速），
@@ -765,22 +853,68 @@ internal class AnimatedBeltRuntime(
             ) to TrackedContactDrive.conservativeDriveSpeed(
                 command.throttle, rightMeasuredSpeed, rightFullSpeed, pitchRateRadPerS,
             )
-            val drivetrain = spec.drivetrain
             if (command.powered && !driveWasPowered) {
                 driveController.reset()
+                transmission.reset()
                 TrackedContactKernel.resolve(
-                    driveController, TrackedDriveCommand.COAST, drivetrain, dt, travelSpeeds,
+                    driveController, TrackedDriveCommand.COAST, spec.drivetrain, dt, travelSpeeds,
                 )
             }
             driveWasPowered = command.powered
+            val tx = transmission.step(
+                GroundTransmissionInput(
+                    throttle = command.throttle.toDouble(),
+                    steer = command.steer.toDouble(),
+                    brake = command.brake,
+                    powered = command.powered,
+                    forwardSpeedMps = centerSpeed,
+                    forwardSlopeSin = if (crestingUnload) 0.0 else rawRise,
+                    groundedFraction = groundedFraction,
+                    dt = dt,
+                ),
+            )
+            lastTransmission = tx
+            val effectiveCommand = if (tx.reversingBrake) {
+                command.copy(throttle = 0f, brake = true)
+            } else {
+                command
+            }
+            val pivotSteer = command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
+            val baseMaxDriveTorque = spec.drivetrain.maxDriveTorqueNm
+            val sideTorqueFromTx = tx.maxWheelTorqueNm * 0.55
+            val dynamicSideDriveTorque = if (pivotSteer) {
+                max(sideTorqueFromTx, baseMaxDriveTorque * 0.65)
+            } else {
+                max(sideTorqueFromTx, baseMaxDriveTorque * 0.30)
+            }
+            val slopeAccelFloor = if (abs(rawRise) > 0.06) min(spec.drivetrain.accelMps2 ?: 3.5, 2.2) else 0.75
+            val effectiveAccel = if (abs(effectiveCommand.throttle) > 0.02f && !effectiveCommand.brake) {
+                max(tx.availableAccelMps2, slopeAccelFloor)
+            } else {
+                spec.drivetrain.accelMps2 ?: max(tx.availableAccelMps2, 2.5)
+            }
+            val effectivePivot = (transmission.spec.pivotSpeedMps * tx.steerAgilityScale)
+                .coerceIn(1.5, max(tx.directionalMaxSpeedMps * 0.65, 2.0))
+            effectiveDrivetrain = spec.drivetrain.copy(
+                maxDriveTorqueNm = dynamicSideDriveTorque,
+                maxSpeedMps = tx.directionalMaxSpeedMps.coerceAtLeast(1.2),
+                accelMps2 = effectiveAccel,
+                brakeMps2 = tx.brakeDecelMps2,
+                pivotSpeedMps = effectivePivot,
+                steerTimeSeconds = transmission.spec.steeringResponseSeconds,
+            )
             currentDemand = TrackedContactKernel.resolve(
-                driveController, command, drivetrain, dt, travelSpeeds,
+                driveController, effectiveCommand, effectiveDrivetrain, dt, travelSpeeds,
                 supportRise = if (crestingUnload) 0.0 else rawRise,
                 hullSpeedMps = centerSpeed,
                 unilateralDrive = true,
             )
         } else {
             driveWasPowered = false
+            transmission.reset()
+            lastTransmission = transmission.step(
+                GroundTransmissionInput(0.0, 0.0, brake = false, powered = false, 0.0, 0.0, groundedFraction, dt),
+            )
             currentDemand = TrackedDriveController.Demand.COAST
         }
 
@@ -873,13 +1007,35 @@ internal class AnimatedBeltRuntime(
             }
         }
 
+        // 滑行发动机制动阻力（非水中、着地、松油门时温和减速，避免履带像冰面无阻力滑行）
+        if (!anchored && !overturned && waterOut?.inWater != true &&
+            currentDemand.state == TrackedDriveController.DriveState.COAST &&
+            (frontGrounded || rearGrounded) && abs(centerSpeed) > 0.25 && lastTransmission.engineBrakeForceN > 1.0
+        ) {
+            val dragForce = min(
+                lastTransmission.engineBrakeForceN * groundedFraction.coerceIn(0.35, 1.0),
+                totalTreeMassKg * abs(centerSpeed) / max(dt, 1.0e-3) * 0.25,
+            )
+            val dragSign = if (centerSpeed > 0.0) -1.0 else 1.0
+            tree.addBaseForce(
+                Vector3f(
+                    (forward.x() * dragForce * dragSign).toFloat(),
+                    (forward.y() * dragForce * dragSign).toFloat(),
+                    (forward.z() * dragForce * dragSign).toFloat(),
+                ),
+            )
+        }
+
         passiveWheels = !anchored && !overturned && currentDemand.state == TrackedDriveController.DriveState.COAST
         val pivot = command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
         val lateralMu = if (pivot) PIVOT_LATERAL_GROUSER_FRICTION else LATERAL_GROUSER_FRICTION
         val torque = if (currentDemand.state == TrackedDriveController.DriveState.BRAKE) {
             spec.drivetrain.maxBrakeTorqueNm
-        } else spec.drivetrain.maxDriveTorqueNm
+        } else effectiveDrivetrain.maxDriveTorqueNm
         val maxCrestImpulse = spec.massKg * GRAVITY * CREST_FORCE_MULTIPLIER * dt
+        val jointPositions = kin.jointPositions()
+        val jointVelocities = kin.jointVelocities()
+        val horizSpeedMps = kotlin.math.hypot(base.velocity().x(), base.velocity().z())
         var probeAccumNanos = 0L
         val travelDirSign = if (command.throttle < -1.0e-3f) -1.0 else 1.0
         val nearbyGrade = surface?.hasNearbyGradeChange(
@@ -902,7 +1058,7 @@ internal class AnimatedBeltRuntime(
             val sideSteady = if (layout.side == TrackedSide.LEFT) currentDemand.leftSteadySpeedMps else currentDemand.rightSteadySpeedMps
             val sideMeasured = if (layout.side == TrackedSide.LEFT) leftMeasuredSpeed else rightMeasuredSpeed
             val sideFull = if (layout.side == TrackedSide.LEFT) leftFullSpeed else rightFullSpeed
-            val driveSign = if (!anchored && !overturned && command.powered && !command.brake) {
+            val driveSign = if (!anchored && !overturned && command.powered && !command.brake && !lastTransmission.reversingBrake) {
                 TrackedContactDrive.driveGroupDirection(
                     currentDemand.state, sideTarget, sideSteady, sideMeasured,
                     slopeEngaged = slopeEngaged,
@@ -918,6 +1074,24 @@ internal class AnimatedBeltRuntime(
                 val worldPos = kin.position(road.link)
                 val q = (worldPos.subtract(base.position())).dot(up) - road.restCenter.y
                 layout.droops[i] = -q
+                val damperRow = layout.damperRows.getOrNull(i)
+                val resolvedSusp = layout.resolvedSuspensions.getOrNull(i)
+                if (damperRow != null && resolvedSusp != null && !resolvedSusp.rigid && resolvedSusp.extraReboundDampingNsPerM > 1.0) {
+                    val qJoint = if (road.link < jointPositions.size) jointPositions[road.link] else q
+                    val qdJoint = if (road.link < jointVelocities.size) jointVelocities[road.link] else 0.0
+                    GroundDynamicsControl.updateAsymmetricSuspensionRow(
+                        row = damperRow,
+                        link = road.link,
+                        q = qJoint,
+                        qd = qdJoint,
+                        limitUpM = resolvedSusp.limitUpM,
+                        stiffnessNPerM = resolvedSusp.stiffnessNPerM,
+                        extraReboundDampingNsPerM = resolvedSusp.extraReboundDampingNsPerM,
+                        maxForceN = resolvedSusp.maxForceN,
+                        dt = dt,
+                        horizSpeedMps = horizSpeedMps,
+                    )
+                }
             }
 
             val bare = BeltLoopSolver.taut(layout.loopSpec, layout.droops, BeltObstacles.NONE)
@@ -962,7 +1136,7 @@ internal class AnimatedBeltRuntime(
             // 所有斜坡（abs(rawRise) > 0.06）及 10 m/s 以下的 1 格宽平台连续爬坡均保持完整路径牵引不限幅。
             val flatHighSpeedLanding = abs(rawRise) <= 0.06 && abs(centerSpeed) > 10.0
             val pathTarget = if (flatHighSpeedLanding) {
-                val flatStepCap = (spec.drivetrain.accelMps2 ?: 3.5) * dt
+                val flatStepCap = (effectiveDrivetrain.accelMps2 ?: spec.drivetrain.accelMps2 ?: 3.5) * dt
                 val hullSideSpeed = centerSpeed + (base.angularVelocity().cross(axle).dot(forward)) * layout.compiled.belt.centerPlaneX
                 target.coerceIn(hullSideSpeed - flatStepCap, hullSideSpeed + flatStepCap)
             } else {
@@ -1422,6 +1596,27 @@ internal class AnimatedBeltRuntime(
         )
     }
 
+    override fun captureRunningGear(
+        frame: Long,
+        update: Long,
+        seconds: Double,
+        base: MultiBodyQueries.PointState,
+        rotation: Quaternionf,
+    ): VehiclePhysicsRenderState {
+        val render = captureRenderState(frame, update, seconds, base, rotation)
+        return VehiclePhysicsRenderState(
+            wheels = render.wheelStates(),
+            tracked = render,
+            gear = lastTransmission.gear,
+            engineRpm = lastTransmission.engineRpm.toFloat(),
+        )
+    }
+
+    internal fun currentGear(): Int = lastTransmission.gear
+    internal fun engineRpm(): Double = lastTransmission.engineRpm
+    internal fun resolvedSuspension(side: TrackedSide, roadOrdinal: Int): ResolvedCornerSuspension? =
+        sides[side]?.resolvedSuspensions?.getOrNull(roadOrdinal)
+
     override fun captureRenderState(
         frame: Long,
         update: Long,
@@ -1699,9 +1894,12 @@ internal class AnimatedBeltRuntime(
         queries = null
         prevSupportNormalImpulseNs = 0.0
         driveWasPowered = false
+        transmission.reset()
         currentDemand = TrackedDriveController.Demand.COAST
         for (layout in sides.values) {
             layout.springs.clear()
+            layout.resolvedSuspensions.clear()
+            layout.damperRows.clear()
             layout.softBeltRow = null
             layout.hardBeltRow = null
             layout.crestSlots.clear()
