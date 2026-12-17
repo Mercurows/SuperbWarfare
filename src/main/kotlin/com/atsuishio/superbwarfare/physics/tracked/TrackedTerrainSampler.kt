@@ -250,13 +250,24 @@ object TrackedTerrainSampler {
         hash = hash * 31 + terrain.minRunM.hashCode()
         hash = hash * 31 + terrain.maxGrade.hashCode()
         hash = hash * 31 + terrain.shortenHighRamps.hashCode()
+        hash = hash * 31 + (if (terrain.speedGraded) 1 else 0)
+        if (terrain.speedGraded) {
+            hash = hash * 31 + quantized(terrain.lowSpeedMaxRunM)
+            hash = hash * 31 + quantized(terrain.midSpeedMaxRunM)
+            hash = hash * 31 + quantized(terrain.highSpeedMaxRunM)
+            hash = hash * 31 + quantized(terrain.highClimbTopRunM)
+        }
         // The planner hashes the resulting panels and strips, including local toe changes.
         val boxesReady = if (recordTimes == null) 0L else System.nanoTime()
-        // Whole-block rises and their supported approach surface depend on terrain
-        // geometry and vehicle climb limits, not the current vehicle pose. Keep one
-        // world-space plan in the cache and share its exact mesh across vehicle poses.
+        // Whole-block rises and their supported approach surface depend only on terrain
+        // geometry, climb policy and discrete speed band (0/1/2), never on chassis heading
+        // or fine speed jitter. Share one static world-space plan per speed band across vehicles.
         val local = rampGate?.takeIf { it.exclusion != null && it.allowNewRamps }
-        val planningGate = if (local != null) RampGate.WORLD else rampGate
+        val planningGate = if (local != null) {
+            if (terrain.speedGraded) RampGate.worldForSpeedBand(local.speedBand) else RampGate.WORLD
+        } else {
+            rampGate
+        }
         val input = if (cache != null) PlanInput(region, terrain, planningGate, hash, boxes) else null
         val cached = if (input != null) cache?.planned(input) else null
         fun build(
@@ -329,8 +340,8 @@ object TrackedTerrainSampler {
      */
     internal class SectionCache {
         private val tiles = TrackedTerrainTiles.Cache()
-        private val planned = object : LinkedHashMap<PlanInput, TerrainMeshPlan>(128, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PlanInput, TerrainMeshPlan>) = size > 128
+        private val planned = object : LinkedHashMap<PlanInput, TerrainMeshPlan>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<PlanInput, TerrainMeshPlan>) = size > 256
         }
 
         @Synchronized
@@ -341,8 +352,8 @@ object TrackedTerrainSampler {
             planned[input] = plan
         }
 
-        private val meshes = object : LinkedHashMap<Long, TerrainMeshPlan>(64, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, TerrainMeshPlan>): Boolean = size > 64
+        private val meshes = object : LinkedHashMap<Long, TerrainMeshPlan>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, TerrainMeshPlan>): Boolean = size > 128
         }
 
         // Only share the immutable spatial queries and tiles. Request ids, revision

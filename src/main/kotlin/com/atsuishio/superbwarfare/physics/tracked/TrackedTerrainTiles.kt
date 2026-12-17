@@ -49,19 +49,46 @@ internal object TrackedTerrainTiles {
     }
     private class Triangle(val identity: LongArray, val world: DoubleArray, val isRamp: Boolean)
 
-    /** World-space tile reuse across overlapping windows. Match the same identity as the native pool. */
+    /**
+     * World-space tile reuse across overlapping windows and discrete speed bands.
+     * Each 4x4x4 m cell keeps up to [MAX_VARIANTS_PER_KEY] distinct static variants
+     * (e.g. speed bands 0 / 1 / 2) simultaneously so band transitions and multi-speed
+     * fleets hit the cache without recomputing normals or allocating vertex buffers.
+     */
     class Cache {
-        private val tiles = object : LinkedHashMap<Key, Tile>(2048, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, Tile>): Boolean = size > 2048
+        private val tiles = object : LinkedHashMap<Key, ArrayList<Tile>>(2048, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, ArrayList<Tile>>): Boolean = size > 2048
         }
 
         @Synchronized
-        fun lookup(key: Key, identity: LongArray, hasRamps: Boolean): Tile? =
-            tiles[key]?.takeIf { it.hasRamps == hasRamps && it.identity.contentEquals(identity) }
+        fun lookup(key: Key, identity: LongArray, hasRamps: Boolean): Tile? {
+            val variants = tiles[key] ?: return null
+            for (i in 0 until variants.size) {
+                val candidate = variants[i]
+                if (candidate.hasRamps == hasRamps && candidate.identity.contentEquals(identity)) {
+                    return candidate
+                }
+            }
+            return null
+        }
 
         @Synchronized
         fun store(tile: Tile) {
-            tiles[tile.key] = tile
+            val variants = tiles.getOrPut(tile.key) { ArrayList(2) }
+            for (i in 0 until variants.size) {
+                if (variants[i].sameGeometry(tile)) {
+                    variants[i] = tile
+                    return
+                }
+            }
+            if (variants.size >= MAX_VARIANTS_PER_KEY) {
+                variants.removeAt(0)
+            }
+            variants.add(tile)
+        }
+
+        private companion object {
+            const val MAX_VARIANTS_PER_KEY = 4
         }
     }
 

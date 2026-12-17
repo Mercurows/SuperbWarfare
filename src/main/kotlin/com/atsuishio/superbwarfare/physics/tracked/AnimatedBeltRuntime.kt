@@ -471,7 +471,7 @@ internal class AnimatedBeltRuntime(
             isTracked = true,
             isElectricDefault = false,
             defaultMaxForwardSpeedMps = spec.drivetrain.maxSpeedMps,
-            defaultMaxReverseSpeedMps = (spec.drivetrain.maxSpeedMps * 0.42).coerceAtLeast(4.0),
+            defaultMaxReverseSpeedMps = (spec.drivetrain.maxSpeedMps * 0.70).coerceAtLeast(6.0),
             defaultSteeringResponseSeconds = spec.drivetrain.steerTimeSeconds,
             defaultPivotSpeedMps = spec.drivetrain.pivotSpeedMps,
             defaultRollingResistance = spec.drivetrain.rollingResistance,
@@ -887,11 +887,11 @@ internal class AnimatedBeltRuntime(
             } else {
                 max(sideTorqueFromTx, baseMaxDriveTorque * 0.30)
             }
-            val slopeAccelFloor = if (abs(rawRise) > 0.06) min(spec.drivetrain.accelMps2 ?: 3.5, 2.2) else 0.75
+            val slopeAccelFloor = if (abs(rawRise) > 0.06) min(spec.drivetrain.accelMps2 ?: 4.5, 3.0) else 1.35
             val effectiveAccel = if (abs(effectiveCommand.throttle) > 0.02f && !effectiveCommand.brake) {
                 max(tx.availableAccelMps2, slopeAccelFloor)
             } else {
-                spec.drivetrain.accelMps2 ?: max(tx.availableAccelMps2, 2.5)
+                spec.drivetrain.accelMps2 ?: max(tx.availableAccelMps2, 3.5)
             }
             val effectivePivot = (transmission.spec.pivotSpeedMps * tx.steerAgilityScale)
                 .coerceIn(1.5, max(tx.directionalMaxSpeedMps * 0.65, 2.0))
@@ -1063,6 +1063,11 @@ internal class AnimatedBeltRuntime(
                     currentDemand.state, sideTarget, sideSteady, sideMeasured,
                     slopeEngaged = slopeEngaged,
                     measuredFullSpeedMps = sideFull,
+                    oppositeTargetSpeedMps = if (layout.side == TrackedSide.LEFT) {
+                        currentDemand.rightTargetSpeedMps
+                    } else {
+                        currentDemand.leftTargetSpeedMps
+                    },
                 )
             } else {
                 0
@@ -1533,6 +1538,11 @@ internal class AnimatedBeltRuntime(
         }
         prevSupportNormalImpulseNs = totalSupportNormalNs
         lastSupportSummary = "wheels=$wheelContacts crests=$activeCrests"
+    }
+
+    override fun wakeUp() {
+        queries?.wakeUp()
+        chassis.activate(true)
     }
 
     override fun baseMotion(): MultiBodyQueries.PointState = checkNotNull(queries).point(BASE_POINT)

@@ -502,8 +502,7 @@
     "BulletRamps": {
       "MaxClimb": 2.0,
       "MinRun": 0.5,
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/ztz_99a.geo.json",
@@ -781,8 +780,8 @@
         "BulletRamps": {
           "Enabled": true,
           "MaxClimb": 2.0,
-          "Step": 2.0,
-          "RunPerRise": 0.9
+          "Step": 3.0,
+          "SpeedGraded": true
         },
         "WindowRadius": 12,
         "VerticalAbove": 8,
@@ -853,10 +852,10 @@
       "Drivetrain": {
         "MaxDriveTorque": 223000.0,
         "MaxBrakeTorque": 360000.0,
-        "MaxSpeed": 15.6,
+        "MaxSpeed": 22.0,
         "Differential": 1.7,
         "PivotSpeed": 3.5,
-        "Accel": 3.5,
+        "Accel": 4.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5
@@ -875,14 +874,8 @@
         "SlipHoldBandDeg": 2.0
       },
       "BarrelRecoil": {
-        "RecoilMassKg": 2400.0,
+        "RecoilFactor": 1.0,
         "MaxStrokeM": 0.55,
-        "StiffnessNPerM": 260000.0,
-        "RecoilDampingNsPerM": 52000.0,
-        "ReturnDampingNsPerM": 82000.0,
-        "PreloadN": 12000.0,
-        "MaxForceN": 800000.0,
-        "RecoilImpulseNs": 38000.0,
         "RecoilBone": "barrel_action"
       },
       "ChassisOrigin": [
@@ -893,7 +886,7 @@
     },
     "Transmission": {
       "DriveKind": "Tracked",
-      "EnginePowerKw": 1120.0,
+      "EnginePowerKw": 2550.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1450.0,
       "RedlineRpm": 2200.0,
@@ -906,15 +899,15 @@
         0.96
       ],
       "ReverseGears": [
-        4.2,
-        2.15
+        3.2,
+        1.32
       ],
-      "Efficiency": 0.8,
+      "Efficiency": 0.85,
       "TorqueConverterRatio": 1.85,
-      "MaxForwardSpeedMps": 19.4,
-      "MaxReverseSpeedMps": 9.5,
-      "DragAreaM2": 4.4,
-      "RollingResistance": 0.048,
+      "MaxForwardSpeedMps": 22.0,
+      "MaxReverseSpeedMps": 15.5,
+      "DragAreaM2": 3.6,
+      "RollingResistance": 0.02,
       "MaxBrakeDecelMps2": 7.5,
       "PivotSpeedMps": 4.2,
       "SteeringResponseSeconds": 0.24,

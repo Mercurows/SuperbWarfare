@@ -81,6 +81,9 @@ class GunProp<T, R>(
         val RECOIL_FORCE = plainProp(DefaultGunData::recoilForce)
 
         @JvmField
+        val RECOIL_FACTOR = plainProp(DefaultGunData::recoilFactor)
+
+        @JvmField
         val SNEAK_KNOCKBACK_RESISTANCE = plainProp(DefaultGunData::sneakKnockbackResistance)
 
         @JvmField

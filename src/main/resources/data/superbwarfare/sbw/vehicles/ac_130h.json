@@ -170,6 +170,7 @@
       "ProjectileLife": 40,
       "NaturalCooldown": 1,
       "Spread": 0.5,
+      "RecoilFactor": 0.35,
       "Name": "weapon.superbwarfare.25mm_cannon_he",
       "Crosshair": "@AC130Gun",
       "CrosshairColor": "0xFFFFFF",

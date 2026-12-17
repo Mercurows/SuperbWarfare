@@ -220,6 +220,20 @@ object VehiclePhysics {
         return body.renderState.articulation
     }
 
+    /** 从 [GunData] 提取当前武器的弹道参数与独立后坐力系数，供 [WeaponRecoilFormula] 统一计算。 */
+    internal fun ballisticsInputOf(gunData: GunData, projectileAmount: Int): WeaponBallisticsInput {
+        val rawFactor = gunData.get(GunProp.RECOIL_FACTOR).toDouble()
+        return WeaponBallisticsInput(
+            damage = gunData.get(GunProp.DAMAGE),
+            explosionDamage = gunData.get(GunProp.EXPLOSION_DAMAGE),
+            explosionRadius = gunData.get(GunProp.EXPLOSION_RADIUS),
+            velocity = gunData.get(GunProp.VELOCITY),
+            projectileAmount = projectileAmount,
+            recoilFactor = if (rawFactor >= 0.0) rawFactor else null,
+            legacyRecoilForce = gunData.get(GunProp.RECOIL_FORCE).toDouble(),
+        )
+    }
+
     /**
      * Whether a shot of [gunData] strokes the barrel's recoil slide: a main-barrel-mounted gun
      * (either `Transform: "Barrel"` / `"Barrel:<mainId>"` or a muzzle bone under the main turret
@@ -227,7 +241,9 @@ object VehiclePhysics {
      * filter share it.
      */
     fun drivesRecoilSlide(gunData: GunData, vehicle: VehicleEntity? = null): Boolean {
-        if (gunData.get(GunProp.RECOIL_FORCE).toDouble() < SLIDE_RECOIL_FORCE) return false
+        val factor = gunData.get(GunProp.RECOIL_FACTOR)
+        val effective = if (factor.isFinite() && factor >= 0f) factor else gunData.get(GunProp.RECOIL_FORCE)
+        if (!effective.isFinite() || effective < SLIDE_RECOIL_FORCE) return false
         val shootPos = gunData.get(GunProp.SHOOT_POS)
         val mainTurret = vehicle?.mainTurretRuntime()
         val mainId = mainTurret?.def?.id ?: "main"
@@ -1315,6 +1331,13 @@ object VehiclePhysics {
     }
 
     /**
+     * 判定某空中载具 OBB 骨骼是否属于独立起落架/机轮碰撞盒。
+     * 当空中载具已解析出独立 `Wheels` 起落架站位时，跳过此类静态 OBB 盒以防止与缓冲起落架双套打架。
+     */
+    internal fun isAirLandingGearObbBone(bone: String): Boolean =
+        bone.contains("gear", ignoreCase = true) || bone.contains("wheel", ignoreCase = true)
+
+    /**
      * 纯局部 OBB → Bullet [CollisionPart] 解析器（免疫实体朝向 `yRot/yRotO`、俯仰、滚转与瞬时动画污染，
      * 与 SBW 原版载具 OBB 局部几何 1:1 对齐，支持任意附属模组载具）。
      */
@@ -1373,8 +1396,8 @@ object VehiclePhysics {
                 info.part == OBB.Part.WHEEL_LEFT ||
                 info.part == OBB.Part.WHEEL_RIGHT
             ) continue
-            // Only omit gear when the wheel assembly actually has stations to carry it.
-            if (separateGear && bone != null && bone.contains("gear", ignoreCase = true)) continue
+            // Only omit gear/wheel OBBs when the air landing-gear assembly actually has stations to carry them.
+            if (separateGear && bone != null && isAirLandingGearObbBone(bone)) continue
 
             if (bone != null) {
                 val cubes = bindCubes(bone)
@@ -2089,36 +2112,60 @@ object VehiclePhysics {
     }
 
     /**
-     * Fires the recoil of one shot into a vehicle whose barrel slides on a physical recoil
-     * joint. Returns false when the vehicle has no such joint, so the caller keeps the
-     * ordinary [impulse] path; returning true means the shot's momentum is fully handled here.
+     * 统一经 [WeaponRecoilFormula] 计算单个载具武器的物理后坐冲量并施加到物理载具上。
      *
-     * A main gun (barrel-mounted, `RecoilForce` at least [SLIDE_RECOIL_FORCE]) drives the
-     * slide with the vehicle's authored recoil impulse. Lighter weapons keep their previous
-     * `RecoilForce * RecoilScale` kick, applied to the gun mount without moving the barrel.
+     * - 支持同一载具上的每个武器独立配置 `RecoilFactor`（或兼容旧 `RecoilForce`）；
+     * - 拥有物理炮管滑轨且该武器挂载于主炮架时，按滑轨/炮架通道驱动真实驻退复进；
+     * - 其余武器与无滑轨载具（轮式、空载、舰艇、固定炮台等）在对应炮口世界位置施加真实冲量。
      */
-    fun fireRecoil(entity: Entity, gunData: GunData, shootVec: Vec3, position: Vec3): Boolean {
-        if (entity.level().isClientSide) return false
-        val body = bodies[entity]?.takeIf { it.ready && it.hasRecoilSlide } ?: return false
-        val recoil = body.spec.barrelRecoil ?: return false
-        val force = gunData.get(GunProp.RECOIL_FORCE).toDouble()
-        val vehicle = entity as? VehicleEntity
-        val drivesSlide = drivesRecoilSlide(gunData, vehicle)
-        val mainId = vehicle?.mainTurretRuntime()?.def?.id ?: "main"
-        val shootPos = gunData.get(GunProp.SHOOT_POS)
-        val onBarrel = drivesSlide || shootPos.directions.any {
-            it.equals("Barrel", ignoreCase = true) || it.equals("Barrel:$mainId", ignoreCase = true)
+    @JvmOverloads
+    fun fireRecoil(
+        entity: Entity,
+        gunData: GunData,
+        shootVec: Vec3,
+        position: Vec3,
+        projectileAmount: Int = gunData.get(GunProp.PROJECTILE_AMOUNT),
+    ): Boolean {
+        if (entity.level().isClientSide || shootVec.lengthSqr() < 1.0e-12) return false
+        val body = bodies[entity]?.takeIf { it.ready } ?: return false
+        val ballistics = ballisticsInputOf(gunData, projectileAmount)
+        val vehicleFactor = WeaponRecoilFormula.resolveVehicleFactor(body.settings)
+        val recoilDir = shootVec.normalize().scale(-1.0)
+        val recoil = body.spec.barrelRecoil
+        if (body.hasRecoilSlide && recoil != null) {
+            val vehicle = entity as? VehicleEntity
+            val drivesSlide = drivesRecoilSlide(gunData, vehicle)
+            val mainId = vehicle?.mainTurretRuntime()?.def?.id ?: "main"
+            val shootPos = gunData.get(GunProp.SHOOT_POS)
+            val onBarrel = drivesSlide || shootPos.directions.any {
+                it.equals("Barrel", ignoreCase = true) || it.equals("Barrel:$mainId", ignoreCase = true)
+            }
+            val impulseNs = WeaponRecoilFormula.computeShotImpulseNs(
+                weapon = ballistics,
+                vehicleRecoilFactor = vehicleFactor,
+                slideRecoilFactor = if (drivesSlide) recoil.recoilFactor else null,
+                explicitSlideImpulseNs = if (drivesSlide && recoil.useExplicitImpulse) recoil.recoilImpulseNs else null,
+            )
+            if (impulseNs > 0.0) {
+                body.fireRecoil(
+                    TreeImpulseEvent.Recoil(
+                        impulseNs = impulseNs,
+                        worldDirection = recoilDir,
+                        worldPoint = position,
+                        drivesBarrelSlide = drivesSlide,
+                        onCradle = onBarrel,
+                    ),
+                )
+            }
+            return true
         }
-        val impulseNs = if (drivesSlide) recoil.recoilImpulseNs * force else force * body.settings.recoilScale
-        body.fireRecoil(
-            TreeImpulseEvent.Recoil(
-                impulseNs = impulseNs,
-                worldDirection = shootVec.normalize().scale(-1.0),
-                worldPoint = position,
-                drivesBarrelSlide = drivesSlide,
-                onCradle = onBarrel,
-            ),
+        val impulseNs = WeaponRecoilFormula.computeShotImpulseNs(
+            weapon = ballistics,
+            vehicleRecoilFactor = vehicleFactor,
         )
+        if (impulseNs > 0.0) {
+            body.impulse(recoilDir.scale(impulseNs), position)
+        }
         return true
     }
 
@@ -2143,7 +2190,10 @@ object VehiclePhysics {
         if (entity.level().isClientSide || !force.isFinite() || force <= 0.0 || direction.lengthSqr() < 1e-12) return
         val body = bodies[entity]?.takeIf { it.ready } ?: return
         val unitDir = direction.normalize()
-        val impulseNs = force * body.settings.recoilScale
+        val effectiveScale = WeaponRecoilFormula.resolveVehicleFactor(body.settings) *
+            WeaponRecoilFormula.LEGACY_RECOIL_SCALE_REFERENCE
+        val impulseNs = force * effectiveScale
+        if (impulseNs <= 0.0) return
         val point = muzzleWorldPos ?: entity.boundingBox.center
         if (body.hasRecoilSlide && strokeBarrelSlide) {
             body.fireRecoil(

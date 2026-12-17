@@ -101,16 +101,15 @@
   ],
   "Physics": {
     "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "Model": "Wheeled",
     "RigidSuspension": true,
     "CanJump": true,
     "Transmission": {
       "DriveKind": "ElectricDirect",
-      "EnginePowerKw": 2.4,
-      "PeakTorqueNm": 18.0,
+      "EnginePowerKw": 3.6,
+      "PeakTorqueNm": 26.0,
       "IdleRpm": 0.0,
       "PeakTorqueRpm": 1200.0,
       "RedlineRpm": 4800.0,
@@ -120,12 +119,12 @@
       "ReverseGears": [
         1.0
       ],
-      "Efficiency": 0.92,
+      "Efficiency": 0.93,
       "TorqueConverterRatio": 1.15,
-      "MaxForwardSpeedMps": 14.5,
-      "MaxReverseSpeedMps": 7.0,
-      "DragAreaM2": 0.45,
-      "RollingResistance": 0.015,
+      "MaxForwardSpeedMps": 19.0,
+      "MaxReverseSpeedMps": 10.5,
+      "DragAreaM2": 0.35,
+      "RollingResistance": 0.01,
       "MaxBrakeDecelMps2": 11.0,
       "SteeringResponseSeconds": 0.11,
       "LowSpeedAgilityBoost": 1.45

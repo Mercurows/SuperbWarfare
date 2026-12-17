@@ -263,7 +263,7 @@ object TrackedVehicleCompiler {
             compiled
         }
         val barrelRecoil = definition.barrelRecoil?.let { block ->
-            val (compiled, problems) = CompiledBarrelRecoil.compile(block)
+            val (compiled, problems) = CompiledBarrelRecoil.compile(block, definition.massKg)
             for (problem in problems) error("barrel-recoil", problem)
             compiled
         }

@@ -217,33 +217,29 @@ object GroundTransmissionResolver {
         val maxRev = (config?.maxReverseSpeedMps ?: defaultMaxReverseSpeedMps)
             .takeIf { it.isFinite() && it > 0.3 }
             ?.coerceIn(1.0, maxFwd)
-            ?: (maxFwd * if (kind == GroundDriveKind.TRACKED) 0.42 else 0.38).coerceIn(2.0, 14.0)
+            ?: (maxFwd * if (kind == GroundDriveKind.TRACKED) 0.70 else 0.65).coerceIn(2.0, 24.0)
 
-        // 真实世界推重比基线（kW/t）：
-        // - 轻型电驱（轮椅等 < 500 kg）：较高比功率保障轻快响应与 1:2 爬坡；
-        // - 轻型轮车（皮卡 2–5 t）：约 38–55 kW/t（50–75 hp/t）；
-        // - 中重型轮式装甲/军卡（10–30 t）：约 14–20 kW/t（19–27 hp/t）；
-        // - 履带主战坦克/步战（14–70 t）：约 15–22 kW/t（20–30 hp/t）。
+        // 地面载具充沛推重比基线（kW/t，兼顾档位感与爽快接近原版的加速手感）：
         val defaultPowerKw = when (kind) {
-            GroundDriveKind.ELECTRIC_DIRECT -> max(massKg * 0.045, 1.5)
+            GroundDriveKind.ELECTRIC_DIRECT -> max(massKg * 0.10, 2.8)
             GroundDriveKind.TRACKED -> {
                 val massTonnes = massKg / 1000.0
                 val kwPerTonne = when {
-                    massTonnes <= 20.0 -> 19.0
-                    massTonnes <= 60.0 -> 18.5
-                    else -> 15.0
+                    massTonnes <= 20.0 -> 48.0
+                    massTonnes <= 60.0 -> 45.0
+                    else -> 42.0
                 }
                 massTonnes * kwPerTonne
             }
             GroundDriveKind.WHEELED -> {
                 val massTonnes = massKg / 1000.0
                 val kwPerTonne = when {
-                    massTonnes <= 4.5 -> 44.0
-                    massTonnes <= 18.0 -> 16.5
-                    massTonnes <= 40.0 -> 13.5
-                    else -> 11.0
+                    massTonnes <= 4.5 -> 80.0
+                    massTonnes <= 18.0 -> 50.0
+                    massTonnes <= 40.0 -> 46.0
+                    else -> 42.0
                 }
-                max(massTonnes * kwPerTonne, 18.0)
+                max(massTonnes * kwPerTonne, 30.0)
             }
         }
         val powerKw = (config?.enginePowerKw ?: defaultPowerKw)
@@ -307,51 +303,58 @@ object GroundTransmissionResolver {
             ?.coerceIn(0.2, 100.0)
             ?: derivedFinalDrive
 
-        // 若未显式写倒挡速比，反推出恰好使倒挡红线对应 maxReverseSpeedMps 的倒挡速比（多倒挡时按等比分配）
+        // 若未显式写倒挡速比，反推出恰好使倒挡红线对应 maxReverseSpeedMps 的倒挡速比（多倒挡时按等比分配）；
+        // 若显式写了倒挡速比但最高倒挡红线低于 maxRev，自动等比例下调速比避免倒车提前撞红线断油。
         val revTopRatio = ((redlineRpm * 2.0 * PI / 60.0) / ((maxRev * 1.03 / radiusM) * finalDrive))
-            .coerceIn(topGear * 0.9, 30.0)
+            .coerceIn(topGear * 0.65, 30.0)
         val defaultReverseGears = when {
             kind == GroundDriveKind.ELECTRIC_DIRECT -> listOf(revTopRatio)
-            maxRev >= maxFwd * 0.45 -> listOf(max(revTopRatio * 1.85, forwardGears.first() * 0.85), revTopRatio)
-            else -> listOf(max(revTopRatio, forwardGears.first() * 0.85))
+            maxRev >= maxFwd * 0.40 -> listOf(max(revTopRatio * 1.75, forwardGears.first() * 0.72), revTopRatio)
+            else -> listOf(revTopRatio)
         }
-        val reverseGears = config?.reverseGears
+        val rawReverseGears = config?.reverseGears
             ?.filter { it.isFinite() && it > 0.05 }
             ?.sortedDescending()
             ?.takeIf { it.isNotEmpty() }
             ?: defaultReverseGears
+        val reverseGears = if (rawReverseGears.last() > revTopRatio * 1.05) {
+            val scale = revTopRatio / rawReverseGears.last()
+            rawReverseGears.map { (it * scale).coerceAtLeast(0.1) }
+        } else {
+            rawReverseGears
+        }
 
         val efficiency = (config?.efficiency ?: when (kind) {
-            GroundDriveKind.ELECTRIC_DIRECT -> 0.90
-            GroundDriveKind.TRACKED -> 0.78
-            GroundDriveKind.WHEELED -> 0.86
+            GroundDriveKind.ELECTRIC_DIRECT -> 0.92
+            GroundDriveKind.TRACKED -> 0.85
+            GroundDriveKind.WHEELED -> 0.90
         }).coerceIn(0.35, 0.98)
 
         val torqueConverter = (config?.torqueConverterRatio ?: when (kind) {
             GroundDriveKind.ELECTRIC_DIRECT -> 1.15
-            GroundDriveKind.TRACKED -> 1.85
-            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 1.45 else 1.70
+            GroundDriveKind.TRACKED -> 1.90
+            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 1.50 else 1.75
         }).coerceIn(1.0, 2.6)
 
-        val shiftUp = (config?.shiftUpRpmRatio ?: 0.86).coerceIn(0.65, 0.96)
-        val shiftDown = (config?.shiftDownRpmRatio ?: 0.48).coerceIn(0.20, min(0.75, shiftUp - 0.12))
+        val shiftUp = (config?.shiftUpRpmRatio ?: 0.88).coerceIn(0.65, 0.96)
+        val shiftDown = (config?.shiftDownRpmRatio ?: 0.50).coerceIn(0.20, min(0.75, shiftUp - 0.12))
         val shiftDuration = (config?.shiftDurationSeconds ?: when (kind) {
             GroundDriveKind.ELECTRIC_DIRECT -> 0.0
-            GroundDriveKind.TRACKED -> 0.16
-            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 0.14 else 0.22
+            GroundDriveKind.TRACKED -> 0.09
+            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 0.08 else 0.12
         }).coerceIn(0.0, 1.0)
-        val shiftCooldown = (config?.shiftCooldownSeconds ?: 0.40).coerceIn(0.05, 2.0)
+        val shiftCooldown = (config?.shiftCooldownSeconds ?: 0.25).coerceIn(0.05, 2.0)
 
         val defaultDragArea = when (kind) {
-            GroundDriveKind.ELECTRIC_DIRECT -> 0.65
-            GroundDriveKind.TRACKED -> 4.8
-            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 1.4 else 3.8
+            GroundDriveKind.ELECTRIC_DIRECT -> 0.45
+            GroundDriveKind.TRACKED -> 3.6
+            GroundDriveKind.WHEELED -> if (massKg < 6_000.0) 1.2 else 3.0
         }
         val dragArea = (config?.dragAreaM2 ?: defaultDragArea).coerceIn(0.1, 30.0)
         val rollingRes = (config?.rollingResistance ?: defaultRollingResistance ?: when (kind) {
-            GroundDriveKind.ELECTRIC_DIRECT -> 0.014
-            GroundDriveKind.TRACKED -> 0.048
-            GroundDriveKind.WHEELED -> 0.018
+            GroundDriveKind.ELECTRIC_DIRECT -> 0.012
+            GroundDriveKind.TRACKED -> 0.020
+            GroundDriveKind.WHEELED -> 0.012
         }).coerceIn(0.005, 0.20)
 
         val brakeDecel = (config?.maxBrakeDecelMps2 ?: defaultMaxBrakeDecelMps2 ?: when (kind) {

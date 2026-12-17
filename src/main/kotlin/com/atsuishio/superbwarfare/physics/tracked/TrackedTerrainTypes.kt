@@ -74,6 +74,16 @@ data class BulletRampDefinition(
      */
     @SerialName("RunPerRise")
     var runPerRise: Double? = null,
+
+    /**
+     * 是否启用三档速度梯度静态建坡（履带与轮式统一）：
+     * - 静止与低速（<= 15 km/h）：1 格高及以下最大底边 1 格；
+     * - 中速（15..40 km/h）：1 格高及以下最大底边 2 格；
+     * - 高速（> 40 km/h）：1 格高及以下最大底边 3 格；
+     * - 高于 1 格向上递减到 2 格高为 1 格底坡。
+     */
+    @SerialName("SpeedGraded")
+    var speedGraded: Boolean = true,
 )
 
 /** Per-vehicle Physics.BulletRamps dimensions in blocks. Omitted fields inherit the running gear policy. */
@@ -83,9 +93,24 @@ data class VehicleRampSettings(
     @SerialName("MinRun") val minRun: Double? = null,
     @SerialName("MaxRun") val maxRun: Double? = null,
     @SerialName("RunPerRise") val runPerRise: Double? = null,
+    /** 是否启用三档速度梯度建坡；省略时继承底盘策略（默认开启，除非显式只指定固定 RunPerRise）。 */
+    @SerialName("SpeedGraded") val speedGraded: Boolean? = null,
+    /** 低速/静止档（<= 15 km/h）1 格高最大底边（格），默认 1.0。 */
+    @SerialName("LowSpeedMaxRun") val lowSpeedMaxRun: Double? = null,
+    /** 中速档（15..40 km/h）1 格高最大底边（格），默认 2.0。 */
+    @SerialName("MidSpeedMaxRun") val midSpeedMaxRun: Double? = null,
+    /** 高速档（> 40 km/h）1 格高最大底边（格），默认 3.0。 */
+    @SerialName("HighSpeedMaxRun") val highSpeedMaxRun: Double? = null,
+    /** 2 格高度目标底边（格），高于 1 格时线性递减至此值，默认 1.0。 */
+    @SerialName("HighClimbTopRun") val highClimbTopRun: Double? = null,
 ) {
     init {
-        require(listOfNotNull(maxClimb, minRun, maxRun).all { it.isFinite() && it > 0.0 }) {
+        require(
+            listOfNotNull(
+                maxClimb, minRun, maxRun,
+                lowSpeedMaxRun, midSpeedMaxRun, highSpeedMaxRun, highClimbTopRun,
+            ).all { it.isFinite() && it > 0.0 },
+        ) {
             "Physics.BulletRamps dimensions must be positive, finite lengths in blocks"
         }
         require(runPerRise == null || (runPerRise.isFinite() && runPerRise >= 0.05)) {
@@ -109,12 +134,25 @@ data class CompiledTerrain(
     val minRunM: Double = 0.0,
     val maxGrade: Double = Double.POSITIVE_INFINITY,
     val shortenHighRamps: Boolean = false,
+    val speedGraded: Boolean = false,
+    val lowSpeedMaxRunM: Double = DEFAULT_LOW_SPEED_MAX_RUN_M,
+    val midSpeedMaxRunM: Double = DEFAULT_MID_SPEED_MAX_RUN_M,
+    val highSpeedMaxRunM: Double = DEFAULT_HIGH_SPEED_MAX_RUN_M,
+    val highClimbTopRunM: Double = DEFAULT_HIGH_CLIMB_TOP_RUN_M,
 ) {
+    /** True when the planner should emit proportional world-space sheet ramps (speed-graded or fixed RunPerRise). */
+    internal val usesProportionalRun: Boolean get() = speedGraded || runPerRise != null
+
     fun forVehicle(settings: VehicleRampSettings?, tracked: Boolean): CompiledTerrain {
         if (settings == null && !tracked) return this
         val minRun = settings?.minRun ?: minRunM
         val maxRun = settings?.maxRun ?: stepM
         require(minRun <= maxRun) { "Physics.BulletRamps.MinRun exceeds the effective MaxRun ($maxRun blocks)" }
+        val resolvedSpeedGraded = when {
+            settings?.speedGraded != null -> settings.speedGraded
+            settings?.runPerRise != null -> false
+            else -> speedGraded
+        }
         return copy(
             maxClimbM = settings?.maxClimb ?: maxClimbM,
             minRunM = minRun,
@@ -122,6 +160,11 @@ data class CompiledTerrain(
             runPerRise = settings?.runPerRise ?: runPerRise,
             maxGrade = if (tracked || !maxGrade.isFinite()) 2.0 else maxGrade,
             shortenHighRamps = tracked,
+            speedGraded = resolvedSpeedGraded,
+            lowSpeedMaxRunM = settings?.lowSpeedMaxRun ?: lowSpeedMaxRunM,
+            midSpeedMaxRunM = settings?.midSpeedMaxRun ?: midSpeedMaxRunM,
+            highSpeedMaxRunM = settings?.highSpeedMaxRun ?: highSpeedMaxRunM,
+            highClimbTopRunM = settings?.highClimbTopRun ?: highClimbTopRunM,
         )
     }
 
@@ -156,6 +199,35 @@ data class CompiledTerrain(
      */
     fun targetRunFor(riseM: Double, speedBand: Int = 0): Double {
         if (riseM <= 1.0e-4 || stepM <= 1.0e-4) return 0.0
+        if (speedGraded) {
+            val band = speedBand.coerceIn(0, RampGate.RAMP_SPEED_BANDS)
+            val bandBaseRun1 = when (band) {
+                0 -> lowSpeedMaxRunM
+                1 -> midSpeedMaxRunM
+                else -> highSpeedMaxRunM
+            }.coerceAtMost(stepM)
+            val topRun2 = maxOf(
+                minRunM,
+                highClimbTopRunM,
+                if (maxGrade.isFinite()) 2.0 / maxGrade else 0.0,
+            ).coerceAtMost(stepM)
+            val raw = if (riseM <= 1.0 + 1.0e-6) {
+                // 1 格高度及以下：按当前速度档（1 / 2 / 3 格）等坡度比例缩放，保证半砖与整格连贯平滑。
+                riseM * bandBaseRun1
+            } else {
+                // 高于 1 格向上线性递减至 2 格高度时的 1 格底坡，履带与轮式遵循同一规律。
+                val highSpan = maxOf(maxClimbM - 1.0, 1.0)
+                val fraction = ((riseM - 1.0) / highSpan).coerceIn(0.0, 1.0)
+                bandBaseRun1 + (topRun2 - bandBaseRun1) * fraction
+            }
+            val quantized = round(raw * 1_000.0) / 1_000.0
+            val effectiveMin = if (riseM <= 1.0 + 1.0e-6) {
+                maxOf(MIN_PROPORTIONAL_RUN_M, minOf(minRunM, riseM * bandBaseRun1), riseM / maxGrade)
+            } else {
+                maxOf(MIN_PROPORTIONAL_RUN_M, minRunM, riseM / maxGrade)
+            }
+            return quantized.coerceIn(minOf(stepM, effectiveMin), stepM)
+        }
         if (!shortenHighRamps && runPerRise == null) return stepM
         val turnRise = maxClimbM * 0.5
         val referenceRise = if (shortenHighRamps) turnRise else maxClimbM
@@ -186,17 +258,22 @@ data class CompiledTerrain(
     companion object {
         private const val MIN_PROPORTIONAL_RUN_M = 0.05
         private const val SUB_BLOCK_CLIMB_TOLERANCE_M = 0.20
+        const val DEFAULT_LOW_SPEED_MAX_RUN_M = 1.0
+        const val DEFAULT_MID_SPEED_MAX_RUN_M = 2.0
+        const val DEFAULT_HIGH_SPEED_MAX_RUN_M = 3.0
+        const val DEFAULT_HIGH_CLIMB_TOP_RUN_M = 1.0
 
         fun compile(definition: TrackedTerrainDefinition): CompiledTerrain {
             val ramps = definition.bulletRamps
             return CompiledTerrain(
                 rampsEnabled = ramps.enabled,
                 maxClimbM = ramps.maxClimbM ?: 1.0,
-                stepM = ramps.stepM ?: 2.0,
+                stepM = ramps.stepM ?: 3.0,
                 windowRadiusBlocks = definition.windowRadiusBlocks.coerceIn(3, 16),
                 verticalAboveBlocks = definition.verticalAboveBlocks.coerceIn(2, 16),
                 verticalBelowBlocks = definition.verticalBelowBlocks.coerceIn(2, 24),
                 runPerRise = ramps.runPerRise,
+                speedGraded = ramps.speedGraded,
             )
         }
     }
@@ -820,8 +897,30 @@ data class RampGate(
     }
 
     companion object {
-        /** Same shape for every approach. The authored run-to-rise ratio sets the toe. */
-        internal val WORLD = RampGate(0.0, 0.0, 0.0, 0.0, 0.0, worldSpace = true)
+        /**
+         * 3 档离散速度梯度（0 = 静止/低速 <= 15 km/h，1 = 中速 15..40 km/h，2 = 高速 > 40 km/h）。
+         * 每档共享一份完全静态的世界空间地形门控，保证同档内彻底零重建与多车瓦片复用。
+         */
+        internal const val RAMP_SPEED_BANDS = 2
+        /** 低速 -> 中速升档阈值：15 km/h（4.1667 m/s）。 */
+        internal const val SPEED_BAND_MID_UP_MPS = 15.0 / 3.6
+        /** 中速 -> 低速降档滞回阈值：11.5 km/h（3.1944 m/s），防止临界车速反复抖动建坡。 */
+        internal const val SPEED_BAND_MID_DOWN_MPS = 11.5 / 3.6
+        /** 中速 -> 高速升档阈值：40 km/h（11.1111 m/s）。 */
+        internal const val SPEED_BAND_HIGH_UP_MPS = 40.0 / 3.6
+        /** 高速 -> 中速降档滞回阈值：34.0 km/h（9.4444 m/s），防止临界车速反复抖动建坡。 */
+        internal const val SPEED_BAND_HIGH_DOWN_MPS = 34.0 / 3.6
+
+        private val WORLD_BY_SPEED_BAND = Array(RAMP_SPEED_BANDS + 1) { band ->
+            RampGate(0.0, 0.0, 0.0, 0.0, 0.0, speedBand = band, worldSpace = true)
+        }
+
+        /** Same shape for every approach at stationary / low speed (band 0). */
+        internal val WORLD: RampGate = WORLD_BY_SPEED_BAND[0]
+
+        /** 返回指定速度档（0/1/2）对应的不可变静态世界空间门控单例。 */
+        internal fun worldForSpeedBand(speedBand: Int): RampGate =
+            WORLD_BY_SPEED_BAND[speedBand.coerceIn(0, RAMP_SPEED_BANDS)]
 
         const val BUCKET_COUNT = 12
         private const val HEADING_WEIGHT = 0.70
@@ -833,16 +932,27 @@ data class RampGate(
         private const val MOTION_MIN_ALIGNMENT = 0.28
         private const val REVERSE_ROLL_DEADBAND_MPS = 0.05
         private const val PIVOT_LOOKAHEAD_M = 2.0
-        internal const val RAMP_SPEED_BANDS = 4
-        private const val RAMP_SPEED_STEP_MPS = 4.0
-        private const val RAMP_SPEED_HYSTERESIS_MPS = 0.5
 
         internal fun speedBandFor(speedMps: Double, previous: Int): Int {
-            val band = (speedMps / RAMP_SPEED_STEP_MPS).toInt().coerceIn(0, RAMP_SPEED_BANDS)
-            if (previous > band && speedMps >= previous * RAMP_SPEED_STEP_MPS - RAMP_SPEED_HYSTERESIS_MPS) {
-                return previous
+            val speed = if (speedMps.isFinite() && speedMps > 0.0) speedMps else 0.0
+            val prev = previous.coerceIn(0, RAMP_SPEED_BANDS)
+            return when (prev) {
+                0 -> when {
+                    speed >= SPEED_BAND_HIGH_UP_MPS -> 2
+                    speed >= SPEED_BAND_MID_UP_MPS -> 1
+                    else -> 0
+                }
+                1 -> when {
+                    speed >= SPEED_BAND_HIGH_UP_MPS -> 2
+                    speed < SPEED_BAND_MID_DOWN_MPS -> 0
+                    else -> 1
+                }
+                else -> when {
+                    speed < SPEED_BAND_MID_DOWN_MPS -> 0
+                    speed < SPEED_BAND_HIGH_DOWN_MPS -> 1
+                    else -> 2
+                }
             }
-            return band
         }
 
         fun bucketOf(forwardX: Double, forwardZ: Double): Int {

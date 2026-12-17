@@ -235,8 +235,7 @@
   "HornSound": "superbwarfare:truck_horn",
   "Physics": {
     "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "CenterOfMassOffset": [
       0.0,
@@ -245,7 +244,7 @@
     ],
     "Transmission": {
       "DriveKind": "Wheeled",
-      "EnginePowerKw": 1450.0,
+      "EnginePowerKw": 4600.0,
       "IdleRpm": 650.0,
       "PeakTorqueRpm": 1350.0,
       "RedlineRpm": 2200.0,
@@ -259,15 +258,15 @@
         0.96
       ],
       "ReverseGears": [
-        5.2,
-        2.6
+        3.5,
+        1.46
       ],
-      "Efficiency": 0.85,
+      "Efficiency": 0.9,
       "TorqueConverterRatio": 1.85,
-      "MaxForwardSpeedMps": 24.0,
-      "MaxReverseSpeedMps": 9.0,
-      "DragAreaM2": 5.5,
-      "RollingResistance": 0.024,
+      "MaxForwardSpeedMps": 28.5,
+      "MaxReverseSpeedMps": 16.5,
+      "DragAreaM2": 3.6,
+      "RollingResistance": 0.012,
       "MaxBrakeDecelMps2": 8.0,
       "SteeringResponseSeconds": 0.23,
       "LowSpeedAgilityBoost": 1.15

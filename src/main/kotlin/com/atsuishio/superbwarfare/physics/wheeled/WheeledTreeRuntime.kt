@@ -1116,7 +1116,7 @@ internal class WheeledTreeRuntime(
         )
         // 驱动方向轮边最大冲量直接由通用变速箱当前挡位输出总牵引力按载荷占比分配
         val driveTorqueImpulse = (tx.maxDriveForceN * wheelShare * dt).coerceAtLeast(0.0)
-        val accel = tx.availableAccelMps2.coerceAtLeast(if (onSlope) 1.0 else 0.35)
+        val accel = tx.availableAccelMps2.coerceAtLeast(if (onSlope) 1.6 else 1.2)
         val brake = tx.brakeDecelMps2
         val cornerMass = if (gravity > 0.0) (load / dt) / gravity else 0.0
         val sharedMass = if (totalEffectiveDriveLoadNs > 1.0e-6) {
@@ -1238,6 +1238,11 @@ internal class WheeledTreeRuntime(
             if (normal != null && normal.y > SUPPORT_NORMAL_Y) onGround = true
         }
         supported = onGround || (amphibious?.floating == true)
+    }
+
+    override fun wakeUp() {
+        queries?.wakeUp()
+        chassis.activate(true)
     }
 
     override fun baseMotion(): MultiBodyQueries.PointState = checkNotNull(queries).point(BASE_POINT)
@@ -1450,7 +1455,7 @@ internal class WheeledTreeRuntime(
         /** Per step, for a wheel without ground. */
         const val AIRBORNE_SPIN_DECAY = 0.98
         /** Fraction of the static rollover threshold allowed by speed-limited steering (leaves dynamic roll margin). */
-        const val ROLLOVER_SAFETY_SHARE = 0.55
+        const val ROLLOVER_SAFETY_SHARE = 0.70
         /** Converts authored suspensionAntiRoll (default 0.65) into axle coupling stiffness share (~0.45). */
         const val ANTI_ROLL_STIFFNESS_FACTOR = 0.70
         const val ANTI_ROLL_AXLE_TOLERANCE_M = 0.15

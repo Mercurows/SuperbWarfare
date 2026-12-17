@@ -27,6 +27,11 @@ internal interface VehicleTreeRuntime {
     /** Runs after each solved step, before the solved state is read. */
     fun afterSolve()
 
+    /** 唤醒休眠中的多体树及其基座碰撞体（例如活动子碰撞箱发生变形或位姿更新时）。 */
+    fun wakeUp() {
+        chassis.activate(true)
+    }
+
     fun baseMotion(): MultiBodyQueries.PointState
 
     fun rotation(): Quaternionf

@@ -166,8 +166,8 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         val absSpeed = abs(speed)
         val slopeSin = if (input.forwardSlopeSin.isFinite()) input.forwardSlopeSin.coerceIn(-0.85, 0.85) else 0.0
 
-        // 平滑油门响应（模拟真实电子/拉线油门与涡轮建压，避免瞬间跳阶，仍保持跟手）
-        val throttleTau = if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.04 else 0.08
+        // 平滑油门响应（模拟真实电子/拉线油门与涡轮建压，避免瞬间跳阶，保持爽快跟手）
+        val throttleTau = if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.025 else 0.045
         val throttleAlpha = (dt / throttleTau).coerceIn(0.0, 1.0)
         smoothedThrottle += (rawThrottle - smoothedThrottle) * throttleAlpha
         if (abs(rawThrottle) < 1.0e-4 && abs(smoothedThrottle) < 0.01) smoothedThrottle = 0.0
@@ -226,13 +226,13 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             1.0
         }
 
-        // 4. 换挡过渡期扭矩保持系数（液力自动挡换挡保留部分牵引防爬坡溜车）
+        // 4. 换挡过渡期扭矩保持系数（液力自动/动力换挡保留高比例牵引，避免换挡顿挫掉速）
         val shifting = shiftTimerS > 0.0
         val shiftTorqueRetention = when {
             !shifting -> 1.0
             spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT -> 1.0
-            spec.driveKind == GroundDriveKind.TRACKED -> 0.45
-            else -> 0.30
+            spec.driveKind == GroundDriveKind.TRACKED -> 0.72
+            else -> 0.62
         }
 
         // 5. 计算当前挡位物理轮边总驱动力与扭矩
@@ -260,31 +260,31 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             dirSign < 0.0 -> spec.maxReverseSpeedMps
             else -> spec.maxForwardSpeedMps
         }
-        // 临近最高挡极速时通过软限速衰减输出，让车速自然平稳收敛在真实极速而无生硬截断
-        val speedCapRatio = if (directionalMaxSpeed > 0.5 && absSpeed > directionalMaxSpeed * 0.92) {
-            ((directionalMaxSpeed * 1.02 - absSpeed) / (directionalMaxSpeed * 0.10)).coerceIn(0.0, 1.0)
+        // 临近最高挡极速时通过软限速衰减输出，让车速迅速逼近并平稳收敛在极速
+        val speedCapRatio = if (directionalMaxSpeed > 0.5 && absSpeed > directionalMaxSpeed * 0.95) {
+            ((directionalMaxSpeed * 1.02 - absSpeed) / (directionalMaxSpeed * 0.07)).coerceIn(0.0, 1.0)
         } else {
             1.0
         }
 
         val activeThrottleMag = if (reversingBrake) 0.0 else abs(smoothedThrottle)
-        val effectiveDriveForceN = maxDriveForceN * activeThrottleMag.coerceAtLeast(if (abs(rawThrottle) > THROTTLE_DEADZONE) 0.25 else 0.0) * speedCapRatio
+        val effectiveDriveForceN = maxDriveForceN * activeThrottleMag.coerceAtLeast(if (abs(rawThrottle) > THROTTLE_DEADZONE) 0.35 else 0.0) * speedCapRatio
         // 上坡重力分量在 Bullet 中由重力直接作用；此处保留净推进加速度下限防止低挡起步被气动/滚阻过度扣减，
-        // 同时让高速高挡自然受发动机功率 P/v 限制，实现真实的“低挡劲大、高挡后段平滑”加速曲线！
+        // 同时让高速高挡自然受发动机功率 P/v 限制，实现真实的“低挡劲大、高挡顺畅冲极速”加速曲线！
         val netPropulsiveForceN = (effectiveDriveForceN - aeroDragN - rollingDragN).coerceAtLeast(0.0)
-        // 真实物理最大加速度上限（附着极限封顶 0.90g，确保极轻车不会瞬间弹射失控）
-        val maxPhysicalAccel = spec.gravity * if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.72 else 0.85
+        // 真实物理最大加速度上限（附着极限封顶 0.95g，兼顾轻快提速与可控性）
+        val maxPhysicalAccel = spec.gravity * if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.85 else 0.95
         val availableAccel = if (reversingBrake) {
             spec.maxBrakeDecelMps2
         } else {
             (netPropulsiveForceN / spec.vehicleMassKg).coerceIn(0.0, maxPhysicalAccel)
         }
 
-        // 7. 滑行发动机制动阻力（低挡发动机制动强、高挡弱，下坡更可控）
+        // 7. 滑行发动机制动阻力（温和可控，保持自然滑行手感）
         val engineBrakeN = if (activeGear != 0 && abs(rawThrottle) <= THROTTLE_DEADZONE && !input.brake) {
             val rpmFactor = ((engineRpm - spec.idleRpm) / max(spec.redlineRpm - spec.idleRpm, 1.0)).coerceIn(0.0, 1.0)
-            (spec.peakTorqueNm * 0.14 * (0.3 + 0.7 * rpmFactor) * totalRatio / spec.driveWheelRadiusM)
-                .coerceAtMost(spec.vehicleMassKg * spec.gravity * 0.18)
+            (spec.peakTorqueNm * 0.10 * (0.3 + 0.7 * rpmFactor) * totalRatio / spec.driveWheelRadiusM)
+                .coerceAtMost(spec.vehicleMassKg * spec.gravity * 0.14)
         } else {
             0.0
         }

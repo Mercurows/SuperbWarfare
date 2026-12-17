@@ -115,6 +115,10 @@ object TrackedDriveController {
     /** 单向主动驱动下低速陡坡起步防 20 迭代 PGS 粘滞余量（m/s），3.2 m/s 以上严格归零。 */
     internal const val UNILATERAL_START_HEADROOM_MPS = 0.65
 
+    /** At low speed, allow each track to deviate by 36% of travel or its authored split. */
+    private const val MOVING_TURN_SHARE = 0.36
+    private const val HIGH_SPEED_TURN_MPS = 10.0
+
     /**
      * How much of a commanded surface speed a slipping slot may still claim,
      * given the measured longitudinal traction and the normal load it carried.
@@ -262,28 +266,43 @@ object TrackedDriveController {
             val accel = drivetrain.accelMps2
             val brakeRate = drivetrain.brakeMps2
             if (accel != null && brakeRate != null) {
-                // ChassisDrivetrain.step, no differential nodes: project the
-                // previous pair onto the new command, slew the common amplitude,
-                // then slew each slot toward its proportional target.
-                val peak = max(abs(leftTarget), abs(rightTarget))
-                val slewedLeftTarget: Double
-                val slewedRightTarget: Double
-                if (peak > 0.0) {
-                    val leftRatio = leftTarget / peak
-                    val rightRatio = rightTarget / peak
-                    val norm = leftRatio * leftRatio + rightRatio * rightRatio
-                    val currentMagnitude =
-                        (leftSpeedMps * leftRatio + rightSpeedMps * rightRatio) / norm
-                    val magnitude = slew(currentMagnitude, peak, accel, brakeRate, dtSeconds)
-                    slewedLeftTarget = magnitude * leftRatio
-                    slewedRightTarget = magnitude * rightRatio
+                val measuredPair = actualLeftMps.isFinite() && actualRightMps.isFinite()
+                if (unilateralDrive && measuredPair && pivot != null && center != 0.0) {
+                    // The lever already limits steering rate. Applying the engine's acceleration
+                    // limit to both sides again delays both turn-in and return to straight.
+                    val previous = 0.5 * (leftSpeedMps + rightSpeedMps)
+                    val requested = 0.5 * (leftTarget + rightTarget)
+                    val travel = max(0.0, 0.5 * (actualLeftMps + actualRightMps) * signOf(center))
+                    val common = slew(previous, requested, accel, brakeRate, dtSeconds)
+                    val split = 0.5 * (leftTarget - rightTarget)
+                    // A short reverse gear may already call for a tighter turn. Preserve that
+                    // ratio without reversing the inner track or overspeeding the outer one.
+                    val authoredShare = abs(split) / abs(requested).coerceAtLeast(1.0e-4)
+                    val rollingLimit = travel * authoredShare.coerceIn(MOVING_TURN_SHARE, 1.0)
+                    val headroom = (maxSpeed - abs(common)).coerceAtLeast(0.0)
+                    val limit = min(rollingLimit, headroom)
+                    // Above the pivot curve's last breakpoint, taper part of the differential
+                    // as 1/v to reserve more lateral grip at road speed (a = v * yaw rate).
+                    val speedScale = HIGH_SPEED_TURN_MPS / max(HIGH_SPEED_TURN_MPS, travel)
+                    val turn = (split * (0.75 + 0.25 * speedScale)).coerceIn(-limit, limit)
+                    leftSpeedMps = common + turn
+                    rightSpeedMps = common - turn
                 } else {
-                    slewedLeftTarget = 0.0
-                    slewedRightTarget = 0.0
+                    // Preserve the proportional response for pivots and drives without feedback.
+                    val peak = max(abs(leftTarget), abs(rightTarget))
+                    val leftRatio = if (peak > 0.0) leftTarget / peak else 0.0
+                    val rightRatio = if (peak > 0.0) rightTarget / peak else 0.0
+                    val magnitude = if (peak > 0.0) {
+                        val norm = leftRatio * leftRatio + rightRatio * rightRatio
+                        val current = (leftSpeedMps * leftRatio + rightSpeedMps * rightRatio) / norm
+                        slew(current, peak, accel, brakeRate, dtSeconds)
+                    } else {
+                        0.0
+                    }
+                    leftSpeedMps = slew(leftSpeedMps, magnitude * leftRatio, accel, brakeRate, dtSeconds)
+                    rightSpeedMps = slew(rightSpeedMps, magnitude * rightRatio, accel, brakeRate, dtSeconds)
                 }
-                leftSpeedMps = slew(leftSpeedMps, slewedLeftTarget, accel, brakeRate, dtSeconds)
-                rightSpeedMps = slew(rightSpeedMps, slewedRightTarget, accel, brakeRate, dtSeconds)
-                if (actualLeftMps.isFinite() && actualRightMps.isFinite()) {
+                if (measuredPair) {
                     val measured = 0.5 * (actualLeftMps + actualRightMps)
                     val common = 0.5 * (leftSpeedMps + rightSpeedMps)
                     val requested = 0.5 * (leftTarget + rightTarget)

@@ -164,6 +164,8 @@ internal object ArticulationResolver {
             turretMassKg = tracked.turretMechanism?.turretMassKg?.takeIf { it > 0.0 },
             cradleMassKg = tracked.turretMechanism?.cradleMassKg?.takeIf { it > 0.0 },
             recoilMassKg = recoil.recoilMassKg.takeIf { it > 0.0 },
+            recoilFactor = recoil.recoilFactor,
+            useExplicitImpulse = recoil.useExplicitImpulse,
         )
     }
 

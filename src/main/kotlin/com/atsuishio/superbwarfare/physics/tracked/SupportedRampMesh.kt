@@ -57,17 +57,30 @@ internal class SupportedRampMesh(
             var target: Knot? = null
             for (other in neighbours) {
                 val point = vertex.point
-                val displacement = other.point.subtract(point)
-                val straight = neighbours.any { opposite ->
-                    val back = opposite.point.subtract(point)
-                    back.dot(displacement) < 0 && back.cross(displacement).lengthSqr() < 1e-14
+                val dx = other.point.x - point.x
+                val dy = other.point.y - point.y
+                val dz = other.point.z - point.z
+                var straight = false
+                for (opposite in neighbours) {
+                    val bx = opposite.point.x - point.x
+                    val by = opposite.point.y - point.y
+                    val bz = opposite.point.z - point.z
+                    if (bx * dx + by * dy + bz * dz < 0.0) {
+                        val cx = by * dz - bz * dy
+                        val cy = bz * dx - bx * dz
+                        val cz = bx * dy - by * dx
+                        if (cx * cx + cy * cy + cz * cz < 1e-14) {
+                            straight = true
+                            break
+                        }
+                    }
                 }
                 val change = cost(vertex, other, area)
                 if (exact && change > 1e-9) continue
                 val error = change + when {
                     !straight -> 100.0
-                    displacement.y == 0.0 -> 1.0
-                    displacement.x != 0.0 && displacement.z != 0.0 -> 0.1
+                    dy == 0.0 -> 1.0
+                    dx != 0.0 && dz != 0.0 -> 0.1
                     else -> 0.0
                 }
                 if (error < best) {
@@ -112,7 +125,12 @@ internal class SupportedRampMesh(
             val projected = areaY(a, b, c)
             if (projected < -1e-10) return Double.POSITIVE_INFINITY
             if (projected <= 1e-10) {
-                if (b.subtract(a).cross(c.subtract(a)).lengthSqr() > 1e-12) return Double.POSITIVE_INFINITY
+                val ux = b.x - a.x; val uy = b.y - a.y; val uz = b.z - a.z
+                val vx = c.x - a.x; val vy = c.y - a.y; val vz = c.z - a.z
+                val cx = uy * vz - uz * vy
+                val cy = uz * vx - ux * vz
+                val cz = ux * vy - uy * vx
+                if (cx * cx + cy * cy + cz * cz > 1e-12) return Double.POSITIVE_INFINITY
                 continue
             }
             val nx = (b.y - a.y) * (c.z - a.z) - (b.z - a.z) * (c.y - a.y)

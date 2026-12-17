@@ -659,8 +659,7 @@
     "BulletRamps": {
       "MaxClimb": 2.0,
       "MinRun": 0.5,
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/t_90a.geo.json",
@@ -908,8 +907,8 @@
         "BulletRamps": {
           "Enabled": true,
           "MaxClimb": 2.0,
-          "Step": 2.0,
-          "RunPerRise": 0.9
+          "Step": 3.0,
+          "SpeedGraded": true
         },
         "WindowRadius": 12,
         "VerticalAbove": 8,
@@ -918,10 +917,10 @@
       "Drivetrain": {
         "MaxDriveTorque": 204000.0,
         "MaxBrakeTorque": 329000.0,
-        "MaxSpeed": 16.0,
+        "MaxSpeed": 20.5,
         "Differential": 1.7,
         "PivotSpeed": 3.5,
-        "Accel": 3.5,
+        "Accel": 4.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5
@@ -945,20 +944,14 @@
         0.141818
       ],
       "BarrelRecoil": {
-        "RecoilMassKg": 2200.0,
+        "RecoilFactor": 0.95,
         "MaxStrokeM": 0.55,
-        "StiffnessNPerM": 240000.0,
-        "RecoilDampingNsPerM": 48000.0,
-        "ReturnDampingNsPerM": 76000.0,
-        "PreloadN": 11000.0,
-        "MaxForceN": 750000.0,
-        "RecoilImpulseNs": 36000.0,
         "RecoilBone": "barrel_action"
       }
     },
     "Transmission": {
       "DriveKind": "Tracked",
-      "EnginePowerKw": 760.0,
+      "EnginePowerKw": 2050.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1400.0,
       "RedlineRpm": 2000.0,
@@ -972,14 +965,15 @@
         0.94
       ],
       "ReverseGears": [
-        5.8
+        3.8,
+        2.32
       ],
-      "Efficiency": 0.78,
+      "Efficiency": 0.85,
       "TorqueConverterRatio": 1.75,
-      "MaxForwardSpeedMps": 16.7,
-      "MaxReverseSpeedMps": 3.4,
-      "DragAreaM2": 4.0,
-      "RollingResistance": 0.048,
+      "MaxForwardSpeedMps": 20.5,
+      "MaxReverseSpeedMps": 8.0,
+      "DragAreaM2": 3.4,
+      "RollingResistance": 0.02,
       "MaxBrakeDecelMps2": 7.4,
       "PivotSpeedMps": 3.7,
       "SteeringResponseSeconds": 0.26,

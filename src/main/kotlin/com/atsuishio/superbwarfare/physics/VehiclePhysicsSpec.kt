@@ -139,6 +139,10 @@ data class BarrelRecoilSpec(
     val turretMassKg: Double? = null,
     val cradleMassKg: Double? = null,
     val recoilMassKg: Double? = null,
+    /** 精简滑轨后坐力系数（未显式覆写 RecoilImpulseNs 时与武器弹道公式相乘）。 */
+    val recoilFactor: Double = 1.0,
+    /** 是否沿用显式覆写的 [recoilImpulseNs] 而不是通过武器弹道公式实时推导。 */
+    val useExplicitImpulse: Boolean = false,
 )
 
 /**

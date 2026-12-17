@@ -259,8 +259,7 @@
   "HornSound": "superbwarfare:car_horn",
   "Physics": {
     "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "CenterOfMassOffset": [
       0.0,
@@ -269,7 +268,7 @@
     ],
     "Transmission": {
       "DriveKind": "Wheeled",
-      "EnginePowerKw": 175.0,
+      "EnginePowerKw": 280.0,
       "IdleRpm": 750.0,
       "PeakTorqueRpm": 2400.0,
       "RedlineRpm": 5400.0,
@@ -282,14 +281,15 @@
         0.78
       ],
       "ReverseGears": [
-        3.85
+        2.8,
+        1.15
       ],
-      "Efficiency": 0.88,
+      "Efficiency": 0.9,
       "TorqueConverterRatio": 1.55,
-      "MaxForwardSpeedMps": 28.0,
-      "MaxReverseSpeedMps": 10.0,
-      "DragAreaM2": 1.25,
-      "RollingResistance": 0.018,
+      "MaxForwardSpeedMps": 33.0,
+      "MaxReverseSpeedMps": 22.0,
+      "DragAreaM2": 1.15,
+      "RollingResistance": 0.012,
       "MaxBrakeDecelMps2": 10.5,
       "SteeringResponseSeconds": 0.14,
       "LowSpeedAgilityBoost": 1.32

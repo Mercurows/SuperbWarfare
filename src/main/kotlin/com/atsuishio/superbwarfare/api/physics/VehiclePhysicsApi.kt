@@ -5,8 +5,11 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.ArticulationRenderState
+import com.atsuishio.superbwarfare.physics.DerivedBarrelRecoil
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsRenderState
+import com.atsuishio.superbwarfare.physics.WeaponBallisticsInput
+import com.atsuishio.superbwarfare.physics.WeaponRecoilFormula
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
@@ -140,6 +143,34 @@ object VehiclePhysicsApi {
     ) {
         VehiclePhysics.applyExternalRecoil(entity, direction, force, muzzleWorldPos, strokeBarrelSlide)
     }
+
+    /** 供附属模组复用预封装弹道物理公式：按武器弹道参数与精简系数直接计算单发物理后坐冲量（N·s）。 */
+    @JvmStatic
+    @JvmOverloads
+    fun computeWeaponRecoilImpulseNs(
+        weapon: WeaponBallisticsInput,
+        vehicleRecoilFactor: Double = 1.0,
+        slideRecoilFactor: Double? = null,
+    ): Double = WeaponRecoilFormula.computeShotImpulseNs(
+        weapon = weapon,
+        vehicleRecoilFactor = vehicleRecoilFactor,
+        slideRecoilFactor = slideRecoilFactor,
+    )
+
+    /** 供附属模组复用预封装炮管复进器公式：由精简系数字段自动推导 60 Hz 稳定的全套 SI 动力学参数。 */
+    @JvmStatic
+    @JvmOverloads
+    fun deriveBarrelRecoil(
+        vehicleMassKg: Double,
+        recoilFactor: Double = 1.0,
+        returnSpeedFactor: Double = 1.0,
+        maxStrokeM: Double? = null,
+    ): DerivedBarrelRecoil = WeaponRecoilFormula.deriveBarrelRecoil(
+        vehicleMassKg = vehicleMassKg,
+        recoilFactor = recoilFactor,
+        returnSpeedFactor = returnSpeedFactor,
+        maxStrokeM = maxStrokeM,
+    )
 
     /** 清理已缓存的履带编译规格与空载覆写（附属模组动态重载或替换资源后可调用）。 */
     @JvmStatic

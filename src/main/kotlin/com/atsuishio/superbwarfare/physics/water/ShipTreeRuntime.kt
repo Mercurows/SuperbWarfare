@@ -507,6 +507,11 @@ internal class ShipTreeRuntime(
         supported = inWater || pendingGroundTouch
     }
 
+    override fun wakeUp() {
+        queries?.wakeUp()
+        chassis.activate(true)
+    }
+
     override fun baseMotion(): MultiBodyQueries.PointState = checkNotNull(queries).point(BASE_POINT)
 
     override fun rotation(): Quaternionf {

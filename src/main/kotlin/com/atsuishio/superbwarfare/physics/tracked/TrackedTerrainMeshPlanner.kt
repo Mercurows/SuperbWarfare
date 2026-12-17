@@ -2,9 +2,12 @@ package com.atsuishio.superbwarfare.physics.tracked
 
 import cn.solarmoon.spark_core.physics.terrain.TerrainRevisionToken
 import it.unimi.dsi.fastutil.floats.FloatArrayList
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.ints.IntArrayList
 import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap
+import it.unimi.dsi.fastutil.longs.LongArrayList
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -48,12 +51,14 @@ object TrackedTerrainMeshPlanner {
     @Volatile
     internal var mergeFlatTilesOverride: Boolean? = null
 
-    internal fun isFlatTileMergingEnabled(): Boolean {
-        mergeFlatTilesOverride?.let { return it }
+    private val defaultMergeFlatTiles: Boolean = run {
         val prop = System.getProperty("superbwarfare.physics.mergeFlatTiles")
             ?: System.getenv("SBW_MERGE_FLAT_TILES")
-        return prop == null || prop.equals("true", ignoreCase = true)
+        prop == null || prop.equals("true", ignoreCase = true)
     }
+
+    internal fun isFlatTileMergingEnabled(): Boolean =
+        mergeFlatTilesOverride ?: defaultMergeFlatTiles
     /** Slabs, stairs and full-block steps up to maxClimbM all generate smooth planar ramps. */
     private const val MIN_RAMP_RISE_M = MIN_RISE
     /**
@@ -86,7 +91,6 @@ object TrackedTerrainMeshPlanner {
         val angle = index * cornerSectorAngle
         cos(angle) to sin(angle)
     }
-    private data class Interval(var minY: Double, var maxY: Double)
 
     private data class Candidate(
         val direction: RampDirection,
@@ -166,31 +170,86 @@ object TrackedTerrainMeshPlanner {
         val indices = IntArrayList(boxes.size * 6)
         var wallQuads = 0
 
-        fun addQuad(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, desiredNormal: Vec3) {
-            val ux = p1.x - p0.x; val uy = p1.y - p0.y; val uz = p1.z - p0.z
-            val vx = p2.x - p0.x; val vy = p2.y - p0.y; val vz = p2.z - p0.z
-            val flip = (uy * vz - uz * vy) * desiredNormal.x +
-                (uz * vx - ux * vz) * desiredNormal.y +
-                (ux * vy - uy * vx) * desiredNormal.z < 0.0
-            val a = if (flip) p3 else p1
-            val d = if (flip) p1 else p3
+        fun addQuadCoords(
+            x0: Double, y0: Double, z0: Double,
+            x1: Double, y1: Double, z1: Double,
+            x2: Double, y2: Double, z2: Double,
+            x3: Double, y3: Double, z3: Double,
+            nx: Double, ny: Double, nz: Double,
+        ) {
+            val ux = x1 - x0; val uy = y1 - y0; val uz = z1 - z0
+            val vx = x2 - x0; val vy = y2 - y0; val vz = z2 - z0
+            val flip = (uy * vz - uz * vy) * nx +
+                (uz * vx - ux * vz) * ny +
+                (ux * vy - uy * vx) * nz < 0.0
             val base = vertices.size / 3
-            fun addPoint(p: Vec3) {
-                vertices += (p.x - originX).toFloat()
-                vertices += (p.y - originY).toFloat()
-                vertices += (p.z - originZ).toFloat()
+            vertices.add((x0 - originX).toFloat())
+            vertices.add((y0 - originY).toFloat())
+            vertices.add((z0 - originZ).toFloat())
+            if (flip) {
+                vertices.add((x3 - originX).toFloat())
+                vertices.add((y3 - originY).toFloat())
+                vertices.add((z3 - originZ).toFloat())
+            } else {
+                vertices.add((x1 - originX).toFloat())
+                vertices.add((y1 - originY).toFloat())
+                vertices.add((z1 - originZ).toFloat())
             }
-            addPoint(p0)
-            addPoint(a)
-            addPoint(p2)
-            addPoint(d)
-            indices += base
-            indices += base + 1
-            indices += base + 2
-            indices += base
-            indices += base + 2
-            indices += base + 3
-            if (abs(desiredNormal.y) < 0.5) wallQuads++
+            vertices.add((x2 - originX).toFloat())
+            vertices.add((y2 - originY).toFloat())
+            vertices.add((z2 - originZ).toFloat())
+            if (flip) {
+                vertices.add((x1 - originX).toFloat())
+                vertices.add((y1 - originY).toFloat())
+                vertices.add((z1 - originZ).toFloat())
+            } else {
+                vertices.add((x3 - originX).toFloat())
+                vertices.add((y3 - originY).toFloat())
+                vertices.add((z3 - originZ).toFloat())
+            }
+            indices.add(base)
+            indices.add(base + 1)
+            indices.add(base + 2)
+            indices.add(base)
+            indices.add(base + 2)
+            indices.add(base + 3)
+            if (abs(ny) < 0.5) wallQuads++
+        }
+
+        fun addFlatTopQuad(x0: Double, z0: Double, x1: Double, z1: Double, y: Double, flipDiagonal: Boolean) {
+            val base = vertices.size / 3
+            val fy = (y - originY).toFloat()
+            val fx0 = (x0 - originX).toFloat()
+            val fx1 = (x1 - originX).toFloat()
+            val fz0 = (z0 - originZ).toFloat()
+            val fz1 = (z1 - originZ).toFloat()
+            if (flipDiagonal) {
+                vertices.add(fx0); vertices.add(fy); vertices.add(fz1)
+                vertices.add(fx1); vertices.add(fy); vertices.add(fz1)
+                vertices.add(fx1); vertices.add(fy); vertices.add(fz0)
+                vertices.add(fx0); vertices.add(fy); vertices.add(fz0)
+            } else {
+                vertices.add(fx0); vertices.add(fy); vertices.add(fz0)
+                vertices.add(fx0); vertices.add(fy); vertices.add(fz1)
+                vertices.add(fx1); vertices.add(fy); vertices.add(fz1)
+                vertices.add(fx1); vertices.add(fy); vertices.add(fz0)
+            }
+            indices.add(base)
+            indices.add(base + 1)
+            indices.add(base + 2)
+            indices.add(base)
+            indices.add(base + 2)
+            indices.add(base + 3)
+        }
+
+        fun addQuad(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, desiredNormal: Vec3) {
+            addQuadCoords(
+                p0.x, p0.y, p0.z,
+                p1.x, p1.y, p1.z,
+                p2.x, p2.y, p2.z,
+                p3.x, p3.y, p3.z,
+                desiredNormal.x, desiredNormal.y, desiredNormal.z,
+            )
         }
 
         val sheet = SupportedRampMesh(terrain.maxGrade, index::edgeHeight)
@@ -206,16 +265,28 @@ object TrackedTerrainMeshPlanner {
             sheet.triangle(a, c, Vec3(x3, y3, z3))
         }
 
-        fun addTriangle(a: Vec3, b: Vec3, c: Vec3) {
+        fun addTriangleCoords(
+            ax: Double, ay: Double, az: Double,
+            bx: Double, by: Double, bz: Double,
+            cx: Double, cy: Double, cz: Double,
+        ) {
             val base = vertices.size / 3
-            for (point in listOf(a, b, c)) {
-                vertices += (point.x - originX).toFloat()
-                vertices += (point.y - originY).toFloat()
-                vertices += (point.z - originZ).toFloat()
-            }
-            indices += base
-            indices += base + 1
-            indices += base + 2
+            vertices.add((ax - originX).toFloat())
+            vertices.add((ay - originY).toFloat())
+            vertices.add((az - originZ).toFloat())
+            vertices.add((bx - originX).toFloat())
+            vertices.add((by - originY).toFloat())
+            vertices.add((bz - originZ).toFloat())
+            vertices.add((cx - originX).toFloat())
+            vertices.add((cy - originY).toFloat())
+            vertices.add((cz - originZ).toFloat())
+            indices.add(base)
+            indices.add(base + 1)
+            indices.add(base + 2)
+        }
+
+        fun addTriangle(a: Vec3, b: Vec3, c: Vec3) {
+            addTriangleCoords(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
         }
 
         // Tops stay at block scale on purpose. Bullet derives mesh/box contacts
@@ -234,18 +305,38 @@ object TrackedTerrainMeshPlanner {
         val horizontal = PlaneGrid()
         val verticalX = PlaneGrid()
         val verticalZ = PlaneGrid()
+        // bit0=skipWest, bit1=skipEast, bit2=skipNorth, bit3=skipSouth, bit4=soleFull
+        val columnFlags = ByteArray(boxes.size)
 
-        boxes.forEachIndexed { owner, box ->
+        for (owner in 0 until boxes.size) {
+            val box = boxes[owner]
             if (box.maxX - box.minX <= HEIGHT_EPS || box.maxY - box.minY <= HEIGHT_EPS ||
                 box.maxZ - box.minZ <= HEIGHT_EPS
-            ) return@forEachIndexed
-            val footprint = Rect2(box.minX, box.maxX, box.minZ, box.maxZ, owner)
-            horizontal.add(q(box.maxY), footprint, 1)
-            horizontal.add(q(box.minY), footprint, -1)
-            verticalX.add(q(box.minX), Rect2(box.minZ, box.maxZ, box.minY, box.maxY, owner), -1)
-            verticalX.add(q(box.maxX), Rect2(box.minZ, box.maxZ, box.minY, box.maxY, owner), 1)
-            verticalZ.add(q(box.minZ), Rect2(box.minX, box.maxX, box.minY, box.maxY, owner), -1)
-            verticalZ.add(q(box.maxZ), Rect2(box.minX, box.maxX, box.minY, box.maxY, owner), 1)
+            ) continue
+            val mask = index.columnFlagsFor(box)
+            columnFlags[owner] = mask.toByte()
+            val soleFull = (mask and 16) != 0
+            // 单满格柱体在自己所在格无任何同柱其他箱子，顶面/底面绝不会被 horizontal 中其他面遮挡；
+            // 仅非单盒或非整格柱体需要进入 horizontal 抵消表（相邻格面不会在同一水平单元重叠）。
+            if (!soleFull) {
+                val footprint = Rect2(box.minX, box.maxX, box.minZ, box.maxZ, owner)
+                horizontal.add(q(box.maxY), footprint, 1)
+                horizontal.add(q(box.minY), footprint, -1)
+            }
+            val skipWest = (mask and 1) != 0
+            val skipEast = (mask and 2) != 0
+            val skipNorth = (mask and 4) != 0
+            val skipSouth = (mask and 8) != 0
+            if (!skipWest || !skipEast) {
+                val xWall = Rect2(box.minZ, box.maxZ, box.minY, box.maxY, owner)
+                if (!skipWest) verticalX.add(q(box.minX), xWall, -1)
+                if (!skipEast) verticalX.add(q(box.maxX), xWall, 1)
+            }
+            if (!skipNorth || !skipSouth) {
+                val zWall = Rect2(box.minX, box.maxX, box.minY, box.maxY, owner)
+                if (!skipNorth) verticalZ.add(q(box.minZ), zWall, -1)
+                if (!skipSouth) verticalZ.add(q(box.maxZ), zWall, 1)
+            }
         }
 
         val regionalWalls = RegionalWallCuts(regional.panels)
@@ -256,43 +347,52 @@ object TrackedTerrainMeshPlanner {
         }
 
         fun exposedFaces(grid: PlaneGrid, plane: Double, wall: Rect2, sign: Int, axis: Int): List<Rect2> {
-            var covers: MutableList<Rect2>? = null
-            for (slab in grid.near(q(plane), wall)) {
+            val planeQ = q(plane)
+            var covers: ArrayList<Rect2>? = null
+            val nearSlabs = grid.near(planeQ, wall)
+            for (i in 0 until nearSlabs.size) {
+                val slab = nearSlabs[i]
                 val rect = slab.rect
                 if (rect.owner == wall.owner || (slab.sign == sign && rect.owner > wall.owner)) continue
                 if (rect.minA <= wall.minA + HEIGHT_EPS && rect.maxA >= wall.maxA - HEIGHT_EPS &&
                     rect.minB <= wall.minB + HEIGHT_EPS && rect.maxB >= wall.maxB - HEIGHT_EPS) return emptyList()
-                if (covers == null) covers = ArrayList()
+                if (covers == null) covers = ArrayList(4)
                 covers.add(rect)
             }
             if (axis == 1) {
                 if (sign == 1 && regional.panels.isNotEmpty()) {
-                    for (cover in replacedTops.near(q(plane), wall)) {
-                        if (covers == null) covers = ArrayList()
-                        covers.add(cover.rect)
+                    val replaced = replacedTops.near(planeQ, wall)
+                    for (i in 0 until replaced.size) {
+                        val rect = replaced[i].rect
+                        if (rect.minA <= wall.minA + HEIGHT_EPS && rect.maxA >= wall.maxA - HEIGHT_EPS &&
+                            rect.minB <= wall.minB + HEIGHT_EPS && rect.maxB >= wall.maxB - HEIGHT_EPS) return emptyList()
+                        if (covers == null) covers = ArrayList(4)
+                        covers.add(rect)
                     }
                 }
                 return covers?.let { uncoveredRectangles(wall, it) } ?: listOf(wall)
             }
-            for (ramp in ramps) {
+            for (i in 0 until ramps.size) {
+                val ramp = ramps[i]
                 val alongX = ramp.direction == RampDirection.EAST || ramp.direction == RampDirection.WEST
                 if (alongX != (axis == 0) || ramp.lateralMin >= wall.maxA || ramp.lateralMax <= wall.minA ||
                     ramp.lowY >= wall.maxB || ramp.highY <= wall.minB) continue
                 val lateral = ramp.lateralMin
                 val height = if (alongX) rampHeightAt(ramp, plane, lateral) else rampHeightAt(ramp, lateral, plane)
                 if (height != null && height > ramp.lowY + HEIGHT_EPS) {
-                    if (covers == null) covers = ArrayList()
+                    if (covers == null) covers = ArrayList(4)
                     covers.add(Rect2(ramp.lateralMin, ramp.lateralMax, ramp.lowY, height, -1))
                 }
             }
-            for (blend in blends) {
+            for (i in 0 until blends.size) {
+                val blend = blends[i]
                 val edge = blend.plan.edge
                 val sideAxis = if (blend.plan.alongX) 2 else 0
                 if (axis != sideAxis || sign != blend.sideSign || abs(plane - blend.seam) > HEIGHT_EPS) continue
                 val from = min(blend.plan.crest, blend.plan.end)
                 val to = max(blend.plan.crest, blend.plan.end)
                 if (from >= wall.maxA || to <= wall.minA || edge.lowY >= wall.maxB || edge.highY <= wall.minB) continue
-                if (covers == null) covers = ArrayList()
+                if (covers == null) covers = ArrayList(4)
                 covers.add(Rect2(from, to, edge.lowY, edge.highY, -1))
             }
             return covers?.let { uncoveredRectangles(wall, it) } ?: listOf(wall)
@@ -300,22 +400,34 @@ object TrackedTerrainMeshPlanner {
 
         fun addWalls(grid: PlaneGrid, alongX: Boolean, plane: Double, sign: Int, wall: Rect2) {
             val axis = if (alongX) 0 else 2
-            val normal = if (alongX) Vec3(sign.toDouble(), 0.0, 0.0) else Vec3(0.0, 0.0, sign.toDouble())
-            fun point(a: Double, y: Double) = if (alongX) Vec3(plane, y, a) else Vec3(a, y, plane)
+            val nx = if (alongX) sign.toDouble() else 0.0
+            val nz = if (alongX) 0.0 else sign.toDouble()
             for (face in exposedFaces(grid, plane, wall, sign, axis)) {
                 regionalWalls.exposed(alongX, plane, sign, face.minA, face.maxA, face.minB, face.maxB) { a, b, loA, hiA, loB, hiB ->
-                    val lowA = point(a, loA)
-                    val lowB = point(b, loB)
-                    val highA = point(a, hiA)
-                    val highB = point(b, hiB)
+                    val xA = if (alongX) plane else a
+                    val zA = if (alongX) a else plane
+                    val xB = if (alongX) plane else b
+                    val zB = if (alongX) b else plane
                     if (hiA - loA > HEIGHT_EPS && hiB - loB > HEIGHT_EPS) {
-                        addQuad(lowA, lowB, highB, highA, normal)
+                        addQuadCoords(
+                            xA, loA, zA,
+                            xB, loB, zB,
+                            xB, hiB, zB,
+                            xA, hiA, zA,
+                            nx, 0.0, nz,
+                        )
                     } else {
-                        val apex = if (hiA - loA > HEIGHT_EPS) highA else highB
-                        if (lowB.subtract(lowA).cross(apex.subtract(lowA)).dot(normal) > 0.0) {
-                            addTriangle(lowA, lowB, apex)
+                        val useA = hiA - loA > HEIGHT_EPS
+                        val ax = if (useA) xA else xB
+                        val ay = if (useA) hiA else hiB
+                        val az = if (useA) zA else zB
+                        val ux = xB - xA; val uy = loB - loA; val uz = zB - zA
+                        val vx = ax - xA; val vy = ay - loA; val vz = az - zA
+                        val dot = (uy * vz - uz * vy) * nx + (ux * vy - uy * vx) * nz
+                        if (dot > 0.0) {
+                            addTriangleCoords(xA, loA, zA, xB, loB, zB, ax, ay, az)
                         } else {
-                            addTriangle(lowB, lowA, apex)
+                            addTriangleCoords(xB, loB, zB, xA, loA, zA, ax, ay, az)
                         }
                     }
                 }
@@ -323,93 +435,222 @@ object TrackedTerrainMeshPlanner {
         }
 
         val mergeFlatTiles = isFlatTileMergingEnabled()
-        val unitTopsByY = HashMap<Int, HashSet<Long>>()
-        val nonUnitFeatureCells = HashSet<Long>()
-        var boxesMinX = Int.MAX_VALUE
-        var boxesMaxX = Int.MIN_VALUE
-        var boxesMinZ = Int.MAX_VALUE
-        var boxesMaxZ = Int.MIN_VALUE
+        val useDenseFlat = mergeFlatTiles && index.isDense
+        val tMinX = if (useDenseFlat) index.boundsMinX shr 2 else 0
+        val tMinZ = if (useDenseFlat) index.boundsMinZ shr 2 else 0
+        val tSpanX = if (useDenseFlat) (index.boundsMaxX shr 2) - tMinX + 1 else 0
+        val tSpanZ = if (useDenseFlat) (index.boundsMaxZ shr 2) - tMinZ + 1 else 0
+        val tTotal = tSpanX * tSpanZ
+        val denseTopsByY = if (useDenseFlat) Int2ObjectOpenHashMap<IntArray>(4) else null
+        var denseNonUnit: BooleanArray? = null
+        var cachedDenseYInt = Int.MIN_VALUE
+        var cachedDenseMasks: IntArray? = null
 
-        boxes.forEachIndexed { owner, box ->
+        val unitTopsByY = if (useDenseFlat) null else Int2ObjectOpenHashMap<LongOpenHashSet>()
+        val nonUnitFeatureCells = if (useDenseFlat) null else LongOpenHashSet()
+        var cachedTopYInt = Int.MIN_VALUE
+        var cachedTopLayer: LongOpenHashSet? = null
+
+        fun markNonUnit(minX: Double, minZ: Double, maxX: Double, maxZ: Double) {
+            if (useDenseFlat) {
+                var arr = denseNonUnit
+                if (arr == null) {
+                    arr = BooleanArray(index.denseSpanX * index.denseSpanZ)
+                    denseNonUnit = arr
+                }
+                val x0 = floor(minX + HEIGHT_EPS).toInt()
+                val x1 = ceil(maxX - HEIGHT_EPS).toInt() - 1
+                val z0 = floor(minZ + HEIGHT_EPS).toInt()
+                val z1 = ceil(maxZ - HEIGHT_EPS).toInt() - 1
+                val bMinX = index.boundsMinX
+                val bMinZ = index.boundsMinZ
+                val sX = index.denseSpanX
+                val sZ = index.denseSpanZ
+                for (gx in x0..x1) {
+                    val ox = gx - bMinX
+                    if (ox < 0 || ox >= sX) continue
+                    val row = ox * sZ
+                    for (gz in z0..z1) {
+                        val oz = gz - bMinZ
+                        if (oz >= 0 && oz < sZ) arr[row + oz] = true
+                    }
+                }
+            } else {
+                markBoxCells(nonUnitFeatureCells!!, minX, minZ, maxX, maxZ)
+            }
+        }
+
+        fun addUnitTop(yInt: Int, gx: Int, gz: Int) {
+            if (useDenseFlat) {
+                var masks = if (yInt == cachedDenseYInt) cachedDenseMasks else null
+                if (masks == null) {
+                    val map = denseTopsByY!!
+                    masks = map.get(yInt)
+                    if (masks == null) {
+                        masks = IntArray(tTotal)
+                        map.put(yInt, masks)
+                    }
+                    cachedDenseYInt = yInt
+                    cachedDenseMasks = masks
+                }
+                val tSlot = ((gx shr 2) - tMinX) * tSpanZ + ((gz shr 2) - tMinZ)
+                masks[tSlot] = masks[tSlot] or (1 shl (((gz and 3) shl 2) or (gx and 3)))
+                return
+            }
+            var layer = if (yInt == cachedTopYInt) cachedTopLayer else null
+            if (layer == null) {
+                val map = unitTopsByY!!
+                layer = map.get(yInt)
+                if (layer == null) {
+                    layer = LongOpenHashSet(64)
+                    map.put(yInt, layer)
+                }
+                cachedTopYInt = yInt
+                cachedTopLayer = layer
+            }
+            layer.add(cellKey(gx, gz))
+        }
+
+        val hasRegionalPanels = regional.panels.isNotEmpty()
+        for (owner in 0 until boxes.size) {
+            val box = boxes[owner]
             val x0 = box.minX; val x1 = box.maxX
             val y0 = box.minY; val y1 = box.maxY
             val z0 = box.minZ; val z1 = box.maxZ
-            if (x1 - x0 <= 0.0 || y1 - y0 <= 0.0 || z1 - z0 <= 0.0) return@forEachIndexed
+            if (x1 - x0 <= 0.0 || y1 - y0 <= 0.0 || z1 - z0 <= 0.0) continue
 
-            val bx0 = floor(x0 + HEIGHT_EPS).toInt()
-            val bx1 = ceil(x1 - HEIGHT_EPS).toInt() - 1
-            val bz0 = floor(z0 + HEIGHT_EPS).toInt()
-            val bz1 = ceil(z1 - HEIGHT_EPS).toInt() - 1
-            if (bx0 <= bx1 && bz0 <= bz1) {
-                if (bx0 < boxesMinX) boxesMinX = bx0
-                if (bx1 > boxesMaxX) boxesMaxX = bx1
-                if (bz0 < boxesMinZ) boxesMinZ = bz0
-                if (bz1 > boxesMaxZ) boxesMaxZ = bz1
-            }
-
-            val unitColumn = mergeFlatTiles && isWholeUnitColumn(x0, y0, z0, x1, y1, z1)
+            val flags = columnFlags[owner].toInt()
+            val soleFull = (flags and 16) != 0
+            val unitColumn = mergeFlatTiles && (soleFull || isWholeUnitColumn(x0, y0, z0, x1, y1, z1))
             if (mergeFlatTiles && !unitColumn) {
-                markBoxCells(nonUnitFeatureCells, x0, z0, x1, z1)
+                markNonUnit(x0, z0, x1, z1)
             }
 
             // Top: hidden when another box starts on this exact plane over this
             // footprint. That is the face-cancellation rule, not a shrink test.
-            val footprint = Rect2(x0, x1, z0, z1, owner)
-            for (face in exposedFaces(horizontal, y1, footprint, 1, 1)) {
-                if (unitColumn && isFullUnitFace(face, x0, x1, z0, z1)) {
-                    val yInt = round(y1).toInt()
-                    val gx = round(x0).toInt()
-                    val gz = round(z0).toInt()
-                    unitTopsByY.getOrPut(yInt) { HashSet() }.add(cellKey(gx, gz))
+            if (soleFull && unitColumn) {
+                val yInt = round(y1).toInt()
+                val gx = round(x0).toInt()
+                val gz = round(z0).toInt()
+                if (!hasRegionalPanels || !replacedTops.hasAnyNear(q(y1), x0, x1, z0, z1)) {
+                    addUnitTop(yInt, gx, gz)
                 } else {
-                    if (mergeFlatTiles) {
-                        markBoxCells(nonUnitFeatureCells, face.minA, face.minB, face.maxA, face.maxB)
+                    val footprint = Rect2(x0, x1, z0, z1, owner)
+                    for (face in exposedFaces(horizontal, y1, footprint, 1, 1)) {
+                        if (isFullUnitFace(face, x0, x1, z0, z1)) {
+                            addUnitTop(yInt, gx, gz)
+                        } else {
+                            markNonUnit(face.minA, face.minB, face.maxA, face.maxB)
+                            addFlatTopQuad(face.minA, face.minB, face.maxA, face.maxB, y1, false)
+                        }
                     }
-                    addQuad(
-                        Vec3(face.minA, y1, face.minB), Vec3(face.minA, y1, face.maxB),
-                        Vec3(face.maxA, y1, face.maxB), Vec3(face.maxA, y1, face.minB),
-                        Vec3(0.0, 1.0, 0.0),
-                    )
+                }
+            } else {
+                val footprint = Rect2(x0, x1, z0, z1, owner)
+                for (face in exposedFaces(horizontal, y1, footprint, 1, 1)) {
+                    if (unitColumn && isFullUnitFace(face, x0, x1, z0, z1)) {
+                        addUnitTop(round(y1).toInt(), round(x0).toInt(), round(z0).toInt())
+                    } else {
+                        if (mergeFlatTiles) {
+                            markNonUnit(face.minA, face.minB, face.maxA, face.maxB)
+                        }
+                        addFlatTopQuad(face.minA, face.minB, face.maxA, face.maxB, y1, false)
+                    }
                 }
             }
             // Bottom: a deck underside is real collision and must exist. The one
             // bottom that is skipped is the region floor: nothing inside the
             // sampled volume can reach under it, and a skin there would double the
             // floor triangle count for no contact.
-            if (y0 > region.minY + HEIGHT_EPS) for (face in exposedFaces(horizontal, y0, footprint, -1, 1)) {
-                addQuad(
-                    Vec3(face.minA, y0, face.maxB), Vec3(face.minA, y0, face.minB),
-                    Vec3(face.maxA, y0, face.minB), Vec3(face.maxA, y0, face.maxB),
-                    Vec3(0.0, -1.0, 0.0),
-                )
+            if (y0 > region.minY + HEIGHT_EPS) {
+                if (soleFull) {
+                    addQuadCoords(x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0.0, -1.0, 0.0)
+                } else {
+                    val footprint = Rect2(x0, x1, z0, z1, owner)
+                    for (face in exposedFaces(horizontal, y0, footprint, -1, 1)) {
+                        addQuadCoords(
+                            face.minA, y0, face.maxB,
+                            face.minA, y0, face.minB,
+                            face.maxA, y0, face.minB,
+                            face.maxA, y0, face.maxB,
+                            0.0, -1.0, 0.0,
+                        )
+                    }
+                }
             }
-            val xWall = Rect2(z0, z1, y0, y1, owner)
-            val zWall = Rect2(x0, x1, y0, y1, owner)
-            addWalls(verticalX, true, x0, -1, xWall)
-            addWalls(verticalX, true, x1, 1, xWall)
-            addWalls(verticalZ, false, z0, -1, zWall)
-            addWalls(verticalZ, false, z1, 1, zWall)
+            if (soleFull) {
+                val skipWest = (flags and 1) != 0
+                val skipEast = (flags and 2) != 0
+                val skipNorth = (flags and 4) != 0
+                val skipSouth = (flags and 8) != 0
+                if (!skipWest || !skipEast) {
+                    val xWall = Rect2(z0, z1, y0, y1, owner)
+                    if (!skipWest) addWalls(verticalX, true, x0, -1, xWall)
+                    if (!skipEast) addWalls(verticalX, true, x1, 1, xWall)
+                }
+                if (!skipNorth || !skipSouth) {
+                    val zWall = Rect2(x0, x1, y0, y1, owner)
+                    if (!skipNorth) addWalls(verticalZ, false, z0, -1, zWall)
+                    if (!skipSouth) addWalls(verticalZ, false, z1, 1, zWall)
+                }
+            } else {
+                val xWall = Rect2(z0, z1, y0, y1, owner)
+                val zWall = Rect2(x0, x1, y0, y1, owner)
+                addWalls(verticalX, true, x0, -1, xWall)
+                addWalls(verticalX, true, x1, 1, xWall)
+                addWalls(verticalZ, false, z0, -1, zWall)
+                addWalls(verticalZ, false, z1, 1, zWall)
+            }
         }
 
-        if (unitTopsByY.isNotEmpty()) {
+        if (useDenseFlat) {
+            val map = denseTopsByY!!
+            if (!map.isEmpty()) {
+                val hasExplicitRegion = region.maxX - region.minX > HEIGHT_EPS && region.maxZ - region.minZ > HEIGHT_EPS
+                val knownMinX = if (hasExplicitRegion) floor(region.minX + HEIGHT_EPS).toInt() else index.boundsMinX
+                val knownMaxX = if (hasExplicitRegion) ceil(region.maxX - HEIGHT_EPS).toInt() - 1 else index.boundsMaxX
+                val knownMinZ = if (hasExplicitRegion) floor(region.minZ + HEIGHT_EPS).toInt() else index.boundsMinZ
+                val knownMaxZ = if (hasExplicitRegion) ceil(region.maxZ - HEIGHT_EPS).toInt() - 1 else index.boundsMaxZ
+                emitMergedFlatTopsDense(
+                    denseTopsByY = map,
+                    tMinX = tMinX,
+                    tMinZ = tMinZ,
+                    tSpanX = tSpanX,
+                    tSpanZ = tSpanZ,
+                    denseNonUnit = denseNonUnit,
+                    boxes = index,
+                    ramps = ramps,
+                    corners = corners,
+                    blends = blends,
+                    regional = regional,
+                    terrain = terrain,
+                    knownMinX = knownMinX,
+                    knownMaxX = knownMaxX,
+                    knownMinZ = knownMinZ,
+                    knownMaxZ = knownMaxZ,
+                    addFlatQuad = ::addFlatTopQuad,
+                )
+            }
+        } else if (unitTopsByY!!.isNotEmpty()) {
             val hasExplicitRegion = region.maxX - region.minX > HEIGHT_EPS && region.maxZ - region.minZ > HEIGHT_EPS
-            val knownMinX = if (hasExplicitRegion) floor(region.minX + HEIGHT_EPS).toInt() else boxesMinX
-            val knownMaxX = if (hasExplicitRegion) ceil(region.maxX - HEIGHT_EPS).toInt() - 1 else boxesMaxX
-            val knownMinZ = if (hasExplicitRegion) floor(region.minZ + HEIGHT_EPS).toInt() else boxesMinZ
-            val knownMaxZ = if (hasExplicitRegion) ceil(region.maxZ - HEIGHT_EPS).toInt() - 1 else boxesMaxZ
+            val knownMinX = if (hasExplicitRegion) floor(region.minX + HEIGHT_EPS).toInt() else index.boundsMinX
+            val knownMaxX = if (hasExplicitRegion) ceil(region.maxX - HEIGHT_EPS).toInt() - 1 else index.boundsMaxX
+            val knownMinZ = if (hasExplicitRegion) floor(region.minZ + HEIGHT_EPS).toInt() else index.boundsMinZ
+            val knownMaxZ = if (hasExplicitRegion) ceil(region.maxZ - HEIGHT_EPS).toInt() - 1 else index.boundsMaxZ
             emitMergedFlatTops(
                 unitTopsByY = unitTopsByY,
-                nonUnitFeatureCells = nonUnitFeatureCells,
+                nonUnitFeatureCells = nonUnitFeatureCells!!,
                 boxes = index,
                 ramps = ramps,
                 corners = corners,
                 blends = blends,
-                panels = regional.panels,
+                regional = regional,
+                terrain = terrain,
                 knownMinX = knownMinX,
                 knownMaxX = knownMaxX,
                 knownMinZ = knownMinZ,
                 knownMaxZ = knownMaxZ,
-                addQuad = ::addQuad,
+                addFlatQuad = ::addFlatTopQuad,
             )
         }
 
@@ -491,38 +732,82 @@ object TrackedTerrainMeshPlanner {
      * comparisons per face and several hundred.
      */
     private class PlaneGrid {
-        private val planes = Long2ObjectOpenHashMap<Long2ObjectOpenHashMap<MutableList<Slab>>>()
+        private val planes = Long2ObjectOpenHashMap<Long2ObjectOpenHashMap<ArrayList<Slab>>>(32)
 
         fun add(plane: Long, rect: Rect2, sign: Int) {
-            val cells = planes.getOrPut(plane) { Long2ObjectOpenHashMap() }
-            val slab = Slab(rect, sign)
-            for (a in cellRange(rect.minA, rect.maxA)) for (b in cellRange(rect.minB, rect.maxB)) {
-                cells.getOrPut(cellKey(a, b)) { ArrayList(2) }.add(slab)
+            var cells = planes.get(plane)
+            if (cells == null) {
+                cells = Long2ObjectOpenHashMap(64)
+                planes.put(plane, cells)
             }
+            val slab = Slab(rect, sign)
+            val a0 = floor(rect.minA + 1.0e-7).toInt()
+            val a1 = maxOf(a0, ceil(rect.maxA - 1.0e-7).toInt() - 1)
+            val b0 = floor(rect.minB + 1.0e-7).toInt()
+            val b1 = maxOf(b0, ceil(rect.maxB - 1.0e-7).toInt() - 1)
+            for (a in a0..a1) {
+                for (b in b0..b1) {
+                    val ck = cellKey(a, b)
+                    var bucket = cells.get(ck)
+                    if (bucket == null) {
+                        bucket = ArrayList(2)
+                        cells.put(ck, bucket)
+                    }
+                    bucket.add(slab)
+                }
+            }
+        }
+
+        /** Fast zero-allocation check for whether any slab on [plane] shares a cell with the given bounds. */
+        fun hasAnyNear(plane: Long, minA: Double, maxA: Double, minB: Double, maxB: Double): Boolean {
+            val cells = planes.get(plane) ?: return false
+            val a0 = floor(minA + 1.0e-7).toInt()
+            val a1 = maxOf(a0, ceil(maxA - 1.0e-7).toInt() - 1)
+            val b0 = floor(minB + 1.0e-7).toInt()
+            val b1 = maxOf(b0, ceil(maxB - 1.0e-7).toInt() - 1)
+            if (a0 == a1 && b0 == b1) {
+                val list = cells.get(cellKey(a0, b0))
+                return list != null && list.isNotEmpty()
+            }
+            for (a in a0..a1) {
+                for (b in b0..b1) {
+                    val list = cells.get(cellKey(a, b))
+                    if (list != null && list.isNotEmpty()) return true
+                }
+            }
+            return false
         }
 
         /** Distinct slabs on [plane] that share a cell with [face]. */
         fun near(plane: Long, face: Rect2): List<Slab> {
-            val cells = planes[plane] ?: return emptyList()
-            val aRange = cellRange(face.minA, face.maxA)
-            val bRange = cellRange(face.minB, face.maxB)
-            if (aRange.first == aRange.last && bRange.first == bRange.last) {
-                return cells[cellKey(aRange.first, bRange.first)].orEmpty()
+            val cells = planes.get(plane) ?: return emptyList()
+            val a0 = floor(face.minA + 1.0e-7).toInt()
+            val a1 = maxOf(a0, ceil(face.maxA - 1.0e-7).toInt() - 1)
+            val b0 = floor(face.minB + 1.0e-7).toInt()
+            val b1 = maxOf(b0, ceil(face.maxB - 1.0e-7).toInt() - 1)
+            if (a0 == a1 && b0 == b1) {
+                return cells.get(cellKey(a0, b0)) ?: emptyList()
             }
             val out = ArrayList<Slab>(4)
-            for (a in aRange) for (b in bRange) {
-                val list = cells[cellKey(a, b)] ?: continue
-                // A face touches a few cells and each holds a few slabs, so an
-                // identity scan beats hashing here.
-                for (slab in list) if (out.none { it === slab }) out += slab
+            for (a in a0..a1) {
+                for (b in b0..b1) {
+                    val list = cells.get(cellKey(a, b)) ?: continue
+                    // A face touches a few cells and each holds a few slabs, so an
+                    // identity scan beats hashing here.
+                    for (i in 0 until list.size) {
+                        val slab = list[i]
+                        var duplicate = false
+                        for (j in 0 until out.size) {
+                            if (out[j] === slab) {
+                                duplicate = true
+                                break
+                            }
+                        }
+                        if (!duplicate) out.add(slab)
+                    }
+                }
             }
             return out
-        }
-
-        private fun cellRange(min: Double, max: Double): IntRange {
-            val first = floor(min + 1.0e-7).toInt()
-            val last = ceil(max - 1.0e-7).toInt() - 1
-            return first..maxOf(first, last)
         }
 
         private fun cellKey(a: Int, b: Int): Long = (a.toLong() shl 32) xor (b.toLong() and 0xffffffffL)
@@ -1088,14 +1373,7 @@ object TrackedTerrainMeshPlanner {
         maxZ: Double,
         lowY: Double,
         highY: Double,
-    ): Boolean {
-        for (box in boxes.query(minX, maxX, minZ, maxZ)) {
-            if (box.maxX <= minX + HEIGHT_EPS || box.minX >= maxX - HEIGHT_EPS) continue
-            if (box.maxZ <= minZ + HEIGHT_EPS || box.minZ >= maxZ - HEIGHT_EPS) continue
-            if (box.maxY > lowY + HEIGHT_EPS && box.minY < highY - HEIGHT_EPS) return false
-        }
-        return true
-    }
+    ): Boolean = boxes.volumeClear(minX, maxX, minZ, maxZ, lowY, highY)
 
     /**
      * True when the ramp's swept volume plus [MIN_RAMP_HEADROOM_M] above [highY] is unobstructed.
@@ -1110,23 +1388,481 @@ object TrackedTerrainMeshPlanner {
         maxZ: Double,
         lowY: Double,
         highY: Double,
-    ): Boolean = volumeClear(boxes, minX, maxX, minZ, maxZ, lowY, highY + MIN_RAMP_HEADROOM_M)
+    ): Boolean = boxes.volumeClear(minX, maxX, minZ, maxZ, lowY, highY + MIN_RAMP_HEADROOM_M)
 
     /**
-     * Uniform cell index over the detached boxes. Every geometric query in the
-     * planner touches a few cells instead of every box in the window.
+     * Uniform cell index over the detached boxes.
+     *
+     * 对常规载具采样窗口（<= 128×128 格）采用平铺 2D 数组（单盒格零堆分配 + 1 ns 直寻址），
+     * 超大坐标跨度自动回退至稀疏哈希表，输出与遍历顺序严格一致。
      */
     private class BoxIndex(val boxes: List<TerrainBox>) {
-        private val cells = Long2ObjectOpenHashMap<MutableList<Int>>()
+        /** 压缩格顶高表：98% 单层格直接存裸 double（无装箱无 List），多层格存升序 DoubleArray。 */
+        class CellTops(
+            private val dense: Boolean,
+            private val minX: Int,
+            private val minZ: Int,
+            private val spanX: Int,
+            private val spanZ: Int,
+            private val occupiedSlots: IntArrayList?,
+            private val singleTopY: DoubleArray?,
+            private val multiTops: Array<DoubleArray?>?,
+            private val sparse: Long2ObjectLinkedOpenHashMap<DoubleArray>?,
+        ) {
+            val isEmpty: Boolean
+                get() = if (dense) occupiedSlots!!.isEmpty else sparse!!.isEmpty()
+
+            inline fun forEachCellCoord(action: (Int, Int) -> Unit) {
+                if (dense) {
+                    val slots = occupiedSlots!!
+                    val sZ = spanZ
+                    val mX = minX
+                    val mZ = minZ
+                    for (i in 0 until slots.size) {
+                        val slot = slots.getInt(i)
+                        action(mX + slot / sZ, mZ + slot % sZ)
+                    }
+                } else {
+                    val it = sparse!!.long2ObjectEntrySet().fastIterator()
+                    while (it.hasNext()) {
+                        val k = it.next().longKey
+                        action(cellX(k), cellZ(k))
+                    }
+                }
+            }
+
+            /** 返回 `(x, z)` 处唯一的顶面高度，若该格无暴露顶面或有多层顶面返回 `Double.NaN`。 */
+            fun singleTop(x: Int, z: Int): Double {
+                if (dense) {
+                    val ox = x - minX
+                    val oz = z - minZ
+                    if (ox < 0 || ox >= spanX || oz < 0 || oz >= spanZ) return Double.NaN
+                    return singleTopY!![ox * spanZ + oz]
+                }
+                val arr = sparse!!.get(cellKey(x, z)) ?: return Double.NaN
+                return if (arr.size == 1) arr[0] else Double.NaN
+            }
+
+            /** 返回 `(x, z)` 处多层暴露顶面升序数组；若为单顶面或空格返回 `null`。 */
+            fun multiTops(x: Int, z: Int): DoubleArray? {
+                if (dense) {
+                    val ox = x - minX
+                    val oz = z - minZ
+                    if (ox < 0 || ox >= spanX || oz < 0 || oz >= spanZ) return null
+                    return multiTops!![ox * spanZ + oz]
+                }
+                val arr = sparse!!.get(cellKey(x, z)) ?: return null
+                return if (arr.size > 1) arr else null
+            }
+
+            /** 零分配判断 `(x, z)` 是否存在精确等于 `y` 的暴露顶面。 */
+            fun containsTop(x: Int, z: Int, y: Double): Boolean {
+                val single = singleTop(x, z)
+                if (!single.isNaN()) return single == y
+                val multi = multiTops(x, z) ?: return false
+                for (i in 0 until multi.size) {
+                    if (multi[i] == y) return true
+                }
+                return false
+            }
+        }
+
+        private val dense: Boolean
+        val isDense: Boolean get() = dense
+        private val minX: Int
+        private val minZ: Int
+        private val spanX: Int
+        private val spanZ: Int
+        val denseSpanX: Int get() = spanX
+        val denseSpanZ: Int get() = spanZ
+        val boundsMinX: Int
+        val boundsMaxX: Int
+        val boundsMinZ: Int
+        val boundsMaxZ: Int
+        val hasMultiBoxCell: Boolean
+        val hasStairBox: Boolean
+        private val firstBox: IntArray?
+        private val extraBoxes: Array<IntArrayList?>?
+        private val singleUnitSlot: BooleanArray?
+        private val occupiedSlots: IntArrayList?
+        private val sparseCells: Long2ObjectLinkedOpenHashMap<IntArrayList>?
 
         init {
-            boxes.forEachIndexed { index, box ->
-                val x0 = floor(box.minX + 1.0e-7).toInt()
-                val x1 = ceil(box.maxX - 1.0e-7).toInt() - 1
-                val z0 = floor(box.minZ + 1.0e-7).toInt()
-                val z1 = ceil(box.maxZ - 1.0e-7).toInt() - 1
-                for (x in x0..x1) for (z in z0..z1) cells.getOrPut(key(x, z)) { ArrayList(2) }.add(index)
+            var loX = Int.MAX_VALUE
+            var hiX = Int.MIN_VALUE
+            var loZ = Int.MAX_VALUE
+            var hiZ = Int.MIN_VALUE
+            var stairFound = false
+            for (i in 0 until boxes.size) {
+                val box = boxes[i]
+                val h = box.maxY - box.minY
+                if (!stairFound && h > STAIR_MIN_STEP_M && h <= STAIR_MAX_STEP_M + HEIGHT_EPS) {
+                    stairFound = true
+                }
+                val bx0: Int
+                val bx1: Int
+                val bz0: Int
+                val bz1: Int
+                val xi = box.minX.toInt()
+                val zi = box.minZ.toInt()
+                if (xi.toDouble() == box.minX && box.maxX == xi + 1.0 &&
+                    zi.toDouble() == box.minZ && box.maxZ == zi + 1.0
+                ) {
+                    bx0 = xi; bx1 = xi; bz0 = zi; bz1 = zi
+                } else {
+                    bx0 = floor(box.minX + 1.0e-7).toInt()
+                    bx1 = ceil(box.maxX - 1.0e-7).toInt() - 1
+                    bz0 = floor(box.minZ + 1.0e-7).toInt()
+                    bz1 = ceil(box.maxZ - 1.0e-7).toInt() - 1
+                }
+                if (bx0 <= bx1 && bz0 <= bz1) {
+                    if (bx0 < loX) loX = bx0
+                    if (bx1 > hiX) hiX = bx1
+                    if (bz0 < loZ) loZ = bz0
+                    if (bz1 > hiZ) hiZ = bz1
+                }
             }
+            boundsMinX = loX
+            boundsMaxX = hiX
+            boundsMinZ = loZ
+            boundsMaxZ = hiZ
+            hasStairBox = stairFound
+            var multiCell = false
+            val sx = if (loX <= hiX) hiX.toLong() - loX.toLong() + 1L else 0L
+            val sz = if (loZ <= hiZ) hiZ.toLong() - loZ.toLong() + 1L else 0L
+            if (sx in 1L..128L && sz in 1L..128L) {
+                dense = true
+                minX = loX
+                minZ = loZ
+                spanX = sx.toInt()
+                spanZ = sz.toInt()
+                val total = spanX * spanZ
+                val first = IntArray(total) { -1 }
+                val extra = arrayOfNulls<IntArrayList>(total)
+                val unitSlot = BooleanArray(total)
+                val order = IntArrayList(minOf(total, boxes.size))
+                for (index in 0 until boxes.size) {
+                    val box = boxes[index]
+                    val xi = box.minX.toInt()
+                    val zi = box.minZ.toInt()
+                    if (xi.toDouble() == box.minX && box.maxX == xi + 1.0 &&
+                        zi.toDouble() == box.minZ && box.maxZ == zi + 1.0
+                    ) {
+                        val slot = (xi - minX) * spanZ + (zi - minZ)
+                        val cur = first[slot]
+                        if (cur < 0) {
+                            first[slot] = index
+                            order.add(slot)
+                            val y1i = box.maxY.toInt()
+                            unitSlot[slot] = (y1i.toDouble() == box.maxY && box.maxY - box.minY >= 1.0) ||
+                                (isWholeInteger(box.maxY) && box.maxY - box.minY >= 1.0 - HEIGHT_EPS)
+                        } else {
+                            multiCell = true
+                            unitSlot[slot] = false
+                            var list = extra[slot]
+                            if (list == null) {
+                                list = IntArrayList(3)
+                                list.add(cur)
+                                extra[slot] = list
+                            }
+                            list.add(index)
+                        }
+                        continue
+                    }
+                    val x0 = floor(box.minX + 1.0e-7).toInt()
+                    val x1 = ceil(box.maxX - 1.0e-7).toInt() - 1
+                    val z0 = floor(box.minZ + 1.0e-7).toInt()
+                    val z1 = ceil(box.maxZ - 1.0e-7).toInt() - 1
+                    val maybeUnit = x0 == x1 && z0 == z1 &&
+                        isWholeUnitColumn(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
+                    for (x in x0..x1) {
+                        val rowBase = (x - minX) * spanZ - minZ
+                        for (z in z0..z1) {
+                            val slot = rowBase + z
+                            val cur = first[slot]
+                            if (cur < 0) {
+                                first[slot] = index
+                                order.add(slot)
+                                unitSlot[slot] = maybeUnit
+                            } else {
+                                multiCell = true
+                                unitSlot[slot] = false
+                                var list = extra[slot]
+                                if (list == null) {
+                                    list = IntArrayList(3)
+                                    list.add(cur)
+                                    extra[slot] = list
+                                }
+                                list.add(index)
+                            }
+                        }
+                    }
+                }
+                firstBox = first
+                extraBoxes = extra
+                singleUnitSlot = unitSlot
+                occupiedSlots = order
+                sparseCells = null
+            } else {
+                dense = false
+                minX = 0
+                minZ = 0
+                spanX = 0
+                spanZ = 0
+                firstBox = null
+                extraBoxes = null
+                singleUnitSlot = null
+                occupiedSlots = null
+                val map = Long2ObjectLinkedOpenHashMap<IntArrayList>(maxOf(16, boxes.size))
+                for (index in 0 until boxes.size) {
+                    val box = boxes[index]
+                    val x0 = floor(box.minX + 1.0e-7).toInt()
+                    val x1 = ceil(box.maxX - 1.0e-7).toInt() - 1
+                    val z0 = floor(box.minZ + 1.0e-7).toInt()
+                    val z1 = ceil(box.maxZ - 1.0e-7).toInt() - 1
+                    for (x in x0..x1) {
+                        for (z in z0..z1) {
+                            val k = key(x, z)
+                            var bucket = map.get(k)
+                            if (bucket == null) {
+                                bucket = IntArrayList(2)
+                                map.put(k, bucket)
+                            } else {
+                                multiCell = true
+                            }
+                            bucket.add(index)
+                        }
+                    }
+                }
+                sparseCells = map
+            }
+            hasMultiBoxCell = multiCell
+        }
+
+        private fun slotOf(x: Int, z: Int): Int {
+            val ox = x - minX
+            val oz = z - minZ
+            if (ox < 0 || ox >= spanX || oz < 0 || oz >= spanZ) return -1
+            return ox * spanZ + oz
+        }
+
+        /** O(1) check that `(gx, gz)` holds a single full unit column whose top matches `topY`. */
+        fun isSingleUnitTop(gx: Int, gz: Int, topY: Double): Boolean {
+            if (!dense) return false
+            val slot = slotOf(gx, gz)
+            if (slot < 0 || !singleUnitSlot!![slot]) return false
+            val b = boxes[firstBox!![slot]]
+            return b.maxY == topY || abs(b.maxY - topY) <= HEIGHT_EPS
+        }
+
+        /**
+         * Compute bit0..3 (`skipWest/East/North/South`) and bit4 (`soleFull`) for [box] in one pass.
+         */
+        fun columnFlagsFor(box: TerrainBox): Int {
+            if (dense) {
+                val xi = box.minX.toInt()
+                val zi = box.minZ.toInt()
+                val gx: Int
+                val gz: Int
+                if (xi.toDouble() == box.minX && box.maxX == xi + 1.0 &&
+                    zi.toDouble() == box.minZ && box.maxZ == zi + 1.0
+                ) {
+                    gx = xi; gz = zi
+                } else {
+                    if (!isWholeUnitColumn(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)) return 0
+                    gx = round(box.minX).toInt()
+                    gz = round(box.minZ).toInt()
+                }
+                val ox = gx - minX
+                val oz = gz - minZ
+                if (ox < 0 || ox >= spanX || oz < 0 || oz >= spanZ) return 0
+                val slot = ox * spanZ + oz
+                val unit = singleUnitSlot!!
+                if (!unit[slot]) return 0
+                val first = firstBox!!
+                val aMinY = box.minY
+                val aMaxY = box.maxY
+                var mask = 16
+                fun sameY(nSlot: Int): Boolean {
+                    if (!unit[nSlot]) return false
+                    val b = boxes[first[nSlot]]
+                    return (aMinY == b.minY && aMaxY == b.maxY) ||
+                        (abs(aMinY - b.minY) <= HEIGHT_EPS && abs(aMaxY - b.maxY) <= HEIGHT_EPS)
+                }
+                if (ox > 0 && sameY(slot - spanZ)) mask = mask or 1
+                if (ox + 1 < spanX && sameY(slot + spanZ)) mask = mask or 2
+                if (oz > 0 && sameY(slot - 1)) mask = mask or 4
+                if (oz + 1 < spanZ && sameY(slot + 1)) mask = mask or 8
+                return mask
+            }
+            val isUnit = isWholeUnitColumn(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ)
+            if (!isUnit) return 0
+            val gx = round(box.minX).toInt()
+            val gz = round(box.minZ).toInt()
+            if (!isSingleBoxInCell(gx, gz)) return 0
+            var mask = 16
+            if (singleUnitColumnMatchesY(box.minY, box.maxY, gx - 1, gz)) mask = mask or 1
+            if (singleUnitColumnMatchesY(box.minY, box.maxY, gx + 1, gz)) mask = mask or 2
+            if (singleUnitColumnMatchesY(box.minY, box.maxY, gx, gz - 1)) mask = mask or 4
+            if (singleUnitColumnMatchesY(box.minY, box.maxY, gx, gz + 1)) mask = mask or 8
+            return mask
+        }
+
+        /** True when `(gx, gz)` holds exactly one box in this index. */
+        fun isSingleBoxInCell(gx: Int, gz: Int): Boolean {
+            if (dense) {
+                val slot = slotOf(gx, gz)
+                if (slot < 0) return false
+                return firstBox!![slot] >= 0 && extraBoxes!![slot] == null
+            }
+            val bucket = sparseCells!!.get(key(gx, gz))
+            return bucket != null && bucket.size == 1
+        }
+
+        /**
+         * True when `(nx, nz)` contains a single full 1×H×1 box with matching `[minY, maxY]` span,
+         * so its shared vertical face against an already verified full unit column cancels completely.
+         */
+        fun singleUnitColumnMatchesY(aMinY: Double, aMaxY: Double, nx: Int, nz: Int): Boolean {
+            val b = singleBoxInCell(nx, nz) ?: return false
+            if (abs(aMinY - b.minY) > HEIGHT_EPS || abs(aMaxY - b.maxY) > HEIGHT_EPS) return false
+            return abs(b.minX - nx.toDouble()) <= HEIGHT_EPS &&
+                abs(b.maxX - (nx + 1.0)) <= HEIGHT_EPS &&
+                abs(b.minZ - nz.toDouble()) <= HEIGHT_EPS &&
+                abs(b.maxZ - (nz + 1.0)) <= HEIGHT_EPS
+        }
+
+        private fun singleBoxInCell(gx: Int, gz: Int): TerrainBox? {
+            if (dense) {
+                val slot = slotOf(gx, gz)
+                if (slot < 0) return null
+                val idx = firstBox!![slot]
+                if (idx < 0 || extraBoxes!![slot] != null) return null
+                return boxes[idx]
+            }
+            val bucket = sparseCells!!.get(key(gx, gz)) ?: return null
+            return if (bucket.size == 1) boxes[bucket.getInt(0)] else null
+        }
+
+        private inline fun forEachBoxInCell(gx: Int, gz: Int, action: (TerrainBox) -> Unit) {
+            if (dense) {
+                val slot = slotOf(gx, gz)
+                if (slot < 0) return
+                val extra = extraBoxes!![slot]
+                if (extra != null) {
+                    for (i in 0 until extra.size) action(boxes[extra.getInt(i)])
+                } else {
+                    val idx = firstBox!![slot]
+                    if (idx >= 0) action(boxes[idx])
+                }
+            } else {
+                val bucket = sparseCells!!.get(key(gx, gz)) ?: return
+                for (i in 0 until bucket.size) action(boxes[bucket.getInt(i)])
+            }
+        }
+
+        /** Ascending exposed deck heights in each occupied column, in metres. */
+        fun cellTops(): CellTops {
+            val ordered = ArrayList<TerrainBox>(4)
+            if (dense) {
+                val total = spanX * spanZ
+                val single = DoubleArray(total) { Double.NaN }
+                val multi = arrayOfNulls<DoubleArray>(total)
+                val slots = occupiedSlots!!
+                val filteredOrder = IntArrayList(slots.size)
+                val first = firstBox!!
+                val extra = extraBoxes!!
+                for (si in 0 until slots.size) {
+                    val slot = slots.getInt(si)
+                    val extraList = extra[slot]
+                    if (extraList == null) {
+                        val box = boxes[first[slot]]
+                        if (box.maxX - box.minX > HEIGHT_EPS && box.maxY - box.minY > HEIGHT_EPS &&
+                            box.maxZ - box.minZ > HEIGHT_EPS
+                        ) {
+                            single[slot] = box.maxY
+                            filteredOrder.add(slot)
+                        }
+                        continue
+                    }
+                    ordered.clear()
+                    for (i in 0 until extraList.size) {
+                        val box = boxes[extraList.getInt(i)]
+                        if (box.maxX - box.minX > HEIGHT_EPS && box.maxY - box.minY > HEIGHT_EPS &&
+                            box.maxZ - box.minZ > HEIGHT_EPS
+                        ) {
+                            ordered.add(box)
+                        }
+                    }
+                    if (ordered.isEmpty()) continue
+                    if (ordered.size == 1) {
+                        single[slot] = ordered[0].maxY
+                        filteredOrder.add(slot)
+                        continue
+                    }
+                    ordered.sortBy { it.minY }
+                    val tops = DoubleArray(ordered.size)
+                    var count = 0
+                    var top = ordered[0].maxY
+                    for (i in 1 until ordered.size) {
+                        val box = ordered[i]
+                        if (box.minY > top + HEIGHT_EPS) tops[count++] = top
+                        top = max(top, box.maxY)
+                    }
+                    tops[count++] = top
+                    if (count == 1) {
+                        single[slot] = tops[0]
+                    } else {
+                        multi[slot] = if (count == tops.size) tops else tops.copyOf(count)
+                    }
+                    filteredOrder.add(slot)
+                }
+                return CellTops(true, minX, minZ, spanX, spanZ, filteredOrder, single, multi, null)
+            }
+            val sparseMap = sparseCells!!
+            val result = Long2ObjectLinkedOpenHashMap<DoubleArray>(sparseMap.size)
+            val it = sparseMap.long2ObjectEntrySet().fastIterator()
+            while (it.hasNext()) {
+                val entry = it.next()
+                val k = entry.longKey
+                val indices = entry.value
+                val count = indices.size
+                if (count == 1) {
+                    val box = boxes[indices.getInt(0)]
+                    if (box.maxX - box.minX > HEIGHT_EPS && box.maxY - box.minY > HEIGHT_EPS &&
+                        box.maxZ - box.minZ > HEIGHT_EPS
+                    ) {
+                        result.put(k, doubleArrayOf(box.maxY))
+                    }
+                    continue
+                }
+                ordered.clear()
+                for (i in 0 until count) {
+                    val box = boxes[indices.getInt(i)]
+                    if (box.maxX - box.minX > HEIGHT_EPS && box.maxY - box.minY > HEIGHT_EPS &&
+                        box.maxZ - box.minZ > HEIGHT_EPS
+                    ) {
+                        ordered.add(box)
+                    }
+                }
+                if (ordered.isEmpty()) continue
+                if (ordered.size == 1) {
+                    result.put(k, doubleArrayOf(ordered[0].maxY))
+                    continue
+                }
+                ordered.sortBy { it.minY }
+                val tops = DoubleArray(ordered.size)
+                var topCount = 0
+                var top = ordered[0].maxY
+                for (i in 1 until ordered.size) {
+                    val box = ordered[i]
+                    if (box.minY > top + HEIGHT_EPS) tops[topCount++] = top
+                    top = max(top, box.maxY)
+                }
+                tops[topCount++] = top
+                result.put(k, if (topCount == tops.size) tops else tops.copyOf(topCount))
+            }
+            return CellTops(false, 0, 0, 0, 0, null, null, null, result)
         }
 
         /** Recover integer block edges inside greedily merged boxes. A partial
@@ -1135,15 +1871,17 @@ object TrackedTerrainMeshPlanner {
             var support = Double.NEGATIVE_INFINITY
             val gridX = p.x == floor(p.x)
             val gridZ = p.z == floor(p.z)
-            for (x in floor(p.x - HEIGHT_EPS).toInt()..floor(p.x + HEIGHT_EPS).toInt()) {
-                for (z in floor(p.z - HEIGHT_EPS).toInt()..floor(p.z + HEIGHT_EPS).toInt()) {
-                    val bucket = cells[key(x, z)] ?: continue
-                    for (index in bucket) {
-                        val box = boxes[index]
-                        if (p.x !in box.minX..box.maxX || p.z !in box.minZ..box.maxZ || p.y < box.minY) continue
+            val x0 = floor(p.x - HEIGHT_EPS).toInt()
+            val x1 = floor(p.x + HEIGHT_EPS).toInt()
+            val z0 = floor(p.z - HEIGHT_EPS).toInt()
+            val z1 = floor(p.z + HEIGHT_EPS).toInt()
+            for (x in x0..x1) {
+                for (z in z0..z1) {
+                    forEachBoxInCell(x, z) { box ->
+                        if (p.x !in box.minX..box.maxX || p.z !in box.minZ..box.maxZ || p.y < box.minY) return@forEachBoxInCell
                         val edgeX = gridX || p.x == box.minX || p.x == box.maxX
                         val edgeZ = gridZ || p.z == box.minZ || p.z == box.maxZ
-                        if (!edgeX && !edgeZ) continue
+                        if (!edgeX && !edgeZ) return@forEachBoxInCell
                         if (p.y == box.maxY || edgeX && edgeZ && p.y <= box.maxY) return p.y
                         if (box.maxY < p.y) support = maxOf(support, box.maxY)
                     }
@@ -1152,18 +1890,130 @@ object TrackedTerrainMeshPlanner {
             return support.takeIf { it.isFinite() }
         }
 
+        /** 零分配体积净空检查：无须构建去重列表，单格或多格均直接扫描碰撞盒索引。 */
+        fun volumeClear(
+            minX: Double,
+            maxX: Double,
+            minZ: Double,
+            maxZ: Double,
+            lowY: Double,
+            highY: Double,
+        ): Boolean {
+            val x0 = floor(minX + 1.0e-7).toInt()
+            val x1 = maxOf(x0, ceil(maxX - 1.0e-7).toInt() - 1)
+            val z0 = floor(minZ + 1.0e-7).toInt()
+            val z1 = maxOf(z0, ceil(maxZ - 1.0e-7).toInt() - 1)
+            for (x in x0..x1) {
+                for (z in z0..z1) {
+                    forEachBoxInCell(x, z) { box ->
+                        if (box.maxX <= minX + HEIGHT_EPS || box.minX >= maxX - HEIGHT_EPS) return@forEachBoxInCell
+                        if (box.maxZ <= minZ + HEIGHT_EPS || box.minZ >= maxZ - HEIGHT_EPS) return@forEachBoxInCell
+                        if (box.maxY > lowY + HEIGHT_EPS && box.minY < highY - HEIGHT_EPS) return false
+                    }
+                }
+            }
+            return true
+        }
+
+        /** 零分配检查单格 `(gx, gz)` 上方 1 格内是否存在非空遮挡物（供平地合并快速筛查）。 */
+        fun hasOverheadObstruction(gx: Int, gz: Int, yDouble: Double): Boolean {
+            val gx0 = gx.toDouble()
+            val gx1 = gx0 + 1.0
+            val gz0 = gz.toDouble()
+            val gz1 = gz0 + 1.0
+            forEachBoxInCell(gx, gz) { box ->
+                if (box.maxX <= gx0 + HEIGHT_EPS || box.minX >= gx1 - HEIGHT_EPS) return@forEachBoxInCell
+                if (box.maxZ <= gz0 + HEIGHT_EPS || box.minZ >= gz1 - HEIGHT_EPS) return@forEachBoxInCell
+                if (box.maxY > yDouble + HEIGHT_EPS && box.minY < yDouble + 1.0 - HEIGHT_EPS) return true
+            }
+            return false
+        }
+
+        /** 零分配检查每个涉及的整格单元是否各自被单个满格顶面在 [topY] 完全覆盖（99% 整方块快速路径）。 */
+        fun allCellsCoveredBySingleBoxTop(
+            minX: Double,
+            maxX: Double,
+            minZ: Double,
+            maxZ: Double,
+            topY: Double,
+        ): Boolean {
+            val x0 = floor(minX + 1.0e-7).toInt()
+            val x1 = maxOf(x0, ceil(maxX - 1.0e-7).toInt() - 1)
+            val z0 = floor(minZ + 1.0e-7).toInt()
+            val z1 = maxOf(z0, ceil(maxZ - 1.0e-7).toInt() - 1)
+            for (x in x0..x1) {
+                val cx0 = max(minX, x.toDouble())
+                val cx1 = min(maxX, x + 1.0)
+                if (cx1 - cx0 <= HEIGHT_EPS) continue
+                for (z in z0..z1) {
+                    val cz0 = max(minZ, z.toDouble())
+                    val cz1 = min(maxZ, z + 1.0)
+                    if (cz1 - cz0 <= HEIGHT_EPS) continue
+                    var covered = false
+                    forEachBoxInCell(x, z) { box ->
+                        if (covered) return@forEachBoxInCell
+                        if (abs(box.maxY - topY) > HEIGHT_EPS || box.maxY - box.minY <= HEIGHT_EPS) return@forEachBoxInCell
+                        if (box.minX <= cx0 + HEIGHT_EPS && box.maxX >= cx1 - HEIGHT_EPS &&
+                            box.minZ <= cz0 + HEIGHT_EPS && box.maxZ >= cz1 - HEIGHT_EPS
+                        ) {
+                            covered = true
+                        }
+                    }
+                    if (!covered) return false
+                }
+            }
+            return true
+        }
+
+        fun columnSingleBox(gx: Int, gz: Int): TerrainBox? = singleBoxInCell(gx, gz)
+
+        fun columnIndices(gx: Int, gz: Int): IntArrayList? {
+            if (dense) {
+                val slot = slotOf(gx, gz)
+                if (slot < 0) return null
+                val extra = extraBoxes!![slot]
+                if (extra != null) return extra
+                val idx = firstBox!![slot]
+                return if (idx >= 0) IntArrayList.of(idx) else null
+            }
+            return sparseCells!!.get(key(gx, gz))
+        }
+
         fun query(minX: Double, maxX: Double, minZ: Double, maxZ: Double): List<TerrainBox> {
             val x0 = floor(minX + 1.0e-7).toInt()
             val x1 = ceil(maxX - 1.0e-7).toInt() - 1
             val z0 = floor(minZ + 1.0e-7).toInt()
             val z1 = ceil(maxZ - 1.0e-7).toInt() - 1
             if (x0 == x1 && z0 == z1) {
-                return cells[key(x0, z0)].orEmpty().map { boxes[it] }
+                val out = ArrayList<TerrainBox>(2)
+                forEachBoxInCell(x0, z0) { out.add(it) }
+                return out
             }
-            val seen = HashSet<Int>()
+            val seen = it.unimi.dsi.fastutil.ints.IntOpenHashSet()
             val out = ArrayList<TerrainBox>()
-            for (x in x0..maxOf(x0, x1)) for (z in z0..maxOf(z0, z1)) {
-                for (index in cells[key(x, z)].orEmpty()) if (seen.add(index)) out += boxes[index]
+            for (x in x0..maxOf(x0, x1)) {
+                for (z in z0..maxOf(z0, z1)) {
+                    if (dense) {
+                        val slot = slotOf(x, z)
+                        if (slot < 0) continue
+                        val extra = extraBoxes!![slot]
+                        if (extra != null) {
+                            for (i in 0 until extra.size) {
+                                val index = extra.getInt(i)
+                                if (seen.add(index)) out.add(boxes[index])
+                            }
+                        } else {
+                            val index = firstBox!![slot]
+                            if (index >= 0 && seen.add(index)) out.add(boxes[index])
+                        }
+                    } else {
+                        val bucket = sparseCells!!.get(key(x, z)) ?: continue
+                        for (i in 0 until bucket.size) {
+                            val index = bucket.getInt(i)
+                            if (seen.add(index)) out.add(boxes[index])
+                        }
+                    }
+                }
             }
             return out
         }
@@ -1190,99 +2040,117 @@ object TrackedTerrainMeshPlanner {
         regional: TrackedTerrainRegion,
     ): List<RampStrip> {
         if (terrain.stepM <= MIN_RISE || terrain.maxClimbM <= MIN_RISE) return emptyList()
-        val cells = cellTops(boxes.boxes)
-        if (cells.isEmpty()) return emptyList()
+        val cells = boxes.cellTops()
+        if (cells.isEmpty) return emptyList()
         val candidates = ArrayList<Candidate>()
         val regionalRises = ArrayList<RegionalRise>()
         val legacyEdges = HashMap<Candidate, Pair<RampGround, RampGround>>()
         val footprint = gate?.exclusion
         // Local motion may approach one arm of an L with the other arm parallel
         // to travel. Consider it only in conjunction with a forward strip.
-        val considerCornerShoulders = gate?.exclusion != null && terrain.runPerRise != null
-        val directions = arrayOf(
-            RampDirection.EAST to (1 to 0),
-            RampDirection.WEST to (-1 to 0),
-            RampDirection.SOUTH to (0 to 1),
-            RampDirection.NORTH to (0 to -1),
-        )
-        for ((cellKey, tops) in cells) {
-            val x = cellX(cellKey)
-            val z = cellZ(cellKey)
-            val sorted = tops.sorted()
-            for (lowY in sorted) {
-                for ((direction, delta) in directions) {
-                    val highX = x + delta.first
-                    val highZ = z + delta.second
-                    val highTops = cells[cellKey(highX, highZ)] ?: continue
-                    val highY = highTops.asSequence()
-                        .filter { terrain.allowsStepRise(lowY, it) }
-                        .sorted()
-                        .firstOrNull { connectedRiser(boxes, RampGround(highX, highZ, it), lowY) }
-                        ?: continue
-                    val face = when (direction) {
-                        RampDirection.EAST -> x + 1.0
-                        RampDirection.WEST -> x.toDouble()
-                        RampDirection.SOUTH -> z + 1.0
-                        RampDirection.NORTH -> z.toDouble()
-                    }
-                    val lateralCell = if (direction == RampDirection.EAST || direction == RampDirection.WEST) z else x
-                    val rise = highY - lowY
-                    val targetRun = terrain.targetRunFor(rise, gate?.speedBand ?: 0)
-                    val preservedRun = gate?.preservedRun(direction, face, lateralCell, lowY, highY)
-                    val desiredRun = preservedRun ?: targetRun
-                    val available = coveredApproachLength(boxes, direction, face, desiredRun, lateralCell, lowY, highY)
-                    if (available <= MIN_RISE || !terrain.acceptsRun(rise, available)) continue
-                    val minRunByPolicy = max(terrain.minRunM, rise / terrain.maxGrade)
-                    val minFeasible = if (terrain.runPerRise != null) {
-                        max(minRunByPolicy, min(desiredRun, max(MIN_FALLBACK_RUN_M, rise * MIN_FEASIBLE_RUN_PER_RISE)))
-                    } else {
-                        minRunByPolicy
-                    }
-                    if (available < minFeasible - HEIGHT_EPS) continue
-                    val high = highFootprint(direction, x, z, lateralCell)
-                    if (!surfaceCovered(boxes, high[0], high[1], high[2], high[3], highY)) continue
-                    val low = RampGround(x, z, lowY)
-                    val crest = RampGround(highX, highZ, highY)
-                    // Full supported ground is planned in world space. Only partial blocks
-                    // need the independent strip and stair solver below.
-                    if (terrain.runPerRise != null && solidRiser(boxes, crest, lowY) &&
-                        surfaceCovered(boxes, x.toDouble(), x + 1.0, z.toDouble(), z + 1.0, lowY)
-                    ) {
-                        val run = if (footprint == null) available else {
-                            clearedRun(gate, direction, face, lateralCell, lowY, highY, minFeasible, available,
-                                allDirections = true) ?: available
-                        }
-                        // A shortened approach can use the last full supported cell. This
-                        // keeps clearance cuts local to the foot instead of subdividing a
-                        // whole terrace at each small change of chassis orientation.
-                        val floored = floor(run)
-                        val aligned = if (run < targetRun && floored > MIN_RISE &&
-                            floored >= minFeasible - HEIGHT_EPS && terrain.acceptsRun(rise, floored)
+        val considerCornerShoulders = gate?.exclusion != null && terrain.usesProportionalRun
+        val dirDx = intArrayOf(1, -1, 0, 0)
+        val dirDz = intArrayOf(0, 0, 1, -1)
+        val dirEnum = arrayOf(RampDirection.EAST, RampDirection.WEST, RampDirection.SOUTH, RampDirection.NORTH)
+        fun processLowY(x: Int, z: Int, lowY: Double) {
+            for (di in 0..3) {
+                val highX = x + dirDx[di]
+                val highZ = z + dirDz[di]
+                val singleHi = cells.singleTop(highX, highZ)
+                val highY: Double = if (!singleHi.isNaN()) {
+                    if (terrain.allowsStepRise(lowY, singleHi) &&
+                        connectedRiser(boxes, RampGround(highX, highZ, singleHi), lowY)
+                    ) singleHi else continue
+                } else {
+                    val highArr = cells.multiTops(highX, highZ) ?: continue
+                    var found = Double.NaN
+                    for (hi in 0 until highArr.size) {
+                        val h = highArr[hi]
+                        if (terrain.allowsStepRise(lowY, h) &&
+                            connectedRiser(boxes, RampGround(highX, highZ, h), lowY)
                         ) {
-                            floored
-                        } else {
-                            run
+                            found = h
+                            break
                         }
-                        regionalRises.add(RegionalRise(low, crest, aligned))
-                        if (gate?.regionalSurface == true) continue
                     }
-                    val directRun = if (gate == null) available else clearedRun(gate, direction, face, lateralCell, lowY, highY, minFeasible, available)
-                    val chosenRun = directRun ?: gate?.takeIf { considerCornerShoulders }?.let {
-                        clearedRun(it, direction, face, lateralCell, lowY, highY, minFeasible, available,
-                            forCornerShoulder = true)
+                    if (found.isNaN()) continue
+                    found
+                }
+                val direction = dirEnum[di]
+                val face = when (di) {
+                    0 -> x + 1.0
+                    1 -> x.toDouble()
+                    2 -> z + 1.0
+                    else -> z.toDouble()
+                }
+                val lateralCell = if (di < 2) z else x
+                val rise = highY - lowY
+                val targetRun = terrain.targetRunFor(rise, gate?.speedBand ?: 0)
+                val preservedRun = gate?.preservedRun(direction, face, lateralCell, lowY, highY)
+                val desiredRun = preservedRun ?: targetRun
+                val available = coveredApproachLength(boxes, direction, face, desiredRun, lateralCell, lowY, highY)
+                if (available <= MIN_RISE || !terrain.acceptsRun(rise, available)) continue
+                val minRunByPolicy = max(terrain.minRunM, rise / terrain.maxGrade)
+                val minFeasible = if (terrain.usesProportionalRun) {
+                    max(minRunByPolicy, min(desiredRun, max(MIN_FALLBACK_RUN_M, rise * MIN_FEASIBLE_RUN_PER_RISE)))
+                } else {
+                    minRunByPolicy
+                }
+                if (available < minFeasible - HEIGHT_EPS) continue
+                val high = highFootprint(direction, x, z, lateralCell)
+                if (!surfaceCovered(boxes, high[0], high[1], high[2], high[3], highY)) continue
+                val low = RampGround(x, z, lowY)
+                val crest = RampGround(highX, highZ, highY)
+                // Full supported ground is planned in world space. Only partial blocks
+                // need the independent strip and stair solver below.
+                if (terrain.usesProportionalRun && solidRiser(boxes, crest, lowY) &&
+                    surfaceCovered(boxes, x.toDouble(), x + 1.0, z.toDouble(), z + 1.0, lowY)
+                ) {
+                    val run = if (footprint == null) available else {
+                        clearedRun(gate, direction, face, lateralCell, lowY, highY, minFeasible, available,
+                            allDirections = true) ?: available
                     }
-                    if (chosenRun == null || !terrain.acceptsRun(rise, chosenRun)) continue
-                    val candidate = Candidate(
-                        direction = direction,
-                        face = face,
-                        lowY = lowY,
-                        highY = highY,
-                        step = chosenRun,
-                        lateralCell = lateralCell,
-                        companionOnly = directRun == null,
-                    )
-                    candidates.add(candidate)
-                    legacyEdges[candidate] = low to crest
+                    // A shortened approach can use the last full supported cell. This
+                    // keeps clearance cuts local to the foot instead of subdividing a
+                    // whole terrace at each small change of chassis orientation.
+                    val floored = floor(run)
+                    val aligned = if (run < targetRun && floored > MIN_RISE &&
+                        floored >= minFeasible - HEIGHT_EPS && terrain.acceptsRun(rise, floored)
+                    ) {
+                        floored
+                    } else {
+                        run
+                    }
+                    regionalRises.add(RegionalRise(low, crest, aligned))
+                    if (gate?.regionalSurface == true) continue
+                }
+                val directRun = if (gate == null) available else clearedRun(gate, direction, face, lateralCell, lowY, highY, minFeasible, available)
+                val chosenRun = directRun ?: gate?.takeIf { considerCornerShoulders }?.let {
+                    clearedRun(it, direction, face, lateralCell, lowY, highY, minFeasible, available,
+                        forCornerShoulder = true)
+                }
+                if (chosenRun == null || !terrain.acceptsRun(rise, chosenRun)) continue
+                val candidate = Candidate(
+                    direction = direction,
+                    face = face,
+                    lowY = lowY,
+                    highY = highY,
+                    step = chosenRun,
+                    lateralCell = lateralCell,
+                    companionOnly = directRun == null,
+                )
+                candidates.add(candidate)
+                legacyEdges[candidate] = low to crest
+            }
+        }
+        cells.forEachCellCoord { x, z ->
+            val single = cells.singleTop(x, z)
+            if (!single.isNaN()) {
+                processLowY(x, z, single)
+            } else {
+                val multi = cells.multiTops(x, z)
+                if (multi != null) {
+                    for (i in 0 until multi.size) processLowY(x, z, multi[i])
                 }
             }
         }
@@ -1290,11 +2158,18 @@ object TrackedTerrainMeshPlanner {
             rises = regionalRises,
             terrain = terrain,
             gate = gate,
-            tops = { x, z -> cells[cellKey(x, z)].orEmpty() },
+            hasTop = { x, z, y -> cells.containsTop(x, z, y) },
             hasClearSupport = { x0, x1, z0, z1, floorY, highest ->
-                surfaceCovered(boxes, x0, x1, z0, z1, floorY) &&
-                    if (highest > floorY + MIN_RISE) rampHeadroomClear(boxes, x0, x1, z0, z1, floorY, highest)
-                    else volumeClear(boxes, x0, x1, z0, z1, floorY, highest)
+                if (highest <= floorY + MIN_RISE && x1 == x0 + 1.0 && z1 == z0 + 1.0 &&
+                    x0.toInt().toDouble() == x0 && z0.toInt().toDouble() == z0 &&
+                    boxes.isSingleUnitTop(x0.toInt(), z0.toInt(), floorY)
+                ) {
+                    true
+                } else {
+                    surfaceCovered(boxes, x0, x1, z0, z1, floorY) &&
+                        if (highest > floorY + MIN_RISE) rampHeadroomClear(boxes, x0, x1, z0, z1, floorY, highest)
+                        else volumeClear(boxes, x0, x1, z0, z1, floorY, highest)
+                }
             },
             hasSolidStep = { cell, base -> solidRiser(boxes, cell, base) },
         )
@@ -1316,7 +2191,7 @@ object TrackedTerrainMeshPlanner {
             var run = original.step
             for (other in lanes[Triple(original.lateralCell, original.lowY, opposite)].orEmpty()) {
                 val width = (original.face - other.face) * sign
-                if (terrain.runPerRise == null && width > 0 && width < original.step + other.step) run = min(run, width * 0.5)
+                if (!terrain.usesProportionalRun && width > 0 && width < original.step + other.step) run = min(run, width * 0.5)
             }
             if (!terrain.acceptsRun(original.highY - original.lowY, run)) continue
             val candidate = if (run == original.step) original else original.copy(step = run)
@@ -1391,12 +2266,31 @@ object TrackedTerrainMeshPlanner {
      * penetrating ramps into the underside of floating blocks, bridges or elevated staircases.
      */
     private fun connectedRiser(boxes: BoxIndex, crest: RampGround, lowY: Double): Boolean {
-        val column = boxes.query(crest.x.toDouble(), crest.x + 1.0, crest.z.toDouble(), crest.z + 1.0)
-        var solidTop = lowY
-        for (box in column.sortedBy { it.minY }) {
+        val sole = boxes.columnSingleBox(crest.x, crest.z)
+        if (sole != null) {
+            if (sole.maxX <= crest.x + HEIGHT_EPS || sole.minX >= crest.x + 1.0 - HEIGHT_EPS ||
+                sole.maxZ <= crest.z + HEIGHT_EPS || sole.minZ >= crest.z + 1.0 - HEIGHT_EPS
+            ) return false
+            return sole.maxY > lowY + HEIGHT_EPS &&
+                sole.minY <= lowY + MAX_RISER_UNDER_GAP_M + HEIGHT_EPS &&
+                sole.maxY >= crest.y - HEIGHT_EPS
+        }
+        val indices = boxes.columnIndices(crest.x, crest.z) ?: return false
+        val count = indices.size
+        val column = ArrayList<TerrainBox>(count)
+        for (i in 0 until count) {
+            val box = boxes.boxes[indices.getInt(i)]
             if (box.maxX <= crest.x + HEIGHT_EPS || box.minX >= crest.x + 1.0 - HEIGHT_EPS ||
-                box.maxZ <= crest.z + HEIGHT_EPS || box.minZ >= crest.z + 1.0 - HEIGHT_EPS) continue
+                box.maxZ <= crest.z + HEIGHT_EPS || box.minZ >= crest.z + 1.0 - HEIGHT_EPS
+            ) continue
             if (box.maxY <= lowY + HEIGHT_EPS) continue
+            column.add(box)
+        }
+        if (column.isEmpty()) return false
+        if (column.size > 1) column.sortBy { it.minY }
+        var solidTop = lowY
+        for (i in 0 until column.size) {
+            val box = column[i]
             if (box.minY > solidTop + MAX_RISER_UNDER_GAP_M + HEIGHT_EPS) break
             solidTop = maxOf(solidTop, box.maxY)
             if (solidTop >= crest.y - HEIGHT_EPS) return true
@@ -1406,12 +2300,30 @@ object TrackedTerrainMeshPlanner {
 
     /** Full-width solid material must connect the lip to the lower level; an elevated deck is a separate layer. */
     private fun solidRiser(boxes: BoxIndex, crest: RampGround, lowY: Double): Boolean {
-        val column = boxes.query(crest.x.toDouble(), crest.x + 1.0, crest.z.toDouble(), crest.z + 1.0)
-        var solidTop = lowY
-        for (box in column.sortedBy { it.minY }) {
-            if (box.minY > solidTop + HEIGHT_EPS) break
+        val sole = boxes.columnSingleBox(crest.x, crest.z)
+        if (sole != null) {
+            if (sole.minY > lowY + HEIGHT_EPS) return false
+            if (sole.minX > crest.x + HEIGHT_EPS || sole.maxX < crest.x + 1.0 - HEIGHT_EPS ||
+                sole.minZ > crest.z + HEIGHT_EPS || sole.maxZ < crest.z + 1.0 - HEIGHT_EPS
+            ) return false
+            return sole.maxY >= crest.y - HEIGHT_EPS
+        }
+        val indices = boxes.columnIndices(crest.x, crest.z) ?: return false
+        val count = indices.size
+        val column = ArrayList<TerrainBox>(count)
+        for (i in 0 until count) {
+            val box = boxes.boxes[indices.getInt(i)]
             if (box.minX > crest.x + HEIGHT_EPS || box.maxX < crest.x + 1.0 - HEIGHT_EPS ||
-                box.minZ > crest.z + HEIGHT_EPS || box.maxZ < crest.z + 1.0 - HEIGHT_EPS) continue
+                box.minZ > crest.z + HEIGHT_EPS || box.maxZ < crest.z + 1.0 - HEIGHT_EPS
+            ) continue
+            column.add(box)
+        }
+        if (column.isEmpty()) return false
+        if (column.size > 1) column.sortBy { it.minY }
+        var solidTop = lowY
+        for (i in 0 until column.size) {
+            val box = column[i]
+            if (box.minY > solidTop + HEIGHT_EPS) break
             solidTop = maxOf(solidTop, box.maxY)
             if (solidTop >= crest.y - HEIGHT_EPS) return true
         }
@@ -1457,13 +2369,13 @@ object TrackedTerrainMeshPlanner {
      */
     private fun planStairCandidates(
         boxes: BoxIndex,
-        cells: Map<Long, List<Double>>,
+        cells: BoxIndex.CellTops,
         terrain: CompiledTerrain,
         gate: RampGate?,
         out: MutableList<Candidate>,
     ) {
-        // Fast O(N) short-circuit: skip stair detection completely when no sub-block slab/stair boxes exist.
-        if (boxes.boxes.none { val h = it.maxY - it.minY; h > STAIR_MIN_STEP_M && h <= STAIR_MAX_STEP_M + HEIGHT_EPS }) {
+        // Fast O(1) short-circuit: skip stair detection completely when no multi-box or stair-height cells exist.
+        if (!boxes.hasMultiBoxCell || !boxes.hasStairBox) {
             return
         }
         val directions = arrayOf(
@@ -1472,15 +2384,13 @@ object TrackedTerrainMeshPlanner {
             RampDirection.SOUTH,
             RampDirection.NORTH,
         )
-        for (cellKey in cells.keys) {
-            val x = cellX(cellKey)
-            val z = cellZ(cellKey)
+        cells.forEachCellCoord { x, z ->
             val cx0 = x.toDouble()
             val cx1 = cx0 + 1.0
             val cz0 = z.toDouble()
             val cz1 = cz0 + 1.0
             val cellBoxes = boxes.query(cx0, cx1, cz0, cz1)
-            if (cellBoxes.size < 2) continue
+            if (cellBoxes.size < 2) return@forEachCellCoord
 
             val baseTiers = ArrayList<Pair<Double, Double>>(2)
             for (box in cellBoxes) {
@@ -1494,7 +2404,7 @@ object TrackedTerrainMeshPlanner {
                     }
                 }
             }
-            if (baseTiers.isEmpty()) continue
+            if (baseTiers.isEmpty()) return@forEachCellCoord
 
             for ((baseY, midY) in baseTiers) {
                 for (direction in directions) {
@@ -1728,6 +2638,7 @@ object TrackedTerrainMeshPlanner {
         topY: Double,
     ): Boolean {
         if (maxX - minX <= HEIGHT_EPS || maxZ - minZ <= HEIGHT_EPS) return false
+        if (boxes.allCellsCoveredBySingleBoxTop(minX, maxX, minZ, maxZ, topY)) return true
         val covers = ArrayList<Rect2>()
         for (box in boxes.query(minX, maxX, minZ, maxZ)) {
             if (abs(box.maxY - topY) > HEIGHT_EPS) continue
@@ -1747,40 +2658,6 @@ object TrackedTerrainMeshPlanner {
         }
         if (covers.isEmpty()) return false
         return uncoveredRectangles(Rect2(minX, maxX, minZ, maxZ, -2), covers).isEmpty()
-    }
-
-
-    private fun cellTops(boxes: List<TerrainBox>): Map<Long, List<Double>> {
-        val intervals = Long2ObjectLinkedOpenHashMap<MutableList<Interval>>()
-        for (box in boxes) {
-            if (box.maxX - box.minX <= HEIGHT_EPS || box.maxY - box.minY <= HEIGHT_EPS ||
-                box.maxZ - box.minZ <= HEIGHT_EPS
-            ) continue
-            val minX = floor(box.minX + 1.0e-7).toInt()
-            val maxX = ceil(box.maxX - 1.0e-7).toInt() - 1
-            val minZ = floor(box.minZ + 1.0e-7).toInt()
-            val maxZ = ceil(box.maxZ - 1.0e-7).toInt() - 1
-            for (x in minX..maxX) for (z in minZ..maxZ) {
-                intervals.getOrPut(cellKey(x, z)) { ArrayList() }
-                    .add(Interval(box.minY, box.maxY))
-            }
-        }
-        val result = Long2ObjectLinkedOpenHashMap<List<Double>>()
-        for ((key, value) in intervals) {
-            value.sortBy { it.minY }
-            val merged = ArrayList<Interval>()
-            for (interval in value) {
-                val last = merged.lastOrNull()
-                if (last != null && interval.minY <= last.maxY + HEIGHT_EPS) {
-                    if (interval.maxY > last.maxY) last.maxY = interval.maxY
-                } else {
-                    merged += Interval(interval.minY, interval.maxY)
-                }
-            }
-            val tops = merged.map { it.maxY }.distinctBy { q(it) }
-            if (tops.isNotEmpty()) result[key] = tops
-        }
-        return result
     }
 
 
@@ -1859,7 +2736,7 @@ object TrackedTerrainMeshPlanner {
     ): Boolean = abs(face.minA - x0) <= HEIGHT_EPS && abs(face.maxA - x1) <= HEIGHT_EPS &&
         abs(face.minB - z0) <= HEIGHT_EPS && abs(face.maxB - z1) <= HEIGHT_EPS
 
-    private fun markBoxCells(target: MutableSet<Long>, minX: Double, minZ: Double, maxX: Double, maxZ: Double) {
+    private fun markBoxCells(target: LongOpenHashSet, minX: Double, minZ: Double, maxX: Double, maxZ: Double) {
         val x0 = floor(minX + HEIGHT_EPS).toInt()
         val x1 = ceil(maxX - HEIGHT_EPS).toInt() - 1
         val z0 = floor(minZ + HEIGHT_EPS).toInt()
@@ -1867,6 +2744,265 @@ object TrackedTerrainMeshPlanner {
         for (gx in x0..x1) {
             for (gz in z0..z1) {
                 target.add(cellKey(gx, gz))
+            }
+        }
+    }
+
+    /**
+     * 高密区域（跨度 ≤ 128×128）的零哈希 4×4 位掩码平地合并引擎，几何输出与 [emitMergedFlatTops] 逐比特等价。
+     */
+    private fun emitMergedFlatTopsDense(
+        denseTopsByY: Int2ObjectOpenHashMap<IntArray>,
+        tMinX: Int,
+        tMinZ: Int,
+        tSpanX: Int,
+        tSpanZ: Int,
+        denseNonUnit: BooleanArray?,
+        boxes: BoxIndex,
+        ramps: List<TerrainRampPlan>,
+        corners: List<CornerPatch>,
+        blends: List<StaggerPatch>,
+        regional: TrackedTerrainRegion,
+        terrain: CompiledTerrain,
+        knownMinX: Int,
+        knownMaxX: Int,
+        knownMinZ: Int,
+        knownMaxZ: Int,
+        addFlatQuad: (Double, Double, Double, Double, Double, Boolean) -> Unit,
+    ) {
+        val tTotal = tSpanX * tSpanZ
+        val tMaxX = tMinX + tSpanX - 1
+        val tMaxZ = tMinZ + tSpanZ - 1
+        val slopeLockedByY = Int2ObjectOpenHashMap<BooleanArray>(4)
+        val pad = if (terrain.speedGraded) 1.0 - HEIGHT_EPS else 1.0 + HEIGHT_EPS
+        fun lockSlopeFootprint(minX: Double, maxX: Double, minZ: Double, maxZ: Double, lowY: Double, highY: Double) {
+            val x0 = maxOf(tMinX, floor((minX - pad) / FLAT_TILE_SIZE).toInt())
+            val x1 = minOf(tMaxX, ceil((maxX + pad) / FLAT_TILE_SIZE).toInt() - 1)
+            if (x0 > x1) return
+            val z0 = maxOf(tMinZ, floor((minZ - pad) / FLAT_TILE_SIZE).toInt())
+            val z1 = minOf(tMaxZ, ceil((maxZ + pad) / FLAT_TILE_SIZE).toInt() - 1)
+            if (z0 > z1) return
+            val y0 = floor(min(lowY, highY) - HEIGHT_EPS).toInt()
+            val y1 = ceil(max(lowY, highY) + HEIGHT_EPS).toInt()
+            for (y in y0..y1) {
+                if (!denseTopsByY.containsKey(y)) continue
+                var bucket = slopeLockedByY.get(y)
+                if (bucket == null) {
+                    bucket = BooleanArray(tTotal)
+                    slopeLockedByY.put(y, bucket)
+                }
+                for (tx in x0..x1) {
+                    val row = (tx - tMinX) * tSpanZ - tMinZ
+                    for (tz in z0..z1) {
+                        bucket[row + tz] = true
+                    }
+                }
+            }
+        }
+        for (i in 0 until ramps.size) {
+            val ramp = ramps[i]
+            val b = rampBounds(ramp)
+            lockSlopeFootprint(b[0], b[1], b[2], b[3], ramp.lowY, ramp.highY)
+        }
+        for (i in 0 until corners.size) {
+            val corner = corners[i]
+            lockSlopeFootprint(corner.minX, corner.maxX, corner.minZ, corner.maxZ, corner.lowY, corner.highY)
+        }
+        for (i in 0 until blends.size) {
+            val blend = blends[i]
+            lockSlopeFootprint(blend.minX, blend.maxX, blend.minZ, blend.maxZ, blend.lowY, blend.highY)
+        }
+        if (terrain.speedGraded) {
+            for ((low, high) in regional.replaced) {
+                val rise = high.y - low.y
+                var run = 0.0
+                for (b in 0..RampGate.RAMP_SPEED_BANDS) {
+                    val r = terrain.targetRunFor(rise, b)
+                    if (r > run) run = r
+                }
+                val dx = high.x - low.x
+                val dz = high.z - low.z
+                val toeX = high.x - dx * run
+                val toeZ = high.z - dz * run
+                val sideX = abs(dz)
+                val sideZ = abs(dx)
+                lockSlopeFootprint(
+                    minOf(low.x.toDouble(), toeX) - sideX, maxOf(low.x.toDouble(), toeX) + 1.0 + sideX,
+                    minOf(low.z.toDouble(), toeZ) - sideZ, maxOf(low.z.toDouble(), toeZ) + 1.0 + sideZ,
+                    low.y, high.y,
+                )
+            }
+        }
+        for (panel in regional.panels) {
+            val topY = maxOf(panel.y00, panel.y01, panel.y10, panel.y11)
+            val botY = minOf(panel.y00, panel.y01, panel.y10, panel.y11, panel.floorY)
+            lockSlopeFootprint(panel.x0, panel.x1, panel.z0, panel.z1, botY, topY)
+        }
+
+        val sortedYs = denseTopsByY.keys.toIntArray()
+        sortedYs.sort()
+        val bMinX = boxes.boundsMinX
+        val bMinZ = boxes.boundsMinZ
+        val sX = boxes.denseSpanX
+        val sZ = boxes.denseSpanZ
+        val checkOverhead = boxes.hasMultiBoxCell
+        val present = BooleanArray(16)
+
+        fun isNonUnit(gx: Int, gz: Int): Boolean {
+            val arr = denseNonUnit ?: return false
+            val ox = gx - bMinX
+            val oz = gz - bMinZ
+            if (ox < 0 || ox >= sX || oz < 0 || oz >= sZ) return false
+            return arr[ox * sZ + oz]
+        }
+
+        for (yi in 0 until sortedYs.size) {
+            val yInt = sortedYs[yi]
+            val masks = denseTopsByY.get(yInt) ?: continue
+            val yDouble = yInt.toDouble()
+            val slopeLocked = slopeLockedByY.get(yInt)
+
+            fun hasLayerCell(nx: Int, nz: Int): Boolean {
+                val tx = (nx shr 2) - tMinX
+                val tz = (nz shr 2) - tMinZ
+                if (tx < 0 || tx >= tSpanX || tz < 0 || tz >= tSpanZ) return false
+                val bit = 1 shl (((nz and 3) shl 2) or (nx and 3))
+                return (masks[tx * tSpanZ + tz] and bit) != 0
+            }
+
+            fun hasOverhead(nx: Int, nz: Int): Boolean =
+                checkOverhead && !boxes.isSingleBoxInCell(nx, nz) && boxes.hasOverheadObstruction(nx, nz, yDouble)
+
+            fun isCellMergeable(gx: Int, gz: Int): Boolean {
+                if (isNonUnit(gx, gz) || hasOverhead(gx, gz)) return false
+                for (dx in -1..1) {
+                    val nx = gx + dx
+                    if (nx < knownMinX || nx > knownMaxX) continue
+                    for (dz in -1..1) {
+                        if (dx == 0 && dz == 0) continue
+                        val nz = gz + dz
+                        if (nz < knownMinZ || nz > knownMaxZ) continue
+                        if (!hasLayerCell(nx, nz) || isNonUnit(nx, nz) || hasOverhead(nx, nz)) return false
+                    }
+                }
+                return true
+            }
+
+            fun isFullTileMergeable(baseX: Int, baseZ: Int): Boolean {
+                val endX = baseX + 4
+                val endZ = baseZ + 4
+                if (denseNonUnit != null || checkOverhead) {
+                    for (gx in baseX until endX) {
+                        for (gz in baseZ until endZ) {
+                            if (isNonUnit(gx, gz) || hasOverhead(gx, gz)) return false
+                        }
+                    }
+                }
+                fun checkRingCell(nx: Int, nz: Int): Boolean {
+                    if (nx < knownMinX || nx > knownMaxX || nz < knownMinZ || nz > knownMaxZ) return true
+                    return hasLayerCell(nx, nz) && !isNonUnit(nx, nz) && !hasOverhead(nx, nz)
+                }
+                for (nx in (baseX - 1)..endX) {
+                    if (!checkRingCell(nx, baseZ - 1)) return false
+                    if (!checkRingCell(nx, endZ)) return false
+                }
+                for (nz in baseZ until endZ) {
+                    if (!checkRingCell(baseX - 1, nz)) return false
+                    if (!checkRingCell(endX, nz)) return false
+                }
+                return true
+            }
+
+            for (txOff in 0 until tSpanX) {
+                val tileX = tMinX + txOff
+                val baseX = tileX shl 2
+                val rowOff = txOff * tSpanZ
+                for (tzOff in 0 until tSpanZ) {
+                    val tSlot = rowOff + tzOff
+                    val mask = masks[tSlot]
+                    if (mask == 0) continue
+                    val tileZ = tMinZ + tzOff
+                    val baseZ = tileZ shl 2
+                    val flipDiagonal = ((tileX + tileZ) and 1) != 0
+                    var mergeTile = slopeLocked == null || !slopeLocked[tSlot]
+
+                    if (mask == 0xFFFF) {
+                        if (mergeTile && !isFullTileMergeable(baseX, baseZ)) mergeTile = false
+                        if (mergeTile) {
+                            addFlatQuad(
+                                baseX.toDouble(),
+                                baseZ.toDouble(),
+                                (baseX + 4).toDouble(),
+                                (baseZ + 4).toDouble(),
+                                yDouble,
+                                flipDiagonal,
+                            )
+                        } else {
+                            for (lz in 0..3) {
+                                val rz0 = (baseZ + lz).toDouble()
+                                val rz1 = rz0 + 1.0
+                                for (lx in 0..3) {
+                                    val rx0 = (baseX + lx).toDouble()
+                                    addFlatQuad(rx0, rz0, rx0 + 1.0, rz1, yDouble, false)
+                                }
+                            }
+                        }
+                        continue
+                    }
+
+                    if (!mergeTile) {
+                        for (lz in 0..3) {
+                            val rowMask = (mask ushr (lz shl 2)) and 0xF
+                            if (rowMask == 0) continue
+                            val rz0 = (baseZ + lz).toDouble()
+                            val rz1 = rz0 + 1.0
+                            for (lx in 0..3) {
+                                if ((rowMask and (1 shl lx)) != 0) {
+                                    val rx0 = (baseX + lx).toDouble()
+                                    addFlatQuad(rx0, rz0, rx0 + 1.0, rz1, yDouble, false)
+                                }
+                            }
+                        }
+                        continue
+                    }
+
+                    for (bitIdx in 0..15) {
+                        val on = (mask and (1 shl bitIdx)) != 0
+                        present[bitIdx] = on
+                        if (on && mergeTile && !isCellMergeable(baseX + (bitIdx and 3), baseZ + (bitIdx ushr 2))) {
+                            mergeTile = false
+                        }
+                    }
+
+                    if (mergeTile) {
+                        val rects = mergeTileGridNoTJunction(present)
+                        for (i in 0 until rects.size) {
+                            val r = rects[i]
+                            val flip = flipDiagonal && (r.x1 - r.x0 > 1 || r.z1 - r.z0 > 1)
+                            addFlatQuad(
+                                (baseX + r.x0).toDouble(),
+                                (baseZ + r.z0).toDouble(),
+                                (baseX + r.x1).toDouble(),
+                                (baseZ + r.z1).toDouble(),
+                                yDouble,
+                                flip,
+                            )
+                        }
+                    } else {
+                        for (lz in 0..3) {
+                            val rowMask = (mask ushr (lz shl 2)) and 0xF
+                            if (rowMask == 0) continue
+                            val rz0 = (baseZ + lz).toDouble()
+                            val rz1 = rz0 + 1.0
+                            for (lx in 0..3) {
+                                if ((rowMask and (1 shl lx)) != 0) {
+                                    val rx0 = (baseX + lx).toDouble()
+                                    addFlatQuad(rx0, rz0, rx0 + 1.0, rz1, yDouble, false)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1881,31 +3017,38 @@ object TrackedTerrainMeshPlanner {
      * 4. 窗口外部区域不误判为凹坑，保证跨车辆与移动窗口的同地形瓦片输出完全一致。
      */
     private fun emitMergedFlatTops(
-        unitTopsByY: Map<Int, Set<Long>>,
-        nonUnitFeatureCells: Set<Long>,
+        unitTopsByY: Int2ObjectOpenHashMap<LongOpenHashSet>,
+        nonUnitFeatureCells: LongOpenHashSet,
         boxes: BoxIndex,
         ramps: List<TerrainRampPlan>,
         corners: List<CornerPatch>,
         blends: List<StaggerPatch>,
-        panels: Iterable<TerrainRampPanel>,
+        regional: TrackedTerrainRegion,
+        terrain: CompiledTerrain,
         knownMinX: Int,
         knownMaxX: Int,
         knownMinZ: Int,
         knownMaxZ: Int,
-        addQuad: (Vec3, Vec3, Vec3, Vec3, Vec3) -> Unit,
+        addFlatQuad: (Double, Double, Double, Double, Double, Boolean) -> Unit,
     ) {
-        // 收集所有斜坡、坡脚、坡顶与过渡区覆及的单元格（按高度带记录，避免多层高架桥误伤平地层）
-        val slopeLockedByY = HashMap<Int, HashSet<Long>>()
+        // A single protected cell keeps the whole tile subdivided. Register the
+        // one-cell neighbour ring once in tile coordinates, separately per deck.
+        val slopeLockedByY = Int2ObjectOpenHashMap<LongOpenHashSet>()
+        val pad = if (terrain.speedGraded) 1.0 - HEIGHT_EPS else 1.0 + HEIGHT_EPS
         fun lockSlopeFootprint(minX: Double, maxX: Double, minZ: Double, maxZ: Double, lowY: Double, highY: Double) {
-            val pad = HEIGHT_EPS
-            val x0 = floor(minX - pad).toInt()
-            val x1 = ceil(maxX + pad).toInt() - 1
-            val z0 = floor(minZ - pad).toInt()
-            val z1 = ceil(maxZ + pad).toInt() - 1
+            val x0 = floor((minX - pad) / FLAT_TILE_SIZE).toInt()
+            val x1 = ceil((maxX + pad) / FLAT_TILE_SIZE).toInt() - 1
+            val z0 = floor((minZ - pad) / FLAT_TILE_SIZE).toInt()
+            val z1 = ceil((maxZ + pad) / FLAT_TILE_SIZE).toInt() - 1
             val y0 = floor(min(lowY, highY) - HEIGHT_EPS).toInt()
             val y1 = ceil(max(lowY, highY) + HEIGHT_EPS).toInt()
             for (y in y0..y1) {
-                val bucket = slopeLockedByY.getOrPut(y) { HashSet() }
+                if (!unitTopsByY.containsKey(y)) continue
+                var bucket = slopeLockedByY.get(y)
+                if (bucket == null) {
+                    bucket = LongOpenHashSet(16)
+                    slopeLockedByY.put(y, bucket)
+                }
                 for (gx in x0..x1) {
                     for (gz in z0..z1) {
                         bucket.add(cellKey(gx, gz))
@@ -1923,36 +3066,49 @@ object TrackedTerrainMeshPlanner {
         for (blend in blends) {
             lockSlopeFootprint(blend.minX, blend.maxX, blend.minZ, blend.maxZ, blend.lowY, blend.highY)
         }
-        for (panel in panels) {
+        // Keep the same flat triangulation along the entire possible approach.
+        // This only reserves subdivision. Actual cuts use the supported panels
+        // for the requested speed, never a hypothetical longer ramp.
+        if (terrain.speedGraded) {
+            for ((low, high) in regional.replaced) {
+                val rise = high.y - low.y
+                val run = (0..RampGate.RAMP_SPEED_BANDS).maxOf { terrain.targetRunFor(rise, it) }
+                val dx = high.x - low.x
+                val dz = high.z - low.z
+                // TrackedTerrainRegion tapers each exposed corner onto one
+                // neighbouring cell perpendicular to the direction of ascent.
+                val toeX = high.x - dx * run
+                val toeZ = high.z - dz * run
+                val sideX = abs(dz)
+                val sideZ = abs(dx)
+                lockSlopeFootprint(
+                    minOf(low.x.toDouble(), toeX) - sideX, maxOf(low.x.toDouble(), toeX) + 1.0 + sideX,
+                    minOf(low.z.toDouble(), toeZ) - sideZ, maxOf(low.z.toDouble(), toeZ) + 1.0 + sideZ,
+                    low.y, high.y,
+                )
+            }
+        }
+        for (panel in regional.panels) {
             val topY = maxOf(panel.y00, panel.y01, panel.y10, panel.y11)
             val botY = minOf(panel.y00, panel.y01, panel.y10, panel.y11, panel.floorY)
             lockSlopeFootprint(panel.x0, panel.x1, panel.z0, panel.z1, botY, topY)
         }
 
-        val upNormal = Vec3(0.0, 1.0, 0.0)
-        val sortedYs = unitTopsByY.keys.sorted()
+        val sortedYs = unitTopsByY.keys.toIntArray()
+        sortedYs.sort()
+        val fullTileCount = FLAT_TILE_SIZE * FLAT_TILE_SIZE
 
         for (yInt in sortedYs) {
-            val layerCells = unitTopsByY.getValue(yInt)
+            val layerCells = unitTopsByY.get(yInt) ?: continue
             if (layerCells.isEmpty()) continue
             val yDouble = yInt.toDouble()
-            val slopeLocked = slopeLockedByY[yInt]
-
-            fun hasOverheadObstruction(gx: Int, gz: Int): Boolean {
-                val nearby = boxes.query(gx.toDouble(), gx + 1.0, gz.toDouble(), gz + 1.0)
-                for (box in nearby) {
-                    if (box.maxX <= gx + HEIGHT_EPS || box.minX >= gx + 1.0 - HEIGHT_EPS) continue
-                    if (box.maxZ <= gz + HEIGHT_EPS || box.minZ >= gz + 1.0 - HEIGHT_EPS) continue
-                    if (box.maxY > yDouble + HEIGHT_EPS && box.minY < yDouble + 1.0 - HEIGHT_EPS) return true
-                }
-                return false
-            }
+            val slopeLocked = slopeLockedByY.get(yInt)
+            val hasNonUnit = !nonUnitFeatureCells.isEmpty()
 
             fun isCellMergeable(gx: Int, gz: Int): Boolean {
                 val selfKey = cellKey(gx, gz)
-                if (selfKey in nonUnitFeatureCells) return false
-                if (slopeLocked != null && selfKey in slopeLocked) return false
-                if (hasOverheadObstruction(gx, gz)) return false
+                if (hasNonUnit && nonUnitFeatureCells.contains(selfKey)) return false
+                if (boxes.hasOverheadObstruction(gx, gz, yDouble)) return false
                 for (dx in -1..1) {
                     for (dz in -1..1) {
                         if (dx == 0 && dz == 0) continue
@@ -1960,88 +3116,151 @@ object TrackedTerrainMeshPlanner {
                         val nz = gz + dz
                         if (nx < knownMinX || nx > knownMaxX || nz < knownMinZ || nz > knownMaxZ) continue
                         val nKey = cellKey(nx, nz)
-                        if (nKey !in layerCells) return false
-                        if (nKey in nonUnitFeatureCells) return false
-                        if (slopeLocked != null && nKey in slopeLocked) return false
-                        if (hasOverheadObstruction(nx, nz)) return false
+                        if (!layerCells.contains(nKey)) return false
+                        if (hasNonUnit && nonUnitFeatureCells.contains(nKey)) return false
+                        if (boxes.hasOverheadObstruction(nx, nz, yDouble)) return false
                     }
                 }
                 return true
             }
 
-            // 按世界 4×4 m 瓦片坐标分组（负坐标向下取整）
-            val tiles = HashMap<Long, MutableList<Long>>()
-            for (key in layerCells) {
+            fun isFullTileMergeable(baseX: Int, baseZ: Int): Boolean {
+                val endX = baseX + FLAT_TILE_SIZE
+                val endZ = baseZ + FLAT_TILE_SIZE
+                // 1) 内部 4×4 均已在 layerCells，仅检查非整格特征与头顶遮挡
+                for (gx in baseX until endX) {
+                    for (gz in baseZ until endZ) {
+                        if (hasNonUnit && nonUnitFeatureCells.contains(cellKey(gx, gz))) return false
+                        if (boxes.hasOverheadObstruction(gx, gz, yDouble)) return false
+                    }
+                }
+                // 2) 外扩 1 格边界环（20 格，去重检查，等价于全部 16 格的 8 邻域检查）
+                fun checkRingCell(nx: Int, nz: Int): Boolean {
+                    if (nx < knownMinX || nx > knownMaxX || nz < knownMinZ || nz > knownMaxZ) return true
+                    val nKey = cellKey(nx, nz)
+                    if (!layerCells.contains(nKey)) return false
+                    if (hasNonUnit && nonUnitFeatureCells.contains(nKey)) return false
+                    if (boxes.hasOverheadObstruction(nx, nz, yDouble)) return false
+                    return true
+                }
+                for (nx in (baseX - 1)..endX) {
+                    if (!checkRingCell(nx, baseZ - 1)) return false
+                    if (!checkRingCell(nx, endZ)) return false
+                }
+                for (nz in baseZ until endZ) {
+                    if (!checkRingCell(baseX - 1, nz)) return false
+                    if (!checkRingCell(endX, nz)) return false
+                }
+                return true
+            }
+
+            // 按世界 4×4 m 瓦片坐标分组（负坐标向下取整），全程使用无装箱原生 Long 集合
+            val tiles = Long2ObjectOpenHashMap<LongArrayList>(maxOf(16, layerCells.size / 8))
+            val cellIt = layerCells.iterator()
+            while (cellIt.hasNext()) {
+                val key = cellIt.nextLong()
                 val gx = cellX(key)
                 val gz = cellZ(key)
                 val tileX = Math.floorDiv(gx, FLAT_TILE_SIZE)
                 val tileZ = Math.floorDiv(gz, FLAT_TILE_SIZE)
-                tiles.getOrPut(cellKey(tileX, tileZ)) { ArrayList(16) }.add(key)
+                val tKey = cellKey(tileX, tileZ)
+                var bucket = tiles.get(tKey)
+                if (bucket == null) {
+                    bucket = LongArrayList(16)
+                    tiles.put(tKey, bucket)
+                }
+                bucket.add(key)
             }
 
-            val sortedTileKeys = tiles.keys.sortedWith(compareBy(::cellX, ::cellZ))
+            val sortedTileKeys = tiles.keys.toLongArray()
+            // 确定性顺序（与 compareBy(::cellX, ::cellZ) 严格一致，零装箱原位插入排序）
+            for (i in 1 until sortedTileKeys.size) {
+                val cur = sortedTileKeys[i]
+                val cx = cellX(cur)
+                val cz = cellZ(cur)
+                var j = i - 1
+                while (j >= 0) {
+                    val prev = sortedTileKeys[j]
+                    val px = cellX(prev)
+                    if (px < cx || (px == cx && cellZ(prev) <= cz)) break
+                    sortedTileKeys[j + 1] = prev
+                    j--
+                }
+                sortedTileKeys[j + 1] = cur
+            }
+            val present = BooleanArray(fullTileCount)
             for (tKey in sortedTileKeys) {
                 val tileX = cellX(tKey)
                 val tileZ = cellZ(tKey)
                 val baseX = tileX * FLAT_TILE_SIZE
                 val baseZ = tileZ * FLAT_TILE_SIZE
-                val present = BooleanArray(FLAT_TILE_SIZE * FLAT_TILE_SIZE)
-                val mergeable = BooleanArray(FLAT_TILE_SIZE * FLAT_TILE_SIZE)
-                var presentCount = 0
-                var mergeableCount = 0
-                for (cKey in tiles.getValue(tKey)) {
+                val cells = tiles.get(tKey) ?: continue
+                var mergeTile = slopeLocked == null || !slopeLocked.contains(tKey)
+                val flipDiagonal = ((tileX + tileZ) and 1) != 0
+
+                if (cells.size == fullTileCount) {
+                    if (mergeTile && !isFullTileMergeable(baseX, baseZ)) mergeTile = false
+                    if (mergeTile) {
+                        addFlatQuad(
+                            baseX.toDouble(),
+                            baseZ.toDouble(),
+                            (baseX + FLAT_TILE_SIZE).toDouble(),
+                            (baseZ + FLAT_TILE_SIZE).toDouble(),
+                            yDouble,
+                            flipDiagonal,
+                        )
+                    } else {
+                        for (lz in 0 until FLAT_TILE_SIZE) {
+                            val rz0 = (baseZ + lz).toDouble()
+                            val rz1 = rz0 + 1.0
+                            for (lx in 0 until FLAT_TILE_SIZE) {
+                                val rx0 = (baseX + lx).toDouble()
+                                addFlatQuad(rx0, rz0, rx0 + 1.0, rz1, yDouble, false)
+                            }
+                        }
+                    }
+                    continue
+                }
+
+                present.fill(false)
+                for (i in 0 until cells.size) {
+                    val cKey = cells.getLong(i)
                     val gx = cellX(cKey)
                     val gz = cellZ(cKey)
                     val lx = gx - baseX
                     val lz = gz - baseZ
-                    val idx = lz * FLAT_TILE_SIZE + lx
-                    present[idx] = true
-                    presentCount++
-                    val ok = isCellMergeable(gx, gz)
-                    mergeable[idx] = ok
-                    if (ok) mergeableCount++
+                    present[lz * FLAT_TILE_SIZE + lx] = true
+                    if (mergeTile && !isCellMergeable(gx, gz)) mergeTile = false
                 }
 
                 // 仅当该 4×4 m 瓦片内所有已存在顶面均属于无特征干扰的纯净平坦区域时才合并；
                 // 凡触及斜坡、坡脚、坡顶、L 型角、半砖、台阶或凹坑的过渡瓦片，整片保留原有 1×1 细分，
                 // 避免在坡脚/坡顶 4 m 履带接地过渡带产生细长条带或接触权重失衡。
-                val rects = if (presentCount > 0 && mergeableCount == presentCount) {
-                    mergeTileGridNoTJunction(present, mergeable)
+                if (mergeTile) {
+                    val rects = mergeTileGridNoTJunction(present)
+                    for (i in 0 until rects.size) {
+                        val r = rects[i]
+                        val flip = flipDiagonal && (r.x1 - r.x0 > 1 || r.z1 - r.z0 > 1)
+                        addFlatQuad(
+                            (baseX + r.x0).toDouble(),
+                            (baseZ + r.z0).toDouble(),
+                            (baseX + r.x1).toDouble(),
+                            (baseZ + r.z1).toDouble(),
+                            yDouble,
+                            flip,
+                        )
+                    }
                 } else {
-                    buildList(presentCount) {
-                        for (lz in 0 until FLAT_TILE_SIZE) {
-                            for (lx in 0 until FLAT_TILE_SIZE) {
-                                if (present[lz * FLAT_TILE_SIZE + lx]) {
-                                    add(TileRect(lx, lx + 1, lz, lz + 1))
-                                }
+                    for (lz in 0 until FLAT_TILE_SIZE) {
+                        val rz0 = (baseZ + lz).toDouble()
+                        val rz1 = rz0 + 1.0
+                        val row = lz * FLAT_TILE_SIZE
+                        for (lx in 0 until FLAT_TILE_SIZE) {
+                            if (present[row + lx]) {
+                                val rx0 = (baseX + lx).toDouble()
+                                addFlatQuad(rx0, rz0, rx0 + 1.0, rz1, yDouble, false)
                             }
                         }
-                    }
-                }
-                val flipDiagonal = ((tileX + tileZ) and 1) != 0
-                for (r in rects) {
-                    val rx0 = (baseX + r.x0).toDouble()
-                    val rx1 = (baseX + r.x1).toDouble()
-                    val rz0 = (baseZ + r.z0).toDouble()
-                    val rz1 = (baseZ + r.z1).toDouble()
-                    // 棋盘镜像交替对角线：消除全部瓦片同向斜对角线造成的左右履带接触相位不对称与系统性偏航，
-                    // 在 X/Z/斜向行驶下保持全局统计对称。
-                    if (flipDiagonal && (r.x1 - r.x0 > 1 || r.z1 - r.z0 > 1)) {
-                        addQuad(
-                            Vec3(rx0, yDouble, rz1),
-                            Vec3(rx1, yDouble, rz1),
-                            Vec3(rx1, yDouble, rz0),
-                            Vec3(rx0, yDouble, rz0),
-                            upNormal,
-                        )
-                    } else {
-                        addQuad(
-                            Vec3(rx0, yDouble, rz0),
-                            Vec3(rx0, yDouble, rz1),
-                            Vec3(rx1, yDouble, rz1),
-                            Vec3(rx1, yDouble, rz0),
-                            upNormal,
-                        )
                     }
                 }
             }
@@ -2053,7 +3272,7 @@ object TrackedTerrainMeshPlanner {
      * - 完整 4×4 可合并平地直接产出单个 `TileRect(0, 4, 0, 4)`（2 个三角形）；
      * - 部分可合并瓦片在保证零 T-junction 与整数顶点的前提下最大化条带/矩形合并。
      */
-    private fun mergeTileGridNoTJunction(present: BooleanArray, mergeable: BooleanArray): List<TileRect> {
+    private fun mergeTileGridNoTJunction(present: BooleanArray): List<TileRect> {
         val visited = BooleanArray(FLAT_TILE_SIZE * FLAT_TILE_SIZE)
         val rects = ArrayList<TileRect>(16)
 
@@ -2061,23 +3280,18 @@ object TrackedTerrainMeshPlanner {
             for (lx in 0 until FLAT_TILE_SIZE) {
                 val idx = lz * FLAT_TILE_SIZE + lx
                 if (!present[idx] || visited[idx]) continue
-                if (!mergeable[idx]) {
-                    visited[idx] = true
-                    rects.add(TileRect(lx, lx + 1, lz, lz + 1))
-                    continue
-                }
                 // 先沿 X 扩展最大宽度，再沿 Z 扩展最大深度（确定性二维贪心）
                 var endX = lx + 1
                 while (endX < FLAT_TILE_SIZE) {
                     val nextIdx = lz * FLAT_TILE_SIZE + endX
-                    if (!present[nextIdx] || !mergeable[nextIdx] || visited[nextIdx]) break
+                    if (!present[nextIdx] || visited[nextIdx]) break
                     endX++
                 }
                 var endZ = lz + 1
                 outer@ while (endZ < FLAT_TILE_SIZE) {
                     for (x in lx until endX) {
                         val rowIdx = endZ * FLAT_TILE_SIZE + x
-                        if (!present[rowIdx] || !mergeable[rowIdx] || visited[rowIdx]) break@outer
+                        if (!present[rowIdx] || visited[rowIdx]) break@outer
                     }
                     endZ++
                 }

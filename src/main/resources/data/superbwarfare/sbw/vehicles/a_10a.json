@@ -91,6 +91,7 @@
       "HeatPerShoot": 1.5,
       "NaturalCooldown": 0.5,
       "Spread": 0.5,
+      "RecoilFactor": 0.55,
       "Name": "weapon.superbwarfare.30mm_gau_8_a",
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:a_10a_fire",
@@ -114,6 +115,7 @@
       "EmptyReloadTime": 160,
       "Projectile": "superbwarfare:small_rocket",
       "Spread": 0.4,
+      "RecoilFactor": 0.08,
       "Name": "weapon.superbwarfare.70mm_rocket",
       "RPM": 600,
       "Damage": 80,
@@ -191,6 +193,7 @@
       "Projectile": "superbwarfare:mk_82",
       "Gravity": 0.06,
       "Spread": 0.5,
+      "RecoilFactor": 0.0,
       "Name": "weapon.superbwarfare.mk_82_bomb",
       "ExplosionDamage": 650,
       "ExplosionRadius": 22,
@@ -235,6 +238,7 @@
       "Magazine": 4,
       "EmptyReloadTime": 200,
       "Projectile": "superbwarfare:agm_65",
+      "RecoilFactor": 0.0,
       "Name": "weapon.superbwarfare.agm_65_missile",
       "Damage": 1100,
       "ExplosionDamage": 180,
@@ -386,6 +390,29 @@
       "BarrelPitchRange": [-90, 5],
       "HasTurnSounds": false,
       "Stabilized": false
+    }
+  ],
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.106, 0.22, 3.474],
+      "Radius": 0.22,
+      "Width": 0.14
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-2.007, 0.22, -0.564],
+      "Radius": 0.22,
+      "Width": 0.14
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [2.007, 0.22, -0.564],
+      "Radius": 0.22,
+      "Width": 0.14
     }
   ],
   "Physics": {

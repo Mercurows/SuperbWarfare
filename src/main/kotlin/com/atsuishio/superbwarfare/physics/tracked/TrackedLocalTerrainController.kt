@@ -133,6 +133,8 @@ internal class TrackedLocalTerrainController(
     @Volatile private var windowCenter: Vec3? = null
     @Volatile private var installedWindow: AABB? = null
     @Volatile private var installedPlan: TerrainMeshPlan? = null
+    @Volatile private var currentSpeedBand: Int = 0
+    @Volatile private var lastSpeedBandChangeTick: Long = Long.MIN_VALUE
     @Volatile private var appliedRequestId: Long = -1L
     @Volatile private var ready: Boolean = false
     @Volatile private var retryAtTick: Long = Long.MIN_VALUE
@@ -240,6 +242,8 @@ internal class TrackedLocalTerrainController(
             if (tracing(appliedRequestId)) meshInstalledAtNanos = System.nanoTime()
             installedWindow = window
             installedPlan = plan
+            currentSpeedBand = plan.rampSpeedBand.coerceIn(0, RampGate.RAMP_SPEED_BANDS)
+            lastSpeedBandChangeTick = Long.MIN_VALUE
             ready = true
             missingReason = null
             TrackedTerrainAutoSampler.register(this)
@@ -332,9 +336,12 @@ internal class TrackedLocalTerrainController(
     }
 
     private fun clearanceGate(window: AABB, pose: TerrainPose, installed: TerrainMeshPlan?): RampGate {
-        val gate = rampGateForMotion(window, pose.center, pose.forwardX, pose.forwardZ, pose.velX, pose.velZ,
+        val band = if (terrain.speedGraded) currentSpeedBand else 0
+        val gate = rampGateForMotion(
+            window, pose.center, pose.forwardX, pose.forwardZ, pose.velX, pose.velZ,
             envelope, driveInput = pose.driveInput, pivotDirection = pose.pivotDirection, up = pose.up,
-            installedRamps = installed?.ramps.orEmpty())
+            installedRamps = installed?.ramps.orEmpty(), previousSpeedBand = band,
+        ).copy(speedBand = band)
         if (installed == null) return gate
         return gate.copy(installedCorners = installed.corners, installedJoins = installed.joins,
             installedBlends = installed.blends, installedPanels = installed.panels)
@@ -346,6 +353,19 @@ internal class TrackedLocalTerrainController(
         val pose = publishedPose ?: return
         val window = samplingWindow(pose) ?: return
         level.terrainManager.requestRegion(regionRequestId, window, requireCollisionBodies = false)
+        // 离散三档速度梯度滞回更新（<=15 km/h -> 0, 15..40 km/h -> 1, >40 km/h -> 2），
+        // 同档位内完全静态，仅在真正跨过滞回阈值且冷却结束后才切档。
+        if (terrain.speedGraded) {
+            val speed = hypot(pose.velX, pose.velZ)
+            val desiredBand = RampGate.speedBandFor(speed, currentSpeedBand)
+            val nowTick = level.tickCount
+            if (desiredBand != currentSpeedBand &&
+                (lastSpeedBandChangeTick == Long.MIN_VALUE || nowTick - lastSpeedBandChangeTick >= SPEED_BAND_COOLDOWN_TICKS)
+            ) {
+                currentSpeedBand = desiredBand
+                lastSpeedBandChangeTick = nowTick
+            }
+        }
         // The queued plan already supersedes the installed revision. Once it
         // finishes, compare against the result and detect any later edits.
         if (!ready || buildQueued.get()) return
@@ -356,11 +376,12 @@ internal class TrackedLocalTerrainController(
             return
         }
         val revisionChanged = installedPlan?.terrainRevision != level.terrainManager.revisionTokenAt(window)
+        val speedBandChanged = terrain.speedGraded && installedPlan?.rampSpeedBand != currentSpeedBand
         if (revisionChanged) {
             terrainEditPending.set(true)
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
-        } else if (!TrackedTerrainSampler.sameWindow(installed, window)) {
+        } else if (speedBandChanged || !TrackedTerrainSampler.sameWindow(installed, window)) {
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
         }
@@ -599,6 +620,8 @@ internal class TrackedLocalTerrainController(
 
     companion object {
         private const val RETRY_BACKOFF_TICKS = 4L
+        /** 速度档切换最小防抖冷却（4 ticks = 0.20 s），配合宽滞回带彻底杜绝临界车速频繁切档。 */
+        private const val SPEED_BAND_COOLDOWN_TICKS = 4L
         /** Tolerance around genuine convex ridges where Bullet's edge normal stays untouched, metres. */
         private const val REAL_RIDGE_TOLERANCE_M = 0.045
         /** Cosine threshold above which a contact normal already matches its triangle face. */

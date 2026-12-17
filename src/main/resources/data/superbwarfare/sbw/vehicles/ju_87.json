@@ -304,6 +304,29 @@
       "DefaultBarrelDirection": [0, 180]
     }
   ],
+  "Wheels": [
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-1.388, 0.36, 2.414],
+      "Radius": 0.36,
+      "Width": 0.16
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [1.388, 0.36, 2.414],
+      "Radius": 0.36,
+      "Width": 0.16
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.0, 1.26, -4.544],
+      "Radius": 0.16,
+      "Width": 0.09
+    }
+  ],
   "Physics": {
     "Air": {
       "ReferenceComFoot": [0.0, 1.469, -0.344]

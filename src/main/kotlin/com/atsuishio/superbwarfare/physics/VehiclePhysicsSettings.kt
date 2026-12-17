@@ -22,6 +22,8 @@ data class VehiclePhysicsSettings(
     @SerialName("DriveScale") val driveScale: Double = 1.0,
     @SerialName("SteeringScale") val steeringScale: Double = 1.0,
     @SerialName("RecoilScale") val recoilScale: Double = 1000.0,
+    /** 精简整车物理后坐力总倍率（1.0 = 标准预封装物理公式标定；0.0 = 关闭整车武器物理后坐；缺省时兼容 RecoilScale / 1000）。 */
+    @SerialName("RecoilFactor") val recoilFactor: Double? = null,
     @SerialName("ExplosionScale") val explosionScale: Double = 100.0,
     @SerialName("SuspensionEnabled") val suspensionEnabled: Boolean = true,
     @SerialName("SuspensionTravelUp") val suspensionTravelUp: Float = 0.18f,

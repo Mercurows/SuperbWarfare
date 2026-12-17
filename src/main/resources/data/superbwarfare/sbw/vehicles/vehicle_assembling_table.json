@@ -92,8 +92,7 @@
       0.0
     ],
     "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "Model": "Wheeled",
     "RigidSuspension": true

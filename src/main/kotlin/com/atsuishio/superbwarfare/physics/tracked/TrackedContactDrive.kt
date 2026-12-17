@@ -350,9 +350,15 @@ internal object TrackedContactDrive {
         measuredSideSpeedMps: Double,
         slopeEngaged: Boolean = true,
         measuredFullSpeedMps: Double = measuredSideSpeedMps,
+        oppositeTargetSpeedMps: Double = targetSpeedMps,
     ): Int {
         if (state != TrackedDriveController.DriveState.DRIVE) return 0
         if (!targetSpeedMps.isFinite() || !steadySpeedMps.isFinite() || !measuredSideSpeedMps.isFinite()) return 0
+        // Deliberate inner-track deceleration must retain braking friction. Compare both belt
+        // commands and the pitch-free speed so a landing alone cannot look like steering.
+        if (abs(targetSpeedMps) < abs(oppositeTargetSpeedMps) &&
+            abs(targetSpeedMps) < abs(measuredSideSpeedMps)
+        ) return 0
         val pitchBounceOvershoot = if (measuredFullSpeedMps.isFinite()) {
             when {
                 steadySpeedMps > 0.1 && targetSpeedMps > 0.1 -> (measuredFullSpeedMps - targetSpeedMps) > 0.22

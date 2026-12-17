@@ -349,8 +349,7 @@
   ],
   "Physics": {
     "BulletRamps": {
-      "MaxRun": 3.0,
-      "RunPerRise": 2.0
+      "MaxRun": 3.0
     },
     "CenterOfMassOffset": [
       0.0,
@@ -359,7 +358,7 @@
     ],
     "Transmission": {
       "DriveKind": "Wheeled",
-      "EnginePowerKw": 260.0,
+      "EnginePowerKw": 700.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1600.0,
       "RedlineRpm": 2800.0,
@@ -372,15 +371,15 @@
         0.84
       ],
       "ReverseGears": [
-        4.6,
-        2.35
+        3.4,
+        1.5
       ],
-      "Efficiency": 0.86,
+      "Efficiency": 0.9,
       "TorqueConverterRatio": 1.7,
-      "MaxForwardSpeedMps": 23.5,
-      "MaxReverseSpeedMps": 8.5,
-      "DragAreaM2": 2.8,
-      "RollingResistance": 0.022,
+      "MaxForwardSpeedMps": 27.5,
+      "MaxReverseSpeedMps": 15.5,
+      "DragAreaM2": 2.4,
+      "RollingResistance": 0.012,
       "MaxBrakeDecelMps2": 9.0,
       "SteeringResponseSeconds": 0.18,
       "LowSpeedAgilityBoost": 1.25

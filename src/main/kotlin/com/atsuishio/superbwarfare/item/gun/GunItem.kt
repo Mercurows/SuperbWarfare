@@ -37,6 +37,7 @@ import com.atsuishio.superbwarfare.network.message.receive.GunMuzzleFxMessage
 import com.atsuishio.superbwarfare.network.message.receive.MountedGunSoundMessage
 import com.atsuishio.superbwarfare.perk.AutoAimHelper
 import com.atsuishio.superbwarfare.perk.Perk
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.world.phys.EntityResult
@@ -821,14 +822,22 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         // 生成所有子弹
         val spreadPattern = data.get(GunProp.SPREAD_PATTERN)
         val spreadRotation = data.attachment.getRotation(AttachmentType.MUZZLE)
+        val vehicle = ammoSupplier as? VehicleEntity
+        val recoilBody = if (parameters.mounted) shooter?.vehicle as? VehicleEntity else vehicle
         fun firePosition(shot: ShootParameters): Boolean {
             val directions = ProjectileSpreadTool.generateDirections(
                 this.random, shot.shootDirection, shot.spread, projectileAmount, spreadPattern, spreadRotation
             )
-            repeat(projectileAmount) { index ->
-                if (!shootBullet(shot.copy(shootDirection = directions[index]))) return salvo != null && index > 0
+            var fired = 0
+            for (index in 0 until projectileAmount) {
+                if (!shootBullet(shot.copy(shootDirection = directions[index]))) break
+                fired++
             }
-            return true
+            // Use the live muzzle and corrected barrel axis, before the ammo or fire index advances.
+            if (recoilBody != null && fired > 0) {
+                VehiclePhysics.fireRecoil(recoilBody, data, shot.shootDirection, shot.shootPosition, fired)
+            }
+            return fired == projectileAmount || (salvo != null && fired > 0)
         }
 
         if (salvo == null) {
@@ -873,6 +882,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         if (parameters.mounted) playMountedFireSounds(parameters) else playFireSounds(data, shooter, zoom)
 
         // 开火后事件
+        vehicle?.afterShoot(data, parameters.shootDirection)
         data.item.afterShoot(parameters)
 
         // 充能射击成功后才扣电：能走到这里说明子弹确实打出去了

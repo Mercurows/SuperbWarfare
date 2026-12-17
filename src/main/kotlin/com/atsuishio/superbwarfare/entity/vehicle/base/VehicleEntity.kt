@@ -2695,7 +2695,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             }
         }
 
-        afterShoot(gunData, shotDir)
         playShootSound3p(living, weaponName)
 
         if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
@@ -2748,7 +2747,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             }
         }
 
-        afterShoot(gunData, shotDir)
         playShootSound3p(living, weaponName)
 
         if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
@@ -2804,7 +2802,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             }
         }
 
-        afterShoot(gunData, shotDir)
         playShootSound3p(living, seatIndex)
 
         if (living != null && !gunData.get(GunProp.SHOOT_POS).hasBonePositions()) {
@@ -2823,15 +2820,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
     }
 
+    /** Once per successful trigger. GunItem has already applied recoil at each fired muzzle. */
     open fun afterShoot(gunData: GunData?, shootVec: Vec3) {
         if (gunData != null) {
-            val shootPos = getShootPos(firstPassenger as? LivingEntity, 1f)
-            // A physical recoil slide owns the whole momentum of the shot; never apply both.
-            if (!VehiclePhysics.fireRecoil(this, gunData, shootVec, shootPos)) {
-                VehiclePhysics.impulse(this, shootVec.normalize().scale(-gunData.get(GunProp.RECOIL_FORCE) * computed().physics.recoilScale), shootPos)
-            }
             val recoilForce = gunData.get(GunProp.RECOIL_FORCE)
-            if (recoilForce > 0) {
+            val recoilFactor = gunData.get(GunProp.RECOIL_FACTOR)
+            if (recoilForce > 0f || recoilFactor > 0f) {
                 gunData.shakePlayers(this)
             }
         }

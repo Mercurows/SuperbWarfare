@@ -566,6 +566,7 @@ internal class VehicleBody(
         val compound = compoundHull ?: return
         val pose = hullPose ?: return
         if (pose === appliedHullPose) return
+        var changed = false
         for (i in movingParts.indices) {
             val bind = movingParts[i]
             val old = bind.appliedPose ?: bind
@@ -573,7 +574,10 @@ internal class VehicleBody(
             if (next === old) continue
             val child = movingChildren[i]
             if (next.half == Vec3.ZERO) {
-                if (old.half != Vec3.ZERO) compound.removeChildShape(child)
+                if (old.half != Vec3.ZERO) {
+                    compound.removeChildShape(child)
+                    changed = true
+                }
                 bind.appliedPose = next
                 continue
             }
@@ -587,9 +591,13 @@ internal class VehicleBody(
                 compound.setChildTransform(child, Transform(next.center.bullet(), next.rotation.bullet()))
             }
             bind.appliedPose = next
+            changed = true
         }
         appliedHullPose = pose
-        if (::body.isInitialized && !body.isActive) body.activate(true)
+        if (changed) {
+            articulation?.wakeUp()
+            if (::body.isInitialized && !body.isActive) body.activate(true)
+        }
     }
 
     private fun createHullShape(): CollisionShape {

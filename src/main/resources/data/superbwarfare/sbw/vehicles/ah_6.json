@@ -99,6 +99,7 @@
       "ProjectileLife": 40,
       "NaturalCooldown": 1,
       "Spread": 0.25,
+      "RecoilFactor": 0.35,
       "Name": "weapon.superbwarfare.20mm_cannon",
       "SoundInfo": {
         "Fire1P": "superbwarfare:ah_6_cannon_fire_1p",
@@ -130,6 +131,7 @@
       "Projectile": "superbwarfare:small_rocket",
       "HeatPerShoot": 0.5,
       "Spread": 0.25,
+      "RecoilFactor": 0.08,
       "Name": "weapon.superbwarfare.70mm_rocket",
       "RPM": 450,
       "Damage": 80,
@@ -218,6 +220,50 @@
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
   "HudType": "@Helicopter",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    }
+  ],
   "Physics": {
     "Air": {
       "MaxSpeedMps": 46.0
