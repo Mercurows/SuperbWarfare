@@ -5,16 +5,12 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.Ac130hEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModDamageTypes
-import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.VectorTool.calculateY
 import net.minecraft.core.BlockPos
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.server.level.ServerLevel
-import net.minecraft.server.level.ServerPlayer
-import net.minecraft.sounds.SoundEvents
-import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.ClipContext
@@ -1048,147 +1044,6 @@ object VehicleEngineUtils {
     }
 
     @JvmStatic
-    fun VehicleEntity.wheelChairEngine(engineInfo: EngineInfo.WheelChair) {
-        val physicsManaged = VehiclePhysics.isManaged(this)
-        val buoyancy = engineInfo.buoyancy
-        val energyCost = (engineInfo.energyCostRate * Mth.abs(power)).toInt()
-        val wheelRotSpeed = engineInfo.wheelRotSpeed
-        val wheelDifferential = engineInfo.wheelDifferential.toFloat()
-        val maxForwardSpeedRate = engineInfo.maxForwardSpeedRate
-        val maxBackwardSpeedRate = engineInfo.maxBackwardSpeedRate
-        val powerAdd = engineInfo.increment
-        val powerReduce = engineInfo.decrement
-        val steeringSpeed = engineInfo.steeringSpeed
-        val jumpEnergyCost = engineInfo.jumpEnergyCost
-
-        if (!physicsManaged) {
-            if (buoyancy != 0.0) {
-                val fluidFloat = buoyancy * VehicleVecUtils.getSubmergedHeight(this)
-                deltaMovement = deltaMovement.add(0.0, fluidFloat, 0.0)
-            }
-
-            if (onGround()) {
-                val f0 = 0.63f + 0.25f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat())
-                deltaMovement = deltaMovement.add(
-                    getViewVector(1f).normalize()
-                        .scale(0.05 * deltaMovement.dot(getViewVector(1f)))
-                )
-                deltaMovement = deltaMovement.multiply(f0.toDouble(), 0.99, f0.toDouble())
-            } else if (isInFluidType) {
-                val f1 = 0.74f + 0.09f * Mth.abs(deltaMovement.normalize().dot(getViewVector(1f)).toFloat())
-                deltaMovement = deltaMovement.add(
-                    getViewVector(1f).normalize()
-                        .scale(0.04 * deltaMovement.dot(getViewVector(1f)))
-                )
-                deltaMovement = deltaMovement.multiply(f1.toDouble(), 0.85, f1.toDouble())
-            } else {
-                deltaMovement = deltaMovement.multiply(0.99, 0.99, 0.99)
-            }
-        }
-        isSprinting = deltaMovement.horizontalDistance() > 0.15
-
-        val passenger0 = getActiveDriver()
-        var diffY = 0f
-
-        if (passenger0 == null) {
-            leftInputDown = false
-            rightInputDown = false
-            forwardInputDown = false
-            backInputDown = false
-            power = 0f
-        } else {
-            diffY = Math.clamp(-90f, 90f, Mth.wrapDegrees(passenger0.yHeadRot - yRot))
-            if (!physicsManaged) {
-                yRot += Mth.clamp(0.4f * diffY, -5f * steeringSpeed, 5f * steeringSpeed)
-            }
-        }
-
-        if (forwardInputDown) {
-            if ((energy <= energyCost || (maxEnergy > 0 && energy <= 0)) && passenger0 is Player) {
-                moveWithOutPower(passenger0, true)
-            } else {
-                power = Math.min(
-                    power + (if (power < 0) powerAdd * 2f else powerAdd) * (1 - (power / 1.02f)),
-                    (if (sprintInputDown) 2f else 1f)
-                )
-            }
-        }
-
-        if (backInputDown) {
-            if (energy <= 0 && passenger0 is Player) {
-                moveWithOutPower(passenger0, false)
-            } else {
-                power = Math.max(
-                    power - (if (power > 0) powerReduce * 2f else powerReduce) * (1 - (power / 1.02f)), -1f
-                )
-            }
-        }
-
-        targetSpeed = if (power > 0) {
-            (maxForwardSpeedRate * (1 + xRot / 60)).toDouble()
-        } else {
-            (maxBackwardSpeedRate * (1 - xRot / 60)).toDouble()
-        }
-
-        power *= if (power > 0) {
-            1 + xRot / 514
-        } else {
-            1 - xRot / 514
-        }
-
-        if (!forwardInputDown && !backInputDown) {
-            power *= 0.96f
-        }
-
-        if (upInputDown && onGround() && energy > jumpEnergyCost && jumpCoolDown == 0 && engineInfo.canJump) {
-            if (passenger0 is ServerPlayer) {
-                passenger0.level().playSound(
-                    null,
-                    passenger0.onPos,
-                    ModSounds.WHEEL_CHAIR_JUMP.get(),
-                    SoundSource.PLAYERS,
-                    1f,
-                    1f
-                )
-            }
-            consumeEnergy(jumpEnergyCost)
-            if (physicsManaged) {
-                val massKg = com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits.massKg(this.mass).toDouble()
-                VehiclePhysics.impulse(this, Vec3(0.0, engineInfo.jumpForce * 20.0 * massKg, 0.0))
-            } else {
-                deltaMovement = deltaMovement.add(getUpVec(1f).scale(engineInfo.jumpForce))
-            }
-            jumpCoolDown = engineInfo.jumpCoolDown
-        }
-
-        if (level() is ServerLevel) {
-            consumeEnergy(energyCost)
-        }
-
-        val s0 = deltaMovement.dot(getViewVector(1f))
-        leftWheelRot =
-            (leftWheelRot - 1.25 * wheelRotSpeed * s0).toFloat() - 0.015f * wheelDifferential * Mth.clamp(
-                0.4f * diffY,
-                -5f,
-                5f
-            )
-        rightWheelRot =
-            (rightWheelRot - 1.25 * wheelRotSpeed * s0).toFloat() + 0.015f * wheelDifferential * Mth.clamp(
-                0.4f * diffY,
-                -5f,
-                5f
-            )
-
-        if (!physicsManaged && (isInFluidType || onGround())) {
-            val water =
-                (if (!isInFluidType && !onGround()) 0.05f else (if (isInFluidType && !onGround()) 0.3f else 1f)).toDouble()
-            deltaMovement = deltaMovement.add(
-                getViewVector(1f).scale(0.15 * water * targetSpeed * power)
-            )
-        }
-    }
-
-    @JvmStatic
     fun VehicleEntity.airShipEngine(engineInfo: EngineInfo.AirShip) {
         val physicsManaged = VehiclePhysics.isManaged(this)
         val buoyancy = engineInfo.buoyancy
@@ -1376,25 +1231,6 @@ object VehicleEngineUtils {
                 deltaMovement.add(0.0, maxDownSpeedRate * 0.06 * liftSpeed, 0.0)
             }
         }
-    }
-
-    @JvmStatic
-    fun VehicleEntity.moveWithOutPower(player: Player, forward: Boolean) {
-        if (VehiclePhysics.isManaged(this)) {
-            val massKg = com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits.massKg(this.mass).toDouble()
-            val dir = getViewVector(1f).multiply(1.0, 0.0, 1.0)
-            val horiz = if (dir.lengthSqr() > 1.0e-6) dir.normalize() else getViewVector(1f)
-            VehiclePhysics.impulse(this, horiz.scale((if (forward) 2.2 else -2.2) * massKg))
-        } else {
-            deltaMovement = deltaMovement.add(getViewVector(1f).scale((if (forward) 0.1f else -0.1f).toDouble()))
-        }
-        if (player is ServerPlayer) {
-            player.level().playSound(null, player.onPos, SoundEvents.BOAT_PADDLE_LAND, SoundSource.PLAYERS, 1f, 1f)
-        }
-        player.causeFoodExhaustion(0.03f)
-
-        forwardInputDown = false
-        backInputDown = false
     }
 
     /**

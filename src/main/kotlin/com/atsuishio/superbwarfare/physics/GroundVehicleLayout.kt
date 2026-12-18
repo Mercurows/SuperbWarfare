@@ -75,8 +75,7 @@ object GroundVehicleLayouts {
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         bonePosition: (String) -> Vec3? = { null },
     ): GroundVehicleLayoutResult {
-        val compatWheeled = engine == EngineType.WHEELCHAIR
-        if (engine != EngineType.WHEEL && engine != EngineType.TRACK && !compatWheeled) {
+        if (!engine.usesGroundMotor) {
             return GroundVehicleLayoutResult(reason = "engine type $engine is outside conventional ground physics")
         }
         // 履带载具沿用 Physics.Tracked.ChassisOrigin；其余载具以脚底 bbHeight/2 为参考原点，
@@ -113,7 +112,7 @@ object GroundVehicleLayouts {
         // Never silently manufacture three supports for an authored track.
         if (engine == EngineType.TRACK && !explicit)
             return GroundVehicleLayoutResult(reason = "TRACK requires explicit Wheels with every road-wheel station")
-        val wheeledLike = engine == EngineType.WHEEL || compatWheeled
+        val wheeledLike = engine != EngineType.TRACK
         val normalized = stations
         val withSteering = if (wheeledLike) {
             val frontBySide = normalized.groupBy { it.side }.mapValues { (_, group) -> group.maxOf { it.center.z } }
@@ -211,7 +210,9 @@ object GroundVehicleLayouts {
 
     private fun validate(engine: EngineType, stations: List<WheelStationSpec>, explicit: Boolean): String? {
         if (stations.isEmpty()) return "no wheel or track stations found"
-        if (stations.any { !validStation(it) }) return "station contains a non-finite or non-positive dimension"
+        // Narrow casters can be less than one model pixel wide. Keep the track limit unchanged.
+        val minHalfWidth = if (engine == EngineType.WHEEL) WheelInfo.MIN_HALF_WIDTH else .05
+        if (stations.any { !validStation(it, minHalfWidth) }) return "station contains a non-finite or non-positive dimension"
         if (stations.distinctBy { it.side to it.index }.size != stations.size)
             return "duplicate side-local station index"
         if (stations.any { station ->
@@ -268,10 +269,10 @@ object GroundVehicleLayouts {
             )
         }
 
-    private fun validStation(station: WheelStationSpec): Boolean =
+    private fun validStation(station: WheelStationSpec, minHalfWidth: Double): Boolean =
         station.center.finite() && station.radius.isFinite() && station.halfWidth.isFinite() &&
             station.radius in .05..2.0 && station.contactRadius.isFinite() &&
-            station.contactRadius in station.radius..2.0 && station.halfWidth in .05..2.0 &&
+            station.contactRadius in station.radius..2.0 && station.halfWidth in minHalfWidth..2.0 &&
             station.halfLength in .05..8.0
 
     private fun validExtents(size: Vec3): Boolean =

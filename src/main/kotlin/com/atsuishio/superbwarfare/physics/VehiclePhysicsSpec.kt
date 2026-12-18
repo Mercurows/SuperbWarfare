@@ -178,6 +178,7 @@ data class VehiclePhysicsSpec(
      */
     val massPlan: VehicleMassPlan,
     val diagnosticName: String = "vehicle",
+    val wheelChair: Boolean = false,
     val initialTurretYaw: Float = 0f,
     val initialBarrelPitch: Float = 0f,
     /** Barrel recoil slide; null keeps the barrel a single pitch body with no slide. */

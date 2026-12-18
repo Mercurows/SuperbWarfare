@@ -54,11 +54,16 @@ data class WheelInfo(
     @SerialName("Suspension")
     var suspension: SuspensionPartConfig? = null,
 ) {
+    companion object {
+        // A half-pixel-wide caster needs a quarter pixel on each side of its axle.
+        const val MIN_HALF_WIDTH = 1.0 / 64.0
+    }
+
     fun limit() {
         if (radius <= 0.0 || !radius.isFinite()) radius = 0.4
         if (width <= 0.0 || !width.isFinite()) width = 0.3
         radius = radius.coerceIn(0.05, 2.0)
-        width = width.coerceIn(0.05, 2.0)
+        width = width.coerceIn(MIN_HALF_WIDTH, 2.0)
     }
 
     /** 解析轮心位置：坐标输入直接使用；骨骼名通过 [bonePosition] 取得绑定姿态下的局部坐标。 */

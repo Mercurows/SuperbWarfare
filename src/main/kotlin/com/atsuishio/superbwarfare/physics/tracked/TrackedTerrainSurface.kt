@@ -281,7 +281,7 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
         return false
     }
 
-    private fun supportHeightAt(px: Double, pz: Double, minY: Double, maxY: Double): Double? {
+    fun supportHeightAt(px: Double, pz: Double, minY: Double, maxY: Double): Double? {
         var best = Double.NEGATIVE_INFINITY
         fun inspect(t: Triangle) {
             if (t.normalY < 0.40f) return

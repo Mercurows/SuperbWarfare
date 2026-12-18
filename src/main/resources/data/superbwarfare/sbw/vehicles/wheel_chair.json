@@ -2,6 +2,12 @@
   "MaxHealth": 30,
   "MaxEnergy": 24000,
   "KeepChunkLoaded": false,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": {
     "ThirdPersonCameraPos": [
       0,
@@ -41,17 +47,21 @@
   "EngineSound": "superbwarfare:wheel_chair_engine",
   "EngineType": "WheelChair",
   "EngineInfo": {
-    "Buoyancy": 0.022,
-    "EngineSoundVolume": 0.1,
+    "EngineSoundVolume": 0.25,
+    "EngineStartTicks": 0,
+    "EngineStartEnergy": 0,
+    "IdleEnergyCostRate": 0,
+    "GroundSounds": {
+      "EngineStart": { "Volume": 0 },
+      "EngineStop": { "Volume": 0 },
+      "EngineIdle": { "Volume": 0 },
+      "EngineRun": { "Range": 16 },
+      "WheelRoll": { "Range": 12, "Volume": 0.12 },
+      "WheelBrake": { "Range": 16, "Volume": 0.25 },
+      "Swim": { "Range": 12, "Volume": 0.16 }
+    },
     "EnergyCostRate": 4,
-    "WheelRotSpeed": 1,
     "WheelDifferential": 1,
-    "MaxForwardSpeedRate": 0.82,
-    "MaxBackwardSpeedRate": 0.4,
-    "Increment": 0.025,
-    "Decrement": 0.015,
-    "SteeringSpeed": 1,
-    "CanJump": true,
     "JumpEnergyCost": 400,
     "JumpCoolDown": 3,
     "JumpForce": 0.6
@@ -59,43 +69,27 @@
   "Wheels": [
     {
       "Side": "Left",
-      "Position": [
-        0.4375,
-        0.14,
-        0.5625
-      ],
-      "Radius": 0.14,
-      "Width": 0.06
+      "Position": "w_lr",
+      "Radius": 0.164469,
+      "Width": 0.12
     },
     {
       "Side": "Right",
-      "Position": [
-        -0.4375,
-        0.14,
-        0.5625
-      ],
-      "Radius": 0.14,
-      "Width": 0.06
+      "Position": "w_rr",
+      "Radius": 0.164469,
+      "Width": 0.12
     },
     {
       "Side": "Left",
-      "Position": [
-        0.5156,
-        0.22,
-        -0.3125
-      ],
-      "Radius": 0.22,
-      "Width": 0.06
+      "Position": "w_lb",
+      "Radius": 0.565576,
+      "Width": 0.08
     },
     {
       "Side": "Right",
-      "Position": [
-        -0.5156,
-        0.22,
-        -0.3125
-      ],
-      "Radius": 0.22,
-      "Width": 0.06
+      "Position": "w_rb",
+      "Radius": 0.565576,
+      "Width": 0.08
     }
   ],
   "Physics": {

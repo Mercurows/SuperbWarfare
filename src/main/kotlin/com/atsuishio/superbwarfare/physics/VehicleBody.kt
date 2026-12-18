@@ -10,6 +10,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.PPhase
 import cn.solarmoon.spark_core.physics.level.PhysicsLevelNotRunningException
 import cn.solarmoon.spark_core.physics.query.sweepBody
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -91,6 +92,10 @@ internal data class DriveFrame(
     val targetSpeed: Double = 0.0,
     /** Signed steering demand. Positive is a right turn. */
     val steering: Double = 0.0,
+    /** Wheelchair roll uses the direction keys only, never the driver's look direction. */
+    val chairRoll: Double = 0.0,
+    /** A seated driver can steer and coast without energizing the motor. */
+    val manualChair: Boolean = false,
     /** Turret yaw servo target in radians, relative to the chassis. */
     val turretYaw: Float = 0f,
     /** Barrel pitch servo target in radians, relative to the turret. */
@@ -1669,7 +1674,7 @@ internal class VehicleBody(
             .coerceIn(.05f, wheelMassTotal.coerceAtLeast(.05f))
         spec.wheelStations.forEach { station ->
             val radius = station.radius.toFloat().coerceIn(.05f, 2f)
-            val halfWidth = station.halfWidth.toFloat().coerceIn(.05f, 2f)
+            val halfWidth = station.halfWidth.coerceIn(WheelInfo.MIN_HALF_WIDTH, 2.0).toFloat()
             val shape = CylinderCollisionShape(Vector3f(halfWidth, radius, radius), 0).apply { margin = .001f }
             val wheel = PhysicsRigidBody(shape, wheelMass).apply {
                 // Station indices restart on each side, and a host keys bodies by name.

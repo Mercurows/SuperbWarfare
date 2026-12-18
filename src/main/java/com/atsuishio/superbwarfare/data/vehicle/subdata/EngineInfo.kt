@@ -7,7 +7,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.drone
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.shipEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.tomEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.wheelChairEngine
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -66,43 +65,6 @@ abstract class EngineInfo {
 
         override fun work(vehicle: VehicleEntity) {
             vehicle.airShipEngine(this)
-        }
-    }
-
-    @Serializable
-    class WheelChair : EngineInfo() {
-        @SerialName("WheelRotSpeed")
-        var wheelRotSpeed: Double = 0.0
-
-        @SerialName("WheelDifferential")
-        var wheelDifferential: Double = 0.0
-
-        // 转向速度
-        @SerialName("SteeringSpeed")
-        var steeringSpeed: Float = 0.1f
-
-        // 最大前进速度系数
-        @SerialName("MaxForwardSpeedRate")
-        var maxForwardSpeedRate: Float = 0.2f
-
-        // 最大后退速度系数
-        @SerialName("MaxBackwardSpeedRate")
-        var maxBackwardSpeedRate: Float = -0.1f
-
-        @SerialName("CanJump")
-        var canJump: Boolean = false
-
-        @SerialName("JumpEnergyCost")
-        var jumpEnergyCost: Int = 400
-
-        @SerialName("JumpCoolDown")
-        var jumpCoolDown: Int = 3
-
-        @SerialName("JumpForce")
-        var jumpForce: Double = 0.6
-
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.wheelChairEngine(this)
         }
     }
 

@@ -1,14 +1,20 @@
 package com.atsuishio.superbwarfare.physics.ground
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
+import com.atsuishio.superbwarfare.physics.wheeled.WheelChairControl
 import com.atsuishio.superbwarfare.sound.SoundHandle
 import com.atsuishio.superbwarfare.sound.SpatialSound
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
+import net.minecraft.sounds.SoundSource
 import kotlin.math.max
 import kotlin.math.sqrt
 
@@ -18,11 +24,15 @@ internal class GroundEngine {
         private set
     private val meter = GroundEnergyMeter()
     private var audio: GroundEngineAudio? = null
+    private var pushKeys: ChairPushKeys? = null
 
-    fun tick(vehicle: VehicleEntity, tx: GroundTransmissionOutput?) {
+    fun tick(vehicle: VehicleEntity, tx: GroundTransmissionOutput?, chair: WheelChairControl?) {
         val storage = vehicle.hasEnergyStorage()
-        if (!operable(vehicle) || (storage && vehicle.energy <= 0)) return stop()
-        val info = vehicle.computed().engineInfo
+        if (!operable(vehicle)) return stop()
+        val data = vehicle.computed()
+        val info = data.engineInfo
+        if (chair != null) tickWheelChair(vehicle, info, storage, chair)
+        if (storage && vehicle.energy <= 0) return stopMotor()
         val load = if (running) tx?.engineLoad ?: 0.0 else 0.0
         val rpm = if (running) tx?.rpmAboveIdle ?: 0.0 else 0.0
         if (storage) {
@@ -33,13 +43,13 @@ internal class GroundEngine {
             if (!running && vehicle.energy <= ignition + idle) return
             val cost = meter.charge(full, idle, ignition, load, rpm)
             if (cost > 0) vehicle.consumeEnergy(cost)
-            if (vehicle.energy <= 0) return stop()
+            if (vehicle.energy <= 0) return stopMotor()
         }
         if (!running) {
             running = true
             audio?.cancel()
             audio = null
-            val sound = vehicle.computed().engineSound
+            val sound = data.engineSound
             val volume = info.number("EngineSoundVolume", 1.0).toFloat()
             if (sound.location != SoundEvents.EMPTY.location && volume > 0f) {
                 audio = GroundEngineAudio(vehicle, info, sound, volume)
@@ -48,18 +58,70 @@ internal class GroundEngine {
         audio?.update(load.toFloat(), rpm.toFloat())
     }
 
+    // Only the server tick applies impulses. Input packet refreshes must not repeat them.
+    private fun tickWheelChair(vehicle: VehicleEntity, info: JsonObject, storage: Boolean, chair: WheelChairControl) {
+        val driver = vehicle.getActiveDriver() as? ServerPlayer ?: return
+        // Observe releases even under power. Running out of energy isn't a new key press.
+        val keys = pushKeys ?: ChairPushKeys().also { pushKeys = it }
+        val stroke = keys.sample(driver.id, vehicle.forwardInputDown, vehicle.backInputDown)
+        if (storage && vehicle.energy <= 0) {
+            if (stroke == 0 || !vehicle.onGround()) return
+            val direction = vehicle.getViewVector(1f).multiply(1.0, 0.0, 1.0).normalize()
+            val speed = stroke * 2.2
+            VehiclePhysics.impulse(vehicle, direction.scale(speed * VehiclePhysicsUnits.massKg(vehicle.mass)))
+            driver.level().playSound(null, driver.onPos, SoundEvents.BOAT_PADDLE_LAND, SoundSource.PLAYERS, 1f, 1f)
+            driver.causeFoodExhaustion(0.03f)
+            return
+        }
+        if (!vehicle.upInputDown || vehicle.jumpCoolDown > 0 || !vehicle.canGroundJump()) return
+        val cost = info.number("JumpEnergyCost", 400.0).toInt()
+        if (storage && vehicle.energy < cost) return
+        val speed = info.number("JumpForce", 0.6) * VehiclePhysicsUnits.TICKS_PER_SECOND
+        if (!chair.requestJump(speed)) return
+        if (storage) vehicle.consumeEnergy(cost)
+        vehicle.jumpCoolDown = info.number("JumpCoolDown", 3.0).toInt()
+        driver.level().playSound(null, driver.onPos, ModSounds.WHEEL_CHAIR_JUMP.get(), SoundSource.PLAYERS, 1f, 1f)
+    }
+
     fun stop() {
+        pushKeys = null
+        stopMotor()
+    }
+
+    private fun stopMotor() {
         if (!running) return
         running = false
         audio?.shutdown()
     }
 
     companion object {
+        fun manualChair(vehicle: VehicleEntity, driver: Boolean, energy: Boolean) =
+            driver && !energy && operable(vehicle)
+
         private fun operable(vehicle: VehicleEntity) =
             !vehicle.isWreck && vehicle.health > 0f && !vehicle.mainEngineDamaged
 
         fun canRun(vehicle: VehicleEntity, driver: Boolean, energy: Boolean) =
             driver && energy && operable(vehicle) && (vehicle.level().isClientSide || vehicle.groundEngine?.running == true)
+    }
+}
+
+internal class ChairPushKeys {
+    private var driverId = -1
+    private var forwardHeld = false
+    private var backHeld = false
+
+    fun sample(driver: Int, forward: Boolean, back: Boolean): Int {
+        val stroke = when {
+            forward == back -> 0
+            forward && (driver != driverId || !forwardHeld) -> 1
+            back && (driver != driverId || !backHeld) -> -1
+            else -> 0
+        }
+        driverId = driver
+        forwardHeld = forward
+        backHeld = back
+        return stroke
     }
 }
 

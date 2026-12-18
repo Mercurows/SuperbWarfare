@@ -541,11 +541,11 @@ object VehiclePhysics {
         val downInput = vehicle.downInputDown
         val activeInput = forwardInput || backwardInput || leftInput || rightInput || upInput || downInput
         val hasPassenger = vehicle.getActiveDriver() != null
-        val power = if (engine == EngineType.WHEEL || engine == EngineType.TRACK) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
+        val power = if (engine.usesGroundMotor) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
         val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
         val engineActive = when (engine) {
             EngineType.HELICOPTER -> HelicopterEngine.active(vehicle, hasPassenger, hasEnergy)
-            EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
+            EngineType.TRACK, EngineType.WHEEL, EngineType.WHEELCHAIR -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
             EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!vehicle.onGround() || upInput)
             EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
                 (hasPassenger && (activeInput || abs(power) > .001 || vehicle.engineStartOver) || (!vehicle.onGround() && vehicle.engineStartOver))
@@ -554,8 +554,10 @@ object VehiclePhysics {
             else -> hasPassenger && !vehicle.isWreck &&
                 (activeInput || abs(power) > .001 || vehicle.engineStartOver) && hasEnergy
         }
-        val throttle = keyThrottle(forwardInput, backwardInput)
-        val steer = computeGroundSteer(vehicle, engine, leftInput, rightInput).toFloat()
+        val manualChair = engine == EngineType.WHEELCHAIR && GroundEngine.manualChair(vehicle, hasPassenger, hasEnergy)
+        val throttle = if (manualChair) 0f else keyThrottle(forwardInput, backwardInput)
+        val keySteer = keyThrottle(rightInput, leftInput).toDouble()
+        val steer = computeGroundSteer(vehicle, engine, keySteer).toFloat()
         val isJumpWheeled = vehicle.canGroundJump()
         val current = handle.command
         val amphibiousInput = buildAmphibiousWaterInput(vehicle, handle)
@@ -589,6 +591,8 @@ object VehiclePhysics {
             else -> current.copy(
                 centerDrive = throttle.toDouble(),
                 steering = steer.toDouble(),
+                chairRoll = if (engine == EngineType.WHEELCHAIR) keySteer else 0.0,
+                manualChair = manualChair,
                 targetSpeed = targetSpeed(vehicle, reversing = throttle < 0f),
                 amphibiousInput = amphibiousInput,
             )
@@ -598,7 +602,7 @@ object VehiclePhysics {
             sequence = sequence(vehicle),
             turretControlled = turretControlled,
             engineActive = engineActive,
-            awake = engineActive || !handle.state.grounded || (amphibiousInput?.hasWater == true),
+            awake = engineActive || (manualChair && steer != 0f) || !handle.state.grounded || (amphibiousInput?.hasWater == true),
             brake = drive.airInput?.brakeInput ?: (if (isJumpWheeled) downInput else upInput),
             timing = inputTimings[vehicle]?.copy(publishedNanos = System.nanoTime()),
         )
@@ -607,21 +611,14 @@ object VehiclePhysics {
     private fun computeGroundSteer(
         vehicle: VehicleEntity,
         engine: EngineType,
-        leftInput: Boolean,
-        rightInput: Boolean,
+        keySteer: Double,
     ): Double {
-        val keySteer = (if (rightInput) 1.0 else 0.0) - (if (leftInput) 1.0 else 0.0)
-        if (abs(keySteer) > 0.01) return keySteer
-        if (engine == EngineType.WHEELCHAIR) {
-            val driver = vehicle.getActiveDriver()
-            if (driver != null) {
-                val diffDeg = Mth.wrapDegrees(driver.yHeadRot - vehicle.yRot).toDouble()
-                if (abs(diffDeg) > 4.0) {
-                    return (diffDeg / 38.0).coerceIn(-1.0, 1.0)
-                }
-            }
-        }
-        return 0.0
+        if (engine != EngineType.WHEELCHAIR) return keySteer
+        // The chair follows the driver's gaze. Left/right keys control roll only.
+        val driver = vehicle.getActiveDriver() ?: return 0.0
+        val diffDeg = Mth.wrapDegrees(driver.yHeadRot - vehicle.yRot).toDouble()
+        val error = (abs(diffDeg) - 1.0).coerceAtLeast(0.0)
+        return Math.copySign((error / 23.0).coerceAtMost(1.0), diffDeg)
     }
 
     private fun buildShipControlInput(
@@ -1277,6 +1274,7 @@ object VehiclePhysics {
             initial = state,
             massPlan = massPlan,
             diagnosticName = "${entity.type.descriptionId}/${entity.uuid}",
+            wheelChair = engine == EngineType.WHEELCHAIR,
             initialTurretYaw = mainTurret?.let { Math.toRadians(it.yaw.toDouble()).toFloat() } ?: 0f,
             initialBarrelPitch = mainTurret?.let {
                 Math.toRadians(it.pitch.coerceIn(it.minPitch, it.maxPitch).toDouble()).toFloat()
@@ -1988,7 +1986,7 @@ object VehiclePhysics {
             val engine = model.controlEngine(vehicle.computed().engineType)
             if (engine != EngineType.HELICOPTER) action()
             val ground = handle.groundVehicle
-            val groundMotor = ground && (engine == EngineType.TRACK || engine == EngineType.WHEEL)
+            val groundMotor = ground && engine.usesGroundMotor
             if (!handle.clientSide) {
                 if (engine == EngineType.HELICOPTER) {
                     val motor = vehicle.helicopterEngine ?: HelicopterEngine(vehicle.computed().engineInfo).also {
@@ -2001,14 +1999,16 @@ object VehiclePhysics {
                 }
                 if (groundMotor && hasPassenger) {
                     val motor = vehicle.groundEngine ?: GroundEngine().also { vehicle.groundEngine = it }
-                    motor.tick(vehicle, handle.animatedBelt?.lastTransmission ?: handle.wheeledTree?.lastTransmission)
+                    motor.tick(vehicle, handle.animatedBelt?.lastTransmission ?: handle.wheeledTree?.lastTransmission,
+                        handle.wheeledTree?.chair)
                 } else vehicle.groundEngine?.stop()
                 if (groundMotor && !vehicle.isRemoved) {
                     val sound = vehicle.groundRunningSound ?: GroundRunningSound(handle.trackedVehicle, vehicle.computed().engineInfo).also {
                         vehicle.groundRunningSound = it
                     }
                     val motion = handle.animatedBelt?.contactMotion ?: handle.wheeledTree?.contactMotion ?: GroundContactMotion.REST
-                    sound.tick(vehicle, motion, sparkGrounded, handle.state.velocity.horizontalDistance(), handle.amphibiousSpec != null)
+                    sound.tick(vehicle, motion, sparkGrounded, handle.state.velocity.horizontalDistance(),
+                        handle.amphibiousSpec != null, handle.renderState.tracked)
                 } else vehicle.groundRunningSound?.stop()
             }
             val mode = when {
@@ -2022,7 +2022,7 @@ object VehiclePhysics {
             val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
             val engineActive = when (engine) {
                 EngineType.HELICOPTER -> HelicopterEngine.active(vehicle, hasPassenger, hasEnergy)
-                EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
+                EngineType.TRACK, EngineType.WHEEL, EngineType.WHEELCHAIR -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
                 EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!sparkGrounded || upInput)
                 EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
                     (hasPassenger && (activeInput || abs(power) > .001 || vehicle.engineStartOver) || (!sparkGrounded && vehicle.engineStartOver))
@@ -2034,11 +2034,13 @@ object VehiclePhysics {
             val turretCmd = resolveTurretControl(vehicle)
 
             val command = if (ground) {
-                val steering = computeGroundSteer(vehicle, engine, leftInput, rightInput)
+                val keySteer = keyThrottle(rightInput, leftInput).toDouble()
+                val steering = computeGroundSteer(vehicle, engine, keySteer)
                 val differentialKey = if (handle.trackedVehicle) "TrackDifferential" else "WheelDifferential"
                 val differential = engineNumber(vehicle, differentialKey, .35).coerceIn(0.0, 1.5)
                 // Keep throttle independent of differential steering, including zero-speed pivots.
-                val keys = keyThrottle(forwardInput, backwardInput).toDouble()
+                val manualChair = engine == EngineType.WHEELCHAIR && GroundEngine.manualChair(vehicle, hasPassenger, hasEnergy)
+                val keys = if (manualChair) 0.0 else keyThrottle(forwardInput, backwardInput).toDouble()
                 val centerDrive = if (groundMotor || handle.wheeledMultibody) keys else power.coerceIn(-1.25, 1.25)
                 val turnDrive = (steering * differential).coerceIn(-1.5, 1.5)
                 // +steering is a right turn: the left contact group drives
@@ -2055,13 +2057,15 @@ object VehiclePhysics {
                     centerDrive = centerDrive,
                     targetSpeed = targetSpeed(vehicle, reversing = centerDrive < 0.0),
                     steering = steering,
+                    chairRoll = if (engine == EngineType.WHEELCHAIR) keySteer else 0.0,
+                    manualChair = manualChair,
                     turretYaw = turretCmd.turretYawRad,
                     barrelPitch = turretCmd.barrelPitchRad,
                     turretControlled = turretCmd.controlled,
                     turretWorldAimDir = turretCmd.worldAimDir,
                     turretStabilizer = turretCmd.stabilizerType,
                     engineActive = engineActive,
-                    awake = engineActive || !sparkGrounded || (amphibiousInput?.hasWater == true),
+                    awake = engineActive || (manualChair && steering != 0.0) || !sparkGrounded || (amphibiousInput?.hasWater == true),
                     brake = if (isJumpWheeled) downInput else upInput,
                     amphibiousInput = amphibiousInput,
                 )
