@@ -634,6 +634,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "vehicle/bradley", "bradley_cannon_fire_1p", "bradley_cannon_fire_3p", "bradley_cannon_far",
             "bradley_cannon_veryfar",
         )
+        register("bradley_engine_idle", "vehicle/bradley/bradley_engine_idle") { stream(true).attenuationDistance(64) }
+        register("bradley_engine_start", "vehicle/bradley/bradley_engine_start") { attenuationDistance(64) }
+        register("bradley_engine_stop", "vehicle/bradley/bradley_engine_stop") { attenuationDistance(64) }
         register("bradley_engine", "vehicle/bradley/bradley_engine") { stream(true).attenuationDistance(64) }
 
         // -------------------- vehicle/drone --------------------
@@ -720,6 +723,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/yx_100 --------------------
         group("vehicle/yx_100", "yx_100_reload", "yx_100_fire_1p", "yx_100_fire_3p", "yx_100_far", "yx_100_veryfar")
         register("yx_100_engine", "vehicle/yx_100/yx_100_engine") { stream(true).attenuationDistance(64) }
+        register("yx_100_engine_idle", "vehicle/yx_100/yx_100_engine_idle") { stream(true).attenuationDistance(64) }
+        register("yx_100_engine_start", "vehicle/yx_100/yx_100_engine_start") { attenuationDistance(64) }
+        register("yx_100_engine_stop", "vehicle/yx_100/yx_100_engine_stop") { attenuationDistance(64) }
         group("vehicle/yx_100", "yx_100_swarm_drone_release")
 
         // -------------------- vehicle/ztz_99a --------------------

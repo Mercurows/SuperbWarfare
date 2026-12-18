@@ -541,6 +541,31 @@
       }
     ]
   },
+  "bradley_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bradley/bradley_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "bradley_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bradley/bradley_engine_start"
+      }
+    ]
+  },
+  "bradley_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bradley/bradley_engine_stop"
+      }
+    ]
+  },
   "bullet_sonic_boom": {
     "sounds": [
       "superbwarfare:bullet_sonic_boom/bullet_sonic_boom_1",
@@ -3629,6 +3654,31 @@
         "attenuation_distance": 64,
         "name": "superbwarfare:vehicle/yx_100/yx_100_engine",
         "stream": true
+      }
+    ]
+  },
+  "yx_100_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/yx_100/yx_100_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "yx_100_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/yx_100/yx_100_engine_start"
+      }
+    ]
+  },
+  "yx_100_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/yx_100/yx_100_engine_stop"
       }
     ]
   },

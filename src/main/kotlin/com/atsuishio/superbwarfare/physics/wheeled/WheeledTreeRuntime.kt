@@ -29,6 +29,7 @@ import com.atsuishio.superbwarfare.physics.VehicleTreeRuntime
 import com.atsuishio.superbwarfare.physics.WheelRenderState
 import com.atsuishio.superbwarfare.physics.WheelStationSpec
 import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
@@ -247,7 +248,13 @@ internal class WheeledTreeRuntime(
     private val maxSteerRad = settings.wheelSteeringAngle.toDouble() * settings.steeringScale
     private val rolloverLateralAccelMps2: Double
     private val transmission: GroundTransmission
-    private var lastTransmission: GroundTransmissionOutput
+    @Volatile internal var lastTransmission: GroundTransmissionOutput
+        private set
+    @Volatile internal var contactMotion = GroundContactMotion.REST
+        private set
+    private var rollingSum = 0.0
+    private var slipSum = 0.0
+    private var contactCount = 0
     private var antiRollPairs: List<AntiRollPair> = emptyList()
     private var leadSteerRad = 0.0
     private var supported = false
@@ -901,6 +908,9 @@ internal class WheeledTreeRuntime(
         prepareSteering(input, positions, groundSpeed, dt, tx)
         prepareAntiRoll(positions)
         val parkedRest = (!input.engineActive || input.brake) && groundSpeed < PARKED_LOCK_SPEED_MPS
+        rollingSum = 0.0
+        slipSum = 0.0
+        contactCount = 0
         for (wheel in wheels) {
             val isFront = wheel.point.z >= frontThresholdZ
             prepareTyre(
@@ -957,6 +967,10 @@ internal class WheeledTreeRuntime(
             null
         }
 
+        val divisor = contactCount.coerceAtLeast(1)
+        contactMotion = GroundContactMotion(
+            rollingSum / divisor, slipSum / divisor, input.brake || tx.reversingBrake, waterOut?.wetRatio ?: 0.0,
+        )
         if (waterOut?.inWater != true) {
             val basePosNow = base.position()
             val aheadRise = localTerrain.installedSurface()?.aheadTerrainRise(
@@ -1091,7 +1105,13 @@ internal class WheeledTreeRuntime(
         )
         val contactState = kin.point(wheel.wheelLink, local)
         val at = contactState.position()
-        val contactSpeed = contactState.velocity().toMinecraft().dot(tangent)
+        val contactVelocity = contactState.velocity().toMinecraft()
+        val contactSpeed = contactVelocity.dot(tangent)
+        if (wheel.contact.impulseNs > 0.0) {
+            rollingSum += abs(contactSpeed)
+            slipSum += abs(contactVelocity.dot(across))
+            contactCount++
+        }
         // 主动驱动质心参考速仅保留质心速度 + 绕车身 up 轴的偏航转弯差速，剥离俯仰角速度污染。
         val upMc = up.toMinecraft()
         val yawRate = base.angularVelocity().dot(up)

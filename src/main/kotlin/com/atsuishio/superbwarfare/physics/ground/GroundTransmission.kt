@@ -61,6 +61,9 @@ data class GroundTransmissionOutput(
     val steerAgilityScale: Double,
     /** 当前总传动比 `gearRatio * finalDriveRatio`（空挡为 0）。 */
     val totalGearRatio: Double,
+    /** Normalised crankshaft demand, independent of chassis speed and converter multiplication. */
+    val engineLoad: Double,
+    val rpmAboveIdle: Double,
 )
 
 /**
@@ -299,7 +302,15 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             else -> smoothedThrottle
         }
 
+        // A neutral turn drives the two belts against one another, even at zero hull speed.
+        // Match the pivot torque floor in AnimatedBeltRuntime; steering wheels alone do no work.
+        val pivot = if (spec.driveKind == GroundDriveKind.TRACKED && input.powered && !input.brake &&
+            !reversingBrake && abs(rawThrottle) < 0.15 && abs(input.steer) > 0.10
+        ) abs(input.steer) * 0.65 else 0.0
+        val demand = abs(effectiveThrottle) * shiftTorqueRetention * speedCapRatio * engineTorque / spec.peakTorqueNm
         return GroundTransmissionOutput(
+            engineLoad = max(demand, pivot).coerceIn(0.0, 1.0),
+            rpmAboveIdle = ((engineRpm - spec.idleRpm) / (spec.redlineRpm - spec.idleRpm)).coerceIn(0.0, 1.0),
             gear = activeGear,
             engineRpm = engineRpm,
             shifting = shifting,

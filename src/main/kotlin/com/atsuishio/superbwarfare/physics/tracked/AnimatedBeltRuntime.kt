@@ -28,6 +28,7 @@ import com.atsuishio.superbwarfare.physics.VehiclePhysicsRenderState
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSpec
 import com.atsuishio.superbwarfare.physics.VehiclePoseGuard
 import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
@@ -150,8 +151,12 @@ internal class AnimatedBeltRuntime(
     private var lastResolvedStamp: SubstepStamp? = null
 
     private val driveController = TrackedDriveController.Controller()
+    private val serviceBrake = TrackedServiceBrake()
+    @Volatile internal var contactMotion = GroundContactMotion.REST
+        private set
     private val transmission: GroundTransmission
-    private var lastTransmission: GroundTransmissionOutput
+    @Volatile internal var lastTransmission: GroundTransmissionOutput
+        private set
     private val amphibious: AmphibiousWaterController? = vehicle.amphibiousSpec?.let { AmphibiousWaterController(it) }
     private val currentAmphibiousInput = AmphibiousWaterInput()
     private var hasAmphibiousInput = false
@@ -1027,11 +1032,13 @@ internal class AnimatedBeltRuntime(
         }
 
         passiveWheels = !anchored && !overturned && currentDemand.state == TrackedDriveController.DriveState.COAST
-        val pivot = command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
+        val braking = currentDemand.state == TrackedDriveController.DriveState.BRAKE
+        val pivot = !braking && command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
         val lateralMu = if (pivot) PIVOT_LATERAL_GROUSER_FRICTION else LATERAL_GROUSER_FRICTION
-        val torque = if (currentDemand.state == TrackedDriveController.DriveState.BRAKE) {
-            spec.drivetrain.maxBrakeTorqueNm
-        } else effectiveDrivetrain.maxDriveTorqueNm
+        val beltMps = (abs(leftMeasuredSpeed) + abs(rightMeasuredSpeed)) * 0.5
+        val lateralMps = abs(base.velocity().dot(axle))
+        contactMotion = GroundContactMotion(beltMps, lateralMps, braking, waterOut?.wetRatio ?: 0.0)
+        val brakeImpulse = serviceBrake.step(braking, max(beltMps, lateralMps), dt, spec.massKg, lastTransmission.brakeDecelMps2)
         val maxCrestImpulse = spec.massKg * GRAVITY * CREST_FORCE_MULTIPLIER * dt
         val jointPositions = kin.jointPositions()
         val jointVelocities = kin.jointVelocities()
@@ -1050,7 +1057,9 @@ internal class AnimatedBeltRuntime(
             // loaded contacts may contribute to its successor.
             layout.supportMotion.begin(basePos)
             layout.wheelTraction = 0.0
-            layout.budget = torque * dt / layout.driveRadius
+            layout.budget = if (braking) {
+                min(brakeImpulse, spec.drivetrain.maxBrakeTorqueNm * dt / layout.driveRadius)
+            } else effectiveDrivetrain.maxDriveTorqueNm * dt / layout.driveRadius
             layout.group.configureFrictionGroup(layout.wheelLinks, layout.budget, spec.drivetrain.friction, lateralMu)
             layout.group.setPassiveFrictionFrame(if (passiveWheels) axle else Vector3d.ZERO,
                 TrackedContactDrive.MIN_SUPPORT_NORMAL_Y, WALL_SLIDE_FRICTION.toDouble())

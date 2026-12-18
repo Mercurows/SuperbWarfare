@@ -3,6 +3,9 @@ package com.atsuishio.superbwarfare.physics
 import cn.solarmoon.spark_core.physics.SparkPhysics
 import cn.solarmoon.spark_core.physics.VehicleControlMode
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.physics.ground.GroundEngine
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
+import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
@@ -536,9 +539,10 @@ object VehiclePhysics {
         val downInput = vehicle.downInputDown
         val activeInput = forwardInput || backwardInput || leftInput || rightInput || upInput || downInput
         val hasPassenger = vehicle.getActiveDriver() != null
-        val power = vehicle.power.toDouble().coerceIn(-1.25, 3.0)
+        val power = if (engine == EngineType.WHEEL || engine == EngineType.TRACK) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
         val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
         val engineActive = when (engine) {
+            EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
             EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!vehicle.onGround() || upInput)
             EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
                 (hasPassenger && (activeInput || abs(power) > .001 || vehicle.engineStartOver) || (!vehicle.onGround() && vehicle.engineStartOver))
@@ -1905,10 +1909,15 @@ object VehiclePhysics {
     private fun engineNumber(vehicle: VehicleEntity, key: String, fallback: Double): Double =
         vehicle.computed().engineInfo[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: fallback
 
-    /** Run legacy engine bookkeeping transactionally, then emit a Bullet-only command. */
+    /** Only the server game tick accounts for shaft demand; packet refreshes never bill energy. */
     fun control(vehicle: VehicleEntity, action: () -> Unit) {
-        val model = admittedModel(vehicle) ?: return
-        val handle = bodies[vehicle]?.takeIf { it.ready } ?: return
+        val model = admittedModel(vehicle)
+        val handle = bodies[vehicle]?.takeIf { it.ready }
+        if (model == null || handle == null) {
+            vehicle.groundEngine?.stop()
+            vehicle.groundRunningSound?.stop()
+            return
+        }
         val motion = vehicle.deltaMovement
         val origin = vehicle.position()
         val q = rotation(vehicle)
@@ -1930,6 +1939,20 @@ object VehiclePhysics {
             action()
             val engine = model.controlEngine(vehicle.computed().engineType)
             val ground = handle.groundVehicle
+            val groundMotor = ground && (engine == EngineType.TRACK || engine == EngineType.WHEEL)
+            if (!handle.clientSide) {
+                if (groundMotor && hasPassenger) {
+                    val motor = vehicle.groundEngine ?: GroundEngine().also { vehicle.groundEngine = it }
+                    motor.tick(vehicle, handle.animatedBelt?.lastTransmission ?: handle.wheeledTree?.lastTransmission)
+                } else vehicle.groundEngine?.stop()
+                if (groundMotor && !vehicle.isRemoved) {
+                    val sound = vehicle.groundRunningSound ?: GroundRunningSound(handle.trackedVehicle, vehicle.computed().engineInfo).also {
+                        vehicle.groundRunningSound = it
+                    }
+                    val motion = handle.animatedBelt?.contactMotion ?: handle.wheeledTree?.contactMotion ?: GroundContactMotion.REST
+                    sound.tick(vehicle, motion, sparkGrounded, handle.state.velocity.horizontalDistance(), handle.amphibiousSpec != null)
+                } else vehicle.groundRunningSound?.stop()
+            }
             val mode = when {
                 handle.trackedVehicle -> VehicleControlMode.GROUND_TRACK
                 ground -> VehicleControlMode.GROUND_WHEEL
@@ -1937,9 +1960,10 @@ object VehiclePhysics {
                 else -> VehicleControlMode.PASSIVE
             }
             val activeInput = forwardInput || backwardInput || leftInput || rightInput || upInput || downInput
-            val power = vehicle.power.toDouble().coerceIn(-1.25, 3.0)
+            val power = if (groundMotor) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
             val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
             val engineActive = when (engine) {
+                EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
                 EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!sparkGrounded || upInput)
                 EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
                     (hasPassenger && (activeInput || abs(power) > .001 || vehicle.engineStartOver) || (!sparkGrounded && vehicle.engineStartOver))
@@ -1954,19 +1978,14 @@ object VehiclePhysics {
                 val steering = computeGroundSteer(vehicle, engine, leftInput, rightInput)
                 val differentialKey = if (handle.trackedVehicle) "TrackDifferential" else "WheelDifferential"
                 val differential = engineNumber(vehicle, differentialKey, .35).coerceIn(0.0, 1.5)
-                // Longitudinal demand and steering split are independent.
-                // Clamping each side first and averaging afterwards would let a
-                // wide authored differential cancel the throttle completely:
-                // the ZTZ-99A authors 1.7, so `power 0.15 + steer` used to
-                // collapse to +1.25/-1.25 and a zero forward demand.
-                val centerDrive = power.coerceIn(-1.25, 1.25)
+                // Keep throttle independent of differential steering, including zero-speed pivots.
+                val keys = keyThrottle(forwardInput, backwardInput).toDouble()
+                val centerDrive = if (groundMotor || handle.wheeledMultibody) keys else power.coerceIn(-1.25, 1.25)
                 val turnDrive = (steering * differential).coerceIn(-1.5, 1.5)
                 // +steering is a right turn: the left contact group drives
                 // faster and the right group slower.
                 val leftDrive = centerDrive + turnDrive
                 val rightDrive = centerDrive - turnDrive
-                val keys = keyThrottle(forwardInput, backwardInput).toDouble()
-                val wheeled = handle.wheeledMultibody
                 val isJumpWheeled = vehicle.canGroundJump()
                 val amphibiousInput = buildAmphibiousWaterInput(vehicle, handle)
                 DriveFrame(
@@ -1974,8 +1993,8 @@ object VehiclePhysics {
                     mode = mode,
                     leftDrive = leftDrive,
                     rightDrive = rightDrive,
-                    centerDrive = if (wheeled) keys else centerDrive,
-                    targetSpeed = targetSpeed(vehicle, reversing = if (wheeled) keys < 0.0 else power < 0.0),
+                    centerDrive = centerDrive,
+                    targetSpeed = targetSpeed(vehicle, reversing = centerDrive < 0.0),
                     steering = steering,
                     turretYaw = turretCmd.turretYawRad,
                     barrelPitch = turretCmd.barrelPitchRad,

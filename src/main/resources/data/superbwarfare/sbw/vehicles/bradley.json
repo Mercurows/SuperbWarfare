@@ -386,15 +386,13 @@
   "EngineInfo": {
     "Buoyancy": 0.047,
     "EnergyCostRate": 96,
-    "WheelRotSpeed": 1.25,
-    "WheelDifferential": 0.5,
-    "TrackRotSpeed": 1.9,
-    "TrackDifferential": 0.8,
-    "MaxForwardSpeedRate": 0.82,
-    "MaxBackwardSpeedRate": 0.52,
-    "Increment": 0.025,
-    "Decrement": 0.015,
-    "SteeringSpeed": 0.1
+    "IdleEnergyCostRate": 8.1,
+    "EngineStartEnergy": 192,
+    "EngineStartSound": "superbwarfare:bradley_engine_start",
+    "EngineIdleSound": "superbwarfare:bradley_engine_idle",
+    "EngineStopSound": "superbwarfare:bradley_engine_stop",
+    "EngineStartTicks": 38,
+    "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,
   "Mass": 14.6,
@@ -983,13 +981,13 @@
         "VerticalBelow": 10
       },
       "Drivetrain": {
-        "MaxDriveTorque": 64000.0,
-        "MaxBrakeTorque": 104000.0,
+        "MaxDriveTorque": 124000.0,
+        "MaxBrakeTorque": 164000.0,
         "MaxSpeed": 22.5,
         "Differential": 1.7,
         "SteerTime": 0.55,
         "PivotSpeed": 3.5,
-        "Accel": 4.5,
+        "Accel": 5.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5

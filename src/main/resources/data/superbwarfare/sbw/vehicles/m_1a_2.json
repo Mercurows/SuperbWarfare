@@ -356,7 +356,15 @@
   },
   "EngineType": "Track",
   "EngineInfo": {
-    "Buoyancy": 0
+    "Buoyancy": 0,
+    "EnergyCostRate": 128,
+    "IdleEnergyCostRate": 10.24,
+    "EngineStartEnergy": 256,
+    "EngineStartSound": "superbwarfare:yx_100_engine_start",
+    "EngineIdleSound": "superbwarfare:yx_100_engine_idle",
+    "EngineStopSound": "superbwarfare:yx_100_engine_stop",
+    "EngineStartTicks": 38,
+    "EngineSoundVolume": 0.6
   },
   "EngineSound": "superbwarfare:yx_100_engine",
   "HudType": "@Land",
@@ -990,12 +998,12 @@
         "VerticalBelow": 10
       },
       "Drivetrain": {
-        "MaxDriveTorque": 303000.0,
+        "MaxDriveTorque": 603000.0,
         "MaxBrakeTorque": 490000.0,
-        "MaxSpeed": 21.5,
+        "MaxSpeed": 20,
         "Differential": 1.7,
         "PivotSpeed": 3.5,
-        "Accel": 4.5,
+        "Accel": 7.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5
