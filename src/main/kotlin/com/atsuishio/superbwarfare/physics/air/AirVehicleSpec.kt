@@ -115,6 +115,8 @@ data class AirCraftAeroSpec(
     val oleoFrequencyHz: Double,
     val oleoDampingCompression: Double,
     val oleoDampingRebound: Double,
+    /** 直升机手动三轴指令的时间常数倍率，不改变刚体惯量。 */
+    val rotorResponseScale: Double = 1.0,
 )
 
 /** 单个空中载具进入 Bullet MultiBody 所需的完整不可变规范。 */

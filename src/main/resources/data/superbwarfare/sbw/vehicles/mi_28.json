@@ -93,7 +93,7 @@
       "ExplosionRadius": 2,
       "HeatPerShoot": 5,
       "NaturalCooldown": 1,
-      "RecoilForce": 0.62,
+      "RecoilForce": 0.04,
       "Spread": 0.25,
       "ProjectileLife": 40,
       "Name": "weapon.superbwarfare.30mm_2a42_ap",
@@ -365,15 +365,24 @@
   "EngineType": "Helicopter",
   "EngineInfo": {
     "EnergyCostRate": 320,
-    "Increment": 0.8,
-    "Decrement": 0.8,
+    "IdleEnergyCostRate": 38.4,
+    "EngineStartEnergy": 640,
+    "CollectiveRate": 0.8,
+    "RotationInertia": 1.0,
     "PitchSpeed": 0.75,
     "YawSpeed": 0.85,
-    "RollSpeed": 0.6,
-    "LiftSpeed": 1,
+    "RollSpeed": 0.8,
     "Speed": 0.97,
     "EngineStartSound": "superbwarfare:mi_28_engine_start",
-    "EngineSoundVolume": 2
+    "EngineStartTicks": 122,
+    "EngineSoundVolume": 1,
+    "HelicopterSounds": {
+      "EngineStart": { "Range": 96, "Volume": 0.65 },
+      "EngineIdle": { "Range": 256, "Volume": 0.68 },
+      "EngineRun": { "Range": 256, "Volume": 1.0 },
+      "EngineStop": { "Range": 256, "Volume": 0.26 },
+      "HeliCrash": { "Range": 256, "Volume": 0.6 }
+    }
   },
   "EngineSound": "superbwarfare:mi_28_engine",
   "Mass": 12,
@@ -431,29 +440,6 @@
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-60, 10],
       "HasTurnSounds": true
-    }
-  ],
-  "Wheels": [
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Position": [-0.963, 0.477251944, 1.296],
-      "Radius": 0.477251944,
-      "Width": 0.214763375
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Position": [0.963, 0.477251944, 1.296],
-      "Radius": 0.477251944,
-      "Width": 0.214763375
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Position": [0, 0.783113183, -8.325],
-      "Radius": 0.348113183,
-      "Width": 0.156650932
     }
   ],
   "Physics": {

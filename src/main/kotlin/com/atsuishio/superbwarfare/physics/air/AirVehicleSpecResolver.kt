@@ -56,6 +56,7 @@ data class AirResolverSource(
     val maxUpSpeedRate: Double = 0.5,
     val maxDownSpeedRate: Double = 0.5,
     val floatHeightM: Double = 3.0,
+    val rotationInertia: Double = 1.0,
     /** 将 `Wheels.Position` 中的骨骼名解析为载具局部坐标（绑定姿态骨骼 pivot）。 */
     val bonePosition: (String) -> Vec3? = { null },
 )
@@ -119,6 +120,7 @@ object AirVehicleSpecResolver {
                 pitchSpeed = num("PitchSpeed", 1.0),
                 yawSpeed = yawSpeed,
                 rollSpeed = num("RollSpeed", 1.0),
+                rotationInertia = num("RotationInertia", 1.0),
                 liftSpeed = num("LiftSpeed", 1.0),
                 speedRate = speedRate,
                 resistance = num("Resistance", 1.0),
@@ -754,6 +756,9 @@ object AirVehicleSpecResolver {
             rotorRadiusM = rotorRadius,
             rotorMaxThrustN = rotorMaxThrust,
             rotorSpinUpTauSec = 1.45,
+            rotorResponseScale = if (kind == AirCraftKind.HELICOPTER) {
+                helicopterResponseScale(massKg, source.rotationInertia)
+            } else 1.0,
             rotorAutorotationGlideRatio = 3.6,
             pitchSpeedMul = pitchSpeedMul,
             yawSpeedMul = yawSpeedMul,

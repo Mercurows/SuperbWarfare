@@ -10,7 +10,6 @@ import com.atsuishio.superbwarfare.data.gun.AmmoConsumer
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Aircraft
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.FpvDrone
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Helicopter
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModItems
@@ -323,14 +322,12 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         compatHeight: Int
     ) {
         val engineType = vehicle.computed().engineType
-        val engineInfo = vehicle.engineInfo ?: return
-
         // 直升机叫"悬停模式"，FPV 无人机叫"精细操控模式"，两者共用同一个 hoverMode 开关
         val modeKey = when {
-            engineType == EngineType.HELICOPTER && engineInfo is Helicopter ->
+            engineType == EngineType.HELICOPTER ->
                 if (vehicle.hoverMode) "tips.superbwarfare.hover_mode_on" else "tips.superbwarfare.hover_mode_off"
 
-            engineType == EngineType.FPV_DRONE && engineInfo is FpvDrone ->
+            engineType == EngineType.FPV_DRONE && vehicle.engineInfo is FpvDrone ->
                 if (vehicle.hoverMode) "tips.superbwarfare.fine_control_mode_on" else "tips.superbwarfare.fine_control_mode_off"
 
             else -> return

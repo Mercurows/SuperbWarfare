@@ -5,12 +5,9 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.airSh
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.droneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.helicopterEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.shipEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.tomEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.trackEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.wheelChairEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.wheelEngine
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -73,7 +70,7 @@ abstract class EngineInfo {
     }
 
     @Serializable
-    open class Wheel : EngineInfo() {
+    class WheelChair : EngineInfo() {
         @SerialName("WheelRotSpeed")
         var wheelRotSpeed: Double = 0.0
 
@@ -92,26 +89,6 @@ abstract class EngineInfo {
         @SerialName("MaxBackwardSpeedRate")
         var maxBackwardSpeedRate: Float = -0.1f
 
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.wheelEngine(this)
-        }
-    }
-
-    @Serializable
-    class Track : Wheel() {
-        @SerialName("TrackRotSpeed")
-        var trackRotSpeed: Double = 0.0
-
-        @SerialName("TrackDifferential")
-        var trackDifferential: Double = 0.0
-
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.trackEngine(this)
-        }
-    }
-
-    @Serializable
-    class WheelChair : Wheel() {
         @SerialName("CanJump")
         var canJump: Boolean = false
 
@@ -152,7 +129,7 @@ abstract class EngineInfo {
     }
 
     @Serializable
-    open class Helicopter : EngineInfo() {
+    open class Aircraft : EngineInfo() {
         @SerialName("PitchSpeed")
         var pitchSpeed: Float = 1f
 
@@ -178,13 +155,25 @@ abstract class EngineInfo {
         @SerialName("EngineStartSound")
         var engineStartSound: SerializedSoundEvent = SoundEvents.EMPTY
 
+        @SerialName("SpeedRate")
+        var speedRate: Float = 1f
+
+        @SerialName("HasGear")
+        var hasGear: Boolean = true
+
+        @SerialName("HasStukaSound")
+        var hasStukaSound: Boolean = false
+
+        @SerialName("Resistance")
+        var resistance: Float = 1f
+
         override fun work(vehicle: VehicleEntity) {
-            vehicle.helicopterEngine(this)
+            vehicle.aircraftEngine(this)
         }
     }
 
     /**
-     * FPV 无人机引擎：从 [Helicopter] 复制而来，之后可以独立演化。
+     * FPV 无人机引擎。
      * 使用 [com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine]，
      * 支持悬停模式（默认用跳跃键切换）：开启后自动改平姿态、降低操控灵敏度并保持高度。
      */
@@ -253,25 +242,6 @@ abstract class EngineInfo {
 
         override fun work(vehicle: VehicleEntity) {
             vehicle.droneEngine(this)
-        }
-    }
-
-    @Serializable
-    open class Aircraft : Helicopter() {
-        @SerialName("SpeedRate")
-        var speedRate: Float = 1f
-
-        @SerialName("HasGear")
-        var hasGear: Boolean = true
-
-        @SerialName("HasStukaSound")
-        var hasStukaSound: Boolean = false
-
-        @SerialName("Resistance")
-        var resistance: Float = 1f
-
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.aircraftEngine(this)
         }
     }
 

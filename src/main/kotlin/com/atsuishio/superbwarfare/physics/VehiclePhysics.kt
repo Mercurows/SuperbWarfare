@@ -63,6 +63,7 @@ import com.atsuishio.superbwarfare.physics.air.AirImpactClassifier
 import com.atsuishio.superbwarfare.physics.air.AirImpactSeverity
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
 import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpecResolver
@@ -542,6 +543,7 @@ object VehiclePhysics {
         val power = if (engine == EngineType.WHEEL || engine == EngineType.TRACK) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
         val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
         val engineActive = when (engine) {
+            EngineType.HELICOPTER -> HelicopterEngine.active(vehicle, hasPassenger, hasEnergy)
             EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
             EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!vehicle.onGround() || upInput)
             EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
@@ -724,7 +726,7 @@ object VehiclePhysics {
         }
 
         val powerNormalized = when (engine) {
-            EngineType.HELICOPTER -> (effectivePower / 0.12f).toDouble().coerceIn(0.0, 1.0)
+            EngineType.HELICOPTER -> (effectivePower / HelicopterEngine.MAX_POWER).toDouble().coerceIn(0.0, 1.0)
             EngineType.FPV_DRONE -> (effectivePower / 0.18f).toDouble().coerceIn(0.0, 1.0)
             EngineType.DRONE -> (effectivePower / 0.20f).toDouble().coerceIn(0.0, 1.0)
             else -> effectivePower.toDouble().coerceIn(-0.25, 3.0)
@@ -1914,6 +1916,7 @@ object VehiclePhysics {
         val model = admittedModel(vehicle)
         val handle = bodies[vehicle]?.takeIf { it.ready }
         if (model == null || handle == null) {
+            vehicle.helicopterEngine?.stop(vehicle)
             vehicle.groundEngine?.stop()
             vehicle.groundRunningSound?.stop()
             return
@@ -1936,11 +1939,20 @@ object VehiclePhysics {
         capturing.add(vehicle)
         try {
             vehicle.setOnGround(sparkGrounded)
-            action()
             val engine = model.controlEngine(vehicle.computed().engineType)
+            if (engine != EngineType.HELICOPTER) action()
             val ground = handle.groundVehicle
             val groundMotor = ground && (engine == EngineType.TRACK || engine == EngineType.WHEEL)
             if (!handle.clientSide) {
+                if (engine == EngineType.HELICOPTER) {
+                    val motor = vehicle.helicopterEngine ?: HelicopterEngine(vehicle.computed().engineInfo).also {
+                        vehicle.helicopterEngine = it
+                    }
+                    motor.tick(vehicle, handle.renderState.air, hasPassenger)
+                } else vehicle.helicopterEngine?.let {
+                    it.stop(vehicle)
+                    vehicle.helicopterEngine = null
+                }
                 if (groundMotor && hasPassenger) {
                     val motor = vehicle.groundEngine ?: GroundEngine().also { vehicle.groundEngine = it }
                     motor.tick(vehicle, handle.animatedBelt?.lastTransmission ?: handle.wheeledTree?.lastTransmission)
@@ -1963,6 +1975,7 @@ object VehiclePhysics {
             val power = if (groundMotor) 0.0 else vehicle.power.toDouble().coerceIn(-1.25, 3.0)
             val hasEnergy = !vehicle.hasEnergyStorage() || vehicle.energy > 0
             val engineActive = when (engine) {
+                EngineType.HELICOPTER -> HelicopterEngine.active(vehicle, hasPassenger, hasEnergy)
                 EngineType.TRACK, EngineType.WHEEL -> GroundEngine.canRun(vehicle, hasPassenger, hasEnergy)
                 EngineType.DRONE -> !vehicle.isWreck && hasEnergy && (!sparkGrounded || upInput)
                 EngineType.FPV_DRONE -> !vehicle.isWreck && hasEnergy &&
@@ -2097,7 +2110,7 @@ object VehiclePhysics {
                     power.coerceAtLeast(.05) * 8.0 * speedRate
                 } else 0.0
                 val lift = when (engine) {
-                    EngineType.HELICOPTER, EngineType.AIRSHIP ->
+                    EngineType.AIRSHIP ->
                         if (engineActive && upInput) gravity * liftSpeed.coerceIn(.05, 3.0) *
                             (power.coerceAtLeast(.1) + .35) else 0.0
                     else -> 0.0

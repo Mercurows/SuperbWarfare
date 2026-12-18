@@ -10,6 +10,7 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -30,6 +31,11 @@ internal class HelicopterDynamics(
     private var rotorPhaseRad = 0.0
     private var hoverAltVelIntegral = 0.0
 
+    // 旋翼操纵响应时间常数（秒）。横滚较跟手，尾桨转向稍重。
+    private val pitchResponse = RotorRateResponse(0.090 * spec.aero.rotorResponseScale)
+    private val yawResponse = RotorRateResponse(0.110 * spec.aero.rotorResponseScale)
+    private val rollResponse = RotorRateResponse(0.080 * spec.aero.rotorResponseScale)
+
     // 预分配每步零 GC 工作向量
     private val localForce = Vector3f()
     private val localTorque = Vector3f()
@@ -41,6 +47,13 @@ internal class HelicopterDynamics(
         rotorRpm = 0.0
         rotorPhaseRad = 0.0
         hoverAltVelIntegral = 0.0
+        resetManualRates()
+    }
+
+    private fun resetManualRates() {
+        pitchResponse.reset()
+        yawResponse.reset()
+        rollResponse.reset()
     }
 
     override fun step(ctx: AirStepContext, out: AirWrenchOutput) {
@@ -61,8 +74,7 @@ internal class HelicopterDynamics(
         // 1. 涡轴发动机 RPM 恒速调速器一阶响应 + 空中上洗气流自转 (Autorotation)
         val collectiveRaw = inp.powerNormalized.coerceIn(0.0, 1.0)
         val engineTargetRpm = when {
-            inp.wreckedOrCritical -> 0.30
-            !inp.engineActive -> 0.0
+            inp.wreckedOrCritical || !inp.engineActive -> 0.0
             inp.mainEngineDamaged -> (0.70 + 0.12 * collectiveRaw).coerceIn(0.70, 0.82)
             else -> (0.90 + 0.10 * collectiveRaw).coerceIn(0.90, 1.0)
         }
@@ -170,6 +182,8 @@ internal class HelicopterDynamics(
         val maxYawRad = Math.toRadians(aero.fbwMaxYawRateDegPerS)
         val maxRollRad = Math.toRadians(aero.fbwMaxRollRateDegPerS)
 
+        // 自动控制、接地和故障处理不沿用飞行员上一次的操纵指令。
+        if (inp.wreckedOrCritical || !inp.hasPilot || ctx.grounded || inp.hoverEngaged) resetManualRates()
         val (targetWx, targetWy, targetWz) = when {
             inp.wreckedOrCritical -> {
                 // 濒毁自旋坠落：强烈偏航翻滚螺旋
@@ -225,7 +239,14 @@ internal class HelicopterDynamics(
                 if (abs(inp.rollStick) < 0.02) {
                     wZ += (-currentRollRad * 0.25).coerceIn(-0.35, 0.35)
                 }
-                Triple(wX, wY, wZ)
+                // 仅平滑指令，保留角速度反馈、风标安定和外力扰动的即时响应。
+                val rates = ctx.localAngularVelocity
+                if (inp.subEngineDamaged) yawResponse.reset()
+                Triple(
+                    pitchResponse.step(wX, rates.x.toDouble(), dt),
+                    if (inp.subEngineDamaged) 0.0 else yawResponse.step(wY, rates.y.toDouble(), dt),
+                    rollResponse.step(wZ, rates.z.toDouble(), dt),
+                )
             }
         }
 
@@ -274,7 +295,7 @@ internal class HelicopterDynamics(
 
         out.rotorPhaseRad = rotorPhaseRad.toFloat()
         out.rotorRpm = rotorRpm.toFloat()
-        out.powerDisplay = (collectiveRaw * 0.12).toFloat()
+        out.powerDisplay = effectiveCollective.toFloat() * HelicopterEngine.MAX_POWER
         out.airspeedMps = totalSpeed.toFloat()
         out.aoaDeg = if (totalSpeed > 1.5) Math.toDegrees(atan2(-vy, max(0.5, vz))).toFloat() else 0f
         out.stalling = vrsSeverity > 0.35
@@ -283,5 +304,25 @@ internal class HelicopterDynamics(
     companion object {
         private const val AIR_DENSITY = 1.225
         const val FORWARD_DAMPING_PER_S = 0.05
+    }
+}
+
+/** 以 AH-6 的 1.2 吨为基准，先限制质量影响，再叠加机型微调。 */
+internal fun helicopterResponseScale(massKg: Double, rotationInertia: Double): Double {
+    val massScale = (massKg / 1200.0).pow(0.25).coerceIn(0.75, 2.0)
+    val tuning = rotationInertia.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+    return massScale * tuning.coerceIn(0.1, 4.0)
+}
+
+/** 按物理时间而非帧数平滑目标角速度。切回手动时从当前转速接管。 */
+internal class RotorRateResponse(private val tauSeconds: Double) {
+    private var command = Double.NaN
+
+    fun reset() { command = Double.NaN }
+
+    fun step(target: Double, measured: Double, dt: Double): Double {
+        if (command.isNaN()) command = measured
+        command += (target - command) * (1.0 - exp(-dt / tauSeconds))
+        return command
     }
 }

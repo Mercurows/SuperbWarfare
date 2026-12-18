@@ -242,6 +242,7 @@ internal class AirVehicleTreeRuntime(
 
         val airIn = input.airInput
         val wantsActive = input.awake || !landingGear.supported || input.engineActive ||
+            (airSpec.kind == AirCraftKind.HELICOPTER && wrenchOut.rotorRpm > 0.01f) ||
             (airIn != null && (airIn.engineActive || airIn.hasPilot ||
                 abs(airIn.powerNormalized) > 1.0e-3 ||
                 abs(airIn.throttleDeltaCommand) > 1.0e-3 ||

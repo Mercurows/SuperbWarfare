@@ -66,6 +66,7 @@ import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
+import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
@@ -1458,10 +1459,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     private var wasEngineRunning = false
     internal var groundEngine: GroundEngine? = null
+    internal var helicopterEngine: HelicopterEngine? = null
     internal var groundRunningSound: GroundRunningSound? = null
     private var wasHornWorking = false
     private var wasStuka = false
-    private var wasHeliCrash = false
 
     //    private var wasInCarMusicPlaying = false;
     private val weaponFiringState: MutableMap<String, Boolean> = mutableMapOf()
@@ -4112,10 +4113,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 playStukaSound.accept(this)
             }
 
-            if (!this.wasHeliCrash && this.heliCrash()) {
-                playHeliCrashSound.accept(this)
-            }
-
             //            if (!this.wasInCarMusicPlaying && this.inCarMusicPlaying()) {
 //                playInCarMusic.accept(this);
 //            }
@@ -4168,7 +4165,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         this.wasEngineRunning = this.engineRunning()
         this.wasHornWorking = this.hornWorking()
         this.wasStuka = this.stuka()
-        this.wasHeliCrash = this.heliCrash()
 
         //        this.wasInCarMusicPlaying = this.inCarMusicPlaying();
         setTurretYawO(0, getTurretYaw(0))
@@ -5621,7 +5617,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val computed = computed()
 
         val engineType = computed.engineType
-        if (engineType == EngineType.EMPTY || engineType == EngineType.TRACK || engineType == EngineType.WHEEL) return
+        if (engineType == EngineType.EMPTY || usesPhysicsAudio()) return
         if (engineType == EngineType.FIXED) {
             this.fixedEngine()
             return
@@ -5631,7 +5627,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             val engineInfo = computed.engineInfo
             try {
                 val serializer = when (engineType) {
-                    EngineType.HELICOPTER -> Helicopter.serializer()
                     EngineType.DRONE -> Drone.serializer()
                     EngineType.FPV_DRONE -> FpvDrone.serializer()
                     EngineType.SHIP -> Ship.serializer()
@@ -5660,7 +5655,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val computed = computed()
 
         val engineType = computed.engineType
-        if (engineType == EngineType.EMPTY || engineType == EngineType.FIXED || usesGroundAudio()) return 0f
+        if (engineType == EngineType.EMPTY || engineType == EngineType.FIXED || usesPhysicsAudio()) return 0f
 
         // Fallback to computed engineInfo JSON when runtime engineInfo is not yet initialized (e.g. phantom entities)
         val engineSoundVolume = this.engineInfo?.engineSoundVolume
@@ -5668,7 +5663,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             ?: 0.4f
 
         return when (engineType) {
-            EngineType.HELICOPTER, EngineType.DRONE, EngineType.FPV_DRONE -> synchedPropellerRot * engineSoundVolume
+            EngineType.DRONE, EngineType.FPV_DRONE -> synchedPropellerRot * engineSoundVolume
             EngineType.TOM6 -> deltaMovement.length().toFloat()
             EngineType.AIRSHIP -> Mth.clamp(
                 Mth.abs(power) * engineSoundVolume + engineSoundVolume,
@@ -6484,8 +6479,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         else -> false
     }
 
+    private fun usesPhysicsAudio() = usesGroundAudio() || computed().engineType == EngineType.HELICOPTER
+
     open fun engineRunning(): Boolean = when {
-        usesGroundAudio() -> false
+        usesPhysicsAudio() -> false
         computed().engineType == EngineType.TOM6 -> firstPassenger != null && deltaMovement.lengthSqr() > 0
         vehicleType == VehicleType.AIRSHIP -> health > 0
         else -> Math.abs(power) > 0
@@ -6653,9 +6650,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val pitch = getAttitudePitch(1f)
         return pitch > 5f && pitch < 175f && deltaMovement.y < -0.4 && !onGround()
     }
-    open fun heliCrash() = vehicleType == VehicleType.HELICOPTER && health < getMaxHealth() * 0.1f && !onGround()
-
-    open fun drift() = upInputDown && (rightInputDown || leftInputDown)
 
     open val vehicleType: VehicleType?
         get() = computed().type
@@ -6917,9 +6911,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
         @JvmField
         var playStukaSound: Consumer<VehicleEntity?> = Consumer { }
-
-        @JvmField
-        var playHeliCrashSound: Consumer<VehicleEntity?> = Consumer { }
 
         @JvmField
         var playFireSound: BiConsumer<VehicleEntity, String>? = BiConsumer { _, _ -> }
