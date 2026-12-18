@@ -461,9 +461,6 @@ internal class WheeledTreeRuntime(
             collider.onBodyEvent<PhysicsBodyEvent.ConceivedContact> { event ->
                 prepareWheelContact(event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
             }
-            collider.onCollideProcessed { event ->
-                prepareWheelContact(event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
-            }
             collider.onResolvedContact { event -> recordWheelContact(wheel, event) }
         }
     }
@@ -488,9 +485,6 @@ internal class WheeledTreeRuntime(
     /** Removes false tilted normals on internal mesh seams and keeps upright hull belly skid-plate friction low on ramp toes. */
     private fun smoothTerrainSeams(collider: MultiBodyCollider) {
         collider.onBodyEvent<PhysicsBodyEvent.ConceivedContact> { event ->
-            prepareHullTerrainContact(event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
-        }
-        collider.onCollideProcessed { event ->
             prepareHullTerrainContact(event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
         }
     }
@@ -876,11 +870,16 @@ internal class WheeledTreeRuntime(
         var totalEffectiveDriveLoadNs = 0.0
         var groundedWheels = 0
         var slopeSinSum = 0.0
+        var maxWheelSlopeSin = -1.0
+        var minWheelSlopeSin = 1.0
         for (wheel in wheels) {
             val n = wheel.contact.normal()
             if (n != null && n.y >= SUPPORT_NORMAL_Y) {
                 groundedWheels++
-                slopeSinSum += (-n.dot(forward)).coerceIn(-0.85, 0.85)
+                val wSlope = (-n.dot(forward)).coerceIn(-0.85, 0.85)
+                slopeSinSum += wSlope
+                if (wSlope > maxWheelSlopeSin) maxWheelSlopeSin = wSlope
+                if (wSlope < minWheelSlopeSin) minWheelSlopeSin = wSlope
                 val staticImp = wheel.staticLoadN * dt
                 val eff = if (staticImp > 0.0) {
                     min(wheel.contact.impulseNs, staticImp * MAX_EFFECTIVE_DRIVE_LOAD_MULTIPLE)
@@ -890,7 +889,18 @@ internal class WheeledTreeRuntime(
                 totalEffectiveDriveLoadNs += eff
             }
         }
-        val forwardSlopeSin = if (groundedWheels > 0) slopeSinSum / groundedWheels else forward.y.coerceIn(-0.85, 0.85)
+        val hullPitchSin = forward.y.coerceIn(-0.85, 0.85)
+        val meanSlopeSin = if (groundedWheels > 0) slopeSinSum / groundedWheels else hullPitchSin
+        // 前轴刚压入缓坡或连续坡跨平台过渡时，防止尚未上坡的平地轴把整车坡度均值稀释 50%~75% 导致变速箱欠供牵引力；
+        // 越顶卸载（crestingUnload）时立即清零，严防离坡抛射。
+        val forwardSlopeSin = when {
+            crestingUnload -> 0.0
+            groundedWheels > 0 && input.centerDrive > COAST_THROTTLE ->
+                maxOf(meanSlopeSin, maxWheelSlopeSin * 0.85, hullPitchSin * 0.90)
+            groundedWheels > 0 && input.centerDrive < -COAST_THROTTLE ->
+                minOf(meanSlopeSin, minWheelSlopeSin * 0.85, hullPitchSin * 0.90)
+            else -> meanSlopeSin
+        }
         val tx = transmission.step(
             GroundTransmissionInput(
                 throttle = input.centerDrive,
@@ -917,6 +927,7 @@ internal class WheeledTreeRuntime(
                 kin, base, up, forward, wheel, input, dt, parkedRest,
                 baseForwardSpeed, onSlope, crestingUnload, totalEffectiveDriveLoadNs,
                 isFrontWheel = isFront, frontOnSlope = frontOnSlope, rearOnSlope = rearOnSlope,
+                maxWheelSlopeSin = maxWheelSlopeSin, minWheelSlopeSin = minWheelSlopeSin,
                 tx = tx,
             )
         }
@@ -1075,6 +1086,8 @@ internal class WheeledTreeRuntime(
         isFrontWheel: Boolean,
         frontOnSlope: Boolean,
         rearOnSlope: Boolean,
+        maxWheelSlopeSin: Double,
+        minWheelSlopeSin: Double,
         tx: GroundTransmissionOutput,
     ) {
         val driveRow = wheel.driveRow ?: return
@@ -1190,6 +1203,12 @@ internal class WheeledTreeRuntime(
                     crestingUnload = crestingUnload,
                     trailingAxle = if (demand >= 0.0) !isFrontWheel else isFrontWheel,
                     leadGroundedOnSlope = if (demand >= 0.0) frontOnSlope else rearOnSlope,
+                    trailingGroundedOnSlope = if (demand >= 0.0) rearOnSlope else frontOnSlope,
+                    leadSlopeSin = if (demand >= 0.0) {
+                        maxWheelSlopeSin.coerceAtLeast(0.0)
+                    } else {
+                        (-minWheelSlopeSin).coerceAtLeast(0.0)
+                    },
                 )
                 target = cmd.targetSpeedMps
                 lowerBound = cmd.lowerBoundNs

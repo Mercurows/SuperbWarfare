@@ -357,7 +357,7 @@
     ],
     "Transmission": {
       "DriveKind": "Wheeled",
-      "EnginePowerKw": 700.0,
+      "EnginePowerKw": 820.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1600.0,
       "RedlineRpm": 2800.0,

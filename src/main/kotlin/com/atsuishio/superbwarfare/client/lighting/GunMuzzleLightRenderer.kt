@@ -50,6 +50,9 @@ object GunMuzzleLightRenderer {
     private var failed = false
     private var batchFailed = false
     private var rendered = false
+    @JvmStatic
+    var renderFrameId: Long = 0L
+        private set
 
     @JvmStatic
     fun onRegisterShaders(event: RegisterShadersEvent) {
@@ -63,6 +66,7 @@ object GunMuzzleLightRenderer {
 
     @JvmStatic
     fun beginFrame() {
+        renderFrameId++
         rendered = false
         pendingHand = null
         view = null
@@ -97,22 +101,40 @@ object GunMuzzleLightRenderer {
         val worldState = if (shaderPack) ShaderCompat.getPostProcessWorldState() else null
         if (worldState != null) worldProjection = worldState.first
         // Bursts use main depth and don't require a shader pack's private world texture.
-        val lightDepthReady = DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() &&
-            (!shaderPack || (worldState != null && GL11.glIsTexture(worldState.second)))
-
-        if (!isMainTarget(main)) return
-        val camera = mc.gameRenderer.mainCamera.position
-        rendered = true
+        val flashEnabled = DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get()
         if (!GL.getCapabilities().OpenGL33) return
-        val bursts = LumenExplosionFx.prepare(camera, worldView, worldProjection)
-        val draws = if (failed || batchFailed || !lightDepthReady) emptyList() else
+        val camera = mc.gameRenderer.mainCamera.position
+        val candidateHand = if (shaderPack && flashEnabled && !failed && !batchFailed && !modelFailed) pendingHand else null
+        val candidateDraws = if (failed || batchFailed || !flashEnabled || (shaderPack && worldState == null)) {
+            emptyList()
+        } else {
             DynamicLightCollector.collect(camera, worldView, worldProjection, main.width, main.height)
-        val hand = if (shaderPack && lightDepthReady && !failed && !batchFailed && !modelFailed) pendingHand else null
+        }
+        val bursts = LumenExplosionFx.prepare(camera, worldView, worldProjection)
+        // 无任何可见动态光与爆炸火球时在纯 CPU 端直接早退，彻底跳过每帧同步 glGet* 状态查询
+        if (candidateDraws.isEmpty() && candidateHand == null && bursts == 0) return
+
+        val lightDepthReady = flashEnabled &&
+            (!shaderPack || (worldState != null && GL11.glIsTexture(worldState.second)))
+        if (!isMainTarget(main)) return
+        rendered = true
+        val draws = if (lightDepthReady) candidateDraws else emptyList()
+        val hand = if (lightDepthReady) candidateHand else null
         pendingHand = null
         if (draws.isEmpty() && hand == null && bursts == 0) return
         val showFlashlightGlare = !DisplayConfig.ANTI_FLASH_MODE.get()
+        var totalShadowBoxes = 0
         for (draw in draws) {
-            if (draw.light.shadowThickness > 0f) draw.vehicleRows = VehicleShadowBoxes.collect(draw.light)
+            if (draw.light.shadowThickness > 0f && totalShadowBoxes < MAX_TOTAL_SHADOW_BOXES) {
+                val rows = VehicleShadowBoxes.collect(draw.light)
+                if (rows != null) {
+                    val count = rows.size / VehicleShadowBoxes.FLOATS_PER_BOX
+                    if (totalShadowBoxes + count <= MAX_TOTAL_SHADOW_BOXES) {
+                        draw.vehicleRows = rows
+                        totalShadowBoxes += count
+                    }
+                }
+            }
         }
         withLightState {
             try {
@@ -184,7 +206,13 @@ object GunMuzzleLightRenderer {
         }
     }
 
+    private const val MAX_TOTAL_SHADOW_BOXES = 192
     private val viewport = BufferUtils.createIntBuffer(4)
+    private val savedViewport = BufferUtils.createIntBuffer(4)
+    private val savedScissorBox = BufferUtils.createIntBuffer(4)
+    private val savedColorMask = BufferUtils.createByteBuffer(4)
+    private val savedTextures = IntArray(4)
+    private val savedSamplers = IntArray(4)
 
     private fun isMainTarget(main: RenderTarget): Boolean {
         val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
@@ -200,18 +228,23 @@ object GunMuzzleLightRenderer {
         val program = GL11.glGetInteger(GL20.GL_CURRENT_PROGRAM)
         val drawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING)
         val readFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
-        val viewport = BufferUtils.createIntBuffer(4)
-        GL11.glGetIntegerv(GL11.GL_VIEWPORT, viewport)
+        GL11.glGetIntegerv(GL11.GL_VIEWPORT, savedViewport)
+        val vp0 = savedViewport[0]; val vp1 = savedViewport[1]; val vp2 = savedViewport[2]; val vp3 = savedViewport[3]
         val depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
         val depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK)
         val blend = GL11.glIsEnabled(GL11.GL_BLEND)
         val cull = GL11.glIsEnabled(GL11.GL_CULL_FACE)
         val stencil = GL11.glIsEnabled(GL11.GL_STENCIL_TEST)
         val scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)
-        val scissorBox = BufferUtils.createIntBuffer(4)
-        GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, scissorBox)
-        val colorMask = BufferUtils.createByteBuffer(4)
-        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, colorMask)
+        if (scissor) {
+            GL11.glGetIntegerv(GL11.GL_SCISSOR_BOX, savedScissorBox)
+        }
+        val sc0 = savedScissorBox[0]; val sc1 = savedScissorBox[1]; val sc2 = savedScissorBox[2]; val sc3 = savedScissorBox[3]
+        GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, savedColorMask)
+        val cm0 = savedColorMask[0].toInt() != 0
+        val cm1 = savedColorMask[1].toInt() != 0
+        val cm2 = savedColorMask[2].toInt() != 0
+        val cm3 = savedColorMask[3].toInt() != 0
         val blendSrc = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB)
         val blendDst = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB)
         val blendSrcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA)
@@ -219,32 +252,30 @@ object GunMuzzleLightRenderer {
         val blendEquationRgb = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_RGB)
         val blendEquationAlpha = GL11.glGetInteger(GL20.GL_BLEND_EQUATION_ALPHA)
         val activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE)
-        val textures = IntArray(4) {
-            RenderSystem.activeTexture(GL13.GL_TEXTURE0 + it)
-            GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+        for (unit in savedTextures.indices) {
+            RenderSystem.activeTexture(GL13.GL_TEXTURE0 + unit)
+            savedTextures[unit] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+            savedSamplers[unit] = GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING, unit)
         }
-        val samplers = IntArray(textures.size) { GL30.glGetIntegeri(GL33.GL_SAMPLER_BINDING, it) }
-        val clearColor = BufferUtils.createFloatBuffer(4)
-        GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColor)
-        val clearDepth = GL11.glGetDouble(GL11.GL_DEPTH_CLEAR_VALUE)
         try {
             RenderSystem.activeTexture(GL13.GL_TEXTURE0)
-            RenderSystem.disableScissor()
-            GL11.glDisable(GL11.GL_STENCIL_TEST)
+            if (scissor) RenderSystem.disableScissor()
+            if (stencil) GL11.glDisable(GL11.GL_STENCIL_TEST)
             RenderSystem.colorMask(true, true, true, true)
-            samplers.indices.forEach { GL33.glBindSampler(it, 0) }
+            for (unit in savedSamplers.indices) {
+                if (savedSamplers[unit] != 0) GL33.glBindSampler(unit, 0)
+            }
             drawPass()
         } finally {
             GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo)
             GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo)
-            RenderSystem.viewport(viewport[0], viewport[1], viewport[2], viewport[3])
-            RenderSystem.colorMask(colorMask[0].toInt() != 0, colorMask[1].toInt() != 0,
-                colorMask[2].toInt() != 0, colorMask[3].toInt() != 0)
+            RenderSystem.viewport(vp0, vp1, vp2, vp3)
+            RenderSystem.colorMask(cm0, cm1, cm2, cm3)
             RenderSystem.depthMask(depthWrite)
             if (depthTest) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
             if (cull) RenderSystem.enableCull() else RenderSystem.disableCull()
             if (stencil) GL11.glEnable(GL11.GL_STENCIL_TEST) else GL11.glDisable(GL11.GL_STENCIL_TEST)
-            if (scissor) RenderSystem.enableScissor(scissorBox[0], scissorBox[1], scissorBox[2], scissorBox[3])
+            if (scissor) RenderSystem.enableScissor(sc0, sc1, sc2, sc3)
             else RenderSystem.disableScissor()
             GL20.glBlendEquationSeparate(blendEquationRgb, blendEquationAlpha)
             // Restore both the Blaze3D cache and the state set directly for the draw.
@@ -257,14 +288,12 @@ object GunMuzzleLightRenderer {
                 RenderSystem.disableBlend()
                 GL11.glDisable(GL11.GL_BLEND)
             }
-            textures.forEachIndexed { unit, texture ->
+            for (unit in savedTextures.indices) {
                 RenderSystem.activeTexture(GL13.GL_TEXTURE0 + unit)
-                GlStateManager._bindTexture(texture)
+                GlStateManager._bindTexture(savedTextures[unit])
+                GL33.glBindSampler(unit, savedSamplers[unit])
             }
-            samplers.forEachIndexed { unit, sampler -> GL33.glBindSampler(unit, sampler) }
             RenderSystem.activeTexture(activeTexture)
-            RenderSystem.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3])
-            RenderSystem.clearDepth(clearDepth)
             GlStateManager._glUseProgram(program)
         }
     }

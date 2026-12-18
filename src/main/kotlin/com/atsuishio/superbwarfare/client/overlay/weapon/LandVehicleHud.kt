@@ -241,10 +241,10 @@ object LandVehicleHud {
             // 低电量警告
             renderEnergyInfo(vehicle, guiGraphics, screenWidth, screenHeight, mc.font)
 
-            // 测距
+            // 测距（复用 OverlayTraceHandler 20Hz 客户端 tick 结果，避免每渲染帧做 512 格体素射线步进）
             var lookAtEntity = false
 
-            val result = player.level().clip(
+            val result = OverlayTraceHandler.playerVisualBlockResult ?: player.level().clip(
                 ClipContext(
                     player.eyePosition, player.eyePosition.add(player.getViewVector(1f).scale(512.0)),
                     ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player

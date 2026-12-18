@@ -542,10 +542,32 @@ internal class VehicleBody(
     private var appliedHullPose: List<CollisionPart>? = null
     private var compoundHull: CompoundCollisionShape? = null
     private val movingChildren = ArrayList<BoxCollisionShape>()
+    private var hullPoseSampledOnce = false
+    private var lastPublishedDetonated = false
+    private var hasNonDefaultHullTransform: Boolean? = null
 
     /** Game thread: only publish a new snapshot if at least one local OBB changed. */
     fun publishHullPose(entity: VehicleEntity) {
         if (movingParts.isEmpty()) return
+        val nonDefault = hasNonDefaultHullTransform ?: run {
+            val computedFlag = movingParts.any { part ->
+                val info = entity.obb.getOrNull(part.obbIndex)
+                val tf = info?.transform
+                val rot = info?.rotation
+                (tf != null && tf != "Default" && tf != "Vehicle") ||
+                    (rot != "Default" && rot != "Vehicle")
+            }
+            hasNonDefaultHullTransform = computedFlag
+            computedFlag
+        }
+        if (hullPoseSampledOnce &&
+            lastPublishedDetonated == entity.sympatheticDetonated &&
+            !nonDefault &&
+            !entity.boneRuntime.hasDynamicChassisMotion() &&
+            !entity.hasCustomUpdateObbOverride()
+        ) {
+            return
+        }
         val frame = HullObbFrame(entity.getVehicleYOffsetTransform(1f), localCenter)
         val previous = hullPose ?: movingParts
         var changed: MutableList<CollisionPart>? = null
@@ -559,6 +581,8 @@ internal class VehicleBody(
             changed[i] = next
         }
         if (changed != null) hullPose = changed
+        hullPoseSampledOnce = true
+        lastPublishedDetonated = entity.sympatheticDetonated
     }
 
     /** Physics worker only. Update the existing children, retaining body, inertia and joints. */

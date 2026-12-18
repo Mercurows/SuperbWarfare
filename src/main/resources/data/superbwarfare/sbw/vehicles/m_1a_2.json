@@ -1035,7 +1035,6 @@
     "Transmission": {
       "DriveKind": "Tracked",
       "EnginePowerKw": 3200.0,
-      "PeakTorqueNm": 4850.0,
       "IdleRpm": 950.0,
       "PeakTorqueRpm": 1650.0,
       "RedlineRpm": 3000.0,

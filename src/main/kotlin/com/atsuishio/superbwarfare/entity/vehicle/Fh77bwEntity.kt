@@ -34,7 +34,9 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
     open var hoeUp by HOE_UP
 
     override fun baseTick() {
-        if (!level().isClientSide) hoeUp = deltaMovement.horizontalDistanceSqr() > 0.004
+        if (!level().isClientSide) {
+            hoeUp = forwardInputDown || backInputDown || deltaMovement.horizontalDistanceSqr() > 0.004
+        }
         boneRuntime.fadePose("animation.fh_77bw.hoe_up", hoeUp, 20)
         if (!isWreck) updateTravelLock()
         super.baseTick()

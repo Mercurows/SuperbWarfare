@@ -71,6 +71,18 @@ object VehicleBoneCamera {
 
     data class ShotPose(val position: Vec3, val direction: Vec3)
 
+    private class CachedShotPose(
+        var frameId: Long = Long.MIN_VALUE,
+        var vehicleId: Int = Int.MIN_VALUE,
+        var partialTicks: Float = Float.NaN,
+        var gunData: GunData? = null,
+        var fireIndex: Int = Int.MIN_VALUE,
+        var ammo: Int = Int.MIN_VALUE,
+        var pose: ShotPose? = null,
+    )
+    private val shotPoseCache = Array(4) { CachedShotPose() }
+    private var shotPoseCursor = 0
+
     /** Sample the muzzle origin and forward axis together at the visible frame's time. */
     @JvmStatic
     fun renderedShotPose(
@@ -80,6 +92,43 @@ object VehicleBoneCamera {
         data: GunData? = vehicle.getGunData(vehicle.getSeatIndex(player))
     ): ShotPose? {
         if (!partialTicks.isFinite() || data == null) return null
+        val frameId = com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer.renderFrameId
+        val fireIndex = data.fireIndex.get()
+        val ammo = data.ammo.get()
+        if (frameId > 0L) {
+            for (slot in shotPoseCache) {
+                if (slot.frameId == frameId &&
+                    slot.vehicleId == vehicle.id &&
+                    slot.partialTicks == partialTicks &&
+                    slot.gunData === data &&
+                    slot.fireIndex == fireIndex &&
+                    slot.ammo == ammo
+                ) {
+                    return slot.pose
+                }
+            }
+        }
+        val computed = computeRenderedShotPose(vehicle, player, partialTicks, data)
+        if (frameId > 0L) {
+            val slot = shotPoseCache[shotPoseCursor and 3]
+            shotPoseCursor++
+            slot.frameId = frameId
+            slot.vehicleId = vehicle.id
+            slot.partialTicks = partialTicks
+            slot.gunData = data
+            slot.fireIndex = fireIndex
+            slot.ammo = ammo
+            slot.pose = computed
+        }
+        return computed
+    }
+
+    private fun computeRenderedShotPose(
+        vehicle: VehicleEntity,
+        player: Player,
+        partialTicks: Float,
+        data: GunData,
+    ): ShotPose? {
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*>
         val point = data.get(GunProp.SHOOT_POS)
         val seatIndex = vehicle.getSeatIndex(player)

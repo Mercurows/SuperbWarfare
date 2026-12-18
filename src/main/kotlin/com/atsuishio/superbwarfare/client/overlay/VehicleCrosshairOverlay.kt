@@ -146,9 +146,10 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
         val hitPos = result?.location ?: shootPos
         var dis = shootPos.distanceTo(hitPos)
 
-        var lookingEntity = entity.getPlayerLookAtEntityOnVehicle(player, 512.0, partialTick)
-        if (nacelleCam) {
-            lookingEntity = OverlayTraceHandler.cameraMaxRangeEntity
+        var lookingEntity = if (nacelleCam) {
+            OverlayTraceHandler.cameraMaxRangeEntity
+        } else {
+            OverlayTraceHandler.vehicleLookingEntity
         }
 
         if (lookingEntity != null) {

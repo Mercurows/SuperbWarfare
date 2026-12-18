@@ -66,6 +66,7 @@ class BeltProbeResult(
  * Units: metres, world and chassis double precision. Pure and thread-safe.
  */
 object BeltTerrainProbe {
+    private val EMPTY_BOUNDS = AABB(0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     /**
      * World-space search AABB covering every terrain box that can touch this side's
      * contactable lower and incline spans at the current chassis pose.
@@ -185,10 +186,11 @@ object BeltTerrainProbe {
         halfThickness: Double,
         contactMargin: Double,
         surface: TrackedTerrainSurface,
-        bounds: AABB = searchBounds(spec, droops, basePosition, rotation, planeX, halfWidth, halfThickness),
+        bounds: AABB = if (surface.isUniformFlat) EMPTY_BOUNDS else searchBounds(spec, droops, basePosition, rotation, planeX, halfWidth, halfThickness),
         maxIntrusionM: Double = spec.anchorWrapRadius,
         bareLoop: BeltTautLoop? = null,
     ): BeltProbeResult {
+        if (surface.isUniformFlat) return BeltProbeResult.EMPTY
         val bare = bareLoop ?: BeltLoopSolver.taut(spec, droops, BeltObstacles.NONE)
         val xMin = planeX - halfWidth
         val xMax = planeX + halfWidth

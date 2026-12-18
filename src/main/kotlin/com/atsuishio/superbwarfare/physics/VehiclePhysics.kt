@@ -179,6 +179,7 @@ object VehiclePhysics {
     private var nextInput = 0L
 
     fun isWriting(entity: Entity) = entity in capturing || entity in writing
+    internal fun isCapturing(entity: Entity) = entity in capturing
     /** True while an eligible entity is being created or is already physical. */
     fun isManaged(entity: Entity) = bodies.containsKey(entity)
 
@@ -1367,6 +1368,7 @@ object VehiclePhysics {
             fallbackHullBox = vehicle?.getFallbackHullBox(),
             bindCubes = { bone -> vehicle?.boneRuntime?.bindCubes(bone) },
             isBoneUnder = { bone, ancestors -> vehicle?.boneRuntime?.isBoneUnder(bone, ancestors) == true },
+            syncedBones = data.syncedBones,
         )
     }
 
@@ -1376,6 +1378,13 @@ object VehiclePhysics {
      */
     internal fun isAirLandingGearObbBone(bone: String): Boolean =
         bone.contains("gear", ignoreCase = true) || bone.contains("wheel", ignoreCase = true)
+
+    /** 计算旋转碰撞盒在模型空间中的世界 Y 轴最低高度，用于识别 bind-pose 插入地下的驻锄/支腿活动盒。 */
+    private fun rotatedCubeMinY(center: Vec3, half: Vec3, rotation: Quaternionf): Double {
+        val m = org.joml.Matrix3f().rotation(rotation)
+        val extentY = abs(m.m01.toDouble()) * half.x + abs(m.m11.toDouble()) * half.y + abs(m.m21.toDouble()) * half.z
+        return center.y - extentY
+    }
 
     /**
      * 纯局部 OBB → Bullet [CollisionPart] 解析器（免疫实体朝向 `yRot/yRotO`、俯仰、滚转与瞬时动画污染，
@@ -1397,12 +1406,29 @@ object VehiclePhysics {
         bindCubes: (String) -> List<VehicleSkeleton.BindCube>? = { null },
         isBoneUnder: (String, Collection<String>) -> Boolean = { _, _ -> false },
         separateGear: Boolean = false,
+        syncedBones: Collection<String> = emptyList(),
     ): List<CollisionPart> {
         val chassisOrigin = reference ?: Vec3(0.0, fallbackHeight / 2.0, 0.0)
         val turretBones = turrets.flatMap { listOfNotNull(it.yawBone, it.pitchBone) }.filter { it.isNotBlank() }
         val isStaticTurret = settings.model?.isStaticTurret == true ||
             engineType == EngineType.FIXED ||
             VehiclePhysicsAllowlist.isStaticTurretRegistered(vehicleId)
+        val isMobileGroundHull = !isStaticTurret && (
+            engineType == EngineType.TRACK ||
+                engineType == EngineType.WHEEL ||
+                engineType == EngineType.WHEELCHAIR
+            )
+        val nonWheelHullBoneCount = if (isMobileGroundHull) {
+            obbSource.count {
+                it.part != OBB.Part.INTERACTIVE &&
+                    it.part != OBB.Part.WHEEL_LEFT &&
+                    it.part != OBB.Part.WHEEL_RIGHT &&
+                    it.part != OBB.Part.TURRET &&
+                    it.turretId.isNullOrBlank()
+            }
+        } else {
+            0
+        }
 
         val detailedGroundHull = (
             engineType == EngineType.TRACK ||
@@ -1442,6 +1468,26 @@ object VehiclePhysics {
             if (bone != null) {
                 val cubes = bindCubes(bone)
                 if (!cubes.isNullOrEmpty()) {
+                    val isDeployableGroundAttachment = isMobileGroundHull && (
+                        (syncedBones.isNotEmpty() && (bone in syncedBones || isBoneUnder(bone, syncedBones))) ||
+                            (nonWheelHullBoneCount > 1 && !bone.equals("obb_body", ignoreCase = true) && info.part != OBB.Part.MAIN_ENGINE)
+                        )
+                    if (isDeployableGroundAttachment) {
+                        val penetratesGroundPlane = cubes.any { cube ->
+                            val h = cube.halfExtents
+                            val c = cube.center
+                            if (!h.isFinite || !c.isFinite || h.x <= .001 || h.y <= .001 || h.z <= .001) {
+                                false
+                            } else {
+                                val rot = Quaternionf(
+                                    cube.rotation.x.toFloat(), cube.rotation.y.toFloat(),
+                                    cube.rotation.z.toFloat(), cube.rotation.w.toFloat(),
+                                ).takeIf { it.isFinite && it.lengthSquared() > 1e-6f }?.normalize() ?: Quaternionf()
+                                rotatedCubeMinY(Vec3(c.x, c.y, c.z), Vec3(h.x, h.y, h.z), rot) <= 0.05
+                            }
+                        }
+                        if (penetratesGroundPlane) continue
+                    }
                     for ((index, cube) in cubes.withIndex()) {
                         val h = cube.halfExtents
                         val c = cube.center
@@ -2153,6 +2199,7 @@ object VehiclePhysics {
             handle.command = command.copy(tracked = trackedCommand,
                 timing = inputTimings[vehicle]?.copy(publishedNanos = System.nanoTime()))
         } finally {
+            capturing.remove(vehicle)
             vehicle.setPos(origin)
             vehicle.deltaMovement = motion
             vehicle.setOnGround(originalOnGround)
@@ -2162,7 +2209,9 @@ object VehiclePhysics {
                 vehicle.setZRot(originalRoll)
             }
             vehicle.updateOBB()
-            capturing.remove(vehicle)
+            if (!vehicle.level().isClientSide && !vehicle.enableAABB()) {
+                publishHullObbs(vehicle)
+            }
         }
     }
 

@@ -133,22 +133,47 @@ internal object TrackedContactDrive {
         )
     }
 
-    /** Preserve the previous world-space friction impulse, not stale row scalars. */
-    fun setFrictionFrame(pointId: Long, frame: ContactFrame) {
-        val previous = Vector3f()
+    private class FrictionScratch {
+        val prev1 = Vector3f()
+        val prev2 = Vector3f()
         val cachedImpulse = Vector3f()
-        if (ManifoldPoints.getFlags(pointId) and ContactPointFlag.LATERAL_FRICTION != 0) {
-            ManifoldPoints.getLateralFrictionDir1(pointId, previous)
-            cachedImpulse.addLocal(previous.mult(ManifoldPoints.getAppliedImpulseLateral1(pointId)))
-            ManifoldPoints.getLateralFrictionDir2(pointId, previous)
-            cachedImpulse.addLocal(previous.mult(ManifoldPoints.getAppliedImpulseLateral2(pointId)))
+        val dir1 = Vector3f()
+        val dir2 = Vector3f()
+    }
+    private val frictionScratch = ThreadLocal.withInitial { FrictionScratch() }
+
+    /** Preserve the previous world-space friction impulse, not stale row scalars. Returns true if frame was unchanged. */
+    fun setFrictionFrame(pointId: Long, frame: ContactFrame, knownFlags: Int = ManifoldPoints.getFlags(pointId)): Boolean {
+        val s = frictionScratch.get()
+        s.dir1.set(frame.dir1.x.toFloat(), frame.dir1.y.toFloat(), frame.dir1.z.toFloat())
+        s.dir2.set(frame.dir2.x.toFloat(), frame.dir2.y.toFloat(), frame.dir2.z.toFloat())
+        if (knownFlags and ContactPointFlag.LATERAL_FRICTION != 0) {
+            ManifoldPoints.getLateralFrictionDir1(pointId, s.prev1)
+            // 平地行驶（dir2 水平）时 dir1 未变即标架未变；斜坡侧倾（|dir2.y| > 0.02）时一并校验 dir2
+            val checkDir2 = kotlin.math.abs(s.dir2.y) > 0.02f
+            if (s.prev1.dot(s.dir1) >= 0.999995f) {
+                if (!checkDir2) return true
+                ManifoldPoints.getLateralFrictionDir2(pointId, s.prev2)
+                if (s.prev2.dot(s.dir2) >= 0.999995f) return true
+            } else {
+                ManifoldPoints.getLateralFrictionDir2(pointId, s.prev2)
+            }
+            val imp1 = ManifoldPoints.getAppliedImpulseLateral1(pointId)
+            val imp2 = ManifoldPoints.getAppliedImpulseLateral2(pointId)
+            s.cachedImpulse.set(
+                s.prev1.x * imp1 + s.prev2.x * imp2,
+                s.prev1.y * imp1 + s.prev2.y * imp2,
+                s.prev1.z * imp1 + s.prev2.z * imp2,
+            )
+            ManifoldPoints.setAppliedImpulseLateral1(pointId, s.cachedImpulse.dot(s.dir1))
+            ManifoldPoints.setAppliedImpulseLateral2(pointId, s.cachedImpulse.dot(s.dir2))
+        } else {
+            ManifoldPoints.setAppliedImpulseLateral1(pointId, 0f)
+            ManifoldPoints.setAppliedImpulseLateral2(pointId, 0f)
         }
-        val dir1 = Vector3f(frame.dir1.x.toFloat(), frame.dir1.y.toFloat(), frame.dir1.z.toFloat())
-        val dir2 = Vector3f(frame.dir2.x.toFloat(), frame.dir2.y.toFloat(), frame.dir2.z.toFloat())
-        ManifoldPoints.setAppliedImpulseLateral1(pointId, cachedImpulse.dot(dir1))
-        ManifoldPoints.setAppliedImpulseLateral2(pointId, cachedImpulse.dot(dir2))
-        ManifoldPoints.setLateralFrictionDir1(pointId, dir1)
-        ManifoldPoints.setLateralFrictionDir2(pointId, dir2)
+        ManifoldPoints.setLateralFrictionDir1(pointId, s.dir1)
+        ManifoldPoints.setLateralFrictionDir2(pointId, s.dir2)
+        return false
     }
 
     fun frictionCoefficient(
@@ -298,7 +323,7 @@ internal object TrackedContactDrive {
         val kinSpeed = kinematicSlopeSpeed(baseVel, normal, tangent, upAxis)
         val horizSpeed = hypot(baseVel.x, baseVel.z)
         val limitMag = abs(steadyLimitMps)
-        if (!kinSpeed.isFinite() || limitMag <= 0.0 || horizSpeed > limitMag + 0.25) {
+        if (!kinSpeed.isFinite() || limitMag <= 0.0 || horizSpeed > limitMag + 0.65) {
             return baseNonBraking
         }
         return when {
@@ -369,8 +394,11 @@ internal object TrackedContactDrive {
             false
         }
         if (!slopeEngaged && !pitchBounceOvershoot) return 0
+        // 斜坡/入坡折角过渡期（slopeEngaged）允许满速巡航入坡时保持单向主动驱动，防止满速撞坡脚首帧前轮被双边摩擦反向猛刹；
+        // 纯平地（!slopeEngaged）仍维持 < steadySpeedMps - 0.05 严格防棘轮超速。
+        val forwardEngageLimit = if (slopeEngaged) steadySpeedMps + 0.45 else steadySpeedMps - 0.05
         return when {
-            steadySpeedMps > 0.1 && targetSpeedMps > 0.1 && measuredSideSpeedMps < steadySpeedMps - 0.05 -> 1
+            steadySpeedMps > 0.1 && targetSpeedMps > 0.1 && measuredSideSpeedMps < forwardEngageLimit -> 1
             // 倒车下坡在低中速脱困与过阶过渡期（0..-6.5 m/s）启用单向防尾轮互锁；
             // 高速倒退（<-6.5 m/s）自动恢复双边摩擦，保留完整左右轨抗甩尾偏航阻尼与发动机制动。
             steadySpeedMps < -0.1 && targetSpeedMps < -0.1 &&

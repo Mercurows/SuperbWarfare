@@ -86,19 +86,14 @@ object SeekTool {
     @JvmField
     val NOT_IN_SMOKE: Predicate<Entity?> = Predicate { e ->
         if (e == null) return@Predicate false
-        val box = e.boundingBox.inflate(8.0)
-        e.level().getEntities(
-            EntityTypeTest.forClass(Entity::class.java), box
-        ) { it is SmokeDecoyEntity && e !is SmokeDecoyEntity }.isEmpty()
+        !SmokeDecoyEntity.isEntityInSmoke(e, 8.0, excludeSelfSmoke = true)
     }
 
     /** 带自定义范围的烟雾检测 */
     @JvmField
     val NOT_IN_SMOKE_WITH_RANGE: BiPredicate<Entity?, Double> = BiPredicate { e, range ->
         if (e == null) return@BiPredicate false
-        e.level().getEntities(
-            EntityTypeTest.forClass(Entity::class.java), e.boundingBox.inflate(range)
-        ) { it is SmokeDecoyEntity }.isEmpty()
+        !SmokeDecoyEntity.isEntityInSmoke(e, range, excludeSelfSmoke = false)
     }
 
     /** 判断实体是否在离地面 height 米的范围内 */

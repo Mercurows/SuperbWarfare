@@ -57,6 +57,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
 
         /** 客户端骨骼同步得到的绝对局部旋转；非空时替换 [rotation]（每 tick pose 时清空后重新应用）。 */
         var overrideRotation: Quaterniond? = null
+        var dirtyFromBind: Boolean = false
     }
 
     private data class Clip(val animation: BedrockAnimation, val duration: Float)
@@ -175,6 +176,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.translation.zero()
             bone.scale.set(1.0)
             bone.overrideRotation = null
+            bone.dirtyFromBind = false
         }
         for ((key, firePlay) in fireTimes) {
             val firedAt = firePlay.firedAt
@@ -209,6 +211,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.translation.add(translation.x() * w / 16, translation.y() * w / 16, translation.z() * w / 16)
             bone.rotation.add(rotation.x() * w, rotation.y() * w, rotation.z() * w)
             bone.scale.mul(1 + (scale.x() - 1.0) * w, 1 + (scale.y() - 1.0) * w, 1 + (scale.z() - 1.0) * w)
+            bone.dirtyFromBind = true
         }
     }
 
@@ -230,6 +233,9 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     internal fun setLocalRotation(name: String?, yaw: Float = 0f, pitch: Float = 0f, relativeToBind: Boolean = false) {
         require(yaw.isFinite() && pitch.isFinite()) { "Non-finite bone rotation" }
         val bone = bones[indices[name] ?: return]
+        if (relativeToBind && yaw == 0f && pitch == 0f && bone.overrideRotation == null && bone.rotation == bone.bind) {
+            return
+        }
         if (relativeToBind && bone.bind.lengthSquared() > 0.0) {
             bone.overrideRotation = (bone.overrideRotation ?: Quaterniond())
                 .rotationZYX(bone.bind.z, bone.bind.y, bone.bind.x)
@@ -239,12 +245,16 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.overrideRotation = null
             bone.rotation.set(pitch.toDouble(), yaw.toDouble(), 0.0)
         }
+        bone.dirtyFromBind = true
     }
 
     /** Adds a local Z translation (in blocks/metres, +Z rearward in Bedrock model space), e.g. physical barrel recoil. */
     fun translateBoneZ(name: String?, blocksDelta: Double) {
         if (name.isNullOrBlank() || !blocksDelta.isFinite() || blocksDelta == 0.0) return
-        indices[name]?.let { bones[it].translation.z += blocksDelta }
+        indices[name]?.let {
+            bones[it].translation.z += blocksDelta
+            bones[it].dirtyFromBind = true
+        }
     }
 
     /** 模型空间绑定姿态下 [name] 骨骼的绝对 pivot（RH，方块）；未知骨骼返回 null。 */
@@ -260,26 +270,23 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     /** Fresh model-space pivot frame, including every ancestor's translation, ZYX rotation and scale. */
     fun anchor(name: String): Matrix4d? {
         val target = indices[name] ?: return null
-        val matrices = arrayOfNulls<Matrix4d>(bones.size)
-        for (index in order) {
-            val bone = bones[index]
-            val offset = Vector3d(bone.pivot)
-            val matrix = if (bone.parent >= 0) {
-                offset.sub(bones[bone.parent].pivot)
-                Matrix4d(matrices[bone.parent]!!)
-            } else Matrix4d()
-            matrix.translate(offset.add(bone.translation))
-            val override = bone.overrideRotation
-            if (override != null) {
-                matrix.rotate(override)
-            } else {
-                matrix.rotateZYX(bone.rotation.z, bone.rotation.y, bone.rotation.x)
-            }
-            matrix.scale(bone.scale)
-            matrices[index] = matrix
-            if (index == target) return matrix
+        return currentFrame(target)
+    }
+
+    private fun isBindChainClean(index: Int): Boolean {
+        var cursor = index
+        while (cursor >= 0) {
+            if (bones[cursor].dirtyFromBind) return false
+            cursor = bones[cursor].parent
         }
-        return null
+        return true
+    }
+
+    private fun cachedBindCubesInternal(index: Int): List<BindCube>? {
+        if (!bindCubesCache.containsKey(index)) {
+            bindCubesCache[index] = computeCubes(index, bindFrames[index])
+        }
+        return bindCubesCache[index]
     }
 
     /**
@@ -294,10 +301,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
      */
     fun bindCubes(name: String): List<BindCube>? {
         val index = indices[name] ?: return null
-        if (!bindCubesCache.containsKey(index)) {
-            bindCubesCache[index] = computeCubes(index, bindFrames[index])
-        }
-        val cubes = bindCubesCache[index] ?: return null
+        val cubes = cachedBindCubesInternal(index) ?: return null
         return cubes.map {
             BindCube(Vector3d(it.center), Vector3d(it.halfExtents), Quaterniond(it.rotation))
         }
@@ -312,6 +316,21 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
      */
     fun posedCubes(name: String): List<BindCube>? {
         val index = indices[name] ?: return null
+        if (isBindChainClean(index)) {
+            val cubes = cachedBindCubesInternal(index) ?: return null
+            return cubes.map {
+                BindCube(Vector3d(it.center), Vector3d(it.halfExtents), Quaterniond(it.rotation))
+            }
+        }
+        return computeCubes(index, currentFrame(index))
+    }
+
+    /** 内部只读快径：当骨骼及其父链仍处于 bind pose 时直接返回不可变缓存列表，零矩阵重算与零拷贝。 */
+    internal fun posedCubesReadOnly(name: String): List<BindCube>? {
+        val index = indices[name] ?: return null
+        if (isBindChainClean(index)) {
+            return cachedBindCubesInternal(index)
+        }
         return computeCubes(index, currentFrame(index))
     }
 
@@ -344,10 +363,14 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
             bone.overrideRotation = quaternion.normalize()
         }
         bone.scale.set(pose.sx, pose.sy, pose.sz)
+        bone.dirtyFromBind = true
     }
 
     /** 当前姿态下 [index] 的模型空间矩阵（父级平移/旋转/缩放 + 自身的平移/旋转/缩放）。 */
     private fun currentFrame(index: Int): Matrix4d {
+        if (isBindChainClean(index)) {
+            return Matrix4d(bindFrames[index])
+        }
         val chain = ArrayList<Int>()
         var current = index
         while (current >= 0) {

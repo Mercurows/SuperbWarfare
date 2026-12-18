@@ -89,6 +89,61 @@ object TraceTool {
         return null
     }
 
+    private const val SEGMENT_RAY_STEP = 32.0
+    private const val SEGMENT_ENTITY_MARGIN = 6.0
+
+    /**
+     * 沿长距离射线按 [SEGMENT_RAY_STEP] 分段构造紧凑包络盒做最近实体拾取。
+     * 相比一次性 `boundingBox.expandTowards(viewVec * 512)` 覆盖数千个区块区段，
+     * 分段包络盒可将区块实体扫描体积缩小 100 倍以上，并在近距命中时立即早退。
+     */
+    @JvmStatic
+    fun raycastClosestEntitySegmented(
+        shooter: Entity,
+        start: Vec3,
+        direction: Vec3,
+        maxDistance: Double,
+        inflate: Double,
+        maxDistanceSqrLimit: Double = maxDistance * maxDistance,
+        filter: Predicate<Entity>,
+    ): EntityHitResult? {
+        if (maxDistance <= 0.0 || maxDistanceSqrLimit <= 0.0) return null
+        val dirLen = direction.length()
+        if (dirLen < 1.0e-7) return null
+        val unitDir = if (kotlin.math.abs(dirLen - 1.0) < 1.0e-4) direction else direction.scale(1.0 / dirLen)
+        val effectiveMaxDist = min(maxDistance, kotlin.math.sqrt(maxDistanceSqrLimit))
+        val fullEnd = start.add(unitDir.x * effectiveMaxDist, unitDir.y * effectiveMaxDist, unitDir.z * effectiveMaxDist)
+
+        if (effectiveMaxDist <= 48.0) {
+            val box = AABB(start, fullEnd).inflate(inflate)
+            return ProjectileUtil.getEntityHitResult(shooter, start, fullEnd, box, filter, maxDistanceSqrLimit)
+        }
+
+        var cursor = 0.0
+        var bestHit: EntityHitResult? = null
+        var bestDistSqr = maxDistanceSqrLimit
+        while (cursor < effectiveMaxDist) {
+            val nextCursor = min(cursor + SEGMENT_RAY_STEP, effectiveMaxDist)
+            if (cursor * cursor > bestDistSqr) break
+            val segStart = start.add(unitDir.x * cursor, unitDir.y * cursor, unitDir.z * cursor)
+            val segEnd = start.add(unitDir.x * nextCursor, unitDir.y * nextCursor, unitDir.z * nextCursor)
+            val segBox = AABB(segStart, segEnd).inflate(inflate + SEGMENT_ENTITY_MARGIN)
+            val hit = ProjectileUtil.getEntityHitResult(shooter, start, fullEnd, segBox, filter, bestDistSqr)
+            if (hit != null) {
+                val dSqr = start.distanceToSqr(hit.location)
+                if (dSqr <= bestDistSqr) {
+                    bestDistSqr = dSqr
+                    bestHit = hit
+                    if (dSqr <= nextCursor * nextCursor) {
+                        break
+                    }
+                }
+            }
+            cursor = nextCursor
+        }
+        return bestHit
+    }
+
     @JvmStatic
     fun vehicleFindLookingPos(
         shooter: Entity,
@@ -98,27 +153,15 @@ object TraceTool {
         partialTick: Float
     ): Vec3? {
         val distance = entityReach * entityReach
-        var hitResult = pickNew(eye, 512.0, vehicle)
-
         val viewVec = vehicle.getShootVec(shooter, partialTick)
-        val toVec = eye.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
-        val aabb = vehicle.boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(1.0)
-        val entityHitResult = ProjectileUtil.getEntityHitResult(
-            vehicle, eye, toVec, aabb,
-            {
-                !it.isSpectator && it.isAlive && SeekTool.BASIC_FILTER.test(it)
-                        && !it.type.`is`(ModTags.EntityTypes.DECOY) && SeekTool.NOT_IN_SMOKE.test(it)
-                        && it !== shooter && (it !is Projectile)
-            }, distance
-        )
-        if (entityHitResult != null) {
-            hitResult = entityHitResult
+        val entityHitResult = raycastClosestEntitySegmented(
+            vehicle, eye, viewVec, entityReach, 1.0, distance
+        ) {
+            !it.isSpectator && it.isAlive && SeekTool.BASIC_FILTER.test(it)
+                    && !it.type.`is`(ModTags.EntityTypes.DECOY) && SeekTool.NOT_IN_SMOKE.test(it)
+                    && it !== shooter && (it !is Projectile)
         }
-
-        if (hitResult.type == HitResult.Type.ENTITY) {
-            return hitResult.location
-        }
-        return null
+        return entityHitResult?.location
     }
 
     @JvmStatic
@@ -164,17 +207,14 @@ object TraceTool {
             }
         }
 
-        val toVec = pos.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
-        val aabb = player.boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(1.0)
-        val entityHitResult = ProjectileUtil.getEntityHitResult(
-            player, pos, toVec, aabb,
-            {
-                !it.isSpectator && it.isAlive
-                        && (it !is Projectile) && SeekTool.BASIC_FILTER.test(it)
-                        && !it.type.`is`(ModTags.EntityTypes.DECOY) && SeekTool.NOT_IN_SMOKE.test(it)
-                        && it !== player && it !== player.vehicle
-            }, distance
-        )
+        val entityHitResult = raycastClosestEntitySegmented(
+            player, pos, viewVec, entityReach, 1.0, distance
+        ) {
+            !it.isSpectator && it.isAlive
+                    && (it !is Projectile) && SeekTool.BASIC_FILTER.test(it)
+                    && !it.type.`is`(ModTags.EntityTypes.DECOY) && SeekTool.NOT_IN_SMOKE.test(it)
+                    && it !== player && it !== player.vehicle
+        }
         if (entityHitResult != null) {
             val targetPos = entityHitResult.getLocation()
             val distanceToTarget = pos.distanceToSqr(targetPos)
@@ -211,16 +251,9 @@ object TraceTool {
             }
         }
 
-        val toVec = pos.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
-        val aabb = player.boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(2.0)
-        val entityHitResult = ProjectileUtil.getEntityHitResult(
-            player,
-            pos,
-            toVec,
-            aabb,
-            { it.type.`is`(ModTags.EntityTypes.DECOY) },
-            distance
-        )
+        val entityHitResult = raycastClosestEntitySegmented(
+            player, pos, viewVec, entityReach, 2.0, distance
+        ) { it.type.`is`(ModTags.EntityTypes.DECOY) }
         if (entityHitResult != null) {
             val targetPos = entityHitResult.getLocation()
             val distanceToTarget = pos.distanceToSqr(targetPos)

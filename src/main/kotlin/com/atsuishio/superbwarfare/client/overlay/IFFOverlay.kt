@@ -45,10 +45,21 @@ object IFFOverlay : CommonOverlay("iff") {
     val FRIENDLY_AIRSHIP = loc("textures/overlay/teammate/friendly_airship.png")
     val FRIENDLY_RC = loc("textures/overlay/teammate/friendly_rc.png")
 
+    private var cachedFriendlyBucket = Long.MIN_VALUE
+    private var cachedFriendlyLevel: net.minecraft.world.level.Level? = null
+    private var cachedClientFriendly: List<Entity> = emptyList()
+    private var cachedNoClipBucket = Long.MIN_VALUE
+    private val noClipCache = it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap()
+
     override fun shouldRender() = super.shouldRender() && DisplayConfig.IFF_HUD.get()
 
     override fun RenderContext.render() {
         val level = player.level()
+        val bucket = level.gameTime / 4L
+        if (cachedNoClipBucket != bucket || cachedFriendlyLevel !== level) {
+            cachedNoClipBucket = bucket
+            noClipCache.clear()
+        }
 
         val poseStack = guiGraphics.pose()
         poseStack.pushPose()
@@ -57,10 +68,15 @@ object IFFOverlay : CommonOverlay("iff") {
             c.findFirstCurio(ModItems.IFF.get()).ifPresent { _ ->
                 // ── 友方实体（绿色）──
                 var friendlyEntities = ClientSyncedEntityHandler.getSyncedFriendlyEntities(level)
-                val clientEntities = SeekTool.Builder(player)
-                    .friendly()
-                    .notPlayer()
-                    .build().toList()
+                if (cachedFriendlyLevel !== level || cachedFriendlyBucket != bucket) {
+                    cachedFriendlyLevel = level
+                    cachedFriendlyBucket = bucket
+                    cachedClientFriendly = SeekTool.Builder(player)
+                        .friendly()
+                        .notPlayer()
+                        .build()
+                }
+                val clientEntities = cachedClientFriendly
 
                 friendlyEntities = (friendlyEntities + clientEntities).distinctBy { it.id }
 
@@ -277,16 +293,22 @@ object IFFOverlay : CommonOverlay("iff") {
     }
 
     fun checkNoClip(player: Player, teammate: Entity, pos: Vec3): Boolean {
+        val id = teammate.id
+        if (noClipCache.containsKey(id)) {
+            return noClipCache.get(id)
+        }
         val vec = pos.vectorTo(teammate.position())
         val toPos = if (vec.lengthSqr() > 512 * 512)
             pos.add(pos.vectorTo(teammate.position()).normalize().scale(512.0))
         else teammate.position()
-        return player.level().clip(
+        val visible = player.level().clip(
             ClipContext(
                 pos, toPos,
                 ClipContext.Block.VISUAL, ClipContext.Fluid.ANY, null
             )
         ).type != HitResult.Type.BLOCK
+        noClipCache.put(id, visible)
+        return visible
     }
 
     fun checkNoClip(player: Player, targetPos: Vec3, pos: Vec3): Boolean {

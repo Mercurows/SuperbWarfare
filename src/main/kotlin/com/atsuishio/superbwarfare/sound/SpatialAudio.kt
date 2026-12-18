@@ -27,6 +27,16 @@ internal class Emitter(
     fun updateMix(volume: Float, pitch: Float = this.pitch) {
         require(volume.isFinite() && volume >= 0 && pitch.isFinite() && pitch > 0)
         if (this.volume == volume && this.pitch == pitch) return
+        // 对持续循环音源引入听觉不可分辨的微小死区（<0.8% 音量与 <0.5% 音高），
+        // 避免百车稳态行进时指数平滑尾数漂移导致 500 个声源每 Tick 100% 标脏广播网络包；
+        // 起停跳变（静音边界）与每秒一次的 loop 周期同步帧仍精确同步。
+        val muteCrossing = (this.volume <= 1.0e-3f) != (volume <= 1.0e-3f)
+        if (settings.loop && !muteCrossing &&
+            kotlin.math.abs(this.volume - volume) < 0.008f &&
+            kotlin.math.abs(this.pitch - pitch) < 0.005f
+        ) {
+            return
+        }
         this.volume = volume
         this.pitch = pitch
         dirty = true

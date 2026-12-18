@@ -53,7 +53,7 @@ internal object GroundDynamicsControl {
         maxForceN: Double,
         dt: Double,
         horizSpeedMps: Double = REBOUND_FULL_HORIZ_SPEED_MPS,
-    ) {
+    ): Boolean {
         val speedWeight = ((horizSpeedMps - REBOUND_MIN_HORIZ_SPEED_MPS) /
             (REBOUND_FULL_HORIZ_SPEED_MPS - REBOUND_MIN_HORIZ_SPEED_MPS)).coerceIn(0.0, 1.0)
         val bumpStart = limitUpM * BUMP_STOP_START_FRACTION
@@ -63,7 +63,7 @@ internal object GroundDynamicsControl {
 
         if (!inBumpZone && !rebounding) {
             row.deactivateRow()
-            return
+            return false
         }
 
         val links = intArrayOf(link)
@@ -85,6 +85,7 @@ internal object GroundDynamicsControl {
                 -maxImpulse, 0.0, 0.0,
             )
         }
+        return true
     }
 
     data class CrestWrench(
@@ -149,15 +150,31 @@ internal object GroundDynamicsControl {
     ): CrestWrench? {
         if (overturned || externalImpulseCooldownS > 0.0 || massKg <= 0.0) return null
         val fwd = org.joml.Vector3f(0f, 0f, 1f).rotate(rotation)
+        val pitchRad = asin(fwd.y.toDouble().coerceIn(-1.0, 1.0))
+        val effectivePitchInertia = max(baseInertiaX, massKg * 0.30)
+        // 低速陡坡（如 1:1 45° 台阶）防短轴距载具后空翻被动阻尼：仅在斜坡或单后轴着地翘头（!frontGrounded && rearGrounded）
+        // 且仰角已超 34° 时纯阻尼限幅抬头角速度，平地、缓坡（<=27°）与倒车完全不触发。
+        if ((onSlope || (!frontGrounded && rearGrounded)) && pitchRad > Math.toRadians(34.0)) {
+            val invRotLow = Quaternionf(rotation).conjugate()
+            val localAngLow = org.joml.Vector3f(
+                angVelWorldX.toFloat(), angVelWorldY.toFloat(), angVelWorldZ.toFloat(),
+            ).rotate(invRotLow)
+            val lowSpeedNoseUp = (-localAngLow.x.toDouble()).coerceAtLeast(0.0)
+            if (forwardHorizSpeedCheck(velWorldX, velWorldZ, fwd) < CREST_MIN_HORIZ_SPEED_MPS) {
+                if (lowSpeedNoseUp <= 0.12 && pitchRad <= Math.toRadians(38.0)) return null
+                val excessPitch = (pitchRad - Math.toRadians(36.0)).coerceAtLeast(0.0)
+                val antiFlipAlpha = (lowSpeedNoseUp * 8.5 + excessPitch * 22.0).coerceIn(0.0, 26.0)
+                val worldTorque = org.joml.Vector3f((effectivePitchInertia * antiFlipAlpha).toFloat(), 0f, 0f).rotate(rotation)
+                return CrestWrench(Vector3f.ZERO, Vector3f(worldTorque.x, worldTorque.y, worldTorque.z))
+            }
+        }
         // 仅在前向高速冲坡且存在向上抛射分量时介入，严禁在倒车下坡/自然下落时施加砸头力矩引起尾部弹跳。
-        val forwardHorizSpeed = velWorldX * fwd.x.toDouble() + velWorldZ * fwd.z.toDouble()
+        val forwardHorizSpeed = forwardHorizSpeedCheck(velWorldX, velWorldZ, fwd)
         if (forwardHorizSpeed < CREST_MIN_HORIZ_SPEED_MPS || velWorldY <= 0.15) return null
 
         val crestUnloaded = (!frontGrounded && rearGrounded) ||
             (!frontGrounded && !rearGrounded && airborneSeconds <= CREST_AIRBORNE_WINDOW_S)
         if (!crestUnloaded && !onSlope) return null
-
-        val pitchRad = asin(fwd.y.toDouble().coerceIn(-1.0, 1.0))
 
         val invRot = Quaternionf(rotation).conjugate()
         val localAng = org.joml.Vector3f(
@@ -184,8 +201,10 @@ internal object GroundDynamicsControl {
             val pitchAllowanceRad = Math.toRadians(26.0)
             val excessPitch = (pitchRad - pitchAllowanceRad).coerceAtLeast(0.0)
             if (noseUpRate > 0.65 || excessPitch > 0.0) {
-                val dampAlpha = (noseUpRate - 0.55).coerceAtLeast(0.0) * 4.0 + excessPitch * 6.5
-                localTorqueX = baseInertiaX * dampAlpha.coerceIn(0.0, 8.0)
+                val antiFlipBoost = (pitchRad - Math.toRadians(34.0)).coerceAtLeast(0.0) * 18.0
+                val maxAlpha = if (pitchRad > Math.toRadians(34.0)) 24.0 else 8.0
+                val dampAlpha = (noseUpRate - 0.55).coerceAtLeast(0.0) * 4.5 + excessPitch * 7.5 + antiFlipBoost
+                localTorqueX = effectivePitchInertia * dampAlpha.coerceIn(0.0, maxAlpha)
             }
         } else if (crestUnloaded) {
             // 真正的最终越顶（前方已结束上升）：
@@ -210,13 +229,15 @@ internal object GroundDynamicsControl {
             val rateThreshold = if (rearGrounded) 0.45 else 0.18
             if (noseUpRate > rateThreshold || excessPitch > 0.0) {
                 val dampAlpha = (noseUpRate - rateThreshold * 0.75).coerceAtLeast(0.0) * 5.0 + excessPitch * 8.5
-                localTorqueX = baseInertiaX * dampAlpha.coerceIn(0.0, 12.0)
+                localTorqueX = effectivePitchInertia * dampAlpha.coerceIn(0.0, 12.0)
             } else if (!rearGrounded && pitchRateRadPerS > 0.35 && pitchRad < -Math.toRadians(10.0)) {
-                localTorqueX = -baseInertiaX * ((pitchRateRadPerS - 0.35) * 4.0).coerceIn(0.0, 10.0)
+                localTorqueX = -effectivePitchInertia * ((pitchRateRadPerS - 0.35) * 4.0).coerceIn(0.0, 10.0)
             }
-        } else if (onSlope && pitchRad > Math.toRadians(25.0) && noseUpRate > 0.55) {
-            // 仍在斜坡上：仅防极端跷头（>25° 且快速继续仰头），不压低正常爬坡姿态，绝不施加下压力
-            localTorqueX = baseInertiaX * ((noseUpRate - 0.50) * 3.5).coerceIn(0.0, 6.0)
+        } else if (onSlope && (pitchRad > Math.toRadians(34.0) || (pitchRad > Math.toRadians(25.0) && noseUpRate > 0.55))) {
+            // 仍在斜坡上：仅防极端跷头（>25° 且快速继续仰头，或已超 34° 临近后空翻），不压低正常爬坡姿态，绝不施加下压力
+            val antiFlip = (pitchRad - Math.toRadians(34.0)).coerceAtLeast(0.0) * 20.0
+            val maxAlpha = if (pitchRad > Math.toRadians(34.0)) 24.0 else 6.0
+            localTorqueX = effectivePitchInertia * ((noseUpRate - 0.35).coerceAtLeast(0.0) * 4.5 + antiFlip).coerceIn(0.0, maxAlpha)
         }
 
         if (downForceN <= 1.0e-3 && abs(localTorqueX) <= 1.0e-3) return null
@@ -225,5 +246,10 @@ internal object GroundDynamicsControl {
             forceWorld = Vector3f(0f, (-downForceN).toFloat(), 0f),
             torqueWorld = Vector3f(worldTorque.x, worldTorque.y, worldTorque.z),
         )
+    }
+
+    private fun forwardHorizSpeedCheck(velWorldX: Double, velWorldZ: Double, fwd: org.joml.Vector3f): Double {
+        val fhLen = kotlin.math.hypot(fwd.x.toDouble(), fwd.z.toDouble())
+        return if (fhLen > 1.0e-4) (velWorldX * fwd.x.toDouble() + velWorldZ * fwd.z.toDouble()) / fhLen else 0.0
     }
 }

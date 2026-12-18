@@ -85,6 +85,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     private fun physicsRender(entity: T) = framePhysics?.render ?: VehiclePhysics.renderState(entity)
 
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
+    private val dummyRenderEntities = CacheBuilder.newBuilder().maximumSize(64).weakValues().build<String, Entity>()
+    private var cameraPosedFrameId: Long = Long.MIN_VALUE
+    private var cameraPosedEntityId: Int = Int.MIN_VALUE
+    private var cameraPosedPartialTicks: Float = Float.NaN
+    private var cameraPosedInstance: VehicleModelInstance? = null
 
     override fun getTextureLocation(entity: T): ResourceLocation {
         val (_, namespace, id) = entity.type.descriptionId.split(".")
@@ -149,6 +154,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         }
         this.rotateVehicleAxis(entity, poseStack, yaw, partialTick)
 
+        if (cameraPosedInstance === instance) {
+            cameraPosedInstance = null
+        }
         this.poseModel(entity, instance, partialTick, yaw, poseStack, animate = true, isLOD = isLOD, tickAnimation = true)
 
         val waterMask = instance.getBone("waterMask")
@@ -431,6 +439,19 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         else Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
     }
 
+    open fun getDummyRenderEntity(vehicle: T, projectileType: String): Entity? {
+        val level = vehicle.level()
+        dummyRenderEntities.getIfPresent(projectileType)?.takeIf { it.level() === level }?.let { return it }
+        val entityType = EntityType.byString(projectileType).orElse(null) ?: return null
+        val projectile = entityType.create(level) ?: return null
+        projectile.tickCount = 1
+        if (projectile is FastThrowableProjectile) {
+            projectile.syncedTick = 1
+        }
+        dummyRenderEntities.put(projectileType, projectile)
+        return projectile
+    }
+
     open fun renderCustomPart(
         entity: T,
         instance: VehicleModelInstance,
@@ -450,62 +471,55 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                     val ammo = data.ammo.get()
                     if (ammo <= 0) continue
 
+                    // Coordinate and bone-name slots both count; dummy_* remains the visual anchor.
+                    val size = data.get(GunProp.SHOOT_POS).positionCount()
+                    if (size <= 0) continue
+
                     val projectileInfo = data.get(GunProp.PROJECTILE)
                     val projectileType = projectileInfo.itemId
+                    val projectile = getDummyRenderEntity(entity, projectileType) ?: continue
 
-                    EntityType.byString(projectileType).ifPresent { entityType ->
-                        val projectile = entityType.create(entity.level()) ?: return@ifPresent
-                        projectile.tickCount = 1
-                        if (projectile is FastThrowableProjectile) {
-                            projectile.syncedTick = 1
+                    for (j in 0..<size) {
+                        if (j >= ammo) continue
+
+                        val dummyName = "dummy_${index}_${k}_${j + 1}"
+                        val bone = instance.getBone(dummyName) ?: continue
+
+                        poseStack.pushPose()
+                        poseStack.mulPoseMatrix(bone.getGlobalTransform(instance))
+                        val boneDef = bone.definition()
+                        poseStack.translate(boneDef.pivotX(), boneDef.pivotY(), boneDef.pivotZ())
+
+                        val scale = dummyInfo.scale
+                        poseStack.scale(scale.x.toFloat(), scale.y.toFloat(), scale.z.toFloat())
+                        poseStack.mulPose(Axis.YP.rotationDegrees(180f))
+
+                        val rotate = dummyInfo.rotate
+                        val quaternion = Quaternionf()
+                            .rotateZ(rotate.z.toFloat() * Mth.DEG_TO_RAD)
+                            .rotateX(rotate.x.toFloat() * Mth.DEG_TO_RAD)
+                            .rotateY(rotate.y.toFloat() * Mth.DEG_TO_RAD)
+                        poseStack.mulPose(quaternion)
+
+                        val offset = dummyInfo.offset
+
+                        val flag = dummyInfo.hideDummyWhileZooming && ClientEventHandler.zoomVehicle
+
+                        if (!flag) {
+                            entityRenderDispatcher.render(
+                                projectile,
+                                offset.x,
+                                offset.y,
+                                offset.z,
+                                entityYaw,
+                                partialTicks,
+                                poseStack,
+                                buffer,
+                                packedLight
+                            )
                         }
 
-                        // Coordinate and bone-name slots both count; dummy_* remains the visual anchor.
-                        val size = data.get(GunProp.SHOOT_POS).positionCount()
-                        if (size <= 0) return@ifPresent
-
-                        for (j in 0..<size) {
-                            if (j >= ammo) continue
-
-                            val dummyName = "dummy_${index}_${k}_${j + 1}"
-                            val bone = instance.getBone(dummyName) ?: continue
-
-                            poseStack.pushPose()
-                            poseStack.mulPoseMatrix(bone.getGlobalTransform(instance))
-                            val boneDef = bone.definition()
-                            poseStack.translate(boneDef.pivotX(), boneDef.pivotY(), boneDef.pivotZ())
-
-                            val scale = dummyInfo.scale
-                            poseStack.scale(scale.x.toFloat(), scale.y.toFloat(), scale.z.toFloat())
-                            poseStack.mulPose(Axis.YP.rotationDegrees(180f))
-
-                            val rotate = dummyInfo.rotate
-                            val quaternion = Quaternionf()
-                                .rotateZ(rotate.z.toFloat() * Mth.DEG_TO_RAD)
-                                .rotateX(rotate.x.toFloat() * Mth.DEG_TO_RAD)
-                                .rotateY(rotate.y.toFloat() * Mth.DEG_TO_RAD)
-                            poseStack.mulPose(quaternion)
-
-                            val offset = dummyInfo.offset
-
-                            val flag = dummyInfo.hideDummyWhileZooming && ClientEventHandler.zoomVehicle
-
-                            if (!flag) {
-                                entityRenderDispatcher.render(
-                                    projectile,
-                                    offset.x,
-                                    offset.y,
-                                    offset.z,
-                                    entityYaw,
-                                    partialTicks,
-                                    poseStack,
-                                    buffer,
-                                    packedLight
-                                )
-                            }
-
-                            poseStack.popPose()
-                        }
+                        poseStack.popPose()
                     }
                 }
             }
@@ -536,14 +550,21 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             if (VehiclePhysicsAllowlist.modelOf(trackedId, data, entity) ==
                 VehiclePhysicsAllowlist.Model.TRACK_RUN
             ) {
-                val embedded = data.physics.tracked
-                val loaded = if (embedded != null) {
-                    TrackedVehicleDefinitions.load(trackedId, embedded)
-                } else {
-                    TrackedVehicleDefinitions.load(trackedId)
+                val hiddenBones = HIDDEN_TRACK_BONES_CACHE.computeIfAbsent(trackedId) {
+                    val embedded = data.physics.tracked
+                    val loaded = if (embedded != null) {
+                        TrackedVehicleDefinitions.load(trackedId, embedded)
+                    } else {
+                        TrackedVehicleDefinitions.load(trackedId)
+                    }
+                    if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
+                        loaded.spec.renders.values.flatMap { it.hiddenBones }
+                    } else {
+                        emptyList()
+                    }
                 }
-                if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
-                    TrackedBeltRenderer.hideMarkers(instance, loaded.spec.renders.values.flatMap { it.hiddenBones })
+                if (hiddenBones.isNotEmpty()) {
+                    TrackedBeltRenderer.hideMarkers(instance, hiddenBones)
                 }
             }
             leftTrackRoot?.let { root ->
@@ -559,10 +580,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         // 车轮
         fun wheelState(side: WheelSide, ordinal: Int): WheelRenderState? =
             wheelRenderStates[ordinal to side]
-        fun wheelId(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState): Int {
-            val match = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*").find(bone.name())
-            return match?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
-        }
+        fun wheelId(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState): Int =
+            resolveWheelOrdinal(bone.name())
         fun applyWheel(bone: com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BoneState,
                        side: WheelSide,
                        fallbackTravel: Float, fallbackSpin: Float, turn: Boolean) {
@@ -700,10 +719,23 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
      */
     @Suppress("UNCHECKED_CAST")
     fun poseModelForCamera(entity: VehicleEntity, instance: VehicleModelInstance, partialTicks: Float, entityYaw: Float) {
+        val currentFrame = com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer.renderFrameId
+        if (currentFrame > 0L &&
+            cameraPosedFrameId == currentFrame &&
+            cameraPosedEntityId == entity.id &&
+            cameraPosedPartialTicks == partialTicks &&
+            cameraPosedInstance === instance
+        ) {
+            return
+        }
         val previousPhysics = framePhysics
         framePhysics = VehiclePhysics.renderSnapshot(entity, partialTicks)
         try {
             poseModel(entity as T, instance, partialTicks, entityYaw, PoseStack(), animate = true, isLOD = false, tickAnimation = false)
+            cameraPosedFrameId = currentFrame
+            cameraPosedEntityId = entity.id
+            cameraPosedPartialTicks = partialTicks
+            cameraPosedInstance = instance
         } finally {
             framePhysics = previousPhysics
         }
@@ -807,6 +839,14 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
     companion object {
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
+        private val WHEEL_ID_REGEX = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*")
+        private val WHEEL_ID_CACHE = java.util.concurrent.ConcurrentHashMap<String, Int>(64)
+        private val HIDDEN_TRACK_BONES_CACHE = java.util.concurrent.ConcurrentHashMap<String, List<String>>(32)
+
+        private fun resolveWheelOrdinal(boneName: String): Int =
+            WHEEL_ID_CACHE.computeIfAbsent(boneName) { name ->
+                WHEEL_ID_REGEX.find(name)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: Int.MAX_VALUE
+            }
 
         @JvmStatic
         fun selectModelEntry(entries: List<VehicleModelEntry>, poseStack: PoseStack): VehicleModelEntry? {

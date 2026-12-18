@@ -332,18 +332,36 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
         val margin = entityHitMargin
         var hitPos: Vec3? = null
         if (entity is OBBEntity && !entity.enableAABB()) {
+            val coarsePadding = max(0.5, margin + 0.25)
+            val coarseBox = entity.boundingBox.inflate(coarsePadding)
+            if (!coarseBox.contains(startVec) && coarseBox.clip(startVec, endVec).isEmpty) {
+                return null
+            }
             val boxes = entity.getOBBs()
+            if (boxes.isEmpty()) return null
             val start = startVec.toVector3d()
             val end = endVec.toVector3d()
+            var bestDistSqr = Double.POSITIVE_INFINITY
+            var bestPart: OBB.Part? = null
             for (obb in boxes) {
                 val bounds = if (margin < 0.0) {
                     val extents = obb.extents
                     if (minOf(extents.x, extents.y, extents.z) <= -margin) continue
                     obb.inflate(margin)
                 } else obb
-                val hit = bounds.clip(start, end).orElse(null)?.toVec3() ?: continue
-                hitPos = hit
-                reportPartHit(obb.part, hit)
+                val hitVec3d = bounds.clip(start, end).orElse(null) ?: continue
+                val dx = hitVec3d.x - startVec.x
+                val dy = hitVec3d.y - startVec.y
+                val dz = hitVec3d.z - startVec.z
+                val distSqr = dx * dx + dy * dy + dz * dz
+                if (distSqr < bestDistSqr) {
+                    bestDistSqr = distSqr
+                    hitPos = hitVec3d.toVec3()
+                    bestPart = obb.part
+                }
+            }
+            if (hitPos != null && bestPart != null) {
+                reportPartHit(bestPart, hitPos)
             }
             if (hitPos == null && margin > 0.0) {
                 var closestDistance = Double.POSITIVE_INFINITY

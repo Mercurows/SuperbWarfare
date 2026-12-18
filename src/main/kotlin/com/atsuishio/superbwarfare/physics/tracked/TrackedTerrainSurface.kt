@@ -61,7 +61,16 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
     }
     private val cells = HashMap<Long, MutableList<Triangle>>()
     private val wide = arrayListOf<Triangle>()
+    private val seenStamps = IntArray(triangles.size)
+    private var nextSeenStamp = 1
     private val features by lazy { TrackedTerrainFeatures(vertices, indices) }
+
+    val isUniformFlat: Boolean
+    val uniformFlatY: Double
+    val flatMinX: Double
+    val flatMaxX: Double
+    val flatMinZ: Double
+    val flatMaxZ: Double
     private class PhysicalRidge(
         val id: TrackedEdgeIdentity,
         val ax: Double, val ay: Double, val az: Double,
@@ -214,6 +223,7 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
         fwdX: Double,
         fwdZ: Double,
     ): Double {
+        if (isUniformFlat) return 0.0
         val len = hypot(fwdX, fwdZ)
         if (len < 1.0e-5) return 0.0
         val dx = fwdX / len
@@ -255,6 +265,7 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
         dirX: Double,
         dirZ: Double,
     ): Boolean {
+        if (isUniformFlat) return false
         val len = hypot(dirX, dirZ)
         if (len < 1.0e-5) return false
         val dx = dirX / len
@@ -321,11 +332,17 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
             cx: Double, cy: Double, cz: Double,
         ) -> Unit,
     ) {
-        val seen = HashSet<Int>(64)
+        var stamp = ++nextSeenStamp
+        if (stamp <= 0) {
+            seenStamps.fill(0)
+            nextSeenStamp = 1
+            stamp = 1
+        }
         fun visit(t: Triangle) {
             if (t.normalY < minNormalY) return
             if (t.surfMaxY < bounds.minY || t.surfMinY > bounds.maxY) return
-            if (!seen.add(t.id)) return
+            if (seenStamps[t.id] == stamp) return
+            seenStamps[t.id] = stamp
             visitor(t.surfAx, t.surfAy, t.surfAz, t.surfBx, t.surfBy, t.surfBz, t.surfCx, t.surfCy, t.surfCz)
         }
         for (t in wide) visit(t)
@@ -342,6 +359,16 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
     }
 
     init {
+        var upwardCount = 0
+        var allFlatCoplanar = triangles.isNotEmpty()
+        var refFlatY = Double.NaN
+        var minFX = Double.POSITIVE_INFINITY
+        var maxFX = Double.NEGATIVE_INFINITY
+        var minFZ = Double.POSITIVE_INFINITY
+        var maxFZ = Double.NEGATIVE_INFINITY
+        var maxAnySurfY = Double.NEGATIVE_INFINITY
+        var totalFlatArea = 0.0
+
         for (triangle in triangles) {
             val a = triangle.a; val b = a.add(triangle.ab); val c = a.add(triangle.ac)
             val x0 = floor(minOf(a.x, b.x, c.x)).toInt(); val x1 = floor(maxOf(a.x, b.x, c.x)).toInt()
@@ -349,7 +376,43 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
             // Large native fixture floors need not occupy thousands of bins.
             if ((x1.toLong() - x0 + 1) * (z1.toLong() - z0 + 1) > 256) wide += triangle
             else for (x in x0..x1) for (z in z0..z1) cells.getOrPut(key(x, z)) { arrayListOf() }.add(triangle)
+
+            if (triangle.surfMaxY > maxAnySurfY) maxAnySurfY = triangle.surfMaxY
+            if (triangle.normalY >= 0.1f) {
+                upwardCount++
+                if (triangle.normalY < 0.9999f) {
+                    allFlatCoplanar = false
+                } else {
+                    if (refFlatY.isNaN()) {
+                        refFlatY = triangle.surfAy
+                    } else if (abs(triangle.surfAy - refFlatY) > 1.0e-3 ||
+                        abs(triangle.surfBy - refFlatY) > 1.0e-3 ||
+                        abs(triangle.surfCy - refFlatY) > 1.0e-3
+                    ) {
+                        allFlatCoplanar = false
+                    }
+                    minFX = minOf(minFX, triangle.surfAx, triangle.surfBx, triangle.surfCx)
+                    maxFX = maxOf(maxFX, triangle.surfAx, triangle.surfBx, triangle.surfCx)
+                    minFZ = minOf(minFZ, triangle.surfAz, triangle.surfBz, triangle.surfCz)
+                    maxFZ = maxOf(maxFZ, triangle.surfAz, triangle.surfBz, triangle.surfCz)
+                    val abx = triangle.surfBx - triangle.surfAx
+                    val abz = triangle.surfBz - triangle.surfAz
+                    val acx = triangle.surfCx - triangle.surfAx
+                    val acz = triangle.surfCz - triangle.surfAz
+                    totalFlatArea += 0.5 * abs(abx * acz - abz * acx)
+                }
+            }
         }
+        val expectedRectArea = if (maxFX > minFX && maxFZ > minFZ) (maxFX - minFX) * (maxFZ - minFZ) else -1.0
+        val areaClosedRect = expectedRectArea > 0.0 && abs(totalFlatArea - expectedRectArea) <= max(0.05, expectedRectArea * 1.0e-4)
+        val flatCandidate = allFlatCoplanar && areaClosedRect && upwardCount > 0 && !refFlatY.isNaN() &&
+            maxAnySurfY <= refFlatY + 1.0e-3 && physicalConvexRidges.isEmpty()
+        isUniformFlat = flatCandidate
+        uniformFlatY = if (flatCandidate) refFlatY else Double.NaN
+        flatMinX = if (flatCandidate) minFX else Double.POSITIVE_INFINITY
+        flatMaxX = if (flatCandidate) maxFX else Double.NEGATIVE_INFINITY
+        flatMinZ = if (flatCandidate) minFZ else Double.POSITIVE_INFINITY
+        flatMaxZ = if (flatCandidate) maxFZ else Double.NEGATIVE_INFINITY
     }
 
     fun ray(from: Vector3f, to: Vector3f): Float? {

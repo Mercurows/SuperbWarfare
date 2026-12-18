@@ -181,19 +181,25 @@ internal fun computeActiveWheeledDriveRow(
     crestingUnload: Boolean,
     trailingAxle: Boolean = false,
     leadGroundedOnSlope: Boolean = false,
+    trailingGroundedOnSlope: Boolean = false,
+    leadSlopeSin: Double = 0.0,
 ): WheeledDriveRowCommand {
     val demandSign = if (demand >= 0.0) 1.0 else -1.0
     val wheelClimbSin = (tangentY * demandSign).coerceAtLeast(0.0)
     val hullClimbSin = (hullForwardY * demandSign).coerceAtLeast(0.0)
-    // 进坡过渡期精准区分“坡脚平地后轮助推”与“平顶前轮越顶”：
-    // 仅当驱动方向前轴已压上斜坡、当前轮为位于坡脚平地的后轴（trailingAxle）时，全力协同分担进坡重力与推进，
-    // 彻底消除 4 轮车刚进坡时 65% 载荷压在平地后轮却不帮前轮推坡造成的剧烈掉速；
-    // 已越过坡顶落上平地的前轮绝不叠加斜坡助推，确保离坡后加速度严格贴合标定值不暴走。
-    val pushingIntoSlope = trailingAxle && leadGroundedOnSlope && !crestingUnload && hullClimbSin <= 0.45
-    val hullAssistSin = if (pushingIntoSlope) {
-        maxOf(hullClimbSin * 0.95, 0.22).coerceIn(0.0, 0.45)
-    } else {
-        0.0
+    val onWheelSlope = wheelClimbSin > 0.04
+    // 进坡与连续缓坡平台过渡期精准协同：
+    // 1. 前轴已压上斜坡、当前轮为坡脚平地后轴（pushingIntoSlope）：结合前轴实测坡度与车身仰角全力协同分担进坡重力；
+    // 2. 连续缓坡夹短平台：前轴刚踏上平台而驱动后轴仍在斜坡上且车身仍上仰（pullingOntoPlatform）：
+    //    前轴按车身仰角分担抗重力平衡（不额外乘净加速倍率），防止每上一级平台卸力掉速；
+    // 3. 一旦后轴也离开斜坡上到最终平顶（trailingGroundedOnSlope == false），立即归零，确保离坡绝无虚空加速。
+    val pushingIntoSlope = trailingAxle && leadGroundedOnSlope && !crestingUnload && hullClimbSin <= 0.50
+    val pullingOntoPlatform = !trailingAxle && !onWheelSlope && trailingGroundedOnSlope &&
+        !crestingUnload && hullClimbSin in 0.06..0.50
+    val hullAssistSin = when {
+        pushingIntoSlope -> maxOf(hullClimbSin * 0.95, leadSlopeSin * 0.82, 0.25).coerceIn(0.0, 0.48)
+        pullingOntoPlatform -> (hullClimbSin * 0.88).coerceIn(0.0, 0.45)
+        else -> 0.0
     }
     val effectiveSlopeSin = if (crestingUnload) 0.0 else maxOf(wheelClimbSin, hullAssistSin)
 
@@ -223,12 +229,14 @@ internal fun computeActiveWheeledDriveRow(
         target = slewSurfaceSpeed(chassisSpeed, demand, effAccel, brake, dt)
         driveLimitNs = minOf(boundNs, maxOf(rollingBoundNs, effectiveSharedMass * effAccel * 1.05 * dt))
     } else {
-        val onWheelSlope = wheelClimbSin > 0.04
         val climbing = effectiveSlopeSin > 0.02
-        // 防翘头姿态保护：2:1 连续坡自然仰角为 26.6°（sin = 0.447），因此 29°（sin = 0.485）以内保持
-        // 全额爬坡出力；超过 29° 后平滑收敛净加速度至 0（38° 归零），防止短轴距轮椅后空翻且不误削正常爬坡。
-        val wheelieFactor = ((0.615 - hullClimbSin) / (0.615 - 0.485)).coerceIn(0.0, 1.0)
-        // 仅真正在斜坡面上的车轮或正在坡脚助推入坡的后轮给予温和低挡扭矩余量（1.40×），平顶/平地轮严格 1.0×。
+        // 防翘头姿态保护：中高速（>= 15 km/h）地形为 2:1 / 3:1 缓坡（<= 26.6°），严格在 29°..38°（sin 0.485..0.615）收敛防高速冲坡后空翻；
+        // 低速（< 4.2 m/s，Band 0 1:1 45° 陡坡）当车轮贴在 45° 斜坡面上时按真实轮下坡角放宽，确保贴坡起步顺畅登顶且单轮翘头仍受抑制。
+        val lowSpeedSteepBoost = if (abs(chassisSpeed) < 4.2) (wheelClimbSin + 0.02).coerceAtMost(0.72) else 0.485
+        val slopeRefSin = maxOf(0.485, lowSpeedSteepBoost)
+        val wheelieZeroSin = (slopeRefSin + 0.13).coerceAtMost(0.78)
+        val wheelieFactor = ((wheelieZeroSin - hullClimbSin) / (wheelieZeroSin - slopeRefSin).coerceAtLeast(0.05)).coerceIn(0.0, 1.0)
+        // 仅真正在斜坡面上的车轮或正在坡脚助推入坡的后轮给予温和低挡扭矩余量（1.40×），平顶/平台前轮严格 1.0×。
         val effectiveAccel = (if (onWheelSlope || pushingIntoSlope) accel * CLIMB_ACCEL_BOOST else accel) * wheelieFactor
         val desiredNetAccel = if (speedGap > 0.0) {
             minOf(speedGap / dt, effectiveAccel)
@@ -236,10 +244,10 @@ internal fun computeActiveWheeledDriveRow(
             // 贴近极速线（-0.6..0.0 m/s）时不再继续加速，仅保留温和抗重力维持极速。
             0.0
         }
-        // 进坡折角瞬间若质心前向速度高于沿坡投影（法向折角投影吃速），温和保留一部分前向动量锚点。
-        val enteringSlope = wheelClimbSin > 0.08 && baseForwardSpeed * demandSign > signedChassis
+        // 进坡折角瞬间若质心前向速度高于沿坡投影（法向折角投影吃速），保留前向动量锚点避免入坡顿挫。
+        val enteringSlope = (wheelClimbSin > 0.06 || pushingIntoSlope) && baseForwardSpeed * demandSign > signedChassis
         val anchorSigned = if (enteringSlope && speedGap > 0.0) {
-            minOf(signedDemand, maxOf(signedChassis, baseForwardSpeed * demandSign * 0.96))
+            minOf(signedDemand, maxOf(signedChassis, baseForwardSpeed * demandSign * 0.99))
         } else {
             signedChassis
         }
@@ -253,8 +261,14 @@ internal fun computeActiveWheeledDriveRow(
         }
         val baseSigned = anchorSigned + pitchLead
         // 隐式阻尼行精确反解：净加速项补足 (1 + m_share / (m_corner * G))，重力平衡项补足 m_share / (m_corner * G)。
-        // 全轮贴同一连续斜坡匀速巡航时，massRatio == 1 / normalY，与原稳态公式严格等价。
-        val gravFactor = if (hullClimbSin > 0.54) ((0.70 - hullClimbSin) / 0.16).coerceIn(0.25, 1.0) else 1.0
+        // 全轮贴同一连续斜坡匀速巡航时，massRatio == 1 / normalY，与原稳态公式严格等价；
+        // 当车身仰角超过 1:1 陡坡自然仰角（>43°, sin=0.68）时平滑收敛至 0（49° 归零），杜绝短轴距载具前轮离地后继续顶翻。
+        val gravFadeStart = if (abs(chassisSpeed) < 4.2) maxOf(0.54, (wheelClimbSin + 0.03).coerceAtMost(0.73)) else 0.54
+        val gravFactor = if (hullClimbSin > gravFadeStart) {
+            ((gravFadeStart + 0.16 - hullClimbSin) / 0.16).coerceIn(0.25, 1.0)
+        } else {
+            1.0
+        }
         val gravSlip = if (climbing) gravity * effectiveSlopeSin * gravFactor * dt * massRatio / gain else 0.0
         val accelDelta = if (desiredNetAccel > 0.0) {
             desiredNetAccel * dt * (1.0 + massRatio / gain)

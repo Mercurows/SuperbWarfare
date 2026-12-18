@@ -183,6 +183,14 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         val reversingBrake = (wantsForward && speed < -REVERSE_ENGAGE_SPEED_MPS) ||
             (wantsReverse && speed > REVERSE_ENGAGE_SPEED_MPS)
 
+        val activeGradeSin = when {
+            reversingBrake -> 0.0
+            wantsForward -> slopeSin
+            wantsReverse -> -slopeSin
+            else -> 0.0
+        }
+        val uphillSin = activeGradeSin.coerceIn(0.0, 0.75)
+
         if (!input.powered || input.brake) {
             shiftTimerS = 0.0
             pendingGear = 0
@@ -192,11 +200,6 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             shiftTimerS = 0.0
             pendingGear = 0
         } else {
-            val activeGradeSin = when {
-                wantsForward -> slopeSin
-                wantsReverse -> -slopeSin
-                else -> 0.0
-            }
             updateGearSelection(wantsForward, wantsReverse, speed, absSpeed, activeGradeSin, abs(input.steer), dt)
         }
 
@@ -229,13 +232,14 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             1.0
         }
 
-        // 4. 换挡过渡期扭矩保持系数（液力自动/动力换挡保留高比例牵引，避免换挡顿挫掉速）
+        // 4. 换挡过渡期扭矩保持系数（上坡启用带载动力换挡 Power-Shift 保持率，消除爬坡换挡断动力掉速）
         val shifting = shiftTimerS > 0.0
         val shiftTorqueRetention = when {
             !shifting -> 1.0
             spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT -> 1.0
-            spec.driveKind == GroundDriveKind.TRACKED -> 0.72
-            else -> 0.62
+            uphillSin > 0.04 -> 0.94
+            spec.driveKind == GroundDriveKind.TRACKED -> 0.78
+            else -> 0.70
         }
 
         // 5. 计算当前挡位物理轮边总驱动力与扭矩
@@ -245,9 +249,11 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         } else {
             0.0
         }
-        val maxDriveForceN = if (rawWheelTorqueNm > 0.0) rawWheelTorqueNm / spec.driveWheelRadiusM else 0.0
+        val baseMaxDriveForceN = if (rawWheelTorqueNm > 0.0) rawWheelTorqueNm / spec.driveWheelRadiusM else 0.0
 
-        // 6. 扣除空气阻力与滚动阻力，得到真实物理可用净加速度
+        // 6. 扣除空气阻力与滚动阻力，并结合体素坡度负载增扭补偿计算可用推进力与净加速度：
+        // Minecraft 中 1:3 / 1:2 缓坡的几何坡度已达 31.6%..44.7%，高挡平地巡航牵引力 (~0.17mg) 若无负载增扭会被坡道重力迅速拖垮；
+        // 平地与下坡（uphillSin <= 0.02）该补偿严格为零，越顶或到达极速上限时平滑归零，绝不引发平地超速或飞坡。
         val cosSlope = sqrt((1.0 - slopeSin * slopeSin).coerceAtLeast(0.1))
         val aeroDragN = 0.5 * AIR_DENSITY * spec.dragAreaM2 * absSpeed * absSpeed
         val rollingDragN = spec.rollingResistance * spec.vehicleMassKg * spec.gravity * cosSlope
@@ -263,25 +269,49 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             dirSign < 0.0 -> spec.maxReverseSpeedMps
             else -> spec.maxForwardSpeedMps
         }
-        // 临近最高挡极速时通过软限速衰减输出，让车速迅速逼近并平稳收敛在极速
-        val speedCapRatio = if (directionalMaxSpeed > 0.5 && absSpeed > directionalMaxSpeed * 0.95) {
-            ((directionalMaxSpeed * 1.02 - absSpeed) / (directionalMaxSpeed * 0.07)).coerceIn(0.0, 1.0)
+        // 临近最高挡极速时通过软限速衰减净加速输出；上坡时推迟净推力衰减起点至 0.985× 极速且坡道抗重力支撑保留至 1.00× 极速，
+        // 确保满速入缓坡折角后迅速平滑恢复巡航车速，而平地极速与越顶防飞特性保持不变
+        val softCapStart = if (uphillSin > 0.04) 0.985 else 0.95
+        val softCapSpan = (1.02 - softCapStart).coerceAtLeast(0.02)
+        val speedCapRatio = if (directionalMaxSpeed > 0.5 && absSpeed > directionalMaxSpeed * softCapStart) {
+            ((directionalMaxSpeed * 1.02 - absSpeed) / (directionalMaxSpeed * softCapSpan)).coerceIn(0.0, 1.0)
+        } else {
+            1.0
+        }
+        val gradeCapRatio = if (directionalMaxSpeed > 0.5 && absSpeed > directionalMaxSpeed) {
+            ((directionalMaxSpeed * 1.04 - absSpeed) / (directionalMaxSpeed * 0.04)).coerceIn(0.0, 1.0)
         } else {
             1.0
         }
 
         val activeThrottleMag = if (reversingBrake) 0.0 else abs(smoothedThrottle)
-        val effectiveDriveForceN = maxDriveForceN * activeThrottleMag.coerceAtLeast(if (abs(rawThrottle) > THROTTLE_DEADZONE) 0.35 else 0.0) * speedCapRatio
-        // 上坡重力分量在 Bullet 中由重力直接作用；此处保留净推进加速度下限防止低挡起步被气动/滚阻过度扣减，
-        // 同时让高速高挡自然受发动机功率 P/v 限制，实现真实的“低挡劲大、高挡顺畅冲极速”加速曲线！
+        val throttleScale = activeThrottleMag.coerceAtLeast(if (abs(rawThrottle) > THROTTLE_DEADZONE) 0.35 else 0.0)
+        val throttleDemand = if (reversingBrake) 0.0 else max(activeThrottleMag, abs(rawThrottle) * 0.85).coerceIn(0.0, 1.0)
+        val steepFade = ((uphillSin - 0.48) / 0.24).coerceIn(0.0, 1.0)
+        val gradeCompShare = 1.00 - 0.28 * steepFade
+        val gradeSupportForceN = if (activeGear != 0 && !reversingBrake && abs(rawThrottle) > THROTTLE_DEADZONE && uphillSin > 0.02) {
+            spec.vehicleMassKg * spec.gravity * uphillSin * gradeCompShare * throttleDemand * gradeCapRatio
+        } else {
+            0.0
+        }
+        // 入缓坡折角动量恢复余量：当车速因坡脚法线折角略低于极速时提供充沛恢复加速度，贴近极速自动随 speedCapRatio 归零
+        val slopeRecoveryReserveN = if (gradeSupportForceN > 0.0) {
+            spec.vehicleMassKg * spec.gravity * 0.20 * (uphillSin / 0.26).coerceIn(0.0, 1.0) * throttleDemand
+        } else {
+            0.0
+        }
+
+        val effectiveDriveForceN = (baseMaxDriveForceN + slopeRecoveryReserveN) * throttleScale * speedCapRatio
         val netPropulsiveForceN = (effectiveDriveForceN - aeroDragN - rollingDragN).coerceAtLeast(0.0)
-        // 真实物理最大加速度上限（附着极限封顶 0.95g，兼顾轻快提速与可控性）
-        val maxPhysicalAccel = spec.gravity * if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.85 else 0.95
+        // 真实物理最大加速度上限（附着极限封顶 0.95g；短轴距电驱直驱封顶 0.62g 低于坡脚翘头倾覆极限，兼顾轻快提速与防翻可控性）
+        val maxPhysicalAccel = spec.gravity * if (spec.driveKind == GroundDriveKind.ELECTRIC_DIRECT) 0.62 else 0.95
         val availableAccel = if (reversingBrake) {
             spec.maxBrakeDecelMps2
         } else {
             (netPropulsiveForceN / spec.vehicleMassKg).coerceIn(0.0, maxPhysicalAccel)
         }
+        val totalMaxDriveForceN = (baseMaxDriveForceN + slopeRecoveryReserveN * throttleScale) * speedCapRatio + gradeSupportForceN
+        val totalMaxWheelTorqueNm = totalMaxDriveForceN * spec.driveWheelRadiusM
 
         // 7. 滑行发动机制动阻力（温和可控，保持自然滑行手感）
         val engineBrakeN = if (activeGear != 0 && abs(rawThrottle) <= THROTTLE_DEADZONE && !input.brake) {
@@ -315,8 +345,8 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             engineRpm = engineRpm,
             shifting = shifting,
             reversingBrake = reversingBrake,
-            maxDriveForceN = maxDriveForceN * speedCapRatio,
-            maxWheelTorqueNm = rawWheelTorqueNm * speedCapRatio,
+            maxDriveForceN = totalMaxDriveForceN,
+            maxWheelTorqueNm = totalMaxWheelTorqueNm,
             availableAccelMps2 = availableAccel,
             brakeDecelMps2 = spec.maxBrakeDecelMps2,
             directionalMaxSpeedMps = directionalMaxSpeed,
@@ -325,6 +355,13 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             steerAgilityScale = steerAgility,
             totalGearRatio = totalRatio,
         )
+    }
+
+    private fun effectiveGradeResistanceN(uphillSin: Double): Double {
+        if (uphillSin <= 0.0) return 0.0
+        val steepFade = ((uphillSin - 0.50) / 0.24).coerceIn(0.0, 1.0)
+        val uncompensatedShare = (1.0 - (0.94 - 0.30 * steepFade)).coerceIn(0.06, 0.45)
+        return spec.vehicleMassKg * spec.gravity * uphillSin * uncompensatedShare
     }
 
     private fun updateGearSelection(
@@ -395,15 +432,22 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         val shiftDownRpm = spec.redlineRpm * (spec.shiftDownRpmRatio + 0.18 * (uphillFactor / 0.45).coerceIn(0.0, 1.0))
             .coerceAtMost(0.74)
 
-        // 1. 优先判断降挡：转速跌落或爬坡阻力超出当前挡位能力时果断降挡增扭
+        // 1. 优先判断降挡：转速跌落或爬坡净阻力超出当前挡位能力时果断降挡（支持跨 2 挡直降 Kickdown，消除逐级连降延迟）
         if (gearIndex > 1) {
             val currentTorque = engineTorqueNm(max(coupledRpm, spec.idleRpm))
             val currentForce = currentTorque * spec.gearRatio(currentGear) * spec.finalDriveRatio * spec.efficiency / spec.driveWheelRadiusM
-            val gradeResist = spec.vehicleMassKg * spec.gravity * max(0.0, activeGradeSin)
+            val gradeResist = effectiveGradeResistanceN(max(0.0, activeGradeSin))
             val rollResist = spec.rollingResistance * spec.vehicleMassKg * spec.gravity
             val overloadedOnGrade = activeGradeSin > 0.08 && currentForce < (gradeResist + rollResist) * 1.18
             if (coupledRpm < shiftDownRpm || overloadedOnGrade) {
-                val targetGear = if (inForward) gearIndex - 1 else -(gearIndex - 1)
+                var targetIndex = gearIndex - 1
+                if (targetIndex > 1 && activeGradeSin > 0.08) {
+                    val twoDown = if (inForward) gearIndex - 2 else -(gearIndex - 2)
+                    if (coupledRpmFor(speed, twoDown) <= spec.redlineRpm * 0.88) {
+                        targetIndex = gearIndex - 2
+                    }
+                }
+                val targetGear = if (inForward) targetIndex else -targetIndex
                 // 确认降挡后不会严重超红线（允许轻微补油到 1.05× 红线）
                 if (coupledRpmFor(speed, targetGear) <= spec.redlineRpm * 1.05) {
                     beginShift(targetGear)
@@ -418,10 +462,10 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
             val nextRpm = coupledRpmFor(speed, nextGear)
             val nextTorque = engineTorqueNm(max(nextRpm, spec.idleRpm))
             val nextForce = nextTorque * spec.gearRatio(nextGear) * spec.finalDriveRatio * spec.efficiency / spec.driveWheelRadiusM
-            val gradeResist = spec.vehicleMassKg * spec.gravity * max(0.0, activeGradeSin)
+            val gradeResist = effectiveGradeResistanceN(max(0.0, activeGradeSin))
             val rollResist = spec.rollingResistance * spec.vehicleMassKg * spec.gravity
             val aeroResist = 0.5 * AIR_DENSITY * spec.dragAreaM2 * absSpeed * absSpeed
-            val nextCanPull = activeGradeSin <= 0.05 || nextForce > (gradeResist + rollResist + aeroResist) * 1.25
+            val nextCanPull = activeGradeSin <= 0.05 || nextForce > (gradeResist + rollResist + aeroResist) * 1.20
             if (nextRpm >= spec.idleRpm * 1.05 && nextCanPull) {
                 beginShift(nextGear)
             }

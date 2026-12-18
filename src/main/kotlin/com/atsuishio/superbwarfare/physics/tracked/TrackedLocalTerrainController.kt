@@ -105,6 +105,7 @@ internal class TrackedLocalTerrainController(
         val forwardZ: Double,
         val velX: Double,
         val velZ: Double,
+        val climbVelY: Double,
         val driveInput: Double,
         val pivotDirection: Int,
         val up: Vec3,
@@ -182,17 +183,60 @@ internal class TrackedLocalTerrainController(
     /** Live world-space triangle surface installed in Bullet; physics thread only. */
     fun installedSurface(): TrackedTerrainSurface? = proxy.installedSurface()
 
+    private val faceNormalScratch = Vector3f()
+
     /**
      * Eliminate ghost tilted normals on internal coplanar mesh seams (1x1 m flat block
      * boundaries, triangle diagonals, 4x4 m tile seams, internal planar ramp diagonals)
      * while preserving real convex ridges and vertical wall contacts. Physics thread only.
      */
-    fun adjustInternalEdgeContact(other: PhysicsCollisionObject, pointId: Long, terrainIsB: Boolean): Float {
-        val surface = proxy.installedSurface() ?: return 0f
+    fun adjustInternalEdgeContact(other: PhysicsCollisionObject, pointId: Long, terrainIsB: Boolean): Float =
+        adjustInternalEdgeAndReadNormal(other, pointId, terrainIsB, null)
+
+    /**
+     * 合并内接缝修正与接触法线读取：若 [outUnitNormalOnB] 非空，顺带写入修正后的归一化 `normalWorldOnB`，
+     * 省去调用方重复调用 `ManifoldPoints.getNormalWorldOnB`；平坦共面地面且法线已朝上时零索引查询直接完成。
+     */
+    fun adjustInternalEdgeAndReadNormal(
+        other: PhysicsCollisionObject,
+        pointId: Long,
+        terrainIsB: Boolean,
+        outUnitNormalOnB: Vector3f?,
+    ): Float {
+        val surface = proxy.installedSurface()
+        if (surface == null) {
+            if (outUnitNormalOnB != null) {
+                ManifoldPoints.getNormalWorldOnB(pointId, outUnitNormalOnB)
+                val len = outUnitNormalOnB.length()
+                if (len > 1.0e-6f) outUnitNormalOnB.divideLocal(len) else outUnitNormalOnB.zero()
+            }
+            return 0f
+        }
+        if (surface.isUniformFlat && outUnitNormalOnB != null) {
+            ManifoldPoints.getNormalWorldOnB(pointId, outUnitNormalOnB)
+            val len = outUnitNormalOnB.length()
+            if (len > 1.0e-6f) {
+                outUnitNormalOnB.divideLocal(len)
+                val sign = if (terrainIsB) 1f else -1f
+                if (outUnitNormalOnB.y * sign >= FACE_ALIGNED_COS) {
+                    return 1.0f
+                }
+            } else {
+                outUnitNormalOnB.zero()
+                return 0f
+            }
+        }
         val triIndex = if (terrainIsB) ManifoldPoints.getIndex1(pointId) else ManifoldPoints.getIndex0(pointId)
-        val faceNormal = Vector3f()
-        if (!proxy.triangleNormal(other, triIndex, faceNormal)) return 0f
-        adjustInternalEdgeContact(faceNormal, surface, pointId, terrainIsB)
+        val faceNormal = faceNormalScratch
+        if (!proxy.triangleNormal(other, triIndex, faceNormal)) {
+            if (outUnitNormalOnB != null) {
+                ManifoldPoints.getNormalWorldOnB(pointId, outUnitNormalOnB)
+                val len = outUnitNormalOnB.length()
+                if (len > 1.0e-6f) outUnitNormalOnB.divideLocal(len) else outUnitNormalOnB.zero()
+            }
+            return 0f
+        }
+        adjustInternalEdgeContact(faceNormal, surface, pointId, terrainIsB, outUnitNormalOnB)
         return faceNormal.y
     }
 
@@ -291,7 +335,8 @@ internal class TrackedLocalTerrainController(
         val forwardZ = poseAxis.z.toDouble()
         rotation.transformPositiveY(poseAxis)
         val up = Vec3(poseAxis.x.toDouble(), poseAxis.y.toDouble(), poseAxis.z.toDouble())
-        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, driveInput, pivotDirection, up, level.substepStamp)
+        val climbVy = if (velocity.y.isFinite() && velocity.y > 0.0) velocity.y else 0.0
+        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, climbVy, driveInput, pivotDirection, up, level.substepStamp)
     }
 
     override fun refreshDeadlineSeconds(): Double? {
@@ -355,7 +400,8 @@ internal class TrackedLocalTerrainController(
         // 离散三档速度梯度滞回更新（<=15 km/h -> 0, 15..40 km/h -> 1, >40 km/h -> 2），
         // 同档位内完全静态，仅在真正跨过滞回阈值且冷却结束后才切档。
         if (terrain.speedGraded) {
-            val speed = hypot(pose.velX, pose.velZ)
+            // 计入正向爬升竖直分量还原真实沿坡车速（排除下坠负分量防自由落体误升档），避免爬坡时水平 cos(θ) 投影误降建坡底边档位
+            val speed = hypot(hypot(pose.velX, pose.velZ), pose.climbVelY)
             val desiredBand = RampGate.speedBandFor(speed, currentSpeedBand)
             val nowTick = level.tickCount
             if (desiredBand != currentSpeedBand &&
@@ -678,14 +724,18 @@ internal class TrackedLocalTerrainController(
             surface: TrackedTerrainSurface,
             pointId: Long,
             terrainIsB: Boolean,
+            outUnitNormalOnB: Vector3f? = null,
         ) {
-            // Only adjust upward supporting faces (floors & generated ramps); walls stay untouched.
-            if (faceNormal.y <= 0.1f) return
-            val rawNormalOnB = Vector3f()
+            val rawNormalOnB = outUnitNormalOnB ?: Vector3f()
             ManifoldPoints.getNormalWorldOnB(pointId, rawNormalOnB)
             val rawLen = rawNormalOnB.length()
-            if (rawLen < 1.0e-6f) return
+            if (rawLen < 1.0e-6f) {
+                rawNormalOnB.zero()
+                return
+            }
             rawNormalOnB.divideLocal(rawLen)
+            // Only adjust upward supporting faces (floors & generated ramps); walls stay untouched.
+            if (faceNormal.y <= 0.1f) return
             val sign = if (terrainIsB) 1f else -1f
             val dot = (rawNormalOnB.x * faceNormal.x + rawNormalOnB.y * faceNormal.y + rawNormalOnB.z * faceNormal.z) * sign
             if (dot >= FACE_ALIGNED_COS || dot <= 0.0f) return
@@ -702,7 +752,10 @@ internal class TrackedLocalTerrainController(
             val checkZ = contactOnTerrain.z.toDouble() + faceNormal.z.toDouble() * TrackedTerrainMeshProxyRuntime.MESH_MARGIN
             if (surface.isNearConvexRidge(checkX, checkY, checkZ, REAL_RIDGE_TOLERANCE_M)) return
 
-            val newNormalOnB = Vector3f(faceNormal.x * sign, faceNormal.y * sign, faceNormal.z * sign)
+            val nx = faceNormal.x * sign
+            val ny = faceNormal.y * sign
+            val nz = faceNormal.z * sign
+            val newNormalOnB = Vector3f(nx, ny, nz)
             val posA = Vector3f()
             val posB = Vector3f()
             ManifoldPoints.getPositionWorldOnA(pointId, posA)
@@ -719,11 +772,12 @@ internal class TrackedLocalTerrainController(
                 posA.addLocal(shiftX, shiftY, shiftZ)
                 ManifoldPoints.setPositionWorldOnA(pointId, posA)
             }
-            val newDist = (posA.x - posB.x) * newNormalOnB.x +
-                (posA.y - posB.y) * newNormalOnB.y +
-                (posA.z - posB.z) * newNormalOnB.z
+            val newDist = (posA.x - posB.x) * nx +
+                (posA.y - posB.y) * ny +
+                (posA.z - posB.z) * nz
             ManifoldPoints.setNormalWorldOnB(pointId, newNormalOnB)
             ManifoldPoints.setDistance1(pointId, newDist)
+            rawNormalOnB.set(nx, ny, nz)
         }
 
         fun rampGateFor(

@@ -4551,9 +4551,13 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             this.handlePartDamaged(this)
             // 处理部件血量
             this.handlePartHealth()
-            this.updateOBB()
-            // Publish after the virtual call so subclasses can finish adjusting their boxes.
-            if (!level().isClientSide) VehiclePhysics.publishHullObbs(this)
+            // 物理托管载具在 VehiclePhysics.control 捕获期间的临时位移会在 control finally 中立即回滚并统一执行 updateOBB + publishHullObbs，
+            // 跳过此处被回滚前的冗余重算以避免单 Tick 重复 3 次全车 OBB 构建。
+            if (!VehiclePhysics.isCapturing(this)) {
+                this.updateOBB()
+                // Publish after the virtual call so subclasses can finish adjusting their boxes.
+                if (!level().isClientSide) VehiclePhysics.publishHullObbs(this)
+            }
         }
 
         if (level() is ServerLevel && VehicleConfig.VEHICLE_CHUNK_LOADING.get() && computed.keepChunkLoaded) {
@@ -4662,7 +4666,62 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     override fun canFreeze() = false
 
+    private var lastObbSignature1: Long = Long.MIN_VALUE
+    private var lastObbSignature2: Long = Long.MIN_VALUE
+    private var cachedBoneObbNamesSourceSize: Int = -1
+    private var cachedBoneObbNames: Set<String> = emptySet()
+
+    internal fun hasCustomUpdateObbOverride(): Boolean =
+        CUSTOM_UPDATE_OBB_CACHE.computeIfAbsent(this.javaClass) { cls: Class<*> ->
+            runCatching { cls.getMethod("updateOBB").declaringClass !== VehicleEntity::class.java }.getOrDefault(true)
+        }
+
+    private fun computeObbPoseSignature(): Pair<Long, Long> {
+        var h1 = 1469598103934665603L
+        h1 = h1 * 1099511628211L + java.lang.Double.doubleToRawLongBits(x)
+        h1 = h1 * 1099511628211L + java.lang.Double.doubleToRawLongBits(y)
+        h1 = h1 * 1099511628211L + java.lang.Double.doubleToRawLongBits(z)
+        h1 = h1 * 1099511628211L + java.lang.Float.floatToRawIntBits(yRot).toLong()
+        h1 = h1 * 1099511628211L + java.lang.Float.floatToRawIntBits(xRot).toLong()
+        h1 = h1 * 1099511628211L + java.lang.Float.floatToRawIntBits(roll).toLong()
+        val pq = physicsRotation
+        if (pq != null) {
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(pq.x).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(pq.y).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(pq.z).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(pq.w).toLong()
+        } else if (usesQuaternionBody()) {
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(bodyQuat.x).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(bodyQuat.y).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(bodyQuat.z).toLong()
+            h1 = h1 * 31L + java.lang.Float.floatToRawIntBits(bodyQuat.w).toLong()
+        }
+
+        var h2 = boneRuntime.currentPoseSignature(1f)
+        h2 = h2 * 31L + boneRuntime.modelGeneration
+        h2 = h2 * 31L + this.obb.size.toLong()
+        h2 = h2 * 31L + (if (sympatheticDetonated) 1L else 0L)
+        h2 = h2 * 31L + (if (physicsBoundsOnly) 1L else 0L)
+        h2 = h2 * 31L + java.lang.Float.floatToRawIntBits(rudderRot).toLong()
+        h2 = h2 * 31L + java.lang.Float.floatToRawIntBits(leftWheelRot).toLong()
+        h2 = h2 * 31L + java.lang.Float.floatToRawIntBits(rightWheelRot).toLong()
+        return h1 to h2
+    }
+
     open fun updateOBB() {
+        val useBaseFastSkip = !hasCustomUpdateObbOverride()
+        var sig1 = 0L
+        var sig2 = 0L
+        if (useBaseFastSkip && this.obbCache != null) {
+            val (s1, s2) = computeObbPoseSignature()
+            sig1 = s1
+            sig2 = s2
+            if (s1 == lastObbSignature1 && s2 == lastObbSignature2 &&
+                (!physicsBoundsOnly || boundsOrigin == position())
+            ) {
+                return
+            }
+        }
         // 骨骼驱动条目：每 tick 从骨架**当前姿态**取每个 cube 的世界空间盒子，
         // 因此会跟随父级骨骼（炮塔 yaw、炮管 pitch、动画）一起运动。
         val boneCubes = this.collectBoneObbCubes()
@@ -4755,12 +4814,32 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             relativePhysicsBounds = bounds.move(-x, -y, -z)
             boundingBox = bounds
         }
+        if (useBaseFastSkip) {
+            if (sig1 == 0L && sig2 == 0L) {
+                val (s1, s2) = computeObbPoseSignature()
+                lastObbSignature1 = s1
+                lastObbSignature2 = s2
+            } else {
+                lastObbSignature1 = sig1
+                lastObbSignature2 = sig2
+            }
+        }
     }
 
     /** 收集所有骨骼驱动条目需要的「骨骼名 -> 当前姿态世界空间盒子」。 */
     private fun collectBoneObbCubes(): Map<String, List<VehicleBoneRuntime.WorldBox>> {
-        if (this.obb.none { it.bone != null }) return emptyMap()
-        return this.boneRuntime.worldCubes(this.obb.mapNotNull { it.bone }.toSet())
+        val currentObbs = this.obb
+        if (currentObbs.size != cachedBoneObbNamesSourceSize) {
+            val names = LinkedHashSet<String>(currentObbs.size)
+            for (info in currentObbs) {
+                val b = info.bone
+                if (b != null) names.add(b)
+            }
+            cachedBoneObbNames = names
+            cachedBoneObbNamesSourceSize = currentObbs.size
+        }
+        if (cachedBoneObbNames.isEmpty()) return emptyMap()
+        return this.boneRuntime.worldCubes(cachedBoneObbNames)
     }
 
     /** 模型/骨骼缺失时，每个模型资源代际只告警一次。 */
@@ -5443,33 +5522,20 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getPlayerLookAtEntityOnVehicle(shooter: Entity, entityReach: Double, partialTick: Float): Entity? {
         val eye = getShootPosForHud(shooter, partialTick)
         val distance = entityReach * entityReach
-        var hitResult = TraceTool.pickNew(eye, 512.0, this)
-
         val viewVec = getShootVec(shooter, partialTick)
-        val toVec = eye.add(viewVec.x * entityReach, viewVec.y * entityReach, viewVec.z * entityReach)
-        val aabb = boundingBox.expandTowards(viewVec.scale(entityReach)).inflate(1.0)
-        val entityHitResult = ProjectileUtil.getEntityHitResult(
-            this, eye, toVec, aabb,
-            { p ->
-                !p!!.isSpectator
-                        && p.isAlive
-                        && SeekTool.BASIC_FILTER.test(p)
-                        && !p.type.`is`(ModTags.EntityTypes.DECOY)
-                        && SeekTool.NOT_IN_SMOKE.test(p)
-                        && p !== shooter
-                        && p.vehicle != shooter.vehicle
-                        && (p !is Projectile)
-            }, distance
-        )
-        if (entityHitResult != null) {
-            hitResult = entityHitResult
+        val entityHitResult = TraceTool.raycastClosestEntitySegmented(
+            this, eye, viewVec, entityReach, 1.0, distance
+        ) { p ->
+            !p.isSpectator
+                    && p.isAlive
+                    && SeekTool.BASIC_FILTER.test(p)
+                    && !p.type.`is`(ModTags.EntityTypes.DECOY)
+                    && SeekTool.NOT_IN_SMOKE.test(p)
+                    && p !== shooter
+                    && p.vehicle != shooter.vehicle
+                    && (p !is Projectile)
         }
-        if (hitResult.type == HitResult.Type.ENTITY) {
-            if (entityHitResult != null) {
-                return entityHitResult.entity
-            }
-        }
-        return null
+        return entityHitResult?.entity
     }
 
     /**
@@ -7060,6 +7126,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val LIFT_OFFSET: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
+
+        private val CUSTOM_UPDATE_OBB_CACHE = java.util.concurrent.ConcurrentHashMap<Class<*>, Boolean>()
 
         init {
             // 注册超视距同步排除：扫描 @ExcludeBvrSync 注解标记的 EntityDataAccessor 字段

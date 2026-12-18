@@ -69,6 +69,34 @@ class BeltLoopSpec(
     /** Contactable spans: front incline, one per adjacent anchor pair, rear incline. */
     val spanCount: Int get() = anchors.size + 1
 
+    /** Precomputed static upper-run geometry (fixed to hull, independent of wheel droops and terrain). */
+    internal val staticUpperPoints: List<BeltPoint> by lazy { BeltLoopSolver.computeUpperPoints(this) }
+    internal val staticUpperChords: List<Pair<BeltPoint, BeltPoint>> by lazy { staticUpperPoints.zipWithNext() }
+    internal val staticUpperLength: Double by lazy {
+        var sum = 0.0
+        for (i in 0 until staticUpperPoints.lastIndex) {
+            sum += staticUpperPoints[i].distanceTo(staticUpperPoints[i + 1])
+        }
+        sum
+    }
+    internal val staticSupportVertices: List<BeltVertex> by lazy {
+        val pts = staticUpperPoints
+        if (pts.size <= 2) emptyList() else List(pts.size - 2) { idx ->
+            val i = idx + 1
+            val grad = ((pts[i] - pts[i - 1]).unitOrNull() ?: BeltPoint.ZERO) -
+                ((pts[i + 1] - pts[i]).unitOrNull() ?: BeltPoint.ZERO)
+            BeltVertex(BeltVertexKind.SUPPORT, idx, pts[i], grad)
+        }
+    }
+    internal val staticFrontUpperInDir: BeltPoint by lazy {
+        val pts = staticUpperPoints
+        (pts.last() - pts[pts.size - 2]).unitOrNull() ?: BeltPoint.ZERO
+    }
+    internal val staticRearUpperOutDir: BeltPoint by lazy {
+        val pts = staticUpperPoints
+        (pts[1] - pts[0]).unitOrNull() ?: BeltPoint.ZERO
+    }
+
     /** Taut loop length at the bind pose without terrain, metres. */
     val restTautLength: Double by lazy { BeltLoopSolver.taut(this, DoubleArray(anchors.size), BeltObstacles.NONE).length }
 
@@ -79,7 +107,7 @@ class BeltLoopSpec(
      * its length; [restSagM] belongs to the longest span.
      */
     val restSlack: Double by lazy {
-        val spans = BeltLoopSolver.taut(this, DoubleArray(anchors.size), BeltObstacles.NONE).upperChords
+        val spans = staticUpperChords
         val longest = spans.maxOfOrNull { it.first.distanceTo(it.second) } ?: return@lazy 0.0
         if (longest <= 0.0 || restSagM == 0.0) return@lazy 0.0
         val scale = restSagM / (longest * longest)
@@ -89,7 +117,7 @@ class BeltLoopSpec(
     }
 
     /** Physical belt length `L0`: rest taut length plus rest slack, metres. */
-    val beltLength: Double get() = fixedBeltLengthM ?: (restTautLength + restSlack)
+    val beltLength: Double by lazy { fixedBeltLengthM ?: (restTautLength + restSlack) }
 
     /** Constant shoe pitch, metres. */
     val pitch: Double get() = beltLength / linkCount
@@ -144,20 +172,36 @@ internal class BeltPulley(val kind: BeltVertexKind, val index: Int, val center: 
 
 /** Straight pieces of one contactable span: [start] on its first pulley, crests, [end] on the next pulley. */
 internal class BeltSpan(val start: BeltPoint, val crests: List<BeltPoint>, val end: BeltPoint) {
-    val points: List<BeltPoint> get() = listOf(start) + crests + listOf(end)
+    val points: List<BeltPoint> by lazy(LazyThreadSafetyMode.NONE) {
+        if (crests.isEmpty()) listOf(start, end) else buildList(crests.size + 2) {
+            add(start)
+            addAll(crests)
+            add(end)
+        }
+    }
 
     /** Direction of the first non-degenerate piece. */
     fun firstDirection(): BeltPoint {
-        val all = points
-        for (index in 1 until all.size) (all[index] - all[index - 1]).unitOrNull()?.let { return it }
-        return BeltPoint.ZERO
+        if (crests.isEmpty()) return (end - start).unitOrNull() ?: BeltPoint.ZERO
+        (crests[0] - start).unitOrNull()?.let { return it }
+        for (i in 1 until crests.size) (crests[i] - crests[i - 1]).unitOrNull()?.let { return it }
+        return (end - crests.last()).unitOrNull() ?: BeltPoint.ZERO
     }
 
     /** Direction of the last non-degenerate piece. */
     fun lastDirection(): BeltPoint {
-        val all = points
-        for (index in all.lastIndex downTo 1) (all[index] - all[index - 1]).unitOrNull()?.let { return it }
-        return BeltPoint.ZERO
+        if (crests.isEmpty()) return (end - start).unitOrNull() ?: BeltPoint.ZERO
+        (end - crests.last()).unitOrNull()?.let { return it }
+        for (i in crests.lastIndex downTo 1) (crests[i] - crests[i - 1]).unitOrNull()?.let { return it }
+        return (crests[0] - start).unitOrNull() ?: BeltPoint.ZERO
+    }
+
+    fun pieceLengthSum(): Double {
+        if (crests.isEmpty()) return start.distanceTo(end)
+        var sum = start.distanceTo(crests[0])
+        for (i in 1 until crests.size) sum += crests[i - 1].distanceTo(crests[i])
+        sum += crests.last().distanceTo(end)
+        return sum
     }
 }
 
@@ -192,14 +236,11 @@ class BeltTautLoop internal constructor(
         }
 
     /** `dL/ds_i` for each anchor's droop `s_i` (positive down), dimensionless. */
-    val droopGradient: DoubleArray
-        get() {
-            val result = DoubleArray(spec.anchors.size)
-            for (vertex in vertices) {
-                if (vertex.kind == BeltVertexKind.ANCHOR) result[vertex.index] = -vertex.gradient.y
-            }
-            return result
+    val droopGradient: DoubleArray = DoubleArray(spec.anchors.size).also { result ->
+        for (vertex in vertices) {
+            if (vertex.kind == BeltVertexKind.ANCHOR) result[vertex.index] = -vertex.gradient.y
         }
+    }
 
     /** Length still held as slack, metres; negative when the belt is stretched. */
     val slack: Double get() = spec.beltLength - length
@@ -254,11 +295,11 @@ object BeltLoopSolver {
             spans = solveSpans(pulleys, obstacles)
         }
 
-        // Upper run: rear guide -> supports -> front guide, all fixed to the hull.
-        val upperPoints = upperPoints(spec)
-        val upperChords = upperPoints.zipWithNext()
+        // Upper run: rear guide -> supports -> front guide, all fixed to the hull (precomputed on spec).
+        val upperPoints = spec.staticUpperPoints
+        val upperChords = spec.staticUpperChords
 
-        var length = 0.0
+        var length = spec.staticUpperLength
         length += clockwiseSweep(spec.frontGuide, upperPoints.last(), spans.first().start) * spec.frontGuide.radius
         length += clockwiseSweep(spec.rearGuide, spans.last().end, upperPoints.first()) * spec.rearGuide.radius
         for (index in anchors.indices) {
@@ -267,47 +308,47 @@ object BeltLoopSolver {
             length += clockwiseSweep(circle, spans[index].end, spans[index + 1].start) * wrapRadius
         }
         for (span in spans) {
-            for ((from, to) in span.points.zipWithNext()) length += from.distanceTo(to)
+            length += span.pieceLengthSum()
         }
-        for ((from, to) in upperChords) length += from.distanceTo(to)
 
-        val crests = ArrayList<BeltCrest>()
-        val vertices = ArrayList<BeltVertex>()
-        for ((spanIndex, span) in spans.withIndex()) {
-            val chord = span.end - span.start
-            val chordLength = chord.length()
-            val along = chord.unitOrNull()
-            val points = span.points
-            for (crestIndex in span.crests.indices) {
-                val position = crestIndex + 1
-                val point = points[position]
-                val gradient = direction(points[position - 1], point) - direction(point, points[position + 1])
-                vertices += BeltVertex(BeltVertexKind.CREST, spanIndex, point, gradient)
-                val relative = point - span.start
-                val station = if (along == null || chordLength <= 0.0) 0.0 else relative.dot(along) / chordLength
-                val depth = if (along == null) 0.0 else relative.dot(along.rightNormal())
-                crests += BeltCrest(spanIndex, point, station.coerceIn(0.0, 1.0), depth)
+        val crests = if (obstacles === BeltObstacles.NONE) emptyList() else ArrayList<BeltCrest>()
+        val vertices = ArrayList<BeltVertex>(anchors.size + upperPoints.size + 4)
+        if (obstacles !== BeltObstacles.NONE) {
+            val mutableCrests = crests as ArrayList<BeltCrest>
+            for ((spanIndex, span) in spans.withIndex()) {
+                if (span.crests.isEmpty()) continue
+                val chord = span.end - span.start
+                val chordLength = chord.length()
+                val along = chord.unitOrNull()
+                val points = span.points
+                for (crestIndex in span.crests.indices) {
+                    val position = crestIndex + 1
+                    val point = points[position]
+                    val gradient = direction(points[position - 1], point) - direction(point, points[position + 1])
+                    vertices += BeltVertex(BeltVertexKind.CREST, spanIndex, point, gradient)
+                    val relative = point - span.start
+                    val station = if (along == null || chordLength <= 0.0) 0.0 else relative.dot(along) / chordLength
+                    val depth = if (along == null) 0.0 else relative.dot(along.rightNormal())
+                    mutableCrests += BeltCrest(spanIndex, point, station.coerceIn(0.0, 1.0), depth)
+                }
             }
         }
         for (index in anchors.indices) {
             val gradient = spans[index].lastDirection() - spans[index + 1].firstDirection()
             vertices += BeltVertex(BeltVertexKind.ANCHOR, index, pulleys[index + 1].center, gradient)
         }
-        val frontGradient = direction(upperPoints[upperPoints.size - 2], upperPoints.last()) - spans.first().firstDirection()
+        val frontGradient = spec.staticFrontUpperInDir - spans.first().firstDirection()
         vertices += BeltVertex(BeltVertexKind.FRONT_GUIDE, 0, spec.frontGuide.center, frontGradient)
-        val rearGradient = spans.last().lastDirection() - direction(upperPoints[0], upperPoints[1])
+        val rearGradient = spans.last().lastDirection() - spec.staticRearUpperOutDir
         vertices += BeltVertex(BeltVertexKind.REAR_GUIDE, 0, spec.rearGuide.center, rearGradient)
-        for (index in 1 until upperPoints.lastIndex) {
-            val gradient = direction(upperPoints[index - 1], upperPoints[index]) -
-                direction(upperPoints[index], upperPoints[index + 1])
-            vertices += BeltVertex(BeltVertexKind.SUPPORT, index - 1, upperPoints[index], gradient)
-        }
+        vertices.addAll(spec.staticSupportVertices)
 
+        val wrappedList = List(wrapped.size) { wrapped[it] }
         return BeltTautLoop(
             spec = spec,
             pulleys = pulleys,
             spans = spans,
-            wrapped = wrapped.toList(),
+            wrapped = wrappedList,
             frontGuideTop = upperPoints.last(),
             rearGuideTop = upperPoints.first(),
             length = length,
@@ -372,32 +413,65 @@ object BeltLoopSolver {
      * Returns the two tangent points. Falls back to the centres when one circle
      * contains the other (no outer tangent exists).
      */
+    /**
+     * Algebraic outer tangent from circle (p, rp) to circle (q, rq), both on the loop
+     * interior (right) side of the travel direction; zero radii are points.
+     * Avoids `atan2`, `acos`, `sin`, `cos` and array allocations via direct vector rotation.
+     */
     internal fun tangent(p: BeltPoint, rp: Double, q: BeltPoint, rq: Double): Pair<BeltPoint, BeltPoint> {
-        val offset = q - p
-        val distance = offset.length()
-        if (distance <= 1.0e-12) return p to q
-        val cosine = (rp - rq) / distance
+        val dy = q.y - p.y
+        val dz = q.z - p.z
+        val distSq = dy * dy + dz * dz
+        if (distSq <= 1.0e-24) return p to q
+        val distance = kotlin.math.sqrt(distSq)
+        val dr = rp - rq
+        val cosine = dr / distance
         if (abs(cosine) > 1.0) return p to q
-        val base = atan2(offset.y, offset.z)
-        val spread = acos(cosine)
-        var best: Pair<BeltPoint, BeltPoint>? = null
+        val invDist = 1.0 / distance
+        // Unit vector along p -> q in (y, z): u = (sin(base), cos(base)) = (uy, uz)
+        val uy = dy * invDist
+        val uz = dz * invDist
+        val sine = if (dr == 0.0) 1.0 else kotlin.math.sqrt((1.0 - cosine * cosine).coerceAtLeast(0.0))
+
+        // angle1 = base + spread => sin(base+spread) = uy*cos + uz*sin, cos(base+spread) = uz*cos - uy*sin
+        // angle2 = base - spread => sin(base-spread) = uy*cos - uz*sin, cos(base-spread) = uz*cos + uy*sin
+        var bestStart = p
+        var bestEnd = q
         var bestScore = Double.NEGATIVE_INFINITY
-        for (angle in doubleArrayOf(base + spread, base - spread)) {
-            // n is the outward (left) normal of the travel direction.
-            val normal = BeltPoint(sin(angle), cos(angle))
-            val start = p + normal * rp
-            val end = q + normal * rq
-            val travel = (end - start).unitOrNull() ?: offset.unitOrNull() ?: continue
-            val score = normal.dot(travel.rightNormal() * -1.0)
+
+        for (branch in 0..1) {
+            val s = if (branch == 0) sine else -sine
+            val ny = uy * cosine + uz * s
+            val nz = uz * cosine - uy * s
+            val startY = p.y + ny * rp
+            val startZ = p.z + nz * rp
+            val endY = q.y + ny * rq
+            val endZ = q.z + nz * rq
+            val tdy = endY - startY
+            val tdz = endZ - startZ
+            val tLenSq = tdy * tdy + tdz * tdz
+            val ty: Double
+            val tz: Double
+            if (tLenSq > 1.0e-24) {
+                val invT = 1.0 / kotlin.math.sqrt(tLenSq)
+                ty = tdy * invT
+                tz = tdz * invT
+            } else {
+                ty = uy
+                tz = uz
+            }
+            // rightNormal of (ty, tz) is (-tz, ty); -rightNormal is (tz, -ty)
+            val score = ny * tz - nz * ty
             if (score > bestScore) {
                 bestScore = score
-                best = start to end
+                bestStart = BeltPoint(startY, startZ)
+                bestEnd = BeltPoint(endY, endZ)
             }
         }
-        return best ?: (p to q)
+        return if (bestScore.isFinite()) bestStart to bestEnd else (p to q)
     }
 
-    private fun upperPoints(spec: BeltLoopSpec): List<BeltPoint> {
+    internal fun computeUpperPoints(spec: BeltLoopSpec): List<BeltPoint> {
         val front = spec.frontGuide
         val rear = spec.rearGuide
         if (spec.supports.isEmpty()) {

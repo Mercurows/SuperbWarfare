@@ -56,8 +56,18 @@ internal object DynamicLightCollector {
             submit(light)
         }
         for (light in fireLights.values) submit(light)
+        if (draws.size > MAX_SINGLE_PASS_LIGHTS) {
+            // 百车同时开火/爆炸时按视觉权重截取单 Pass 最显著的 64 盏光源，杜绝多批次全屏 Overdraw 掉帧
+            draws.sortByDescending { d ->
+                val dist = kotlin.math.sqrt(d.point.lengthSqr()).toFloat()
+                (if (d.firstPerson) 1000f else 0f) + (d.strength * d.light.radius) / (dist + 4f)
+            }
+            return ArrayList(draws.subList(0, MAX_SINGLE_PASS_LIGHTS))
+        }
         return draws
     }
+
+    private const val MAX_SINGLE_PASS_LIGHTS = 64
 
     /** 投影包围盒而非枪口中心，因此屏幕外枪口仍能照到画面内的墙。近裁剪相交时保守覆盖全屏。 */
     private fun screenBounds(view: Matrix4f, projection: Matrix4f, x: Float, y: Float, z: Float,

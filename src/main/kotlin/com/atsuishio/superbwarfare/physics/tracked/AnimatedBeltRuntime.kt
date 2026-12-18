@@ -55,12 +55,15 @@ import com.jme3.bullet.MultiBody
 import com.jme3.bullet.MultiBodySpace
 import com.jme3.bullet.collision.ContactPointFlag
 import com.jme3.bullet.collision.ManifoldPoints
+import com.jme3.bullet.collision.PersistentManifolds
 import com.jme3.bullet.collision.PhysicsCollisionObject
+import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.bullet.collision.shapes.CollisionShape
 import com.jme3.bullet.collision.shapes.HullCollisionShape
 import com.jme3.bullet.objects.MultiBodyCollider
 import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Quaternionf
@@ -167,6 +170,7 @@ internal class AnimatedBeltRuntime(
     private var stepAxle = Vec3(1.0, 0.0, 0.0)
     private var stepUp = Vec3(0.0, 1.0, 0.0)
     private var stepBaseVel = Vec3.ZERO
+    private var stepCrestingUnload = false
 
     private val beltTravel = DoubleArray(TrackedSide.entries.size)
     private val lastBeltSpeed = DoubleArray(TrackedSide.entries.size)
@@ -183,6 +187,8 @@ internal class AnimatedBeltRuntime(
     private var airborneSeconds = 0.0
     private var externalImpulseCooldownS = 0.0
     private var stepHadSlopedContact = false
+    private val contactNormalScratch = Vector3f()
+    private val wheelLayoutsByColliderId = HashMap<Long, SideLayout>(32)
 
     /** Diagnostics-only toggle; tests may force collision-shape snapshots without a viewer player. */
     @Volatile internal var captureCollisionForDiagnostics = false
@@ -263,6 +269,26 @@ internal class AnimatedBeltRuntime(
         val supportYZ: List<Double>,
     ) {
         val droops = DoubleArray(roads.size)
+        val cachedBareDroops = DoubleArray(roads.size) { Double.NaN }
+        var cachedBareLoop: BeltTautLoop? = null
+
+        fun resolveBareLoop(): BeltTautLoop {
+            val existing = cachedBareLoop
+            if (existing != null) {
+                var clean = true
+                for (i in droops.indices) {
+                    if (abs(droops[i] - cachedBareDroops[i]) > 1.5e-4) {
+                        clean = false
+                        break
+                    }
+                }
+                if (clean) return existing
+            }
+            val solved = BeltLoopSolver.taut(loopSpec, droops, BeltObstacles.NONE)
+            System.arraycopy(droops, 0, cachedBareDroops, 0, droops.size)
+            cachedBareLoop = solved
+            return solved
+        }
         val wheelNormalImpulses = DoubleArray(wheels.size)
         val wheelSupportImpulses = DoubleArray(wheels.size)
         val wheelNormalStamps = arrayOfNulls<SubstepStamp>(wheels.size)
@@ -285,6 +311,10 @@ internal class AnimatedBeltRuntime(
         var path: BeltPathTraction? = null
         var patches: List<BeltSurfaceContact> = emptyList()
         var lastLoop: BeltTautLoop? = null
+        var lastSubmittedBeltLoop: BeltTautLoop? = null
+        var softBeltActive: Boolean = false
+        var hardBeltActive: Boolean = false
+        val damperActive = BooleanArray(roads.size)
         var lastWorldCrests: List<Vec3> = emptyList()
         var lastSoftBeltImpulseNs = 0.0
         var lastHardBeltImpulseNs = 0.0
@@ -523,16 +553,10 @@ internal class AnimatedBeltRuntime(
     }
 
     private fun createColliders() {
+        wheelLayoutsByColliderId.clear()
         chassis = tree.addBaseCollider(hullShape)
         configure(chassis, "sbw_chassis", CollisionGroups.CHASSIS, chassisMask, vehicle.settings.friction)
         chassis.onBodyEvent<PhysicsBodyEvent.ConceivedContact> { event ->
-            if (event.other.collisionGroup and terrainCollisionGroup != 0) {
-                val pointId = event.selfPoint.nativePointId()
-                localTerrain?.adjustInternalEdgeContact(event.other, pointId, event.selfPoint.objectIndex == 0)
-                if (!overturned) ManifoldPoints.setCombinedFriction(pointId, HULL_TERRAIN_FRICTION)
-            }
-        }
-        chassis.onCollideProcessed { event ->
             if (event.other.collisionGroup and terrainCollisionGroup != 0) {
                 val pointId = event.selfPoint.nativePointId()
                 localTerrain?.adjustInternalEdgeContact(event.other, pointId, event.selfPoint.objectIndex == 0)
@@ -559,10 +583,8 @@ internal class AnimatedBeltRuntime(
                     terrainCollisionGroup,
                     wheelFriction,
                 )
+                wheelLayoutsByColliderId[collider.nativeId()] = layout
                 collider.onBodyEvent<PhysicsBodyEvent.ConceivedContact> { event ->
-                    applyWheelContact(layout, event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
-                }
-                collider.onCollideProcessed { event ->
                     applyWheelContact(layout, event.other, event.selfPoint.nativePointId(), event.selfPoint.objectIndex == 0)
                 }
                 collider.onResolvedContact { event ->
@@ -837,6 +859,7 @@ internal class AnimatedBeltRuntime(
             supportRise = rawRise,
             aheadTerrainRise = aheadRise,
         )
+        stepCrestingUnload = crestingUnload
 
         var leftMeasuredSpeed = centerSpeed
         var rightMeasuredSpeed = centerSpeed
@@ -866,6 +889,22 @@ internal class AnimatedBeltRuntime(
                 )
             }
             driveWasPowered = command.powered
+            val groundedAny = frontGrounded || rearGrounded
+            val hullPitchSin = if (groundedAny) forward.y().coerceIn(-0.85, 0.85) else 0.0
+            val effectiveSlopeSin = when {
+                crestingUnload -> 0.0
+                command.throttle > 0.02f -> {
+                    // 前导轮刚触及缓坡脚（rawRise > 0.015 或本步有斜面接触）时提前结合前方坡面与车身仰角，消除后 5 对平地轮对入坡坡度的稀释滞后
+                    val leadTouch = if ((rawRise > 0.015 || stepHadSlopedContact) && aheadRise > rawRise) {
+                        min(aheadRise * 0.90, rawRise + 0.35)
+                    } else {
+                        0.0
+                    }
+                    maxOf(rawRise, leadTouch, hullPitchSin * 0.88)
+                }
+                command.throttle < -0.02f -> min(rawRise, hullPitchSin * 0.88)
+                else -> rawRise
+            }
             val tx = transmission.step(
                 GroundTransmissionInput(
                     throttle = command.throttle.toDouble(),
@@ -873,7 +912,7 @@ internal class AnimatedBeltRuntime(
                     brake = command.brake,
                     powered = command.powered,
                     forwardSpeedMps = centerSpeed,
-                    forwardSlopeSin = if (crestingUnload) 0.0 else rawRise,
+                    forwardSlopeSin = effectiveSlopeSin,
                     groundedFraction = groundedFraction,
                     dt = dt,
                 ),
@@ -886,13 +925,14 @@ internal class AnimatedBeltRuntime(
             }
             val pivotSteer = command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
             val baseMaxDriveTorque = spec.drivetrain.maxDriveTorqueNm
-            val sideTorqueFromTx = tx.maxWheelTorqueNm * 0.55
+            val sideTorqueShare = if (abs(effectiveSlopeSin) > 0.04) 0.68 else 0.55
+            val sideTorqueFromTx = tx.maxWheelTorqueNm * sideTorqueShare
             val dynamicSideDriveTorque = if (pivotSteer) {
                 max(sideTorqueFromTx, baseMaxDriveTorque * 0.65)
             } else {
                 max(sideTorqueFromTx, baseMaxDriveTorque * 0.30)
             }
-            val slopeAccelFloor = if (abs(rawRise) > 0.06) min(spec.drivetrain.accelMps2 ?: 4.5, 3.0) else 1.35
+            val slopeAccelFloor = if (abs(effectiveSlopeSin) > 0.05) min(spec.drivetrain.accelMps2 ?: 4.5, 3.4) else 1.35
             val effectiveAccel = if (abs(effectiveCommand.throttle) > 0.02f && !effectiveCommand.brake) {
                 max(tx.availableAccelMps2, slopeAccelFloor)
             } else {
@@ -910,7 +950,7 @@ internal class AnimatedBeltRuntime(
             )
             currentDemand = TrackedContactKernel.resolve(
                 driveController, effectiveCommand, effectiveDrivetrain, dt, travelSpeeds,
-                supportRise = if (crestingUnload) 0.0 else rawRise,
+                supportRise = effectiveSlopeSin,
                 hullSpeedMps = centerSpeed,
                 unilateralDrive = true,
             )
@@ -1083,48 +1123,64 @@ internal class AnimatedBeltRuntime(
             }
             layout.group.setDriveDirection(driveSign, TrackedContactDrive.ACTIVE_DRIVE_ROLLING_RATIO)
             // Read live prismatic droops (positive downward from restCenter).
+            val bp = base.position()
             for (i in layout.roads.indices) {
                 val road = layout.roads[i]
                 val worldPos = kin.position(road.link)
-                val q = (worldPos.subtract(base.position())).dot(up) - road.restCenter.y
+                val q = (worldPos.x() - bp.x()) * up.x() +
+                    (worldPos.y() - bp.y()) * up.y() +
+                    (worldPos.z() - bp.z()) * up.z() - road.restCenter.y
                 layout.droops[i] = -q
                 val damperRow = layout.damperRows.getOrNull(i)
                 val resolvedSusp = layout.resolvedSuspensions.getOrNull(i)
                 if (damperRow != null && resolvedSusp != null && !resolvedSusp.rigid && resolvedSusp.extraReboundDampingNsPerM > 1.0) {
                     val qJoint = if (road.link < jointPositions.size) jointPositions[road.link] else q
                     val qdJoint = if (road.link < jointVelocities.size) jointVelocities[road.link] else 0.0
-                    GroundDynamicsControl.updateAsymmetricSuspensionRow(
-                        row = damperRow,
-                        link = road.link,
-                        q = qJoint,
-                        qd = qdJoint,
-                        limitUpM = resolvedSusp.limitUpM,
-                        stiffnessNPerM = resolvedSusp.stiffnessNPerM,
-                        extraReboundDampingNsPerM = resolvedSusp.extraReboundDampingNsPerM,
-                        maxForceN = resolvedSusp.maxForceN,
-                        dt = dt,
-                        horizSpeedMps = horizSpeedMps,
-                    )
+                    val bumpStart = resolvedSusp.limitUpM * GroundDynamicsControl.BUMP_STOP_START_FRACTION
+                    val wouldActivate = horizSpeedMps > GroundDynamicsControl.REBOUND_MIN_HORIZ_SPEED_MPS &&
+                        ((resolvedSusp.limitUpM > 0.02 && qJoint > bumpStart && qdJoint > 0.35) ||
+                            qdJoint < -GroundDynamicsControl.REBOUND_DEADBAND_MPS)
+                    if (!wouldActivate && !layout.damperActive[i]) {
+                        // Damper row already inactive and neither in bump zone nor rebounding: skip JNI deactivateRow
+                    } else {
+                        layout.damperActive[i] = GroundDynamicsControl.updateAsymmetricSuspensionRow(
+                            row = damperRow,
+                            link = road.link,
+                            q = qJoint,
+                            qd = qdJoint,
+                            limitUpM = resolvedSusp.limitUpM,
+                            stiffnessNPerM = resolvedSusp.stiffnessNPerM,
+                            extraReboundDampingNsPerM = resolvedSusp.extraReboundDampingNsPerM,
+                            maxForceN = resolvedSusp.maxForceN,
+                            dt = dt,
+                            horizSpeedMps = horizSpeedMps,
+                        )
+                    }
                 }
             }
 
-            val bare = BeltLoopSolver.taut(layout.loopSpec, layout.droops, BeltObstacles.NONE)
+            val bare = layout.resolveBareLoop()
             val probeStart = System.nanoTime()
             val planeX = layout.compiled.belt.centerPlaneX
             val halfThickness = layout.compiled.belt.halfThicknessM
-            val bounds = BeltTerrainProbe.searchBounds(
-                layout.loopSpec, layout.droops, basePos, rotD,
-                planeX, config.contactHalfWidthM, halfThickness,
-            )
+            val uniformFlatSurface = localTerrain != null && surface?.isUniformFlat == true
+            val bounds = if (uniformFlatSurface) {
+                AABB(basePos.x - 1.0, basePos.y - 3.5, basePos.z - 1.0, basePos.x + 1.0, basePos.y + 2.5, basePos.z + 1.0)
+            } else {
+                BeltTerrainProbe.searchBounds(
+                    layout.loopSpec, layout.droops, basePos, rotD,
+                    planeX, config.contactHalfWidthM, halfThickness,
+                )
+            }
             val probe = if (localTerrain != null) {
-                if (surface != null) {
+                if (uniformFlatSurface || surface == null) {
+                    BeltProbeResult.EMPTY
+                } else {
                     BeltTerrainProbe.probeSurface(
                         layout.loopSpec, layout.droops, basePos, rotD,
                         planeX, config.contactHalfWidthM, halfThickness,
                         config.crestContactMarginM, surface, bounds = bounds, bareLoop = bare,
                     )
-                } else {
-                    BeltProbeResult.EMPTY
                 }
             } else {
                 val boxes = level.terrainManager.installedBoxes(bounds).boxes
@@ -1147,8 +1203,8 @@ internal class AnimatedBeltRuntime(
             val assisting = currentDemand.state == TrackedDriveController.DriveState.DRIVE && target != 0.0 &&
                 command.powered && (command.throttle != 0f || command.steer != 0f) && !crestingUnload
             // 纯平地高速（>10 m/s）着陆抬头时，防止 SupportMotion 接触测速偏高经 BeltPathTraction 放大为幽灵加速；
-            // 所有斜坡（abs(rawRise) > 0.06）及 10 m/s 以下的 1 格宽平台连续爬坡均保持完整路径牵引不限幅。
-            val flatHighSpeedLanding = abs(rawRise) <= 0.06 && abs(centerSpeed) > 10.0
+            // 所有斜坡（abs(rawRise) > 0.06）及连续缓坡的 1 格宽平台（aheadRise > 0.06 || nearbyGrade）均保持完整路径牵引不限幅。
+            val flatHighSpeedLanding = abs(rawRise) <= 0.06 && aheadRise <= 0.06 && !nearbyGrade && abs(centerSpeed) > 10.0
             val pathTarget = if (flatHighSpeedLanding) {
                 val flatStepCap = (effectiveDrivetrain.accelMps2 ?: spec.drivetrain.accelMps2 ?: 3.5) * dt
                 val hullSideSpeed = centerSpeed + (base.angularVelocity().cross(axle).dot(forward)) * layout.compiled.belt.centerPlaneX
@@ -1169,6 +1225,26 @@ internal class AnimatedBeltRuntime(
             updateCrestRows(layout, loop, probe, rotD, dt, maxCrestImpulse, target)
         }
 
+        // 单车/少车场景（活跃流形 < 64，走单线程窄相而非 SparkCollisionDispatcherMt 全点回放）下，
+        // 直接在此同步本车持久接触点速度目标，彻底取代昂贵的 onCollideProcessed -> snapshotContact JNI 回调。
+        space?.let { activeSpace ->
+            val smallManifolds = singleThreadActiveManifolds(activeSpace, level.substepStamp)
+            if (smallManifolds != null && wheelLayoutsByColliderId.isNotEmpty()) {
+                for (m in smallManifolds) {
+                    val idA = PersistentManifolds.getBodyAId(m)
+                    val idB = PersistentManifolds.getBodyBId(m)
+                    val layoutA = wheelLayoutsByColliderId[idA]
+                    val layoutB = if (layoutA == null) wheelLayoutsByColliderId[idB] else null
+                    val wheelLayout = layoutA ?: layoutB ?: continue
+                    val wheelIsA = layoutA != null
+                    val other = PhysicsCollisionObject.findInstance(if (wheelIsA) idB else idA) ?: continue
+                    for (pt in PersistentManifolds.listPointIds(m)) {
+                        applyWheelContact(wheelLayout, other, pt, wheelIsA)
+                    }
+                }
+            }
+        }
+
         lastProbeNanos = probeAccumNanos
         lastPrepareNanos = System.nanoTime() - startNanos
         return true
@@ -1178,10 +1254,21 @@ internal class AnimatedBeltRuntime(
         val softRow = layout.softBeltRow ?: return
         val hardRow = layout.hardBeltRow ?: return
         if (anchored || overturned) {
-            softRow.deactivateRow()
-            hardRow.deactivateRow()
+            if (layout.softBeltActive) {
+                softRow.deactivateRow()
+                layout.softBeltActive = false
+            }
+            if (layout.hardBeltActive) {
+                hardRow.deactivateRow()
+                layout.hardBeltActive = false
+            }
+            layout.lastSubmittedBeltLoop = null
             return
         }
+        if (loop === layout.lastSubmittedBeltLoop) {
+            return
+        }
+        layout.lastSubmittedBeltLoop = loop
         val grad = loop.droopGradient
         var maxAbsGrad = 0.0
         for (value in grad) {
@@ -1189,8 +1276,14 @@ internal class AnimatedBeltRuntime(
             if (a > maxAbsGrad) maxAbsGrad = a
         }
         if (maxAbsGrad <= GRADIENT_EPSILON) {
-            softRow.deactivateRow()
-            hardRow.deactivateRow()
+            if (layout.softBeltActive) {
+                softRow.deactivateRow()
+                layout.softBeltActive = false
+            }
+            if (layout.hardBeltActive) {
+                hardRow.deactivateRow()
+                layout.hardBeltActive = false
+            }
             return
         }
         val softGap = loop.slack
@@ -1201,8 +1294,10 @@ internal class AnimatedBeltRuntime(
                 config.stretchStiffnessNPerM, config.dampingNsPerM,
                 0.0, config.maxTensionN * dt, 0.0,
             )
-        } else {
+            layout.softBeltActive = true
+        } else if (layout.softBeltActive) {
             softRow.deactivateRow()
+            layout.softBeltActive = false
         }
         if (hardGap < BELT_LOOKAHEAD_M) {
             hardRow.updateJointRow(
@@ -1210,8 +1305,10 @@ internal class AnimatedBeltRuntime(
                 0.0, 0.0,
                 0.0, config.maxTensionN * 2.0 * dt, 0.0,
             )
-        } else {
+            layout.hardBeltActive = true
+        } else if (layout.hardBeltActive) {
             hardRow.deactivateRow()
+            layout.hardBeltActive = false
         }
     }
 
@@ -1354,15 +1451,23 @@ internal class AnimatedBeltRuntime(
         wheelIsA: Boolean,
     ) {
         if (other.collisionGroup and terrainCollisionGroup == 0) return
-        val faceY = localTerrain?.adjustInternalEdgeContact(other, pointId, wheelIsA) ?: 0f
+        val rawNormal = contactNormalScratch
+        val lt = localTerrain
+        val faceY = if (lt != null) {
+            lt.adjustInternalEdgeAndReadNormal(other, pointId, wheelIsA, if (passiveWheels) null else rawNormal)
+        } else {
+            if (!passiveWheels) {
+                ManifoldPoints.getNormalWorldOnB(pointId, rawNormal)
+                val len = rawNormal.length()
+                if (len > 1.0e-6f) rawNormal.divideLocal(len) else rawNormal.zero()
+            }
+            0f
+        }
         if (passiveWheels) return
-        val rawNormal = Vector3f()
-        ManifoldPoints.getNormalWorldOnB(pointId, rawNormal)
         if (rawNormal.lengthSquared() < 1.0e-8f) {
             clearContactMotion(pointId)
             return
         }
-        rawNormal.divideLocal(rawNormal.length())
         val nSupport = if (wheelIsA) {
             Vec3(rawNormal.x.toDouble(), rawNormal.y.toDouble(), rawNormal.z.toDouble())
         } else {
@@ -1394,10 +1499,24 @@ internal class AnimatedBeltRuntime(
         val effectiveTarget: Double
         val effectiveMu: Double
         if (supported) {
-            // Core ContactFriction.setDriveDirection(±1, rollingRatio) 已在求解器投影阶段从根本上
-            // 解除主动驱动时的双边反向手刹，接触点直接使用精确命令目标 rawTarget，
-            // 严禁虚抬 contactMotion 制造入坡/离坡幽灵加速。
-            effectiveTarget = rawTarget
+            // Core ContactFriction.setDriveDirection(±1, rollingRatio) 已解除主动驱动时的双边反向手刹；
+            // 当主动爬坡且前轮压入斜坡折角（悬架沿 stepUp 向上压缩使真实无滑移沿坡速度 v_z/cos(θ) 高于车身质心命令速度）时，
+            // 通过 driveContactTarget 补偿纯几何压缩投影增量，消除坡脚与连续缓坡重载前轮“假超速哑火”，平地与越顶严格退化为 rawTarget。
+            val steadyLimit = if (layout.side == TrackedSide.LEFT) demand.leftSteadySpeedMps else demand.rightSteadySpeedMps
+            effectiveTarget = if (!braking && demand.state == TrackedDriveController.DriveState.DRIVE &&
+                !stepCrestingUnload && nSupport.y < 0.995
+            ) {
+                TrackedContactDrive.driveContactTarget(
+                    commandedTargetMps = rawTarget,
+                    steadyLimitMps = steadyLimit,
+                    baseVel = stepBaseVel,
+                    normal = nSupport,
+                    tangent = preferred,
+                    upAxis = stepUp,
+                )
+            } else {
+                rawTarget
+            }
             effectiveMu = fullMu
         } else {
             // Steep lip / block edge: grant bounded upward grouser bite only when commanding
@@ -1421,13 +1540,22 @@ internal class AnimatedBeltRuntime(
             return
         }
         ManifoldPoints.setCombinedFriction(pointId, effectiveMu.toFloat())
-        TrackedContactDrive.setFrictionFrame(pointId, frame)
+        val currentFlags = ManifoldPoints.getFlags(pointId)
+        val frameUnchanged = TrackedContactDrive.setFrictionFrame(pointId, frame, currentFlags)
         // Verified in Core WeightedRowTest: sign = +1 when wheel is bodyA, -1 when wheel is bodyB.
         val sign = if (wheelIsA) 1.0 else -1.0
-        val desired = preferred.scale(effectiveTarget * sign)
-        ManifoldPoints.setContactMotion1(pointId, desired.dot(frame.dir1).toFloat())
-        ManifoldPoints.setContactMotion2(pointId, desired.dot(frame.dir2).toFloat())
-        ManifoldPoints.setFlags(pointId, ManifoldPoints.getFlags(pointId) or ContactPointFlag.LATERAL_FRICTION)
+        val dx = preferred.x * effectiveTarget * sign
+        val dy = preferred.y * effectiveTarget * sign
+        val dz = preferred.z * effectiveTarget * sign
+        val motion1 = (dx * frame.dir1.x + dy * frame.dir1.y + dz * frame.dir1.z).toFloat()
+        val motion2 = (dx * frame.dir2.x + dy * frame.dir2.y + dz * frame.dir2.z).toFloat()
+        ManifoldPoints.setContactMotion1(pointId, motion1)
+        if (!frameUnchanged || abs(motion2) > 1.0e-5f) {
+            ManifoldPoints.setContactMotion2(pointId, motion2)
+        }
+        if (currentFlags and ContactPointFlag.LATERAL_FRICTION == 0) {
+            ManifoldPoints.setFlags(pointId, currentFlags or ContactPointFlag.LATERAL_FRICTION)
+        }
     }
 
     private fun clearContactMotion(pointId: Long) {
@@ -1977,30 +2105,77 @@ internal class AnimatedBeltRuntime(
         private const val PIVOT_LATERAL_GROUSER_FRICTION = 0.30
         private const val GRAVITY = 9.81
         private const val DEFAULT_LINK_COUNT = 79
+        private const val MT_NARROWPHASE_PAIR_THRESHOLD = 64
+        private var cachedManifoldSpaceId: Long = 0L
+        private var cachedManifoldStamp: SubstepStamp? = null
+        private var cachedSingleThreadManifolds: LongArray? = null
+
+        private fun isDynamicActive(body: PhysicsCollisionObject): Boolean =
+            !body.isStatic && (body !is PhysicsRigidBody || !body.isKinematic) && body.isActive
+
+        private fun singleThreadActiveManifolds(space: MultiBodySpace, stamp: SubstepStamp?): LongArray? {
+            val spaceId = space.nativeId()
+            if (stamp != null && cachedManifoldSpaceId == spaceId && cachedManifoldStamp == stamp) {
+                return cachedSingleThreadManifolds
+            }
+            val all = space.listManifoldIds()
+            var activeCount = 0
+            val small = ArrayList<Long>(MT_NARROWPHASE_PAIR_THRESHOLD)
+            for (m in all) {
+                val a = PhysicsCollisionObject.findInstance(PersistentManifolds.getBodyAId(m)) ?: continue
+                val b = PhysicsCollisionObject.findInstance(PersistentManifolds.getBodyBId(m)) ?: continue
+                if (isDynamicActive(a) || isDynamicActive(b)) {
+                    activeCount++
+                    if (activeCount >= MT_NARROWPHASE_PAIR_THRESHOLD) {
+                        cachedManifoldSpaceId = spaceId
+                        cachedManifoldStamp = stamp
+                        cachedSingleThreadManifolds = null
+                        return null
+                    }
+                    small.add(m)
+                }
+            }
+            val result = LongArray(small.size) { small[it] }
+            cachedManifoldSpaceId = spaceId
+            cachedManifoldStamp = stamp
+            cachedSingleThreadManifolds = result
+            return result
+        }
+
+        private data class WheelPrismKey(val radiusUm: Long, val halfWidthUm: Long, val sides: Int)
+        private val WHEEL_PRISM_CACHE = java.util.concurrent.ConcurrentHashMap<WheelPrismKey, HullCollisionShape>(32)
 
         /**
-         * Build an X-axis convex prism whose flat bottom facet sits at exact outer
+         * Build or reuse an immutable X-axis convex prism whose flat bottom facet sits at exact outer
          * radius [outerRadiusM] (after Bullet's [COLLIDER_MARGIN] is added back).
+         * Sharing identical read-only `btConvexHullShape` instances across fleets keeps GJK vertices hot in L1 cache.
          */
         internal fun wheelPrismShape(outerRadiusM: Double, halfWidthM: Double, sides: Int): HullCollisionShape {
-            val margin = COLLIDER_MARGIN.toDouble()
-            val apothem = (outerRadiusM - margin).coerceAtLeast(0.01)
-            val vertexRadius = apothem / cos(PI / sides)
-            val innerHalfWidth = (halfWidthM - margin).coerceAtLeast(0.01)
-            val coords = FloatArray(sides * 2 * 3)
-            var cursor = 0
-            for (k in 0 until sides) {
-                val angle = (k + 0.5) * (2.0 * PI / sides)
-                val y = (-cos(angle) * vertexRadius).toFloat()
-                val z = (sin(angle) * vertexRadius).toFloat()
-                coords[cursor++] = (-innerHalfWidth).toFloat()
-                coords[cursor++] = y
-                coords[cursor++] = z
-                coords[cursor++] = innerHalfWidth.toFloat()
-                coords[cursor++] = y
-                coords[cursor++] = z
+            val key = WheelPrismKey(
+                kotlin.math.round(outerRadiusM * 1_000_000.0).toLong(),
+                kotlin.math.round(halfWidthM * 1_000_000.0).toLong(),
+                sides,
+            )
+            return WHEEL_PRISM_CACHE.computeIfAbsent(key) {
+                val margin = COLLIDER_MARGIN.toDouble()
+                val apothem = (outerRadiusM - margin).coerceAtLeast(0.01)
+                val vertexRadius = apothem / cos(PI / sides)
+                val innerHalfWidth = (halfWidthM - margin).coerceAtLeast(0.01)
+                val coords = FloatArray(sides * 2 * 3)
+                var cursor = 0
+                for (k in 0 until sides) {
+                    val angle = (k + 0.5) * (2.0 * PI / sides)
+                    val y = (-cos(angle) * vertexRadius).toFloat()
+                    val z = (sin(angle) * vertexRadius).toFloat()
+                    coords[cursor++] = (-innerHalfWidth).toFloat()
+                    coords[cursor++] = y
+                    coords[cursor++] = z
+                    coords[cursor++] = innerHalfWidth.toFloat()
+                    coords[cursor++] = y
+                    coords[cursor++] = z
+                }
+                HullCollisionShape(*coords).apply { this.margin = COLLIDER_MARGIN }
             }
-            return HullCollisionShape(*coords).apply { this.margin = COLLIDER_MARGIN }
         }
     }
 }
