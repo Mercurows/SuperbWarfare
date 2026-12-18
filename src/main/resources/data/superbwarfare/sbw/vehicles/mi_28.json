@@ -20,7 +20,7 @@
     }
   ],
   "PassengerRenderScale": 0.75,
-  "MouseSensitivity": 0.35,
+  "MouseSensitivity": 0.5,
   "Seats": [
     {
       "ThirdPersonCameraPos": [2.025, 3, 9],

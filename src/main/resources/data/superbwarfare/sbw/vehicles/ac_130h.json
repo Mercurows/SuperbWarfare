@@ -414,23 +414,44 @@
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0, 0.612, 13.875],
-      "Radius": 0.612,
-      "Width": 0.2754
+      "Position": [0.578125, 0.619293, 13.889957],
+      "Radius": 0.625,
+      "Width": 0.292969
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-2.898, 0.72, -1.0475],
-      "Radius": 0.72,
-      "Width": 0.324
+      "Position": [-0.578125, 0.619293, 13.889957],
+      "Radius": 0.625,
+      "Width": 0.292969
     },
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [2.898, 0.72, -1.0475],
-      "Radius": 0.72,
-      "Width": 0.324
+      "Position": "wl",
+      "Radius": 0.625,
+      "Width": 0.292969
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "wl3",
+      "Radius": 0.625,
+      "Width": 0.292969
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": "wl2",
+      "Radius": 0.625,
+      "Width": 0.292969
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "wl4",
+      "Radius": 0.625,
+      "Width": 0.292969
     }
   ],
   "Physics": {

@@ -393,25 +393,25 @@
   ],
   "Wheels": [
     {
-      "Side": "Left",
+      "Side": "Right",
       "Role": "Support",
-      "Position": [0.106, 0.22, 3.474],
-      "Radius": 0.22,
-      "Width": 0.14
+      "Position": "bone75",
+      "Radius": 0.1715,
+      "Width": 0.0575
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-2.007, 0.22, -0.564],
-      "Radius": 0.22,
-      "Width": 0.14
+      "Position": "bone79",
+      "Radius": 0.1715,
+      "Width": 0.0575
     },
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [2.007, 0.22, -0.564],
-      "Radius": 0.22,
-      "Width": 0.14
+      "Position": "bone77",
+      "Radius": 0.1715,
+      "Width": 0.0575
     }
   ],
   "Physics": {
