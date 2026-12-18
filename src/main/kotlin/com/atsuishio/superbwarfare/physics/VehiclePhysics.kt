@@ -123,6 +123,7 @@ object VehiclePhysics {
     /** One shutdown participant per physics level. It runs before native teardown. */
     private val shutdownParticipants = ConcurrentHashMap<PhysicsLevel, Subscription>()
     private val pendingSnapshots = IdentityTable<VehicleSnapshot>()
+    private val inboundSnapshots = java.util.concurrent.ConcurrentLinkedQueue<VehiclePhysicsStateMessage>()
     private val inputSequences = IdentityTable<Long>()
     private val controllerOwners = IdentityTable<Int>()
     private val inputTimings = IdentityTable<VehicleInputTiming>()
@@ -343,12 +344,45 @@ object VehiclePhysics {
     internal fun managesAirRender(entity: Entity): Boolean =
         bodies[entity]?.let { it.ready && (it.airMultibody || it.shipMultibody) } == true
 
-    internal fun advancePresentation(level: Level) {
+    internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
+        inboundSnapshots.add(message)
+        // Defensive cap against unbounded growth if the client world is suspended or disconnected.
+        while (inboundSnapshots.size > 4096) {
+            inboundSnapshots.poll() ?: break
+        }
+    }
+
+    internal fun drainInboundSnapshots() {
+        while (true) {
+            val message = inboundSnapshots.poll() ?: break
+            message.applyClientSnapshot()
+        }
+    }
+
+    /**
+     * 物理呈现时间轴已接管该客户端载具的常规运动时，拦截原版周期性 [net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket]
+     * 的 `absMoveTo` 硬覆盖，避免车体与座位被拉回滞后的 20 Hz 原版坐标造成“闪回”；真正的远距离传送（>= 16 格）照常放行。
+     */
+    @JvmStatic
+    fun shouldSuppressVanillaTeleport(entity: Entity, x: Double, y: Double, z: Double): Boolean {
+        if (!entity.level().isClientSide) return false
+        drainInboundSnapshots()
+        val handle = bodies[entity]?.takeIf { it.ready && it.presented } ?: return false
+        val current = handle.snapshotTimeline.sample(1f)?.rigid?.position ?: return false
+        if (!current.finite() || !x.isFinite() || !y.isFinite() || !z.isFinite()) return false
+        val dx = x - current.x
+        val dy = y - current.y
+        val dz = z - current.z
+        return dx * dx + dy * dy + dz * dz < 256.0
+    }
+
+    internal fun advancePresentation(level: Level, allowStarvePenalty: Boolean = true) {
+        drainInboundSnapshots()
         for (entity in bodies.keys) {
             if (entity.level() !== level) continue
             val handle = bodies[entity] ?: continue
             if (!handle.ready || !handle.presented) continue
-            handle.snapshotTimeline.advanceTick()
+            handle.snapshotTimeline.advanceTick(allowStarvePenalty = allowStarvePenalty)
             handle.snapshotTimeline.sample(1f)?.let { sample ->
                 handle.present(sample)
                 apply(entity, sample.rigid, smooth = false, render = sample.render, advanceRenderHistory = true)

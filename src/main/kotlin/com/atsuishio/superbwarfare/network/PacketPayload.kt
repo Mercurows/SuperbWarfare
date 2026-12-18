@@ -34,8 +34,19 @@ abstract class ServerPacketPayload : PacketPayload() {
 abstract class ClientPacketPayload : PacketPayload() {
     override fun handleInternal(message: PacketPayload, context: PayloadContext) {
         with(context.get()) {
-            if (message is com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage)
+            if (message is com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage) {
                 message.receivedNanos = System.nanoTime()
+                com.atsuishio.superbwarfare.physics.VehiclePhysics.enqueueInboundSnapshot(message)
+                enqueueWork {
+                    DistExecutor.unsafeRunWhenOn(Dist.CLIENT) {
+                        DistExecutor.SafeRunnable {
+                            com.atsuishio.superbwarfare.physics.VehiclePhysics.drainInboundSnapshots()
+                        }
+                    }
+                }
+                packetHandled = true
+                return
+            }
             enqueueWork {
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT) {
                     DistExecutor.SafeRunnable { with(message) { context.handler() } }

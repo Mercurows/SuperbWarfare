@@ -866,33 +866,55 @@ open class CustomExplosion(
             return getSeenPercent(center, entity)
         }
 
-        /** Sample every OBB centre + 6 face centres, raycast from [center] to each. */
+        /**
+         * Sample each non-interactive OBB centre plus the up-to-3 face centres facing [center],
+         * avoiding per-box heap allocations and back-face redundant raycasts through the hull.
+         */
         @JvmStatic
         fun getSeenPercentForOBB(level: Level, center: Vec3, obbEntity: OBBEntity): Float {
+            val obbs = obbEntity.getOBBs()
+            if (obbs.isEmpty()) return 0f
             var hits = 0
             var total = 0
-            val tmp = Vector3d()
+            val axes = Array(3) { Vector3d() }
+            val toExplosion = Vector3d()
 
-            for (obb in obbEntity.getOBBs()) {
-                val axes = obb.getAxes() // fresh copy each iteration
+            for (obb in obbs) {
+                if (obb.part == OBB.Part.INTERACTIVE) continue
+                obb.getAxesInto(axes)
                 val e = obb.extents
                 val c = obb.center
 
-                // 7 samples per OBB: centre + face centres on ±X, ±Y, ±Z
+                val centerPoint = Vec3(c.x, c.y, c.z)
+                if (level.clip(
+                        ClipContext(
+                            center, centerPoint,
+                            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null
+                        )
+                    ).type == HitResult.Type.MISS
+                ) hits++
+                total++
+
+                toExplosion.set(center.x - c.x, center.y - c.y, center.z - c.z)
                 for (axisI in 0..2) {
-                    for (sign in listOf(0.0, 1.0, -1.0)) {
-                        if (sign == 0.0 && axisI > 0) continue // centre only once
-                        val offset = axes[axisI].mul(sign * e.get(axisI), tmp)
-                        val point = OBB.vector3dToVec3(Vector3d(c).add(offset))
-                        if (level.clip(
-                                ClipContext(
-                                    center, point,
-                                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null
-                                )
-                            ).type == HitResult.Type.MISS
-                        ) hits++
-                        total++
-                    }
+                    val axis = axes[axisI]
+                    val extent = e.get(axisI)
+                    if (extent <= 1.0e-4) continue
+                    val dot = toExplosion.dot(axis)
+                    val sign = if (dot >= 0.0) 1.0 else -1.0
+                    val point = Vec3(
+                        c.x + axis.x * sign * extent,
+                        c.y + axis.y * sign * extent,
+                        c.z + axis.z * sign * extent,
+                    )
+                    if (level.clip(
+                            ClipContext(
+                                center, point,
+                                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null
+                            )
+                        ).type == HitResult.Type.MISS
+                    ) hits++
+                    total++
                 }
             }
             return if (total > 0) hits.toFloat() / total else 0f

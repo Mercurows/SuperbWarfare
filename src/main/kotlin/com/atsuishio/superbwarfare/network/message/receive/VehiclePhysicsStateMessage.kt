@@ -44,6 +44,10 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
         (simulationSeconds.isNaN() || simulationSeconds.isFinite())
 
     override fun PayloadContext.handler() {
+        applyClientSnapshot()
+    }
+
+    internal fun applyClientSnapshot() {
         if (!isWellFormed()) return
         val entity = clientLevel?.getEntity(id) ?: return
         val q = Quaternionf(values[3].toFloat(), values[4].toFloat(), values[5].toFloat(), values[6].toFloat())

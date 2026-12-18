@@ -302,7 +302,13 @@ internal class TrackedLocalTerrainController(
         if (!active.get() || buildQueued.get()) return null
         val pose = publishedPose ?: return null
         val window = installedWindow ?: return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, 0.0)
-        if (!ready) return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, 0.0)
+        val installed = installedPlan
+        if (!ready || installed == null) return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, 0.0)
+
+        val candidateWindow = peekSamplingWindow(pose)
+        if (!hasPendingRefreshReason(pose, window, installed, candidateWindow)) {
+            return null
+        }
 
         val speed = hypot(pose.velX, pose.velZ)
         val radius = hypot(envelope.halfX, envelope.halfZ) + terrain.stepM
@@ -322,17 +328,10 @@ internal class TrackedLocalTerrainController(
         if (speed >= 0.05 && ttc <= 0.25) {
             return TerrainRefreshPriority(TerrainRefreshUrgency.CRITICAL_BOUNDARY, ttc)
         }
-        if (speed >= 6.0 && (rebuildRequested.get() || ttc <= 0.90)) {
+        if (speed >= 6.0 && ttc <= 0.90) {
             return TerrainRefreshPriority(TerrainRefreshUrgency.HIGH_SPEED_APPROACH, ttc)
         }
-        if (rebuildRequested.get()) {
-            return TerrainRefreshPriority(TerrainRefreshUrgency.NORMAL_SHIFT, ttc.coerceAtMost(1.5))
-        }
-        // 已就绪、窗口覆盖完好且地形无编辑的静止/原地转向车辆：不重复入队建坡，零无效消耗。
-        if (speed < 0.05) return null
-        // 中低速行驶但尚未触及换窗距离且剩余安全时间充足时，同样不空转重建。
-        if (ttc > 1.2) return null
-        return TerrainRefreshPriority(TerrainRefreshUrgency.NORMAL_SHIFT, ttc)
+        return TerrainRefreshPriority(TerrainRefreshUrgency.NORMAL_SHIFT, ttc.coerceAtMost(1.5))
     }
 
     private fun clearanceGate(window: AABB, pose: TerrainPose, installed: TerrainMeshPlan?): RampGate {
@@ -392,14 +391,20 @@ internal class TrackedLocalTerrainController(
         if (!active.get() || !belongsTo(world)) return
         val pose = publishedPose ?: return
         val now = level.tickCount
-        val window = samplingWindow(pose) ?: return
-        level.terrainManager.requestRegion(regionRequestId, window, requireCollisionBodies = false)
         val previous = installedWindow
+        val installed = installedPlan
         if (force) rebuildRequested.set(true)
         if (buildQueued.get()) return
-        val installed = installedPlan
         if (!force && now < retryAtTick) return
         if (force) retryAtTick = Long.MIN_VALUE
+        if (!force && previous != null && installed != null &&
+            !hasPendingRefreshReason(pose, previous, installed, peekSamplingWindow(pose))
+        ) {
+            level.terrainManager.requestRegion(regionRequestId, previous, requireCollisionBodies = false)
+            return
+        }
+        val window = samplingWindow(pose) ?: return
+        level.terrainManager.requestRegion(regionRequestId, window, requireCollisionBodies = false)
 
         when (val result = level.terrainManager.snapshotRegion(window)) {
             is TerrainRegionSnapshotResult.Missing -> {
@@ -592,6 +597,39 @@ internal class TrackedLocalTerrainController(
         installedPlan = null
         TrackedTerrainAutoSampler.unregister(this)
         proxy.closeNow()
+    }
+
+    private fun hasPendingRefreshReason(
+        pose: TerrainPose,
+        installedWin: AABB,
+        installed: TerrainMeshPlan?,
+        candidateWindow: AABB?,
+    ): Boolean {
+        if (!ready || installed == null) return true
+        if (rebuildRequested.get() || terrainEditPending.get()) return true
+        if (!TrackedTerrainSampler.coversAssembly(installedWin, pose.center, envelope)) return true
+        if (terrain.speedGraded && installed.rampSpeedBand != currentSpeedBand) return true
+        if (installed.terrainRevision != level.terrainManager.revisionTokenAt(installedWin)) return true
+        if (candidateWindow != null && !TrackedTerrainSampler.sameWindow(installedWin, candidateWindow)) return true
+        return false
+    }
+
+    private fun peekWindowCenterFor(center: Vec3): Vec3 {
+        val current = windowCenter
+        if (current != null && !TrackedTerrainSampler.wantsRebuild(current, center)) return current
+        return TrackedTerrainSampler.snap(center)
+    }
+
+    private fun peekSamplingWindow(pose: TerrainPose): AABB? = try {
+        val target = TrackedTerrainSampler.predictedCenter(
+            pose.center, pose.velX, pose.velZ, buildLatencySeconds, maxPreviewShiftM,
+        )
+        val proposed = TrackedTerrainSampler.window(peekWindowCenterFor(target), envelope, terrain)
+        if (TrackedTerrainSampler.coversAssembly(proposed, pose.center, envelope)) proposed else {
+            TrackedTerrainSampler.window(TrackedTerrainSampler.snap(pose.center), envelope, terrain)
+        }
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     private fun windowCenterFor(center: Vec3): Vec3 {

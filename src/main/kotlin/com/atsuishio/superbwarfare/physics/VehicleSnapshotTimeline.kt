@@ -197,7 +197,7 @@ internal class VehicleSnapshotTimeline(private val bufferSeconds: Double = DEFAU
     }
 
     /** Exactly once before client entity ticks. Paused clients must not call it. */
-    @Synchronized fun advanceTick(seconds: Double = .05) {
+    @Synchronized fun advanceTick(seconds: Double = .05, allowStarvePenalty: Boolean = true) {
         require(seconds.isFinite() && seconds > 0.0)
         val latest = history.lastOrNull() ?: return
         val earliest = history.first().seconds
@@ -223,10 +223,11 @@ internal class VehicleSnapshotTimeline(private val bufferSeconds: Double = DEFAU
         val excess = (latest.seconds - (tickEnd + seconds)) - effectiveBuffer
         if (excess > SNAP_EXCESS_SECONDS) {
             // Recover immediately from large client hitches (chunk load / shader compile) so
-            // playback never trails live controls by half a second for tens of seconds.
-            val snappedEnd = maxOf(earliest, latest.seconds - effectiveBuffer)
-            tickStart = maxOf(earliest, snappedEnd - seconds)
-            tickEnd = snappedEnd
+            // playback never trails live controls by half a second for tens of seconds, while
+            // strictly clamping monotonic progress so presentation never rewinds.
+            val snappedEnd = maxOf(tickEnd, maxOf(earliest, latest.seconds - effectiveBuffer))
+            tickStart = maxOf(tickEnd, maxOf(earliest, snappedEnd - seconds))
+            tickEnd = maxOf(tickStart, snappedEnd)
             smoothTicks = 0
         } else {
             tickStart = tickEnd
@@ -235,11 +236,16 @@ internal class VehicleSnapshotTimeline(private val bufferSeconds: Double = DEFAU
             } else {
                 1.0
             }
-            tickEnd = minOf(latest.seconds, tickStart + seconds * rate)
+            tickEnd = maxOf(tickStart, minOf(latest.seconds, tickStart + seconds * rate))
             if (tickEnd - tickStart < seconds - 1e-9) {
-                starvedTicks++
-                smoothTicks = 0
-                effectiveBuffer = minOf(maxOf(bufferSeconds, MAX_ADAPTIVE_BUFFER_SECONDS), effectiveBuffer + STARVE_BUMP_SECONDS)
+                if (allowStarvePenalty) {
+                    starvedTicks++
+                    smoothTicks = 0
+                    effectiveBuffer = minOf(
+                        maxOf(bufferSeconds, MAX_ADAPTIVE_BUFFER_SECONDS),
+                        effectiveBuffer + STARVE_BUMP_SECONDS,
+                    )
+                }
             } else {
                 smoothTicks++
                 if (smoothTicks >= RELAX_AFTER_SMOOTH_TICKS && effectiveBuffer > bufferSeconds) {
@@ -258,10 +264,10 @@ internal class VehicleSnapshotTimeline(private val bufferSeconds: Double = DEFAU
         private const val RELAX_AFTER_SMOOTH_TICKS = 80
         private const val RELAX_STEP_SECONDS = 0.001
         private const val CATCHUP_DEADBAND_SECONDS = 0.030
-        private const val CATCHUP_GAIN = 2.0
+        private const val CATCHUP_GAIN = 0.65
         private const val MIN_CATCHUP_EXTRA = 0.02
-        private const val MAX_CATCHUP_EXTRA = 0.40
-        private const val SNAP_EXCESS_SECONDS = 0.20
+        private const val MAX_CATCHUP_EXTRA = 0.14
+        private const val SNAP_EXCESS_SECONDS = 0.35
     }
 
     /** Pure lookup: all assembly consumers use the same tick and partial tick. */

@@ -112,6 +112,23 @@ public abstract class CameraMixin {
         }
     }
 
+    /**
+     * 未显式接管旋转/位置的常规第三人称自由视角：将乘客基准眼位与 60 Hz 物理快照时间轴同源对齐，
+     * 消除原版 20 Hz `player.xo -> player.x` 线性插值与车体渲染模型之间的相位错位和闪回。
+     */
+    @Inject(
+            method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", ordinal = 0, shift = At.Shift.AFTER)
+    )
+    private void superbWarfare$alignManagedVehiclePassengerEye(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo ci) {
+        if (entity != null && entity.getVehicle() instanceof VehicleEntity vehicle) {
+            var smoothEye = vehicle.getInterpolatedPassengerEyePosition(entity, partialTicks);
+            if (smoothEye != null) {
+                setPosition(smoothEye.x, smoothEye.y, smoothEye.z);
+            }
+        }
+    }
+
     private void applyRigidOrientation(Quaternionf orientation) {
         this.rotation.set(orientation);
         this.forwards.set(0.0f, 0.0f, 1.0f).rotate(orientation);

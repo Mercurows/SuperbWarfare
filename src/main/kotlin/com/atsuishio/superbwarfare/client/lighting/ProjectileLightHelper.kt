@@ -86,8 +86,7 @@ object ProjectileLightHelper {
     // Trail emission
     // -----------------------------------------------------------------
 
-    /** 曳光光源附加的尾焰 key（与实体主光区分，方便一起刷新/移除）。 */
-    private fun engineKey(entity: Entity): String = "projectile_engine_${entity.id}"
+    private const val MAX_TRAIL_LIGHT_DISTANCE_SQR = 96.0 * 96.0
 
     /**
      * Emits a moving trail light attached to the projectile.
@@ -102,36 +101,36 @@ object ProjectileLightHelper {
 
         val currentPos = entity.position()
         if (entity.level() !== level) return
+        val cameraPos = mc.gameRenderer.mainCamera.position
+        if (currentPos.distanceToSqr(cameraPos) > MAX_TRAIL_LIGHT_DISTANCE_SQR) {
+            WorldLightHandler.remove(entity)
+            return
+        }
 
         val center = currentPos.add(0.0, entity.bbHeight * 0.5, 0.0)
         val movement = entity.deltaMovement
         val direction = if (movement.lengthSqr() > 1e-6) movement.normalize() else player.lookAngle.normalize()
 
-        val strength = (trail.level / 15f).coerceIn(0.08f, 1f)
-        val radius = 6f + trail.level * 0.25f + if (trail.radial) 1.25f else 0f
+        val baseStrength = (trail.level / 15f).coerceIn(0.08f, 1f)
+        val strength = if (trail.radial) (baseStrength * 1.15f).coerceAtMost(1.25f) else baseStrength
+        val radius = (5.5f + trail.level * 0.22f) * (if (trail.radial) 1.25f else 1f)
         // 跟随实体的插值位置（getPosition(partialTick)）：客户端 tick 只有 20Hz，直接每 tick 更新会一跳一跳的。
-        val centerOffset = Vec3(0.0, entity.bbHeight * 0.5, 0.0)
+        // 空中高速飞行的弹丸曳光关闭屏幕空间光线步进阴影（shadowThickness = 0f），避免连射数十发机炮/火箭弹时单帧数十亿次深度采样卡顿。
+        val centerOffset = if (trail.radial) {
+            Vec3(0.0, entity.bbHeight * 0.5, 0.0).subtract(direction.scale(0.25))
+        } else {
+            Vec3(0.0, entity.bbHeight * 0.5, 0.0)
+        }
         WorldLightHandler.put(
             entity, center, direction, strength, radius,
             // 短 TTL + 每 tick 刷新：弹丸消失后光会在 2 tick 内自然熄灭。
             durationTicks = 2,
             color = WorldLightHandler.warmColor(),
+            shadowThickness = 0f,
             follow = entity,
             followOffset = centerOffset,
+            muzzleFlash = true,
         )
-
-        if (trail.radial) {
-            val enginePos = center.subtract(direction.scale(0.55))
-            WorldLightHandler.put(
-                engineKey(entity), enginePos, direction,
-                (strength * 0.85f).coerceAtLeast(0.05f), radius * 1.35f,
-                durationTicks = 2, color = WorldLightHandler.warmColor(),
-                follow = entity,
-                followOffset = centerOffset.subtract(direction.scale(0.55)),
-            )
-        } else {
-            WorldLightHandler.remove(engineKey(entity))
-        }
     }
 
     // -----------------------------------------------------------------
@@ -149,22 +148,23 @@ object ProjectileLightHelper {
         if (radius <= 0f) return
         if (level !== mc.level) return
 
-        val lightRadius = (radius * 2.4f).coerceIn(6f, 80f)
+        val lightRadius = (radius * 2.2f).coerceIn(5.5f, 36f)
         val duration = if (radius >= 5f) 6 else 4
-        // 光源略高于爆炸中心，避免爆炸点嵌在地面里时被屏幕空间深度判定整片压暗。
-        // 阴影步进厚度沿用枪口焰默认值（WorldLightHandler 默认 0.65）。
+        // 小口径高频爆炸（如 25mm/30mm 机炮高爆弹连射）关闭昂贵的全屏光线步进阴影；大口径爆炸启用瞬态闪光自适应步进阴影。
+        val shadow = if (radius >= 3.0f) 0.7f else 0f
         WorldLightHandler.put(
             BlockPos.containing(center.x, center.y, center.z), center.add(0.0, 0.5, 0.0), Vec3.ZERO,
             strength = 1f,
             radius = lightRadius,
             durationTicks = duration,
             color = WorldLightHandler.explosionColor(),
+            shadowThickness = shadow,
+            muzzleFlash = true,
         )
     }
 
     @JvmStatic
     fun clear(entity: Entity) {
         WorldLightHandler.remove(entity)
-        WorldLightHandler.remove(engineKey(entity))
     }
 }

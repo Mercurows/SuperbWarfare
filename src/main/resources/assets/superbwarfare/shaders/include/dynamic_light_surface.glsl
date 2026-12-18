@@ -76,9 +76,10 @@ float visibility(vec3 surface, vec3 light, float thickness) {
         return 1.0 - blocked;
     }
     // Sample native depth texels, not a half-resolution grid that can skip stair edges.
-    // Large flashes scale with the segment length instead of sharing the 16-tap contact path.
-    float density = MuzzleFlash != 0 ? max(16.0, distance(surface, end) * 6.0) : 384.0;
-    int steps = int(clamp(ceil(min(pixels, density)), 2.0, 384.0));
+    // Large flashes scale with the segment length while keeping high-DPI burst passes bounded.
+    float maxSteps = MuzzleFlash != 0 ? 48.0 : 192.0;
+    float density = MuzzleFlash != 0 ? max(16.0, distance(surface, end) * 4.0) : maxSteps;
+    int steps = int(clamp(ceil(min(pixels, density)), 2.0, maxSteps));
     float stride = limit / float(steps);
     vec2 startZW = vec2(surface.z, 1.0) / startClip.w;
     vec2 endZW = vec2(end.z, 1.0) / endClip.w;

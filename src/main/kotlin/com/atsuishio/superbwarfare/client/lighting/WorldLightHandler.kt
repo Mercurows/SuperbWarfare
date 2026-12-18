@@ -31,6 +31,8 @@ object WorldLightHandler {
     private val WARM = Vec3(1.0, 0.64, 0.28)
     private val EXPLOSION = Vec3(1.0, 0.82, 0.55)
 
+    private const val MAX_VISIBLE_WORLD_LIGHTS = 14
+
     private class Entry(
         var start: Double,
         var duration: Double,
@@ -43,9 +45,10 @@ object WorldLightHandler {
         var coneInner: Float,
         var shadowThickness: Float,
         var selfMask: Float,
+        var muzzleFlash: Boolean = false,
         /** 非空时每个渲染帧用实体的插值位置（`getPosition(partialTick)`）替代 [position]，避免 20Hz tick 跳动。 */
-        val follow: Entity? = null,
-        val followOffset: Vec3 = Vec3.ZERO,
+        var follow: Entity? = null,
+        var followOffset: Vec3 = Vec3.ZERO,
     )
 
     private var cleanupTick = Long.MIN_VALUE
@@ -78,6 +81,8 @@ object WorldLightHandler {
         /** 非空时每帧按实体的插值位置跟随，避免只在客户端 tick 更新造成的跳变。 */
         follow: Entity? = null,
         followOffset: Vec3 = if (follow == null) Vec3.ZERO else position.subtract(follow.position()),
+        /** 瞬态脉冲/动态点光标记：启用距离自适应快速光线步进通道，避免每像素 384 步全分辨率采样过载。 */
+        muzzleFlash: Boolean = false,
     ) {
         if (!DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() || strength <= 0f || radius <= 0f || durationTicks <= 0) return
         val dir = if (direction.lengthSqr() > 1e-8) direction.normalize() else Vec3.ZERO
@@ -89,13 +94,33 @@ object WorldLightHandler {
             cleanupTick = tick
             entries.values.removeIf { tick - it.start >= it.duration || it.follow?.isRemoved == true }
         }
-        entries[key] = Entry(
-            // Light 的 start/duration 都是 tick 单位（与 GunMuzzleLightHandler.envelope、gameTime 一致），
-            // 不能把 durationTicks 换算成秒，否则光会在下一 tick 立刻过期，几乎完全看不见。
-            time(), durationTicks.toDouble(), strength.coerceIn(0f, 4f), radius,
-            position, dir, color, coneOuter, coneInner, shadowThickness, selfMask,
-            follow, followOffset,
-        )
+        val now = time()
+        val clampedStrength = strength.coerceIn(0f, 4f)
+        val existing = entries[key]
+        if (existing != null) {
+            existing.start = now
+            existing.duration = durationTicks.toDouble()
+            existing.strength = clampedStrength
+            existing.radius = radius
+            existing.position = position
+            existing.direction = dir
+            existing.color = color
+            existing.coneOuter = coneOuter
+            existing.coneInner = coneInner
+            existing.shadowThickness = shadowThickness
+            existing.selfMask = selfMask
+            existing.muzzleFlash = muzzleFlash
+            existing.follow = follow
+            existing.followOffset = followOffset
+        } else {
+            entries[key] = Entry(
+                // Light 的 start/duration 都是 tick 单位（与 GunMuzzleLightHandler.envelope、gameTime 一致），
+                // 不能把 durationTicks 换算成秒，否则光会在下一 tick 立刻过期，几乎完全看不见。
+                now, durationTicks.toDouble(), clampedStrength, radius,
+                position, dir, color, coneOuter, coneInner, shadowThickness, selfMask,
+                muzzleFlash, follow, followOffset,
+            )
+        }
     }
 
     @JvmStatic
@@ -119,25 +144,36 @@ object WorldLightHandler {
             entry.follow?.isRemoved == true || now - entry.start >= entry.duration
         }
         val holder = mc.player ?: return emptyList()
-        return entries.map { (key, entry) ->
+        val cameraPos = mc.gameRenderer.mainCamera.position
+        val candidates = ArrayList<GunMuzzleLightHandler.Light>(entries.size)
+        for ((key, entry) in entries) {
             val position = entry.follow?.getPosition(partialTick)?.add(entry.followOffset) ?: entry.position
-            GunMuzzleLightHandler.Light(
-                holder,
-                entry.start,
-                entry.duration,
-                entry.strength,
-                entry.radius,
-                position,
-                entry.direction,
-                entry.color,
-                entry.coneOuter,
-                entry.coneInner,
-                steady = false,
-                shadowThickness = entry.shadowThickness,
-                selfMask = entry.selfMask,
-                sourceKey = key,
+            candidates.add(
+                GunMuzzleLightHandler.Light(
+                    holder,
+                    entry.start,
+                    entry.duration,
+                    entry.strength,
+                    entry.radius,
+                    position,
+                    entry.direction,
+                    entry.color,
+                    entry.coneOuter,
+                    entry.coneInner,
+                    steady = false,
+                    shadowThickness = entry.shadowThickness,
+                    selfMask = entry.selfMask,
+                    muzzleFlash = entry.muzzleFlash,
+                    sourceKey = key,
+                )
             )
         }
+        if (candidates.size <= MAX_VISIBLE_WORLD_LIGHTS) return candidates
+        candidates.sortByDescending { light ->
+            val distSqr = light.position.distanceToSqr(cameraPos)
+            (light.strength * light.radius) / (distSqr.toFloat() + 4f)
+        }
+        return candidates.subList(0, MAX_VISIBLE_WORLD_LIGHTS)
     }
 
     /** 预置的爆炸闪光颜色。 */

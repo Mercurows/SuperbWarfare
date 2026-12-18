@@ -2,12 +2,14 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModKeyMappings;
+import com.atsuishio.superbwarfare.physics.VehiclePhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.PacketUtils;
 import net.minecraft.network.protocol.game.ClientboundSetPassengersPacket;
+import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -75,5 +77,20 @@ public abstract class ClientPacketListenerMixin {
         }
 
         vehicle.setEntityIndexOverride(null);
+    }
+
+    /**
+     * 物理快照时间轴已接管呈现的载具：仅同步原版差分坐标编码器，阻止周期性传送包 absMoveTo 将实体拉回旧 20 Hz 位置产生闪回。
+     */
+    @Inject(method = "handleTeleportEntity(Lnet/minecraft/network/protocol/game/ClientboundTeleportEntityPacket;)V", at = @At("HEAD"), cancellable = true)
+    private void superbWarfare$suppressManagedVehicleTeleportSnap(ClientboundTeleportEntityPacket pPacket, CallbackInfo ci) {
+        PacketUtils.ensureRunningOnSameThread(pPacket, (ClientPacketListener) (Object) this, this.minecraft);
+        if (this.level == null) return;
+        Entity entity = this.level.getEntity(pPacket.getId());
+        if (entity instanceof VehicleEntity vehicle &&
+                VehiclePhysics.shouldSuppressVanillaTeleport(vehicle, pPacket.getX(), pPacket.getY(), pPacket.getZ())) {
+            vehicle.syncPacketPositionCodec(pPacket.getX(), pPacket.getY(), pPacket.getZ());
+            ci.cancel();
+        }
     }
 }

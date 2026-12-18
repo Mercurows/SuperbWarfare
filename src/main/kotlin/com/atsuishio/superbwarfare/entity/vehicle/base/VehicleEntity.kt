@@ -205,6 +205,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     private var gunDataMapCache: Map<String, GunData>? = null
     private var gunDataMapWeaponKeys: Set<String>? = null
+    /** 服务端上次向 SynchedEntityData 提交过的各武器 NBT 快照，避免空闲载具每 tick 无变化仍强制全表深拷贝广播。 */
+    private val lastSyncedGunTags = HashMap<String, CompoundTag?>()
+    private var gunDataSyncDirty: Boolean = true
+    private var insideServerGunTickBatch: Boolean = false
 
     /** Set to `true` by [setChanged] when vehicle inventory contents are modified. */
     private var inventoryDirty: Boolean = false
@@ -249,11 +253,42 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             return newMap
         }
         set(value) {
-            this.entityData.set(GUN_DATA_MAP, value.toMap())
-            // External write — must invalidate cache.
+            val snapshot = value.toMap()
             this.gunDataMapCache = null
             this.gunDataMapWeaponKeys = null
+            if (!level().isClientSide) {
+                flushGunDataMapSync(snapshot)
+            } else {
+                this.entityData.set(GUN_DATA_MAP, snapshot)
+            }
         }
+
+    private fun flushGunDataMapSync(map: Map<String, GunData>) {
+        lastSyncedGunTags.keys.retainAll(map.keys)
+        for ((key, gunData) in map) {
+            val currentTag = gunData.stack.shareTag
+            if (!lastSyncedGunTags.containsKey(key) || lastSyncedGunTags[key] != currentTag) {
+                lastSyncedGunTags[key] = currentTag?.copy()
+            }
+        }
+        gunDataSyncDirty = false
+        this.entityData.set(GUN_DATA_MAP, map, true)
+    }
+
+    private fun syncGunDataMapIfChanged(map: Map<String, GunData>) {
+        var changed = gunDataSyncDirty || map.size != lastSyncedGunTags.size
+        if (!changed) {
+            for ((key, gunData) in map) {
+                if (!lastSyncedGunTags.containsKey(key) || lastSyncedGunTags[key] != gunData.stack.shareTag) {
+                    changed = true
+                    break
+                }
+            }
+        }
+        if (changed) {
+            flushGunDataMapSync(map)
+        }
+    }
 
     open fun getSeat(seatIndex: Int) =
         computed().seats().getOrNull(seatIndex)
@@ -347,7 +382,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         consumer.accept(data)
         data.save()
 
-        this.entityData.set(GUN_DATA_MAP, map, true)
+        if (level().isClientSide) {
+            this.entityData.set(GUN_DATA_MAP, map, true)
+        } else {
+            gunDataSyncDirty = true
+            if (!insideServerGunTickBatch) {
+                flushGunDataMapSync(map)
+            }
+        }
     }
 
     private var obbCache: MutableList<OBB>? = null
@@ -4113,15 +4155,19 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                     envRateCachedTick = tickCount
                 }
 
-                for ((_, gunData) in map) {
-                    GunEventHandler.gunTick(this, gunData, true, cachedEnvRate)
+                insideServerGunTickBatch = true
+                try {
+                    for ((_, gunData) in map) {
+                        GunEventHandler.gunTick(this, gunData, true, cachedEnvRate)
+                    }
+                } finally {
+                    insideServerGunTickBatch = false
                 }
             }
 
-            // 每 tick 无条件同步枪械数据：每个服务器 tick 都把最新 map 写入
-            // entityData（force=true），由 SynchedEntityData 在实体同步时自动
-            // 广播给所有追踪客户端，避免手动脏检查漏同步导致两端不同步。
-            this.entityData.set(GUN_DATA_MAP, map, true)
+            // 仅在武器 NBT 状态实际发生变化或显式修改标脏时触发 SynchedEntityData 广播，
+            // 既保证任意武器状态变更 100% 当 tick 同步，又消除大量未开火载具每 tick 全表 NBT 深拷贝与网络风暴。
+            syncGunDataMapIfChanged(map)
         }
 
         this.wasEngineRunning = this.engineRunning()
@@ -5118,6 +5164,24 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return if (direction.isFinite && direction.lengthSquared() > 1e-12) {
             Vec3(direction.x, direction.y, direction.z).normalize()
         } else getViewVector(ticks)
+    }
+
+    /** 客户端物理托管载具在 [partialTicks] 下的 60 Hz 平滑座位眼位，供第三人称自由视角相机与车体渲染同源对齐。 */
+    fun getInterpolatedPassengerEyePosition(passenger: Entity, partialTicks: Float): Vec3? {
+        if (!level().isClientSide || !VehiclePhysics.isManaged(this)) return null
+        if (!hasPassenger(passenger)) return null
+        val index = getSeatIndex(passenger)
+        val seats = computed().seats()
+        if (index < 0 || index >= seats.size) return null
+        val worldPosition = getSeatTransform(index, partialTicks).getTranslation(Vector3d())
+        if (!worldPosition.isFinite) return null
+        val passengerType = if (passenger is RCOperatorBodyEntity) EntityType.PLAYER else passenger.type
+        val yOffset = VehicleConfig.getPassengerYOffset(passengerType)
+        return Vec3(
+            worldPosition.x,
+            worldPosition.y + yOffset + passenger.eyeHeight.toDouble(),
+            worldPosition.z,
+        )
     }
 
     public override fun positionRider(passenger: Entity, callback: MoveFunction) {
