@@ -17,7 +17,6 @@ import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
 import com.atsuishio.superbwarfare.tools.getMaxZoom
 import com.atsuishio.superbwarfare.tools.mc
-import org.joml.Matrix4f
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.Camera
@@ -33,10 +32,15 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import org.joml.Matrix3f
 import org.joml.Matrix4d
+import org.joml.Matrix4f
 import org.joml.Quaternionf
+import org.joml.Vector3d
 import org.joml.Vector3f
 import org.joml.Vector4d
-import org.joml.Vector3d
+import java.lang.Math
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
 
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
@@ -296,9 +300,9 @@ object VehicleBoneCamera {
             directionVector != null -> {
                 // 非骨骼方向字符串（如 Barrel/Passenger）回退：由世界前向量反解相机 yaw/pitch
                 val forward = directionVector.normalize()
-                val yaw = Math.atan2(-forward.x, forward.z)
+                val yaw = atan2(-forward.x, forward.z)
                 // rotationYXZ(-yaw, pitch) 的 forward.y = -sin(pitch)，因此需要取反
-                val pitch = -Math.asin(forward.y.coerceIn(-1.0, 1.0))
+                val pitch = -asin(forward.y.coerceIn(-1.0, 1.0))
                 Quaternionf().rotationYXZ(-yaw.toFloat(), pitch.toFloat(), 0f)
             }
 
@@ -464,8 +468,8 @@ object VehicleBoneCamera {
             }
             var upHint = boneWorldRotation.transform(Vector3f(0f, 1f, 0f))
             val verticalDot = forward.x * upHint.x + forward.y * upHint.y + forward.z * upHint.z
-            if (Math.abs(verticalDot) > 0.9999 && directionWorld != null) {
-                upHint = directionWorld!!.transform(Vector3f(0f, 1f, 0f))
+            if (abs(verticalDot) > 0.9999 && directionWorld != null) {
+                upHint = directionWorld.transform(Vector3f(0f, 1f, 0f))
             }
             lookRotation(forward, upHint)
         }
@@ -499,8 +503,8 @@ object VehicleBoneCamera {
         if (!activeThisFrame) return
 
         val roll = Math.toRadians(cameraRoll.toDouble()).toFloat()
-        val pitch = Math.toRadians(camera.getXRot().toDouble()).toFloat()
-        val yaw = Math.toRadians((camera.getYRot() + 180.0)).toFloat()
+        val pitch = Math.toRadians(camera.xRot.toDouble()).toFloat()
+        val yaw = Math.toRadians((camera.yRot + 180.0)).toFloat()
 
         val vanillaRotation = Quaternionf().rotationZ(roll).rotateX(pitch).rotateY(yaw)
         val desiredViewRotation = Quaternionf(CAMERA_TO_MODEL).mul(Quaternionf(activeOrientation).conjugate())

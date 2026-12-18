@@ -94,7 +94,7 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
         try {
             chain.process(partialTick)
         } catch (exception: Exception) {
-            com.atsuishio.superbwarfare.Mod.LOGGER.warn("Failed to process vehicle camera post shader {}", shader, exception)
+            Mod.LOGGER.warn("Failed to process vehicle camera post shader {}", shader, exception)
             cleanup()
             return
         }
@@ -119,7 +119,7 @@ object VehicleCameraShaderHandler : ResourceManagerReloadListener {
             chains[postId] = chain
             chain
         } catch (exception: Exception) {
-            com.atsuishio.superbwarfare.Mod.LOGGER.warn("Failed to load vehicle camera post shader {}", postId, exception)
+            Mod.LOGGER.warn("Failed to load vehicle camera post shader {}", postId, exception)
             unavailable += postId
             null
         }

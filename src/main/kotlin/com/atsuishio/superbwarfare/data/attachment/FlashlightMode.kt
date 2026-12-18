@@ -15,7 +15,7 @@ enum class FlashlightMode {
     LASER;
 
     companion object {
-        fun byOrdinal(value: Int): FlashlightMode = values().getOrElse(value) { OFF }
+        fun byOrdinal(value: Int): FlashlightMode = FlashlightMode.entries.toTypedArray().getOrElse(value) { OFF }
     }
 }
 

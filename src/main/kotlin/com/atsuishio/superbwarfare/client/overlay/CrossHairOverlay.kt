@@ -70,7 +70,7 @@ object CrossHairOverlay : CommonOverlay("cross_hair") {
     var vehicleIndicator: Int = 0
 
     /** 蓄势够松手时中心点的颜色 */
-    private val HEAVY_HOLD_READY_COLOR: Int = 0xFFFF3030.toInt()
+    private const val HEAVY_HOLD_READY_COLOR: Int = 0xFFFF3030.toInt()
 
     private var scopeScale = 1f
     private const val TRAJECTORY_REFERENCE_RANGE = 64.0

@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.tools
 
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
-import java.util.*
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin

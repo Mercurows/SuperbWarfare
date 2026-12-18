@@ -105,12 +105,6 @@ object AttachmentSlots {
 
         /**
          * 下导轨的约定挂点（护木下方的导轨）。多数步枪模型上本来就有这根骨骼
-         * （aa_12 / ak_12 / ak_47 / hk_416 / hunting_rifle / m_4 / m_98b / mk_14 / qbz_191 /
-         * qbz_95 / sks / svd），它总是与 `grip_pos` 等高、沿 −Z 往前偏几个单位。
-         *
-         * 与 [GRIP] 的 `grip_pos` 一样走 [AttachmentMountBone.Fixed]：导轨在枪上的位置由**枪模型**
-         * 决定，配件自己声明不了 —— 这正是"导轨"的含义，也让新支持下导轨的枪只需在模型里加一根
-         * 同名骨骼即可（缺这根骨骼的枪上配件能装、数值生效，但模型不会渲染，且不报错）
          */
         const val LOWER_RAIL = "lower_rail_pos"
 
@@ -165,8 +159,7 @@ object AttachmentSlots {
             renderMode = AttachmentRenderMode.CUSTOM,
             withdrawAmmoOnChange = true,
         ),
-        // 枪口槽同时收留刺刀：刺刀不再是独立槽位，而是"带 `IsBayonet` 标记的枪口配件"，
-        // 于是它与消音器/制退器的互斥由"同一个槽位"自动成立，挂点也与它们一样用 `muzzle_pos`
+        // 枪口槽同时收留刺刀：刺刀不再是独立槽位，而是"带 `IsBayonet` 标记的枪口配件"
         AttachmentSlot(
             type = AttachmentType.MUZZLE,
             mount = "muzzle_device",
@@ -185,23 +178,17 @@ object AttachmentSlots {
             focusBone = Bones.STOCK,
             renderMode = AttachmentRenderMode.CUSTOM,
         ),
-        // 握把与将来的下挂（underbarrel_rail）物理上是同一根下导轨，但这里不合并挂点组：
-        // 合并会让"装了垂直握把就装不了下挂榴弹"，那是玩法改动
+        // 握把
         AttachmentSlot(
             type = AttachmentType.GRIP,
             mount = "grip_rail",
             tagBucket = "grip",
             icon = "grip",
-            mountBone = AttachmentMountBone.Fixed(Bones.GRIP),
-            focusBone = Bones.GRIP,
+            mountBone = AttachmentMountBone.Fixed(GRIP),
+            focusBone = GRIP,
             renderMode = AttachmentRenderMode.CUSTOM,
         ),
-        // 副武器（下挂榴弹发射器这类），挂点组与握把分开：挂点组是传递的等价关系，
-        // 并进 grip_rail 会把它和"所有 grip_rail 上的槽位"绑成一团，这里要的是非传递互斥 ——
-        // 副武器排斥刺刀、握把与下导轨，但这三者彼此可以共存，所以用 conflictsWith 显式点名。
-        // 刺刀已并入枪口槽，那一侧不在这里登记：由 `declaredConflicts` 按配件的 `IsBayonet` 推出。
-        // 下导轨（脚架）算进来是因为它和副武器抢的是护木下方同一块位置，物理上装不下两个；
-        // `conflicts` 是对称判定的（任一方点名即互斥），所以只在这一侧登记就够了
+        // 副武器
         AttachmentSlot(
             type = AttachmentType.SUBWEAPON,
             mount = "subweapon_rail",
@@ -213,7 +200,6 @@ object AttachmentSlots {
             renderMode = AttachmentRenderMode.GENERIC,
         ),
         // 吊坠独占挂点组 charm_loop，与其它槽位都不冲突，可以同时装
-        // 走通用渲染，但摆动姿态是在通用渲染之前注入的（见 `GeoGunRenderer` 与 `CharmRuntime`）
         AttachmentSlot(
             type = AttachmentType.CHARM,
             mount = "charm_loop",
@@ -230,8 +216,8 @@ object AttachmentSlots {
             mount = "lower_rail",
             tagBucket = "lower_rail",
             icon = "lower_rail",
-            mountBone = AttachmentMountBone.Fixed(Bones.LOWER_RAIL),
-            focusBone = Bones.LOWER_RAIL,
+            mountBone = AttachmentMountBone.Fixed(LOWER_RAIL),
+            focusBone = LOWER_RAIL,
             renderMode = AttachmentRenderMode.GENERIC,
         ),
         AttachmentSlot(
@@ -239,8 +225,8 @@ object AttachmentSlots {
             mount = "upper_rail",
             tagBucket = "upper_rail",
             icon = "upper_rail",
-            mountBone = AttachmentMountBone.Fixed(Bones.UPPER_RAIL),
-            focusBone = Bones.UPPER_RAIL,
+            mountBone = AttachmentMountBone.Fixed(UPPER_RAIL),
+            focusBone = UPPER_RAIL,
             renderMode = AttachmentRenderMode.GENERIC,
         ),
         AttachmentSlot(

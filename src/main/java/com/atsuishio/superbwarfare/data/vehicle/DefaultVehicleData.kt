@@ -10,15 +10,11 @@ import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import net.minecraft.sounds.SoundEvents
-import net.minecraft.world.phys.Vec2
-import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.ForgeConfigSpec
 import java.util.*
 import kotlin.math.max
@@ -178,7 +174,7 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         val config = automation?.takeIf { it.enabled } ?: return emptyList()
         fun warn(message: String) {
             if (automationWarnings.add(message)) {
-                Mod.LOGGER.warn("Vehicle {} automation: {}", getId(), message)
+                Mod.LOGGER.warn("Vehicle {} automation: {}", id, message)
             }
         }
         val weaponIds = weaponKeys()

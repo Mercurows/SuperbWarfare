@@ -306,7 +306,7 @@ object ModEntities {
         misc(::FoodRainItemEntity).sized(0.25f, 0.25f).setTrackingRange(32).setUpdateInterval(20))
 
     @JvmField
-    val SMELLY_BOY = register("smelly_boy", fastProjectile<NuclearBombEntity>({ type, level ->
+    val SMELLY_BOY = register("smelly_boy", fastProjectile({ type, level ->
         NuclearBombEntity(type, level, animated = false)
     }).sized(0.8f, 0.8f))
 

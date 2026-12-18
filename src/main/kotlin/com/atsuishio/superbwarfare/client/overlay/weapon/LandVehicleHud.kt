@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay
 import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay.renderEnergyInfo
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.MathTool.getGradientColor
 import com.mojang.blaze3d.platform.GlStateManager
@@ -225,9 +226,9 @@ object LandVehicleHud {
                 mc.font,
                 Component.literal(
                     format0D(
-                        com.atsuishio.superbwarfare.physics.VehiclePhysics.displayKmh(vehicle)
+                        VehiclePhysics.displayKmh(vehicle)
                             .takeIf { it.isFinite() }
-                            ?: vehicle.deltaMovement.dot(vehicle.getViewVector(partialTick)) * 72,
+                            ?: (vehicle.deltaMovement.dot(vehicle.getViewVector(partialTick)) * 72),
                         " km/h"
                     )
                 ),

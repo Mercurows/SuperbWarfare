@@ -8,7 +8,6 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay.re
 import com.atsuishio.superbwarfare.client.overlay.weapon.LandVehicleHud
 import com.atsuishio.superbwarfare.config.server.MiscConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.tools.*

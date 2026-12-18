@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.*
 import kotlin.math.cos
@@ -88,7 +89,7 @@ open class FoodRainItemEntity(type: EntityType<out FoodRainItemEntity>, level: L
         setNeverPickUp()
     }
 
-    override fun getBoundingBoxForCulling() = super.getBoundingBoxForCulling().inflate(2.0)
+    override fun getBoundingBoxForCulling(): AABB = super.getBoundingBoxForCulling().inflate(2.0)
 
     override fun shouldRenderAtSqrDistance(distance: Double): Boolean {
         val range = 512.0 * getViewScale()
