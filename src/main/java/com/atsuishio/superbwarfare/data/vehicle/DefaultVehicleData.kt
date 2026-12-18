@@ -102,9 +102,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         return Collections.unmodifiableList(seats!!.list)
     }
 
-    @SerialName("UpStep")
-    var upStep: Float = 0f
-
     @JvmField
     @SerialName("TrackDistanceMultiply")
     var trackDistanceMultiply: Double = 1.0

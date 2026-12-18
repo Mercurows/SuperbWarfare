@@ -352,7 +352,6 @@
     "SteeringSpeed": 0.065
   },
   "HasDecoy": true,
-  "UpStep": 1.5,
   "Mass": 16,
   "TowForceFactor": 2.0,
   "DamageModifiers": [

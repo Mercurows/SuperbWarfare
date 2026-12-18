@@ -201,7 +201,7 @@
       "Damage": 700,
       "ExplosionDamage": 80,
       "ExplosionRadius": 4,
-      "RecoilForce": 0.8,
+      "RecoilForce": 2.8,
       "ShootShake": [
         8,
         10,
@@ -356,21 +356,11 @@
   },
   "EngineType": "Track",
   "EngineInfo": {
-    "Buoyancy": 0,
-    "EnergyCostRate": 128,
-    "WheelRotSpeed": 1.25,
-    "WheelDifferential": 0.75,
-    "TrackRotSpeed": 1.9,
-    "TrackDifferential": 0.6,
-    "MaxForwardSpeedRate": 0.78,
-    "MaxBackwardSpeedRate": 0.5,
-    "Increment": 0.02,
-    "Decrement": 0.01,
-    "SteeringSpeed": 0.1,
-    "EngineSoundVolume": 0.6
+    "Buoyancy": 0
   },
+  "EngineSound": "superbwarfare:yx_100_engine",
+  "HudType": "@Land",
   "HasDecoy": true,
-  "UpStep": 2.25,
   "Mass": 70,
   "TowForceFactor": 1.5,
   "DamageModifiers": [
@@ -442,8 +432,6 @@
       ]
     ]
   },
-  "EngineSound": "superbwarfare:yx_100_engine",
-  "HudType": "@Land",
   "PartHealth": {
     "LeftWheel": 100,
     "RightWheel": 100,

@@ -126,7 +126,6 @@
       "SoundRadius": 2
     }
   },
-  "UpStep": 1.1,
   "Mass": 0.2,
   "AllowFreeCam": true,
   "SendHitParticles": false,

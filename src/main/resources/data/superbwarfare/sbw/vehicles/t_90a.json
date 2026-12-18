@@ -348,7 +348,6 @@
     "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,
-  "UpStep": 2.25,
   "Mass": 47,
   "TowForceFactor": 1.5,
   "DamageModifiers": [

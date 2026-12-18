@@ -26,7 +26,6 @@
       "ExplosionRadius": 11
     }
   },
-  "UpStep": 1.1,
   "Mass": 0.02,
   "TowForceFactor": 10.0,
   "AllowFreeCam": true,

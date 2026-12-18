@@ -218,7 +218,6 @@
     "SteeringSpeed": 0.12
   },
   "HasDecoy": true,
-  "UpStep": 2.25,
   "Mass": 25,
   "DamageModifiers": [
     "All - 13",

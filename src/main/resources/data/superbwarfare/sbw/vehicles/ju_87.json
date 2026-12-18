@@ -230,7 +230,6 @@
       "SoundRadius": 8
     }
   },
-  "UpStep": 1.1,
   "Mass": 5,
   "AllowFreeCam": true,
   "HasDecoy": true,

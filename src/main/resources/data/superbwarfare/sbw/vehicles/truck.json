@@ -164,7 +164,6 @@
     "SteeringSpeed": 0.05,
     "EngineSoundVolume": 0.6
   },
-  "UpStep": 1.5,
   "Mass": 100,
   "TowForceFactor": 5.0,
   "DamageModifiers": [

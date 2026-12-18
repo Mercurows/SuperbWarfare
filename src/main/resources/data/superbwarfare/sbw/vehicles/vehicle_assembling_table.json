@@ -15,7 +15,6 @@
     "MinYaw": -60,
     "MaxYaw": 85
   },
-  "UpStep": 1.1,
   "Mass": 1,
   "TowForceFactor": 114.0,
   "DamageModifiers": [

@@ -308,7 +308,6 @@
     }
   },
   "HudType": "@Aircraft",
-  "UpStep": 1.1,
   "Mass": 60,
   "AllowFreeCam": true,
   "HasDecoy": true,

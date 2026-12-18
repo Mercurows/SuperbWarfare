@@ -2058,8 +2058,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     open fun createMounts(): VehicleMounts = VehicleMounts(this)
 
-    override fun getStepHeight() = computed().upStep
-
     override fun getFirstPassenger(): Entity? {
         checkSeatsSize()
         if (orderedPassengers.isEmpty()) {

@@ -173,7 +173,6 @@
     "EngineSoundVolume": 2
   },
   "EngineSound": "superbwarfare:ah_6_engine",
-  "UpStep": 1.1,
   "Mass": 1.2,
   "TowForceFactor": 2.0,
   "AllowFreeCam": true,

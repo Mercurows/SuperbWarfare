@@ -16,8 +16,6 @@
   "SelfHurtAmount": 0.1,
   // I think you know what is this too
   "MaxEnergy": 10000000,
-  // Up step
-  "UpStep": 0,
   "AllowFreeCam": false,
   // apply default damage modifiers defined in DamageModifier.createDefaultModifier()
   "ApplyDefaultDamageModifiers": true,

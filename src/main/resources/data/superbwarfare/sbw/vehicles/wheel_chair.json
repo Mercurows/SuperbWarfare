@@ -15,7 +15,6 @@
       "Position": "dismount_1"
     }
   },
-  "UpStep": 1.1,
   "Mass": 0.03,
   "TowForceFactor": 10.0,
   "SendHitParticles": false,
