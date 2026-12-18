@@ -207,7 +207,7 @@
       "ExplosionRadius": 2,
       "HeatPerShoot": 8,
       "NaturalCooldown": 1,
-      "RecoilForce": 0.62,
+      "RecoilForce": 0.9,
       "Spread": 0.5,
       "ProjectileLife": 40,
       "Crosshair": "@VehicleUsApc",
@@ -1012,13 +1012,7 @@
         0.0,
         1.0938,
         0.25
-      ],
-      "BarrelRecoil": {
-        "RecoilFactor": 1.0,
-        "ReturnSpeedFactor": 1.6,
-        "MaxStrokeM": 0.22,
-        "RecoilBone": "barrel2"
-      }
+      ]
     },
     "Transmission": {
       "DriveKind": "Tracked",

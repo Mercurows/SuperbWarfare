@@ -437,14 +437,16 @@ internal class AmphibiousWaterController(val spec: AmphibiousWaterSpec) {
             0.0
         }
         val alphaX = if (!input.wrecked && !overturned) {
-            ((pitchRad - desiredPitchRad) * 6.5 * attitudeScale - tmpLocalAng.x.toDouble() * 4.5 * waterGrip)
+            ((pitchRad - desiredPitchRad) * PITCH_ATTITUDE_STIFFNESS * attitudeScale -
+                tmpLocalAng.x.toDouble() * PITCH_ATTITUDE_DAMPING * waterGrip)
                 .coerceIn(-7.0, 7.0)
         } else {
             (-tmpLocalAng.x.toDouble() * 2.2 * waterGrip).coerceIn(-5.0, 5.0)
         }
         // 右手系绕 +Z：+τ_z 为右倾，车向右倾（rollRad > 0）时必须施加 -τ_z 向左扶正（负反馈）
         val alphaZ = if (!input.wrecked && !overturned) {
-            (-rollRad * 9.0 * attitudeScale - tmpLocalAng.z.toDouble() * 5.0 * waterGrip)
+            (-rollRad * ROLL_ATTITUDE_STIFFNESS * attitudeScale -
+                tmpLocalAng.z.toDouble() * ROLL_ATTITUDE_DAMPING * waterGrip)
                 .coerceIn(-10.0, 10.0)
         } else {
             (-tmpLocalAng.z.toDouble() * 2.2 * waterGrip).coerceIn(-5.0, 5.0)
@@ -469,7 +471,19 @@ internal class AmphibiousWaterController(val spec: AmphibiousWaterSpec) {
     }
 
     companion object {
-        /** 略高于快艇的垂向水阻尼系数，使十余吨装甲两栖车冲入水中后迅速稳住吃水线不反复蹦跳。 */
-        private const val VERTICAL_WATER_DAMPING = 3.8
+        /**
+         * 垂向水阻尼系数。浮力采样点同时用浮力臂把垂向速度引入纵/横摇阻尼，
+         * 原先 3.8 叠加上姿态阻尼后接近/超过临界阻尼，回正发闷、像胶水。
+         * 下调后保留自然浮沉与轻微回弹，同时仍能较快稳住吃水线。
+         */
+        private const val VERTICAL_WATER_DAMPING = 1.8
+
+        /** 纵摇（点头/抬头）恢复刚度与角速度阻尼。降低阻尼以恢复欠阻尼回弹。 */
+        private const val PITCH_ATTITUDE_STIFFNESS = 15.5
+        private const val PITCH_ATTITUDE_DAMPING = 0.2
+
+        /** 横摇（左右倾斜）恢复刚度与角速度阻尼。降低阻尼以恢复欠阻尼回弹。 */
+        private const val ROLL_ATTITUDE_STIFFNESS = 19.0
+        private const val ROLL_ATTITUDE_DAMPING = 0.3
     }
 }
