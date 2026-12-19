@@ -1,115 +1,176 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
+import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
+import com.atsuishio.superbwarfare.entity.projectile.C4Entity
+import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
+import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleDeckSpace.Obstacle
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.tools.OBB
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.Pose
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import org.joml.Quaterniond
 import org.joml.Vector3d
+import java.util.WeakHashMap
+import kotlin.math.abs
+import kotlin.math.max
 
-/**
- * 载具 OBB 对玩家姿势空间的影响。
- *
- * OBB 模式载具（[VehicleEntity.enableAABB] 为 false）不是原版可碰撞实体，所以原版
- * `Player#updatePlayerPose` 的「站不下就蹲下/匍匐」回退看不到它们的 OBB。这里把载具 OBB 作为
- * 姿势占位物提供给 [EntityMixin]，并在推挤前主动尝试收缩玩家姿势，避免把玩家向下压进地面。
- */
+/** Solid vehicle parts participate in the same requested-vs-allowed move as vanilla terrain. */
 object VehicleEntityCollisionUtils {
-    /** 姿势回退顺序，与原版一致：先蹲下，蹲不下再匍匐。 */
-    private val FIT_POSES = listOf(Pose.CROUCHING, Pose.SWIMMING)
-    private const val SEARCH_INFLATE = 2.0
+    private const val EPS = 1e-6
 
-    /** 玩家在 [poseBox] 姿势下是否会被附近 OBB 载具占位（供 `Entity#canEnterPose` 使用）。 */
-    @JvmStatic
-    fun blocksPlayerPose(player: Player, poseBox: AABB): Boolean {
-        val vehicles = player.level().getEntitiesOfClass(
-            VehicleEntity::class.java,
-            poseBox.inflate(SEARCH_INFLATE)
-        )
-        for (vehicle in vehicles) {
-            if (!isPoseBlocker(vehicle, player)) continue
-            if (VehicleObbSpace.intersectsPoseBlocker(vehicle.getOBBs(), poseBox, VehicleObbSpace.POSE_CLEARANCE)) return true
-        }
-        return false
+    // Vanilla looks up entities by their origin section, not every section crossed by a long hull.
+    // Keep only outsize hulls here. Client and integrated server have separate tick threads.
+    private val largeDecks = ThreadLocal.withInitial { WeakHashMap<VehicleEntity, AABB>() }
+
+    fun indexDeck(vehicle: VehicleEntity, bounds: AABB) {
+        val index = largeDecks.get()
+        if (bounds.minX < vehicle.x - 4 || bounds.maxX > vehicle.x + 4 ||
+            bounds.minZ < vehicle.z - 4 || bounds.maxZ > vehicle.z + 4 ||
+            bounds.minY < vehicle.y - 2 || bounds.maxY > vehicle.y + 6 || !vehicle.boundingBox.inflate(2.0).let {
+                it.contains(bounds.minX, bounds.minY, bounds.minZ) && it.contains(bounds.maxX, bounds.maxY, bounds.maxZ)
+            }) {
+            index[vehicle] = bounds
+        } else index.remove(vehicle)
     }
 
-    /**
-     * 若玩家当前姿势被 [vehicle] 的 OBB 占住，尝试按原版顺序改成蹲下/匍匐。
-     *
-     * @return 是否成功换成更矮的姿势（调用方随后可重新检查碰撞）
-     */
-    @JvmStatic
-    fun tryFitPlayerUnderVehicle(vehicle: VehicleEntity, player: Player): Boolean {
-        if (!isPoseBlocker(vehicle, player)) return false
-        if (player.isPassenger || player.isSpectator || player.isDeadOrDying) return false
-        val obbs = vehicle.getOBBs()
-        if (!VehicleObbSpace.intersectsPoseBlocker(obbs, player.boundingBox, VehicleObbSpace.POSE_CLEARANCE)) return false
-        for (pose in FIT_POSES) {
-            val candidate = player.getDimensions(pose).makeBoundingBox(player.position()).deflate(1.0e-7)
-            // 方块/原版可碰撞实体仍要允许该姿势；只忽略本载具的 OBB（上面已单独检查）
-            if (!player.level().noCollision(player, candidate)) continue
-            if (VehicleObbSpace.intersectsPoseBlocker(obbs, candidate, VehicleObbSpace.POSE_CLEARANCE)) continue
-            player.setPose(pose)
-            player.refreshDimensions()
-            return true
+    internal fun nearby(entity: Entity, area: AABB): List<VehicleEntity> {
+        val level = entity.level()
+        val found = level.getEntitiesOfClass(VehicleEntity::class.java, area.inflate(2.0))
+        for ((vehicle, bounds) in largeDecks.get()) {
+            if (vehicle.level() === level && !vehicle.isRemoved && bounds.intersects(area) && vehicle !in found) found.add(vehicle)
         }
-        return false
+        return found
     }
 
-    /**
-     * Clip the actual requested move before it commits a position, not a stale tick velocity.
-     * Only new entry is blocked; existing penetration still reaches the vehicle's crush handler.
-     * No pinning: gravity, backing out and subsequent safe moves remain possible.
-     */
-    @JvmStatic
-    fun clipPlayerCrawlMovement(player: Player, movement: Vec3): Vec3 {
-        if (player.noPhysics || player.isPassenger || player.isSpectator || player.isDeadOrDying) return movement
-        // Server packets may otherwise overwrite a move() cancelled by a full crush pin.
-        // Partial pressure is handled once by MOVEMENT_SPEED, never rescaled per packet.
-        if (VehicleCrushUtils.response(player).pinned) return Vec3.ZERO
-        if (!player.onGround() || movement.horizontalDistanceSqr() < 1.0e-12) return movement
-        val bounds = player.boundingBox
-        val height = player.getDimensions(Pose.SWIMMING).height.toDouble()
-        val probe = AABB(bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.minY + height, bounds.maxZ)
-            .deflate(1.0e-4)
-        val center = Vector3d((probe.minX + probe.maxX) * 0.5, (probe.minY + probe.maxY) * 0.5, (probe.minZ + probe.maxZ) * 0.5)
-        val half = Vector3d(probe.xsize * 0.5, probe.ysize * 0.5, probe.zsize * 0.5)
-        val obstacles = mutableListOf<VehicleCrawlSpace.Obstacle>()
-        val search = probe.expandTowards(movement).inflate(SEARCH_INFLATE)
-        for (vehicle in player.level().getEntitiesOfClass(VehicleEntity::class.java, search)) {
-            if (!isPoseBlocker(vehicle, player)) continue
-            for (obb in vehicle.getOBBs()) {
-                if (!VehicleObbSpace.isPoseBlocking(obb)) continue
-                obstacles.add(VehicleCrawlSpace.Obstacle(obb.center, obb.extents, obb.rotation))
+    fun participates(entity: Entity): Boolean = !entity.noPhysics && !entity.isPassenger && !entity.isSpectator &&
+        entity.isAlive && entity !is Projectile && entity !is VehicleEntity && entity !is C4Entity &&
+        entity !is SmokeDecoyEntity && entity !is FlareDecoyEntity && entity !is CatapultShuttleEntity &&
+        !VehiclePhysics.isManaged(entity)
+
+    private fun solid(vehicle: VehicleEntity) = vehicle.isAlive && !vehicle.isRemoved && !vehicle.noPhysics && !vehicle.enableAABB()
+    private fun AABB.mid() = Vector3d((minX + maxX) * .5, (minY + maxY) * .5, (minZ + maxZ) * .5)
+    private fun AABB.half() = Vector3d(xsize * .5, ysize * .5, zsize * .5)
+
+    private fun collect(vehicle: VehicleEntity, area: AABB, parts: MutableList<Obstacle>) {
+        if (!solid(vehicle)) return
+        for (obb in vehicle.getOBBs()) {
+            if (VehicleObbSpace.isPoseBlocking(obb) && OBB.getWorldAABB(obb).intersects(area)) {
+                parts.add(Obstacle(obb.center, obb.extents, obb.rotation))
             }
         }
-        if (obstacles.isEmpty()) return movement
-        val clipped = VehicleCrawlSpace.slideMovement(center, half, Vector3d(movement.x, movement.y, movement.z), obstacles)
-        val slide = Vec3(clipped.x, clipped.y, clipped.z)
-        if (slide.distanceToSqr(movement) < 1.0e-20) return movement
-        // A rotated face can redirect motion into terrain that vanilla did not check on its
-        // original path. If that happens, conservatively retain only the original safe approach.
-        val terrain = Entity.collideBoundingBox(player, slide, bounds, player.level(),
-            player.level().getEntityCollisions(player, bounds.expandTowards(slide)))
-        if (kotlin.math.abs(terrain.x - slide.x) > 1.0e-8 || kotlin.math.abs(terrain.z - slide.z) > 1.0e-8 ||
-            terrain.y + 1.0e-8 < slide.y && slide.y > 0.0) {
-            val sweep = Vector3d(movement.x, movement.y.coerceAtLeast(0.0), movement.z)
-            var fraction = 1.0
-            for (obstacle in obstacles) fraction = kotlin.math.min(fraction, VehicleCrawlSpace.safeFraction(
-                center, half, sweep, obstacle.center, obstacle.half, obstacle.rotation))
-            val approach = VehicleCrawlSpace.clippedMovement(Vector3d(movement.x, movement.y, movement.z), fraction)
-            return Vec3(approach.x, approach.y, approach.z)
-        }
-        return slide
     }
 
-    private fun isPoseBlocker(vehicle: VehicleEntity, player: Player): Boolean {
-        if (vehicle === player.vehicle) return false
-        if (!vehicle.isAlive || vehicle.isRemoved || vehicle.noPhysics) return false
-        // AABB 载具已经是原版可碰撞实体，原版姿势回退本身就会处理
-        if (vehicle.enableAABB()) return false
-        if (vehicle.getPassengers().contains(player)) return false
-        return true
+    fun supports(vehicle: VehicleEntity, entity: Entity, tolerance: Double) = supports(vehicle, entity.boundingBox, tolerance)
+
+    internal fun carryOffset(vehicle: VehicleEntity, box: AABB, margin: Double): Vec3? {
+        val parts = ArrayList<Obstacle>()
+        collect(vehicle, box.inflate(2.5 * margin + EPS), parts)
+        val offset = VehicleDeckSpace.carryOffset(box.mid(), box.half(), parts, margin) ?: return null
+        return Vec3(offset.x, offset.y, offset.z)
+    }
+
+    fun supports(vehicle: VehicleEntity, box: AABB, tolerance: Double): Boolean {
+        val parts = ArrayList<Obstacle>()
+        collect(vehicle, box.expandTowards(0.0, -tolerance, 0.0).inflate(EPS), parts)
+        return parts.isNotEmpty() && VehicleDeckSpace.supported(box.mid(), box.half(), parts, tolerance)
+    }
+
+    @JvmStatic
+    fun hasSupport(entity: Entity, box: AABB, depth: Double): Boolean {
+        if (!participates(entity)) return false
+        return nearby(entity, box.expandTowards(0.0, -depth, 0.0).inflate(EPS)).any { supports(it, box, depth) }
+    }
+
+    /** Vanilla's crouch probe is already lowered by maxUpStep. Probe both downhill and uphill. */
+    @JvmStatic
+    fun supportsEdge(player: Player, probe: AABB): Boolean {
+        val depth = max(0.0, player.boundingBox.minY - probe.minY) + player.maxUpStep()
+        return hasSupport(player, probe.move(0.0, depth, 0.0), depth)
+    }
+
+    @JvmStatic
+    fun blocksPlayerPose(player: Player, poseBox: AABB): Boolean {
+        // Only prevent standing up into a roof. Never force a smaller pose to resolve penetration.
+        if (poseBox.ysize <= player.boundingBox.ysize + EPS) return false
+        val headroom = poseBox.setMinY(player.boundingBox.maxY).deflate(1e-4)
+        return nearby(player, headroom).any { solid(it) && VehicleObbSpace.intersectsPoseBlocker(it.getOBBs(), headroom) }
+    }
+
+    /** Vanilla accepts small packet discrepancies after move(). Don't let absMoveTo undo a wall stop. */
+    @JvmStatic
+    fun entersPart(player: Player, from: AABB, to: AABB): Boolean {
+        if (!participates(player)) return false
+        val initial = from.deflate(EPS)
+        // Presentation can trail the authoritative deck slightly. Tolerate a shallow sole
+        // contact only, keeping full-height side and head clearance checks.
+        val destination = to.deflate(EPS).setMinY(to.minY + VehicleDeckCarry.CONTACT)
+        for (vehicle in nearby(player, to)) {
+            if (!solid(vehicle)) continue
+            for (obb in vehicle.getOBBs()) {
+                if (VehicleObbSpace.isPoseBlocking(obb) && OBB.isColliding(obb, destination) && !OBB.isColliding(obb, initial)) return true
+            }
+        }
+        return false
+    }
+
+    @JvmStatic
+    @JvmOverloads
+    fun clipMovement(entity: Entity, movement: Vec3, excludedVehicle: VehicleEntity? = null): Vec3 {
+        if (movement.lengthSqr() < 1e-20 || !participates(entity)) return movement
+        val box = entity.boundingBox
+        val step = if (excludedVehicle == null) max(0.0, entity.stepHeight.toDouble()) else 0.0
+        val grounded = excludedVehicle == null && entity.onGround()
+        val reach = movement.horizontalDistance()
+        val localMove = reach <= 4 && abs(movement.y) <= 4 && step <= 4
+        val padding = VehicleDeckSpace.RECOVERY_REACH + EPS
+        val area = if (localMove) {
+            box.inflate(reach + padding, max(step, reach * 1.34) + padding, reach + padding).expandTowards(0.0, movement.y, 0.0)
+        } else box.expandTowards(movement).inflate(padding)
+        val parts = ArrayList<Obstacle>()
+        for (vehicle in nearby(entity, area)) if (vehicle !== excludedVehicle) collect(vehicle, area, parts)
+        if (parts.isEmpty()) return movement
+
+        val center = box.mid()
+        val half = box.half()
+        val delta = Vector3d(movement.x, movement.y, movement.z)
+        fun solve(): Vec3 {
+            var result = VehicleDeckSpace.move(center, half, delta, parts, step, grounded)
+            // A server packet already includes the rise that the client's step solver chose.
+            // Reconstruct the up/across/down path only when it actually reaches that endpoint.
+            if (entity is ServerPlayer && grounded && delta.y > 0 && delta.y <= step + EPS && result.distanceSquared(delta) > EPS * EPS) {
+                val stepped = VehicleDeckSpace.move(center, half, Vector3d(delta.x, 0.0, delta.z), parts, step, true)
+                if (stepped.distanceSquared(delta) <= EPS * EPS) result = stepped
+            }
+            // Vanilla compares Y exactly, not with an epsilon. Avoid a false landing solely
+            // from adding and subtracting world coordinates during an airborne wall slide.
+            val y = if (abs(result.y - movement.y) < 1e-10) movement.y else result.y
+            return Vec3(result.x, y, result.z)
+        }
+        val allowed = solve()
+        if (allowed.distanceToSqr(movement) < 1e-20) return movement
+        // A slide or a rise can enter blocks outside vanilla's original sweep. Resolve both sets
+        // together only at a mixed contact, never accepting an unchecked second displacement.
+        if (abs(allowed.x - movement.x) > EPS || abs(allowed.z - movement.z) > EPS || allowed.y > EPS || allowed.y < movement.y - EPS) {
+            // Do not materialize a cube of terrain around a high-speed impact. Reject a
+            // redirected path if vanilla terrain would clip it again.
+            if (!localMove) {
+                val level = entity.level()
+                val clipped = Entity.collideBoundingBox(entity, allowed, box, level,
+                    level.getEntityCollisions(entity, box.expandTowards(allowed)))
+                return if (clipped.distanceToSqr(allowed) <= EPS * EPS) allowed else Vec3.ZERO
+            }
+            val count = parts.size
+            for (shape in entity.level().getCollisions(entity, area)) {
+                for (block in shape.toAabbs()) if (block.intersects(area)) parts.add(Obstacle(block.mid(), block.half(), Quaterniond()))
+            }
+            if (parts.size > count) return solve()
+        }
+        return allowed
     }
 }

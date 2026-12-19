@@ -3,116 +3,32 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [
-        0.2656,
-        0.547,
-        0.547
-      ],
-      "Position": [
-        1.0156,
-        0.547,
-        3.203
-      ],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL0Turn"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        0.547
-      ],
-      "Position": [
-        -1.0156,
-        0.547,
-        3.203
-      ],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR0Turn"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        1.1563
-      ],
-      "Position": [
-        1.0156,
-        0.547,
-        -1.66
-      ],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL1"
     },
     {
-      "Size": [
-        0.2656,
-        0.547,
-        1.1563
-      ],
-      "Position": [
-        -1.0156,
-        0.547,
-        -1.66
-      ],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR1"
     },
     {
-      "Size": [
-        1.25,
-        0.6875,
-        4.2188
-      ],
-      "Position": [
-        0,
-        1.1875,
-        0.8438
-      ]
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL2"
     },
     {
-      "Size": [
-        1.25,
-        0.6875,
-        1.4375
-      ],
-      "Position": [
-        0,
-        2.5625,
-        3.5
-      ]
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR2"
     },
     {
-      "Size": [
-        1.25,
-        0.625,
-        0.15625
-      ],
-      "Position": [
-        0,
-        2.5,
-        -3.53125
-      ]
-    },
-    {
-      "Size": [
-        0.15625,
-        0.5,
-        2.7188
-      ],
-      "Position": [
-        1.1563,
-        2.375,
-        -0.6563
-      ]
-    },
-    {
-      "Size": [
-        0.15625,
-        0.5,
-        2.7188
-      ],
-      "Position": [
-        -1.1563,
-        2.375,
-        -0.6563
-      ]
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [

@@ -4426,12 +4426,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             this.collideBlocks()
         }
 
-        this.supportEntities()
-        this.crushEntities()
         if (!VehiclePhysics.isManaged(this)) {
             this.setDeltaMovement(this.deltaMovement.add(0.0, -computed.gravity, 0.0))
             this.move(MoverType.SELF, this.deltaMovement)
         }
+        this.supportEntities()
+        this.crushEntities()
 
         if (!level().isClientSide && isAlive) {
             if (onGround() && isWreck) {

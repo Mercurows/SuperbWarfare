@@ -20,6 +20,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleDeckCarry
 import com.atsuishio.superbwarfare.physics.tracked.CompiledTurretMechanism
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
@@ -1737,7 +1738,11 @@ object VehiclePhysics {
                     struck[other] = max(struck[other] ?: 0.0, contact.closingSpeed)
             }
             if (entity is VehicleEntity && entity.collisionCoolDown <= 0) {
-                struck.forEach { (other, speed) ->
+                struck.forEach { (other, reportedSpeed) ->
+                    // The physics proxy can be a tick behind a carried mob. Its normal speed
+                    // cannot exceed the actual relative speed at the supporting deck point.
+                    val relative = VehicleDeckCarry.relativeImpact(entity, other)
+                    val speed = if (relative == null) reportedSpeed else min(reportedSpeed, relative.length() * 20.0)
                     if (speed > 6.0 && other.isAlive && other.vehicle !== entity) {
                         other.hurt(ModDamageTypes.causeVehicleStrikeDamage(entity.level().registryAccess(), entity,
                             entity.firstPassenger ?: entity), ((speed - 6.0).pow(2) * .5).toFloat())

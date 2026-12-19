@@ -59,9 +59,9 @@
       "MinPitch": -15,
       "MaxPitch": 32.5,
       "Sensitivity": [
-        0.55,
-        0.73,
-        1
+        0.45,
+        0.6,
+        0.9
       ],
       "HasThermalImaging": true,
       "Turrets": [

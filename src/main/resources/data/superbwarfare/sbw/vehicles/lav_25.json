@@ -148,9 +148,9 @@
       "MinPitch": -6,
       "MaxPitch": 27,
       "Sensitivity": [
-        0.55,
-        0.73,
-        1
+        0.45,
+        0.6,
+        0.9
       ],
       "DismountInfo": {
         "Position": "dismount_pos"

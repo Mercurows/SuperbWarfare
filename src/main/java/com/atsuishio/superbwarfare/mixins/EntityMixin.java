@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
@@ -82,25 +83,38 @@ public abstract class EntityMixin implements OBBHitter {
         return (Object) this instanceof LivingEntity living && VehicleCrushUtils.response(living).getPinned();
     }
 
-    /**
-     * Only severe weighted compression fully freezes movement; no stale pin timer after release.
-     */
+    // Lock self-propelled travel, including AI jumps, but not pistons or hull carry.
     @Inject(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
             at = @At("HEAD"), cancellable = true)
     private void sbw$blockMoveWhilePinned(MoverType type, Vec3 movement, CallbackInfo ci) {
+        if (type == MoverType.SELF && (Object) this instanceof LivingEntity living
+                && VehicleMotionUtils.locksDeckMovement(living)) {
+            living.setDeltaMovement(Vec3.ZERO);
+            living.setOnGround(true);
+            living.fallDistance = 0;
+            ci.cancel();
+            return;
+        }
         if (sbw$isPinned()) {
             ((Entity) (Object) this).setDeltaMovement(Vec3.ZERO);
             ci.cancel();
         }
     }
 
-    /** Include crawl clearance in vanilla's requested-vs-allowed movement comparison. */
+    @Inject(method = "baseTick", at = @At("RETURN"))
+    private void sbw$followPresentedDeck(CallbackInfo ci) {
+        if ((Object) this instanceof Player player && player.isLocalPlayer()) {
+            VehicleMotionUtils.followPresentedDeck(player);
+        }
+    }
+
+    /** Submit the full body's allowed move before vanilla derives collision, sprint and fall flags. */
     @Inject(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
             at = @At("RETURN"), cancellable = true)
-    private void sbw$clipUnsafeCrawlEntry(Vec3 requested, CallbackInfoReturnable<Vec3> cir) {
-        if ((Object) this instanceof Player player) {
-            cir.setReturnValue(VehicleEntityCollisionUtils.clipPlayerCrawlMovement(player, cir.getReturnValue()));
-        }
+    private void sbw$clipVehicleParts(Vec3 requested, CallbackInfoReturnable<Vec3> cir) {
+        Vec3 terrain = cir.getReturnValue();
+        Vec3 allowed = VehicleEntityCollisionUtils.clipMovement((Entity) (Object) this, terrain);
+        if (allowed != terrain) cir.setReturnValue(allowed);
     }
 
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)
@@ -232,10 +246,7 @@ public abstract class EntityMixin implements OBBHitter {
         }
     }
 
-    /**
-     * 让原版「站不下就蹲下/匍匐」的姿势回退也能看到 OBB 模式载具：
-     * OBB 载具不是原版可碰撞实体，Entity#canEnterPose 原本只检查方块和 AABB 实体。
-     */
+    /** A player who deliberately ducked under a vehicle must have clearance to stand up. */
     @Inject(method = "canEnterPose", at = @At("HEAD"), cancellable = true)
     private void sbw$considerVehicleObbForPose(Pose pose, CallbackInfoReturnable<Boolean> cir) {
         if (!((Object) this instanceof Player player)) return;

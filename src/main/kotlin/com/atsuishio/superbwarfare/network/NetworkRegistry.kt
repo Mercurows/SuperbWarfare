@@ -61,6 +61,7 @@ fun initializeNetwork() {
         Function { buf -> SpatialAudioMessage.readFrom(buf) },
         false,
     )
+    playToClient<DeckContactsMessage>()
 }
 
 private fun <T : PacketPayload> registerManualPayload(

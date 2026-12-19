@@ -5,13 +5,15 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerGamePacketListenerImpl.class)
 public abstract class ServerGamePacketListenerMixin {
@@ -19,30 +21,31 @@ public abstract class ServerGamePacketListenerMixin {
 
     @Shadow public abstract void teleport(double x, double y, double z, float yaw, float pitch);
 
-    /**
-     * Vanilla accepts small discrepancies after move() and then absMoveTo's the packet target.
-     * Reject unsafe entry before that happens, after vanilla's threading/packet validity checks.
-     */
+    /** Pinning also applies to status-only packets. Normal walking uses vanilla's move below. */
     @Inject(method = "handleMovePlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/server/level/ServerPlayer;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"),
             cancellable = true)
-    private void sbw$rejectUnsafeCrawlEntry(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+    private void sbw$rejectPinnedMove(ServerboundMovePlayerPacket packet, CallbackInfo ci) {
         // Even a zero-displacement packet can change vanilla's grounded flag. Reject it while
         // fully pinned, otherwise onGround=false could disable the next crush check entirely.
         if (VehicleCrushUtils.response(player).getPinned()) {
             teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
             ci.cancel();
-            return;
         }
-        Vec3 requested = new Vec3(packet.getX(player.getX()) - player.getX(),
-                packet.getY(player.getY()) - player.getY(), packet.getZ(player.getZ()) - player.getZ());
-        Vec3 allowed = VehicleEntityCollisionUtils.clipPlayerCrawlMovement(player, requested);
-        if (allowed.distanceToSqr(requested) > 1.0e-18) {
-            // Keep the safe tangential part even when the client also requested inward movement.
-            // move() still resolves blocks/OBBs; never teleport directly to an unchecked slide target.
-            player.move(MoverType.PLAYER, allowed);
-            teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
-            ci.cancel();
+    }
+
+    @Inject(method = "isPlayerCollidingWithAnythingNew", at = @At("RETURN"), cancellable = true)
+    private void sbw$checkDeckEntry(LevelReader level, AABB before, double x, double y, double z,
+                                    CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValue() || (x == player.getX() && y == player.getY() && z == player.getZ())) return;
+        AABB target = player.getBoundingBox().move(x - player.getX(), y - player.getY(), z - player.getZ());
+        if (VehicleEntityCollisionUtils.entersPart(player, before, target)) cir.setReturnValue(true);
+    }
+
+    @Inject(method = "noBlocksAround", at = @At("RETURN"), cancellable = true)
+    private void sbw$checkDeckSupport(Entity entity, CallbackInfoReturnable<Boolean> cir) {
+        if (entity == player && cir.getReturnValue() && VehicleEntityCollisionUtils.hasSupport(player, player.getBoundingBox(), 0.0625)) {
+            cir.setReturnValue(false);
         }
     }
 }

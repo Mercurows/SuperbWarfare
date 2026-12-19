@@ -1,22 +1,14 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
-import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
-import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
-import com.atsuishio.superbwarfare.entity.projectile.C4Entity
-import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
-import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.lerpAngle
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.CRUSH_DAMAGE_PER_MASS
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.isSearchBoxProvablyAirborne
 import com.atsuishio.superbwarfare.init.*
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.*
-import com.mojang.math.Axis
-import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.particles.BlockParticleOption
@@ -26,7 +18,6 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.entity.vehicle.Boat
 import net.minecraft.world.entity.vehicle.Minecart
 import net.minecraft.world.level.ClipContext
@@ -38,7 +29,6 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.registries.ForgeRegistries
 import org.joml.Math
-import org.joml.Matrix4d
 import org.joml.Vector3d
 import kotlin.math.max
 
@@ -93,68 +83,53 @@ object VehicleMotionUtils {
         }
     }
 
-    /**
-     * 实体与OBB碰撞箱载具的碰撞交互
-     *
-     * 基于SAT(分离轴定理)计算OBB与实体AABB之间的MTV(最小平移向量)，
-     * 根据MTV方向区分碰撞类型并施加对应的碰撞响应：
-     * - 实体在OBB上方 → 支撑站在表面，跟随载具移动
-     * - 实体在OBB侧面/下方 → 推出OBB + 动量传递；不会把实体向下推，而是按原版姿势回退
-     *   （先蹲下、必要时匍匐，见 [VehicleEntityCollisionUtils.tryFitPlayerUnderVehicle]）或水平推出
-     *
-     * @param vehicle 载具
-     */
+    @JvmStatic
+    fun locksDeckMovement(entity: LivingEntity) = VehicleDeckCarry.locksMovement(entity)
+
+    /** Resolve motion of the platform itself. Walking and gravity are clipped in Entity.move. */
     @JvmStatic
     fun supportEntities(vehicle: VehicleEntity) {
         if (vehicle.isRemoved) return
         if (vehicle.enableAABB()) return
 
-        val searchBox = calculateCombinedAABBOptimized(vehicle).inflate(0.5)
+        val bounds = calculateCombinedAABBOptimized(vehicle)
+        VehicleEntityCollisionUtils.indexDeck(vehicle, bounds)
+        if (vehicle.noPhysics || !vehicle.isAlive) return
+        if (vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) return
+        val deck = VehicleDeckCarry(vehicle, bounds)
         val entities = vehicle.level().getEntities(
-            EntityTypeTest.forClass(Entity::class.java), searchBox
+            EntityTypeTest.forClass(Entity::class.java), deck.searchBox()
         ) { entity ->
-            entity !== vehicle && entity !== vehicle.getFirstPassenger() && entity.vehicle == null && entity !is C4Entity && entity !is SmokeDecoyEntity && entity !is FlareDecoyEntity && entity !is CatapultShuttleEntity
+            (!vehicle.level().isClientSide || entity is Player && entity.isLocalPlayer) &&
+                VehicleEntityCollisionUtils.participates(entity)
         }
 
         for (entity in entities) {
-            if (!entity.isAlive) continue
-            if (entity is Player && entity.isSpectator) continue
-            if (com.atsuishio.superbwarfare.physics.VehiclePhysics.isManaged(entity)) continue
+            if (entity is TurretWreckEntity && entity.tickCount < 1) continue
+            deck.carry(entity)
+            deck.measure(entity)
+            handleEntityObbCollision(vehicle, entity, deck)
+        }
+        deck.publish()
+    }
 
-            // 玩家：客户端和服务端都处理（客户端保证响应，服务端保证权威位置不被拉回）
-            // 非玩家：仅服务端处理
-            if (entity is Player) {
-                handleEntityObbCollision(vehicle, entity)
-            } else {
-                if (!vehicle.level().isClientSide) handleEntityObbCollision(vehicle, entity)
-            }
+    /** Client physics poses advance before entity ticks. Apply the same frame after vanilla has
+     * saved the player's interpolation start but before input, collision and movement packets,
+     * independent of which of the player and vehicle happens to be ticked first. */
+    @JvmStatic
+    fun followPresentedDeck(player: Player) {
+        if (!VehicleEntityCollisionUtils.participates(player)) return
+        val box = player.boundingBox
+        for (vehicle in VehicleEntityCollisionUtils.nearby(player, box.inflate(8.0))) {
+            if (!VehiclePhysics.isManaged(vehicle) || vehicle.enableAABB() || vehicle.noPhysics || !vehicle.isAlive) continue
+            val deck = VehicleDeckCarry(vehicle, calculateCombinedAABBOptimized(vehicle))
+            if (!deck.searchBox().intersects(box)) continue
+            deck.carry(player)
+            handleEntityObbCollision(vehicle, player, deck)
         }
     }
 
-    /**
-     * 处理单个实体与载具OBB之间的碰撞交互
-     *
-     * 关键：位置修正和速度修正分离，防止deltaMovement被加两次。
-     * entity.move() 自己会加上deltaMovement，我们不能再加一次。
-     *
-     * - 阶段A：当前帧已陷入OBB → 从当前位置沿MTV推出（纯位置修正，不含deltaMovement）
-     * - 阶段B：deltaMovement会导致穿入 → 只截速度不调位置（交给entity.move()处理）
-     */
-    private fun handleEntityObbCollision(vehicle: VehicleEntity, entity: Entity) {
-        if (entity is Projectile) return
-        if (vehicle.enableAABB()) return
-        if (entity.noPhysics || vehicle.noPhysics) return
-
-        // 载具 OBB 占住站立空间时，先模仿原版姿势回退：能蹲下就蹲下、蹲不下就匍匐。
-        // 这样低矮车身下的玩家不会被向下压进地面，而是像原版一样自动降低姿势。
-        if (entity is Player && VehicleEntityCollisionUtils.tryFitPlayerUnderVehicle(vehicle, entity)) {
-            // 姿势收缩后若已不再与该载具 OBB 重叠，本 tick 无需额外推挤
-            if (!VehicleObbSpace.intersectsPoseBlocker(
-                    vehicle.getOBBs(), entity.boundingBox, VehicleObbSpace.POSE_CLEARANCE
-                )
-            ) return
-        }
-
+    private fun handleEntityObbCollision(vehicle: VehicleEntity, entity: Entity, deck: VehicleDeckCarry) {
         // 轻度挤压仍允许缓慢脱身；只有净空/重量加权达到重压阈值时才完全禁锢。
         if (entity is LivingEntity) {
             val crush = VehicleCrushUtils.responseForVehicle(vehicle, entity)
@@ -167,138 +142,38 @@ object VehicleMotionUtils {
             }
         }
 
-        if (entity is TurretWreckEntity) {
-            if (entity.tickCount < 1) return
-            entity.supportByVehicle = true
+        if (!VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) {
+            if (!resolvePenetration(vehicle, entity)) return
+            if (!VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) return
         }
+        if (entity is TurretWreckEntity) entity.supportByVehicle = true
+        deck.record(entity)
+    }
 
-        val vehicleDx = vehicle.x - vehicle.xo
-        val vehicleDz = vehicle.z - vehicle.zo
-        val movement = entity.deltaMovement
-        val minPenetration = 0.01
-
-        // === 阶段A：当前帧已陷入 → 迭代推出，每轮选穿透最深的OBB（避免多OBB间ping-pong） ===
+    /** Only actual penetration by a moving hull needs an extra correction. Never turn gravity
+     * into horizontal slope drift, force a player pose, or write a predicted movement velocity. */
+    private fun resolvePenetration(vehicle: VehicleEntity, entity: Entity): Boolean {
         repeat(4) {
-            var bestMtvX = 0.0
-            var bestMtvY = 0.0
-            var bestMtvZ = 0.0
-            var bestLenSq = 0.0
-            var bestOnTop = false
-
+            var deepest: Vector3d? = null
+            var depthSq = 1e-14
             for (obb in vehicle.getOBBs()) {
-                if (obb.part == OBB.Part.INTERACTIVE) continue
-                val curMtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
-                val curLenSq = curMtv.x * curMtv.x + curMtv.y * curMtv.y + curMtv.z * curMtv.z
-                if (curLenSq < minPenetration * minPenetration) continue
-                if (curLenSq > bestLenSq) {
-                    bestLenSq = curLenSq
-                    bestMtvX = curMtv.x
-                    bestMtvY = curMtv.y
-                    bestMtvZ = curMtv.z
-                    bestOnTop = -curMtv.y / Math.sqrt(curLenSq) > 0.5
+                if (!VehicleObbSpace.isPoseBlocking(obb) || !OBB.getWorldAABB(obb).intersects(entity.boundingBox)) continue
+                val mtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
+                val lengthSq = mtv.lengthSquared()
+                if (lengthSq > depthSq && mtv.y <= 0.6 * Math.sqrt(lengthSq)) {
+                    depthSq = lengthSq
+                    deepest = mtv
                 }
             }
-
-            if (bestLenSq == 0.0) return@repeat  // 没有碰撞
-
-            // 推出方向单位向量，额外加余量防止立刻再陷入
-            val bestLen = Math.sqrt(bestLenSq)
-            val pushNx = -bestMtvX / bestLen
-            val pushNy = -bestMtvY / bestLen
-            val pushNz = -bestMtvZ / bestLen
-            val extra = 0.02
-            val pushX = -bestMtvX + pushNx * extra
-            var pushY = -bestMtvY + pushNy * extra
-            val pushZ = -bestMtvZ + pushNz * extra
-            // 不允许把实体向下推：OBB 在实体上方时向下推会穿进地面/方块。
-            // 交给原版姿势回退（蹲下/匍匐）或水平/向上推出处理。
-            if (pushY < 0) pushY = 0.0
-
-            if (bestOnTop) {
-                entity.setPos(
-                    entity.x + pushX + vehicleDx,
-                    entity.y + pushY,
-                    entity.z + pushZ + vehicleDz
-                )
-                entity.deltaMovement = Vec3(vehicle.deltaMovement.x, 0.0, vehicle.deltaMovement.z)
-                entity.setOnGround(true)
-                entity.fallDistance = 0f
-                return
+            val mtv = deepest ?: return it > 0
+            val correction = if (-mtv.y >= 0.6 * Math.sqrt(depthSq)) {
+                Vec3(0.0, depthSq / -mtv.y, 0.0)
+            } else {
+                Vec3(-mtv.x, 0.0, -mtv.z).scale(depthSq / (mtv.x * mtv.x + mtv.z * mtv.z))
             }
-            // 推出 + 清零朝向该OBB的速度分量
-            entity.setPos(
-                entity.x + pushX,
-                entity.y + pushY,
-                entity.z + pushZ
-            )
-            val velToward = movement.x * pushNx + movement.y * pushNy + movement.z * pushNz
-            if (velToward > 0) {
-                entity.deltaMovement = Vec3(
-                    movement.x - pushNx * velToward,
-                    movement.y - pushNy * velToward,
-                    movement.z - pushNz * velToward
-                )
-            }
-
-            // 玩家潜行时侧面碰撞OBB → 缓慢推车
-            if (entity is Player && entity.isCrouching && !vehicle.level().isClientSide) {
-                vehicle.pushNew(-pushNx * 0.03, 0.0, -pushNz * 0.03)
-            }
+            if (!VehicleDeckCarry.displace(vehicle, entity, correction)) return it > 0
         }
-
-        // === 阶段B：deltaMovement会导致穿入 → 对所有OBB同时截速度 ===
-        var clampedDx = movement.x
-        var clampedDy = movement.y
-        var clampedDz = movement.z
-        var standingOnObb = false
-        var hasCollision = false
-
-        repeat(4) {
-            var clippedAny = false
-            for (obb in vehicle.getOBBs()) {
-                if (obb.part == OBB.Part.INTERACTIVE) continue
-
-                val probeAabb = entity.boundingBox.move(clampedDx, clampedDy, clampedDz)
-                val mtv = OBB.computeObbAabbMtv(obb, probeAabb) ?: continue
-                val mtvLenSq = mtv.x * mtv.x + mtv.y * mtv.y + mtv.z * mtv.z
-                if (mtvLenSq < minPenetration * minPenetration) continue
-
-                val mtvLen = Math.sqrt(mtvLenSq)
-                val nx = -mtv.x / mtvLen
-                val ny = -mtv.y / mtvLen
-                val nz = -mtv.z / mtvLen
-
-                if (mtvLen > 0.05) {
-                    val velIntoObb = clampedDx * nx + clampedDy * ny + clampedDz * nz
-                    if (velIntoObb > 0) {
-                        val oldDy = clampedDy
-                        clampedDx -= nx * velIntoObb
-                        clampedDy -= ny * velIntoObb
-                        clampedDz -= nz * velIntoObb
-                        // 不能让截断增加下落速度，否则地面上碰OBB的玩家会陷进地里
-                        if (clampedDy < oldDy) clampedDy = oldDy
-                        clippedAny = true
-                    }
-                }
-
-                if (ny > 0.5) standingOnObb = true
-                hasCollision = true
-                // 不break：本OBB截断后继续检查其他OBB，同一轮内交叉收敛
-            }
-            if (!clippedAny) return@repeat
-        }
-
-        if (!hasCollision) return
-
-        if (standingOnObb) {
-            // 站在顶上时速度跟随载具
-            entity.deltaMovement = Vec3(vehicle.deltaMovement.x, 0.0, vehicle.deltaMovement.z)
-            entity.setOnGround(true)
-            entity.fallDistance = 0f
-        } else {
-            // 侧面碰撞：只截速度不调位置
-            entity.deltaMovement = Vec3(clampedDx, clampedDy, clampedDz)
-        }
+        return true
     }
 
     /** Retain the mass-based maximum, but only severe compression receives its full damage. */
@@ -344,6 +219,7 @@ object VehicleMotionUtils {
      */
     @JvmStatic
     fun crushEntities(vehicle: VehicleEntity) {
+        if (vehicle.level().isClientSide) return
         if (!vehicle.canCrushEntities()) return
         if (vehicle.isRemoved) return
 
@@ -392,6 +268,7 @@ object VehicleMotionUtils {
 
             // OBB-mode: additionally require the entity to be inside the OBB volume.
             if (!vehicle.enableAABB() && !vehicle.isInObb(entity, vec3)) continue
+            if (!vehicle.enableAABB() && VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) continue
 
             entities.add(entity)
         }
@@ -407,8 +284,8 @@ object VehicleMotionUtils {
             val f: Double
             val f1: Double
 
-            val v0 = vec3.subtract(entity.deltaMovement)
-            if (v0.angleTo(vehicle.position().vectorTo(entity.position())) > 90) return
+            val v0 = VehicleDeckCarry.relativeImpact(vehicle, entity) ?: vec3.subtract(entity.deltaMovement)
+            if (v0.angleTo(vehicle.position().vectorTo(entity.position())) > 90) continue
 
             if (vehicle.deltaMovement.lengthSqr() < 0.09) return
 

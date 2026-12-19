@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer;
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.DeckPresentation;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -51,6 +52,12 @@ public class LevelRendererMixin {
                                                     double x, double y, double z, float yaw, float partialTick,
                                                     PoseStack poses, MultiBufferSource source, int light,
                                                     Operation<Void> original) {
+        var offset = DeckPresentation.renderOffset(entity, partialTick);
+        if (offset != null) {
+            x += offset.x;
+            y += offset.y;
+            z += offset.z;
+        }
         original.call(dispatcher, entity, x, y, z, yaw, partialTick, poses,
                 ScopeThermalRenderer.capture(entity, source), light);
     }
