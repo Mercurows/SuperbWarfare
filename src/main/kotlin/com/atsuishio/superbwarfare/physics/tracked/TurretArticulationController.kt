@@ -151,6 +151,10 @@ internal class TurretArticulationController(
     initialPitchRad: Double,
 ) {
     private val yawPlanner = JointCommandPlanner(yaw.limits, slipHoldBandRad, initialYawRad)
+    private val yawRamp = DirectJointRamp(yaw.limits, initialYawRad)
+    private val pitchRamp = pitch?.let { DirectJointRamp(it.limits, initialPitchRad) }
+    private var lastYawCommand = initialYawRad
+    private var lastPitchCommand = initialPitchRad
     private val pitchPlanner = pitch?.let { JointCommandPlanner(it.limits, slipHoldBandRad, initialPitchRad) }
 
     private var yawServoRow: MultiBodyAttachment? = null
@@ -264,6 +268,7 @@ internal class TurretArticulationController(
         active: Boolean = true,
         overturned: Boolean = false,
         stabilizer: TurretStabilizerInput? = null,
+        directInput: Boolean = false,
     ) {
         val measuredYaw = positions[yaw.link]
         val measuredPitch = pitch?.let { positions[it.link] } ?: 0.0
@@ -346,9 +351,21 @@ internal class TurretArticulationController(
             }
         }
 
+        // Resample only operator increments, after IK. Keep gyro compensation live between packets,
+        // and leave the original pole fallback and contact escape commands untouched.
+        val changed = yawTargetRad != lastYawCommand || pitchTargetRad != lastPitchCommand
+        lastYawCommand = yawTargetRad
+        lastPitchCommand = pitchTargetRad
+        val resample = directInput && active && !overturned && cos(effectivePitchTarget) > 0.02
+        val directYaw = resample && yawBlock.direction == 0
+        val directPitch = resample && pitchBlock.direction == 0
+        effectiveYawTarget = yawRamp.sample(effectiveYawTarget, dt, directYaw, changed, yawFeedforward)
+        effectivePitchTarget = pitchRamp?.sample(effectivePitchTarget, dt, directPitch, changed, pitchFeedforward)
+            ?: effectivePitchTarget
         val yawSetpoint = drive(
             yaw, yawPlanner, yawServoRow, measuredYaw, effectiveYawTarget, dt,
             active = active, overturned = overturned, feedforwardRate = yawFeedforward,
+            directInput = directYaw,
         )
         yawSlipped = yawSetpoint.slipped
         if (!active || overturned || yawSetpoint.releasedFromBlock) {
@@ -361,6 +378,7 @@ internal class TurretArticulationController(
             val pitchSetpoint = drive(
                 pitch, pitchPlanner, pitchServoRow, measuredPitch, effectivePitchTarget, dt,
                 active = active, overturned = overturned, feedforwardRate = pitchFeedforward,
+                directInput = directPitch,
             )
             pitchSlipped = pitchSetpoint.slipped
             if (!active || overturned || pitchSetpoint.releasedFromBlock) {
@@ -417,6 +435,7 @@ internal class TurretArticulationController(
         active: Boolean,
         overturned: Boolean,
         feedforwardRate: Double = 0.0,
+        directInput: Boolean = false,
     ): ServoSetpoint {
         if (overturned) {
             planner.syncTo(measured)
@@ -446,7 +465,7 @@ internal class TurretArticulationController(
             }
             return ServoSetpoint(planner.angle, 0.0, 0.0, slipped = false, blocked = false)
         }
-        val setpoint = planner.advance(target, measured, dt, targetVelocityRadPerS = feedforwardRate)
+        val setpoint = planner.advance(target, measured, dt, targetVelocityRadPerS = feedforwardRate, directInput = directInput)
         if (row == null) return setpoint
         // Inertial feed-forward: lead the spring by the angle that yields I * alpha of torque.
         // Preserving negative deceleration lead cancels real link inertia on arrival for near-zero overshoot.

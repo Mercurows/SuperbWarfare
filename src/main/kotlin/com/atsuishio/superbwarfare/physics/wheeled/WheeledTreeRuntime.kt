@@ -810,6 +810,7 @@ internal class WheeledTreeRuntime(
                 positions, velocities, aimYawRad, aimPitchRad, dt,
                 active = aimActive, overturned = overturned,
                 stabilizer = stabilizerInput,
+                directInput = input.directTurretInput,
             )
         }
         if (overturned) {

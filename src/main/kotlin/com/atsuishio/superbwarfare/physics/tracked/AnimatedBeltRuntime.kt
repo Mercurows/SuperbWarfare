@@ -762,7 +762,10 @@ internal class AnimatedBeltRuntime(
         return mount.state(query.jointPositions(), query.jointVelocities())
     }
 
+    private var directTurretInput = false
+
     override fun prepare(input: DriveFrame): Boolean {
+        directTurretInput = input.directTurretInput
         val waterInput = input.amphibiousInput
         if (waterInput != null && amphibious != null) {
             currentAmphibiousInput.setFrom(waterInput)
@@ -984,6 +987,7 @@ internal class AnimatedBeltRuntime(
                 active = aimActive,
                 overturned = overturned,
                 stabilizer = stabilizerInput,
+                directInput = directTurretInput,
             )
         }
 

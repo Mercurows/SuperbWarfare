@@ -41,6 +41,40 @@ internal data class ServoLimits(
     fun travel(from: Double, to: Double): Double = if (continuous) wrapAngle(to - from) else to - from
 }
 
+/** Spread one 20 Hz input increment over its physics steps, never extrapolating past the sample. */
+internal class DirectJointRamp(private val limits: ServoLimits, initial: Double) {
+    private var previous = initial
+    private var pending = 0.0
+    private var timeLeft = 0.0
+
+    fun sample(target: Double, dt: Double, enabled: Boolean, changed: Boolean, gyroRate: Double): Double {
+        val delta = limits.travel(previous, target)
+        previous = target + gyroRate * dt
+        if (!enabled || !delta.isFinite() || dt >= INPUT_PERIOD) {
+            pending = 0.0
+            timeLeft = 0.0
+        } else if (changed) {
+            // Large slews are already motor-limited. Never smooth a branch switch or queue a reversal.
+            // An early packet can arrive before the last increment has been consumed.
+            val travel = pending + delta
+            pending = if (abs(travel) <= limits.maxRateRadPerS * INPUT_PERIOD) travel else 0.0
+            timeLeft = INPUT_PERIOD
+        }
+        if (timeLeft <= dt + 1e-8) {
+            timeLeft = 0.0
+            pending = 0.0
+            return target
+        }
+        pending *= (timeLeft - dt) / timeLeft
+        timeLeft -= dt
+        return limits.clamp(target - pending)
+    }
+
+    private companion object {
+        const val INPUT_PERIOD = 1.0 / 20.0
+    }
+}
+
 /**
  * Closed-loop gains for one joint, sized from its effective inertia so every joint
  * has the same bandwidth and damping ratio whatever its mass.
@@ -150,6 +184,7 @@ internal class JointCommandPlanner(
         measured: Double,
         dt: Double,
         targetVelocityRadPerS: Double = 0.0,
+        directInput: Boolean = false,
     ): ServoSetpoint {
         require(dt > 0.0) { "dt must be positive, was $dt" }
         val previousRate = rate
@@ -258,7 +293,26 @@ internal class JointCommandPlanner(
         // while keeping total motor rate within [-maxRateRadPerS, +maxRateRadPerS] and never
         // overshooting a stationary goal.
         val hasMovingTarget = abs(ffRate) > 1.0e-5
-        if (hasMovingTarget) {
+        if (hasMovingTarget && directInput) {
+            // The gyro advances the goal once. Brake against the error in that moving frame,
+            // not the predicted error plus the same gyro velocity a second time. The implicit
+            // motor row needs the actual step velocity even on the step that reaches the goal.
+            val predicted = limits.clamp(goal + ffRate * dt)
+            val drift = limits.travel(goal, predicted)
+            val wanted = (drift / dt + sign(remaining) * stopSpeed)
+                .coerceIn(-limits.maxRateRadPerS, limits.maxRateRadPerS)
+            // Tiny chassis vibrations must not switch a normal mouse slew to emergency acceleration.
+            val relativeRate = rate - drift / dt
+            val braking = remaining * relativeRate < 0.0 || abs(relativeRate) > stopSpeed + accel * dt + 1e-9
+            val maxDv = if (braking) accel * URGENT_BRAKE_ACCEL_MULTIPLIER * dt
+                else min(accel * STABILIZER_ACCEL_MULTIPLIER * dt, accel * dt + abs(drift / dt))
+            val step = (rate + (wanted - rate).coerceIn(-maxDv, maxDv)) * dt
+            val travel = limits.travel(angle, predicted)
+            val bounded = if (step * travel > 0.0 && abs(step) > abs(travel)) travel else step
+            val next = limits.clamp(angle + bounded)
+            rate = limits.travel(angle, next) / dt
+            angle = next
+        } else if (hasMovingTarget) {
             // Predict target angle at end of step under hull rotation so tracking has zero lag.
             val predictedGoal = limits.clamp(goal + ffRate * dt)
             val trackingRem = limits.travel(angle, predictedGoal)
@@ -292,7 +346,7 @@ internal class JointCommandPlanner(
                 val step = rate * dt
                 if (remaining * step > 0.0 && abs(step) >= distance) {
                     angle += remaining
-                    rate = 0.0
+                    rate = if (directInput) (remaining / dt).coerceIn(-brakeAccel * dt, brakeAccel * dt) else 0.0
                 } else {
                     angle += step
                 }
@@ -303,7 +357,7 @@ internal class JointCommandPlanner(
                 val step = rate * dt
                 if (remaining * step > 0.0 && abs(step) > distance + 1.0e-12) {
                     angle += remaining
-                    rate = 0.0
+                    rate = if (directInput) remaining / dt else 0.0
                 } else {
                     angle += step
                 }

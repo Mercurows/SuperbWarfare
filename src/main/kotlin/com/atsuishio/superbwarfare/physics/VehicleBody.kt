@@ -102,6 +102,7 @@ internal data class DriveFrame(
     val barrelPitch: Float = 0f,
     /** True when a passenger actively controls the turret gun mount. */
     val turretControlled: Boolean = false,
+    val directTurretInput: Boolean = false,
     /** World-space unit aim direction for 60 Hz real-physics gyroscopic turret stabilization, or null. */
     val turretWorldAimDir: Vec3? = null,
     /** Active stabilizer tier (`NONE` / `VERTICAL` / `TWO_PLANE`) for the main turret. */

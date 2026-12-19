@@ -628,6 +628,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         group("vehicle/bmp_2", "bmp_2_cannon_fire_1p", "bmp_2_cannon_fire_3p")
         register("bmp_2_engine", "vehicle/bmp_2/bmp_2_engine") { stream(true).attenuationDistance(64) }
         group("vehicle/bmp_2", "bmp_2_missile_fire_1p", "bmp_2_missile_fire_3p")
+        register("bmp_2_engine_idle", "vehicle/bmp_2/bmp_2_engine_idle") { stream(true).attenuationDistance(64) }
+        register("bmp_2_engine_start", "vehicle/bmp_2/bmp_2_engine_start") { attenuationDistance(64) }
+        register("bmp_2_engine_stop", "vehicle/bmp_2/bmp_2_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/bradley --------------------
         group(

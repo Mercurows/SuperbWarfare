@@ -44,8 +44,8 @@
         "Missile"
       ],
       "Sensitivity": [
-        0.53,
-        0.71,
+        0.4,
+        0.6,
         0.9
       ],
       "DismountInfo": {
@@ -278,7 +278,7 @@
       "Damage": 9.5,
       "BypassesArmor": 0.3,
       "Velocity": 30,
-      "RecoilForce": 0.08,
+      "RecoilForce": 0.05,
       "Spread": 0.5,
       "ShootPos": {
         "Positions": [
@@ -391,7 +391,7 @@
     "EngineStartSound": "superbwarfare:bradley_engine_start",
     "EngineIdleSound": "superbwarfare:bradley_engine_idle",
     "EngineStopSound": "superbwarfare:bradley_engine_stop",
-    "EngineStartTicks": 38,
+    "EngineStartTicks": 48,
     "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,

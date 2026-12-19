@@ -30,8 +30,19 @@ internal class GroundContactMotion(
     companion object { val REST = GroundContactMotion(0.0, 0.0, false) }
 }
 
+/** Mean absolute belt speed in m/s. Reject solver jitter before applying the audible floor. */
+internal class BeltSoundGate {
+    private var moving = false
+
+    fun update(speed: Double): Boolean {
+        moving = speed >= if (moving) 0.05 else 0.10
+        return moving
+    }
+}
+
 /** Independent of ignition: towing, neutral turns and coasting still move the running gear. */
 internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
+    private val beltGate = if (tracked) BeltSoundGate() else null
     private val roll = if (tracked) Layer(ModSounds.TRACK_VEHICLE_STEP.get(), GroundSound.TRACK_ROLL.resolve(info))
         else Layer(ModSounds.WHEEL_VEHICLE_STEP.get(), GroundSound.WHEEL_ROLL.resolve(info))
     private val skid = if (tracked) Layer(ModSounds.TRACK_VEHICLE_SKIP.get(), GroundSound.TRACK_BRAKE.resolve(info))
@@ -50,9 +61,10 @@ internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
         val speed = if (tracks != null) (abs(tracks.left.beltSpeed) + abs(tracks.right.beltSpeed)) * 0.5 else road.rolling
         val pitch = 0.72f + 0.63f * (speed / 20.0).coerceIn(0.0, 1.0).toFloat()
         val gain = road.rollGain(speed) * (1f - slip * 0.4f)
-        if (tracks != null) {
-            // Keep slow belts above the loop start threshold; attenuate after smoothing.
-            val level = if (speed > 1e-5) gain.coerceAtLeast(LOOP_START) else 0f
+        if (beltGate != null) {
+            // No belt snapshot means no evidence of track motion, even if the hull slides.
+            val moving = beltGate.update(if (tracks != null) speed else 0.0)
+            val level = if (moving) gain.coerceAtLeast(LOOP_START) else 0f
             roll.update(vehicle, level, pitch, if (!grounded || immersion > 0.0 || vehicle.isInWater) 0.5f else 1f)
         } else {
             roll.update(vehicle, roadGain * gain, pitch)
@@ -62,6 +74,7 @@ internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
     }
 
     fun stop() {
+        beltGate?.update(0.0)
         roll.stop()
         skid.stop()
         swim.stop()

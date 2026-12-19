@@ -11,6 +11,17 @@ internal object DirectAimMath {
     fun yawLead(previousAimYaw: Float, currentAimYaw: Float, turretYaw: Float): Float =
         wrapDegrees(previousAimYaw - turretYaw) + wrapDegrees(currentAimYaw - previousAimYaw)
 
+    /** Only unwind a queued fast slew on a deliberate counter-command, never on mouse release. */
+    fun unwindReversal(target: Float, actual: Float, input: Float, previousInput: Float,
+                       perTick: Float, continuous: Boolean): Float {
+        if (perTick <= 0f || previousInput * input >= 0f) return target
+        val lead = if (continuous) wrapDegrees(target - actual) else target - actual
+        if (lead * input >= 0f || kotlin.math.abs(lead) <= perTick) return target
+        // Ignore fine corrections. A counter-sweep of half a tick's travel cancels the queue.
+        val weight = ((kotlin.math.abs(input) / perTick - 0.1f) / 0.4f).coerceIn(0f, 1f)
+        return target - lead * weight
+    }
+
     data class Angles(val yaw: Float, val pitch: Float)
     data class Limits(val minYaw: Float, val maxYaw: Float, val minPitch: Float, val maxPitch: Float)
     data class Target(val angles: Angles, val clamped: Boolean)

@@ -836,37 +836,35 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         var targetYaw = target.angles.yaw
         var targetPitch = target.angles.pitch
 
-        // 物理撞墙防风积：受阻时仅截断向受阻同侧的超前目标（最多 0.5° 轻压探测），
-        // 鼠标向未受阻反方向移动则 100% 放行，立即带动炮塔与 1P 视角平滑脱困。
-        var clampedByObstacle = false
         if (solved != null) {
+            // 地面炮塔快速反推时消除上次甩动积压；极点附近保持原有姿态分支。
+            if (hasInput && !useCameraFrame && VehiclePhysics.hasGroundDrive(this) &&
+                kotlin.math.abs(targetPitch) < 88f && kotlin.math.abs(actualPitch) < 88f) {
+                targetYaw = DirectAimMath.unwindReversal(targetYaw, actualYaw, -yawInput,
+                    turret.directYawVelocity, yawSpeed, continuousYaw).coerceIn(yawMin, yawMax)
+                targetPitch = DirectAimMath.unwindReversal(targetPitch, actualPitch, pitchInput,
+                    turret.directPitchVelocity, pitchSpeed, false).coerceIn(pitchMin, pitchMax)
+            }
+            // 撞墙仅截断受阻同侧的超前目标，反方向立即放行。
             if (solved.turretBlockedDirection != 0) {
-                val boundedYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                targetYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
                     targetYaw,
                     actualYaw,
                     solved.turretBlockedDirection,
                     continuousYaw,
                     maxAdvanceDeg = 0.5f,
                 )
-                if (boundedYaw != targetYaw) {
-                    targetYaw = boundedYaw
-                    clampedByObstacle = true
-                }
             }
             if (solved.barrelBlockedDirection != 0) {
-                val boundedPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
+                targetPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
                     targetPitch,
                     actualPitch,
                     solved.barrelBlockedDirection,
                     continuous = false,
                     maxAdvanceDeg = 0.5f,
                 ).coerceIn(pitchMin, pitchMax)
-                if (boundedPitch != targetPitch) {
-                    targetPitch = boundedPitch
-                    clampedByObstacle = true
-                }
             }
-            if (clampedByObstacle) {
+            if (targetYaw != target.angles.yaw || targetPitch != target.angles.pitch) {
                 turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, targetYaw, targetPitch))
             }
         }
@@ -888,8 +886,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             // 物理托管主炮塔：逻辑角紧贴 60 Hz 物理权威实测角，1P 视角/炮管/碰撞箱同源无滞后。
             turret.yaw = actualYaw
             turret.pitch = actualPitch
-            turret.directYawVelocity = 0f
-            turret.directPitchVelocity = 0f
+            turret.directYawVelocity = -yawInput
+            turret.directPitchVelocity = pitchInput
         } else {
             // 非物理副炮塔/未入物理载具：按固定最大角速度匀速直追持久化目标，零过冲、无滑行回弹。
             val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(

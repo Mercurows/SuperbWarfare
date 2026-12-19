@@ -204,6 +204,8 @@ object VehiclePhysics {
 
     /** 当前物理接地状态。 */
     fun isGrounded(entity: Entity): Boolean = bodies[entity]?.takeIf { it.ready }?.state?.grounded == true
+
+    fun hasGroundDrive(entity: VehicleEntity): Boolean = bodies[entity]?.groundVehicle == true
     /**
      * 物理权威炮塔与炮管呈现状态：直接返回 60 Hz 物理时间轴插值解 [solvedArticulationState]。
      *
@@ -825,6 +827,7 @@ object VehiclePhysics {
         val worldAimDir: Vec3? = null,
         val stabilizerType: StabilizerType =
             StabilizerType.NONE,
+        val direct: Boolean = false,
     )
 
     /**
@@ -911,7 +914,9 @@ object VehiclePhysics {
             StabilizerType.NONE
         }
         val worldAim = if (hasOperator && controlled) main.worldAimDir else null
-        return TurretControlCommand(turretYaw, barrelPitch, controlled, worldAim, stabilizer)
+        val direct = hasOperator && main.servoTargetActive && !main.damaged && hasGroundDrive(vehicle) &&
+            (if (vehicle.level().isClientSide) main.directAimInitialized else main.directActive)
+        return TurretControlCommand(turretYaw, barrelPitch, controlled, worldAim, stabilizer, direct)
     }
 
     /**
@@ -926,6 +931,7 @@ object VehiclePhysics {
         if (current.turretYaw != cmd.turretYawRad ||
             current.barrelPitch != cmd.barrelPitchRad ||
             current.turretControlled != cmd.controlled ||
+            current.directTurretInput != cmd.direct ||
             current.turretWorldAimDir != cmd.worldAimDir ||
             current.turretStabilizer != cmd.stabilizerType
         ) {
@@ -933,6 +939,7 @@ object VehiclePhysics {
                 turretYaw = cmd.turretYawRad,
                 barrelPitch = cmd.barrelPitchRad,
                 turretControlled = cmd.controlled,
+                directTurretInput = cmd.direct,
                 turretWorldAimDir = cmd.worldAimDir,
                 turretStabilizer = cmd.stabilizerType,
             )
@@ -2064,6 +2071,7 @@ object VehiclePhysics {
                     turretControlled = turretCmd.controlled,
                     turretWorldAimDir = turretCmd.worldAimDir,
                     turretStabilizer = turretCmd.stabilizerType,
+                    directTurretInput = turretCmd.direct,
                     engineActive = engineActive,
                     awake = engineActive || (manualChair && steering != 0.0) || !sparkGrounded || (amphibiousInput?.hasWater == true),
                     brake = if (isJumpWheeled) downInput else upInput,

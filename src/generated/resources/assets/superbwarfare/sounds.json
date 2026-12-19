@@ -435,6 +435,31 @@
       }
     ]
   },
+  "bmp_2_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bmp_2/bmp_2_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "bmp_2_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bmp_2/bmp_2_engine_start"
+      }
+    ]
+  },
+  "bmp_2_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/bmp_2/bmp_2_engine_stop"
+      }
+    ]
+  },
   "bmp_2_missile_fire_1p": {
     "sounds": [
       "superbwarfare:vehicle/bmp_2/bmp_2_missile_fire_1p"
