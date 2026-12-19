@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-preload" content="true">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=1,max-zoom=1,user-scalable=false">
+    <style>
+        * { pointer-events: none; user-select: none; }
+        html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        body { position: relative; color: #fff; font-size: 9px; }
+        #hud { transform-origin: 0 100%; transform: scale(0.6); position: absolute; left: 6px; bottom: 6px; width: 158px; white-space: nowrap; }
+        .hint, .seat, .strip, .group { display: flex; align-items: center; }
+        .hint { height: 15px; opacity: 0.88; text-shadow: 1px 1px 0px #202020; }
+        .key { display: flex; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.58);
+               height: 12px; box-sizing: border-box; padding: 2px 4px 0 4px; margin-right: 5px; }
+        .hint-label { padding-top: 2px; }
+        #roster { height: 0px; overflow: hidden; }
+        .seat { height: 13px; padding-left: 4px; color: #ccc; text-shadow: 1px 1px 0px #111; }
+        .current { border-left: 2px solid white; padding-left: 2px; color: white; }
+        .empty { opacity: 0.55; }
+        .name { overflow: hidden; text-overflow: ellipsis; }
+        /* 预留图标位，按 ID 或座位角色设置 background-image。 */
+        .icon { flex-shrink: 0; width: 13px; height: 13px; margin-right: 4px; background-size: contain; background-repeat: no-repeat; }
+        .seat .icon { width: 9px; height: 9px; margin: 0 5px; }
+        .panel { margin-top: 4px; background-color: rgba(0,0,0,0.55); padding: 0 5px; }
+        .strip { justify-content: space-between; height: 21px; }
+        #speed { font-size: 14px; margin-right: 3px; }
+        #people, #battery { border-left: 1px solid #999; margin-left: 4px; padding-left: 6px; }
+        #base { border-right: 1px solid white; padding-bottom: 5px; }
+        #stats { height: 28px; }
+        #hp { font-size: 19px; }
+        #life, #charge, #count { font-size: 11px; }
+        #battery .icon, #cross { width: 9px; height: 9px; }
+        #track { height: 6px; background-color: #686868; }
+        #fill { height: 6px; background-color: white; }
+    </style>
+</head>
+<body>
+<div id="hud">
+    <div class="hint" id="switch"><span class="key" id="modifier"></span><span class="hint-label" id="switch-label"></span></div>
+    <div class="hint"><span class="key" id="exit-key"></span><span class="hint-label" id="exit-label"></span></div>
+    <div class="hint" id="action"><span class="key" id="action-key"></span><span class="hint-label" id="action-label"></span></div>
+    <div id="roster"></div>
+    <div class="panel strip">
+        <div class="group">
+            <div class="icon" id="speed-icon"></div>
+            <span id="speed"></span><span>km/h</span>
+        </div>
+        <div class="group">
+            <div class="icon" id="hover"></div>
+            <div class="icon" id="gear"></div>
+            <div id="people" class="group">
+                <div class="icon" id="crew-icon"></div>
+                <span id="count"></span>
+            </div>
+        </div>
+    </div>
+    <div class="panel" id="base">
+        <div class="strip" id="stats">
+            <div class="group">
+                <div class="icon" id="health-icon"></div>
+                <span id="hp"></span>
+            </div>
+            <div class="group">
+                <div class="icon" id="cross"></div>
+                <span id="life"></span>
+                <div class="group" id="battery">
+                    <div class="icon" id="energy-icon"></div>
+                    <span id="charge"></span>
+                </div>
+            </div>
+        </div>
+        <div id="track"><div id="fill"></div></div>
+    </div>
+</div>
+</body>
+</html>

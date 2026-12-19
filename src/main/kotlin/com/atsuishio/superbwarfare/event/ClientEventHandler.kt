@@ -12,10 +12,7 @@ import com.atsuishio.superbwarfare.client.animation.gun.GunDrawAnimation
 import com.atsuishio.superbwarfare.client.animation.gun.GunSprintAnimation
 import com.atsuishio.superbwarfare.client.gun.*
 import com.atsuishio.superbwarfare.client.lighting.*
-import com.atsuishio.superbwarfare.client.overlay.CrossHairOverlay
-import com.atsuishio.superbwarfare.client.overlay.FlashbangOverlay
-import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
-import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay
+import com.atsuishio.superbwarfare.client.overlay.*
 import com.atsuishio.superbwarfare.client.renderer.entity.VehicleMuzzleFlash
 import com.atsuishio.superbwarfare.client.renderer.gun.GeoGunRenderer
 import com.atsuishio.superbwarfare.client.renderer.gun.MuzzleFlashRenderer
@@ -931,6 +928,7 @@ object ClientEventHandler {
 
     @SubscribeEvent
     fun clearClientEffects(event: ClientPlayerNetworkEvent.LoggingOut) {
+        VehicleInfoHud.close()
         if (usingVehiclePerspective) updateCameraPerspective(false)
         linkedMonitorIds = emptySet()
         movementVehicle = null

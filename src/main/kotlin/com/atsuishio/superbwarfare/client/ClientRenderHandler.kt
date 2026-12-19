@@ -273,7 +273,8 @@ object ClientRenderHandler {
         event.registerBelow(Mod.loc(VehicleTeamOverlay.ID), JavelinHudOverlay.ID, JavelinHudOverlay)
         event.registerBelow(Mod.loc(JavelinHudOverlay.ID), IglaHudOverlay.ID, IglaHudOverlay)
         event.registerBelow(Mod.loc(IglaHudOverlay.ID), VehicleHudOverlay.ID, VehicleHudOverlay)
-        event.registerBelow(Mod.loc(VehicleHudOverlay.ID), VehicleMainWeaponHudOverlay.ID, VehicleMainWeaponHudOverlay)
+        event.registerBelow(Mod.loc(VehicleHudOverlay.ID), VehicleInfoHud.ID, VehicleInfoHud)
+        event.registerBelow(Mod.loc(VehicleInfoHud.ID), VehicleMainWeaponHudOverlay.ID, VehicleMainWeaponHudOverlay)
         event.registerBelow(
             Mod.loc(VehicleMainWeaponHudOverlay.ID),
             GPWSOverlay.ID,

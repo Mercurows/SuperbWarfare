@@ -105,8 +105,17 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         )
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
 
-        val compatHeight: Int = getArmorPlateCompatHeight(player)
+        if (!player.isCreative || !VehicleInfoHud.isActive) {
+            renderLegacyInfo(guiGraphics, entity, screenWidth, screenHeight, partialTick, getArmorPlateCompatHeight(player))
+        }
+        renderWeaponInfo(guiGraphics, entity, screenWidth, screenHeight)
+        poseStack.popPose()
+    }
 
+    private fun renderLegacyInfo(
+        guiGraphics: GuiGraphics, entity: VehicleEntity, screenWidth: Int, screenHeight: Int,
+        partialTick: Float, compatHeight: Int
+    ) {
         if (entity.hasEnergyStorage()) {
             val energy = entity.energy.toFloat()
             val maxEnergy = entity.maxEnergy.toFloat()
@@ -137,13 +146,10 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
             (60 * health / maxHealth).toInt().toFloat(), 6f, 0f, 0f, 60f, 6f, z = 100f,
         )
 
-        renderWeaponInfo(guiGraphics, entity, screenWidth, screenHeight)
         renderPassengerInfo(guiGraphics, entity, screenWidth, screenHeight)
         renderGearInfo(guiGraphics, entity, screenWidth, screenHeight, partialTick, compatHeight)
         renderHoverInfo(guiGraphics, entity, screenWidth, screenHeight, partialTick, compatHeight)
         renderSpeedInfo(guiGraphics, entity, screenWidth, screenHeight, partialTick, compatHeight)
-
-        poseStack.popPose()
     }
 
 
@@ -152,7 +158,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         return !player.isSpectator && player.vehicle is VehicleEntity
     }
 
-    private fun getArmorPlateCompatHeight(player: Player): Int {
+    internal fun getArmorPlateCompatHeight(player: Player): Int {
         val stack = player.getItemBySlot(EquipmentSlot.CHEST)
         if (stack == ItemStack.EMPTY) return 0
         if (stack.tag == null || !stack.tag!!.contains("ArmorPlate")) return 0
@@ -224,6 +230,15 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         }
     }
 
+    internal fun passengerName(passenger: net.minecraft.world.entity.Entity): String {
+        if (passenger is Player) {
+            val tag = CuriosApi.getCuriosInventory(passenger).resolve().orElse(null)
+                ?.findFirstCurio(ModItems.DOG_TAG.get())?.orElse(null)?.stack()
+            if (tag != null && tag.hasCustomHoverName()) return tag.hoverName.string
+        }
+        return passenger.name.string
+    }
+
     private fun renderPassengerInfo(guiGraphics: GuiGraphics, vehicle: VehicleEntity, w: Int, h: Int) {
         val passengers = vehicle.getOrderedPassengers()
 
@@ -231,21 +246,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
             val passenger = passengers[i]
 
             val y = h - 35 - index * 12
-            var name = "---"
-
-            if (passenger != null) {
-                name = passenger.name.string
-            }
-
-            if (passenger is Player) {
-                CuriosApi.getCuriosInventory(passenger).ifPresent { c ->
-                    c.findFirstCurio(ModItems.DOG_TAG.get()).ifPresent { s ->
-                        if (s.stack().hasCustomHoverName()) {
-                            name = s.stack().getHoverName().string
-                        }
-                    }
-                }
-            }
+            val name = passenger?.let(::passengerName) ?: "---"
 
             guiGraphics.drawString(mc.font, name, 42, y, 0x66ff00, true)
 
