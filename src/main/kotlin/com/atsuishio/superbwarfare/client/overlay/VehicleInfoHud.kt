@@ -111,9 +111,10 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
             else -> null
         }
         visible("gear", gear)
-        visible("hover", mode != null)
+        visible("hover", mode == "hover")
+        visible("fine", mode == "fine")
         if (gear) style("gear", "opacity", (1.0 - 0.65 * vehicle.synchedGearRot).toString())
-        if (mode != null) style("hover", "opacity", if (vehicle.hoverMode) "1" else "0.35")
+        if (mode != null) style(mode, "opacity", if (vehicle.hoverMode) "1" else "0.35")
 
         val modifier = ManualAircraftControls.seatModifier(player)
         visible("switch", seats.size > 1)
@@ -138,7 +139,7 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
             if (roster.childElementCount != seats.size) {
                 roster.innerHTML = seats.indices.joinToString("") { index ->
                     val role = if (index == 0) "driver" else "passenger"
-                    """<div class="seat"><span>[${index + 1}]</span><div class="icon $role"></div><span class="name"></span></div>"""
+                    """<div class="seat"><span>[${index + 1}]</span><texture class="icon" src="superbwarfare:textures/overlay/vehicle/info/$role.png"></texture><span class="name"></span></div>"""
                 }
             }
             roster.children.forEachIndexed { index, row ->
@@ -150,7 +151,7 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
             }
         }
         // 底边固定，裁剪区向上展开，同时将按键提示顶起。
-        style("roster", "height", "${(progress * seats.size * 13).roundToInt()}px")
+        style("roster", "height", "${(progress * seats.size * 15).roundToInt()}px")
         style("roster", "opacity", progress.toString())
     }
 }
