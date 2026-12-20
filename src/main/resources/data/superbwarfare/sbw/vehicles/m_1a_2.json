@@ -435,8 +435,8 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [
-        3.3,
-        3.3
+        5.5,
+        5.5
       ],
       "BarrelPitchRange": [
         -9,
@@ -1011,31 +1011,33 @@
     },
     "Transmission": {
       "DriveKind": "Tracked",
-      "EnginePowerKw": 3200.0,
-      "IdleRpm": 950.0,
-      "PeakTorqueRpm": 1650.0,
-      "RedlineRpm": 3000.0,
+      "EnginePowerKw": 2050.0,
+      "IdleRpm": 700.0,
+      "PeakTorqueRpm": 1400.0,
+      "RedlineRpm": 2000.0,
       "ForwardGears": [
-        5.4,
-        3.65,
-        2.48,
-        1.7,
-        1.2
+        5.6,
+        4.1,
+        3.0,
+        2.2,
+        1.62,
+        1.22,
+        0.94
       ],
       "ReverseGears": [
-        3.0,
-        1.24
+        3.8,
+        2.32
       ],
       "Efficiency": 0.85,
-      "TorqueConverterRatio": 2.05,
-      "MaxForwardSpeedMps": 21.5,
-      "MaxReverseSpeedMps": 16.0,
-      "DragAreaM2": 3.8,
+      "TorqueConverterRatio": 1.75,
+      "MaxForwardSpeedMps": 20.5,
+      "MaxReverseSpeedMps": 8.0,
+      "DragAreaM2": 3.4,
       "RollingResistance": 0.02,
-      "MaxBrakeDecelMps2": 7.2,
-      "PivotSpeedMps": 4.0,
-      "SteeringResponseSeconds": 0.25,
-      "LowSpeedAgilityBoost": 1.15
+      "MaxBrakeDecelMps2": 7.4,
+      "PivotSpeedMps": 2.7,
+      "SteeringResponseSeconds": 0.26,
+      "LowSpeedAgilityBoost": 1.12
     }
   }
 }

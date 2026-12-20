@@ -3,85 +3,30 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Size": [
-        1.328,
-        0.381807187,
-        3.96809873
-      ],
-      "Position": [
-        0,
-        1.368192813,
-        0.240552
-      ]
-    },
-    {
       "Part": "WheelLeft",
-      "Size": [
-        0.406,
-        0.719,
-        3.844
-      ],
-      "Position": [
-        1.719,
-        0.719,
-        0.281
-      ]
+      "Bone": "obb_wheel_l"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.406,
-        0.719,
-        3.844
-      ],
-      "Position": [
-        -1.719,
-        0.719,
-        0.281
-      ]
+      "Bone": "obb_wheel_r"
     },
     {
-      "Part": "MainEngine",
-      "Size": [
-        1.25,
-        0.413307187,
-        0.519773365
-      ],
-      "Position": [
-        0,
-        1.399692813,
-        -3.207773365
-      ]
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [
-        1.688,
-        0.406,
-        1.906
-      ],
-      "Position": [
-        0,
-        0.516,
-        -0.156
-      ],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
     },
     {
-      "Size": [
-        0.18,
-        0.18,
-        3.2
-      ],
-      "Position": [
-        0,
-        0.0,
-        3.85
-      ],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -190,7 +135,7 @@
       "Damage": 700,
       "ExplosionDamage": 80,
       "ExplosionRadius": 4,
-      "RecoilForce": 1.0,
+      "RecoilForce": 2.8,
       "ShootShake": [
         8,
         10,
@@ -336,15 +281,12 @@
   "EngineInfo": {
     "Buoyancy": 0,
     "EnergyCostRate": 128,
-    "WheelRotSpeed": 1.25,
-    "WheelDifferential": 0.75,
-    "TrackRotSpeed": 1.9,
-    "TrackDifferential": 0.6,
-    "MaxForwardSpeedRate": 0.78,
-    "MaxBackwardSpeedRate": 0.5,
-    "Increment": 0.02,
-    "Decrement": 0.01,
-    "SteeringSpeed": 0.1,
+    "IdleEnergyCostRate": 10.24,
+    "EngineStartEnergy": 256,
+    "EngineStartSound": "superbwarfare:t_90a_engine_start",
+    "EngineIdleSound": "superbwarfare:t_90a_engine_idle",
+    "EngineStopSound": "superbwarfare:t_90a_engine_stop",
+    "EngineStartTicks": 27,
     "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,
@@ -434,8 +376,8 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [
-        3.3,
-        3.3
+        5.5,
+        5.5
       ],
       "BarrelPitchRange": [
         -5,
@@ -914,12 +856,12 @@
         "VerticalBelow": 10
       },
       "Drivetrain": {
-        "MaxDriveTorque": 204000.0,
-        "MaxBrakeTorque": 329000.0,
-        "MaxSpeed": 20.5,
+        "MaxDriveTorque": 603000.0,
+        "MaxBrakeTorque": 490000.0,
+        "MaxSpeed": 20,
         "Differential": 1.7,
         "PivotSpeed": 3.5,
-        "Accel": 4.5,
+        "Accel": 7.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5
@@ -941,12 +883,7 @@
         0.0,
         0.880909,
         0.141818
-      ],
-      "BarrelRecoil": {
-        "RecoilFactor": 0.95,
-        "MaxStrokeM": 0.55,
-        "RecoilBone": "barrel_action"
-      }
+      ]
     },
     "Transmission": {
       "DriveKind": "Tracked",
@@ -974,7 +911,7 @@
       "DragAreaM2": 3.4,
       "RollingResistance": 0.02,
       "MaxBrakeDecelMps2": 7.4,
-      "PivotSpeedMps": 3.7,
+      "PivotSpeedMps": 2.7,
       "SteeringResponseSeconds": 0.26,
       "LowSpeedAgilityBoost": 1.12
     }

@@ -708,6 +708,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/t_90a --------------------
         group("vehicle/t_90a", "t_90a_reload", "t_90a_fire_1p", "t_90a_fire_3p", "t_90a_far", "t_90a_veryfar")
         register("t_90a_engine", "vehicle/t_90a/t_90a_engine") { stream(true).attenuationDistance(64) }
+        register("t_90a_engine_idle", "vehicle/t_90a/t_90a_engine_idle") { stream(true).attenuationDistance(64) }
+        register("t_90a_engine_start", "vehicle/t_90a/t_90a_engine_start") { attenuationDistance(64) }
+        register("t_90a_engine_stop", "vehicle/t_90a/t_90a_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/tiny_speedboat --------------------
         register("tiny_speedboat_engine", "vehicle/tiny_speedboat/tiny_speedboat_engine") { attenuationDistance(32) }

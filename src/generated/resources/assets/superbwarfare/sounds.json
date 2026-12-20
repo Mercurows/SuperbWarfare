@@ -3381,6 +3381,31 @@
       }
     ]
   },
+  "t_90a_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/t_90a/t_90a_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "t_90a_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/t_90a/t_90a_engine_start"
+      }
+    ]
+  },
+  "t_90a_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/t_90a/t_90a_engine_stop"
+      }
+    ]
+  },
   "t_90a_far": {
     "sounds": [
       "superbwarfare:vehicle/t_90a/t_90a_far"
