@@ -13,6 +13,7 @@ object DecoyOverlayHelper {
 
     @JvmStatic
     fun renderThirdPersonDecoyInfo(entity: VehicleEntity, guiGraphics: GuiGraphics, x: Int, y: Int, color: Int) {
+        if (VehicleInfoHud.isActive && mc.player?.isCreative == true) return
         val font = mc.font
         if (entity.hasDecoy()) {
             val key = if (entity.hasSmokeDecoy()) "smoke" else "flare"
@@ -54,6 +55,7 @@ object DecoyOverlayHelper {
 
     @JvmStatic
     fun renderFirstPersonDecoyInfo(entity: VehicleEntity, guiGraphics: GuiGraphics, y: Int, color: Int) {
+        if (VehicleInfoHud.isActive && mc.player?.isCreative == true) return
         val font = mc.font
         if (entity.hasDecoy()) {
             val key = if (entity.hasSmokeDecoy()) "smoke" else "flare"

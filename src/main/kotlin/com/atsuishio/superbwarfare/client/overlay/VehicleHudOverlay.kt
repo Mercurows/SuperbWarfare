@@ -107,8 +107,10 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
 
         if (!player.isCreative || !VehicleInfoHud.isActive) {
             renderLegacyInfo(guiGraphics, entity, screenWidth, screenHeight, partialTick, getArmorPlateCompatHeight(player))
+            renderWeaponInfo(guiGraphics, entity, screenWidth, screenHeight)
+        } else {
+            wasRenderingWeapons = false
         }
-        renderWeaponInfo(guiGraphics, entity, screenWidth, screenHeight)
         poseStack.popPose()
     }
 

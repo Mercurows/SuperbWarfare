@@ -33,6 +33,8 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
     internal fun close() {
         document?.remove()
         document = null
+        generation = -1L
+        VehicleWeaponHud.reset()
         rosterTimer.endBackward(0L)
         values.clear()
     }
@@ -55,9 +57,13 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
             // 禁止 AUI 在 RenderGuiEvent.Post 再画一次，否则会盖住原版聊天。
             doc.isManuallyRendered = true
             values.clear()
+            VehicleWeaponHud.reset()
             generation = doc.refreshGeneration
         }
-        Document.runWithContext(doc) { doc.update(player, vehicle, compatHeight) }
+        Document.runWithContext(doc) {
+            doc.update(player, vehicle, compatHeight)
+            VehicleWeaponHud.update(doc, player, vehicle, screenWidth, screenHeight, compatHeight)
+        }
 
         // 在载具瞄具之后、原版聊天之前绘制。和 VehicleHudOverlay 一样不写深度。
         guiGraphics.flush()
@@ -69,14 +75,21 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
         }
     }
 
-    private fun Document.text(id: String, value: String) {
+    internal fun Document.texture(id: String, src: String) {
+        if (values["$id:src"] == src) return
+        val node = getElementById(id) ?: return
+        node.setAttribute("src", src)
+        values["$id:src"] = src
+    }
+
+    internal fun Document.text(id: String, value: String) {
         if (values[id] == value) return
         val node = getElementById(id) ?: return
         node.textContent = value
         values[id] = value
     }
 
-    private fun Document.style(id: String, property: String, value: String) {
+    internal fun Document.style(id: String, property: String, value: String) {
         val key = "$id:$property"
         if (values[key] == value) return
         val node = getElementById(id) ?: return
@@ -84,7 +97,7 @@ object VehicleInfoHud : CommonOverlay("vehicle_info") {
         values[key] = value
     }
 
-    private fun Document.visible(id: String, show: Boolean) =
+    internal fun Document.visible(id: String, show: Boolean) =
         style(id, "display", if (show) "flex" else "none")
 
     private fun Document.update(player: Player, vehicle: VehicleEntity, compatHeight: Int) {
