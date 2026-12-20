@@ -1,9 +1,9 @@
 package com.atsuishio.superbwarfare.client.overlay
 
-import com.atsuishio.superbwarfare.client.overlay.VehicleInfoHud.style
-import com.atsuishio.superbwarfare.client.overlay.VehicleInfoHud.text
-import com.atsuishio.superbwarfare.client.overlay.VehicleInfoHud.texture
-import com.atsuishio.superbwarfare.client.overlay.VehicleInfoHud.visible
+import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.style
+import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.text
+import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.texture
+import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.visible
 import com.atsuishio.superbwarfare.data.gun.AmmoConsumer
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -89,7 +89,7 @@ internal object VehicleWeaponHud {
             texture("gun-$i", if (selected) current.icon else data.get(GunProp.ICON).toString())
             val moving = selected && replacing
             visible("previous-$i", moving)
-            if (moving && previous != null) {
+            if (moving) {
                 texture("previous-$i", previous.icon)
                 style("previous-$i", "transform", "translate(${(progress * 72).roundToInt()}px, 0px)")
             }

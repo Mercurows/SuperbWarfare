@@ -25,13 +25,22 @@
         /* TODO: 替换 textures/overlay/vehicle/info/ 中的临时图标（64×64 透明 PNG，含乘员列表）。 */
         .icon { flex-shrink: 0; width: 13px; height: 13px; margin-right: 4px; }
         .seat .icon { width: 11px; height: 11px; margin: 0 5px; }
-        .panel { margin-top: 4px; background-color: rgba(0,0,0,0.55); padding: 0 5px; }
+        .panel, .weapon-slot {
+            box-sizing: border-box;
+            border-left: 1px solid white;
+            border-right: 1px solid white;
+        }
+        .panel { margin-top: 4px; background-color: rgba(0,0,0,0.55); padding: 0 4px; }
         .strip { justify-content: space-between; height: 21px; }
         #driving .group { height: 21px; }
         #driving span { display: flex; align-items: center; height: 21px; line-height: 21px; }
         #speed { font-size: 14px; margin-right: 3px; }
         #people, #battery { border-left: 1px solid #999; margin-left: 4px; padding-left: 6px; }
-        #base { border-right: 1px solid white; padding-bottom: 5px; }
+        #base, #weapon-main { position: relative; padding-bottom: 5px; }
+        .bracket { position: absolute; top: 0; bottom: 0; width: 6px;
+                   border-top: 1px solid white; border-bottom: 1px solid white; }
+        .bracket-left { left: 0; }
+        .bracket-right { right: 0; }
         #stats { height: 28px; }
         #hp, #loaded, #reserve { font-size: 17px; }
         #life, #charge, #count { font-size: 11px; }
@@ -47,14 +56,15 @@
             justify-content: center; background-color: rgba(0,0,0,0.55); }
         .weapon-slot { width: 88px; height: 20px; flex-shrink: 0; }
         /* 预览与武器槽合计 158px。裁剪层和滑动层单独定宽，避免 AUI 嵌套 flex 百分比宽度塌缩。 */
-        .preview-clip { width: 70px; height: 20px; flex-shrink: 0; overflow: hidden; opacity: 0.65; }
+        .preview-clip { width: 70px; height: 20px; flex-shrink: 0; overflow: hidden; }
+        /* 预览右侧与武器槽共用一条竖线。 */
         .preview { position: relative; width: 70px; height: 20px; flex-shrink: 0; box-sizing: border-box;
-                   border-right: 1px solid white; overflow: hidden; }
-        .weapon-art { position: relative; overflow: hidden; width: 72px; height: 20px; flex-shrink: 0; }
+                   border-left: 1px solid white; background-color: rgba(0,0,0,0.36); overflow: hidden; }
+        .preview texture { opacity: 0.65; }
+        .weapon-art { position: relative; overflow: hidden; width: 71px; height: 20px; flex-shrink: 0; }
         /* 300×64 原图等比缩放，外层仅裁剪透明留白和切换动画。 */
         .weapon-art texture, .preview texture { position: absolute; top: 2px; left: -4px; width: 75px; height: 16px; }
-        .number { width: 14px; height: 14px; margin-right: 2px; font-size: 10px; }
-        #weapon-main { border-left: 1px solid white; padding-bottom: 5px; }
+        .number { width: 14px; height: 14px; margin-right: 1px; font-size: 10px; }
         #weapon-stats { height: 25px; }
         #weapon-bars { position: relative; padding-top: 4px; }
         #heat-track { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background-color: #454545; }
@@ -66,6 +76,7 @@
         #reserve { color: #bbb; margin-left: 3px; }
         #ammo-track, #ammo-fill { height: 6px; background-color: #686868; }
         #systems { margin-top: 4px; height: 24px; }
+        .system, #decoy { box-sizing: border-box; border-bottom: 1px solid white; }
         .system { width: 24px; height: 24px; margin-left: 3px; }
         .system texture { width: 17px; height: 17px; }
         #shield-icon { opacity: 0.2; }
@@ -99,6 +110,7 @@
         </div>
     </div>
     <div class="panel" id="base">
+        <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
         <div class="strip" id="stats">
             <div class="group">
                 <texture class="icon" id="health-icon" src="superbwarfare:textures/overlay/vehicle/info/durability.png"></texture>
@@ -122,6 +134,7 @@
     <div class="hint" id="ammo-hint"><span id="ammo-label"></span><span class="key" id="ammo-key"></span></div>
     <div id="weapon-list"></div>
     <div class="panel" id="weapon-main">
+        <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
         <div class="strip" id="weapon-stats">
             <div id="weapon-image"><texture id="main-icon"></texture></div>
             <div class="group"><span id="loaded"></span><span id="reserve"></span></div>
