@@ -116,7 +116,6 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.AbstractArrow
 import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.entity.projectile.ProjectileUtil
-import net.minecraft.world.entity.vehicle.DismountHelper
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.NameTagItem
@@ -6012,9 +6011,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getDismountLocationForIndex(passenger: LivingEntity, index: Int): Vec3 {
         val name = computed().seats().getOrNull(index)?.dismountInfo?.position
         if (!name.isNullOrBlank()) {
-            val position = getBonePosition(name, 1f)
-            if (position != null && position.x.isFinite() && position.y.isFinite() && position.z.isFinite()) {
-                return position
+            val anchor = getBonePosition(name, 1f)
+            if (anchor != null && anchor.x.isFinite() && anchor.y.isFinite() && anchor.z.isFinite()) {
+                VehicleDismountUtils.findSafePlacement(this, passenger, anchor)?.let { placement ->
+                    passenger.pose = placement.pose
+                    return placement.position
+                }
             }
         }
         return dismount(passenger)
@@ -6031,21 +6033,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val exitPos = BlockPos(ox.toInt(), y.toInt(), oz.toInt())
         val floorPos = exitPos.below()
         if (!level().isWaterAt(floorPos)) {
-            val list = mutableListOf<Vec3>()
-            val exitHeight = level().getBlockFloorHeight(exitPos)
-            if (DismountHelper.isBlockFloorValid(exitHeight)) {
-                list.add(Vec3(ox, exitPos.y.toDouble() + exitHeight, oz))
-            }
-            val floorHeight = level().getBlockFloorHeight(floorPos)
-            if (DismountHelper.isBlockFloorValid(floorHeight)) {
-                list.add(Vec3(ox, floorPos.y.toDouble() + floorHeight, oz))
-            }
-            for (entityPose in passenger.dismountPoses) {
-                for (vec3d2 in list) {
-                    if (!DismountHelper.canDismountTo(level(), vec3d2, passenger, entityPose)) continue
-                    passenger.pose = entityPose
-                    return vec3d2
-                }
+            val preferred = Vec3(ox, y, oz)
+            VehicleDismountUtils.findSafePlacement(this, passenger, preferred, exactPreferred = false)?.let { placement ->
+                passenger.pose = placement.pose
+                return placement.position
             }
         }
         return super.getDismountLocationForPassenger(passenger)

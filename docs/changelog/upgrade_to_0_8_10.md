@@ -549,3 +549,8 @@ Class and method names use their fully qualified source names. Kotlin top-level 
 ## Wheels.Position 支持骨骼定位
 
 - `Wheels[].Position` 现在既可填 `[x, y, z]` 坐标，也可填载具主模型骨骼名；骨骼名按该骨骼绑定姿态 pivot 解析到载具局部坐标（与 `OBB.Position` 同一空间），原有坐标输入保持兼容。
+
+## 载具安全下车
+
+- 下车时会检查原下车点：若乘客碰撞箱会陷入方块，或与当前/附近载具车体（OBB，AABB 载具则为其包围盒）相交，则在原下车点及载具周围按由近到远搜索合法落点，优先选择有有效地面的位置，并选用能放得下乘客 `dismountPoses` 的姿势。
+- 骨骼下车点与无骨骼/骨骼缺失时的地面回退都使用同一安全检查；原有正常下车位置保持不变。
