@@ -50,12 +50,15 @@ internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
     private val swim = Layer(ModSounds.VEHICLE_SWIM.get(), GroundSound.SWIM.resolve(info))
 
     fun tick(vehicle: VehicleEntity, motion: GroundContactMotion, grounded: Boolean, horizontalMps: Double,
-             amphibious: Boolean, tracks: TrackedRenderState?) {
+             amphibious: Boolean, tracks: TrackedRenderState?, groundSlip: Float = 0f) {
         val road = if (grounded) motion else GroundContactMotion.REST
         val immersion = if (amphibious) motion.wetRatio else
             vehicle.getFluidHeight(FluidTags.WATER) / vehicle.bbHeight.coerceAtLeast(0.1f)
         val water = if (swim.enabled) motion.swimGain(horizontalMps, immersion) else 0f
-        val slip = if (skid.enabled) road.skidGain else 0f
+        // A stationary hull can still spin its tyres or tracks. Share the skid loop
+        // with braking and lateral slip so simultaneous signals never double its gain.
+        val spin = if (groundSlip.isFinite()) groundSlip.coerceIn(0f, 1f) else 0f
+        val slip = if (grounded && skid.enabled) max(road.skidGain, spin) else 0f
         val roadGain = 1f - 0.7f * water
         // The animated belts can counter-rotate or freewheel independently of hull motion.
         val speed = if (tracks != null) (abs(tracks.left.beltSpeed) + abs(tracks.right.beltSpeed)) * 0.5 else road.rolling

@@ -34,6 +34,9 @@ import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
+import com.atsuishio.superbwarfare.physics.ground.RunningGearSpin
+import com.atsuishio.superbwarfare.physics.ground.WallClimb
+import com.atsuishio.superbwarfare.physics.ground.shaftSpeed
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
 import com.atsuishio.superbwarfare.physics.ground.ResolvedCornerSuspension
 import com.atsuishio.superbwarfare.physics.joml
@@ -78,7 +81,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import kotlin.math.exp
 
 /**
  * Animated-belt + rigid-road-wheel articulated runtime (plan R1, 2026-11-30).
@@ -180,6 +182,10 @@ internal class AnimatedBeltRuntime(
 
     private val beltTravel = DoubleArray(TrackedSide.entries.size)
     private val lastBeltSpeed = DoubleArray(TrackedSide.entries.size)
+    private val beltSpin = Array(TrackedSide.entries.size) { RunningGearSpin() }
+    private val wallClimb = WallClimb()
+    @Volatile internal var groundSlip = 0f
+        private set
     private var previousRenderTime: Double? = null
     private var lastPrepareNanos = 0L
     private var lastProbeNanos = 0L
@@ -814,6 +820,7 @@ internal class AnimatedBeltRuntime(
         if (query.isSleeping()) {
             if (!wantsActive) {
                 lastStepSlept = true
+                wallClimb.clear()
                 lastProbeNanos = 0L
                 lastPrepareNanos = System.nanoTime() - startNanos
                 return true
@@ -987,6 +994,11 @@ internal class AnimatedBeltRuntime(
             currentDemand = TrackedDriveController.Demand.COAST
         }
 
+        val driving = !overturned && !anchored && currentDemand.state == TrackedDriveController.DriveState.DRIVE
+        val climb = wallClimb.step(basePos, forwardMc, omega.dot(axle), centerSpeed, command.throttle.toDouble(),
+            lastTransmission, totalTreeMassKg * GRAVITY, dt, supported = driving && groundedWheels > 0,
+            floating = driving && amphibious?.floating == true)
+
         gunMount?.let { mount ->
             val hullOmega = base.angularVelocity()
             stabilizerInput.set(
@@ -1034,6 +1046,7 @@ internal class AnimatedBeltRuntime(
                 throttleInput = command.throttle.toDouble(),
                 steerInput = command.steer.toDouble(),
                 powered = command.powered && !command.brake,
+                shoreForceN = wallClimb.shoreForceN,
                 groundSupported = frontGrounded || rearGrounded,
                 overturned = overturned,
                 dt = dt,
@@ -1048,6 +1061,10 @@ internal class AnimatedBeltRuntime(
             null
         }
 
+        if (climb != 0.0 && (groundedWheels > 0 || waterOut?.floating == true)) {
+            tree.addBaseTorque(Vector3f((axleMc.x * climb).toFloat(),
+                (axleMc.y * climb).toFloat(), (axleMc.z * climb).toFloat()))
+        }
         // 高速越顶过渡期被动姿态与垂向抛射抑制（不注入前向推力，静置/平地/水中为零）
         if (!anchored && waterOut?.inWater != true) {
             GroundDynamicsControl.computeCrestDamping(
@@ -1607,6 +1624,9 @@ internal class AnimatedBeltRuntime(
         if (!impulse.isFinite() || impulse <= 0.0) return
         val stamp = contact.substepStamp
         val supportsGround = TrackedContactDrive.hasSupport(contact.normal.y, 0f)
+        if (terrain && !supportsGround) {
+            wallClimb.record(contact.point, contact.normal, impulse, beltSpin[layout.side.ordinal].speed)
+        }
         if (supportsGround) supportStamp = stamp
         if (supportsGround && deck != null) {
             deckLoad += impulse
@@ -1884,25 +1904,28 @@ internal class AnimatedBeltRuntime(
         val axle = kin.direction(BASE, AXLE)
         val supported = isSupported()
         val demand = currentDemand
+        val tx = lastTransmission
+        val shaft = abs(tx.shaftSpeed(transmission.spec.driveWheelRadiusM))
+        val peak = max(abs(demand.leftSteadySpeedMps), abs(demand.rightSteadySpeedMps))
+        val pivot = demand.leftSteadySpeedMps * demand.rightSteadySpeedMps < 0.0 && abs(tx.effectiveThrottle) < 0.15
+        var slip = 0f
         val centerSpeed = relativeVelocity(base).dot(forward)
         val axleSpeedPerMeter = relativeOmega(base).cross(axle).dot(forward)
 
         val rendered = sides.mapValues { (side, layout) ->
             val compiled = layout.compiled
-            // Keep track animation continuous across short high-speed micro-bounces:
-            // on ground follow true zero-slip chassis surface speed; while briefly unloaded,
-            // follow driven sprocket target or decay smoothly instead of chopping to zero.
-            val sideSpeed = if (supported) {
-                sideTravelSpeed(layout, base, centerSpeed, axleSpeedPerMeter)
-            } else {
-                when (demand.state) {
-                    TrackedDriveController.DriveState.DRIVE ->
-                        if (side == TrackedSide.LEFT) demand.leftTargetSpeedMps else demand.rightTargetSpeedMps
-                    TrackedDriveController.DriveState.BRAKE -> 0.0
-                    TrackedDriveController.DriveState.COAST ->
-                        lastBeltSpeed[side.ordinal] * exp(-elapsed.coerceIn(0.0, 0.1) * 2.0)
-                }
+            val road = sideTravelSpeed(layout, base, centerSpeed, axleSpeedPerMeter)
+            val target = if (side == TrackedSide.LEFT) demand.leftSteadySpeedMps else demand.rightSteadySpeedMps
+            val drive = when {
+                demand.state != TrackedDriveController.DriveState.DRIVE || peak < 0.01 -> 0.0
+                pivot -> target // Neutral steering drives the belts in opposite directions.
+                else -> shaft * (target / peak)
             }
+            val spin = beltSpin[side.ordinal]
+            val sideSpeed = spin.step(road, supported && layout.tangentLoad > 0.0, drive,
+                if (pivot) 1.0 else abs(tx.effectiveThrottle), demand.state == TrackedDriveController.DriveState.BRAKE,
+                elapsed.coerceIn(0.0, 0.1))
+            slip = max(slip, spin.slipGain)
             lastBeltSpeed[side.ordinal] = sideSpeed
             beltTravel[side.ordinal] += sideSpeed * elapsed
             val travel = beltTravel[side.ordinal]
@@ -1997,6 +2020,7 @@ internal class AnimatedBeltRuntime(
             revision = renderRevision,
             collision = collision,
         )
+        groundSlip = slip
         cachedSleepingRenderState = if (sleepCanReuse && abs(lastBeltSpeed[0]) < 1.0e-5 && abs(lastBeltSpeed[1]) < 1.0e-5) {
             result
         } else {

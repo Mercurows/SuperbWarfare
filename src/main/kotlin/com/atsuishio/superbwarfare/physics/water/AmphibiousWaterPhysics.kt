@@ -287,6 +287,7 @@ internal class AmphibiousWaterController(val spec: AmphibiousWaterSpec) {
         groundSupported: Boolean,
         overturned: Boolean,
         dt: Double,
+        shoreForceN: Double = 0.0,
     ): StepOutput {
         outForce.set(0f, 0f, 0f)
         outTorque.set(0f, 0f, 0f)
@@ -366,6 +367,11 @@ internal class AmphibiousWaterController(val spec: AmphibiousWaterSpec) {
         tmpUp.set(0f, 1f, 0f).rotate(rotation).normalize()
 
         val canDrive = powered && !input.wrecked && !overturned
+        // 贴岸轮的向上摩擦与爬升力矩来自同一接触预算。用本步浮力复核，出水立即撤力。
+        val shoreLift = if (floating && canDrive && shoreForceN > 0.0) {
+            shoreForceN * (wet / 0.6).coerceAtMost(1.0) * ((1.6 - velWorldY) / 1.2).coerceIn(0.0, 1.0)
+        } else 0.0
+        fy += shoreLift
         val targetThrottle = if (canDrive) throttleInput.coerceIn(-1.0, 1.0) else 0.0
         val targetSteer = if (canDrive) steerInput.coerceIn(-1.0, 1.0) else 0.0
         throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - exp(-3.5 * dt))
@@ -431,13 +437,15 @@ internal class AmphibiousWaterController(val spec: AmphibiousWaterSpec) {
 
         // 浅滩爬岸时允许车体自然跟随岸坡抬头（不强行按平车头），深水时稳住纵/横姿态防波浪晃动或开炮侧翻
         val attitudeScale = if (groundSupported) 0.25 else 1.0
+        // 仅放松贴岸时的俯仰回正，保留角速度阻尼、横滚稳定和深水推进。
+        val pitchScale = attitudeScale * (1.0 - 0.85 * (shoreLift / (weightN * 0.15)).coerceIn(0.0, 1.0))
         val desiredPitchRad = if (!groundSupported && !input.wrecked && vzLocal > 0.5) {
             Math.toRadians((3.5 * speedRatio).coerceIn(0.0, 5.0))
         } else {
             0.0
         }
         val alphaX = if (!input.wrecked && !overturned) {
-            ((pitchRad - desiredPitchRad) * PITCH_ATTITUDE_STIFFNESS * attitudeScale -
+            ((pitchRad - desiredPitchRad) * PITCH_ATTITUDE_STIFFNESS * pitchScale -
                 tmpLocalAng.x.toDouble() * PITCH_ATTITUDE_DAMPING * waterGrip)
                 .coerceIn(-7.0, 7.0)
         } else {

@@ -70,24 +70,28 @@
     {
       "Side": "Left",
       "Position": "w_lr",
+      "Driven": false,
       "Radius": 0.164469,
       "Width": 0.12
     },
     {
       "Side": "Right",
       "Position": "w_rr",
+      "Driven": false,
       "Radius": 0.164469,
       "Width": 0.12
     },
     {
       "Side": "Left",
       "Position": "w_lb",
+      "Driven": true,
       "Radius": 0.565576,
       "Width": 0.08
     },
     {
       "Side": "Right",
       "Position": "w_rb",
+      "Driven": true,
       "Radius": 0.565576,
       "Width": 0.08
     }

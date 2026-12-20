@@ -53,6 +53,9 @@ data class WheelInfo(
     /** 该车轮内联悬挂调参（硬度、阻尼、行程等）；若整车或本轮为硬性悬挂将被锁定拒绝。 */
     @SerialName("Suspension")
     var suspension: SuspensionPartConfig? = null,
+    /** 轮式车：主动轮为 true，从动轮为 false，缺省继承 Physics.WheelDrive。 */
+    @SerialName("Driven")
+    var driven: Boolean? = null,
 ) {
     companion object {
         // A half-pixel-wide caster needs a quarter pixel on each side of its axle.

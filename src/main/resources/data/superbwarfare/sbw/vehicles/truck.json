@@ -4,11 +4,13 @@
   "OBB": [
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL0Turn"
+      "Bone": "obb_wheelL0Turn",
+      "Driven": false
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR0Turn"
+      "Bone": "obb_wheelR0Turn",
+      "Driven": false
     },
     {
       "Part": "WheelLeft",

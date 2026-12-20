@@ -22,7 +22,7 @@ data class GroundTransmissionInput(
     val forwardSpeedMps: Double,
     /** 车辆所处地面沿纵轴的前向坡度 `sin(theta)`（车头朝上爬坡为正，下坡为负）。 */
     val forwardSlopeSin: Double,
-    /** 当前车轮/履带有效着地比例 `0..1`。 */
+    /** 当前驱动轮/履带有效着地比例 `0..1`。 */
     val groundedFraction: Double = 1.0,
     /** 物理步长（秒）。 */
     val dt: Double,
@@ -91,6 +91,7 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
     private var shiftCooldownS: Double = 0.0
     private var pendingGear: Int = 0
     private var smoothedThrottle: Double = 0.0
+    private var unloadedSeconds = 0.0
 
     fun reset() {
         currentGear = 0
@@ -99,6 +100,7 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         shiftCooldownS = 0.0
         pendingGear = 0
         smoothedThrottle = 0.0
+        unloadedSeconds = 0.0
     }
 
     /**
@@ -212,6 +214,13 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
         } else {
             spec.idleRpm
         }
+        // Debounce lost contacts over bumps. With the driven axle suspended, engine
+        // speed is no longer limited to converter stall RPM by a stationary chassis.
+        unloadedSeconds = if (input.groundedFraction <= 0.0 && abs(rawThrottle) > THROTTLE_DEADZONE && !reversingBrake) {
+            (unloadedSeconds + dt).coerceAtMost(0.45)
+        } else 0.0
+        val freeRev = ((unloadedSeconds - 0.08) / 0.37).coerceIn(0.0, 1.0)
+        val rpmFloor = stallFloorRpm + (spec.redlineRpm - stallFloorRpm) * freeRev * abs(rawThrottle)
         val targetRpm = when {
             !input.powered -> 0.0
             activeGear == 0 -> spec.idleRpm + (spec.peakTorqueRpm - spec.idleRpm) * 0.35 * abs(rawThrottle)
@@ -219,7 +228,7 @@ class GroundTransmission(val spec: ResolvedGroundTransmissionSpec) {
                 val nextCoupled = if (pendingGear != 0) coupledRpmFor(speed, pendingGear) else spec.idleRpm
                 max(spec.idleRpm, nextCoupled.coerceIn(spec.idleRpm, spec.redlineRpm))
             }
-            else -> max(coupledRpm, stallFloorRpm).coerceIn(spec.idleRpm, spec.redlineRpm * 1.03)
+            else -> max(coupledRpm, rpmFloor).coerceIn(spec.idleRpm, spec.redlineRpm * 1.03)
         }
         val rpmAlpha = (dt / 0.10).coerceIn(0.0, 1.0)
         engineRpm += (targetRpm - engineRpm) * rpmAlpha

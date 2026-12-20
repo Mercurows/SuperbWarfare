@@ -6,6 +6,9 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton
+import com.atsuishio.superbwarfare.physics.ground.WheelDrive
+import com.atsuishio.superbwarfare.physics.wheeled.SteeringGeometry
+import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.tools.OBB
 import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
@@ -26,6 +29,13 @@ data class GroundVehicleLayout(
     val suspensionSides: List<SideSuspensionSpec>,
 ) {
     val tracked: Boolean get() = engine == EngineType.TRACK
+
+    fun driveRadius(drive: WheelDrive): Double {
+        val steering = SteeringGeometry.of(stations.map { WheelPlanPoint(it.center.x, it.center.z) })
+        val split = steering?.let { (it.frontZ + it.pivotZ) * 0.5 } ?: 0.0
+        return stations.filter { drive.drives(it.center.z >= split, it.driven) }
+            .ifEmpty { stations }.map { it.contactRadius }.average()
+    }
 }
 
 data class GroundVehicleLayoutResult(
@@ -103,6 +113,7 @@ object GroundVehicleLayouts {
                     name = wheel.name ?: wheel.position.string?.trim()?.takeIf { it.isNotEmpty() },
                     rigidSuspension = wheel.rigid,
                     suspensionOverride = wheel.suspension,
+                    driven = wheel.driven,
                 )
             }
             else -> legacyStations(obb, origin, com, boneCubes)
@@ -157,6 +168,7 @@ object GroundVehicleLayouts {
             radius = size.y,
             halfWidth = size.x,
             halfLength = size.z,
+            driven = info.driven,
         )
     }
 

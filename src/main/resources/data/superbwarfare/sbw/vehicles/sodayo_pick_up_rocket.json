@@ -3,56 +3,22 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        1,
-        0.5,
-        2.875
-      ],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL0Turn",
+      "Driven": false
     },
     {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        -1,
-        0.5,
-        2.875
-      ],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR0Turn",
+      "Driven": false
     },
     {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        1,
-        0.5,
-        -1.28
-      ],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL1"
     },
     {
-      "Size": [
-        0.25,
-        0.5,
-        0.5
-      ],
-      "Position": [
-        -1,
-        0.5,
-        -1.28
-      ],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR1"
     },
     {
       "Bone": "obb_engine",

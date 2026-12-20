@@ -35,6 +35,9 @@ import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
+import com.atsuishio.superbwarfare.physics.ground.RunningGearSpin
+import com.atsuishio.superbwarfare.physics.ground.WallClimb
+import com.atsuishio.superbwarfare.physics.ground.shaftSpeed
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
 import com.atsuishio.superbwarfare.physics.joml
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterController
@@ -85,7 +88,7 @@ import kotlin.math.hypot
  * The suspension link slides along the hull's up axis on a Core spring with travel
  * limits. A steered wheel hangs one revolute joint below it, servoed to its Ackermann
  * angle. Wheels do not spin physically: each is a prism resting on a flat facet, as on
- * the 99A, and spin is only drawn from the ground speed.
+ * the 99A. Visual rotation combines rolling contact and driveline slip.
  *
  * Tyre forces are two velocity rows per loaded wheel at its contact, bounded by the
  * ground reaction of the previous step: along the heading (drive, brake or rolling
@@ -120,7 +123,10 @@ internal class WheeledTreeRuntime(
         val wheelLink: Int,
         val steered: Boolean,
         val massKg: Double,
+        val driven: Boolean,
     ) {
+        val rotation = RunningGearSpin()
+        var roadSpeed = 0.0
         var staticLoadN = 0.0
         var stiffnessNPerM = 0.0
         var dampingNsPerM = 0.0
@@ -262,6 +268,11 @@ internal class WheeledTreeRuntime(
         private set
     @Volatile internal var contactMotion = GroundContactMotion.REST
         private set
+    @Volatile internal var groundSlip = 0f
+        private set
+    private var waterSpin: Double? = null
+    private var driveRoadSpeed = 0.0
+    private val wallClimb = WallClimb()
     private var rollingSum = 0.0
     private var slipSum = 0.0
     private var contactCount = 0
@@ -331,7 +342,9 @@ internal class WheeledTreeRuntime(
             } else {
                 suspensionLink
             }
-            Wheel(station, points[ordinal], suspensionLink, rollingLink, steered, wheelMassKg)
+            val front = points[ordinal].z >= 0.5 * (steering.frontZ + steering.pivotZ)
+            Wheel(station, points[ordinal], suspensionLink, rollingLink, steered, wheelMassKg,
+                settings.wheelDrive.drives(front, station.driven))
         }
 
         val baseMassKg = plan.chassisMassKg.toDouble() - (gunAssembly?.hullBalanceMassKg ?: 0.0)
@@ -349,7 +362,7 @@ internal class WheeledTreeRuntime(
         val txSpec = vehicle.transmissionSpec ?: GroundTransmissionResolver.resolve(
             config = settings.transmission,
             vehicleMassKg = totalTreeMassKg,
-            driveWheelRadiusM = stations.map { it.contactRadius }.average(),
+            driveWheelRadiusM = wheels.filter { it.driven }.ifEmpty { wheels }.map { it.station.contactRadius }.average(),
             isTracked = false,
             isElectricDefault = vehicle.rigidSuspension,
             defaultMaxForwardSpeedMps = 22.0,
@@ -545,6 +558,8 @@ internal class WheeledTreeRuntime(
             val deck = if (event.other.collisionGroup and TrackedTerrainCollision.TERRAIN_MESH != 0) null
                 else DeckMotion.sample(event.other) ?: return
             wheel.pending.add(contact.normal, impulse, contact.point, deck)
+        } else if (wheel.driven && event.other.collisionGroup and TrackedTerrainCollision.TERRAIN_MESH != 0) {
+            wallClimb.record(contact.point, contact.normal, impulse, wheel.rotation.speed)
         }
     }
 
@@ -781,6 +796,7 @@ internal class WheeledTreeRuntime(
         if (query.isSleeping()) {
             if (!wantsActive) {
                 lastStepSlept = true
+                wallClimb.clear()
                 return true
             }
             query.wakeUp()
@@ -844,7 +860,9 @@ internal class WheeledTreeRuntime(
                 directInput = input.directTurretInput,
             )
         }
+        waterSpin = null
         if (overturned) {
+            wallClimb.clear()
             for (pair in antiRollPairs) pair.row.deactivateRow()
             for (wheel in wheels) {
                 wheel.targetSurfaceSpeedMps = Double.NaN
@@ -931,11 +949,14 @@ internal class WheeledTreeRuntime(
             baseVel.y > max(2.2, baseForwardSpeed * 0.28)
 
         var totalEffectiveDriveLoadNs = 0.0
+        var drivenCount = 0
+        var drivenGrounded = 0
         var groundedWheels = 0
         var slopeSinSum = 0.0
         var maxWheelSlopeSin = -1.0
         var minWheelSlopeSin = 1.0
         for (wheel in wheels) {
+            if (wheel.driven) drivenCount++
             val n = wheel.contact.normal()
             if (n != null && n.y >= SUPPORT_NORMAL_Y) {
                 groundedWheels++
@@ -949,7 +970,10 @@ internal class WheeledTreeRuntime(
                 } else {
                     wheel.contact.impulseNs
                 }
-                totalEffectiveDriveLoadNs += eff
+                if (wheel.driven) {
+                    drivenGrounded++
+                    totalEffectiveDriveLoadNs += eff
+                }
             }
         }
         val hullPitchSin = forward.y.coerceIn(-0.85, 0.85)
@@ -972,11 +996,15 @@ internal class WheeledTreeRuntime(
                 powered = input.engineActive,
                 forwardSpeedMps = baseForwardSpeed,
                 forwardSlopeSin = forwardSlopeSin,
-                groundedFraction = if (wheels.isNotEmpty()) groundedWheels.toDouble() / wheels.size else 0.0,
+                groundedFraction = drivenGrounded.toDouble() / drivenCount.coerceAtLeast(1),
                 dt = dt,
             ),
         )
         lastTransmission = tx
+        driveRoadSpeed = baseForwardSpeed
+        val axle = up.toMinecraft().cross(forward)
+        val climb = wallClimb.step(base.position().toMinecraft(), forward, groundOmega.dot(axle), baseForwardSpeed,
+            input.centerDrive, tx, totalTreeMassKg * gravity, dt, groundedWheels > 0, floating = amphibious?.floating == true)
 
         val yawRate = groundOmega.dot(up.toMinecraft())
         val gazeRate = if (chair != null && (input.engineActive || input.manualChair) && !input.brake) {
@@ -1033,6 +1061,7 @@ internal class WheeledTreeRuntime(
                 throttleInput = input.centerDrive,
                 steerInput = input.steering,
                 powered = input.engineActive && !input.brake,
+                shoreForceN = wallClimb.shoreForceN,
                 groundSupported = frontGrounded || rearGrounded,
                 overturned = overturned,
                 dt = dt,
@@ -1048,7 +1077,7 @@ internal class WheeledTreeRuntime(
                         } else {
                             baseForwardSpeed * 0.4
                         }
-                        for (wheel in wheels) wheel.surfaceSpeedMps = waterWheelSpeed
+                        waterSpin = waterWheelSpeed
                     }
                 }
             }
@@ -1060,6 +1089,10 @@ internal class WheeledTreeRuntime(
         contactMotion = GroundContactMotion(
             rollingSum / divisor, slipSum / divisor, input.brake || tx.reversingBrake, waterOut?.wetRatio ?: 0.0,
         )
+        if (climb != 0.0 && (groundedWheels > 0 || waterOut?.floating == true)) {
+            tree.addBaseTorque(com.jme3.math.Vector3f((axle.x * climb).toFloat(),
+                (axle.y * climb).toFloat(), (axle.z * climb).toFloat()))
+        }
         if (waterOut?.inWater != true) {
             val basePosNow = base.position()
             val aheadRise = localTerrain.installedSurface()?.aheadTerrainRise(
@@ -1241,7 +1274,7 @@ internal class WheeledTreeRuntime(
         val rWorld = at.subtract(base.position()).toMinecraft()
         val yawTangentialVel = upMc.cross(rWorld).scale(yawRate)
         val chassisTangentSpeed = baseVel.add(yawTangentialVel).dot(tangent)
-        wheel.surfaceSpeedMps = contactSpeed
+        wheel.roadSpeed = contactSpeed
 
         val rawLoad = wheel.contact.impulseNs
         val staticImpulse = wheel.staticLoadN * dt
@@ -1250,10 +1283,10 @@ internal class WheeledTreeRuntime(
         val deckShare = wheel.contact.deckImpulseNs / rawLoad
         val tyreMu = DeckMotion.grip(settings.wheelTyreFriction.toDouble().coerceAtLeast(0.0), deckShare)
         val tyreImpulse = tyreMu * load
-        val wheelShare = if (totalEffectiveDriveLoadNs > 1.0e-6) {
+        val wheelShare = if (wheel.driven && totalEffectiveDriveLoadNs > 1.0e-6) {
             (load / totalEffectiveDriveLoadNs).coerceIn(0.0, 1.0)
         } else {
-            1.0 / wheels.size.coerceAtLeast(1)
+            0.0
         }
         val brakeTorqueImpulse = max(
             settings.wheelDriveTorque.toDouble().coerceAtLeast(0.0) / radius * dt,
@@ -1264,7 +1297,7 @@ internal class WheeledTreeRuntime(
         val accel = tx.availableAccelMps2.coerceAtLeast(if (onSlope) 1.6 else 1.2)
         val brake = tx.brakeDecelMps2
         val cornerMass = if (gravity > 0.0) (load / dt) / gravity else 0.0
-        val sharedMass = if (totalEffectiveDriveLoadNs > 1.0e-6) {
+        val sharedMass = if (wheel.driven && totalEffectiveDriveLoadNs > 1.0e-6) {
             totalTreeMassKg * (load / totalEffectiveDriveLoadNs)
         } else {
             cornerMass
@@ -1279,7 +1312,7 @@ internal class WheeledTreeRuntime(
         // must follow the turn rather than resisting it as sideways slip.
         val pivotVelocity = if (pivotRate != 0.0) upMc.cross(rWorld).scale(pivotRate) else null
         when {
-            pivotVelocity != null -> {
+            pivotVelocity != null && wheel.driven -> {
                 target = pivotVelocity.dot(tangent)
                 lowerBound = -tyreImpulse
                 upperBound = tyreImpulse
@@ -1288,7 +1321,7 @@ internal class WheeledTreeRuntime(
             // A single hand stroke should roll out, not immediately engage the engine-off brake.
             input.manualChair && !input.brake && !parkedRest -> {
                 target = 0.0
-                val bound = min(tyreImpulse, rollingBound + sharedMass * 1.5 * dt)
+                val bound = min(tyreImpulse, rollingBound + cornerMass * 1.5 * dt)
                 lowerBound = -bound
                 upperBound = bound
                 driveCompliant = false
@@ -1302,7 +1335,7 @@ internal class WheeledTreeRuntime(
                 driveCompliant = !parkedRest
             }
             // 松油滑行：滚动阻力 + 变速箱当前挡位温和发动机制动
-            abs(throttle) < COAST_THROTTLE -> {
+            !wheel.driven || abs(throttle) < COAST_THROTTLE -> {
                 target = 0.0
                 val bound = min(tyreImpulse, coastBrakeBound)
                 lowerBound = -bound
@@ -1462,11 +1495,18 @@ internal class WheeledTreeRuntime(
 
         val positions = query.jointPositions()
         val dt = level.substepStamp?.dtSeconds ?: nominalStepSeconds
+        val tx = lastTransmission
+        val shaft = if (overturned || lastStepSlept) 0.0 else tx.shaftSpeed(transmission.spec.driveWheelRadiusM)
+        var slip = 0f
         val states = wheels.map { wheel ->
             val grounded = wheel.contact.impulseNs > 0.0
-            // Wheels are not simulated as spinning: draw the roll that matches the ground speed.
-            // A wheel in the air keeps turning at its last speed and slows down.
-            if (!grounded) wheel.surfaceSpeedMps *= AIRBORNE_SPIN_DECAY
+            val water = waterSpin?.takeUnless { grounded }
+            wheel.surfaceSpeedMps = wheel.rotation.step(
+                water ?: if (lastStepSlept) 0.0 else wheel.roadSpeed, grounded || water != null,
+                if (wheel.driven && water == null) shaft else 0.0, abs(tx.effectiveThrottle), contactMotion.braking, dt,
+                differentialSpeed = driveRoadSpeed,
+            )
+            slip = max(slip, wheel.rotation.slipGain)
             wheel.spinRad = wrapSpin(wheel.spinRad + wheel.surfaceSpeedMps / wheel.station.contactRadius * dt)
             WheelRenderState(
                 index = wheel.station.index,
@@ -1478,6 +1518,7 @@ internal class WheeledTreeRuntime(
                 steerable = wheel.steered,
             )
         }
+        groundSlip = slip
         fun sideTravel(side: WheelSide): Float {
             val travels = states.filter { it.side == side }.map { it.suspensionTravel }
             if (travels.isEmpty()) return 0f
@@ -1627,8 +1668,6 @@ internal class WheeledTreeRuntime(
         const val COAST_THROTTLE = 0.001
         /** Ground normals steeper than about 63 degrees do not count as support. */
         const val SUPPORT_NORMAL_Y = 0.45
-        /** Per step, for a wheel without ground. */
-        const val AIRBORNE_SPIN_DECAY = 0.98
         /** Fraction of the static rollover threshold allowed by speed-limited steering (leaves dynamic roll margin). */
         const val ROLLOVER_SAFETY_SHARE = 0.70
         /** Converts authored suspensionAntiRoll (default 0.65) into axle coupling stiffness share (~0.45). */

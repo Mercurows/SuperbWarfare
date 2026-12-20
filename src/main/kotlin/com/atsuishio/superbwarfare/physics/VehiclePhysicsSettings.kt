@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsOverride
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionConfig
 import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
+import com.atsuishio.superbwarfare.physics.ground.WheelDrive
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.physics.tracked.VehicleRampSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
@@ -20,6 +21,7 @@ data class VehiclePhysicsSettings(
     @SerialName("LinearDamping") val linearDamping: Float = 0.01f,
     @SerialName("AngularDamping") val angularDamping: Float = 0.15f,
     @SerialName("DriveScale") val driveScale: Double = 1.0,
+    @SerialName("WheelDrive") val wheelDrive: WheelDrive = WheelDrive.All,
     @SerialName("SteeringScale") val steeringScale: Double = 1.0,
     @SerialName("RecoilScale") val recoilScale: Double = 1000.0,
     /** 精简整车物理后坐力总倍率（1.0 = 标准预封装物理公式标定；0.0 = 关闭整车武器物理后坐；缺省时兼容 RecoilScale / 1000）。 */

@@ -1235,7 +1235,7 @@ object VehiclePhysics {
                 isTrackedGround -> trackedSpec!!.sides.values.firstOrNull()
                     ?.wheels?.firstOrNull { it.receivesDrive }?.radius
                     ?: 0.45
-                else -> layout?.stations?.map { it.contactRadius }?.average() ?: 0.45
+                else -> layout?.driveRadius(settings.wheelDrive) ?: 0.45
             }
             val defaultFwdMps = when {
                 isTrackedGround -> trackedSpec!!.drivetrain.maxSpeedMps
@@ -2020,7 +2020,8 @@ object VehiclePhysics {
                     }
                     val motion = handle.animatedBelt?.contactMotion ?: handle.wheeledTree?.contactMotion ?: GroundContactMotion.REST
                     sound.tick(vehicle, motion, sparkGrounded, handle.state.velocity.horizontalDistance(),
-                        handle.amphibiousSpec != null, handle.renderState.tracked)
+                        handle.amphibiousSpec != null, handle.renderState.tracked,
+                        handle.animatedBelt?.groundSlip ?: handle.wheeledTree?.groundSlip ?: 0f)
                 } else vehicle.groundRunningSound?.stop()
             }
             val mode = when {
