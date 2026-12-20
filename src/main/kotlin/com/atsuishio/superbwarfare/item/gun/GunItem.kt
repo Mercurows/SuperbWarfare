@@ -864,7 +864,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         }
 
         // 添加热量
-        data.heat.set(Math.max(data.heat.get() + data.get(GunProp.HEAT_PER_SHOOT), 0.0))
+        data.update { it.withShotHeat(data.get(GunProp.HEAT_PER_SHOOT), data.get(GunProp.HEAT_COOLDOWN_DELAY)) }
 
         if (data.item.enableShootTimer()) {
             // 载具射击后的一个特殊记时器

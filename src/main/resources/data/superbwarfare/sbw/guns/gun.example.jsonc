@@ -265,6 +265,8 @@
   "HeatPerShoot": 0,
   // heat decreased per tick in natural situation
   "NaturalCooldown": 0.25,
+  // ticks to wait after the last successful shot before cooling (0 = immediate)
+  "HeatCooldownDelay": 20,
   // rate of heat decreased per tick in water
   "InWaterCooldownRate": 1.1,
   // rate of heat decreased per tick in powder snow

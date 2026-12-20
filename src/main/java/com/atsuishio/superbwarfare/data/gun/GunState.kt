@@ -85,6 +85,8 @@ data class GunState(
     val sensitivity: Int = 0,
     @SerialName("Heat")
     val heat: Double = 0.0,
+    @SerialName("HeatCooldownRemaining")
+    val heatCooldownRemaining: Int = 0,
     @SerialName("ShootTimer")
     val shootTimer: Int = 0,
     @SerialName("OverHeat")
@@ -143,6 +145,24 @@ data class GunState(
     @SerialName("ActiveOwner")
     val activeOwner: String = "",
 ) {
+    internal fun withShotHeat(added: Double, delay: Int): GunState {
+        val nextHeat = (heat + added).coerceAtLeast(0.0)
+        val remaining = if (nextHeat > 0.0) delay.coerceAtLeast(0) else 0
+        if (nextHeat == heat && remaining == heatCooldownRemaining) return this
+        return copy(heat = nextHeat, heatCooldownRemaining = remaining)
+    }
+
+    internal fun coolHeat(ticks: Int, coolingPerTick: Double): GunState {
+        if (ticks <= 0 || (heat == 0.0 && !overHeat && heatCooldownRemaining == 0)) return this
+        // ActionTickClock 可能一次推进多个 tick，只有跨过延迟的部分参与散热
+        val waiting = minOf(ticks, heatCooldownRemaining)
+        val remaining = heatCooldownRemaining - waiting
+        val nextHeat = (heat - coolingPerTick * (ticks - waiting)).coerceAtLeast(0.0)
+        val stillOverheated = overHeat && nextHeat >= 80.0
+        if (nextHeat == heat && remaining == heatCooldownRemaining && stillOverheated == overHeat) return this
+        return copy(heat = nextHeat, heatCooldownRemaining = remaining, overHeat = stillOverheated)
+    }
+
     data class Structural(
         val override: String,
         val defaultDataId: String,

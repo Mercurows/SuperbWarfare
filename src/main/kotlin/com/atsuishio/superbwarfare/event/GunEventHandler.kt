@@ -230,18 +230,12 @@ object GunEventHandler {
      */
     @JvmOverloads
     fun handleCooldown(shooter: Entity?, data: GunData, environmentRate: Double? = null, ticks: Int = 1) {
+        val before = data.state
+        if (before.heat == 0.0 && !before.overHeat && before.heatCooldownRemaining == 0) return
         val rate = environmentRate ?: computeEnvironmentRate(shooter, data)
-
-        val heatO = data.heat.get()
-        val heat = max(heatO - data.get(GunProp.NATURAL_COOLDOWN) * rate * ticks, 0.0)
-        if (heat != heatO) {
-            data.invalidateProperties()
-            data.heat.set(heat)
-        }
-
-        if (data.heat.get() < 80 && data.overHeat.get()) {
-            data.overHeat.set(false)
-        }
+        val cooling = data.get(GunProp.NATURAL_COOLDOWN) * rate
+        val after = data.update { it.coolHeat(ticks, cooling) }
+        if (after.heat != before.heat) data.invalidateProperties()
     }
 
     /**

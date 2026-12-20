@@ -115,6 +115,7 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         explosionPenetrationRatio = num(GunProp.EXPLOSION_PENETRATION_RATIO, explosionPenetrationRatio),
         heatPerShoot = num(GunProp.HEAT_PER_SHOOT, heatPerShoot),
         naturalCooldown = num(GunProp.NATURAL_COOLDOWN, naturalCooldown),
+        heatCooldownDelay = int(GunProp.HEAT_COOLDOWN_DELAY, heatCooldownDelay),
         drawTime = int(GunProp.DRAW_TIME, drawTime),
         zoomTime = int(GunProp.ZOOM_TIME, zoomTime),
         underwaterMotionScale = flt(GunProp.UNDERWATER_MOTION_SCALE, underwaterMotionScale),

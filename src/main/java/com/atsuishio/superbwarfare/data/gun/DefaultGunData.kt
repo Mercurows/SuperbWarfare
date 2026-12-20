@@ -282,6 +282,9 @@ data class DefaultGunData(
     // 自然情况下每tick减少的热量
     @SerialName("NaturalCooldown")
     val naturalCooldown: Double = 0.25,
+    // 最后一次成功开火后，停止散热的 tick 数
+    @SerialName("HeatCooldownDelay")
+    val heatCooldownDelay: Int = 20,
     // 在水中或雨中时的散热比例
     @SerialName("InWaterCooldownRate")
     val inWaterCooldownRate: Double = 1.1,

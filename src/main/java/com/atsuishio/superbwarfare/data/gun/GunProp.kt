@@ -376,6 +376,9 @@ class GunProp<T, R>(
         val NATURAL_COOLDOWN = plainProp(DefaultGunData::naturalCooldown)
 
         @JvmField
+        val HEAT_COOLDOWN_DELAY = plainProp(DefaultGunData::heatCooldownDelay)
+
+        @JvmField
         val IN_WATER_COOLDOWN_RATE = plainProp(DefaultGunData::inWaterCooldownRate)
 
         @JvmField
