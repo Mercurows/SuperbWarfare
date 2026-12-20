@@ -1,0 +1,51 @@
+package com.atsuishio.superbwarfare.physics
+
+import com.atsuishio.superbwarfare.physics.wheeled.WheeledTreeRuntime.ContactSum
+import net.minecraft.world.phys.Vec3
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class DeckMotionTest {
+    private val center = Vec3(6500.0, 60.0, -8200.0)
+    private val up = Vec3(0.0, 1.0, 0.0)
+    private val deck = DeckMotion(center, Vec3(8.0, 0.5, 3.0), up.scale(0.25))
+
+    @Test fun parkedAxlesFollowYawAndDrivingAddsRelativeSpeed() {
+        val pending = ContactSum()
+        val contact = ContactSum()
+        for (z in listOf(-2.0, 2.0)) {
+            val axle = center.add(4.0, 1.0, z)
+            pending.add(up, 42.0, axle, deck)
+            contact.take(pending)
+            val surface = contact.weightedVelocity(axle).scale(1.0 / contact.impulseNs)
+            assertEquals(Vec3(8.0 + z * 0.25, 0.5, 2.0), surface)
+            val driving = Vec3(8.0 + z * 0.25, 0.5, 7.0)
+            assertEquals(Vec3(0.0, 0.0, 5.0), driving.subtract(surface))
+            assertEquals(deck.velocity, contact.weightedVelocity(center).scale(1.0 / contact.impulseNs))
+        }
+    }
+
+    @Test fun rampContactBlendsByLoadAndClearsOnSeparation() {
+        val pending = ContactSum()
+        val contact = ContactSum()
+        pending.add(up, 3.0, center, null)
+        pending.add(up, 1.0, center, deck)
+        contact.take(pending)
+        assertEquals(deck.velocity.scale(0.25), contact.weightedVelocity(center).scale(1.0 / contact.impulseNs))
+        assertEquals(0.25, contact.deckImpulseNs / contact.impulseNs)
+        contact.take(pending)
+        assertNull(contact.normal())
+        assertNull(contact.origin)
+        assertEquals(0.0, contact.deckImpulseNs)
+        assertEquals(Vec3.ZERO, contact.weightedVelocity(center))
+        assertEquals(Vec3.ZERO, contact.omegaSum)
+    }
+
+    @Test fun supportGripDoesNotChangeTerrainOrWeakenHighGripTyres() {
+        assertEquals(0.75, DeckMotion.grip(0.75, 0.0))
+        assertEquals(1.05, DeckMotion.grip(0.75, 0.5), 1e-9)
+        assertEquals(1.35, DeckMotion.grip(0.75, 1.0))
+        assertEquals(1.8, DeckMotion.grip(1.8, 1.0))
+    }
+}

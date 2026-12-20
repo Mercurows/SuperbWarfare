@@ -12,9 +12,11 @@ object VehicleDeckSpace {
     data class Obstacle(val center: Vector3d, val half: Vector3d, val rotation: Quaterniond)
     private const val EPS = 1e-7
     private const val SKIN = 0.025
-    private const val WALKABLE = 0.6
-    // Horizontal projection of a wall normal is at least 0.8 when |normal.y| < 0.6.
-    internal const val RECOVERY_REACH = SKIN / 0.8
+    // cos(45°), with tolerance for hull rotations originating in float quaternions.
+    private const val WALKABLE = 0.7071067811865476 - EPS
+    // At the 45° cutoff the horizontal and vertical normal components are equal.
+    internal const val RECOVERY_REACH = SKIN / WALKABLE
+    internal const val CARRY_REACH_FACTOR = 2.0 / WALKABLE
     private val world = arrayOf(Vector3d(1.0, 0.0, 0.0), Vector3d(0.0, 1.0, 0.0), Vector3d(0.0, 0.0, 1.0))
 
     // Minkowski sum: a point is inside iff it is inside every one of the 15 SAT slabs.
@@ -97,7 +99,11 @@ object VehicleDeckSpace {
             }
             if (normal == null) continue
             val time = max(0.0, enter)
-            if (time < (first?.time ?: 1.0)) first = Hit(time, Vector3d(normal).mul(sign))
+            // A flat landing at the foot of a slope must win a simultaneous gravity hit.
+            if (first == null || time < first.time ||
+                (time == first.time && normal.y * sign >= WALKABLE && first.normal.y < WALKABLE)) {
+                first = Hit(time, Vector3d(normal).mul(sign))
+            }
         }
         return first
     }
@@ -118,7 +124,7 @@ object VehicleDeckSpace {
         return margin - distance
     }
 
-    /** Resolve contacts in time order. A slope changes only Y, unlike a 3-D tangent projection. */
+    /** Preserve walking speed on gentle slopes, but project falling motion onto steep faces. */
     private fun slide(start: Vector3d, delta: Vector3d, parts: List<Part>): Vector3d {
         val pos = Vector3d(start)
         val rest = Vector3d(delta)
@@ -137,11 +143,19 @@ object VehicleDeckSpace {
                     ceiling = true
                     rest.y = 0.0
                 }
-                if (n.y > EPS && rest.y < 0.0) rest.y = 0.0
                 val lengthSq = n.x * n.x + n.z * n.z
+                // Discard uphill input first: pressing into a steep face must not turn
+                // horizontal movement into a climb or cancel gravity.
                 if (horizontal < 0.0 && lengthSq > 1e-14) {
                     rest.x -= n.x * horizontal / lengthSq
                     rest.z -= n.z * horizontal / lengthSq
+                }
+                if (n.y > EPS && rest.y < 0.0) {
+                    if (n.y < WALKABLE) {
+                        // Keep the component parallel to the plane. Sweep the resulting
+                        // downslope path again so a ledge, rail or floor can stop it.
+                        rest.fma(-min(0.0, n.dot(rest)), n)
+                    } else rest.y = 0.0
                 }
             }
         }
@@ -157,7 +171,7 @@ object VehicleDeckSpace {
             return margin - down
         }
         val pos = Vector3d(center).add(0.0, rise(center) ?: return null, 0.0)
-        recoverWalls(pos, parts, margin, 2 * margin / 0.8)
+        recoverWalls(pos, parts, margin, CARRY_REACH_FACTOR * margin)
         if (pos.x != center.x || pos.z != center.z) {
             pos.y = center.y
             pos.y += rise(pos) ?: return null

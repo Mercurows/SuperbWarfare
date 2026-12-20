@@ -126,6 +126,7 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
 
         val yaw = yawChange(delta)
         entity.yRot += yaw
+        if (entity is Player && entity.isLocalPlayer) DeckPresentation.recordTurn(entity, yaw)
         if (entity is LivingEntity) {
             entity.yHeadRot += yaw
             entity.yBodyRot += yaw

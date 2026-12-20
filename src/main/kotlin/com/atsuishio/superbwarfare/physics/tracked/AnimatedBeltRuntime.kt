@@ -21,6 +21,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.physics.level.SubstepStamp
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.physics.CollisionPart
+import com.atsuishio.superbwarfare.physics.DeckMotion
 import com.atsuishio.superbwarfare.physics.DriveFrame
 import com.atsuishio.superbwarfare.physics.GroundDynamicsControl
 import com.atsuishio.superbwarfare.physics.RigidState
@@ -170,6 +171,11 @@ internal class AnimatedBeltRuntime(
     private var stepAxle = Vec3(1.0, 0.0, 0.0)
     private var stepUp = Vec3(0.0, 1.0, 0.0)
     private var stepBaseVel = Vec3.ZERO
+    private var stepBasePos = Vec3.ZERO
+    // Resolved contacts from the previous solve. Static support contributes load but zero motion.
+    private var deckLoad = 0.0
+    private var deckVelocitySum = Vec3.ZERO
+    private var deckOmegaSum = Vec3.ZERO
     private var stepCrestingUnload = false
 
     private val beltTravel = DoubleArray(TrackedSide.entries.size)
@@ -294,6 +300,16 @@ internal class AnimatedBeltRuntime(
         val wheelNormalStamps = arrayOfNulls<SubstepStamp>(wheels.size)
         val wheelContactCounts = IntArray(wheels.size)
         val supportMotion = TrackedContactDrive.SupportMotion()
+        var tangentLoad = 0.0
+        var deckFullSum = 0.0
+        var deckYawSum = 0.0
+
+        fun beginSupport(origin: Vec3) {
+            supportMotion.begin(origin)
+            tangentLoad = 0.0
+            deckFullSum = 0.0
+            deckYawSum = 0.0
+        }
 
         val springs = ArrayList<MultiBodyAttachment>(roads.size)
         val resolvedSuspensions = ArrayList<ResolvedCornerSuspension>(roads.size)
@@ -555,7 +571,8 @@ internal class AnimatedBeltRuntime(
     private fun createColliders() {
         wheelLayoutsByColliderId.clear()
         chassis = tree.addBaseCollider(hullShape)
-        configure(chassis, "sbw_chassis", CollisionGroups.CHASSIS, chassisMask, vehicle.settings.friction)
+        configure(chassis, "sbw_chassis", CollisionGroups.CHASSIS, chassisMask or CollisionGroups.WHEEL, vehicle.settings.friction)
+        DeckMotion.attachHull(chassis)
         chassis.onBodyEvent<PhysicsBodyEvent.ConceivedContact> { event ->
             if (event.other.collisionGroup and terrainCollisionGroup != 0) {
                 val pointId = event.selfPoint.nativePointId()
@@ -580,7 +597,7 @@ internal class AnimatedBeltRuntime(
                     collider,
                     "${prefix}_wheel_${wheel.spec.index}",
                     CollisionGroups.WHEEL,
-                    terrainCollisionGroup,
+                    terrainCollisionGroup or CollisionGroups.CHASSIS,
                     wheelFriction,
                 )
                 wheelLayoutsByColliderId[collider.nativeId()] = layout
@@ -793,7 +810,7 @@ internal class AnimatedBeltRuntime(
             (amphibious.inWater || (hasAmphibiousInput && currentAmphibiousInput.hasWater))
         val wantsActive = wakeRequested || waterWantsActive || command.powered ||
             abs(command.throttle) > 1.0e-3f || abs(command.steer) > 1.0e-3f ||
-            overturned || !isSupported()
+            overturned || deckLoad > 0.0 || !isSupported()
         if (query.isSleeping()) {
             if (!wantsActive) {
                 lastStepSlept = true
@@ -823,7 +840,11 @@ internal class AnimatedBeltRuntime(
         stepForward = forwardMc
         stepAxle = axleMc
         stepUp = upMc
-        stepBaseVel = base.velocity().toMinecraft()
+        stepBasePos = basePos
+        val onDeck = deckLoad > 0.0 && prevSupportNormalImpulseNs > 0.0
+        val velocity = relativeVelocity(base)
+        val omega = relativeOmega(base)
+        stepBaseVel = velocity.toMinecraft()
         overturned = VehiclePoseGuard.nextOverturned(overturned, up.y())
         externalImpulseCooldownS = (externalImpulseCooldownS - dt).coerceAtLeast(0.0)
 
@@ -848,7 +869,7 @@ internal class AnimatedBeltRuntime(
         val leftSide = sides.getValue(TrackedSide.LEFT)
         val rightSide = sides.getValue(TrackedSide.RIGHT)
         val rawRise = leftSide.supportMotion.combinedRise(rightSide.supportMotion)
-        val centerSpeed = base.velocity().dot(forward)
+        val centerSpeed = velocity.dot(forward)
         val surface = localTerrain?.installedSurface()
         val aheadRise = surface?.aheadTerrainRise(
             basePos.x, basePos.y - 0.85, basePos.z, forwardMc.x, forwardMc.z,
@@ -856,7 +877,7 @@ internal class AnimatedBeltRuntime(
         val crestingUnload = GroundDynamicsControl.shouldCrestUnload(
             throttle = command.throttle.toDouble(),
             centerSpeedMps = centerSpeed,
-            velWorldY = base.velocity().y(),
+            velWorldY = velocity.y(),
             frontGrounded = frontGrounded,
             rearGrounded = rearGrounded,
             supportRise = rawRise,
@@ -870,7 +891,7 @@ internal class AnimatedBeltRuntime(
         var rightFullSpeed = centerSpeed
         var effectiveDrivetrain = spec.drivetrain
         if (!anchored && !overturned) {
-            val axleSpeedPerMeter = base.angularVelocity().cross(axle).dot(forward)
+            val axleSpeedPerMeter = omega.cross(axle).dot(forward)
             // 传入 upAxis 剥离冲坡抬头/落地低头的俯仰角速度寄生项（保留偏航差速），
             // 避免 SupportMotion 谎报 +6 m/s 或在平地着陆制造超调驱动目标；
             // 同时记录完整轮底测速 leftFullSpeed/rightFullSpeed，用于着陆回弹时防平地双边误急刹。
@@ -878,7 +899,7 @@ internal class AnimatedBeltRuntime(
             rightMeasuredSpeed = sideTravelSpeed(rightSide, base, centerSpeed, axleSpeedPerMeter, upAxis = up)
             leftFullSpeed = sideTravelSpeed(leftSide, base, centerSpeed, axleSpeedPerMeter, upAxis = null)
             rightFullSpeed = sideTravelSpeed(rightSide, base, centerSpeed, axleSpeedPerMeter, upAxis = null)
-            val pitchRateRadPerS = base.angularVelocity().dot(axle)
+            val pitchRateRadPerS = omega.dot(axle)
             val travelSpeeds = TrackedContactDrive.conservativeDriveSpeed(
                 command.throttle, leftMeasuredSpeed, leftFullSpeed, pitchRateRadPerS,
             ) to TrackedContactDrive.conservativeDriveSpeed(
@@ -1034,12 +1055,12 @@ internal class AnimatedBeltRuntime(
                 gravity = GRAVITY,
                 baseInertiaX = baseInertia.x(),
                 rotation = rotF,
-                velWorldX = base.velocity().x(),
-                velWorldY = base.velocity().y(),
-                velWorldZ = base.velocity().z(),
-                angVelWorldX = base.angularVelocity().x(),
-                angVelWorldY = base.angularVelocity().y(),
-                angVelWorldZ = base.angularVelocity().z(),
+                velWorldX = velocity.x(),
+                velWorldY = velocity.y(),
+                velWorldZ = velocity.z(),
+                angVelWorldX = omega.x(),
+                angVelWorldY = omega.y(),
+                angVelWorldZ = omega.z(),
                 airborneSeconds = airborneSeconds,
                 frontGrounded = frontGrounded,
                 rearGrounded = rearGrounded,
@@ -1075,18 +1096,21 @@ internal class AnimatedBeltRuntime(
             )
         }
 
-        passiveWheels = !anchored && !overturned && currentDemand.state == TrackedDriveController.DriveState.COAST
-        val braking = currentDemand.state == TrackedDriveController.DriveState.BRAKE
+        // Bullet contact targets are already relative to the other body. Hold zero slip
+        // on the deck with a finite brake budget, not a second copy of its world velocity.
+        val coasting = !anchored && !overturned && currentDemand.state == TrackedDriveController.DriveState.COAST
+        passiveWheels = coasting && !onDeck
+        val braking = currentDemand.state == TrackedDriveController.DriveState.BRAKE || (coasting && onDeck)
         val pivot = !braking && command.powered && abs(command.throttle) < 0.15f && abs(command.steer) > 0.10f
         val lateralMu = if (pivot) PIVOT_LATERAL_GROUSER_FRICTION else LATERAL_GROUSER_FRICTION
         val beltMps = (abs(leftMeasuredSpeed) + abs(rightMeasuredSpeed)) * 0.5
-        val lateralMps = abs(base.velocity().dot(axle))
+        val lateralMps = abs(velocity.dot(axle))
         contactMotion = GroundContactMotion(beltMps, lateralMps, braking, waterOut?.wetRatio ?: 0.0)
         val brakeImpulse = serviceBrake.step(braking, max(beltMps, lateralMps), dt, spec.massKg, lastTransmission.brakeDecelMps2)
         val maxCrestImpulse = spec.massKg * GRAVITY * CREST_FORCE_MULTIPLIER * dt
         val jointPositions = kin.jointPositions()
         val jointVelocities = kin.jointVelocities()
-        val horizSpeedMps = kotlin.math.hypot(base.velocity().x(), base.velocity().z())
+        val horizSpeedMps = kotlin.math.hypot(velocity.x(), velocity.z())
         var probeAccumNanos = 0L
         val travelDirSign = if (command.throttle < -1.0e-3f) -1.0 else 1.0
         val nearbyGrade = surface?.hasNearbyGradeChange(
@@ -1095,11 +1119,12 @@ internal class AnimatedBeltRuntime(
         ) == true
         val slopeEngaged = abs(rawRise) > 0.04 || aheadRise > 0.08 || nearbyGrade || stepHadSlopedContact || abs(forward.y()) > 0.14
         stepHadSlopedContact = false
+        resetDeckLoad()
 
         for (layout in sides.values) {
             // The controller has consumed the preceding solve. Only this step's
             // loaded contacts may contribute to its successor.
-            layout.supportMotion.begin(basePos)
+            layout.beginSupport(basePos)
             layout.wheelTraction = 0.0
             layout.budget = if (braking) {
                 min(brakeImpulse, spec.drivetrain.maxBrakeTorqueNm * dt / layout.driveRadius)
@@ -1211,7 +1236,7 @@ internal class AnimatedBeltRuntime(
             val flatHighSpeedLanding = abs(rawRise) <= 0.06 && aheadRise <= 0.06 && !nearbyGrade && abs(centerSpeed) > 10.0
             val pathTarget = if (flatHighSpeedLanding) {
                 val flatStepCap = (effectiveDrivetrain.accelMps2 ?: spec.drivetrain.accelMps2 ?: 3.5) * dt
-                val hullSideSpeed = centerSpeed + (base.angularVelocity().cross(axle).dot(forward)) * layout.compiled.belt.centerPlaneX
+                val hullSideSpeed = centerSpeed + (omega.cross(axle).dot(forward)) * layout.compiled.belt.centerPlaneX
                 target.coerceIn(hullSideSpeed - flatStepCap, hullSideSpeed + flatStepCap)
             } else {
                 target
@@ -1454,20 +1479,21 @@ internal class AnimatedBeltRuntime(
         pointId: Long,
         wheelIsA: Boolean,
     ) {
-        if (other.collisionGroup and terrainCollisionGroup == 0) return
+        val terrain = other.collisionGroup and terrainCollisionGroup != 0
+        if (!terrain && !DeckMotion.isHull(other)) return
         val rawNormal = contactNormalScratch
-        val lt = localTerrain
+        val lt = if (terrain) localTerrain else null
         val faceY = if (lt != null) {
             lt.adjustInternalEdgeAndReadNormal(other, pointId, wheelIsA, if (passiveWheels) null else rawNormal)
         } else {
-            if (!passiveWheels) {
+            if (!passiveWheels || !terrain) {
                 ManifoldPoints.getNormalWorldOnB(pointId, rawNormal)
                 val len = rawNormal.length()
                 if (len > 1.0e-6f) rawNormal.divideLocal(len) else rawNormal.zero()
             }
             0f
         }
-        if (passiveWheels) return
+        if (passiveWheels && terrain) return
         if (rawNormal.lengthSquared() < 1.0e-8f) {
             clearContactMotion(pointId)
             return
@@ -1521,7 +1547,7 @@ internal class AnimatedBeltRuntime(
             } else {
                 rawTarget
             }
-            effectiveMu = fullMu
+            effectiveMu = if (terrain) fullMu else DeckMotion.grip(fullMu, 1.0)
         } else {
             // Steep lip / block edge: grant bounded upward grouser bite only when commanding
             // uphill; otherwise stay low-friction so pit walls never snag the wheel downward.
@@ -1573,21 +1599,39 @@ internal class AnimatedBeltRuntime(
         wheelOrdinal: Int,
         event: PhysicsBodyEvent.ResolvedContact,
     ) {
-        if (event.other.collisionGroup and terrainCollisionGroup == 0) return
-        localTerrain?.traceBlockingContact(event)
+        val terrain = event.other.collisionGroup and terrainCollisionGroup != 0
+        val deck = if (terrain) null else DeckMotion.sample(event.other) ?: return
+        if (terrain) localTerrain?.traceBlockingContact(event)
         val contact = event.snapshot
         val impulse = contact.normalImpulse.toDouble()
         if (!impulse.isFinite() || impulse <= 0.0) return
         val stamp = contact.substepStamp
         val supportsGround = TrackedContactDrive.hasSupport(contact.normal.y, 0f)
         if (supportsGround) supportStamp = stamp
+        if (supportsGround && deck != null) {
+            deckLoad += impulse
+            deckVelocitySum = deckVelocitySum.add(deck.velocityAt(stepBasePos).scale(impulse))
+            deckOmegaSum = deckOmegaSum.add(deck.omega.scale(impulse))
+        }
         val tangent = TrackedContactDrive.beltDirection(contact.normal, stepAxle, stepForward)
         if (tangent != null) {
-            if (supportsGround) layout.supportMotion.record(contact.point, tangent, impulse)
+            if (supportsGround) {
+                layout.supportMotion.record(contact.point, tangent, impulse)
+                layout.tangentLoad += impulse
+                if (deck != null) {
+                    // Match SupportMotion's full and yaw-only channels at this wheel,
+                    // including when just one track has crossed onto the moving body.
+                    val full = deck.velocityAt(contact.point).dot(tangent)
+                    val tilt = deck.omega.subtract(stepUp.scale(deck.omega.dot(stepUp)))
+                    val tiltSpeed = tilt.cross(contact.point.subtract(stepBasePos)).dot(tangent)
+                    layout.deckFullSum += full * impulse
+                    layout.deckYawSum += (full - tiltSpeed) * impulse
+                }
+            }
             val traction = TrackedContactKernel.traction(contact.impulse, contact.normal, tangent)
             layout.wheelTraction += traction
             layout.path?.recordWheel(wheelOrdinal, impulse, traction,
-                contact.impulse.dot(contact.normal.cross(tangent)), supportsGround && event.other.isStatic)
+                contact.impulse.dot(contact.normal.cross(tangent)), terrain && supportsGround && event.other.isStatic)
         }
         if (layout.wheelNormalStamps[wheelOrdinal] != stamp) {
             layout.wheelNormalStamps[wheelOrdinal] = stamp
@@ -1602,6 +1646,22 @@ internal class AnimatedBeltRuntime(
         layout.wheelContactCounts[wheelOrdinal] += 1
     }
 
+    private fun resetDeckLoad() {
+        deckLoad = 0.0
+        deckVelocitySum = Vec3.ZERO
+        deckOmegaSum = Vec3.ZERO
+    }
+
+    private fun relativeVelocity(base: MultiBodyQueries.PointState): Vector3d =
+        if (deckLoad > 0.0 && prevSupportNormalImpulseNs > 0.0)
+            base.velocity().subtract(deckVelocitySum.scale(1.0 / prevSupportNormalImpulseNs).toArticulation())
+        else base.velocity()
+
+    private fun relativeOmega(base: MultiBodyQueries.PointState): Vector3d =
+        if (deckLoad > 0.0 && prevSupportNormalImpulseNs > 0.0)
+            base.angularVelocity().subtract(deckOmegaSum.scale(1.0 / prevSupportNormalImpulseNs).toArticulation())
+        else base.angularVelocity()
+
     private fun sideTravelSpeed(
         layout: SideLayout,
         base: MultiBodyQueries.PointState,
@@ -1610,7 +1670,9 @@ internal class AnimatedBeltRuntime(
         upAxis: Vector3d? = null,
     ): Double {
         val freeSpeed = centerSpeed + axleSpeedPerMeter * layout.compiled.belt.centerPlaneX
-        return layout.supportMotion.speedMps(base.velocity(), base.angularVelocity(), freeSpeed, upAxis)
+        val speed = layout.supportMotion.speedMps(base.velocity(), base.angularVelocity(), freeSpeed, upAxis)
+        if (layout.tangentLoad <= 0.0) return speed
+        return speed - (if (upAxis == null) layout.deckFullSum else layout.deckYawSum) / layout.tangentLoad
     }
 
     override fun afterSolve() {
@@ -1657,7 +1719,10 @@ internal class AnimatedBeltRuntime(
                         layout.path?.includeCrest(point, slot.gradient, normalImpulse,
                             traction, slot.lateralRow.impulses().first())
                         supportStamp = stamp
-                        slot.tangent?.let { layout.supportMotion.record(point, it, normalImpulse) }
+                        slot.tangent?.let {
+                            layout.supportMotion.record(point, it, normalImpulse)
+                            layout.tangentLoad += normalImpulse
+                        }
                         totalSupportNormalNs += normalImpulse
                     }
                 } else {
@@ -1719,8 +1784,8 @@ internal class AnimatedBeltRuntime(
                 softBeltImpulseNs = layout.lastSoftBeltImpulseNs,
                 hardBeltImpulseNs = layout.lastHardBeltImpulseNs,
                 tangentSpeedMps = sideTravelSpeed(layout, base,
-                    base.velocity().dot(stepForward.toArticulation()),
-                    base.angularVelocity().cross(stepAxle.toArticulation()).dot(stepForward.toArticulation())),
+                    relativeVelocity(base).dot(stepForward.toArticulation()),
+                    relativeOmega(base).cross(stepAxle.toArticulation()).dot(stepForward.toArticulation())),
                 wheelTractionNs = layout.wheelTraction,
                 crestTractionNs = layout.crestTraction,
                 pathTractionNs = layout.path?.appliedNs ?: 0.0,
@@ -1819,8 +1884,8 @@ internal class AnimatedBeltRuntime(
         val axle = kin.direction(BASE, AXLE)
         val supported = isSupported()
         val demand = currentDemand
-        val centerSpeed = base.velocity().dot(forward)
-        val axleSpeedPerMeter = base.angularVelocity().cross(axle).dot(forward)
+        val centerSpeed = relativeVelocity(base).dot(forward)
+        val axleSpeedPerMeter = relativeOmega(base).cross(axle).dot(forward)
 
         val rendered = sides.mapValues { (side, layout) ->
             val compiled = layout.compiled
@@ -2045,6 +2110,7 @@ internal class AnimatedBeltRuntime(
         gunMount?.unbind()
         queries = null
         prevSupportNormalImpulseNs = 0.0
+        resetDeckLoad()
         driveWasPowered = false
         transmission.reset()
         currentDemand = TrackedDriveController.Demand.COAST
@@ -2055,7 +2121,7 @@ internal class AnimatedBeltRuntime(
             layout.softBeltRow = null
             layout.hardBeltRow = null
             layout.crestSlots.clear()
-            layout.supportMotion.begin(Vec3.ZERO)
+            layout.beginSupport(Vec3.ZERO)
             layout.path = null
             layout.patches = emptyList()
             layout.lastLoop = null

@@ -115,6 +115,40 @@ class VehicleDeckSpaceTest {
         }
     }
 
+    @Test fun gravitySlidesOnlyAbove45DegreesAndReleasesCarry() {
+        for (pitch in listOf(-75.0, -46.0, -45.0, 44.99, 45.0, 45.01, 50.0, 60.0, 80.0)) {
+            for (yaw in listOf(0.0, 0.45, 1.8)) {
+                val q = Quaterniond().rotateY(yaw).rotateZ(Math.toRadians(pitch))
+                val n = q.transform(Vector3d(0.0, 1.0, 0.0))
+                val slope = listOf(Obstacle(Vector3d(), Vector3d(40.0, 0.2, 8.0), q))
+                val pos = Vector3d(start).add(0.0, (0.2 + body.x * (abs(n.x) + abs(n.z))) / n.y, 0.0)
+                val stable = abs(pitch) <= 45.0
+                assertEquals(stable, VehicleDeckSpace.supported(pos, body, slope, 0.025))
+                assertEquals(stable, VehicleDeckSpace.carryOffset(pos, body, slope, 0.025) != null)
+                val gravity = Vector3d(0.0, -0.08, 0.0)
+                val expected = if (stable) Vector3d() else Vector3d(gravity).fma(-gravity.dot(n), n)
+                repeat(20) {
+                    val move = VehicleDeckSpace.move(pos, body, gravity, slope, 0.6, it != 0)
+                    checkMove(move, expected.x, expected.y, expected.z)
+                    pos.add(move)
+                }
+            }
+        }
+    }
+
+    @Test fun steepSlideStopsOnLandingAndCannotBeWalkedUphill() {
+        val q = Quaterniond().rotateZ(Math.toRadians(60.0))
+        val slope = Obstacle(Vector3d(), Vector3d(10.0, 0.2, 5.0), q)
+        val parts = listOf(slope, floor)
+        val pos = Vector3d(start).add(0.0, 0.4 + body.x * tan(Math.toRadians(60.0)), 0.0)
+        val uphill = VehicleDeckSpace.move(pos, body, Vector3d(0.2, -0.08, 0.0), parts, 0.6, true)
+        assertTrue(uphill.x < 0 && uphill.y < 0)
+        val gravity = Vector3d(0.0, -0.08, 0.0)
+        repeat(30) { pos.add(VehicleDeckSpace.move(pos, body, gravity, parts, 0.6, true)) }
+        assertEquals(body.y, pos.y, 1e-7)
+        checkMove(VehicleDeckSpace.move(pos, body, gravity, parts, 0.6, true), 0.0, 0.0, 0.0)
+    }
+
     @Test fun turningDeckPreservesWalkingAndWrapsYaw() {
         val before = Matrix4d().translation(120.0, 70.0, 50.0).rotateY(Math.toRadians(-179.0)).rotateX(0.15)
         val after = Matrix4d().translation(120.5, 70.1, 49.0).rotateY(Math.toRadians(179.0)).rotateX(0.15)

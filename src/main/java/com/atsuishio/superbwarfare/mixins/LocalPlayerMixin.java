@@ -1,7 +1,9 @@
 package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.DeckPresentation;
 import com.atsuishio.superbwarfare.init.ModTags;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,6 +22,11 @@ public abstract class LocalPlayerMixin extends LivingEntity {
 
     protected LocalPlayerMixin(EntityType<? extends LivingEntity> pEntityType, Level pLevel) {
         super(pEntityType, pLevel);
+    }
+
+    @ModifyReturnValue(method = "getViewYRot(F)F", at = @At("RETURN"))
+    private float sbw$interpolateDeckTurn(float current, float partialTick) {
+        return DeckPresentation.viewYaw((LocalPlayer) (Object) this, current, partialTick);
     }
 
     @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)

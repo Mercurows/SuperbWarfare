@@ -720,6 +720,7 @@ internal class VehicleBody(
         // The chassis must be in Spark before its joints are registered.  The
         // wheel bodies are created after the chassis body, but before reset so
         // the initial pose is applied to the complete constrained assembly.
+        if (!clientSide) DeckMotion.attachHull(body)
         physics.addBody(body)
         if (!trackedVehicle && !presented && spec.wheelStations.isNotEmpty()) createWheelBodies()
         if (!clientSide) createArticulation()
@@ -1695,6 +1696,7 @@ internal class VehicleBody(
                 setProtectGravity(true)
                 setGravity(Vector3f(0f, -settings.gravity.toFloat(), 0f))
             }
+            if (!clientSide) DeckMotion.attachHull(wheel)
             val joint = New6Dof(
                 body,
                 wheel,
@@ -1876,7 +1878,7 @@ internal class VehicleBody(
         val supportCount = wheels.count { it.station.role == WheelRole.SUPPORT }
             .coerceAtLeast(1)
         val effectiveMass = mass * 2f / supportCount
-        val mask = CollisionGroups.DRIVABLE or CollisionGroups.PHYSICS_BODY
+        val mask = CollisionGroups.DRIVABLE or CollisionGroups.PHYSICS_BODY or CollisionGroups.CHASSIS
 
         wheels.forEach { wheel ->
             val station = wheel.station
@@ -1906,6 +1908,9 @@ internal class VehicleBody(
             }
             val relative = anchor.subtract(chassisPosition)
             val anchorVelocity = velocity.add(angular.cross(relative, null))
+            hit?.collisionObject?.let { DeckMotion.sample(it) }?.let { deck ->
+                anchorVelocity.subtractLocal(deck.velocityAt(anchor.minecraft()).bullet())
+            }
             val compressionVelocity = -anchorVelocity.dot(up).coerceIn(
                 -settings.suspensionCompressionVelocityLimit,
                 settings.suspensionCompressionVelocityLimit,

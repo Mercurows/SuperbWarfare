@@ -3,32 +3,6 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Part": "WheelLeft",
-      "Size": [
-        0.468,
-        0.813,
-        4.125
-      ],
-      "Position": [
-        1.844,
-        0.8123,
-        -0.375
-      ]
-    },
-    {
-      "Part": "WheelRight",
-      "Size": [
-        0.468,
-        0.813,
-        4.125
-      ],
-      "Position": [
-        -1.844,
-        0.813,
-        -0.375
-      ]
-    },
-    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },

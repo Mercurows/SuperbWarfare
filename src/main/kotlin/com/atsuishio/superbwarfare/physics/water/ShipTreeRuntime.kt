@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics.water
 
+import com.atsuishio.superbwarfare.physics.DeckMotion
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyInitialState
@@ -187,6 +188,7 @@ internal class ShipTreeRuntime(
         chassis.collideWithOwnerGroups = CollisionGroups.NONE
         chassis.friction = 0.85f
         chassis.restitution = 0.02f
+        DeckMotion.attachHull(chassis)
         chassis.onResolvedContact { event ->
             val snap = event.snapshot
             if (snap.normalImpulse.isFinite() && snap.normalImpulse > 0f && snap.normal.y >= 0.35) {

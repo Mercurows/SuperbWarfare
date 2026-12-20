@@ -14,6 +14,24 @@ object DeckPresentation {
     private class Sample(val hull: Int, val tick: Long, val from: Vector3d, val to: Vector3d)
     private val samples = WeakHashMap<Entity, Sample>()
     private val occupants = WeakHashMap<VehicleEntity, Set<Int>>()
+    private class Turn(val tick: Int, val yaw: Float)
+    private val turns = WeakHashMap<Player, Turn>()
+
+    internal fun recordTurn(player: Player, yaw: Float) {
+        turns[player] = Turn(player.tickCount, yaw)
+    }
+
+    @JvmStatic
+    fun viewYaw(player: Player, current: Float, partial: Float): Float {
+        val turn = turns[player] ?: return current
+        if (player.isPassenger || !player.isAlive) return current
+        return interpolateTurn(current, turn.yaw, partial, turn.tick == player.tickCount)
+    }
+
+    // Logic already applied the full shortest-arc deck turn. Remove only its unrendered
+    // fraction, never interpolate mouse input or replay the turn after stepping off.
+    internal fun interpolateTurn(current: Float, yaw: Float, partial: Float, sameTick: Boolean) =
+        if (sameTick) current - yaw * (1f - partial.coerceIn(0f, 1f)) else current
 
     internal fun receive(vehicle: VehicleEntity, anchors: List<DeckAnchor>) {
         val level = vehicle.level()

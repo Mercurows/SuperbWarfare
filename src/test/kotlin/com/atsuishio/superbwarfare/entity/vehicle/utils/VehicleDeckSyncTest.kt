@@ -12,6 +12,22 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class VehicleDeckSyncTest {
+    @Test fun viewOnlyInterpolatesThisTicksDeckTurn() {
+        for (sign in listOf(-1f, 1f)) {
+            val before = Matrix4d().rotateY(Math.toRadians(-179.0 * sign))
+            val after = Matrix4d().rotateY(Math.toRadians(179.0 * sign))
+            val turn = VehicleDeckCarry.yawChange(VehicleDeckCarry.relativePose(before, after))
+            val current = 179f * sign + turn
+            for (i in 0..10) {
+                val t = i / 10f
+                val mouse = i * 1.5f
+                assertEquals((179f + 2f * t) * sign + mouse,
+                    DeckPresentation.interpolateTurn(current + mouse, turn, t, true), 0.0001f)
+            }
+            assertEquals(current, DeckPresentation.interpolateTurn(current, turn, 0f, false))
+        }
+    }
+
     @Test fun movementLockSurvivesTickOrderButNotRemovalOrTeleport() {
         val pose = Matrix4d().translation(100.0, 65.0, -100.0).rotateY(0.75)
         val local = Vector3d(0.5, 1.875, -2.5)

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics.air
 
+import com.atsuishio.superbwarfare.physics.DeckMotion
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyAttachment
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
@@ -63,8 +64,14 @@ internal class LandingGearAssembly(
         var normalX = 0.0
         var normalY = 0.0
         var normalZ = 0.0
+        var deckImpulse = 0.0
+        var weightedVelocity = Vec3.ZERO
 
-        fun add(normal: Vec3, impulse: Double) {
+        fun add(normal: Vec3, impulse: Double, deckVelocity: Vec3? = null) {
+            if (deckVelocity != null) {
+                deckImpulse += impulse
+                weightedVelocity = weightedVelocity.add(deckVelocity.scale(impulse))
+            }
             impulseNs += impulse
             normalX += normal.x * impulse
             normalY += normal.y * impulse
@@ -72,6 +79,8 @@ internal class LandingGearAssembly(
         }
 
         fun take(other: GearContact) {
+            deckImpulse = other.deckImpulse
+            weightedVelocity = other.weightedVelocity
             impulseNs = other.impulseNs
             normalX = other.normalX
             normalY = other.normalY
@@ -87,6 +96,8 @@ internal class LandingGearAssembly(
         }
 
         fun clear() {
+            deckImpulse = 0.0
+            weightedVelocity = Vec3.ZERO
             impulseNs = 0.0
             normalX = 0.0
             normalY = 0.0
@@ -250,7 +261,9 @@ internal class LandingGearAssembly(
                 prepareWheelContact(event.selfPoint.nativePointId())
             }
             collider.onResolvedContact { event ->
-                handleResolvedContact(collider, event.snapshot.normal, event.snapshot.normalImpulse.toDouble())
+                val contact = event.snapshot
+                handleResolvedContact(collider, contact.normal, contact.normalImpulse.toDouble(),
+                    DeckMotion.sample(event.other)?.velocityAt(contact.point))
             }
         }
     }
@@ -278,18 +291,20 @@ internal class LandingGearAssembly(
         collider: PhysicsCollisionObject,
         normal: Vec3,
         normalImpulse: Double,
+        deckVelocity: Vec3? = null,
     ) {
         if (!normalImpulse.isFinite() || normalImpulse <= 0.0 || normal.y < SUPPORT_NORMAL_Y) return
         val nativeId = collider.nativeId()
         val wheel = wheelByColliderId[nativeId]
         if (wheel != null) {
-            wheel.pending.add(normal, normalImpulse)
+            wheel.pending.add(normal, normalImpulse, deckVelocity)
         } else if (skidChassisId != 0L && nativeId == skidChassisId) {
             skidPending.add(normal, normalImpulse)
         }
     }
 
     private fun prepareSkidContact(other: PhysicsCollisionObject, pointId: Long) {
+        if (DeckMotion.isHull(other)) return // DeckMotion owns hull pairs, even on anchored carriers.
         if (other.collisionGroup and CollisionGroups.DRIVABLE == 0 && !other.isStatic) return
         ManifoldPoints.setCombinedRestitution(pointId, 0f)
         // 仅在正立轻贴着地（滑撬区）施加顺滑摩擦力；翻滚砸地仍保留普通摩擦
@@ -531,10 +546,14 @@ internal class LandingGearAssembly(
         )
         val contactState = kin.point(wheel.wheelLink, local)
         val at = contactState.position()
-        val speed = contactState.velocity().toMinecraft().dot(tangent)
+        // Suspension rows have world-space targets. Each wheel follows its own patch of
+        // deck, so the front and rear axles produce a yaw couple during a carrier turn.
+        val load = wheel.contact.impulseNs
+        val share = wheel.contact.deckImpulse / load
+        val surface = wheel.contact.weightedVelocity.scale(1.0 / load)
+        val speed = contactState.velocity().toMinecraft().subtract(surface).dot(tangent)
         wheel.surfaceSpeedMps = speed
 
-        val load = wheel.contact.impulseNs
         val loadN = load / dt
         val cornerMass = loadN / gravity
         val linkIds = intArrayOf(wheel.suspensionLink)
@@ -542,11 +561,11 @@ internal class LandingGearAssembly(
 
         // 纵向轮胎行：机轮无驱动（由螺旋桨/喷气推力带动），主轮在按刹车时触发渐进刹车，其余仅有极小滚动阻尼
         val brakeImpulse = if (brakeInput && wheel.station.braked) {
-            0.78 * load
+            DeckMotion.grip(0.78, share) * load
         } else {
             0.015 * load
         }
-        val targetLongSpeed = if (brakeInput && wheel.station.braked) {
+        val targetLongSpeed = surface.dot(tangent) + if (brakeInput && wheel.station.braked) {
             val decel = 14.0
             when {
                 abs(speed) <= decel * dt -> 0.0
@@ -586,7 +605,7 @@ internal class LandingGearAssembly(
         }
 
         // 侧向抓地行：防止侧滑飘移并允许滑跑偏转时的稳健滑移曲线
-        val latLimit = 1.05 * load
+        val latLimit = DeckMotion.grip(1.05, share) * load
         val latDamping = if (!parkedRest && cornerMass > 0.0) (cornerMass / dt) * 0.72 else 0.0
         lateralRow.updatePointRow(
             linkIds,
@@ -598,7 +617,7 @@ internal class LandingGearAssembly(
             latDamping,
             -latLimit,
             latLimit,
-            0.0,
+            surface.dot(across),
         )
     }
 

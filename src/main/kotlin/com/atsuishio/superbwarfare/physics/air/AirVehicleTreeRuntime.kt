@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics.air
 
+import com.atsuishio.superbwarfare.physics.DeckMotion
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyAttachment
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
@@ -200,6 +201,7 @@ internal class AirVehicleTreeRuntime(
         chassis.collideWithOwnerGroups = CollisionGroups.NONE
         chassis.friction = if (airSpec.gearLayout == LandingGearLayout.SKID) 0.22f else 0.45f
         chassis.restitution = 0.05f
+        DeckMotion.attachHull(chassis)
         hullColliders += chassis
 
         gunAssembly?.let { assembly ->

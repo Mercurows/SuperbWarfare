@@ -70,7 +70,7 @@ object VehicleEntityCollisionUtils {
 
     internal fun carryOffset(vehicle: VehicleEntity, box: AABB, margin: Double): Vec3? {
         val parts = ArrayList<Obstacle>()
-        collect(vehicle, box.inflate(2.5 * margin + EPS), parts)
+        collect(vehicle, box.inflate(VehicleDeckSpace.CARRY_REACH_FACTOR * margin + EPS), parts)
         val offset = VehicleDeckSpace.carryOffset(box.mid(), box.half(), parts, margin) ?: return null
         return Vec3(offset.x, offset.y, offset.z)
     }
@@ -128,7 +128,8 @@ object VehicleEntityCollisionUtils {
         val grounded = excludedVehicle == null && entity.onGround()
         val reach = movement.horizontalDistance()
         val localMove = reach <= 4 && abs(movement.y) <= 4 && step <= 4
-        val padding = VehicleDeckSpace.RECOVERY_REACH + EPS
+        // Gravity can create horizontal travel even when the entity supplies no X/Z input.
+        val padding = VehicleDeckSpace.RECOVERY_REACH + EPS + (-movement.y).coerceIn(0.0, 4.0)
         val area = if (localMove) {
             box.inflate(reach + padding, max(step, reach * 1.34) + padding, reach + padding).expandTowards(0.0, movement.y, 0.0)
         } else box.expandTowards(movement).inflate(padding)
