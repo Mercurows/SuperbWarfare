@@ -3,6 +3,14 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
+      "Part": "WheelLeft",
+      "Bone": "obb_wheel_l"
+    },
+    {
+      "Part": "WheelRight",
+      "Bone": "obb_wheel_r"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },
@@ -999,12 +1007,7 @@
         0.0,
         1.03125,
         -0.53125
-      ],
-      "BarrelRecoil": {
-        "RecoilFactor": 1.0,
-        "MaxStrokeM": 0.55,
-        "RecoilBone": "barrel_action"
-      }
+      ]
     },
     "Transmission": {
       "DriveKind": "Tracked",

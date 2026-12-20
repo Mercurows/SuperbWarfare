@@ -64,6 +64,13 @@ object VehicleClientUtils {
             val data = VehicleCameraUtils.mergeCameraPos(seat.cameraPos, VehicleCameraUtils.getWeaponCameraPos(vehicle, index))
             if (data != null) {
                 if (vehicle.useAircraftCamera(index)) {
+                    // 数值偏移只指定位置，不继承驾驶舱的 Direction（如 Barrel:main）或机身朝向。
+                    // 显式返回玩家视角，避免退回原版流程后再额外拉远 4 格。
+                    if (!isFirstPerson && !zoom && data.thirdPersonPosition.isBlank() &&
+                        data.thirdPersonDirection.isBlank()
+                    ) {
+                        return Vec2(player.getViewYRot(partialTicks), player.getViewXRot(partialTicks))
+                    }
                     val isNacelle = ClientEventHandler.isNacelleControl(player)
                     val freeYaw = ClientMouseHandler.freeCameraYaw
                     val freePitch = ClientMouseHandler.freeCameraPitch

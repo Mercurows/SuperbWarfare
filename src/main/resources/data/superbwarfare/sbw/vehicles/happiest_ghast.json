@@ -124,7 +124,7 @@
       "ExplosionRadius": 2,
       "HeatPerShoot": 3.5,
       "NaturalCooldown": 1,
-      "RecoilForce": 0.62,
+      "RecoilForce": 0.06,
       "Spread": 0.25,
       "ProjectileLife": 40,
       "Name": "weapon.superbwarfare.30mm_2a42_ap",
@@ -315,7 +315,7 @@
     "Decrement": 1.0,
     "SteeringSpeed": 2.0,
     "EngineSoundVolume": 0.3,
-    "FloatHeight": 3.2
+    "FloatHeight": 1.0
   },
   "Mass": 4,
   "TowForceFactor": 8.0,
