@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_seeker": {
+    "has_firing_parameters": {
       "conditions": {
         "items": [
           {
             "items": [
-              "superbwarfare:seeker"
+              "superbwarfare:firing_parameters"
             ]
           }
         ]
@@ -22,7 +22,7 @@
   },
   "requirements": [
     [
-      "has_seeker",
+      "has_firing_parameters",
       "has_the_recipe"
     ]
   ],

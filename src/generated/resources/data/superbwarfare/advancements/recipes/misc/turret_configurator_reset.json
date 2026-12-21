@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "superbwarfare:turret_configurator_reset"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    },
+    "has_turret_configurator": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "superbwarfare:turret_configurator"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    }
+  },
+  "requirements": [
+    [
+      "has_turret_configurator",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "superbwarfare:turret_configurator_reset"
+    ]
+  },
+  "sends_telemetry_event": false
+}

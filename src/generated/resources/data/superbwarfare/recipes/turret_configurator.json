@@ -3,22 +3,25 @@
   "category": "misc",
   "key": {
     "a": {
-      "tag": "forge:ingots/steel"
+      "tag": "forge:plates/plastic"
     },
     "b": {
-      "item": "minecraft:redstone"
+      "tag": "forge:plates/copper"
     },
     "c": {
-      "item": "minecraft:glass_pane"
+      "tag": "forge:glass_panes"
     },
     "d": {
-      "item": "superbwarfare:seeker"
+      "item": "superbwarfare:firing_parameters"
+    },
+    "e": {
+      "item": "minecraft:comparator"
     }
   },
   "pattern": [
-    "aba",
-    "cdc",
-    "aba"
+    "aca",
+    "bdb",
+    "aea"
   ],
   "result": {
     "item": "superbwarfare:turret_configurator"
