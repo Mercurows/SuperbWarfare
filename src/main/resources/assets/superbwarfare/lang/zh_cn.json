@@ -560,6 +560,8 @@
   "item.superbwarfare.parachute": "降落伞",
   "item.superbwarfare.thermal_imaging_goggles": "热成像护目镜",
   "item.superbwarfare.geiger_counter": "盖革计数器",
+  "des.superbwarfare.geiger_counter": "可以查看自身和其他生物当前的辐射量",
+  "des.superbwarfare.geiger_counter.count": "%1$s的辐射剂量为：%2$s mSv",
 
   "item.superbwarfare.ap_bullet": "穿甲弹",
   "des.superbwarfare.ap_bullet": "增加子弹的穿甲比例",

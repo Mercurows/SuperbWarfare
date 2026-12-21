@@ -560,6 +560,8 @@
   "item.superbwarfare.parachute": "Parachute",
   "item.superbwarfare.thermal_imaging_goggles": "Thermal Imaging Goggles",
   "item.superbwarfare.geiger_counter": "Geiger Counter",
+  "des.superbwarfare.geiger_counter": "Check the current radiation dose of self and other mobs",
+  "des.superbwarfare.geiger_counter.count": "The current radiation dose of %1$s is %2$s mSv",
 
   "item.superbwarfare.ap_bullet": "AP Bullet",
   "des.superbwarfare.ap_bullet": "Increased the armor-piercing ratio of bullets.",

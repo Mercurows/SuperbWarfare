@@ -1,0 +1,32 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "superbwarfare:item/geiger_counter"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "superbwarfare:radiation": 1
+      },
+      "model": "superbwarfare:item/geiger_counter_low"
+    },
+    {
+      "predicate": {
+        "superbwarfare:radiation": 600
+      },
+      "model": "superbwarfare:item/geiger_counter_medium"
+    },
+    {
+      "predicate": {
+        "superbwarfare:radiation": 2000
+      },
+      "model": "superbwarfare:item/geiger_counter_high"
+    },
+    {
+      "predicate": {
+        "superbwarfare:radiation": 8000
+      },
+      "model": "superbwarfare:item/geiger_counter_extreme"
+    }
+  ]
+}

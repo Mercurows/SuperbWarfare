@@ -874,6 +874,13 @@
       "superbwarfare:flashbang_ringing"
     ]
   },
+  "geiger": {
+    "sounds": [
+      "superbwarfare:geiger/geiger_1",
+      "superbwarfare:geiger/geiger_2",
+      "superbwarfare:geiger/geiger_3"
+    ]
+  },
   "glock_17_far": {
     "sounds": [
       "superbwarfare:gun/glock_17/glock_17_far"
