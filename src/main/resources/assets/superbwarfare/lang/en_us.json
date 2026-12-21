@@ -449,6 +449,7 @@
   "des.superbwarfare.creative_charging_station.charge.success": "Successfully charged this item!",
   "des.superbwarfare.creative_charging_station.extract.success": "Successfully cleared energy from this item!",
   "des.superbwarfare.creative_charging_station.fail": "Unable to operate this item!",
+  "block.superbwarfare.nuclear_charging_station": "Nuclear Charging Station",
   "block.superbwarfare.fumo_25": "FuMO25 Fire Control Radar",
   "des.superbwarfare.fumo_25.current_pos": "Current Pos: %1$s",
   "des.superbwarfare.fumo_25.current_target": "Target: %1$s",

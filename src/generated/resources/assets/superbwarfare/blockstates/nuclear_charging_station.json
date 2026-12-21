@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "superbwarfare:block/nuclear_charging_station",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "superbwarfare:block/nuclear_charging_station"
+    },
+    "facing=south": {
+      "model": "superbwarfare:block/nuclear_charging_station",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "superbwarfare:block/nuclear_charging_station",
+      "y": 270
+    }
+  }
+}

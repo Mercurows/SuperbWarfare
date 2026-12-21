@@ -103,6 +103,8 @@ class ModBlockLootProvider : BlockLootSubProvider(mutableSetOf<Item>(), FeatureF
                 )
             )
         )
+        // TODO 修改成和充电站类似的
+        this.dropSelf(ModBlocks.NUCLEAR_CHARGING_STATION.get())
 
         this.add(ModBlocks.GALENA_ORE.get(), this.createOreDrop(ModBlocks.GALENA_ORE.get(), ModItems.GALENA.get()))
         this.add(

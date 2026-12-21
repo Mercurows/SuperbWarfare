@@ -505,6 +505,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         evenSimplerBlockItem(ModBlocks.CHARGING_STATION)
         evenSimplerBlockItem(ModBlocks.WEAPON_REPAIR_STATION)
         evenSimplerBlockItem(ModBlocks.CREATIVE_CHARGING_STATION)
+        evenSimplerBlockItem(ModBlocks.NUCLEAR_CHARGING_STATION)
         evenSimplerBlockItem(ModBlocks.VEHICLE_DEPLOYER)
         evenSimplerBlockItem(ModBlocks.AIRCRAFT_CATAPULT)
         evenSimplerBlockItem(ModBlocks.CATAPULT_CONTROLLER)

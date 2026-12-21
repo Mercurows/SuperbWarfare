@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "superbwarfare:block/nuclear_charging_station_bottom",
+    "east": "superbwarfare:block/nuclear_charging_station_side",
+    "north": "superbwarfare:block/nuclear_charging_station_front",
+    "particle": "superbwarfare:block/nuclear_charging_station_front",
+    "south": "superbwarfare:block/nuclear_charging_station_side",
+    "up": "superbwarfare:block/nuclear_charging_station_top",
+    "west": "superbwarfare:block/nuclear_charging_station_side"
+  }
+}

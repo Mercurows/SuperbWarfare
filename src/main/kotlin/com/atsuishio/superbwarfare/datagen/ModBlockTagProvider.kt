@@ -56,6 +56,7 @@ class ModBlockTagProvider(
             ModBlocks.BOOBY_TRAP.get(),
             ModBlocks.CONTAINER.get(),
             ModBlocks.CHARGING_STATION.get(),
+            ModBlocks.NUCLEAR_CHARGING_STATION.get(),
             ModBlocks.WEAPON_REPAIR_STATION.get(),
             ModBlocks.FUMO_25.get(),
             ModBlocks.SMALL_CONTAINER.get(),
@@ -137,7 +138,11 @@ class ModBlockTagProvider(
             )
             .add(Blocks.LANTERN, Blocks.SOUL_LANTERN, Blocks.CHAIN)
         this.tag(ModTags.Blocks.AUTO_LANDING)
-            .add(ModBlocks.CHARGING_STATION.get(), ModBlocks.CREATIVE_CHARGING_STATION.get())
+            .add(
+                ModBlocks.CHARGING_STATION.get(),
+                ModBlocks.CREATIVE_CHARGING_STATION.get(),
+                ModBlocks.NUCLEAR_CHARGING_STATION.get()
+            )
         this.tag(ModTags.Blocks.VEHICLE_PASS_THROUGH)
             .addTag(BlockTags.SWORD_EFFICIENT)
 

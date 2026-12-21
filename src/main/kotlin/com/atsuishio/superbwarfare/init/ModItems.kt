@@ -557,6 +557,7 @@ object ModItems {
     @JvmField val RESONANCE_BASE = registerBlock<ResonanceBaseBlockItem>()
     @JvmField val CHARGING_STATION = registerBlock<ChargingStationBlockItem>()
     @JvmField val CREATIVE_CHARGING_STATION = registerBlock<CreativeChargingStationBlockItem>()
+    @JvmField val NUCLEAR_CHARGING_STATION = registerBlock<NuclearChargingStationBlockItem>()
     @JvmField val BIOGAS_GENERATOR = registerBlock(ModBlocks.BIOGAS_GENERATOR)
     @JvmField val LEAD_BLOCK = registerBlock(ModBlocks.LEAD_BLOCK)
     @JvmField val STEEL_BLOCK = registerBlock(ModBlocks.STEEL_BLOCK)
