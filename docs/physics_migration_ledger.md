@@ -4,6 +4,14 @@
 >
 > **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）；当前分支先以 `引入 Spark Core 2.0.0` 清退旧运行时并建立显式拒绝门，再在此基础上提交 Mk42 原生根刚体接入。依赖仍为 `1.20.1-2.0.0`，旧运行时仍为零，不恢复任何旧物理或原版移动回退。
 >
+> **构建与验证约定（自本次起）：**
+>
+> - **离线优先：** 编译、单测、打包及运行验证优先追加 `--offline`，例如 `gradle compileKotlin --offline`、`gradle test --offline`、`gradle jar --offline`，直接使用本机 Gradle 与依赖缓存，避免联网解析依赖拖慢操作。只有缓存缺少所需依赖或明确需要刷新依赖版本时，才临时去掉 `--offline` 在线执行一次。
+> - **仅文档、注释或 KDoc 变化：** 不运行编译、单测或打包；检查差异、空白与残留标识即可。后续同类纯文字修正不要求重建已有验证产物。
+> - **代码、资源或构建配置变化：** 至少运行相关编译或测试；本项目测试量小，默认运行 `gradle test --offline`，同时覆盖主代码与测试代码编译。纯注释删除/改写且不改任何可编译结构时按上一条处理。
+> - **何时需要验证打包：** 只有变更可能影响打包产物（增删改类或包名、资源、Mixin 清单、Gradle 配置、依赖或内嵌库），或用户明确要求确认 jar 可构建、交付可运行产物时，才运行 `gradle jar --offline`。jar 只用于验证能构建，不作为每次小改动的例行产物，也不代表已发布；若其后的提交只改文档或注释，已有验证产物仍对应同一份运行时代码。
+> - **已测离线入口：** 2026-12-22 实测 `gradle compileKotlin compileTestKotlin --offline --console=plain`、`gradle test --console=plain --offline`、`gradle jar --console=plain --offline` 均成功，可直接命中本机缓存。
+>
 > **目标核心：** Spark-Core `1.20.1-2.0.0`（1.20.1 Forge，Maven Local 已覆盖发布；公共层只有 `physics.geometry`、`physics.belt`、`physics.terrain.climb`，关节不设 Spark-Core 公共封装，SBW 直接用原生 `PhysicsWorld`/`PhysicsRigidBody`/`New6Dof`）。
 >
 > **配套设计文档（另一仓库）：** `Spark-Core/docs/plan/进行中/sbw_physics_migration_plan.md`。该文记录路线、调研与取舍；本台账只负责**逐项销项、防漏和验收证据**。
@@ -47,7 +55,7 @@
 | 门禁 | 场景 / 命令 | 实际结果与证据 |
 | --- | --- | --- |
 | 编译/单测 | 缓存 Gradle 8.14.4：`gradle test --console=plain --offline`；JUnit XML 聚合 | 去除阶段代号、重命名符号并中文化注释后最终重跑 `BUILD SUCCESSFUL`；**7 suites / 33 tests / 0 failures / 0 errors**：原 29 测全保留通过；新增 `StaticTurretPhysicsSpecTest` 4 测（精确白名单、吨→kg/材质有限性、体积质心重定位、空/退化/非有限输入拒绝）。日志 `build/mk42-root-test.log`。 |
-| 产物 | 缓存 Gradle 8.14.4：`gradle jar --console=plain --offline` | `BUILD SUCCESSFUL`；Gradle 按构建时 HEAD 短哈希生成 `build/libs/superbwarfare-0.8.10-snapshot-mc1.20.1-<短哈希>.jar`，产物含 `StaticTurretPhysicsPolicy/Profile`、`VehicleBody`、`VehiclePhysics`、`VehiclePhysicsLifecycleEvents`、`Mk42Entity`；嵌套依赖仍仅 `spark_core-1.20.1-2.0.0.jar`。本次重建的文件大小、条目数与路径见交付说明，日志 `build/mk42-root-jar.log`。 |
+| 产物 | 缓存 Gradle 8.14.4：`gradle jar --console=plain --offline` | `BUILD SUCCESSFUL`；Gradle 按构建时 HEAD 短哈希生成 `build/libs/superbwarfare-0.8.10-snapshot-mc1.20.1-<短哈希>.jar`，产物含 `StaticTurretPhysicsPolicy/Profile`、`VehicleBody`、`VehiclePhysics`、`VehiclePhysicsLifecycleEvents`、`Mk42Entity`；内嵌的 Spark Core 依赖仍仅 `spark_core-1.20.1-2.0.0.jar`。本次重建的文件大小、条目数与路径见交付说明，日志 `build/mk42-root-jar.log`。 |
 | 服务端启动/挂接 | 隔离 `-PdevRunDir=build/b1-server`；`build/b1-server/logs/latest.log`、`build/b1-server-console4.log` | `Done (4.982s)!`；RCON summon Mk42 后物理线程日志 `[SBW physics B1] attached Mk42 root body: ... massKg=61400.0, hullBoxes=4, comLocal=(0.0000, 0.2038, 0.0000), collisionGroup=PHYSICS_BODY, collideWith=TERRAIN\|PHYSICS_BODY`；同一轮曾在 `-PdevRunDir` 重启后原实体重新挂接。 |
 | 静置/休眠 | `build/b1-root-smoke.txt`：平台 `y=101` 生成 Mk42，`sbwtest physics status` 连续查询 | `ready=true attached=true active=false grounded=true`；位置 `(10.500004,101.000000,10.500003)`，线/角速度 `0`，四元数近似单位；随后数秒完全不变。 |
 | 冲量/唤醒/落地 | 同上：`physics impulse 0 500000 0`（N·s，Δv≈8.14 m/s）后 0.18/0.5/3.6 s 采样 | 立即 `active=true grounded=false` → 0.18 s 位置 `y=102.434106`、`vy=6.20489` → 0.5 s `y=104.255955`、`vy=1.20390` → 约 3.6 s 落回 `y=101.000000` 静置，水平累计漂移约 1.3 mm，速度回零。 |
