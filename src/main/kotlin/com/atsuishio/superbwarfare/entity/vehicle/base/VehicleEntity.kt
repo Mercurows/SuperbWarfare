@@ -38,6 +38,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBinding
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
+import com.atsuishio.superbwarfare.entity.vehicle.turret.PhysicalTurretMount
 import com.atsuishio.superbwarfare.entity.vehicle.turret.TurretGeometry
 import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
@@ -491,6 +492,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     // ===== 多炮塔运行时（main 也是普通炮塔） =====
     private var turretRuntimeCache: List<VehicleTurretRuntime>? = null
+    private val physicalTurret: PhysicalTurretMount by lazy(LazyThreadSafetyMode.NONE) {
+        PhysicalTurretMount(this)
+    }
 
     /** 炮塔几何的模型派生缓存（按模型资源代际失效）。 */
     private var turretGeometryGeneration: Long = Long.MIN_VALUE
@@ -741,8 +745,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         hullRot.setTranslation(0.0, 0.0, 0.0)
         val hullUp = hullRot.transformDirection(Vector3d(0.0, 1.0, 0.0))
 
-        val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
-        val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this, 1f) else null
+        val physicalPose = physicalTurret.poseFor(turret)
+        val solved = physicalPose?.state
         val (yawMin, yawMax) = turretYawRangeFor(turret)
         val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
         val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(yawMin, yawMax)
@@ -816,12 +820,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             yawSpeed *= 0.2f
             pitchSpeed *= 0.2f
         }
-        if (turret === mainTurretRuntime()) {
-            val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
-            if (physicalRates != null) {
-                yawSpeed = minOf(yawSpeed, physicalRates.first)
-                pitchSpeed = minOf(pitchSpeed, physicalRates.second)
-            }
+        physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
+            yawSpeed = minOf(yawSpeed, physicalRates.first)
+            pitchSpeed = minOf(pitchSpeed, physicalRates.second)
         }
 
         val target = DirectAimMath.applyInput(
@@ -1054,44 +1055,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             null
         }
 
-        val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
-        val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this) else null
-        if (isManagedMain && solved != null) {
-            // 物理托管主炮塔：直接下发持久化最终目标角（不做 20 Hz 阶梯切片以彻底消灭惯性过冲），
-            // 由 60 Hz 物理伺服按真实电机恒定角速度匀速逼近并精准零过冲停准；
-            // 服务端逻辑角同步追随物理实测角，保证炮口/OBB/碰撞箱同源一致。
-            val solvedYaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
-            val solvedPitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
-            val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
-                solvedYaw, yRot, yawMin, yawMax, continuousYaw
-            )
-            var goalYaw = (solvedYaw + safeDeltaY).coerceIn(yawMin, yawMax)
-            var goalPitch = xRot.coerceIn(pitchMin, pitchMax)
-            goalYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                goalYaw,
-                solvedYaw,
-                solved.turretBlockedDirection,
-                continuousYaw,
-                maxAdvanceDeg = 0.5f,
-            ).coerceIn(yawMin, yawMax)
-            goalPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                goalPitch,
-                solvedPitch,
-                solved.barrelBlockedDirection,
-                continuous = false,
-                maxAdvanceDeg = 0.5f,
-            ).coerceIn(pitchMin, pitchMax)
-
-            turret.servoTargetYaw = goalYaw
-            turret.servoTargetPitch = goalPitch
-            turret.servoTargetActive = true
-            turret.worldAimDir = parsedWorldAim
-            turret.yaw = solvedYaw.coerceIn(yawMin, yawMax)
-            turret.pitch = solvedPitch
-            clampTurretRuntime(turret)
-            if (!level().isClientSide && hasTurret()) {
-                VehiclePhysics.syncAim(this)
-            }
+        if (physicalTurret.aim(turret, yRot, xRot, parsedWorldAim)) {
             return
         }
 
@@ -1102,12 +1066,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             maxYawStep *= 0.2f
             maxPitchStep *= 0.2f
         }
-        if (turret === mainTurretRuntime()) {
-            val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
-            if (physicalRates != null) {
-                maxYawStep = minOf(maxYawStep, physicalRates.first * 1.35f)
-                maxPitchStep = minOf(maxPitchStep, physicalRates.second * 1.35f)
-            }
+        physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
+            maxYawStep = minOf(maxYawStep, physicalRates.first * 1.35f)
+            maxPitchStep = minOf(maxPitchStep, physicalRates.second * 1.35f)
         }
         val yawStep = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
             turret.yaw, yRot, yawMin, yawMax, continuousYaw
@@ -1123,9 +1084,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         turret.worldAimDir = parsedWorldAim
         clampTurretRuntime(turret)
 
-        if (turret === mainTurretRuntime() && !level().isClientSide && hasTurret()) {
-            VehiclePhysics.syncAim(this)
-        }
+        physicalTurret.syncTarget(turret)
     }
 
     /** 额外炮塔每 tick 更新：服务端按控制座位视线/自动瞄准，客户端消费同步角。 */
@@ -1165,6 +1124,10 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                         }
                         if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
                         if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
+                    }
+                    // 本地直接输入只产生瞄准目标，物理主炮塔的显示角始终取服务端实测回写。
+                    if (states.contains(turret.def.id, 10)) {
+                        physicalTurret.adoptClientSyncedAngles(turret, states.getCompound(turret.def.id))
                     }
                     // 决策 A3：非自由视角且非无人机时，1P/开镜玩家朝向严格锁死在物理炮管朝向上，受阻时同步卡停绝不可穿墙。
                     if (!freeCam && computed().engineType != EngineType.DRONE &&
@@ -1213,6 +1176,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         var changed = false
         for (turret in turrets) {
             val id = turret.def.id
+            // 原生解算角是权威值：每个服务端 tick 先写回主炮塔状态，使后续逻辑、
+            // 炮口/OBB 以及下发给客户端的 TURRET_STATES 都与真实刚体同源。
+            physicalTurret.adoptServerSolvedAngles(turret)
             val controllerSeat = run {
                 val candidates = computed().seats().indices.filter { seatIndex ->
                     controlledTurretIds(seatIndex).contains(id)
@@ -1237,16 +1203,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 }
             }
             val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle && !pilotCanControlTurrets
-            if (turret.directActive && controller is Player && turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)) {
-                // 1P 物理托管主炮塔在包间隔 tick 保持服务端逻辑角与物理实测角一致
-                val solved = VehiclePhysics.solvedArticulationState(this)
-                if (solved != null) {
-                    val (yawMin, yawMax) = turretYawRangeFor(turret)
-                    val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
-                    turret.yaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat().coerceIn(yawMin, yawMax)
-                    turret.pitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
-                }
-            }
             if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
                 val hull = Matrix4d(getTurretMountTransformById(id, 1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
@@ -1258,57 +1214,22 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
                     .isContinuousYaw(yawMin, yawMax)
 
-                val isManagedMain = turret === mainTurretRuntime() && VehiclePhysics.hasBody(this)
-                val solved = if (isManagedMain) VehiclePhysics.solvedArticulationState(this) else null
-                if (isManagedMain && solved != null) {
+                val physicalPose = physicalTurret.poseFor(turret)
+                if (physicalPose != null) {
                     // 3P 物理托管主炮塔：直接将玩家真实视线目标（最终角 + 世界方向）下发给 60 Hz 伺服与稳像仪！
                     // 彻底消除 20 Hz 阶梯切片导致的惯性转过头再回正，且撞墙受阻时向未受阻反向立即满额力矩脱困。
-                    val solvedYaw = Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
-                    val solvedPitch = Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
                     val (rawTargetYaw, rawTargetPitch) = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
-                        .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, solvedYaw)
-                    val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
-                        solvedYaw, rawTargetYaw, yawMin, yawMax, continuousYaw
-                    )
-                    var goalYaw = (solvedYaw + safeDeltaY).coerceIn(yawMin, yawMax)
-                    var goalPitch = rawTargetPitch.coerceIn(pitchMin, pitchMax)
-                    goalYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                        goalYaw,
-                        solvedYaw,
-                        solved.turretBlockedDirection,
-                        continuousYaw,
-                        maxAdvanceDeg = 0.5f,
-                    ).coerceIn(yawMin, yawMax)
-                    goalPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                        goalPitch,
-                        solvedPitch,
-                        solved.barrelBlockedDirection,
-                        continuous = false,
-                        maxAdvanceDeg = 0.5f,
-                    ).coerceIn(pitchMin, pitchMax)
-
-                    turret.servoTargetYaw = goalYaw
-                    turret.servoTargetPitch = goalPitch
-                    turret.servoTargetActive = true
-                    turret.worldAimDir = normView
-                    turret.yaw = solvedYaw.coerceIn(yawMin, yawMax)
-                    turret.pitch = solvedPitch
-                    clampTurretRuntime(turret)
-                    if (hasTurret()) {
-                        VehiclePhysics.syncAim(this)
-                    }
+                        .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, physicalPose.yawDeg)
+                    physicalTurret.aim(turret, rawTargetYaw, rawTargetPitch, normView, physicalPose)
                 } else {
                     val (targetYaw, targetPitch) = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
                         .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, turret.yaw)
                     val scale = if (turret.damaged) 0.2f else 1f
                     var yawSpeed = turretYawSpeedFor(turret) * scale
                     var pitchSpeed = turretPitchSpeedFor(turret) * scale
-                    if (turret === mainTurretRuntime()) {
-                        val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(this)
-                        if (physicalRates != null) {
-                            yawSpeed = minOf(yawSpeed, physicalRates.first)
-                            pitchSpeed = minOf(pitchSpeed, physicalRates.second)
-                        }
+                    physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
+                        yawSpeed = minOf(yawSpeed, physicalRates.first)
+                        pitchSpeed = minOf(pitchSpeed, physicalRates.second)
                     }
                     val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
                         turret.yaw, targetYaw, yawMin, yawMax, continuousYaw

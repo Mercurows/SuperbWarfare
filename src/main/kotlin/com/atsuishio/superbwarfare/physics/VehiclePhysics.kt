@@ -23,14 +23,16 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * 已迁移至 Spark Core 2.0.0 的载具物理运行时持有者。
  *
- * **当前范围：** 内置载具中仅 `superbwarfare:mk_42` 拥有服务端权威的原生根刚体。
- * 它是固定炮台：原生刚体将车体/底座作为单个刚体承载，炮塔与炮管仍是既有的逻辑
- * 旋转子节点。当前不包含炮塔关节运动、炮口物理后坐滑移、驾驶输入或自定义快照
- * 时间线。
+ * **当前范围：** 内置载具中仅 `superbwarfare:mk_42` 拥有服务端权威的原生装配：
+ * 车体、偏航炮塔、俯仰架三个动态刚体，由两个原生 `New6Dof` 单轴关节连接。
+ * 整车质量取载具 `Mass`，`TurnSpeed` 换算为伺服最大角速度；其余物理标定暂硬编码，
+ * 待仓库所有者决定如何接入数据驱动。直接设置原生旋转伺服的力矩上限与目标角；
+ * 每个物理步回读真实关节角，服务端据此同步主炮塔状态，客户端只做呈现插值。
+ * 炮管仍随俯仰架运动，独立后坐滑台、驾驶输入与自定义快照时间线不在当前范围内。
  *
- * 呈现层刻意复用原版受跟踪实体的 20 Hz 通道：服务端 tick 将原生根位姿写回
- * [VehicleEntity]，根四元数通过既有 `BODY_Q*` 同步数据下发，客户端在 `partialTick`
- * 中对最近两个接收位姿做球面插值。客户端不存在任何 Bullet 对象。
+ * 呈现层复用原版受跟踪实体的 20 Hz 通道：服务端 tick 将原生根位姿写回
+ * [VehicleEntity]，根四元数通过既有 `BODY_Q*` 同步，主炮塔实测角写入既有炮塔状态；
+ * 客户端在 `partialTick` 中对根位姿球面插值并线性插值关节角。客户端不存在任何 Bullet 对象。
  *
  * 其他所有载具类实体仍走明确的拒绝路径，不退回旧物理或原版驾驶移动。
  */
@@ -59,9 +61,11 @@ object VehiclePhysics {
     fun supportsPhysicsType(type: EntityType<*>): Boolean =
         StaticTurretPhysicsPolicy.admits(VehicleData.getRegistryId(type))
 
-    private fun profileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? =
-        StaticTurretPhysicsPolicy.profileFor(VehicleData.getRegistryId(entity.type))
-        ?.takeIf { entity.computed().engineType == EngineType.FIXED }
+    private fun profileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
+        val data = entity.computed()
+        if (data.engineType != EngineType.FIXED) return null
+        return StaticTurretPhysicsPolicy.profileFor(VehicleData.getRegistryId(entity.type), data.mass)
+    }
 
     /**
      * tick 与渲染入口。对准入通过的客户端 Mk42 返回非原生哨兵，使实体继续 tick
@@ -95,15 +99,19 @@ object VehiclePhysics {
             return existing
         }
 
-        val hull = planHull(entity, profile) ?: run {
-            reportAssemblyFailure(entity, profile.vehicleId, "obb_body is missing or has no usable finite boxes")
+        val mount = planMount(entity, profile) ?: run {
+            reportAssemblyFailure(
+                entity,
+                profile.vehicleId,
+                "hull, yaw turret or pitch cradle boxes/pivots are missing or invalid",
+            )
             return null
         }
         val initialRotation = rootRotation(entity)
         val session = VehicleBody.createServer(
             entity = entity,
             level = level,
-            plan = hull,
+            mountPlan = mount,
             profile = profile,
             position = entity.position(),
             rotation = initialRotation,
@@ -118,10 +126,9 @@ object VehiclePhysics {
         return session
     }
 
-    private fun planHull(entity: VehicleEntity, profile: StaticTurretPhysicsProfile): NativeHullPlan? {
-        val cubes = runCatching { entity.boneRuntime.bindCubes(StaticTurretPhysicsPolicy.HULL_BONE) }.getOrNull()
-            ?: return null
-        val boxes = cubes.mapNotNull { cube ->
+    private fun bindBoxes(entity: VehicleEntity, bone: String): List<NativeHullBox>? {
+        val cubes = runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull() ?: return null
+        return cubes.mapNotNull { cube ->
             val c = cube.center
             val h = cube.halfExtents
             val r = cube.rotation
@@ -134,7 +141,52 @@ object VehiclePhysics {
                 rotation = normalized,
             )
         }
-        return NativeHullPlan.fromBindBoxes(boxes, profile.massKg)
+    }
+
+    private fun planMount(entity: VehicleEntity, profile: StaticTurretPhysicsProfile): NativeTurretMountPlan? {
+        val turretRuntime = entity.mainTurretRuntime() ?: return null
+        // 首版只装配绑定姿态即初始瞄准姿态的炮塔；非零初始角留给后续通用适配。
+        if (kotlin.math.abs(turretRuntime.initialYaw) > 1.0e-4f ||
+            kotlin.math.abs(turretRuntime.initialPitch) > 1.0e-4f
+        ) return null
+        val turretPivot = turretRuntime.pivot
+        val barrelOffset = turretRuntime.barrelPos ?: return null
+        if (!turretPivot.finite() || !barrelOffset.finite()) return null
+
+        val hullBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.HULL_BONE) ?: return null
+        val turretBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.TURRET_BONE) ?: return null
+        val cradleBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.CRADLE_BONE) ?: return null
+
+        val yawRange = if (com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                .isContinuousYaw(turretRuntime.minYaw, turretRuntime.maxYaw)
+        ) {
+            null
+        } else {
+            turretRuntime.minYaw to turretRuntime.maxYaw
+        }
+        val pitchRange = turretRuntime.minPitch to turretRuntime.maxPitch
+        return NativeTurretMountPlan.fromBindBoxes(
+            hullBoxes = hullBoxes,
+            turretBoxes = turretBoxes,
+            cradleBoxes = cradleBoxes,
+            totalMassKg = profile.massKg,
+            yawPivot = org.joml.Vector3d(turretPivot.x, turretPivot.y, turretPivot.z),
+            pitchPivot = org.joml.Vector3d(
+                turretPivot.x + barrelOffset.x,
+                turretPivot.y + barrelOffset.y,
+                turretPivot.z + barrelOffset.z,
+            ),
+            yawRangeDeg = yawRange,
+            pitchRangeDeg = pitchRange,
+            initialYawDeg = turretRuntime.initialYaw,
+            initialPitchDeg = turretRuntime.initialPitch,
+            yawTurnDegPerTick = turretRuntime.yawSpeed,
+            pitchTurnDegPerTick = turretRuntime.pitchSpeed,
+            yawMaxTorqueNm = profile.yawServoMaxTorqueNm,
+            pitchMaxTorqueNm = profile.pitchServoMaxTorqueNm,
+            turretMassFraction = profile.turretMassFraction,
+            cradleMassFraction = profile.cradleMassFraction,
+        )
     }
 
     /** 与既有载具/OBB 代码共用的根朝向约定。 */
@@ -243,10 +295,44 @@ object VehiclePhysics {
 
     internal fun publishHullObbs(entity: VehicleEntity) = Unit
 
-    /** 当前不存在原生炮塔/炮管/后坐链。 */
-    fun articulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? = null
+    /** 该 Mk42 当前是否拥有可用的原生炮塔/俯仰架。客户端按准入视为呈现可用。 */
+    fun usesPhysicalTurret(entity: Entity): Boolean {
+        if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
+        if (entity.level().isClientSide) return true
+        val session = sessions[entity] ?: return false
+        return session.ready && !session.closed && session.attachedNative
+    }
 
-    fun solvedArticulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? = null
+    /**
+     * 主炮塔当前解算角。服务端读物理线程回读的关节样本；客户端读服务端同步的
+     * 主炮塔角并在相邻 tick 之间线性插值。尚未解算前返回 null。
+     */
+    fun articulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? {
+        if (entity !is VehicleEntity || !supportsPhysics(entity)) return null
+        if (!entity.level().isClientSide) {
+            val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
+            val solved = session.currentMountSample
+            if (!solved.turretYawRad.isFinite() || !solved.barrelPitchRad.isFinite()) return null
+            return ArticulationRenderState(
+                turretYawRad = solved.turretYawRad,
+                barrelPitchRad = solved.barrelPitchRad,
+            )
+        }
+        val turret = entity.mainTurretRuntime() ?: return null
+        if (!turret.yaw.isFinite() || !turret.pitch.isFinite() ||
+            !turret.yawO.isFinite() || !turret.pitchO.isFinite()
+        ) return null
+        val t = partialTick.coerceIn(0f, 1f)
+        val yaw = turret.yawO + net.minecraft.util.Mth.wrapDegrees(turret.yaw - turret.yawO) * t
+        val pitch = turret.pitchO + (turret.pitch - turret.pitchO) * t
+        return ArticulationRenderState(
+            turretYawRad = Math.toRadians(yaw.toDouble()).toFloat(),
+            barrelPitchRad = Math.toRadians(pitch.toDouble()).toFloat(),
+        )
+    }
+
+    fun solvedArticulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? =
+        articulationState(entity, partialTick)
 
     /** 物理炮管后坐滑移尚未接入；当前保留既有的开火动画。 */
     fun drivesRecoilSlide(gunData: GunData, vehicle: VehicleEntity? = null): Boolean = false
@@ -315,10 +401,62 @@ object VehiclePhysics {
 
     fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) = Unit
 
-    /** 炮塔角度是逻辑角度；没有需要同步的物理伺服指令。 */
-    fun syncAim(vehicle: VehicleEntity) = Unit
+    /**
+     * 将服务端逻辑层已经算好的瞄准目标角直接写给原生伺服。只在目标变化时排队；
+     * 最大力矩、最大角速度和限位由装配时的原生关节参数约束。
+     */
+    fun syncAim(vehicle: VehicleEntity) {
+        if (vehicle.level().isClientSide) return
+        val session = sessions[vehicle]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return
+        val turret = vehicle.mainTurretRuntime() ?: return
+        if (!turret.servoTargetActive) return
+        val yawDeg = turret.servoTargetYaw
+        val pitchDeg = turret.servoTargetPitch
+        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
+        session.setServoTarget(
+            Math.toRadians(yawDeg.toDouble()).toFloat(),
+            Math.toRadians(pitchDeg.toDouble()).toFloat(),
+        )
+    }
 
-    fun turretRateLimitDegPerTick(vehicle: VehicleEntity): Pair<Float, Float>? = null
+    /** 已接入原生伺服的最大角速度，换算回逻辑层使用的度/游戏 tick。 */
+    fun turretRateLimitDegPerTick(vehicle: VehicleEntity): Pair<Float, Float>? {
+        val session = sessions[vehicle]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
+        val yaw = Math.toDegrees(session.yawMaxRateRadPerS.toDouble()).toFloat() / 20f
+        val pitch = Math.toDegrees(session.pitchMaxRateRadPerS.toDouble()).toFloat() / 20f
+        if (!(yaw > 0f) || !(pitch > 0f)) return null
+        return yaw to pitch
+    }
+
+    /** OP 诊断用：直接给原生伺服写入一个目标角（度），不经过玩家输入。 */
+    fun debugSetTurretTarget(entity: Entity, yawDeg: Float, pitchDeg: Float): Boolean {
+        if (entity.level().isClientSide || !yawDeg.isFinite() || !pitchDeg.isFinite()) return false
+        val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        session.setServoTarget(
+            Math.toRadians(yawDeg.toDouble()).toFloat(),
+            Math.toRadians(pitchDeg.toDouble()).toFloat(),
+        )
+        return true
+    }
+
+    /** OP 诊断用：运行中修改原生伺服的力矩上限（N·m）和最大角速度（度/秒）。 */
+    fun debugTuneServo(
+        entity: Entity,
+        yawTorqueNm: Float,
+        pitchTorqueNm: Float,
+        yawRateDegPerS: Float,
+        pitchRateDegPerS: Float,
+    ): Boolean {
+        if (entity.level().isClientSide) return false
+        val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        session.tuneServo(
+            yawTorqueNm,
+            pitchTorqueNm,
+            Math.toRadians(yawRateDegPerS.toDouble()).toFloat(),
+            Math.toRadians(pitchRateDegPerS.toDouble()).toFloat(),
+        )
+        return true
+    }
 
     /** 当前没有任何履带运行时发布指令。 */
     fun driveCommand(entity: Entity): TrackedDriveCommand? = null
@@ -503,6 +641,12 @@ object VehiclePhysics {
             boxes = session.plan?.boxes?.size ?: 0,
             massKg = session.profile?.massKg ?: 0f,
             status = session.currentStatus,
+            bodies = if (session.attachedNative) 3 else 0,
+            joints = if (session.attachedNative) 2 else 0,
+            turretYawRad = session.currentMountSample.turretYawRad,
+            barrelPitchRad = session.currentMountSample.barrelPitchRad,
+            pitchNativeXRad = session.currentMountSample.pitchNativeXRad,
+            yawNativeYRad = session.currentMountSample.yawNativeYRad,
         )
     }
 

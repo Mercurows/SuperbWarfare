@@ -1,6 +1,6 @@
 # SBW 物理迁移台账与防漏清单
 
-> **状态：** **B1-Mk42 首版垂直切片已实现并实测**（2026-12-22）：`superbwarfare:mk_42` 现在由服务端唯一原生 Spark `PhysicsRigidBody` 承载 `obb_body` 四盒根体，可生成、落地静置、休眠、被冲量唤醒、被销毁；客户端只收 20 Hz 原版实体同步并用 `BODY_Q*` 四元数与 `partialTick` 呈现，不建刚体。其余 42 款内置车型、炮塔残骸与附属车型仍走 M0 显式拒绝。**B1 其余通用化未做**：仍未接通用车型准入/资源分派、物理炮塔关节（B2）、驱动输入、通用存档恢复与完整接触事件。M0 历史检查点见 §0.1～§0.3；本次 B1-Mk42 结论与证据见 §0.0。
+> **状态：** **Mk42 已从单根刚体推进到服务端原生三刚体、双关节的物理炮塔**（2026-12-22，见 §0.0.1）：`superbwarfare:mk_42` 的车体根、偏航炮塔与俯仰架由 `New6Dof` 连接，直接使用原生旋转伺服的力矩上限、最大角速度和目标角；每个物理步回读真实关节角并回写服务端炮塔状态。独立炮管后坐滑台、残骸脱离、通用多炮塔与驾驶输入仍未做，其他内置车型/残骸/附属车型仍明确拒绝。B1-Mk42 根刚体首版证据保留在 §0.0，M0 历史检查点见 §0.1～§0.3。
 >
 > **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）；当前分支先以 `引入 Spark Core 2.0.0` 清退旧运行时并建立显式拒绝门，再在此基础上提交 Mk42 原生根刚体接入。依赖仍为 `1.20.1-2.0.0`，旧运行时仍为零，不恢复任何旧物理或原版移动回退。
 >
@@ -67,7 +67,34 @@
 
 **后续待办（不在 B1-Mk42 内）：** B2 为 `turret`/`barrel` 建独立刚体与 New6Dof 偏航/俯仰伺服、根体与炮塔质量拆分；再评估用 Spark `WorldSnapshot` 统一精确命中；随后恢复真实开火、玩家/生物碰撞、驾驶输入以及存档/卸块完整验收。
 
-> **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的当前状态、改动与证据以 §0.0 为准。
+### 0.0.1 Mk42 原生物理炮塔与俯仰伺服（2026-12-22）
+
+**结论：** Mk42 的偏航炮塔与俯仰架已经是真实原生刚体，由原生 `New6Dof` 约束并由原生旋转伺服直接驱动；车体根位姿、炮塔 yaw、俯仰 pitch 都从刚体解算回读。不是通用 B2 完成：仅 Mk42 主炮塔，没有独立后坐炮管/滑台，也没有多炮塔泛化或残骸脱离。
+
+**实现落点：**
+
+- `StaticTurretPhysicsSpec.kt`：新增 `NativeTurretMountPlan`。整车质量改为读取载具 JSON 的 `Mass=61.4` 并换算为 61,400 kg，再按硬编码的车体 90%、偏航炮塔 8%、俯仰架 2% 拆为 55,260 / 4,912 / 1,228 kg；`obb_body`、`obb_turret`、`obb_barrel` 绑定盒分别为三刚体碰撞体。偏航/俯仰最大角速度由已有的 `TurnSpeed=2°/tick` 换算为 40°/s，限位取炮塔数据；摩擦/阻尼/休眠/CCD、质量拆分、最大力矩 200,000 / 350,000 N·m、骨骼名与 Mk42 准入暂留在代码中，未新增载具数据字段，后续是否接入数据驱动由仓库所有者决定。
+- `PhysicalTurretMount.kt`：主炮塔与原生装配的适配器，集中处理实测角回写、瞄准目标限位与伺服提交、客户端同步角回读和物理限速换算；`VehicleEntity` 只保留玩法层调用，不再直接拼装物理字段。
+- `VehicleBody.kt`：服务端持三个 `PhysicsRigidBody` 和两个 `New6Dof`。偏航关节只放开 Y 轴并采用 `RotationOrder.YXZ`，避免 Y 在 XYZ 顺序中旋转到 90° 附近触发欧拉奇异；俯仰关节采用 `RotationOrder.XYZ`，仅放开 X 轴，逻辑范围保持 `[-85°, +15°]`。同装配三刚体共用一个 `PhysicsHost owner`，依靠 Spark 默认的同 owner 不碰撞屏蔽内部自碰，碰撞组不作内部过滤；关闭时先移除两个关节再摘三个刚体。
+- 驱动直接配置原生伺服：`setMotorEnabled(true)`、`setServoEnabled(true)`、`MaxMotorForce` 为力矩上限、`TargetVelocity` 为最大角速度、`ServoTarget` 为目标关节角。没有参考轨迹或自定义 PD/力矩环。因 Bullet 这两个自由度报告的正方向与刚体右手转折相反，下发给伺服的目标和限位统一取负映射；回读使用父子真实四元数相对旋转，偏航在 ±π 展开。
+- `VehiclePhysics.kt`：`syncAim` 把逻辑目标角写入原生伺服；`articulationState/solvedArticulationState` 服务端返回物理回读，客户端返回由同步角得到的插值；`turretRateLimitDegPerTick` 返回物理换算后的度/tick。`VehicleEntity.tickTurrets` 每个服务端 tick 将物理实测角写回主炮塔再写入既有 `TURRET_STATES`；客户端直接控制分支只产生瞄准目标，显示角取服务端实测值，`TurretWreck`/其他车型仍拒绝。
+- `SbwTestCommand.kt`：保留 `status/impulse/angular/recoil`，新增仅 OP 的 `aim <yawDeg> <pitchDeg>` 与 `tune <yawNm> <pitchNm> <yawDegPerS> <pitchDegPerS>`；status 增列刚体数、关节数、逻辑 yaw/pitch 及原生 `getAngles` 原始分量供标定。
+
+**验证证据（2026-12-22，`build/` 不入库；原始记录见 `build/mk42-turret-flat-server7.log`、`mk42-turret-flat-server9.log`、`mk42-turret-flat-server10.log`、`build/mk42-turret-test.log`）：**
+
+| 门禁 | 场景 | 实际结果 |
+| --- | --- | --- |
+| 离线单测 | 缓存 Gradle `test --offline --console=plain` | `BUILD SUCCESSFUL`；7 套件 / 35 测 / 0 失败；新增质量闭合、限位/速率换算与非法计划拒绝测试。 |
+| 超平坦环境 | 独立 `build/mk42-superflat-server`，`level-type=minecraft\:flat`；RCON 验证 `(8,-61,8)` 为草方块、`(8,-62,8)` 为泥土，在 `(8.5,-60,8.5)` 生成 | 三刚体两关节 attach 成功：`massesKg=(55260.000, 4912.000, 1228.000), boxes=(4,9,2), yawLimitDeg=continuous, pitchLimitDeg=(-85.000,15.000), yawRateRadPerS=0.698, pitchRateRadPerS=0.698, yawTorqueNm=200000, pitchTorqueNm=350000`；无输入可休眠，yaw≈0.0001°、pitch≈0.0076°，根体静止。 |
+| 普通驱动力矩/方向 | `aim 30 10`；随后 `aim -45 -30` | yaw 分别到 30.0000°、-45.0000°；pitch 到 9.9927°、-29.9941°；1.5 s 左右收敛，根体位移小于 1 mm；正向俯仰下压、负向上仰，与渲染/逻辑符号一致。 |
+| 俯仰全行程与回转 | 超平坦 `aim 240 -85`、再由 -85° 下压至 +15°；`aim 360 -30`、`aim -90 10` | 上仰到 -85.0112°，随后休眠于 -85.0358°；极限下压时受约束软度影响瞬时/稳态最多约 +15.27°，根体保持稳定并休眠；偏航可到 240°/360° 并保持，-90° 目标在 360° 后以等价的 270.0000° 停稳，无发散；最终 yaw/pitch 为 270.0000°/10.0071°，active=false。 |
+| 冲量与后坐回归 | 带 30°/-20° 炮塔角时依次 `physics impulse 0 500000 0`、`physics impulse 500000 0 0`、`physics recoil` | 竖直冲量后根体离地最高约 3.33 m 再落回 y=-60，炮塔仍保持相对 yaw/pitch约 30°/-19.99° 并随根体休眠；横冲后根体滑动停住且组件保持；现有 Main 后坐桥 queued=true 后根体平移/转动并停稳，炮塔角回归目标。后坐目前仍只作用于车体根，独立炮管滑轨未接入。 |
+| 权威回写/清理 | 调试 `aim 30 -20` 后查询实体 NBT；`kill @e[type=superbwarfare:mk_42]` | 实体数据 `ExtraTurrets` 的 `main.Yaw=30.000015f, main.Pitch=-19.993029f` 与原生回读一致；移除日志 `detached Mk42 turret mount: entityId=3`，随后实体查询 `Test failed`。 |
+| 未在本轮完成 | 真实客户端联机目视、实弹开火、遮挡堵转反馈、残骸与全车型 | 客户端同步代码路径已编译并复用既有 `TURRET_STATES`，但没有本轮真实客户端截图/鼠标联机验收；独立后坐炮管、碰撞堵转方向输出、殉爆脱离和其他车型均未做。超平坦首轮曾误判 -18.23° 为卡阻，实际是测试服为常规世界且炮口命中地下空间/地面；约束原始角与限位方向修正后在超平坦验证通过。 |
+
+**已确认的 API 口径：** Spark Core 2.0.0 的 `PhysicsWorld.needsCollision` 与物理碰撞组各自生效、效果叠加；同一 `PhysicsHost owner` 的刚体默认不互相碰撞，不能把碰撞组当作炮塔内部刚体的过滤手段。Mk42 装配三刚体共用 owner，碰撞组仍保留常规 `PHYSICS_BODY` 与对 `TERRAIN|PHYSICS_BODY` 的掩码。
+
+> **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的根刚体历史结果见 §0.0，当前三刚体炮塔状态、改动与证据以 §0.0.1 为准。
 
 ### 0.1 M0 范围与结论（历史）
 
@@ -209,13 +236,13 @@
 
 | 编号 | 能力 / 旧锚点 | 初始处置 | 目标归属（待实现） | 状态 | 验证证据 | 初排 |
 | --- | --- | --- | --- | --- | --- | --- |
-| GUN-01 | 炮塔偏航旋转副：`GunMountAssembly` yaw link、`ArticulationSpec(turret)` 轴/上下限/连续/初始 yaw/pivot/安装朝向 | 原生重写 | `hull→turret` 单自由度 `New6Dof`；显式原生六轴配置并实测方向/符号/限位 | 待迁移 | — | B2 |
-| GUN-02 | 炮管俯仰/摇架旋转副：cradle link、安装俯仰/横滚、`mountPitchRad/mountRollRad`、上下限、初始 pitch | 原生重写 | `turret→cradle` 单自由度 `New6Dof`；核对默认 XYZ 角方向与物理角速度符号 | 待迁移 | — | B2 |
+| GUN-01 | 炮塔偏航旋转副：`GunMountAssembly` yaw link、`ArticulationSpec(turret)` 轴/上下限/连续/初始 yaw/pivot/安装朝向 | 原生重写 | `hull→turret` 单自由度 `New6Dof`；显式原生六轴配置并实测方向/符号/限位 | 迁移中 | 2026-12-22 Mk42：`hull→turret` 仅放开 Y，`YXZ` 顺序，原生伺服目标/限位符号映射完成；超平坦实测连续偏航到 120°/240°/360°，见 §0.0.1。通用安装倾角/多炮塔未做。 | B2 |
+| GUN-02 | 炮管俯仰/摇架旋转副：cradle link、安装俯仰/横滚、`mountPitchRad/mountRollRad`、上下限、初始 pitch | 原生重写 | `turret→cradle` 单自由度 `New6Dof`；核对默认 XYZ 角方向与物理角速度符号 | 迁移中 | 2026-12-22 Mk42：`turret→cradle` 仅放开 X、`XYZ` 顺序，逻辑限位映射到原生反向区间；超平坦实测上仰 -30°/-85°、下压限位约 +15°（软约束瞬态过冲至约15.27°）、冲量后保持；安装倾角/独立滑台未做，见 §0.0.1。 | B2 |
 | GUN-03 | 后坐滑台移动副：`recoil link`、`BarrelRecoilSpec.axis/maxStrokeM`、后坐位移/速度、限位与回位 | 原生重写 | `cradle→recoil` prismatic `New6Dof`；核对原生平移轴符号/软限位特性、初始位置 | 待迁移 | — | B2 |
 | GUN-04 | 后坐复进弹簧/阻尼：`stiffnessNPerM/recoilDampingNsPerM/returnDampingNsPerM/preloadN/maxForceN`、回弹能量 | 原生重写 | 原生 spring/damping/motor 或受控力；实测 stiffness/damping 单位、稳定性、预压/回返；不再照搬旧非对称阻尼参数即认为等价 | 待迁移 | — | B2 |
-| GUN-05 | 炮塔/炮管/后坐/配重质量惯量：`turretMassKg/cradleMassKg/recoilMassKg`、`balanceProp`、质量计划、质心 | 复用数学/适配 | `VehicleMassPlan` 分配新刚体质量惯量；保留质量闭合校验 | 待迁移 | — | B2 |
-| GUN-06 | 瞄准驱动：`turretYaw/barrelPitch` 目标、`maxRateRadPerS/maxAccelRadPerS2/maxTorqueNm`、`TurretArticulationController`、`TurretServo`、`articulationEnabled/servoForce/massFraction`、部分物理速率限制 | 允许降级 | 原生 servo/motor + SBW 内所需限速/限力；`TurretServo` 等纯数学可复用；不再保留旧加权行状态机 | 待迁移 | — | B2 |
-| GUN-07 | 炮塔输出：`GunMountState`、`ArticulationRenderState`（yaw/pitch/recoil/recoilVel/recoilBone/blockedDirection）、`baseMotion/gunMountState/hasRecoilSlide`、客户端炮塔/炮管/后坐插值 | 重写适配 | 从新关节读取/换算为原输出字段；`recoilBone` 驱动动画，保持渲染与瞄准消费方可读 | 待迁移 | — | B2 |
+| GUN-05 | 炮塔/炮管/后坐/配重质量惯量：`turretMassKg/cradleMassKg/recoilMassKg`、`balanceProp`、质量计划、质心 | 复用数学/适配 | `VehicleMassPlan` 分配新刚体质量惯量；保留质量闭合校验 | 迁移中 | 2026-12-22 Mk42：仅车体/偏航炮塔/俯仰架显式 90%/8%/2% 拆分，55,260/4,912/1,228 kg 闭合 61,400 kg；独立后坐质量与通用 `VehicleMassPlan` 接线未做。见 §0.0.1。 | B2 |
+| GUN-06 | 瞄准驱动：`turretYaw/barrelPitch` 目标、`maxRateRadPerS/maxAccelRadPerS2/maxTorqueNm`、`TurretArticulationController`、`TurretServo`、`articulationEnabled/servoForce/massFraction`、部分物理速率限制 | 允许降级 | 原生 servo/motor + SBW 内所需限速/限力；`TurretServo` 等纯数学可复用；不再保留旧加权行状态机 | 迁移中 | 2026-12-22 Mk42：不经参考轨迹/PD，直接设置原生伺服 `MaxMotorForce`(200k/350kN·m)、`TargetVelocity`(40°/s)、`ServoTarget`，`syncAim` 下发逻辑目标；超平坦多目标与限位实测，见 §0.0.1。通用加速度限制、稳像前馈与全车型未做。 | B2 |
+| GUN-07 | 炮塔输出：`GunMountState`、`ArticulationRenderState`（yaw/pitch/recoil/recoilVel/recoilBone/blockedDirection）、`baseMotion/gunMountState/hasRecoilSlide`、客户端炮塔/炮管/后坐插值 | 重写适配 | 从新关节读取/换算为原输出字段；`recoilBone` 驱动动画，保持渲染与瞄准消费方可读 | 迁移中 | 2026-12-22 Mk42：服务端从真实父子刚体四元数提取 yaw/pitch，每 tick 回写主炮塔并写入 `ExtraTurrets`；`articulationState` 服务端读原生样本、客户端插值。`recoil*` 仍为0/false，堵转方向未输出；客户端同步本轮未做真实联机目视，见 §0.0.1。 | B2 |
 | GUN-08 | 开火物理后坐路由：`VehiclePhysics.fireRecoil`、`drivesRecoilSlide`、`hasPhysicalBarrelRecoil`、`WeaponRecoilFormula`、`applyExternalRecoil`、`useExplicitImpulse/recoilImpulseNs/recoilFactor/recoilScale/ExplosionScale`、根体反冲与滑台分配 | 重写/复用公式 | 物理后坐按新串链施加到 recoil 刚体，车体反作用由约束自然产生或显式补充；必须验证炮口动画与实际滑台一致 | 迁移中 | 2026-12-22 B1-Mk42：`fireRecoil/applyExternalRecoil` 复用 `WeaponRecoilFormula`，将整发冲量施加于根体炮口世界点并返回 true；诊断用真实 Main GunData 得 queued=true，根体产生位移/转动后休眠。`drivesRecoilSlide/hasPhysicalBarrelRecoil` 仍 false，无炮塔串链、无滑台/复进、未实弹开火观测。 | B2 |
 | GUN-09 | 稳定器与伺服前馈：`StabilizerType`、`aimGuns(worldAimDir/stabilizerType)`、`TurretServo`、`syncAim`、`VehicleEntity` 世界瞄准→安装系 IK、炮管/炮塔陀螺补偿、MM 前馈参考 | 重写（保留游戏性） | SBW 内部前馈/稳像适配；不可随“全部可降级”删除，不复刻旧物理稳像器全部内部实现但必须实测稳像效果 | 待迁移 | — | B3 |
 | GUN-10 | 阻挡/堵转反馈：`turretBlockedDirection`、`barrelBlockedDirection`、炮塔撞墙/卡滞、外力使炮塔被推动、无乘员时自由偏转 | 允许降级 | 原生接触/限位/外部力矩下的可接受表现；明确哪些旧精确堵转检测/方向反馈降级 | 待迁移 | — | B2 |
@@ -491,6 +518,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | 2026-12-22 | 建立初始基线台账 | 仅从 `01e805f1ca` 静态盘点上表；未改 SBW 运行逻辑，未将任何能力标为已完成。`.gitignore` 由整目录忽略 `/docs/` 改为 `/docs/*` 并显式放行本台账，使迁移文档可随代码受版本控制；`docs/changelog/` 等既有文件状态不变 |
 | 2026-12-22 | **B1-M0 检查点**：依赖切到 `spark_core:1.20.1-2.0.0`，删旧 `1.4.8` 包/旧运行时 31 文件，换显式不可用门面与统一拒绝门；新增 §0/附录 D、CORE/HULL 状态与证据、43 车型矩阵改 `已停用（M0）` | 仅完成编译/启动/明确拒绝；B1 真实固定炮台根刚体与后续物理能力**未完成**，不得把 M0 当最终交付 |
 | 2026-12-22 | **B1-Mk42 首版垂直切片**：精确 Mk42 准入；Mk42 服务端原生根刚体（`obb_body` 四盒/61,400 kg/COM 偏移/CCD/休眠）、地形就绪挂接、物理线程任务与回读、原生冲量/角增量/反冲根桥、移除清理；客户端改用原版 20 Hz + `BODY_Q*` + partialTick；新增根体诊断命令、4 项纯策略测试与 §0.0 证据 | 33 测全过、真实专用服/开发客户端实测静置、冲量抬升与滑移、再休眠、根反冲及销毁；其他 42 车型仍拒绝。明确未做 B2 炮塔/炮管物理关节、真实弹丸开火自动验收、客户端物理预测/自建快照、精确命中迁到 WorldSnapshot；通用 B1 层仍 `迁移中` |
+| 2026-12-22 | **Mk42 整车质量接入既有数据**：整车质量改读载具 JSON 的 `Mass`；转速与限位沿用既有炮塔数据。其余物理标定仍硬编码，不新增载具数据字段。新增 `PhysicalTurretMount` 承接实体中的物理炮塔接入 | 离线 `test` 7 套件 / 35 测全过，新增读取真实 `mk_42.json` 的 `Mass` 并验证质量随数据变化的测试；未重跑专用服 |
 
 ## 附录 D　M0 删除与裁剪清单（2026-12-22）
 

@@ -21,6 +21,8 @@ import net.minecraft.world.phys.Vec3
  * /superbwarfare sbwtest physics status
  * /superbwarfare sbwtest physics impulse <x> <y> <z>            (N·s)
  * /superbwarfare sbwtest physics angular <x> <y> <z>            (rad/s)
+ * /superbwarfare sbwtest physics aim <yaw> <pitch>               (度；正俯仰压低炮口)
+ * /superbwarfare sbwtest physics tune <yawNm> <pitchNm> <yawDegPerS> <pitchDegPerS>
  * /superbwarfare sbwtest physics recoil                         (单次 Main 主炮射击冲量)
  * ```
  *
@@ -50,6 +52,8 @@ val SBWTEST_COMMAND = buildCommand("sbwtest") {
         }
         add(physicsImpulseCommand())
         add(physicsAngularCommand())
+        add(physicsAimCommand())
+        add(physicsTuneCommand())
         add(physicsRecoilCommand())
     }
 }
@@ -125,6 +129,66 @@ private fun physicsRecoilCommand(): ArgumentBuilder<CommandSourceStack, *> =
         }
     }
 
+private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("aim").then(
+        Commands.argument("yaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
+            Commands.argument("pitch", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes { ctx ->
+                val targets = ownedMk42(ctx)
+                if (targets.isEmpty()) {
+                    ctx.source.sendFailure(Component.literal("[SBW physics] no native turret Mk42 session in this dimension"))
+                    0
+                } else {
+                    val target = targets.first()
+                    val yaw = DoubleArgumentType.getDouble(ctx, "yaw").toFloat()
+                    val pitch = DoubleArgumentType.getDouble(ctx, "pitch").toFloat()
+                    val queued = VehiclePhysics.debugSetTurretTarget(target, yaw, pitch)
+                    if (queued) {
+                        ctx.source.sendSuccess({
+                            Component.literal("[SBW physics] queued turret servo target yaw=${"%.3f".format(java.util.Locale.ROOT, yaw)} pitch=${"%.3f".format(java.util.Locale.ROOT, pitch)} deg on entity ${target.id}")
+                        }, false)
+                        1
+                    } else {
+                        ctx.source.sendFailure(Component.literal("[SBW physics] turret servo is not ready for entity ${target.id}"))
+                        0
+                    }
+                }
+            }
+        )
+    )
+
+private fun physicsTuneCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("tune").then(
+        Commands.argument("yawNm", DoubleArgumentType.doubleArg(0.001, 1.0e8)).then(
+            Commands.argument("pitchNm", DoubleArgumentType.doubleArg(0.001, 1.0e8)).then(
+                Commands.argument("yawDegPerS", DoubleArgumentType.doubleArg(0.001, 720.0)).then(
+                    Commands.argument("pitchDegPerS", DoubleArgumentType.doubleArg(0.001, 720.0)).executes { ctx ->
+                        val targets = ownedMk42(ctx)
+                        if (targets.isEmpty()) {
+                            ctx.source.sendFailure(Component.literal("[SBW physics] no native turret Mk42 session in this dimension"))
+                            0
+                        } else {
+                            val target = targets.first()
+                            val yawNm = DoubleArgumentType.getDouble(ctx, "yawNm").toFloat()
+                            val pitchNm = DoubleArgumentType.getDouble(ctx, "pitchNm").toFloat()
+                            val yawRate = DoubleArgumentType.getDouble(ctx, "yawDegPerS").toFloat()
+                            val pitchRate = DoubleArgumentType.getDouble(ctx, "pitchDegPerS").toFloat()
+                            if (VehiclePhysics.debugTuneServo(target, yawNm, pitchNm, yawRate, pitchRate)) {
+                                val format = java.util.Locale.ROOT
+                                ctx.source.sendSuccess({
+                                    Component.literal("[SBW physics] queued servo tuning yawNm=${"%.1f".format(format, yawNm)} pitchNm=${"%.1f".format(format, pitchNm)} yawDegPerS=${"%.2f".format(format, yawRate)} pitchDegPerS=${"%.2f".format(format, pitchRate)} on entity ${target.id}")
+                                }, false)
+                                1
+                            } else {
+                                ctx.source.sendFailure(Component.literal("[SBW physics] turret servo is not ready for entity ${target.id}"))
+                                0
+                            }
+                        }
+                    }
+                )
+            )
+        )
+    )
+
 private fun CommandContext<CommandSourceStack>.player(): ServerPlayer? = source.entity as? ServerPlayer
 
 private fun CommandContext<CommandSourceStack>.riddenTracked(): VehicleEntity? {
@@ -177,7 +241,15 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
             append(" active=").append(d.active)
             append(" grounded=").append(d.grounded)
             append(" massKg=").append(d.massKg)
-            append(" boxes=").append(d.boxes)
+            append(" hullBoxes=").append(d.boxes)
+            append(" bodies=").append(d.bodies)
+            append(" joints=").append(d.joints)
+            if (d.bodies == 3) {
+                append(" yawDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.turretYawRad.toDouble())))
+                append(" pitchDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelPitchRad.toDouble())))
+                append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
+                append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
+            }
             append(" pos=(").append("%.6f, %.6f, %.6f".format(java.util.Locale.ROOT, d.position.x, d.position.y, d.position.z)).append(")")
             append(" vel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.velocity.x, d.velocity.y, d.velocity.z)).append(")")
             append(" angVel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.angularVelocity.x, d.angularVelocity.y, d.angularVelocity.z)).append(")")

@@ -5,21 +5,28 @@ import org.joml.Vector3d
 import kotlin.math.abs
 
 /**
- * 固定炮台的准入规则与材质配置。
+ * 固定炮台的准入规则与原生材质硬编码标定。
  *
  * 这里刻意采用精确白名单，而非引擎类型/类别判断：其他所有固定炮台、火炮实体、
  * 残骸和附加模组载具仍走明确的拒绝路径，直到各自完成原生接入。
+ * 除整车质量读取载具数据、角速度/限位读取炮塔数据外，其余物理标定暂留在本文件；
+ * 是否接入数据驱动及字段形态留待仓库所有者决定。
  */
 internal object StaticTurretPhysicsPolicy {
     const val MK42_ID: String = "superbwarfare:mk_42"
     const val HULL_BONE: String = "obb_body"
+    const val TURRET_BONE: String = "obb_turret"
+    const val CRADLE_BONE: String = "obb_barrel"
 
     private val ADMITTED_IDS: Set<String> = setOf(MK42_ID)
 
     fun admits(registryId: String?): Boolean = registryId != null && registryId in ADMITTED_IDS
 
-    fun profileFor(registryId: String?): StaticTurretPhysicsProfile? =
-        if (registryId == MK42_ID) StaticTurretPhysicsProfile.MK42 else null
+    fun profileFor(registryId: String?, authoredMassTonnes: Float): StaticTurretPhysicsProfile? {
+        if (registryId != MK42_ID) return null
+        if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
+        return StaticTurretPhysicsProfile.mk42(VehiclePhysicsUnits.massKg(authoredMassTonnes))
+    }
 }
 
 /**
@@ -37,6 +44,12 @@ internal data class StaticTurretPhysicsProfile(
     val angularSleepingThreshold: Float,
     val ccdMotionThreshold: Float,
     val ccdSweptSphereRadius: Float,
+    /** 偏航、俯仰伺服的最大输出力矩（N·m）。 */
+    val yawServoMaxTorqueNm: Float = 200_000f,
+    val pitchServoMaxTorqueNm: Float = 350_000f,
+    /** 炮塔与俯仰架占整车质量的比例；其余归车体。固定炮台的底座质量远大于可动部分。 */
+    val turretMassFraction: Float = 0.08f,
+    val cradleMassFraction: Float = 0.02f,
 ) {
     init {
         require(vehicleId.isNotBlank())
@@ -49,27 +62,147 @@ internal data class StaticTurretPhysicsProfile(
         require(angularSleepingThreshold.isFinite() && angularSleepingThreshold >= 0f)
         require(ccdMotionThreshold.isFinite() && ccdMotionThreshold >= 0f)
         require(ccdSweptSphereRadius.isFinite() && ccdSweptSphereRadius >= 0f)
+        require(yawServoMaxTorqueNm.isFinite() && yawServoMaxTorqueNm > 0f)
+        require(pitchServoMaxTorqueNm.isFinite() && pitchServoMaxTorqueNm > 0f)
+        require(turretMassFraction.isFinite() && turretMassFraction > 0f)
+        require(cradleMassFraction.isFinite() && cradleMassFraction > 0f)
+        require(turretMassFraction + cradleMassFraction < 1f)
     }
 
     companion object {
         /**
-         * 当前将 Mk42 视为单个 61.4 t 的根刚体。摩擦系数刻意高于通用移动载具的
-         * 默认值：这是落地部署的固定炮台，其底座在真实冲量到来前应保持不动。
-         * 这些初始值需经真实服务端校验，并非对旧 `StaticTurretSpec` 稳定器的
-         * 移植或复用。
+         * 除整车质量外，Mk42 的其余物理标定暂硬编码，待仓库所有者决定如何接入数据驱动。
+         * 总质量由载具 JSON 的 `Mass` 换算后传入；车体 90%、偏航炮塔 8%、俯仰架 2%；
+         * 偏航/俯仰伺服上限初调为 200000/350000 N·m。摩擦系数刻意高于通用移动载具，
+         * 让落地部署的固定炮台在常规转动与冲量下保持稳定。这里的比例和力矩是原生
+         * 实测得到的初始标定值，并非旧 `StaticTurretSpec` 稳定器的移植。
          */
-        val MK42: StaticTurretPhysicsProfile = StaticTurretPhysicsProfile(
-            vehicleId = StaticTurretPhysicsPolicy.MK42_ID,
-            massKg = 61_400f,
-            friction = 1.2f,
-            restitution = 0.0f,
-            linearDamping = 0.05f,
-            angularDamping = 0.2f,
-            linearSleepingThreshold = 0.05f,
-            angularSleepingThreshold = 0.05f,
-            ccdMotionThreshold = 0.2f,
-            ccdSweptSphereRadius = 0.08f,
-        )
+        fun mk42(massKg: Float): StaticTurretPhysicsProfile? {
+            if (!massKg.isFinite() || massKg <= 0f) return null
+            return StaticTurretPhysicsProfile(
+                vehicleId = StaticTurretPhysicsPolicy.MK42_ID,
+                massKg = massKg,
+                friction = 1.2f,
+                restitution = 0.0f,
+                linearDamping = 0.05f,
+                angularDamping = 0.2f,
+                linearSleepingThreshold = 0.05f,
+                angularSleepingThreshold = 0.05f,
+                ccdMotionThreshold = 0.2f,
+                ccdSweptSphereRadius = 0.08f,
+            )
+        }
+    }
+}
+
+/**
+ * Mk42 原生炮塔装配的静态计划：三个刚体的质量/碰撞盒、两个关节枢轴与限位，
+ * 以及直接下发给原生旋转伺服的角速度和最大力矩。
+ *
+ * 三个刚体的质量按显式比例拆分，总和与 [StaticTurretPhysicsProfile.massKg] 守恒。
+ * 坐标均为载具数据/OBB 坐标系中的绑定姿态位置。
+ */
+internal data class NativeTurretMountPlan(
+    val hull: NativeHullPlan,
+    val turret: NativeHullPlan,
+    val cradle: NativeHullPlan,
+    val yawPivot: Vector3d,
+    val pitchPivot: Vector3d,
+    /** null 表示连续偏航，没有机械端限位。 */
+    val yawLowerRad: Float?,
+    val yawUpperRad: Float?,
+    val pitchLowerRad: Float,
+    val pitchUpperRad: Float,
+    val initialYawRad: Float,
+    val initialPitchRad: Float,
+    val yawMaxRateRadPerS: Float,
+    val pitchMaxRateRadPerS: Float,
+    val yawMaxTorqueNm: Float,
+    val pitchMaxTorqueNm: Float,
+) {
+    val totalMassKg: Float get() = hull.massKg + turret.massKg + cradle.massKg
+
+    companion object {
+        /**
+         * 由三组绑定盒体与模型派生的枢轴创建计划。任何一个部件缺失、退化或参数非有限
+         * 都返回 null，由调用方走既有的装配拒绝路径，而不是退回纯逻辑炮塔。
+         */
+        fun fromBindBoxes(
+            hullBoxes: List<NativeHullBox>,
+            turretBoxes: List<NativeHullBox>,
+            cradleBoxes: List<NativeHullBox>,
+            totalMassKg: Float,
+            yawPivot: Vector3d,
+            pitchPivot: Vector3d,
+            yawRangeDeg: Pair<Float, Float>?,
+            pitchRangeDeg: Pair<Float, Float>,
+            initialYawDeg: Float,
+            initialPitchDeg: Float,
+            yawTurnDegPerTick: Float,
+            pitchTurnDegPerTick: Float,
+            yawMaxTorqueNm: Float,
+            pitchMaxTorqueNm: Float,
+            turretMassFraction: Float = 0.08f,
+            cradleMassFraction: Float = 0.02f,
+        ): NativeTurretMountPlan? {
+            if (!totalMassKg.isFinite() || totalMassKg <= 0f) return null
+            if (!yawPivot.isFinite || !pitchPivot.isFinite) return null
+            if (!initialYawDeg.isFinite() || !initialPitchDeg.isFinite()) return null
+            if (yawTurnDegPerTick <= 0f || pitchTurnDegPerTick <= 0f ||
+                !yawTurnDegPerTick.isFinite() || !pitchTurnDegPerTick.isFinite()
+            ) return null
+            if (yawMaxTorqueNm <= 0f || pitchMaxTorqueNm <= 0f ||
+                !yawMaxTorqueNm.isFinite() || !pitchMaxTorqueNm.isFinite()
+            ) return null
+            if (!(turretMassFraction > 0f) || !(cradleMassFraction > 0f) ||
+                !turretMassFraction.isFinite() || !cradleMassFraction.isFinite() ||
+                turretMassFraction + cradleMassFraction >= 1f
+            ) return null
+            if (pitchRangeDeg.first > pitchRangeDeg.second ||
+                !pitchRangeDeg.first.isFinite() || !pitchRangeDeg.second.isFinite()
+            ) return null
+
+            // 先以质量 1 生成只保留可用盒体的布局，再按显式比例把总质量分给三个刚体。
+            val hullShape = NativeHullPlan.fromBindBoxes(hullBoxes, 1f) ?: return null
+            val turretShape = NativeHullPlan.fromBindBoxes(turretBoxes, 1f) ?: return null
+            val cradleShape = NativeHullPlan.fromBindBoxes(cradleBoxes, 1f) ?: return null
+            val turretMassKg = totalMassKg * turretMassFraction
+            val cradleMassKg = totalMassKg * cradleMassFraction
+            val hullMassKg = totalMassKg - turretMassKg - cradleMassKg
+            if (!(turretMassKg > 0f) || !(cradleMassKg > 0f) || !(hullMassKg > 0f)) return null
+
+            val yawLower: Float?
+            val yawUpper: Float?
+            if (yawRangeDeg == null) {
+                yawLower = null
+                yawUpper = null
+            } else {
+                val lo = yawRangeDeg.first
+                val hi = yawRangeDeg.second
+                if (!lo.isFinite() || !hi.isFinite() || lo > hi) return null
+                yawLower = Math.toRadians(lo.toDouble()).toFloat()
+                yawUpper = Math.toRadians(hi.toDouble()).toFloat()
+            }
+
+            return NativeTurretMountPlan(
+                hull = hullShape.copy(massKg = hullMassKg),
+                turret = turretShape.copy(massKg = turretMassKg),
+                cradle = cradleShape.copy(massKg = cradleMassKg),
+                yawPivot = yawPivot,
+                pitchPivot = pitchPivot,
+                yawLowerRad = yawLower,
+                yawUpperRad = yawUpper,
+                pitchLowerRad = Math.toRadians(pitchRangeDeg.first.toDouble()).toFloat(),
+                pitchUpperRad = Math.toRadians(pitchRangeDeg.second.toDouble()).toFloat(),
+                initialYawRad = Math.toRadians(initialYawDeg.toDouble()).toFloat(),
+                initialPitchRad = Math.toRadians(initialPitchDeg.toDouble()).toFloat(),
+                // 数据 TurnSpeed 的单位是度/游戏 tick。
+                yawMaxRateRadPerS = Math.toRadians(yawTurnDegPerTick.toDouble() * 20.0).toFloat(),
+                pitchMaxRateRadPerS = Math.toRadians(pitchTurnDegPerTick.toDouble() * 20.0).toFloat(),
+                yawMaxTorqueNm = yawMaxTorqueNm,
+                pitchMaxTorqueNm = pitchMaxTorqueNm,
+            )
+        }
     }
 }
 
