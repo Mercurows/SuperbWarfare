@@ -3,22 +3,29 @@ package com.atsuishio.superbwarfare.command
 import com.atsuishio.superbwarfare.command.builder.buildCommand
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.mojang.brigadier.arguments.DoubleArgumentType
+import com.mojang.brigadier.arguments.IntegerArgumentType
+import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.minecraft.commands.CommandSourceStack
+import net.minecraft.commands.Commands
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerPlayer
+import net.minecraft.world.phys.Vec3
 
 /**
  * ```
- * /sbwtest bt show
- * /sbwtest bt hide
- * /sbwtest bt status
+ * /superbwarfare sbwtest bt show|hide|status
+ * /superbwarfare sbwtest physics status
+ * /superbwarfare sbwtest physics impulse <x> <y> <z>            (N·s)
+ * /superbwarfare sbwtest physics angular <x> <y> <z>            (rad/s)
+ * /superbwarfare sbwtest physics recoil                         (单次 Main 主炮射击冲量)
  * ```
  *
- * `show` draws the installed Bullet mesh, hull OBBs, wheel cylinders and run
- * boxes for every tracked vehicle already loaded in this dimension. It does
- * not require a passenger, and it is a viewer, not a terrain rebuild.
+ * `show` 绘制当前维度中每辆已加载履带载具的已安装 Bullet 网格、车体 OBB、
+ * 轮柱与运行盒。该命令不要求有乘客，只是查看器，不会重建地形。
  */
 val SBWTEST_COMMAND = buildCommand("sbwtest") {
     requirePermission(2)
@@ -34,7 +41,89 @@ val SBWTEST_COMMAND = buildCommand("sbwtest") {
             execute { bulletTerrainStatus(this) }
         }
     }
+
+    // 仅针对原生根刚体的诊断命令。它们报告原生状态，不属于游戏输入路径，
+    // 并需要管理员权限。
+    "physics" {
+        "status" {
+            execute { physicsStatus(this) }
+        }
+        add(physicsImpulseCommand())
+        add(physicsAngularCommand())
+        add(physicsRecoilCommand())
+    }
 }
+
+private fun physicsImpulseCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("impulse").then(
+        Commands.argument("x", IntegerArgumentType.integer()).then(
+            Commands.argument("y", IntegerArgumentType.integer()).then(
+                Commands.argument("z", IntegerArgumentType.integer()).executes { ctx ->
+                    physicsImpulse(
+                        ctx,
+                        Vec3(
+                            IntegerArgumentType.getInteger(ctx, "x").toDouble(),
+                            IntegerArgumentType.getInteger(ctx, "y").toDouble(),
+                            IntegerArgumentType.getInteger(ctx, "z").toDouble(),
+                        ),
+                    )
+                }
+            )
+        )
+    )
+
+private fun physicsAngularCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("angular").then(
+        Commands.argument("x", DoubleArgumentType.doubleArg(-100.0, 100.0)).then(
+            Commands.argument("y", DoubleArgumentType.doubleArg(-100.0, 100.0)).then(
+                Commands.argument("z", DoubleArgumentType.doubleArg(-100.0, 100.0)).executes { ctx ->
+                    val targets = ownedMk42(ctx)
+                    if (targets.isEmpty()) {
+                        ctx.source.sendFailure(Component.literal("[SBW physics] no native-root Mk42 session in this dimension"))
+                        0
+                    } else {
+                        val target = targets.first()
+                        val delta = Vec3(
+                            DoubleArgumentType.getDouble(ctx, "x"),
+                            DoubleArgumentType.getDouble(ctx, "y"),
+                            DoubleArgumentType.getDouble(ctx, "z"),
+                        )
+                        VehiclePhysics.angularImpulse(target, delta)
+                        ctx.source.sendSuccess({
+                            Component.literal("[SBW physics] queued angular velocity += (${delta.x}, ${delta.y}, ${delta.z}) rad/s on entity ${target.id}")
+                        }, false)
+                        1
+                    }
+                }
+            )
+        )
+    )
+
+private fun physicsRecoilCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("recoil").executes { ctx ->
+        val targets = ownedMk42(ctx)
+        if (targets.isEmpty()) {
+            ctx.source.sendFailure(Component.literal("[SBW physics] no native-root Mk42 session in this dimension"))
+            0
+        } else {
+            val target = targets.first()
+            val gun = target.getGunData("Main")
+            if (gun == null) {
+                ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} has no Main gun data"))
+                0
+            } else {
+                // 仅用于诊断：走与 GunItem 真实开火后相同的根刚体后坐桥接，
+                // 但不生成弹丸。
+                val direction = Vec3(0.6, -0.05, 0.8).normalize()
+                val muzzle = target.getShootPos(0, 1f)
+                val queued = VehiclePhysics.fireRecoil(target, gun, direction, muzzle, 1)
+                ctx.source.sendSuccess({
+                    Component.literal("[SBW physics] Main-shot recoil queued=$queued for entity ${target.id}; muzzle=($muzzle)")
+                }, false)
+                if (queued) 1 else 0
+            }
+        }
+    }
 
 private fun CommandContext<CommandSourceStack>.player(): ServerPlayer? = source.entity as? ServerPlayer
 
@@ -53,7 +142,7 @@ private fun showBulletTerrain(context: CommandContext<CommandSourceStack>): Int 
 private fun hideBulletTerrain(context: CommandContext<CommandSourceStack>): Int {
     val player = context.player() ?: return fail(context, "需要由玩家执行")
     TrackedTerrainDebugService.hide(player)
-    context.source.sendSuccess({ Component.literal("物理调试在 M0 未启用，无需关闭") }, false)
+    context.source.sendSuccess({ Component.literal("物理调试视图当前未启用，无需关闭") }, false)
     return 1
 }
 
@@ -62,6 +151,57 @@ private fun bulletTerrainStatus(context: CommandContext<CommandSourceStack>): In
     for (line in TrackedTerrainDebugService.status(player, context.riddenTracked())) {
         context.source.sendSuccess({ Component.literal(line) }, false)
     }
+    return 1
+}
+
+private fun ownedMk42(context: CommandContext<CommandSourceStack>): List<VehicleEntity> =
+    VehiclePhysics.debugManagedEntities()
+        .filter { it.level() === context.source.level }
+        .sortedBy { it.distanceToSqr(context.source.position) }
+
+private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
+    val owned = ownedMk42(context)
+    if (owned.isEmpty()) {
+        context.source.sendFailure(Component.literal("[SBW physics] no native-root Mk42 session in this dimension"))
+        return 0
+    }
+    for (vehicle in owned) {
+        val d = VehiclePhysics.diagnostic(vehicle) ?: continue
+        val q = d.rotation
+        val line = buildString {
+            append("[SBW physics] entity=").append(vehicle.id)
+            append(" status=").append(d.status)
+            append(" ready=").append(d.ready)
+            append(" attached=").append(VehiclePhysics.debugAttached(vehicle))
+            append(" frame=").append(d.frame)
+            append(" active=").append(d.active)
+            append(" grounded=").append(d.grounded)
+            append(" massKg=").append(d.massKg)
+            append(" boxes=").append(d.boxes)
+            append(" pos=(").append("%.6f, %.6f, %.6f".format(java.util.Locale.ROOT, d.position.x, d.position.y, d.position.z)).append(")")
+            append(" vel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.velocity.x, d.velocity.y, d.velocity.z)).append(")")
+            append(" angVel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.angularVelocity.x, d.angularVelocity.y, d.angularVelocity.z)).append(")")
+            if (q != null) {
+                append(" quat=(").append("%.5f, %.5f, %.5f, %.5f".format(java.util.Locale.ROOT, q.x, q.y, q.z, q.w)).append(")")
+            }
+        }
+        context.source.sendSuccess({ Component.literal(line) }, false)
+    }
+    return owned.size
+}
+
+private fun physicsImpulse(context: CommandContext<CommandSourceStack>, impulse: Vec3): Int {
+    val targets = ownedMk42(context)
+    if (targets.isEmpty()) {
+        context.source.sendFailure(Component.literal("[SBW physics] no native-root Mk42 session in this dimension"))
+        return 0
+    }
+    // 施加到最近的己方炮台；测试者可通过传送命令源来指定目标。
+    val target = targets.first()
+    VehiclePhysics.impulse(target, impulse)
+    context.source.sendSuccess({
+        Component.literal("[SBW physics] queued impulse (${impulse.x}, ${impulse.y}, ${impulse.z}) N*s on entity ${target.id}")
+    }, false)
     return 1
 }
 

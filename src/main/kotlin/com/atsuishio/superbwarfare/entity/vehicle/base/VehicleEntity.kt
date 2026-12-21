@@ -1831,6 +1831,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     override fun remove(reason: RemovalReason) {
         if (!this.level().isClientSide) {
+            // 在原版销毁流程之前摘除仅服务端的原生根刚体。
+            // EntityLeaveLevelEvent 会幂等地重复此操作，并覆盖绕过
+            // VehicleEntity.remove 的区块卸载路径。
+            VehiclePhysics.releaseEntity(this)
             vehicleRays.clear()
             ServerSyncedEntityHandler.unregister(this)
             if (reason == RemovalReason.KILLED) mounts.dropAll()
@@ -4013,10 +4017,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     override fun tick() {
-        // M0 central unavailable gate: no migrated native body exists, and the
-        // legacy non-physics movement path must not run for a vehicle. `begin`
-        // reports the explicit unsupported reason and removes the entity.
-        // MIGRATION-TODO(CORE-02): replace with native root-body attach in B1.
+        // 物理入口统一闸门：只有准入通过的实体能继续 tick 并持有原生刚体。
+        // 未迁移或装配失败的实体由 begin 报告明确原因并丢弃，不得退回旧物理或
+        // 原版驾驶移动路径。
         if (VehiclePhysics.begin(this) == null) return
         super.tick()
     }
@@ -4030,6 +4033,40 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val previousPitch = xRot
         this.prevRoll = this.roll
         this.physicsRotationO = this.physicsRotation?.let { Quaternionf(it) }
+
+        // 原生根位姿。服务端：本 tick 内已完成的 Spark 位姿在任何瞄准/OBB
+        // 处理之前即为权威来源。客户端：BODY_Q* 是服务端每 tick 写入、由原版
+        // 实体跟踪的样本；将它保留为当前物理四元数，使既有的 partialTick
+        // 球面插值继续生效。不存在自定义快照包或客户端刚体。
+        if (VehiclePhysics.isManaged(this)) {
+            if (!level().isClientSide) {
+                VehiclePhysics.rootSample(this)?.let { root ->
+                    if (root.position.x.isFinite() && root.position.y.isFinite() && root.position.z.isFinite()) {
+                        setPos(root.position.x, root.position.y, root.position.z)
+                    }
+                    val q = Quaternionf(root.rotation)
+                    if (q.isFinite && q.lengthSquared() > 1.0e-8f) {
+                        q.normalize()
+                        physicsRotation = q
+                        if (usesQuaternionBody()) {
+                            bodyQuat.set(q).normalize()
+                            bodyQuatInitialized = true
+                            syncEulerFromBody()
+                        }
+                    }
+                }
+            } else if (usesQuaternionBody()) {
+                val q = Quaternionf(
+                    entityData.get(BODY_QX),
+                    entityData.get(BODY_QY),
+                    entityData.get(BODY_QZ),
+                    entityData.get(BODY_QW),
+                )
+                if (q.isFinite && q.lengthSquared() > 1.0e-8f) {
+                    physicsRotation = q.normalize()
+                }
+            }
+        }
         refreshBoundsMode()
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
@@ -5945,14 +5982,15 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     open fun handleClientSync() {
-        if (VehiclePhysics.isManaged(this)) return
+        // 原生根载具没有自定义渲染快照时间线：被跟踪的实体位姿即呈现来源。
+        // 此前这里的提前返回会静默丢弃所有原版移动数据包。
         // Dont replace client values
         if (!level().isClientSide) {
             serverYaw = yRot
             serverPitch = xRot
         }
 
-        if (isControlledByLocalInstance) {
+        if (!VehiclePhysics.isManaged(this) && isControlledByLocalInstance) {
             interpolationSteps = 0
             syncPacketPositionCodec(x, y, z)
         }
@@ -5986,16 +6024,15 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         interpolationSteps: Int,
         interpolate: Boolean
     ) {
-        if (VehiclePhysics.isManaged(this)) {
-            this.interpolationSteps = 0
-            return
-        }
+        // 原生根实体也走此路径。它们使用 1 tick 的权威跟踪加 partialTick
+        // 插值；旋转由同步的 BODY_Q* 四元数单独承载。历史遗留的 10 tick 追赶
+        // 仅保留给非托管回退路径。
         this.xO = x
         this.yO = y
         this.zO = z
         this.serverYaw = yaw
         this.serverPitch = pitch
-        this.interpolationSteps = 10
+        this.interpolationSteps = if (VehiclePhysics.isManaged(this)) 1 else 10
     }
 
     override fun getDismountLocationForPassenger(passenger: LivingEntity): Vec3 {

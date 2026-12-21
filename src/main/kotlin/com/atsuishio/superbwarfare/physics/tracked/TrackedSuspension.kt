@@ -99,13 +99,11 @@ data class CompiledSuspensionStation(
 }
 
 /**
- * Static audit of one side's independent suspension.
+ * 单侧独立悬架的静态审计。
  *
- * B1's exit condition is that a single wheel's static load, travel and
- * compression/rebound behaviour are measurable and its limits are frozen. This
- * object records the numbers that decision needs; it deliberately does not
- * declare an acceptance threshold, which belongs in `ACCEPTANCE_LIMITS.md` and
- * requires the user's confirmation.
+ * 验收要求是能够度量单个负重轮的静态载荷、行程以及压缩/回弹行为，并冻结其限值。
+ * 本对象记录作出该判断所需的数据；它刻意不声明验收阈值，阈值属于
+ * `ACCEPTANCE_LIMITS.md` 且需要用户确认。
  */
 data class SuspensionAudit(
     val side: TrackedSide,

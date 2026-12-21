@@ -1,16 +1,67 @@
 # SBW 物理迁移台账与防漏清单
 
-> **状态：** **B1-M0 检查点已完成**（2026-12-22）：主模组已仅依赖 Spark Core `1.20.1-2.0.0` 编译通过，客户端可进入新世界并连入专用服，旧物理运行时已从当前编译/运行链路移除，全部载具明确不可用。**B1 尚未完成**：还没有任何真实固定炮台接入原生根刚体；B2 及后续块尚未开始。M0 不是物理能力验收。
+> **状态：** **B1-Mk42 首版垂直切片已实现并实测**（2026-12-22）：`superbwarfare:mk_42` 现在由服务端唯一原生 Spark `PhysicsRigidBody` 承载 `obb_body` 四盒根体，可生成、落地静置、休眠、被冲量唤醒、被销毁；客户端只收 20 Hz 原版实体同步并用 `BODY_Q*` 四元数与 `partialTick` 呈现，不建刚体。其余 42 款内置车型、炮塔残骸与附属车型仍走 M0 显式拒绝。**B1 其余通用化未做**：仍未接通用车型准入/资源分派、物理炮塔关节（B2）、驱动输入、通用存档恢复与完整接触事件。M0 历史检查点见 §0.1～§0.3；本次 B1-Mk42 结论与证据见 §0.0。
 >
-> **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）。当前工作树为 M0 迁移结果：依赖已正式切到 `1.20.1-2.0.0`，旧 `libs/maven` 1.4.8 包及源码中的旧运行时已删除；仅代表 M0 检查点，不代表 B1 或后续能力完成。
+> **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）；当前分支先以 `引入 Spark Core 2.0.0` 清退旧运行时并建立显式拒绝门，再在此基础上提交 Mk42 原生根刚体接入。依赖仍为 `1.20.1-2.0.0`，旧运行时仍为零，不恢复任何旧物理或原版移动回退。
 >
 > **目标核心：** Spark-Core `1.20.1-2.0.0`（1.20.1 Forge，Maven Local 已覆盖发布；公共层只有 `physics.geometry`、`physics.belt`、`physics.terrain.climb`，关节不设 Spark-Core 公共封装，SBW 直接用原生 `PhysicsWorld`/`PhysicsRigidBody`/`New6Dof`）。
 >
 > **配套设计文档（另一仓库）：** `Spark-Core/docs/plan/进行中/sbw_physics_migration_plan.md`。该文记录路线、调研与取舍；本台账只负责**逐项销项、防漏和验收证据**。
 
-## 0. B1-M0 检查点（2026-12-22）
+## 0. B1-Mk42 垂直切片与 M0 历史检查点（2026-12-22）
 
-### 0.1 范围与结论
+### 0.0 B1-Mk42 范围、实现与实测证据
+
+**结论：** 首版只点亮 Mk42 的动态根刚体；它是整台炮台的单刚体近似，不是"底座刚体 + 物理炮塔主体"。炮塔仍能由玩家/现有逻辑转动，但不是由关节马达驱动。验收边界是"一个真实可上人的固定炮台走通服务端原生根刚体闭环"，不等于整个 B1 通用层或 B2 完成。
+
+**实现落点：**
+
+- `StaticTurretPhysicsSpec.kt`（新增）：精确 ID 白名单只有 `superbwarfare:mk_42`；`StaticTurretPhysicsProfile.MK42` 显式给出 61,400 kg、摩擦 1.2、弹性 0、线/角阻尼 0.05/0.2、休眠阈值 0.05/0.05、CCD 阈值 0.2/半径 0.08；`NativeHullPlan` 按四盒体积加权质心作为 Bullet 原点（实测 `(0, 0.2038, 0)`，单位格/米）并保留有限值/尺寸校验。
+- `VehicleBody.kt`（重写 M0 55 行壳）：服务端专属会话。首次准入用 `obb_body` 绑定盒生成 `CompoundCollisionShape` 四子盒，`PhysicsRigidBody(shape, 61400f)`；先为占地块预约 Spark 地形并轮询 `isChunkTerrainReady`，地形就绪后游戏线程离世构建刚体、物理线程 `PhysicsWorld.attachBody`；`onPostPhysicsTick` 读回双精度位置/四元数、线/角速度、active/contact 到不可变 volatile 样本。`remove`/`EntityLeaveLevelEvent`/关服幂等关闭并 `detachBody`。独立评审后加固：attach 中途异常会回滚已挂接 body；关闭与在途 attach 由生命周期锁串行化并取消未发布挂接；detach 失败保留引用并做最多 3 次下一物理步重试；未初始化物理线程/未就绪/失败均有明确状态或拒绝，不回退旧实现。
+- `VehiclePhysics.kt`（B1 门面）：`supportsPhysics`/`supportsPhysicsType` 仅认 Mk42；`isAvailable=true` 但直接投放容器改为逐类型检查，不会放行其他 42 款。`isManaged` 对客户端是呈现准入、对服务端是会话存在；`hasBody` 仅服务端真实挂接后为真。根体冲量、角速度增量、爆炸冲量与 `fireRecoil/applyExternalRecoil` 均经物理线程任务作用于根刚体；`articulationState/solvedArticulationState/turretRateLimitDegPerTick/control/serverInput` 仍明确为空操作，不走旧物理或移动。
+- `VehiclePhysicsLifecycleEvents.kt`（新增）：`EntityLeaveLevelEvent` 兜底卸载清理，`LevelEvent.Unload` 批量关闭会话；Spark 自身仍负责关服销毁整个物理世界。
+- `Mk42Entity.kt`：仅 Mk42 打开现有四元数本体路径（`usesQuaternionBody=true`、`isLocalPilot=false`）。`VehicleEntity.baseTick` 在服务端把根位姿写入实体/物理四元数后再执行炮塔与 OBB；客户端读取服务端每 tick 写入的现有 `BODY_QX/Y/Z/W` 同步字段，经原有 `physicsRotationO → physicsRotation` 做 `partialTick` slerp。`handleClientSync`/`lerpTo` 不再吞掉原生根载具的原版位置包，使用一 tick 跟踪 + partialTick 插值。`VehicleEntity.remove` 立即请求释放原生体。
+- `SbwTestCommand.kt`：在已有 `/superbwarfare sbwtest` 下增加仅 OP 可用的 `physics status|impulse|angular|recoil` 诊断，直接读取原生回读样本/排队原生力；不参与正常玩法输入，不是新玩法命令。
+- 提交与注释规范：自此提交起，提交消息及新增或改写的源码注释、KDoc 只描述可独立理解的行为与范围，不引用会漂移或可能随文档删除的阶段代号、工单号；阶段编号只在本台账等规划文档中使用。提交消息、新增或改写的注释和 KDoc 使用中文；类型/函数标识符、协议字段、诊断输出键及日志正文保留英文，便于代码检索和日志对照。本次相应清除了新增符号、诊断前缀，以及改动涉及处残留的阶段代号。
+
+**关闭事项与明确边界：**
+
+| 事项 | B1-Mk42 决议 / 现状 |
+| --- | --- |
+| 客户端插值/快照协议 | 用户决定不重建独立快照时间线/序号/时间戳；采用原版追踪实体 20 Hz + 现有四元数 `SynchedEntityData` + `partialTick` slerp。`renderSnapshot`/`VehiclePhysicsStateMessage` 根体路径保持未启用。过载慢放被接受。 |
+| 炮塔转动 | 保留现有逻辑 `tickTurrets`/直接瞄准/同步；B1 不创建炮塔或炮管刚体，无 New6Dof、伺服、滑台或物理反作用。极端实验性角速度可把根体掀翻；B1 不加旧 `StaticTurretSpec` 扶正力矩，正常生成与普通冲量下稳定静置。 |
+| 碰撞形状 | 动力学仅 `obb_body` 四盒复合体，碰撞组 `PHYSICS_BODY`、掩码 `TERRAIN\|PHYSICS_BODY`，无 owner/自碰组；B1 未接与玩家/原版生物/其他载具的专项推动验证。炮塔/炮管不在动力学体内，只继续用于显示与既有 OBB 命中。 |
+| 精确命中 | 不新增命中盒；继续使用既有骨骼 OBB（含炮塔/炮管/部件语义），根姿态与物理同源。把命中统一迁到 Spark `WorldSnapshot` 按用户决定排后（待 B2 炮塔/炮管也进入 Spark 世界后评估），B1 不改弹道命中算法。 |
+| 开火 | 未改 `GunItem`/炮口/弹道/装填逻辑；`fireRecoil` 首次把同一 `WeaponRecoilFormula` 的单发根体冲量在原炮口世界点施加并返回 true（无滑台）。实机客户端已进入炮手视图/显示 HUD；**未完成自动化真实客户端开火并观测弹丸**，仅用诊断以真实 `Main` GunData 走同一 `fireRecoil` 桥验证根体响应，完整开火/伤害仍需手测。 |
+| 爆炸/伤害 | `explosion` 按既有 `ExplosionScale` 产生根体冲量，但 B1 为**质心中央冲量、方向指向实体根原点**；旧基线在包围盒中心施力并指向包围盒中心，因此 B1 不产生爆炸扭矩且方向略有近似，待后续与炮塔物理体一起标定。原生接触不直接扣血/触发殉爆，原版伤害链未迁移。`angularImpulse` 为直接角速度增量并唤醒；极强测试冲量可翻倒，不作为常规稳定性基线。 |
+| 存档/重连 | 不序列化 Bullet 对象；实体仍存原版 Pos/Rotation/`BodyQ*` 等 NBT，启动加载为 Mk42 时从实体姿态重建。一次重启曾观察到原根体重新 attach；未作完整存档迁移/重连保证，卸块瞬间最后不足一 tick 的物理姿态可能未写回实体。Spark 线程崩溃重启后的自动重建未实现。 |
+| 瞬移/外部改位姿 | 原生根体建立后以物理姿态为准；等待地形或已挂接时直接 `/tp`/外部改实体坐标或旋转不支持，下一服务端 tick 会写回原生姿态（表现为拉回）或等待期间继续用建立时位姿。传送走独立入口需后续重新定位根体并清速度；B1 仅用于固定位置部署。 |
+| 其他车型 | `hpj_11`、`mle_1934`、`annihilator`、`tow`、`turret_wreck` 等仍由统一拒绝门在首 tick 丢弃并记日志，不消耗刚体计数；未逐一复测全部 43 款，但白名单为单 ID 精确匹配且单元测试覆盖代表性 ID/前缀/附属名。 |
+| 容器入口 | `ContainerBlockItem` 直接投放改为逐实体类型准入：Mk42 可继续原版放实体，其他类型仍在创建前拒绝。已用 RCON 实际生成 Mk42 验证主链路；带 NBT 容器物品的端到端摆放/开箱动画未在自动 smoke 中操作。 |
+| 地形预约释放/API 口径 | 启动等待用 Spark `scheduleChunkLoad(..., holdTicks=1200)` 临时票保地形激活；Spark 的取消接口按 chunk 全量清理、会影响同 chunk 其他预约，因此 B1 不调用它，关闭后最多等待该短租约自然到期；长驻本体由自身 AABB 继续驱动地形激活。另 `isAvailable()` 现在是构建级"至少一款可用"=true，外部模组不得再用它当逐车型生成门，应改用 `supportsPhysicsType/supportsPhysics`；仓内调用已全部改正。 |
+
+**B1-Mk42 验证证据（均在本机忽略目录 `build/`）：**
+
+> 下表的服务端/客户端实测记录采集于诊断标签规范化之前，原始日志保留旧前缀 `[SBW physics B1]` / `[SBW B1]`；现行源码已统一为 `[SBW physics]`，相关重命名未改变物理行为。当前门禁以最新单测和重建产物为准。
+
+| 门禁 | 场景 / 命令 | 实际结果与证据 |
+| --- | --- | --- |
+| 编译/单测 | 缓存 Gradle 8.14.4：`gradle test --console=plain --offline`；JUnit XML 聚合 | 去除阶段代号、重命名符号并中文化注释后最终重跑 `BUILD SUCCESSFUL`；**7 suites / 33 tests / 0 failures / 0 errors**：原 29 测全保留通过；新增 `StaticTurretPhysicsSpecTest` 4 测（精确白名单、吨→kg/材质有限性、体积质心重定位、空/退化/非有限输入拒绝）。日志 `build/mk42-root-test.log`。 |
+| 产物 | 缓存 Gradle 8.14.4：`gradle jar --console=plain --offline` | `BUILD SUCCESSFUL`；Gradle 按构建时 HEAD 短哈希生成 `build/libs/superbwarfare-0.8.10-snapshot-mc1.20.1-<短哈希>.jar`，产物含 `StaticTurretPhysicsPolicy/Profile`、`VehicleBody`、`VehiclePhysics`、`VehiclePhysicsLifecycleEvents`、`Mk42Entity`；嵌套依赖仍仅 `spark_core-1.20.1-2.0.0.jar`。本次重建的文件大小、条目数与路径见交付说明，日志 `build/mk42-root-jar.log`。 |
+| 服务端启动/挂接 | 隔离 `-PdevRunDir=build/b1-server`；`build/b1-server/logs/latest.log`、`build/b1-server-console4.log` | `Done (4.982s)!`；RCON summon Mk42 后物理线程日志 `[SBW physics B1] attached Mk42 root body: ... massKg=61400.0, hullBoxes=4, comLocal=(0.0000, 0.2038, 0.0000), collisionGroup=PHYSICS_BODY, collideWith=TERRAIN\|PHYSICS_BODY`；同一轮曾在 `-PdevRunDir` 重启后原实体重新挂接。 |
+| 静置/休眠 | `build/b1-root-smoke.txt`：平台 `y=101` 生成 Mk42，`sbwtest physics status` 连续查询 | `ready=true attached=true active=false grounded=true`；位置 `(10.500004,101.000000,10.500003)`，线/角速度 `0`，四元数近似单位；随后数秒完全不变。 |
+| 冲量/唤醒/落地 | 同上：`physics impulse 0 500000 0`（N·s，Δv≈8.14 m/s）后 0.18/0.5/3.6 s 采样 | 立即 `active=true grounded=false` → 0.18 s 位置 `y=102.434106`、`vy=6.20489` → 0.5 s `y=104.255955`、`vy=1.20390` → 约 3.6 s 落回 `y=101.000000` 静置，水平累计漂移约 1.3 mm，速度回零。 |
+| 横向运动/摩擦/再休眠 | 同上：静置后 `physics impulse 500000 0 0` 后 0.25/0.5/3 s 采样 | `active=true grounded=true` → 0.25 s `x=12.328596, vx=6.56891` → 0.5 s `x=14.825648, vx=3.49034` → 约 3 s 到 `x=15.821448,y=101`，`active=false`、线/角速度 `0`，四元数 Y 分量约 `0.00023`（近乎纯平移）。 |
+| 炮口根反冲桥 | 同上：`sbwtest physics recoil`；它读取真实 Mk42 `Main` GunData 并调用与 `GunItem` 相同的 `VehiclePhysics.fireRecoil`，不生成弹丸 | 返回 `queued=true`，炮口 `(15.82467,103.15937,17.44363)`；0.18 s 后根体 `(15.749518,100.999731,10.473525)`，四元数 `(0.00007,-0.03083,0.00001,0.99952)`，`active=true`；3 s 后静置 `active=false`，位置 `(15.749163,101.000000,10.473346)`、四元数 Y `-0.03091`。证明公式/唤醒/带偏心冲量链路生效；不等于弹丸发射已验证。 |
+| 销毁/清理 | 同上：`kill @e[type=superbwarfare:mk_42]` 后查询；生命周期日志 `build/b1-lifecycle.log`、`build/b1-lifecycle-post-hardening.log` | 实体查询 `Test failed`；物理线程日志 `[SBW physics B1] detached Mk42 root body: entityId=153`；替换实例记录 entityId146 detach 后新实例 attach；独立评审加固后重跑 `build/b1-server-console5.log`，entityId132 于 `05:07:51` attach、`05:07:53` detach，查询已消失。 |
+| 拒绝门不回归 | 同上：RCON summon `hpj_11`、`mle_1934`、`annihilator`、`tow`、`turret_wreck`；随后 `execute if entity` | 五型均 `Test failed`；`build/b1-lifecycle.log` 有五条 `[SBW physics B1] ... unavailable ... discarded`；生命周期无对应 attach。 |
+| 真实客户端呈现/座位 | 缓存 Gradle `runClient -PdevRunDir=build/b1-client "-PdevClientArgs=--quickPlayMultiplayer 127.0.0.1:25570"`；服务端日志 `Dev joined the game`、RCON `list` 1 人；客户端日志 `build/b1-client-log.txt` | 客户端进入服务器后可见 Mk42 与炮手 HUD（`AF SHELL 1`、`RANGE`、`Left Alt Dismount`）；`/ride Dev mount` 与 `/ride Dev dismount` 实际成功，骑乘时 RCON `data get entity ... ExtraTurrets` 给出变化的 `Yaw/Pitch`，`ShootVecX/Z` 非零，实体 NBT `BodyQX/Y/Z/W` 有值；无 SBW/Spark 致命错误。证据截图 `build/b1-evidence/client-gunner-sight.png`、`client-mounted-hud.webp`、`client-exterior.png`、`client-exterior-tilted-debug.webp`。CUA 无法取得窗口前台，未用合成输入完成武器扳机/弹丸观测；客户端瞄准渲染的极小力矩/翻滚观察仅作定性证据，不替代手测。 |
+
+**后续待办（不在 B1-Mk42 内）：** B2 为 `turret`/`barrel` 建独立刚体与 New6Dof 偏航/俯仰伺服、根体与炮塔质量拆分；再评估用 Spark `WorldSnapshot` 统一精确命中；随后恢复真实开火、玩家/生物碰撞、驾驶输入以及存档/卸块完整验收。
+
+> **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的当前状态、改动与证据以 §0.0 为准。
+
+### 0.1 M0 范围与结论（历史）
 
 - **已完成**：去掉旧 `1.20.1-1.4.8` 编译/运行链路；主模组对 `1.20.1-2.0.0` 全量编译通过；开发专用服新建 `m0-world` 就绪；真实开发客户端连接该服并进入世界、保持在线；所有载具（含炮塔残骸）走统一不可用检查点，明确拒绝并清理，不静默落回旧物理或原版移动。
 - **明确未完成**：没有任何能成功生成/接管的载具；未验证根刚体、碰撞、休眠、炮塔串链、驾驶或旧存档恢复。`B1` 的完成条件仍是在同一轮内至少点亮并实测一台真实固定炮台根刚体。
@@ -71,7 +122,7 @@
 | `阻塞` | 有具体外部条件；必须在行内写明原因和解除条件 |
 | `已停用（M0）` | 仅用于附录 B 车型矩阵：旧实现已在 M0 删除，原生实现尚未开始；生成入口明确拒绝，没有可用物理或原版移动回退 |
 
-> **M0 后读表说明：** 自 2026-12-22 M0 起，当前树已无旧物理运行时。B1 正在处理的行标 `迁移中`（旧实现已删、新原生实现未齐）；B2～B7 的行暂保留 `待迁移`，含义是“旧路径已统一停用，目标块的新实现尚未开始”，**不再表示旧实现仍在运行**。任何行只有满足 §6.3 的实现+实机/自动证据才可标 `已验证`。
+> **B1-Mk42 后读表说明：** 当前树无旧物理运行时；B1 只在 Mk42 根刚体上完成首版垂直切片（§0.0），因此 CORE/HULL 通用行仍标 `迁移中`，但证据列已换成 B1 的原生实现/实测结果，不能再按 M0 的“全空/全拒绝”理解。B2～B7 仍为 `待迁移`；任何行只有满足 §6.3 的实现+实机/自动证据且覆盖其全部范围才标 `已验证`。附录 B 仅 `mk_42` 从 `已停用（M0）` 改为 B1 根刚体验证范围，其余车型不变。
 
 ### 1.2 处置
 
@@ -106,11 +157,11 @@
 - **43 个内置载具定义**（`src/main/resources/data/superbwarfare/sbw/vehicles/*.json`，对应 43 个 `assets/.../sbw/vehicles/*.json`）；按声明推导的初始覆盖见附录 B。另有附属模组通过 `VehiclePhysicsRegistry`/`RegisterVehiclePhysicsEvent` 扩展，见 `CORE-01`。
 - 现有 6 个测试文件作为基线参考：物理相关 4 个 `DeckMotionTest`、`RunningGearSpinTest`、`WallClimbTest`、`WheelDriveTest`；载具甲板/同步 2 个 `VehicleDeckSpaceTest`、`VehicleDeckSyncTest`。纯算法在迁移中应继续可用，不能因换核心静默删除。
 
-**M0 后当前树快照（2026-12-22）：**
+**B1-Mk42 后当前树快照（2026-12-22）：**
 
-- `physics/` 现有 **97 个 `.kt`、22,962 行**：基线 126 个文件经 M0 删除 31 个旧运行时/旧耦合文件，新增纯 DTO/数学 `wheeled/ContactSum.kt`、`tracked/TrackedDriveCommand.kt`，其余保留文件中有 10 余个只做了去旧依赖裁剪（见 §0.2 与附录 D）。
-- 源码级旧 Spark 1.x API / 旧 `PhysicsVehicle`、`SkipDefaultPawn` 标记引用 **0**；`MIGRATION-TODO(...)` 为当前 B1 及后续块合法占位（见 §0、`rg` 清单），不是已完成标记。
-- 当前仅验证到“主模组编译/启动 + 所有载具显式不可用”；新原生刚体数量在服务端与客户端开发运行日志中均为 **0**。
+- `physics/` 现有 **99 个 `.kt`、23,786 行**：在 M0 97 个文件上新增 `StaticTurretPhysicsSpec.kt`、`VehiclePhysicsLifecycleEvents.kt`，并重写 `VehicleBody.kt`/`VehiclePhysics.kt`；其余 M0 保留的纯数学/DTO 未变。测试目录由 6 个 `*Test.kt`/29 测增加为 **7 个/33 测**。
+- 源码级旧 Spark 1.x API / 旧 `PhysicsVehicle`、`SkipDefaultPawn` 标记引用 **0**；`MIGRATION-TODO(...)` 仅剩非 B1 范围的合法占位；B1 的缺口以 §0.0 表为准，不以 TODO 字符串是否删除判断能力完成。
+- 当前验证到：**Mk42 可真实生成并持有服务端原生根刚体，可静置/休眠/唤醒/受力/销毁；客户端可进入炮手视图与看到模型，不建刚体。** 客户端与专用服基线日志里的轮式等无关 rigid body 是其他模组/VS 的基线活动，不是 SBW 载具迁移结果；SBW 自有的 B1 原生体仅 `sbw_b1_mk42_root` 一个。
 
 ## 3. 能力台账
 
@@ -120,31 +171,31 @@
 
 | 编号 | 能力 / 旧锚点 | 初始处置 | 目标归属（待实现） | 状态 | 验证证据 | 初排 |
 | --- | --- | --- | --- | --- | --- | --- |
-| CORE-01 | 模型识别、准入与扩展：`VehiclePhysicsRegistry`、`VehiclePhysicsAllowlist`、`GroundVehicleAllowlist`、`TrackedPhysicsAdmission`、`Physics.Model`/`EngineType` 推导、`RegisterVehiclePhysicsEvent` | 重写适配 | SBW 内新分派；保留公开模型枚举、JSON 覆盖、注册事件与附属模组扩展点 | 迁移中 | 2026-12-22 M0：模型枚举/JSON/注册仍可读；旧运行时分派已删；`supportsPhysics` 统一 false，原生分派待 B1 | B1 |
-| CORE-02 | 车体创建与销毁：`VehicleBody.create/place/reset/close/closeNow/closeAsync`、`closeInProgress/closeNeedsRetry`、`retryFailedCloses`、`closeVehicles`、`onLevelLoad`、失败装配标记 | 原生重写 | 每台车独立原生刚体/关节所有权，物理线程操作；异步关闭与重试按新核心重做 | 迁移中 | 2026-12-22 M0：旧 VehicleBody/VehicleTreeRuntime 删除；VehicleBody 仅余 DTO 与未实例化壳；`begin()` 显式拒绝，原生创建/关闭/重试待 B1 | B1 |
-| CORE-03 | 输入捕获与排序：`localInput/serverInput/serverMouseInput`、`DriveFrame`、`VehicleInputTiming`、`VehicleLatencyWindow`、`sampledInput`、`acknowledgeSolvedInput`、`DriveFrame.mode/awake/brake/engineActive` | 重写适配 | 保留游戏线程采样、序列号/延迟语义，驱动新后端；不能直接搬旧线程状态机 | 迁移中 | 2026-12-22 M0：VehicleInputTiming 等 DTO 保留，DriveFrame 删除；输入包在无支持时直接忽略，不再调用旧 applyMovementInput/mouseInput；新时序待 B1 | B1 |
-| CORE-04 | 每步管线：`preStep/prepare/afterSolve`、`installStepHooks`、`onArticulationSolved`、`notifySnapshotReady`、`VehicleSnapshotCadence`、`PhysicsStepProgress/SubstepStamp` 旧依赖 | 原生重写 | 新核心步进前后钩子 + 固定 60 Hz 步长契约；确认服务端/客户端各自职责 | 迁移中 | 2026-12-22 M0：旧 Spark 步进/订阅删除，无新步进钩子；VehicleSnapshotCadence 纯类暂留未接入 | B1 |
-| CORE-05 | 外力入口：`VehiclePhysics.impulse/angularImpulse/explosion/fireRecoil/applyExternalRecoil`、`TreeImpulseEvent`、`VehicleBody.impulse/angularImpulse/fireRecoil` | 原生重写 | 根刚体原生 apply impulse/torque；物理后坐滑台部分另见 `GUN-08` | 迁移中 | 2026-12-22 M0：TreeImpulses/旧队列删除；门面保留签名但无体可施、fireRecoil=false；原生 impulse/torque 待 B1 | B1/B2 |
-| CORE-06 | 姿态/速度查询：`isManaged/hasBody/currentVelocity/currentAngularVelocity/currentRotation/isGrounded/hasGroundDrive/hasBody`、`interpolatedWorldPosition`、`displayKmh/speedBlocksPerTick`、`supportsPhysics`、`shouldSuppressVanillaTeleport` | 重写适配 | 从新后端快照/双精度位姿读取，保留实体调用方语义 | 迁移中 | 2026-12-22 M0：门面签名编译通过；未装配返回 false/null/NaN，interpolatedWorldPosition 回退实体 lerp；无原生状态可读 | B1 |
-| CORE-07 | 服务端快照与客户端呈现：`VehicleSnapshotTimeline`、`VehicleSnapshot`、`present`、`acceptSnapshot`、`observeDraw`、`advancePresentation`、`renderSnapshot/renderState`、`enqueue/drainInboundSnapshots`、`managesAirRender`、`presentedTickStartRigid` | 重写适配 | 保留服务端权威、客户端纯呈现/插值；继续输出 `RigidState`/`VehiclePhysicsRenderState` 结构供渲染/HUD | 迁移中 | 2026-12-22 M0：保留 VehicleSnapshot/RigidState/渲染 DTO 与既有 fallback；旧 SnapshotPublishPolicy/timeline 删除；收/发/呈现均空操作，新缓冲待 B1 | B1 |
-| CORE-08 | 存读档与重连：`save/load/join`、`VehicleSnapshotCadence`、实体 NBT 中物理相关字段、服务器重启后恢复/重建 | 重写适配 | 新核心不序列化 Bullet 对象；仅持久化原有可恢复状态并重建装配；确认旧存档兼容边界 | 迁移中 | 2026-12-22 M0：旧 join/save/load/chunk unload 缓存删除；门面 save/load 无操作；旧存档载具按不支持拒绝，不作恢复承诺；新持久化待 B1 | B1/B7 |
-| CORE-09 | 碰撞事件与伤害：`onResolvedContact/ContactSnapshot`、`VehicleImpact`、`impacts`、`reportHullImpacts`、`onBodyEvent/onCollideProcessed`、`handlesAirImpacts`、碰撞冲量阈值 | 重写适配 | 新核心原生接触/事件回传；保留实体伤害/撞击音频等消费方；空中的分类见 `AIR-07` | 迁移中 | 2026-12-22 M0：旧接触监听/VehicleImpact/空中累加器删除；handlesAirImpacts=false；无原生接触数据，新事件桥待 B1 | B1 |
+| CORE-01 | 模型识别、准入与扩展：`VehiclePhysicsRegistry`、`VehiclePhysicsAllowlist`、`GroundVehicleAllowlist`、`TrackedPhysicsAdmission`、`Physics.Model`/`EngineType` 推导、`RegisterVehiclePhysicsEvent` | 重写适配 | SBW 内新分派；保留公开模型枚举、JSON 覆盖、注册事件与附属模组扩展点 | 迁移中 | 2026-12-22 B1-Mk42：`StaticTurretPhysicsPolicy` 精确单 ID 白名单 + FIXED 校验；`supportsPhysics/supportsPhysicsType` 只认 Mk42，`isAvailable=true` 不再被容器当全局放行。其余车型/通用准入仍待 B7。证据 §0.0 | B1 |
+| CORE-02 | 车体创建与销毁：`VehicleBody.create/place/reset/close/closeNow/closeAsync`、`closeInProgress/closeNeedsRetry`、`retryFailedCloses`、`closeVehicles`、`onLevelLoad`、失败装配标记 | 原生重写 | 每台车独立原生刚体/关节所有权，物理线程操作；异步关闭与重试按新核心重做 | 迁移中 | 2026-12-22 B1-Mk42：`VehicleBody.createServer` 服务端独占原生根体；地形就绪后离世构建/物理线程 `attachBody`；`onPostPhysicsTick` 回读；`remove`/leave/unload 幂等 detach。实测 attach/detach entity146/153，多次重进可重建；通用多车型/崩溃重试未做。见 §0.0/`build/b1-lifecycle.log` | B1 |
+| CORE-03 | 输入捕获与排序：`localInput/serverInput/serverMouseInput`、`DriveFrame`、`VehicleInputTiming`、`VehicleLatencyWindow`、`sampledInput`、`acknowledgeSolvedInput`、`DriveFrame.mode/awake/brake/engineActive` | 重写适配 | 保留游戏线程采样、序列号/延迟语义，驱动新后端；不能直接搬旧线程状态机 | 迁移中 | 2026-12-22 B1-Mk42：固定炮台无行驶输入；`localInput/serverInput/serverMouseInput` 保持空，`control` 不执行旧 `travel()`；鼠标直接瞄准走原 `TurretAngleMessage` 与逻辑 `tickTurrets`，不接物理驱动/时序队列。 | B1 |
+| CORE-04 | 每步管线：`preStep/prepare/afterSolve`、`installStepHooks`、`onArticulationSolved`、`notifySnapshotReady`、`VehicleSnapshotCadence`、`PhysicsStepProgress/SubstepStamp` 旧依赖 | 原生重写 | 新核心步进前后钩子 + 固定 60 Hz 步长契约；确认服务端/客户端各自职责 | 迁移中 | 2026-12-22 B1-Mk42：原生 100 Hz 标称子步由 Spark 驱动；根体仅用 `onPostPhysicsTick` 做已完成步回读，不建新步进框架、不恢复旧 `PhysicsStepProgress`；`VehicleSnapshotCadence` 仍未接入。过载慢放接受，不补帧。 | B1 |
+| CORE-05 | 外力入口：`VehiclePhysics.impulse/angularImpulse/explosion/fireRecoil/applyExternalRecoil`、`TreeImpulseEvent`、`VehicleBody.impulse/angularImpulse/fireRecoil` | 原生重写 | 根刚体原生 apply impulse/torque；物理后坐滑台部分另见 `GUN-08` | 迁移中 | 2026-12-22 B1-Mk42：五入口均转根体物理线程任务；实测 500000 N·s 纵向抬升/落回与横向滑移再休眠、角速度注入唤醒、真实 `Main` GunData 经 `fireRecoil` 在炮口施加根反冲（queued=true，根体位移/转动）。仅根体，无滑台/偏心炮塔串；`explosion` 仅有公式接线未实机爆点验证。证据 §0.0/`build/b1-root-smoke.txt` | B1/B2 |
+| CORE-06 | 姿态/速度查询：`isManaged/hasBody/currentVelocity/currentAngularVelocity/currentRotation/isGrounded/hasGroundDrive/hasBody`、`interpolatedWorldPosition`、`displayKmh/speedBlocksPerTick`、`supportsPhysics`、`shouldSuppressVanillaTeleport` | 重写适配 | 从新后端快照/双精度位姿读取，保留实体调用方语义 | 迁移中 | 2026-12-22 B1-Mk42：服务端有体时 velocity/angular/rotation/grounded/diagnostic 读回最新原生样本；`grounded` 以接触或已休眠作接地近似；`displayKmh/speedBlocksPerTick` 为根体速度绝对值；`interpolatedWorldPosition` 继续用实体 `xo/x` 的既有 partialTick lerp。通用语义仍待补齐 | B1 |
+| CORE-07 | 服务端快照与客户端呈现：`VehicleSnapshotTimeline`、`VehicleSnapshot`、`present`、`acceptSnapshot`、`observeDraw`、`advancePresentation`、`renderSnapshot/renderState`、`enqueue/drainInboundSnapshots`、`managesAirRender`、`presentedTickStartRigid` | 重写适配 | 保留服务端权威、客户端纯呈现/插值；继续输出 `RigidState`/`VehiclePhysicsRenderState` 结构供渲染/HUD | 迁移中 | 2026-12-22 B1-Mk42：按用户决定不建自定义根体快照/序号/时间戳/缓冲；服务端 20 Hz 原版实体位置 + `BODY_Q*` 四元数同步，客户端无刚体，`Mk42Entity.usesQuaternionBody=true` 走既有 `physicsRotationO→current` slerp；解锁 `lerpTo/handleClientSync`，一 tick 跟踪+partialTick。客户端实机进入炮手视图/外部模型已验；旧 timeline API 仍空置。 | B1 |
+| CORE-08 | 存读档与重连：`save/load/join`、`VehicleSnapshotCadence`、实体 NBT 中物理相关字段、服务器重启后恢复/重建 | 重写适配 | 新核心不序列化 Bullet 对象；仅持久化原有可恢复状态并重建装配；确认旧存档兼容边界 | 迁移中 | 2026-12-22 B1-Mk42：`save/load` 不写原生对象；实体原版 NBT（含 `BodyQ*`）保存姿态，重启加载 Mk42 时从实体重建根体，曾在专用服重启后看到自动重新 attach；卸块末子步、读档损坏、旧车存档整体迁移与崩溃重连未保证。 | B1/B7 |
+| CORE-09 | 碰撞事件与伤害：`onResolvedContact/ContactSnapshot`、`VehicleImpact`、`impacts`、`reportHullImpacts`、`onBodyEvent/onCollideProcessed`、`handlesAirImpacts`、碰撞冲量阈值 | 重写适配 | 新核心原生接触/事件回传；保留实体伤害/撞击音频等消费方；空中的分类见 `AIR-07` | 迁移中 | 2026-12-22 M0 起的空桥保持不变；B1-Mk42 原生接触只驱动力学/接地采样，不直接扣血或产生旧 `VehicleImpact`，原版伤害仍走原逻辑。原生接触→伤害/音效桥待后续。 | B1 |
 | CORE-10 | 旧标记接口：`VehicleEntity`、`TurretWreckEntity` 的 `PhysicsVehicle`、`SkipDefaultPawn`；旧 `BodyRuntime`/`PhysicsJoints` 调用 | 废止 | 旧标记为 1.4.8 发现机制残留，2.0.0 无对应符号；已删除两处 supertypes，不保留假接口/无需替代标记；准入改由显式门面门控 | 已验证 | 2026-12-22 M0：两实体移除旧 import/supertype，compileKotlin/compileJava 通过；源码旧标记 0；运行不再由旧标记发现或驱动 | B1 |
-| CORE-11 | 诊断与调试面：`diagnostic()`、`observeStability/stabilityObservation`、`debugSupportSummary`、碰撞/地形调试输出、`SbwTestCommand` | 待定 | 保留诊断能力的最小集合，逐项决定迁移或废止；`MIGRATION-TODO` 不得留到收尾 | 迁移中 | 2026-12-22 M0：diagnostic/stabilityObservation 保留为 null；旧 debug capture/runtime 删除；TrackedTerrainDebugService 明确返回不可用，网络包/渲染器保留编译但无数据源 | B1/B7 |
+| CORE-11 | 诊断与调试面：`diagnostic()`、`observeStability/stabilityObservation`、`debugSupportSummary`、碰撞/地形调试输出、`SbwTestCommand` | 待定 | 保留诊断能力的最小集合，逐项决定迁移或废止；`MIGRATION-TODO` 不得留到收尾 | 迁移中 | 2026-12-22 B1-Mk42：`diagnostic` 返回服务端根位姿/速度/active/grounded/status/box数/质量；`/superbwarfare sbwtest physics status / impulse / angular / recoil` 为 OP 根体诊断；`observeStability/stabilityObservation` 仍空。旧 debug 服务仍不可用。 | B1/B7 |
 | CORE-12 | 甲板/外部世界耦合：`DeckMotion.attachHull`、`VsVehicleBridge`、`VsVehicleEvents`、`VehicleShipReaction`、甲板/船体同步、`VehicleDeckSpace/Sync` 外部调用 | 待定 | 无 Valkyrien 时保持安全退化；有集成时用新核心提位姿/速度；不得因物理换核破坏甲板承载逻辑 | 迁移中 | 2026-12-22 M0：VsVehicleBridge/旧 hull 事件 hook 删除；DeckMotion 纯速度场/grip 保留；DeckMotionTest/VehicleDeckSpaceTest/VehicleDeckSyncTest 共 17 测通过；新旧核心甲板提位姿尚未接入 | B1/B5 |
 
 ### 3.2 根刚体、碰撞与表现（HULL）
 
 | 编号 | 能力 / 旧锚点 | 初始处置 | 目标归属（待实现） | 状态 | 验证证据 | 初排 |
 | --- | --- | --- | --- | --- | --- | --- |
-| HULL-01 | 碰撞形状：`resolveLocalCollisionParts`、`compoundBoxShape`、`CollisionPart`、`OBB`→本地盒、`FallbackHullSize/Center`、缺省碰撞盒、炮塔/机翼等子体碰撞归属 | 原生重写 | 车体碰撞盒挂根刚体，可动子体碰撞盒挂各自刚体；常规子体自碰撞走同 owner/零组过滤，例外才管理 ignore | 迁移中 | 2026-12-22 M0：旧 VehiclePhysics/VehicleBody/Vs 碰撞盒与多体建形删除；CollisionPart/VehiclePhysicsSpec DTO 保留；未创建任何原生碰撞形状 | B1 |
-| HULL-02 | 质量、惯量与重心：`VehicleMassPlan`、`centerOfMassOffset`、`mass`→kg、`half/localCenter/pivot`、`MassFraction` 分配 | 重写/复用数学 | 根刚体质量惯量按新质量计划分配；保留质量闭合校验，降级后的质量分配规则写决定 | 迁移中 | 2026-12-22 M0：VehicleMassPlan 纯计划代码保留并可编译；旧壳/运行时从未创建刚体，原生质量惯量分配待 B1 | B1 |
-| HULL-03 | 刚体材质与休眠：摩擦、弹性、线性/角阻尼、重力、CCD、休眠阈值、`activate`/唤醒 | 原生重写 | 新 `PhysicsRigidBody` 原生参数；外力/伺服时显式唤醒策略由 SBW 决定 | 迁移中 | 2026-12-22 M0：旧材质/休眠/阻尼参数写入删除；门面 begin 永不装配，无原生刚体参数可验 | B1 |
-| HULL-04 | 位姿与枢轴：`publishHullPose`、`applyHullPose`、`center/origin`、`initial RigidState`、`PreserveEntityAngles`、`VehiclePoseGuard`、客户端实体表现 | 原生重写 | 双精度位姿与实体表现解耦；固定炮台原朝向保留语义按真实模型检查 | 迁移中 | 2026-12-22 M0：RigidState/VehicleSnapshot DTO 保留；未发布原生位姿，interpolatedWorldPosition 走既有实体 lerp fallback；新枢轴映射待 B1 | B1 |
-| HULL-05 | 碰撞组与 owner：`PhysicsHost owner`、`collisionGroup`、`collideWithOwnerGroups`、与地形/其他载具/抛射物/可推动物体碰撞；同 owner 不相撞、例外 ignore 管理 | 原生重写 | 每台车/装配共用稳定 owner 与明确碰撞掩码；不得依赖旧 `CollisionGroups` 数值或默认规则 | 迁移中 | 2026-12-22 M0：旧 CollisionGroups/owner/多体碰撞代码删除；未分配新原生 owner/掩码/碰撞组，原生语义待 B1 | B1 |
-| HULL-06 | 地面支撑与稳定辅助：`GroundDynamicsControl`、`stabilizeGroundAngularVelocity`、`VehiclePoseGuard`、`GroundVehicleLayout`、根刚体扶正/阻尼/防倾 | 允许降级 | 简化到原生力/力矩/稳定约束；按固定炮台先验证再轮式/履带复用，不追求旧自定义求解保真 | 迁移中 | 2026-12-22 M0：GroundDynamicsControl 仅保留坡顶/卸载纯数学；旧 MultiBodyAttachment 阻尼行写入删除；未接新原生扶正/阻尼 | B1/B4 |
-| HULL-07 | 接地/睡眠/唤醒稳定性观测：静置落地、受冲量、休眠后外力唤醒、跨卸载重启；`VehicleMotionWindow`、稳定观察 | 原生重写 | 新后端的静置/受扰/重启门槛与诊断 | 迁移中 | 2026-12-22 M0：observeStability/stabilityObservation 保留 null 返回，旧观测实现删除；只验证了拒绝门（真实载具三型均不保留实体），静置/冲量/重启观测待 B1 | B1 |
-| HULL-08 | 特殊刚体交互：爆炸/撞击推动、可推动实体、甲板承载、水下/浮力对根体、抛射物反作用 | 待定 | 逐项在对应域登记；外力统一走 `CORE-05`，船体浮力见 `SHIP-01` | 迁移中 | 2026-12-22 M0：爆炸/冲量/后坐门面全为空操作；DeckMotion 仅保留速度采样纯数学；特殊交互原生实现随 B1/B5 逐项恢复 | B1/B5 |
+| HULL-01 | 碰撞形状：`resolveLocalCollisionParts`、`compoundBoxShape`、`CollisionPart`、`OBB`→本地盒、`FallbackHullSize/Center`、缺省碰撞盒、炮塔/机翼等子体碰撞归属 | 原生重写 | 车体碰撞盒挂根刚体，可动子体碰撞盒挂各自刚体；常规子体自碰撞走同 owner/零组过滤，例外才管理 ignore | 迁移中 | 2026-12-22 B1-Mk42：仅 Mk42 的 `obb_body` 绑定四盒→`CompoundCollisionShape` 四子盒挂根体（含旋转/居中）；旧通用 resolver 不恢复；`obb_turret`/`obb_barrel` 未进动力学体，仍是显示/既有命中 OBB。实测原生体 4 boxes。证据 §0.0 | B1 |
+| HULL-02 | 质量、惯量与重心：`VehicleMassPlan`、`centerOfMassOffset`、`mass`→kg、`half/localCenter/pivot`、`MassFraction` 分配 | 重写/复用数学 | 根刚体质量惯量按新质量计划分配；保留质量闭合校验，降级后的质量分配规则写决定 | 迁移中 | 2026-12-22 B1-Mk42：单根体用总重 61,400 kg；`NativeHullPlan.fromBindBoxes` 用四盒体积加权质心得 `(0,0.2038,0)`，作为 Bullet 原点并换算回实体根位姿；惯量由 Bullet 对 compound 自动计算，尚未做炮塔/炮管质量拆分或真实惯量标定。 | B1 |
+| HULL-03 | 刚体材质与休眠：摩擦、弹性、线性/角阻尼、重力、CCD、休眠阈值、`activate`/唤醒 | 原生重写 | 新 `PhysicsRigidBody` 原生参数；外力/伺服时显式唤醒策略由 SBW 决定 | 迁移中 | 2026-12-22 B1-Mk42：`StaticTurretPhysicsProfile` 写原生 friction1.2/restitution0/linearDamping0.05/angularDamping0.2/sleep thresholds0.05,0.05/CCD0.2,0.08/world gravity-9.81；实机静置后 `active=false`，冲量后唤醒再休眠。无旧扶正/稳定力矩；通用材质计划未做。 | B1 |
+| HULL-04 | 位姿与枢轴：`publishHullPose`、`applyHullPose`、`center/origin`、`initial RigidState`、`PreserveEntityAngles`、`VehiclePoseGuard`、客户端实体表现 | 原生重写 | 双精度位姿与实体表现解耦；固定炮台原朝向保留语义按真实模型检查 | 迁移中 | 2026-12-22 B1-Mk42：物理线程 `onPostPhysicsTick` 读 Dp 位置/四元数、Dp 速度；Main 线程每个服务端 tick 在 `baseTick` 写回实体 `setPos`/`physicsRotation`；根→实体用固定 COM 偏移逆变换；客户端 `BODY_Q*`→`physicsRotationO/current`→partialTick slerp，`Mk42Entity.usesQuaternionBody=true` 覆盖模型/相机/骨骼 OBB。极端角冲量下客户端看到四元数翻转；未做 `PreserveEntityAngles` 等通用策略。 | B1 |
+| HULL-05 | 碰撞组与 owner：`PhysicsHost owner`、`collisionGroup`、`collideWithOwnerGroups`、与地形/其他载具/抛射物/可推动物体碰撞；同 owner 不相撞、例外 ignore 管理 | 原生重写 | 每台车/装配共用稳定 owner 与明确碰撞掩码；不得依赖旧 `CollisionGroups` 数值或默认规则 | 迁移中 | 2026-12-22 B1-Mk42：原生体显式 `collisionGroup=Spark PHYSICS_BODY`，`collideWithGroups=TERRAIN or PHYSICS_BODY`；无 `PhysicsHost owner`，未接玩家/生物、其他载具或抛射物碰撞；实机仅验证地形支撑/滑移/休眠。 | B1 |
+| HULL-06 | 地面支撑与稳定辅助：`GroundDynamicsControl`、`stabilizeGroundAngularVelocity`、`VehiclePoseGuard`、`GroundVehicleLayout`、根刚体扶正/阻尼/防倾 | 允许降级 | 简化到原生力/力矩/稳定约束；按固定炮台先验证再轮式/履带复用，不追求旧自定义求解保真 | 迁移中 | 2026-12-22 B1-Mk42：有意不移植旧 StaticTurretSpec 扶正力矩；原生摩擦/阻尼使平台静置稳定。强 `angularImpulse(20,0,3)` 实验可把根体掀飞翻滚并落地倒置后休眠，B1 不做翻正；普通纵向/横向冲量保持近直立。轮式/履带未开始。 | B1/B4 |
+| HULL-07 | 接地/睡眠/唤醒稳定性观测：静置落地、受冲量、休眠后外力唤醒、跨卸载重启；`VehicleMotionWindow`、稳定观察 | 原生重写 | 新后端的静置/受扰/重启门槛与诊断 | 迁移中 | 2026-12-22 B1-Mk42：实机量化静置位置/速度、上行冲量抬升落回、横冲量滑移摩擦停住、休眠后原力唤醒并再休眠；样本见 `build/b1-root-smoke.txt`。接地为接触/休眠近似；`observeStability/stabilityObservation` 仍 null；chunk unload detach 由事件实现但自动 smoke 未单独观测，仅 remove/kill detach 证实。 | B1 |
+| HULL-08 | 特殊刚体交互：爆炸/撞击推动、可推动实体、甲板承载、水下/浮力对根体、抛射物反作用 | 待定 | 逐项在对应域登记；外力统一走 `CORE-05`，船体浮力见 `SHIP-01` | 迁移中 | 2026-12-22 B1-Mk42：仅根体承受 API 冲量/角增量/爆炸公式冲量/炮口反冲；没有炮塔/炮管撞击接触、甲板承载耦合、浮力或抛射物反作力。DeckMotion 仍是旧纯数学。 | B1/B5 |
 
 ### 3.3 炮塔、炮管、后坐与稳像（GUN）
 
@@ -157,7 +208,7 @@
 | GUN-05 | 炮塔/炮管/后坐/配重质量惯量：`turretMassKg/cradleMassKg/recoilMassKg`、`balanceProp`、质量计划、质心 | 复用数学/适配 | `VehicleMassPlan` 分配新刚体质量惯量；保留质量闭合校验 | 待迁移 | — | B2 |
 | GUN-06 | 瞄准驱动：`turretYaw/barrelPitch` 目标、`maxRateRadPerS/maxAccelRadPerS2/maxTorqueNm`、`TurretArticulationController`、`TurretServo`、`articulationEnabled/servoForce/massFraction`、部分物理速率限制 | 允许降级 | 原生 servo/motor + SBW 内所需限速/限力；`TurretServo` 等纯数学可复用；不再保留旧加权行状态机 | 待迁移 | — | B2 |
 | GUN-07 | 炮塔输出：`GunMountState`、`ArticulationRenderState`（yaw/pitch/recoil/recoilVel/recoilBone/blockedDirection）、`baseMotion/gunMountState/hasRecoilSlide`、客户端炮塔/炮管/后坐插值 | 重写适配 | 从新关节读取/换算为原输出字段；`recoilBone` 驱动动画，保持渲染与瞄准消费方可读 | 待迁移 | — | B2 |
-| GUN-08 | 开火物理后坐路由：`VehiclePhysics.fireRecoil`、`drivesRecoilSlide`、`hasPhysicalBarrelRecoil`、`WeaponRecoilFormula`、`applyExternalRecoil`、`useExplicitImpulse/recoilImpulseNs/recoilFactor/recoilScale/ExplosionScale`、根体反冲与滑台分配 | 重写/复用公式 | 物理后坐按新串链施加到 recoil 刚体，车体反作用由约束自然产生或显式补充；必须验证炮口动画与实际滑台一致 | 待迁移 | — | B2 |
+| GUN-08 | 开火物理后坐路由：`VehiclePhysics.fireRecoil`、`drivesRecoilSlide`、`hasPhysicalBarrelRecoil`、`WeaponRecoilFormula`、`applyExternalRecoil`、`useExplicitImpulse/recoilImpulseNs/recoilFactor/recoilScale/ExplosionScale`、根体反冲与滑台分配 | 重写/复用公式 | 物理后坐按新串链施加到 recoil 刚体，车体反作用由约束自然产生或显式补充；必须验证炮口动画与实际滑台一致 | 迁移中 | 2026-12-22 B1-Mk42：`fireRecoil/applyExternalRecoil` 复用 `WeaponRecoilFormula`，将整发冲量施加于根体炮口世界点并返回 true；诊断用真实 Main GunData 得 queued=true，根体产生位移/转动后休眠。`drivesRecoilSlide/hasPhysicalBarrelRecoil` 仍 false，无炮塔串链、无滑台/复进、未实弹开火观测。 | B2 |
 | GUN-09 | 稳定器与伺服前馈：`StabilizerType`、`aimGuns(worldAimDir/stabilizerType)`、`TurretServo`、`syncAim`、`VehicleEntity` 世界瞄准→安装系 IK、炮管/炮塔陀螺补偿、MM 前馈参考 | 重写（保留游戏性） | SBW 内部前馈/稳像适配；不可随“全部可降级”删除，不复刻旧物理稳像器全部内部实现但必须实测稳像效果 | 待迁移 | — | B3 |
 | GUN-10 | 阻挡/堵转反馈：`turretBlockedDirection`、`barrelBlockedDirection`、炮塔撞墙/卡滞、外力使炮塔被推动、无乘员时自由偏转 | 允许降级 | 原生接触/限位/外部力矩下的可接受表现；明确哪些旧精确堵转检测/方向反馈降级 | 待迁移 | — | B2 |
 | GUN-11 | 炮塔归属与分支：`TurretMechanism`、主/副炮塔哪些有物理刚体、`mainTurretRuntime`、无炮塔/`articulationEnabled=false`/无炮管/无后坐配置、无人控制与 AI/远程瞄准 | 重写适配 | 明确每个配置的物理串链长度与输出；禁止只迁主炮塔后副炮塔/无炮塔车型静默缺失 | 待迁移 | — | B2 |
@@ -373,7 +424,9 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 
 > **口径：** 从 `src/main/resources/data/superbwarfare/sbw/vehicles/*.json` 的 `EngineType`、`Physics.Model`、`Physics.Air/Tracked`、炮塔/轮组数量及 `VehiclePhysicsRegistry` 推导规则静态得出，供覆盖点名；**尚未逐个进游戏验证**。运行时还受 `allowsPhysics`、准入谓词、质量计划、`articulationEnabled`、TLC/地形资格等影响；实际路径若有出入，以复核后的新记录为准。所有行初始状态 `待迁移`，目标列写初排块族，具体行为见对应能力表。
 >
-> **2026-12-22 M0 状态：** 下列 43 行全部改为 `已停用（M0）`——旧运行时已删，所有车型均无可用物理；服务端用真实实体 `hpj_11`（固定炮台）、`turret_wreck`（炮塔残骸）、`mk_42`（另一固定炮台）验证了生成即被拒绝并移除，不代表逐车型完成验收。新增或改动车型仍须按 §6 的块验收逐个销项。
+> **2026-12-22 M0 状态：** 下列 43 行曾全部改为 `已停用（M0）`——旧运行时已删，M0 时所有车型均无可用物理；服务端用真实实体 `hpj_11`（固定炮台）、`turret_wreck`（炮塔残骸）、`mk_42`（另一固定炮台）验证了生成即被拒绝并移除，不代表逐车型完成验收。
+>
+> **2026-12-22 B1-Mk42 更新：** 仅 `mk_42` 行改为 `B1 根刚体已验证（仅根体/逻辑炮塔）`：真实生成、服务端原生 `obb_body` 四盒根刚体、静置/休眠/冲量唤醒/销毁及客户端炮手视图均已测（§0.0）；炮塔/炮管仍是逻辑关节，B2 未完成。其余 42 行保持 `已停用（M0）`，本轮还用 RCON 复测 `hpj_11`、`mle_1934`、`annihilator`、`tow`、`turret_wreck` 均仍被拒绝。
 
 | 载具 ID | 基线 EngineType / 原始特征 | 基线预期旧路径 | 主要能力组 / 目标块 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -414,7 +467,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | `bl_132` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
 | `hpj_11` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
 | `laser_tower` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `mk_42` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
+| `mk_42` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | **B1 根刚体已验证（仅根体/逻辑炮塔；B2 未做）** |
 | `mle_1934` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
 | `mortar` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（迫击炮特殊底座/驻锄接触） | HULL + GUN（可能无后坐滑台）/ B1/B2 | 已停用（M0） |
 | `tow` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（牵引/部署语义核对） | HULL + GUN、`PreserveEntityAngles` / B1/B2 | 已停用（M0） |
@@ -429,6 +482,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | --- | --- | --- |
 | 2026-12-22 | 建立初始基线台账 | 仅从 `01e805f1ca` 静态盘点上表；未改 SBW 运行逻辑，未将任何能力标为已完成。`.gitignore` 由整目录忽略 `/docs/` 改为 `/docs/*` 并显式放行本台账，使迁移文档可随代码受版本控制；`docs/changelog/` 等既有文件状态不变 |
 | 2026-12-22 | **B1-M0 检查点**：依赖切到 `spark_core:1.20.1-2.0.0`，删旧 `1.4.8` 包/旧运行时 31 文件，换显式不可用门面与统一拒绝门；新增 §0/附录 D、CORE/HULL 状态与证据、43 车型矩阵改 `已停用（M0）` | 仅完成编译/启动/明确拒绝；B1 真实固定炮台根刚体与后续物理能力**未完成**，不得把 M0 当最终交付 |
+| 2026-12-22 | **B1-Mk42 首版垂直切片**：精确 Mk42 准入；Mk42 服务端原生根刚体（`obb_body` 四盒/61,400 kg/COM 偏移/CCD/休眠）、地形就绪挂接、物理线程任务与回读、原生冲量/角增量/反冲根桥、移除清理；客户端改用原版 20 Hz + `BODY_Q*` + partialTick；新增根体诊断命令、4 项纯策略测试与 §0.0 证据 | 33 测全过、真实专用服/开发客户端实测静置、冲量抬升与滑移、再休眠、根反冲及销毁；其他 42 车型仍拒绝。明确未做 B2 炮塔/炮管物理关节、真实弹丸开火自动验收、客户端物理预测/自建快照、精确命中迁到 WorldSnapshot；通用 B1 层仍 `迁移中` |
 
 ## 附录 D　M0 删除与裁剪清单（2026-12-22）
 

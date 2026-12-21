@@ -3,13 +3,11 @@ package com.atsuishio.superbwarfare.physics
 import org.joml.Quaternionf
 
 /**
- * DTO for one chassis + running-gear + turret presentation sample.
+ * 单个底盘、行走机构与炮塔呈现采样的 DTO。
  *
- * M0 keeps the immutable shape and interpolation contract because network,
- * render and camera code still consume it. The old Spark 1.x publish policy and
- * timeline (which imported removed `PhysicsStepProgress`) were removed with the
- * old runtime. B1 will reintroduce a native 60 Hz presentation buffer under
- * `MIGRATION-TODO(CORE-07)`.
+ * 不可变数据形状与插值契约仍由网络、渲染与相机代码消费，因此保留。旧 Spark 1.x
+ * 的发布策略和时间线曾依赖已移除的 `PhysicsStepProgress`，已随旧运行时一并删除。
+ * 当前未接入独立的原生快照发布缓冲；原生根载具直接使用原版实体跟踪与四元数插值。
  */
 internal data class VehicleSnapshot(
     val rigid: RigidState,
