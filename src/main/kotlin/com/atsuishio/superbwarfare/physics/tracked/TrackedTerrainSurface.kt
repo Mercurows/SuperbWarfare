@@ -555,6 +555,8 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
     private fun key(x: Int, z: Int): Long = (x.toLong() shl 32) xor (z.toLong() and 0xffffffffL)
 
     companion object {
+        /** Former native narrowphase margin; retained as pure geometry query tolerance. */
+        private const val TERRAIN_MESH_MARGIN = 0.0001f
         const val MAX_LOW_STEP_HEIGHT_M = 0.55
         private const val MIN_STEP_HEADROOM_M = 0.65
         private const val HORIZONTAL_NORMAL_MIN_Y = 0.85f
@@ -574,6 +576,6 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
                     (plan.originY + plan.vertices[offset + 1]).toFloat(),
                     (plan.originZ + plan.vertices[offset + 2]).toFloat(),
                 )
-            }, plan.indices, TrackedTerrainMeshProxyRuntime.MESH_MARGIN)
+            }, plan.indices, TERRAIN_MESH_MARGIN)
     }
 }

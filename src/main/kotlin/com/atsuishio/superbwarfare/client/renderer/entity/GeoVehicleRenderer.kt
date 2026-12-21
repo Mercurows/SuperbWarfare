@@ -55,12 +55,9 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 import org.joml.Quaternionf
-import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
 import com.atsuishio.superbwarfare.physics.VehicleSnapshot
 import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 
 open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     EntityRenderer<T>(manager) where T : VehicleEntity, T : BasicGeoVehicleEntity {
@@ -548,28 +545,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val rightTrackRoot = instance.getBone("TrackR") ?: instance.getBone("trackR")
 
         if (trackedGear == null) {
-            val trackedId = VehicleData.getRegistryId(entity.type)
-            val data = entity.computed()
-            if (VehiclePhysicsAllowlist.modelOf(trackedId, data, entity) ==
-                VehiclePhysicsAllowlist.Model.TRACK_RUN
-            ) {
-                val hiddenBones = HIDDEN_TRACK_BONES_CACHE.computeIfAbsent(trackedId) {
-                    val embedded = data.physics.tracked
-                    val loaded = if (embedded != null) {
-                        TrackedVehicleDefinitions.load(trackedId, embedded)
-                    } else {
-                        TrackedVehicleDefinitions.load(trackedId)
-                    }
-                    if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
-                        loaded.spec.renders.values.flatMap { it.hiddenBones }
-                    } else {
-                        emptyList()
-                    }
-                }
-                if (hiddenBones.isNotEmpty()) {
-                    TrackedBeltRenderer.hideMarkers(instance, hiddenBones)
-                }
-            }
+            // M0: the compiled tracked runtime is unavailable, so no physics
+            // render state can request renderer-side marker hiding. Model
+            // preparation still strips markers through TrackedModelMarkers.
             leftTrackRoot?.let { root ->
                 root.y = root.definition().pivotY() * 16f + leftSuspensionOffset
             }
@@ -842,7 +820,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
         private val WHEEL_ID_REGEX = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*")
         private val WHEEL_ID_CACHE = java.util.concurrent.ConcurrentHashMap<String, Int>(64)
-        private val HIDDEN_TRACK_BONES_CACHE = java.util.concurrent.ConcurrentHashMap<String, List<String>>(32)
 
         private fun resolveWheelOrdinal(boneName: String): Int =
             WHEEL_ID_CACHE.computeIfAbsent(boneName) { name ->

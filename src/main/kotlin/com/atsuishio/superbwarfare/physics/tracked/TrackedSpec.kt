@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
-import cn.solarmoon.spark_core.physics.SuspensionRowSpec
 import com.atsuishio.superbwarfare.physics.tracked.belt.CompiledAnimatedBelt
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
@@ -286,7 +285,7 @@ data class CompiledWheelMount(
     val limitUpM: Double,
     val limitDownM: Double,
     /** Present for a sprung road wheel. */
-    val springRow: SuspensionRowSpec? = null,
+    val springRow: CompiledSuspension? = null,
     /** Present for a tensioned idler, newtons. */
     val preloadN: Double? = null,
     /** Present for a tensioned idler, N·s/m. */

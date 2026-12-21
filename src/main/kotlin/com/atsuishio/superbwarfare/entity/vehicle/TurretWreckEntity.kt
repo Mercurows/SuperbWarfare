@@ -1,7 +1,5 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
-import cn.solarmoon.spark_core.physics.PhysicsVehicle
-import cn.solarmoon.spark_core.physics.SkipDefaultPawn
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
@@ -55,7 +53,7 @@ import org.joml.Quaterniond
 import org.joml.Quaternionf
 import kotlin.random.Random
 
-open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level), SkipDefaultPawn, PhysicsVehicle {
+open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level) {
     companion object {
         @JvmField
         val QUATERNION: EntityDataAccessor<Quaternionf> =
@@ -186,6 +184,13 @@ open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) 
         compound.putFloat("Qw", q.w())
         compound.putString("VehicleName", entityData.get(VEHICLE_NAME))
         compound.putFloat("Health", entityData.get(HEALTH))
+    }
+
+    override fun tick() {
+        // M0: turret wreck shells are part of the removed vehicle runtime; never
+        // let the legacy free-body fallback run for them.
+        if (VehiclePhysics.begin(this) == null) return
+        super.tick()
     }
 
     override fun baseTick() {

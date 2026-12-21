@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics.tracked.belt
 
-import cn.solarmoon.spark_core.physics.terrain.ExactTerrainBox
 import com.atsuishio.superbwarfare.physics.tracked.TrackedEdgeIdentity
 import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSurface
 import net.minecraft.world.phys.AABB
@@ -124,46 +123,8 @@ object BeltTerrainProbe {
         return AABB(worldMinX, worldMinY, worldMinZ, worldMaxX, worldMaxY, worldMaxZ)
     }
 
-    /**
-     * Probe [boxes] for terrain points that push into each contactable span of [spec].
-     *
-     * [maxIntrusionM] rejects ceiling geometry above the vehicle's lower reach; by
-     * default it is `spec.anchorWrapRadius` (the road-wheel radius plus half thickness),
-     * above which terrain hits the chassis hull rather than bending the lower belt.
-     */
-    fun probeBoxes(
-        spec: BeltLoopSpec,
-        droops: DoubleArray,
-        basePosition: Vec3,
-        rotation: Quaterniond,
-        planeX: Double,
-        halfWidth: Double,
-        halfThickness: Double,
-        contactMargin: Double,
-        boxes: List<ExactTerrainBox>,
-        maxIntrusionM: Double = spec.anchorWrapRadius,
-        bareLoop: BeltTautLoop? = null,
-    ): BeltProbeResult {
-        if (boxes.isEmpty()) return BeltProbeResult.EMPTY
-        val bare = bareLoop ?: BeltLoopSolver.taut(spec, droops, BeltObstacles.NONE)
-        val xMin = planeX - halfWidth
-        val xMax = planeX + halfWidth
-        val offset = halfThickness + contactMargin
 
-        // Chassis local basis in world coordinates: dot products project world -> chassis.
-        val basisX = axis(rotation, 1.0, 0.0, 0.0)
-        val basisY = axis(rotation, 0.0, 1.0, 0.0)
-        val basisZ = axis(rotation, 0.0, 0.0, 1.0)
-
-        // Reuse one corner buffer across all boxes to avoid per-box array allocations.
-        val scratch = BoxScratch()
-        val candidates = ArrayList<ProjectedVertex>(boxes.size * 6)
-        for (box in boxes) {
-            collectSlabVertices(box, basePosition, basisX, basisY, basisZ, xMin, xMax, scratch, candidates)
-        }
-        if (candidates.isEmpty()) return BeltProbeResult.EMPTY
-        return assignToSpans(bare, candidates, offset, maxIntrusionM)
-    }
+    // MIGRATION-TODO(TERRAIN-01): the native ExactTerrainBox probe returns with the new terrain snapshot.
 
     /**
      * Probe an installed Bullet [TrackedTerrainSurface] (block faces plus generated
@@ -320,92 +281,8 @@ object BeltTerrainProbe {
         return if (found) BeltProbeResult(BeltObstacles(obstaclePoints), probedBySpan) else BeltProbeResult.EMPTY
     }
 
-    /**
-     * Exact vertices of `box ∩ {xLocal in [xMin, xMax]}` projected onto `(yLocal, zLocal)`.
-     *
-     * Corner bit encoding: bit 0 = maxX, bit 1 = maxY, bit 2 = maxZ.
-     */
-    private fun collectSlabVertices(
-        box: ExactTerrainBox,
-        origin: Vec3,
-        basisX: Vec3,
-        basisY: Vec3,
-        basisZ: Vec3,
-        xMin: Double,
-        xMax: Double,
-        scratch: BoxScratch,
-        out: MutableList<ProjectedVertex>,
-    ) {
-        val wx = scratch.wx
-        val wy = scratch.wy
-        val wz = scratch.wz
-        val lx = scratch.lx
-        val ly = scratch.ly
-        val lz = scratch.lz
-        var minLocalX = Double.POSITIVE_INFINITY
-        var maxLocalX = Double.NEGATIVE_INFINITY
-        val ox = origin.x
-        val oy = origin.y
-        val oz = origin.z
-        val bxx = basisX.x
-        val bxy = basisX.y
-        val bxz = basisX.z
-        for (corner in 0..7) {
-            val x = if (corner and 1 == 0) box.minX else box.maxX
-            val y = if (corner and 2 == 0) box.minY else box.maxY
-            val z = if (corner and 4 == 0) box.minZ else box.maxZ
-            wx[corner] = x
-            wy[corner] = y
-            wz[corner] = z
-            val px = (x - ox) * bxx + (y - oy) * bxy + (z - oz) * bxz
-            lx[corner] = px
-            if (px < minLocalX) minLocalX = px
-            if (px > maxLocalX) maxLocalX = px
-        }
-        // Fast reject: box lies completely outside the belt's lateral slab.
-        if (maxLocalX < xMin || minLocalX > xMax) return
 
-        val byx = basisY.x
-        val byy = basisY.y
-        val byz = basisY.z
-        val bzx = basisZ.x
-        val bzy = basisZ.y
-        val bzz = basisZ.z
-        for (corner in 0..7) {
-            val dx = wx[corner] - ox
-            val dy = wy[corner] - oy
-            val dz = wz[corner] - oz
-            val py = dx * byx + dy * byy + dz * byz
-            val pz = dx * bzx + dy * bzy + dz * bzz
-            ly[corner] = py
-            lz[corner] = pz
-            if (lx[corner] in xMin..xMax) {
-                out += ProjectedVertex(py, pz, Vec3(wx[corner], wy[corner], wz[corner]))
-            }
-        }
-        // Box edges that cross either boundary plane of the lateral slab.
-        for (edge in 0 until BOX_EDGES.size step 2) {
-            val a = BOX_EDGES[edge]
-            val b = BOX_EDGES[edge + 1]
-            val xa = lx[a]
-            val xb = lx[b]
-            val spanX = xb - xa
-            if (spanX == 0.0) continue
-            for (plane in 0..1) {
-                val boundary = if (plane == 0) xMin else xMax
-                if ((xa - boundary) * (xb - boundary) >= 0.0) continue
-                val t = (boundary - xa) / spanX
-                val py = ly[a] + (ly[b] - ly[a]) * t
-                val pz = lz[a] + (lz[b] - lz[a]) * t
-                val world = Vec3(
-                    wx[a] + (wx[b] - wx[a]) * t,
-                    wy[a] + (wy[b] - wy[a]) * t,
-                    wz[a] + (wz[b] - wz[a]) * t,
-                )
-                out += ProjectedVertex(py, pz, world)
-            }
-        }
-    }
+    // MIGRATION-TODO(TERRAIN-01): collectSlabVertices was fed by the removed ExactTerrainBox query.
 
     /**
      * Exact endpoints of `segment(a, b) ∩ {xLocal in [xMin, xMax]}` projected onto `(yLocal, zLocal)`.

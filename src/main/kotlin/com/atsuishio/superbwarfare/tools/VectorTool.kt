@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.tools
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.mojang.math.Axis
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth

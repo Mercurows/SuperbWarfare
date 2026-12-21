@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
-import cn.solarmoon.spark_core.physics.terrain.TerrainRevisionToken
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
@@ -16,6 +15,16 @@ import kotlin.math.sqrt
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.floor
+
+/**
+ * SBW-local terrain geometry revision identity. The old Spark 1.x token was a
+ * runtime cache handle; M0 keeps only the immutable hash needed by pure mesh
+ * planning DTOs.
+ *
+ * MIGRATION-TODO(TERRAIN-01): bind this to the new world-snapshot revision when
+ * native tracked terrain reads are implemented.
+ */
+data class TrackedTerrainRevisionToken(val hash: Long)
 
 /**
  * Vehicle terrain policy.
@@ -1172,7 +1181,7 @@ class TerrainMeshPlan(
     /** Runtime generation that issued the request. */
     val runtimeGeneration: Long = -1L,
     /** Full section identity; null is allowed for standalone geometry tests only. */
-    val terrainRevision: TerrainRevisionToken? = null,
+    val terrainRevision: TrackedTerrainRevisionToken? = null,
     /**
      * Heading bucket the ramp gate used. `-1` means the plan was built without
      * a vehicle gate and may contain a ramp in every world direction.
@@ -1209,7 +1218,7 @@ class TerrainMeshPlan(
     internal val surface get() = geometry.surface
 
     /** Reuse only immutable geometry. The consumer must see the new request's revision and order. */
-    internal fun forRequest(revision: TerrainRevisionToken, request: Long, generation: Long) = TerrainMeshPlan(
+    internal fun forRequest(revision: TrackedTerrainRevisionToken, request: Long, generation: Long) = TerrainMeshPlan(
         originX, originY, originZ, vertices, indices, ramps, wallQuadCount, triangleCount, contentHash,
         complete, region, revision.hash, request, generation, revision, rampHeadingBucket, rampTriangles,
         corners, joins, blends, rampSpeedBand, rampPivotDirection, panels, hasRampCandidates,

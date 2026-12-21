@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
-import cn.solarmoon.spark_core.physics.terrain.TerrainRevisionToken
 import it.unimi.dsi.fastutil.floats.FloatArrayList
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.ints.IntArrayList
@@ -145,7 +144,7 @@ object TrackedTerrainMeshPlanner {
         requestId: Long = -1L,
         runtimeGeneration: Long = -1L,
         complete: Boolean = true,
-        terrainRevision: TerrainRevisionToken? = null,
+        terrainRevision: TrackedTerrainRevisionToken? = null,
         /** Vehicle pose constrains clearance and local toe lengths on the world sheet. */
         rampGate: RampGate? = null,
         reusePanels: ((List<TerrainRampPanel>) -> TerrainMeshPlan?)? = null,

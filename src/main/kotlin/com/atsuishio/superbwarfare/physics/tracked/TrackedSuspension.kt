@@ -1,7 +1,5 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
-import cn.solarmoon.spark_core.physics.PhysicsSuspensionRow
-import cn.solarmoon.spark_core.physics.SuspensionRowSpec
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -16,9 +14,8 @@ import kotlin.math.sqrt
  * whole compiled [CompiledSuspension] rather than copying a subset of its fields,
  * so an audit can never drift from what the runtime will use.
  *
- * The row is bilateral. [SuspensionRowSpec] returns a signed force: positive in
- * compression, negative in droop. A one-way clamp is not an acceptable
- * simplification, because it would delete the restoring force at full droop.
+ * M0 keeps the compiled station/audit data. Native joint row adaptation and the
+ * droop-force check return with the new native spring layer in B6.
  *
  * This is still pure data. It creates no Bullet object and can be produced on
  * any thread.
@@ -93,25 +90,6 @@ data class CompiledSuspensionStation(
         get() = chassisPivot.distanceToSqr(wheelCenter) < PIVOT_TOLERANCE_SQR &&
             wheelPivot.lengthSqr() < PIVOT_TOLERANCE_SQR
 
-    /**
-     * Adapt to the core's vehicle-agnostic row primitive.
-     *
-     * Every value comes from the compiled row, including the bump stop shape, so
-     * changing `BumpStopStart` or `BumpStopExponent` in the vehicle JSON reaches
-     * the force law instead of being replaced by a constant.
-     */
-    fun toRowSpec(): SuspensionRowSpec = SuspensionRowSpec(
-        stationMassKg = stationMassKg.toFloat(),
-        travelUpM = travelUpM.toFloat(),
-        travelDownM = travelDownM.toFloat(),
-        stiffnessNPerM = stiffnessNPerM.toFloat(),
-        compressionDampingNsPerM = compressionDampingNsPerM.toFloat(),
-        reboundDampingNsPerM = reboundDampingNsPerM.toFloat(),
-        maxForceN = maxForceN.toFloat(),
-        bumpStopStart = bumpStopStart.toFloat(),
-        bumpStopExponent = bumpStopExponent.toFloat(),
-    )
-
     companion object {
         /** Gravity the audit assumes, m/s². Must match the physics world. */
         const val GRAVITY = 9.81
@@ -153,10 +131,8 @@ data class SuspensionAudit(
 ) {
     val stationCount: Int get() = stations.size
 
-    /** True when every row produces a restoring force in droop. */
-    val bilateralRecovery: Boolean
-        get() = stations.isNotEmpty() &&
-            stations.all { station -> PhysicsSuspensionRow.droopRestoringForceN(station.toRowSpec()) < 0f }
+    // MIGRATION-TODO(TRACK-03): bilateral native-spring recovery is verified after
+    // the native spring row replaces the removed PhysicsSuspensionRow helper.
 }
 
 object TrackedSuspensionCompiler {

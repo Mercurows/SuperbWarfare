@@ -151,7 +151,9 @@ bin/
 /.agents/
 /AGENTS.md
 /.opencode/
-/docs/
+# /docs 主要是本地调研/测试记录；迁移台账需随代码评审和销项，单独放行。
+/docs/*
+!/docs/physics_migration_ledger.md
 /records/
 /tools/physics/RESULTS-*.md
 /tools/client-test/mods/

@@ -1,7 +1,5 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
-import cn.solarmoon.spark_core.physics.PhysicsVehicle
-import cn.solarmoon.spark_core.physics.SkipDefaultPawn
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
@@ -148,7 +146,7 @@ import kotlin.math.*
 
 open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEntityType, pLevel),
     VehiclePropertyModifier, HasCustomInventoryScreen, OBBEntity, BasicGeoVehicleEntity, IBvrSyncableEntity,
-    IEntityAdditionalSpawnData, SkipDefaultPawn, PhysicsVehicle {
+    IEntityAdditionalSpawnData {
 
     val anim: VehicleAnimationInstance<VehicleEntity>? =
         if (pLevel.isClientSide) VehicleAnimationInstance.create(this) else null
@@ -4014,6 +4012,15 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return controller
     }
 
+    override fun tick() {
+        // M0 central unavailable gate: no migrated native body exists, and the
+        // legacy non-physics movement path must not run for a vehicle. `begin`
+        // reports the explicit unsupported reason and removes the entity.
+        // MIGRATION-TODO(CORE-02): replace with native root-body attach in B1.
+        if (VehiclePhysics.begin(this) == null) return
+        super.tick()
+    }
+
     override fun baseTick() {
         // Previous-tick rotation must be captured before the physics pose is
         // applied. Vanilla baseTick copies the *current* rotation into yRotO/xRotO,
@@ -4023,7 +4030,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val previousPitch = xRot
         this.prevRoll = this.roll
         this.physicsRotationO = this.physicsRotation?.let { Quaternionf(it) }
-        VehiclePhysics.begin(this)
         refreshBoundsMode()
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()

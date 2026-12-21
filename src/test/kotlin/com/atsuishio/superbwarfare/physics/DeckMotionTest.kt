@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
-import com.atsuishio.superbwarfare.physics.wheeled.WheeledTreeRuntime.ContactSum
+import com.atsuishio.superbwarfare.physics.wheeled.ContactSum
 import net.minecraft.world.phys.Vec3
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

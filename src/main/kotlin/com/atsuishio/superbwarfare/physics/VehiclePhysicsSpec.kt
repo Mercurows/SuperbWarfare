@@ -7,7 +7,6 @@ import org.joml.Quaternionf
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.ground.ResolvedGroundTransmissionSpec
 import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec
 import com.atsuishio.superbwarfare.physics.turret.StaticTurretSpec
 import com.atsuishio.superbwarfare.physics.water.AmphibiousWaterSpec
 import com.atsuishio.superbwarfare.physics.water.ShipPhysicsSpec
@@ -185,12 +184,8 @@ data class VehiclePhysicsSpec(
     /** Barrel recoil slide; null keeps the barrel a single pitch body with no slide. */
     val barrelRecoil: BarrelRecoilSpec? = null,
     val trackAnimationLength: Float = 100f,
-    /**
-     * Compiled S2 running gear, present only for tracked vehicles whose
-     * definition compiled cleanly. Null means the vehicle stays outside the
-     * tracked path rather than silently falling back to wheeled suspension.
-     */
-    val trackedSpec: TrackedVehicleSpec? = null,
+    // MIGRATION-TODO(TRACK-01): compiled tracked running gear returns with the
+    // native tracked topology. M0 carries no multibody tree.
     /**
      * 空中载具（直升机、固定翼、超轻机、无人机与飞艇）6-DOF 气动/浮力与起落架多体规格；非空中载具为 null。
      */

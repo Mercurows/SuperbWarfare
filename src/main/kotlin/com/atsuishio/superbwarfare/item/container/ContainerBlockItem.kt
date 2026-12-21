@@ -78,6 +78,12 @@ class ContainerBlockItem : BlockItem(ModBlocks.CONTAINER.get(), Properties().sta
         // TODO 打开空间检测，优化这部分代码
         if (tag == null || entityType == null) return false
         val level = context.level
+        // M0: vehicle containers stay unusable until a migrated native runtime
+        // exists. Refuse before creating the entity or consuming the item.
+        if (!com.atsuishio.superbwarfare.physics.VehiclePhysics.isAvailable()) {
+            com.atsuishio.superbwarfare.physics.VehiclePhysics.notifyUnavailable(context.player)
+            return false
+        }
         if (level.isClientSide) return true
         val entity = entityType.create(level) ?: return false
 
