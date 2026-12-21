@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": {
+      "item": "superbwarfare:cemented_carbide_ingot"
+    },
+    "b": {
+      "item": "superbwarfare:large_battery_pack"
+    },
+    "c": {
+      "item": "superbwarfare:charging_station"
+    },
+    "u": {
+      "tag": "forge:storage_blocks/uranium"
+    }
+  },
+  "pattern": [
+    "aba",
+    "ucu",
+    "aba"
+  ],
+  "result": {
+    "item": "superbwarfare:nuclear_charging_station"
+  },
+  "show_notification": true
+}

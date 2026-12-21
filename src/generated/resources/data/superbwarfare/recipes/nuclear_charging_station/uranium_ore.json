@@ -1,0 +1,12 @@
+{
+  "type": "superbwarfare:nuclear_charging_station",
+  "count": 4,
+  "duration": 800,
+  "energy": 512,
+  "ingredient": {
+    "tag": "forge:ores/uranium"
+  },
+  "result": {
+    "item": "superbwarfare:yellow_cake"
+  }
+}

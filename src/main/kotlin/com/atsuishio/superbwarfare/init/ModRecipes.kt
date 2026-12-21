@@ -22,6 +22,16 @@ object ModRecipes {
         DeferredRegister.create(ForgeRegistries.RECIPE_TYPES, Mod.MODID)
 
     @JvmField
+    val NUCLEAR_CHARGING_SERIALIZER: RegistryObject<RecipeSerializer<NuclearChargingRecipe>> =
+        RECIPE_SERIALIZERS.register("nuclear_charging_station") { NuclearChargingRecipe.Serializer() }
+
+    @JvmField
+    val NUCLEAR_CHARGING_TYPE: RegistryObject<RecipeType<NuclearChargingRecipe>> =
+        RECIPE_TYPES.register("nuclear_charging_station") {
+            RecipeType.simple(Mod.loc("nuclear_charging_station"))
+        }
+
+    @JvmField
     val POTION_MORTAR_SHELL_SERIALIZER: RegistryObject<RecipeSerializer<PotionMortarShellRecipe>> =
         RECIPE_SERIALIZERS.register("potion_mortar_shell") {
             SimpleCraftingRecipeSerializer { id, category ->
