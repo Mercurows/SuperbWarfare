@@ -138,7 +138,7 @@
       "ExplosionDamage": 72,
       "ExplosionRadius": 12,
       "Spread": 0,
-      "HeatPerShoot": 50,
+      "HeatPerShoot": 34,
       "NaturalCooldown": 1,
       "AmmoCostPerShoot": 100000,
       "AmmoType": [
@@ -172,7 +172,7 @@
             "RPM": 1200,
             "Velocity": 6000000000,
             "Damage": 15,
-            "HeatPerShoot": 2,
+            "HeatPerShoot": 1.02,
             "AmmoCostPerShoot": 5000,
             "ExplosionDamage": 0,
             "ExplosionRadius": 0,

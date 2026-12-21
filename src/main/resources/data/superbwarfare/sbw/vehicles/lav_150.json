@@ -163,7 +163,7 @@
       "ProjectileLife": 40,
       "RecoilForce": 0.55,
       "Spread": 0.5,
-      "HeatPerShoot": 7,
+      "HeatPerShoot": 3.13,
       "NaturalCooldown": 1,
       "Crosshair": "@VehicleUsApc",
       "CrosshairColor": "0x66FF00",
@@ -232,7 +232,7 @@
       "BypassesArmor": 0.3,
       "Velocity": 30,
       "RecoilForce": 0.1,
-      "HeatPerShoot": 4,
+      "HeatPerShoot": 2.05,
       "NaturalCooldown": 1,
       "AmmoType": "@RifleAmmo",
       "ShootPos": {

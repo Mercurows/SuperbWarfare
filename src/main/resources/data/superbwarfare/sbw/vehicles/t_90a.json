@@ -204,7 +204,7 @@
       "DefaultFireMode": "Auto",
       "AvailableFireModes": "Auto",
       "DefaultZoom": 3,
-      "HeatPerShoot": 4,
+      "HeatPerShoot": 2.05,
       "NaturalCooldown": 1,
       "CrosshairColor": "0xFFC700",
       "AmmoType": "@RifleAmmo",
@@ -253,7 +253,7 @@
       "BypassesArmor": 0.6,
       "Velocity": 25,
       "RecoilForce": 0.05,
-      "HeatPerShoot": 5,
+      "HeatPerShoot": 2.4,
       "NaturalCooldown": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {

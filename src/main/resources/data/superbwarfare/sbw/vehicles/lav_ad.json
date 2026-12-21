@@ -269,7 +269,7 @@
       "ProjectileLife": 20,
       "Spread": 0.75,
       "RecoilForce": 0.5,
-      "HeatPerShoot": 1.4,
+      "HeatPerShoot": 0.654,
       "NaturalCooldown": 0.75,
       "Crosshair": "@VehicleCommonGunDynamic",
       "CrosshairColor": "0x66FF00",

@@ -104,7 +104,7 @@
       "BypassesArmor": 0.6,
       "Velocity": 22,
       "RecoilForce": 0.1,
-      "HeatPerShoot": 5,
+      "HeatPerShoot": 2.4,
       "NaturalCooldown": 1,
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",

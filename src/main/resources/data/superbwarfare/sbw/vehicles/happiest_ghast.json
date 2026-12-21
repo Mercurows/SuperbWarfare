@@ -122,7 +122,7 @@
       "Damage": 65,
       "ExplosionDamage": 8,
       "ExplosionRadius": 2,
-      "HeatPerShoot": 3.5,
+      "HeatPerShoot": 1.52,
       "NaturalCooldown": 1,
       "RecoilForce": 0.06,
       "Spread": 0.25,

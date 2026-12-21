@@ -88,7 +88,7 @@
       "Velocity": 25,
       "Damage": 15,
       "BypassesArmor": 0.8,
-      "HeatPerShoot": 1.2,
+      "HeatPerShoot": 0.7,
       "NaturalCooldown": 0.5,
       "Spread": 0.5,
       "RecoilForce": 0.1,

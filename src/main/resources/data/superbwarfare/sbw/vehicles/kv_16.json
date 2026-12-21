@@ -51,7 +51,7 @@
       "RPM": 600,
       "Velocity": 22,
       "Damage": 40,
-      "HeatPerShoot": 5,
+      "HeatPerShoot": 3.04,
       "NaturalCooldown": 1,
       "BypassesArmor": 0.6,
       "Spread": 0.5,

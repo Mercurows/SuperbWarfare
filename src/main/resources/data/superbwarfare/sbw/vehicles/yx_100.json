@@ -350,7 +350,7 @@
       "BypassesArmor": 0.6,
       "Velocity": 22,
       "RecoilForce": 0.05,
-      "HeatPerShoot": 5,
+      "HeatPerShoot": 2.4,
       "NaturalCooldown": 1,
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
@@ -390,7 +390,7 @@
       "ExplosionRadius": 2,
       "RecoilForce": 0.45,
       "Spread": 0.5,
-      "HeatPerShoot": 6,
+      "HeatPerShoot": 2.1,
       "NaturalCooldown": 1,
       "Crosshair": "@VehicleUsApc",
       "CrosshairColor": "0x00ff66",
