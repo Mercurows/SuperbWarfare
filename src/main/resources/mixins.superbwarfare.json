@@ -46,6 +46,7 @@
     "LightTextureAccessor",
     "LivingEntityRendererMixin",
     "LocalPlayerMixin",
+    "LumenFxRenderStageMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",
