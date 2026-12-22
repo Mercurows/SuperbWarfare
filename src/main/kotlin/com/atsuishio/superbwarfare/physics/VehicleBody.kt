@@ -1457,7 +1457,7 @@ internal class VehicleBody(
                 }
             }
             clientRenderTarget?.let { target ->
-                clientRenderCurrent = (clientRenderCurrent ?: target).interpolate(target, .35f, spec.trackAnimationLength)
+                clientRenderCurrent = (clientRenderCurrent ?: target).interpolate(target, .35f)
             }
             return
         }

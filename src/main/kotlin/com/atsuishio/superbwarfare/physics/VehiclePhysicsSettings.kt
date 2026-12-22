@@ -40,29 +40,6 @@ data class VehiclePhysicsSettings(
     @SerialName("SuspensionSideOffset") val suspensionSideOffset: Float = 0.72f,
     @SerialName("SuspensionVisualScale") val suspensionVisualScale: Float = 1f,
     @SerialName("SuspensionVisualMaxOffset") val suspensionVisualMaxOffset: Float = .3f,
-    @SerialName("TrackPhaseScale") val trackPhaseScale: Float = 1f,
-    @SerialName("TrackRollingResistance") val trackRollingResistance: Float = .015f,
-    /** Reserved from authored mass for the two continuous support plates. */
-    @SerialName("TrackSupportMassFraction") val trackSupportMassFraction: Float = .08f,
-    /** Explicit whole-side sprung-mode ratios, converted to SI c=2*zeta*m*omega.
-     * WHEEL retains its existing per-wheel SI compression/rebound coefficients.
-     */
-    @SerialName("TrackCompressionDampingRatio") val trackCompressionDampingRatio: Float = .65f,
-    @SerialName("TrackReboundDampingRatio") val trackReboundDampingRatio: Float = .45f,
-    /** Hard per-side suspension row limit in N, never raised to fit weight.
-     * Bump-stop/contact constraints remain separate from the elastic/viscous row.
-     */
-    @SerialName("TrackMaxSuspensionForce") val trackMaxSuspensionForce: Float = 1_000_000f,
-    /** Authored pivot/turn limiter: the differential steering tracks this yaw
-     * rate (rad/s) instead of a raw differential demand, so a tracked vehicle
-     * can never spin up to friction-saturation. */
-    @SerialName("TrackMaxYawRate") val trackMaxYawRate: Float = .8f,
-    /** Yaw-rate error gain, relative to the track half-width. */
-    @SerialName("TrackYawResponse") val trackYawResponse: Float = 0.6f,
-    /** First-order smoothing time (s) applied to the commanded track speeds. */
-    @SerialName("TrackYawSmoothing") val trackYawSmoothing: Float = .3f,
-    /** Maximum controlled yaw-rate change in rad/s^2. */
-    @SerialName("TrackMaxYawAcceleration") val trackMaxYawAcceleration: Float = 4f,
     @SerialName("MaxSteeringTorque") val maxSteeringTorque: Float = 5_000_000f,
     @SerialName("AngularVelocityLimit") val angularVelocityLimit: Float = 6f,
     @SerialName("AngularVelocityDamping") val angularVelocityDamping: Float = 2f,

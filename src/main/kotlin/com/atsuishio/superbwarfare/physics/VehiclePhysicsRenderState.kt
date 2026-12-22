@@ -113,9 +113,6 @@ data class VehiclePhysicsRenderState(
     val rightTravel: Float = 0f,
     val leftForce: Float = 0f,
     val rightForce: Float = 0f,
-    /** Track animation phase in the vehicle's existing model-space units. */
-    val leftTrackPhase: Float = 0f,
-    val rightTrackPhase: Float = 0f,
     /** WHEEL independent projections; TRACK wheels share their side's height. */
     val wheels: List<WheelRenderState> = emptyList(),
     val grounded: Boolean = false,
@@ -130,12 +127,12 @@ data class VehiclePhysicsRenderState(
     /** 地面载具发动机当前转速（RPM）。 */
     val engineRpm: Float = 0f,
 ) {
-    fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce,
-        leftTrackPhase, rightTrackPhase, engineRpm).all(Float::isFinite) && wheels.all { it.finite() } &&
+    fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce, engineRpm).all(Float::isFinite) &&
+        wheels.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
     /** Interpolates immutable server projections on the client render thread. */
-    fun interpolate(target: VehiclePhysicsRenderState, alpha: Float, trackCycle: Float = 100f): VehiclePhysicsRenderState {
+    fun interpolate(target: VehiclePhysicsRenderState, alpha: Float): VehiclePhysicsRenderState {
         val t = alpha.coerceIn(0f, 1f)
         val previous = wheels.associateBy { it.index to it.side }
         val next = target.wheels.associateBy { it.index to it.side }
@@ -157,8 +154,6 @@ data class VehiclePhysicsRenderState(
             rightTravel = rightTravel + (target.rightTravel - rightTravel) * t,
             leftForce = leftForce + (target.leftForce - leftForce) * t,
             rightForce = rightForce + (target.rightForce - rightForce) * t,
-            leftTrackPhase = interpolatePhase(leftTrackPhase, target.leftTrackPhase, t, trackCycle),
-            rightTrackPhase = interpolatePhase(rightTrackPhase, target.rightTrackPhase, t, trackCycle),
             wheels = interpolated,
             grounded = if (t < .5f) grounded else target.grounded,
             articulation = interpolateArticulation(articulation, target.articulation, t),
@@ -194,8 +189,5 @@ data class VehiclePhysicsRenderState(
                 Math.PI.toFloat() * 2f) % (Math.PI.toFloat() * 2f) - Math.PI.toFloat()
             return from + delta * alpha
         }
-
-        private fun interpolatePhase(from: Float, to: Float, alpha: Float, cycle: Float): Float =
-            from + (((to - from + cycle * .5f) % cycle + cycle) % cycle - cycle * .5f) * alpha
     }
 }

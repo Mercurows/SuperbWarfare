@@ -9,27 +9,12 @@ data class VehicleModelBoneGroups(
     val rightWheels: List<BoneState>,
     val leftWheelsTurn: List<BoneState>,
     val rightWheelsTurn: List<BoneState>,
-    val leftTrackMove: List<BoneState>,
-    val leftTrackRot: List<BoneState>,
-    val rightTrackMove: List<BoneState>,
-    val rightTrackRot: List<BoneState>,
+    /** Authored pre-physics track-chain bones; hidden when the procedural belt is drawn. */
+    val legacyTrackBones: List<BoneState>,
     val shell: List<BoneState>,
     val flareBones: List<BoneState>,
     val dogTagBones: List<BoneState>,
 ) {
-    /**
-     * Phase spacing that distributes the authored track bones evenly across the
-     * vehicle's track animation loop. This reproduces the previously hand-tuned
-     * per-vehicle constants (for example `100 / 37 ≈ 2.70` for the ZTZ-99A and
-     * `80 / 41 ≈ 1.95` for the YX-100) directly from the model, so a track
-     * profile no longer has to be duplicated in every renderer.
-     */
-    fun derivedTrackDistance(wrapLength: Int): Float {
-        val count = maxOf(leftTrackMove.size, rightTrackMove.size)
-        if (count <= 1 || wrapLength <= 0) return 2f
-        return wrapLength.toFloat() / count
-    }
-
     companion object {
         val WHEEL_PATTERN: Pattern = Pattern.compile("^wheel(?<direction>[LR]).*$")
         val W_PATTERN: Pattern = Pattern.compile("^w_(?<direction>[lLrR]).*$")
@@ -61,10 +46,7 @@ data class VehicleModelBoneGroups(
 
             val tempShell = hashMapOf<Int, BoneState>()
 
-            val leftTrackMove = hashMapOf<Int, BoneState>()
-            val leftTrackRot = hashMapOf<Int, BoneState>()
-            val rightTrackMove = hashMapOf<Int, BoneState>()
-            val rightTrackRot = hashMapOf<Int, BoneState>()
+            val legacyTrackBones = mutableListOf<BoneState>()
 
             val flareBones = mutableListOf<BoneState>()
 
@@ -122,23 +104,7 @@ data class VehicleModelBoneGroups(
 
                 val trackMatcher = TRACK_PATTERN.matcher(name)
                 if (trackMatcher.matches()) {
-                    val isRot = trackMatcher.group("type") == "Rot"
-                    val isL = trackMatcher.group("direction") == "L"
-                    val index = trackMatcher.group("id").toInt()
-
-                    if (isRot) {
-                        if (isL) {
-                            leftTrackRot[index] = bone
-                        } else {
-                            rightTrackRot[index] = bone
-                        }
-                    } else {
-                        if (isL) {
-                            leftTrackMove[index] = bone
-                        } else {
-                            rightTrackMove[index] = bone
-                        }
-                    }
+                    legacyTrackBones += bone
                 }
 
                 val flareMatcher = FLARE_PATTERN.matcher(name)
@@ -169,10 +135,7 @@ data class VehicleModelBoneGroups(
                 rightWheels = rightWheels.sortedWith(wheelComparator),
                 leftWheelsTurn = leftWheelsTurn.sortedWith(wheelComparator),
                 rightWheelsTurn = rightWheelsTurn.sortedWith(wheelComparator),
-                leftTrackMove = leftTrackMove.toSortedMap().values.toMutableList(),
-                leftTrackRot = leftTrackRot.toSortedMap().values.toMutableList(),
-                rightTrackMove = rightTrackMove.toSortedMap().values.toMutableList(),
-                rightTrackRot = rightTrackRot.toSortedMap().values.toMutableList(),
+                legacyTrackBones = legacyTrackBones,
                 shell = tempShell.toSortedMap().values.toMutableList(),
                 flareBones = flareBones,
                 dogTagBones = dogTagBones,

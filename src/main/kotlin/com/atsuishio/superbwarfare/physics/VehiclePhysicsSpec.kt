@@ -184,7 +184,6 @@ data class VehiclePhysicsSpec(
     val initialBarrelPitch: Float = 0f,
     /** Barrel recoil slide; null keeps the barrel a single pitch body with no slide. */
     val barrelRecoil: BarrelRecoilSpec? = null,
-    val trackAnimationLength: Float = 100f,
     /**
      * Compiled S2 running gear, present only for tracked vehicles whose
      * definition compiled cleanly. Null means the vehicle stays outside the

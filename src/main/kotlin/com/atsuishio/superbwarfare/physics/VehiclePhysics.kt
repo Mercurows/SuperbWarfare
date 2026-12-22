@@ -1287,7 +1287,6 @@ object VehiclePhysics {
             initialBarrelPitch = mainTurret?.let {
                 Math.toRadians(it.pitch.coerceIn(it.minPitch, it.maxPitch).toDouble()).toFloat()
             } ?: 0f,
-            trackAnimationLength = vehicle?.getTrackAnimationLength()?.toFloat() ?: 100f,
             trackedSpec = trackedSpec,
             barrelRecoil = ArticulationResolver.barrelRecoil(trackedSpec),
             airSpec = airSpec,

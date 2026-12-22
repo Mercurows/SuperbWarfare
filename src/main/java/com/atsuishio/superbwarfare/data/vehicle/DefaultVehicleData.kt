@@ -102,14 +102,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("TrackDistanceMultiply")
     var trackDistanceMultiply: Double = 1.0
 
-    /**
-     * Optional track animation phase spacing. When absent the renderer derives
-     * the spacing from the authored track bones, so this only has to be authored
-     * for vehicles whose belts do not use evenly spaced bones.
-     */
-    @SerialName("TrackAnimationDistance")
-    var trackAnimationDistance: Double? = null
-
     @SerialName("KeepChunkLoaded")
     var keepChunkLoaded: Boolean = true
 
