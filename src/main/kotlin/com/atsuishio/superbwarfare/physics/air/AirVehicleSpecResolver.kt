@@ -18,6 +18,8 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.phys.Vec3
+import org.joml.Matrix3d
+import org.joml.Quaternionf
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
@@ -440,33 +442,50 @@ object AirVehicleSpecResolver {
         singleFallbackBox: Boolean,
         globalClearanceY: Double,
     ): CollisionPart? {
-        // 斜向安装的子部件（如斜垂尾）如本来就在高空则不做旋转近似裁剪，保留原始旋转盒
-        val nearlyAxisAligned = abs(part.rotation.w) > 0.99f && abs(part.rotation.x) < 0.1f && abs(part.rotation.z) < 0.1f
-        if (!nearlyAxisAligned) return part
+        val rot = Matrix3d().set(
+            org.joml.Quaterniond(
+                part.rotation.x.toDouble(),
+                part.rotation.y.toDouble(),
+                part.rotation.z.toDouble(),
+                part.rotation.w.toDouble(),
+            ),
+        )
+        val aabbHalfX = abs(rot.m00) * part.half.x + abs(rot.m10) * part.half.y + abs(rot.m20) * part.half.z
+        val aabbHalfY = abs(rot.m01) * part.half.x + abs(rot.m11) * part.half.y + abs(rot.m21) * part.half.z
+        val aabbHalfZ = abs(rot.m02) * part.half.x + abs(rot.m12) * part.half.y + abs(rot.m22) * part.half.z
+
+        // 0°/90°/180°/270° 轴对齐旋转盒（如 KV-16 旋转 90° 的起落架纵梁）与未旋转盒等价，均参与遮轮裁剪；
+        // 真正斜向安装的部件（如斜垂尾、机身侧斜板）若主体位于高空则保留原旋转盒，仅当整块埋入轮域底部时剔除。
+        val axisAligned90 = maxOf(abs(rot.m00), abs(rot.m10), abs(rot.m20)) > 0.99 &&
+            maxOf(abs(rot.m01), abs(rot.m11), abs(rot.m21)) > 0.99 &&
+            maxOf(abs(rot.m02), abs(rot.m12), abs(rot.m22)) > 0.99
 
         var requiredMinY = if (singleFallbackBox) globalClearanceY else Double.NEGATIVE_INFINITY
         for (st in stations) {
             val dx = abs(part.center.x - st.hubPositionInCom.x)
             val dz = abs(part.center.z - st.hubPositionInCom.z)
-            if (dx <= part.half.x + st.halfWidth + 0.12 && dz <= part.half.z + st.radius + 0.12) {
+            if (dx <= aabbHalfX + st.halfWidth + 0.12 && dz <= aabbHalfZ + st.radius + 0.12) {
                 val clearance = st.hubPositionInCom.y - st.radius * 0.25 + st.travelUp
                 requiredMinY = max(requiredMinY, clearance)
             }
         }
         if (!requiredMinY.isFinite()) return part
 
-        val origMinY = part.center.y - part.half.y
-        val origMaxY = part.center.y + part.half.y
+        val origMinY = part.center.y - aabbHalfY
+        val origMaxY = part.center.y + aabbHalfY
         if (origMinY >= requiredMinY) return part
 
         val remainingHeight = origMaxY - requiredMinY
         if (remainingHeight < MIN_COLLISION_THICKNESS_M) return null
+        if (!axisAligned90) return part
+
         val newHalfY = remainingHeight * 0.5
         val newCenterY = requiredMinY + newHalfY
         return part.copy(
-            half = Vec3(part.half.x, newHalfY, part.half.z),
-            heightFraction = newHalfY / part.half.y,
+            half = Vec3(aabbHalfX, newHalfY, aabbHalfZ),
+            heightFraction = if (aabbHalfY > 1.0e-6) newHalfY / aabbHalfY else 1.0,
             center = Vec3(part.center.x, newCenterY, part.center.z),
+            rotation = Quaternionf(),
         )
     }
 
