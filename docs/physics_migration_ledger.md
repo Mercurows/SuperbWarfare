@@ -571,7 +571,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | `lav_150` | Wheel；Turret 1/Wheel 0；Transmission | `WheeledTreeRuntime`（满足准入时） | WHEEL + GUN / B4 | 已停用（M0） |
 | `lav_25` | Wheel；Turret 1/Wheel 0；Transmission | 同上 | WHEEL + GUN / B4 | 已停用（M0） |
 | `lav_ad` | AA/Wheel；Turret 1/Wheel 0；Transmission | 同上 | WHEEL + GUN / B4 | 已停用（M0） |
-| `sodayo_pick_up` | Car/Wheel；Turret 0；Transmission | 同上 | WHEEL / B4 | 服务端 5 刚体 4 关节 + 平滑地形接触已验证（平地/转向/制动/倒车/半砖+整格台阶+2格高墙，待客户端试驾手测） |
+| `sodayo_pick_up` | Car/Wheel；Turret 0；Transmission | 同上 | WHEEL / B4 | **服务端 5 刚体 4 关节 + 平滑地形接触 + 车体惰性倾斜支撑面（上坡外推）已验证，客户端试驾已确认效果良好** |
 | `sodayo_pick_up_hmg` | Car/Wheel；Turret 1；Transmission | 同上 | WHEEL + GUN / B4 | 已停用（M0） |
 | `sodayo_pick_up_rocket` | Car/Wheel；Turret 1；Transmission | 同上 | WHEEL + GUN / B4 | 已停用（M0） |
 | `sodayo_pick_up_tow` | Car/Wheel；Turret 1；Transmission | 同上 | WHEEL + GUN / B4 | 已停用（M0） |
@@ -604,6 +604,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | 2026-12-22 | **同步上游建坡更新 `5af461af7a`**：同口径淘汰旧 `TrackedLocalTerrainController`、`WheelRampSelection` 及测试，并删除无调用方的旧网格建坡辅助 `HullPath` | 运行时代码树与上一次已验证树一致；离线 `test` 通过，台账随合并更新 |
 | 2026-12-22 | **全量固定炮台原生接入（10 款）**：记录 Mk42 客户端炮塔已由用户验证；将原生炮塔总成泛化至全部 10 款内置固定炮台/防空塔/牵引炮（支持 3/4 刚体、非零初角预旋、质量/力臂缩放伺服力矩、通用骨骼/显式/兜底 OBB 分类、自动瞄准与手轮/迫击炮伺服路由） | 离线 `test` 7 套件 / 39 测全过；超平坦专用服逐一验证 10 款挂接、休眠、伺服转向与清理，并验证 `m_1a_2`/`turret_wreck` 仍拒绝。详见 §0.0.4 |
 | 2026-12-22 | **可复用平滑地形接触层 + `sodayo_pick_up` 首款轮式试验车接入与模块化收口**：在 SBW 内抽出无载具耦合的 `SmoothTerrainContact`（完整对齐 MM `GROUND` 模式：车轮走高度场 + 低侵入抬升垫 + `ClimbWall` + 内部接缝归轴，车体走 `GROUND` 模式忽略未压入平滑面的可爬台阶尖角、防止保险杠先于车轮撞停，同时保留超高墙实体阻挡）；将物理会话拆为统一可组合基座 `VehicleBody` + `NativeBodyBuilder` + `TurretMountModule`（支持多炮塔与炮塔叠炮塔/武器站）+ `WheeledDriveModule`，删除重复会话文件与中间 `AssemblyPhysicsHost`，直接使用 `VehicleEntity` 作为 `PhysicsHost` 并覆写 `shouldCreateDefaultPhysicsBody() = false`、移除 `EntityLeaveLevelEvent` 改用 `onRemovedFromWorld()`；精简炮塔/轮式 Profile 仅保留载具级字段并直读 `VehiclePhysicsSettings`；修复撬棍客户端误删与 `AnnihilatorEntity`/`VehicleEntity.queueWeaponShot` 客户端入队服务端队列崩溃 | 离线 `test` 9 套件 / 48 测全过；隔离超平坦服 RCON 验证 `sodayo_pick_up` 真休眠（`active=false`、`sbwWorldBodies=5`/`vehicleDefaultBodies=0`）、1→2→3 挡直线加速、刹停、左转阿克曼转向、倒车、连续跨半砖+两级 1 格台阶（车体 `GROUND` 模式跳过 294 次尖角卡阻顺利登顶 `y=-57.989`）并在真 2 格高墙前 `z=30.082` 稳停、销毁零残留（`sbwWorldBodies=0`/`vehicleDefaultBodies=0`），以及 `mk_42` 回归（`sbwWorldBodies=4`/`vehicleDefaultBodies=0`）与 `truck`/`m_1a_2` 拒绝闸门；待客户端再测 |
+| 2026-12-22 | **车体 `GROUND` 模式升级为惰性单列判定 + 连续倾斜支撑面（含单侧上坡外推）**：为 `SmoothTerrainContact` 新增 `SupportBottomQuery` 与 `interpolateTiltedSupportY`，车体 `GROUND` 模式不再在 `prePhysicsTick` 全量扫地形/预建高度场，改为接触时按方块水平中心 `(bx+0.5, bz+0.5)` 查询实时前后轴倾斜支撑面（仅上坡外悬端允许有限外推、下坡端夹紧防跌入地下、平地零外推、翻车 `hullUp.y < 0.2` 自动停用），仅对该单列跑 `ClimbRange` 并在确认可爬时按需构建 `LocalHeightField`；解决短平台连续阶梯抬头时前保险杠被全局 `minY` 误判为 2 格墙卡死的问题 | 离线 `test` 9 套件 / 49 测全过；隔离超平坦服 RCON 复现 3 格短平台连续阶梯（`-60→-59→-58→-57` + 顶端真 2 格石墙），皮卡顺利连爬三级登顶 `y=-56.986` 并在真墙前 `z=21.084` 稳停；平地直撞 2 格高墙 `hIg=0` 停在 `z=11.082` 零穿模；用户客户端实机试驾确认效果良好 |
 
 ## 附录 D　M0 删除与裁剪清单（2026-12-22）
 

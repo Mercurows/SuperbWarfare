@@ -293,4 +293,48 @@ class SmoothTerrainContactTest {
         assertEquals(GroundContactResponse.ORIGINAL, tallWall.response)
         assertFalse(tallWall.grounded)
     }
+
+    @Test
+    fun `interpolateTiltedSupportY extrapolates uphill overhang without weakening flat wall or downhill valley`() {
+        // 1. 截图场景：后轴在 z=0, y=0；前轴在 z=4, y=1；车头外伸到 z=5.2 碰 y=2 台阶
+        val noseUphill = SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = 0.0, rearZ = 0.0, rearBottomY = 0.0f,
+            frontX = 0.0, frontZ = 4.0, frontBottomY = 1.0f,
+            queryWorldX = 0.0f, queryWorldZ = 5.2f,
+        )
+        // t = 5.2 / 4.0 = 1.30 -> refBottomY = 1.30（上限 1.30 + 1.05 = 2.35 >= 2.0，且 < 3.0 挡住真 2 格墙）
+        assertEquals(1.30f, noseUphill, 1e-4f)
+
+        // 2. 极远外推受 maxExtrapolationRatio 封顶（t 最多 1.45）
+        val farNose = SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = 0.0, rearZ = 0.0, rearBottomY = 0.0f,
+            frontX = 0.0, frontZ = 4.0, frontBottomY = 1.0f,
+            queryWorldX = 0.0f, queryWorldZ = 10.0f,
+        )
+        assertEquals(1.45f, farNose, 1e-4f)
+
+        // 3. 平地行驶（rear=0, front=0）：车头外推严格保持 0.0，绝不放行 2 格实墙
+        val flatNose = SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = 0.0, rearZ = 0.0, rearBottomY = 0.0f,
+            frontX = 0.0, frontZ = 4.0, frontBottomY = 0.0f,
+            queryWorldX = 0.0f, queryWorldZ = 5.5f,
+        )
+        assertEquals(0.0f, flatNose, 1e-5f)
+
+        // 4. 下坡进谷底（rear=1, front=0）：车头不往地下外推，保持 0.0，防止谷底 1 格台阶卡住车头
+        val downhillNose = SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = 0.0, rearZ = 0.0, rearBottomY = 1.0f,
+            frontX = 0.0, frontZ = 4.0, frontBottomY = 0.0f,
+            queryWorldX = 0.0f, queryWorldZ = 5.2f,
+        )
+        assertEquals(0.0f, downhillNose, 1e-5f)
+
+        // 5. 倒车上坡（rear=1, front=0）：车尾 z=-1.0 允许对称抬头外推
+        val reverseTail = SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = 0.0, rearZ = 0.0, rearBottomY = 1.0f,
+            frontX = 0.0, frontZ = 4.0, frontBottomY = 0.0f,
+            queryWorldX = 0.0f, queryWorldZ = -1.0f,
+        )
+        assertEquals(1.25f, reverseTail, 1e-4f)
+    }
 }

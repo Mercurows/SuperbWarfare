@@ -87,6 +87,14 @@ data class GroundContactDecision(
 )
 
 /**
+ * 刚体在指定世界水平坐标 `(worldX, worldZ)` 处的连续地面支撑参考底高查询（世界 Y，米）。
+ * 返回非有限值（如 `Float.NaN`）表示当前姿态停用 `GROUND` 放行（例如翻车倒扣），退回原始 Bullet 碰撞。
+ */
+fun interface SupportBottomQuery {
+    fun referenceBottomY(body: PhysicsRigidBody, worldX: Float, worldZ: Float): Float
+}
+
+/**
  * 与 Bullet / Minecraft 生命周期解耦的接触改写与双段爬坡纯数学工具。
  *
  * 核心机理（对齐 Machine-Max `CollisionHandler`）：
@@ -420,6 +428,54 @@ object SmoothTerrainContactMath {
     /** 禁用接触点时写入的极大分离距离（对齐 MM `ManifoldPoints.setDistance1(id, 5000f)`）。 */
     const val DISABLED_CONTACT_DISTANCE: Float = 5000f
 
+    /** 前后悬伸允许沿车身俯仰支撑面外推的最大轴距比例（平地时外推量恒为 0）。 */
+    const val DEFAULT_SUPPORT_EXTRAPOLATION: Double = 0.45
+
+    /** 单侧悬伸外推允许附加的最大垂直抬高量（米），防止极端抬头角度外推失真。 */
+    const val MAX_EXTRAPOLATED_LIFT_M: Float = 0.85f
+
+    /**
+     * 按前后轴轮底世界坐标与高度，计算任意世界水平点 `(queryWorldX, queryWorldZ)` 处的连续参考底高。
+     *
+     * - 轴间（`t ∈ [0, 1]`）线性插值，贴合当前车辆俯仰支撑面；
+     * - 车头/车尾悬伸段仅在“朝该悬伸方向抬升”时允许按 [maxExtrapolationRatio] 线性外推（受 [MAX_EXTRAPOLATED_LIFT_M] 封顶），
+     *   下坡端钳死在轴端底高，避免坡底谷地把参考面压到地下；
+     * - 平地行驶时 `frontBottomY == rearBottomY`，外推项严格为 0，对平地 2 格实墙保持零退化实体阻挡。
+     */
+    fun interpolateTiltedSupportY(
+        rearX: Double,
+        rearZ: Double,
+        rearBottomY: Float,
+        frontX: Double,
+        frontZ: Double,
+        frontBottomY: Float,
+        queryWorldX: Float,
+        queryWorldZ: Float,
+        maxExtrapolationRatio: Double = DEFAULT_SUPPORT_EXTRAPOLATION,
+    ): Float {
+        if (!rearBottomY.isFinite() || !frontBottomY.isFinite() ||
+            !queryWorldX.isFinite() || !queryWorldZ.isFinite()
+        ) return Float.NaN
+        val ax = frontX - rearX
+        val az = frontZ - rearZ
+        val lenSq = ax * ax + az * az
+        if (!lenSq.isFinite() || lenSq < 1.0e-4) {
+            return min(rearBottomY, frontBottomY)
+        }
+        val rawT = ((queryWorldX.toDouble() - rearX) * ax + (queryWorldZ.toDouble() - rearZ) * az) / lenSq
+        val slope = (frontBottomY - rearBottomY).toDouble()
+        val ext = maxExtrapolationRatio.coerceAtLeast(0.0)
+        val effectiveT = when {
+            rawT > 1.0 -> if (slope > 0.0) rawT.coerceAtMost(1.0 + ext) else 1.0
+            rawT < 0.0 -> if (slope < 0.0) rawT.coerceAtLeast(-ext) else 0.0
+            else -> rawT
+        }
+        val base = rearBottomY + (slope * effectiveT).toFloat()
+        val hi = maxOf(rearBottomY, frontBottomY) + MAX_EXTRAPOLATED_LIFT_M
+        val lo = min(rearBottomY, frontBottomY)
+        return base.coerceIn(lo, hi)
+    }
+
     private fun Vector3f.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite()
     private fun Vec3d.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite()
     private fun Quatd.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite() && w.isFinite()
@@ -441,7 +497,7 @@ class SmoothTerrainContact private constructor(
     val climbAssist: Boolean,
     private val horizontalHalfExtentM: Float,
     heightFieldRadius: Int,
-    private val bottomYProvider: ((PhysicsRigidBody, Float) -> Float)?,
+    private val supportBottomQuery: SupportBottomQuery?,
 ) {
     /** 兼容入口：为车轮创建带双段爬坡辅助的处理器。 */
     constructor(
@@ -453,7 +509,7 @@ class SmoothTerrainContact private constructor(
         climbAssist = true,
         horizontalHalfExtentM = radiusM,
         heightFieldRadius = DEFAULT_HEIGHT_FIELD_RADIUS,
-        bottomYProvider = null,
+        supportBottomQuery = null,
     )
 
     init {
@@ -463,11 +519,15 @@ class SmoothTerrainContact private constructor(
     }
 
     private val heightField = LocalHeightField(heightFieldRadius.coerceIn(DEFAULT_HEIGHT_FIELD_RADIUS, MAX_HEIGHT_FIELD_RADIUS))
+    /** 车轮模式预收集的可爬方块集合（供 `ClimbWall.find` 查邻列）。 */
     private val climbableBlocks = HashSet<BlockPos>(64)
+    /** 车体懒判定模式复用的单列临时集合（物理线程独占，零分配）。 */
+    private val scratchColumnBlocks = HashSet<BlockPos>(8)
 
     private var initialized = false
     private var lastCellX = Int.MIN_VALUE
     private var lastCellZ = Int.MIN_VALUE
+    private var lastRebuildBaseY = Float.NaN
     private var stepsSinceRebuild = 0
     private var cachedBottomY = Float.NaN
 
@@ -521,26 +581,31 @@ class SmoothTerrainContact private constructor(
             onPreStep(physicsLevel, body)
         },
         body.onCollidePre { event ->
-            handleCollidePre(body, event)
+            handleCollidePre(physicsLevel, body, event)
         },
         body.onCollideProcessed { event ->
             handleCollideProcessed(physicsLevel, body, event, stepSecondsProvider())
         },
     )
 
-    /** 物理步前：结算上一步接地状态、惰性重建高度场并每步刷新轮周可爬方块集合。 */
+    /** 物理步前：结算上一步接地状态；车轮刷新高度场与可爬方块集合，车体仅递增步计数并在真碰撞时懒计算。 */
     fun onPreStep(physicsLevel: PhysicsLevel, body: PhysicsRigidBody) {
         publishStepObservation()
         stepGrounded = false
         stepBestNormalY = -1f
         stepNormal.set(0f, 1f, 0f)
 
+        // 车体等懒判定模式不每步预扫 100 列地形，平地无碰撞时保持零扫描开销。
+        if (!climbAssist && supportBottomQuery != null) {
+            stepsSinceRebuild++
+            return
+        }
+
         val loc = body.getPhysicsLocationDp(Vec3d())
         if (!loc.x.isFinite() || !loc.y.isFinite() || !loc.z.isFinite()) return
         val vel = body.getLinearVelocity(Vector3f())
-        refreshTerrainData(
+        refreshWheelTerrainData(
             physicsLevel = physicsLevel,
-            body = body,
             cx = loc.x.toFloat(),
             cy = loc.y.toFloat(),
             cz = loc.z.toFloat(),
@@ -556,10 +621,11 @@ class SmoothTerrainContact private constructor(
     }
 
     /**
-     * 接触点加入流形前：仅拦截已被逻辑破坏但区块尚未重建完成的残留侵入方块；
-     * 其余地形接触一律放行给 [handleCollideProcessed] 统一分派高度场/抬升垫/立面，不提前丢弃承载面。
+     * 接触点加入流形前：拦截已逻辑移除的残留侵入方块；
+     * 车体 `GROUND` 模式按命中的方块格心查连续支撑面，若属于可爬方块且尚未压入平滑面则提前跳过尖角接触。
      */
     fun handleCollidePre(
+        physicsLevel: PhysicsLevel,
         body: PhysicsRigidBody,
         event: PhysicsBodyEvent.Collide.Pre,
     ): Boolean {
@@ -568,9 +634,12 @@ class SmoothTerrainContact private constructor(
         val pos = event.o1Point.getPositionWorld(Vector3f())
         val blockPos = BlockPos.containing(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
         if (event.o1Point.distance < 0f && terrain.isRemoved(blockPos)) return false
-        // 车体等非攀爬辅助部件（GROUND 模式，对齐 MM preProcessBlockCollision）：
-        // 若命中可爬方块但尚未压入平滑高度场表面，提前跳过尖角接触，不让车体先于车轮被台阶卡停。
-        if (!climbAssist && initialized && climbableBlocks.contains(blockPos)) {
+        if (!climbAssist) {
+            val samples = TerrainSamples(physicsLevel)
+            val locDp = body.getPhysicsLocationDp(Vec3d())
+            if (!locDp.x.isFinite() || !locDp.y.isFinite() || !locDp.z.isFinite()) return true
+            val refBottomY = resolveLazyClimbableBottomY(body, samples, blockPos) ?: return true
+            ensureHeightField(physicsLevel, samples, locDp.x.toFloat(), locDp.z.toFloat(), refBottomY)
             val result = heightField.solveContact(pos, radiusM, pos)
             if (result.penetration.isFinite() && result.penetration <= 0f) {
                 ignoredContacts++
@@ -594,9 +663,9 @@ class SmoothTerrainContact private constructor(
         if (!locDp.x.isFinite() || !locDp.y.isFinite() || !locDp.z.isFinite()) return
         val center = Vector3f(locDp.x.toFloat(), locDp.y.toFloat(), locDp.z.toFloat())
         val velocity = body.getLinearVelocity(Vector3f())
-        if (!initialized) {
-            refreshTerrainData(
-                physicsLevel, body, center.x, center.y, center.z,
+        if (climbAssist && !initialized) {
+            refreshWheelTerrainData(
+                physicsLevel, center.x, center.y, center.z,
                 if (velocity.x.isFinite()) velocity.x else 0f,
                 if (velocity.z.isFinite()) velocity.z else 0f,
                 advanceCounter = false,
@@ -633,7 +702,19 @@ class SmoothTerrainContact private constructor(
             findBlockingWall(physicsLevel, samples, center, velocity, blockPos, stepSeconds, liftPen)
         } else null
 
-        val inClimbable = blockPos != null && climbableBlocks.contains(blockPos)
+        val inClimbable = if (blockPos == null) {
+            false
+        } else if (!climbAssist && supportBottomQuery != null) {
+            val refBottomY = resolveLazyClimbableBottomY(body, samples, blockPos)
+            if (refBottomY != null) {
+                ensureHeightField(physicsLevel, samples, center.x, center.z, refBottomY)
+                true
+            } else {
+                false
+            }
+        } else {
+            climbableBlocks.contains(blockPos)
+        }
         val erpRate = if (radiusM > 0f && climbAssist && stepSeconds.isFinite() && stepSeconds > 1.0e-5f) {
             physicsLevel.world.solverInfo.contactErp() / stepSeconds
         } else 0f
@@ -844,9 +925,46 @@ class SmoothTerrainContact private constructor(
         return false
     }
 
-    private fun refreshTerrainData(
-        physicsLevel: PhysicsLevel,
+    /**
+     * 车体懒判定：按 `blockPos` 格心 `(x + 0.5, z + 0.5)` 查询连续支撑面参考底高，
+     * 仅对命中的单列运行 [ClimbRange.collect]。同一物理步内命中同一方块的所有接触点拿到的结论完全一致。
+     * 返回该列通过检查时使用的参考底高；不可爬或当前姿态停用时返回 null。
+     */
+    private fun resolveLazyClimbableBottomY(
         body: PhysicsRigidBody,
+        samples: TerrainSamples,
+        blockPos: BlockPos,
+    ): Float? {
+        val query = supportBottomQuery ?: return if (climbableBlocks.contains(blockPos)) cachedBottomY else null
+        val refBottomY = query.referenceBottomY(body, blockPos.x + 0.5f, blockPos.z + 0.5f)
+        if (!refBottomY.isFinite()) return null
+        scratchColumnBlocks.clear()
+        ClimbRange(refBottomY, stepHeightM).collect(blockPos.x, blockPos.z, samples, scratchColumnBlocks)
+        return if (scratchColumnBlocks.contains(blockPos)) refBottomY else null
+    }
+
+    private fun ensureHeightField(
+        physicsLevel: PhysicsLevel,
+        samples: TerrainSamples,
+        cx: Float,
+        cz: Float,
+        baseY: Float,
+    ) {
+        val cellX = floor(cx.toDouble()).toInt()
+        val cellZ = floor(cz.toDouble()).toInt()
+        val verticalShift = !lastRebuildBaseY.isFinite() || abs(baseY - lastRebuildBaseY) >= VERTICAL_REBUILD_THRESHOLD_M
+        if (!initialized || cellX != lastCellX || cellZ != lastCellZ || verticalShift || stepsSinceRebuild >= DEFAULT_REFRESH_INTERVAL_STEPS) {
+            heightField.rebuild(samples, cellX, cellZ, baseY)
+            lastCellX = cellX
+            lastCellZ = cellZ
+            lastRebuildBaseY = baseY
+            stepsSinceRebuild = 0
+            initialized = true
+        }
+    }
+
+    private fun refreshWheelTerrainData(
+        physicsLevel: PhysicsLevel,
         cx: Float,
         cy: Float,
         cz: Float,
@@ -854,24 +972,14 @@ class SmoothTerrainContact private constructor(
         vz: Float,
         advanceCounter: Boolean,
     ) {
-        val bottomY = bottomYProvider?.invoke(body, cy)
-            ?.takeIf { it.isFinite() }
-            ?: (cy - radiusM)
+        val bottomY = cy - radiusM
         cachedBottomY = bottomY
-        val cellX = floor(cx.toDouble()).toInt()
-        val cellZ = floor(cz.toDouble()).toInt()
         if (advanceCounter) stepsSinceRebuild++
 
         val samples = TerrainSamples(physicsLevel)
-        if (!initialized || cellX != lastCellX || cellZ != lastCellZ || stepsSinceRebuild >= DEFAULT_REFRESH_INTERVAL_STEPS) {
-            heightField.rebuild(samples, cellX, cellZ, bottomY)
-            lastCellX = cellX
-            lastCellZ = cellZ
-            stepsSinceRebuild = 0
-            initialized = true
-        }
+        ensureHeightField(physicsLevel, samples, cx, cz, bottomY)
 
-        // 每步刷新刚体包络与前向速度扩展范围内的可爬方块集合（对齐 SubPart.java:862-873）
+        // 每步刷新轮周与前向速度扩展范围内的可爬方块集合（供 ClimbWall 查邻列）
         climbableBlocks.clear()
         val leadX = (vx * 0.1f).coerceIn(-2f, 2f)
         val leadZ = (vz * 0.1f).coerceIn(-2f, 2f)
@@ -965,6 +1073,7 @@ class SmoothTerrainContact private constructor(
         private const val MAX_HEIGHT_FIELD_RADIUS: Int = 6
         const val DEFAULT_STEP_HEIGHT_M: Float = 1.05f
         const val DEFAULT_REFRESH_INTERVAL_STEPS: Int = 20
+        private const val VERTICAL_REBUILD_THRESHOLD_M: Float = 0.75f
         private const val DISABLED_CONTACT_DISTANCE_M: Float = 5000f
         private val CONTACT_PROBE_DEPTHS = floatArrayOf(0f, -0.02f, -0.06f)
 
@@ -975,13 +1084,14 @@ class SmoothTerrainContact private constructor(
         ): SmoothTerrainContact = SmoothTerrainContact(radiusM, stepHeightM)
 
         /**
-         * 为车体/底盘等一般刚体创建 `GROUND` 模式地形接触处理器（对齐 MM `block_collision: "ground"`）：
-         * 高度场半径随车体水平包络自动放大，确保前后保险杠都在平滑高度场覆盖范围内。
+         * 为车体/底盘等一般刚体创建懒判定 `GROUND` 模式地形接触处理器：
+         * 平地无接触时零地形扫描；发生地形接触时按方块格心查询 [supportBottomQuery] 连续参考底高，
+         * 仅校验命中的单列并惰性刷新高度场，兼顾多级楼梯抬头爬坡与平地 2 格墙零穿模阻挡。
          */
         fun forHull(
             stepHeightM: Float = DEFAULT_STEP_HEIGHT_M,
             horizontalHalfExtentM: Float,
-            bottomYProvider: (PhysicsRigidBody, Float) -> Float,
+            supportBottomQuery: SupportBottomQuery,
         ): SmoothTerrainContact {
             val safeHalf = horizontalHalfExtentM.takeIf { it.isFinite() && it > 0.5f } ?: 2.0f
             val hfRadius = ceil(safeHalf.toDouble()).toInt().coerceIn(DEFAULT_HEIGHT_FIELD_RADIUS, MAX_HEIGHT_FIELD_RADIUS)
@@ -991,7 +1101,7 @@ class SmoothTerrainContact private constructor(
                 climbAssist = false,
                 horizontalHalfExtentM = safeHalf,
                 heightFieldRadius = hfRadius,
-                bottomYProvider = bottomYProvider,
+                supportBottomQuery = supportBottomQuery,
             )
         }
 

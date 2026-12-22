@@ -16,6 +16,7 @@ import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.corneringSteerLimit
 import com.atsuishio.superbwarfare.physics.wheeled.slewSurfaceSpeed
@@ -154,19 +155,25 @@ internal class WheeledDriveModule(
             WheelRig(wheelPlan, wheelBody, joint, terrainContact)
         }
         rigs = builtRigs
-        // 车体同步挂载 Machine-Max `GROUND` 模式地形接触：
-        // 以车体最低点与当前最低车轮底部的较小值作为统一基准底高，保证车体与车轮共享同一可爬高度上限
-        // （1 格台阶保险杠不提前卡死，2 格高墙依然由车体实体阻挡）。
+        // 车体同步挂载懒判定 `GROUND` 模式地形接触：
+        // 仅在车体真实碰到地形时按方块格心查整车倾斜支撑面（前后轴轮底连续插值 + 抬头悬伸轻度外推），
+        // 既允许 5 米长车在后轮仍处低地时车头顺利越过前方的下一级 1 格台阶，又保证平地 2 格实墙零穿模阻挡。
         val hullHalfXZ = hullPlan.boxes.maxOfOrNull { box ->
             val dx = abs(box.center.x - hullPlan.massCenter.x) + box.halfExtents.length()
             val dz = abs(box.center.z - hullPlan.massCenter.z) + box.halfExtents.length()
             maxOf(dx, dz)
         }?.toFloat() ?: hullPlan.boundingRadius.toFloat()
+        val frontWheelIdx = builtRigs.indices.filter { idx ->
+            builtRigs[idx].plan.hubLocal.z >= builtRigs.maxOf { it.plan.hubLocal.z } - 0.25
+        }
+        val rearWheelIdx = builtRigs.indices.filter { idx ->
+            builtRigs[idx].plan.hubLocal.z <= builtRigs.minOf { it.plan.hubLocal.z } + 0.25
+        }
         hullTerrainContact = SmoothTerrainContact.forHull(
             stepHeightM = stepHeightM,
             horizontalHalfExtentM = hullHalfXZ,
-        ) { hullBody, fallbackY ->
-            computeVehicleClimbBottomY(hullBody, hullPlan, builtRigs, fallbackY)
+        ) { hullBody, worldX, worldZ ->
+            computeTiltedSupportBottomY(hullBody, builtRigs, frontWheelIdx, rearWheelIdx, worldX, worldZ)
         }
         return ModuleParts(
             bodies = builtRigs.map { it.body },
@@ -585,35 +592,59 @@ internal class WheeledDriveModule(
     }
 
     /**
-     * 计算整车 `GROUND` 模式基准底高：取车体全部 OBB 在当前姿态下的最低世界 Y
-     * 与全部车轮底部世界 Y 的最小值，确保高离地间隙车型不会把 2 格高墙误判为可爬台阶。
+     * 计算任意世界水平点 `(worldX, worldZ)` 处的整车连续支撑面底高（世界 Y，米）。
+     * 翻车倒扣（`hullUp.y < 0.2`）时返回 `Float.NaN`，停用车体 `GROUND` 放行并退回原始碰撞。
      */
-    private fun computeVehicleClimbBottomY(
+    private fun computeTiltedSupportBottomY(
         hull: PhysicsRigidBody,
-        hullPlan: NativeHullPlan,
         activeRigs: List<WheelRig>,
-        fallbackY: Float,
+        frontIndices: List<Int>,
+        rearIndices: List<Int>,
+        worldX: Float,
+        worldZ: Float,
     ): Float {
-        val loc = hull.getPhysicsLocationDp(Vec3d())
-        val rot = hull.getPhysicsRotationDp(Quatd()).toJoml()
-        var minY = Double.POSITIVE_INFINITY
-        val com = hullPlan.massCenter
-        for (box in hullPlan.boxes) {
-            val offset = rotateVector(rot, box.center.x - com.x, box.center.y - com.y, box.center.z - com.z)
-            val worldBoxRot = Quaterniond(rot).mul(box.rotation)
-            val ax = rotateVector(worldBoxRot, 1.0, 0.0, 0.0)
-            val ay = rotateVector(worldBoxRot, 0.0, 1.0, 0.0)
-            val az = rotateVector(worldBoxRot, 0.0, 0.0, 1.0)
-            val halfProjY = abs(ax.y) * box.halfExtents.x + abs(ay.y) * box.halfExtents.y + abs(az.y) * box.halfExtents.z
-            val boxBottomY = loc.y + offset.y - halfProjY
-            if (boxBottomY.isFinite() && boxBottomY < minY) minY = boxBottomY
+        if (activeRigs.isEmpty() || frontIndices.isEmpty() || rearIndices.isEmpty()) return Float.NaN
+        val hullUp = rotateVector(hull.getPhysicsRotationDp(Quatd()).toJoml(), 0.0, 1.0, 0.0)
+        if (!hullUp.y.isFinite() || hullUp.y < 0.2) return Float.NaN
+
+        var frontX = 0.0
+        var frontZ = 0.0
+        var frontMinY = Float.POSITIVE_INFINITY
+        for (i in frontIndices) {
+            val w = activeRigs[i]
+            val loc = w.body.getPhysicsLocationDp(Vec3d())
+            frontX += loc.x
+            frontZ += loc.z
+            val bottom = (loc.y - w.plan.radiusM).toFloat()
+            if (bottom.isFinite() && bottom < frontMinY) frontMinY = bottom
         }
-        for (wheel in activeRigs) {
-            val wLoc = wheel.body.getPhysicsLocationDp(Vec3d())
-            val wheelBottomY = wLoc.y - wheel.plan.radiusM
-            if (wheelBottomY.isFinite() && wheelBottomY < minY) minY = wheelBottomY
+        frontX /= frontIndices.size
+        frontZ /= frontIndices.size
+
+        var rearX = 0.0
+        var rearZ = 0.0
+        var rearMinY = Float.POSITIVE_INFINITY
+        for (i in rearIndices) {
+            val w = activeRigs[i]
+            val loc = w.body.getPhysicsLocationDp(Vec3d())
+            rearX += loc.x
+            rearZ += loc.z
+            val bottom = (loc.y - w.plan.radiusM).toFloat()
+            if (bottom.isFinite() && bottom < rearMinY) rearMinY = bottom
         }
-        return if (minY.isFinite()) minY.toFloat() else fallbackY
+        rearX /= rearIndices.size
+        rearZ /= rearIndices.size
+
+        return SmoothTerrainContactMath.interpolateTiltedSupportY(
+            rearX = rearX,
+            rearZ = rearZ,
+            rearBottomY = rearMinY,
+            frontX = frontX,
+            frontZ = frontZ,
+            frontBottomY = frontMinY,
+            queryWorldX = worldX,
+            queryWorldZ = worldZ,
+        )
     }
 
     companion object {
