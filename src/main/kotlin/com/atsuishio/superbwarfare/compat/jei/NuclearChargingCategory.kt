@@ -19,6 +19,8 @@ class NuclearChargingCategory(helper: IGuiHelper) : AbstractRecipeCategory<Nucle
     TYPE, Component.translatable(ModItems.NUCLEAR_CHARGING_STATION.get().descriptionId),
     helper.createDrawableItemLike(ModItems.NUCLEAR_CHARGING_STATION.get()), 122, 40
 ) {
+    private val outputSlot = helper.outputSlot
+
     override fun getRegistryName(recipe: NuclearChargingRecipe) = recipe.id
 
     override fun setRecipe(builder: IRecipeLayoutBuilder, recipe: NuclearChargingRecipe, focuses: IFocusGroup) {
@@ -33,6 +35,10 @@ class NuclearChargingCategory(helper: IGuiHelper) : AbstractRecipeCategory<Nucle
 
     override fun createRecipeExtras(builder: IRecipeExtrasBuilder, recipe: NuclearChargingRecipe, focuses: IFocusGroup) {
         builder.addRecipeArrow().setPosition(45, 12)
+        if (recipe.getResultItem(RegistryAccess.EMPTY).isEmpty) {
+            builder.addDrawable(outputSlot, 96, 7)
+        }
+
         val seconds = (recipe.duration / 20.0).toString().removeSuffix(".0")
         builder.addText(Component.literal("$seconds s"), 78, 10)
             .setTextAlignment(HorizontalAlignment.CENTER).setPosition(18, 1)
