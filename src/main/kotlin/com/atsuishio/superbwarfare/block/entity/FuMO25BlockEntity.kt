@@ -20,6 +20,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
+import net.minecraft.util.Mth
 import net.minecraft.world.MenuProvider
 import net.minecraft.world.effect.MobEffectInstance
 import net.minecraft.world.effect.MobEffects
@@ -47,6 +48,27 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
     var type: FuncType = FuncType.NORMAL
     var powered: Boolean = false
     var tick: Int = 0
+    val facingYaw: Float get() = blockState.getValue(FuMO25Block.FACING).opposite.toYRot()
+    private var clientAngle = Float.NaN
+    private var previousAngle = Float.NaN
+
+    fun clientTick() {
+        val target = tick.toFloat()
+        if (clientAngle.isNaN() || !blockState.getValue(FuMO25Block.POWERED)) {
+            previousAngle = target
+            clientAngle = target
+            return
+        }
+        // Advance locally at one degree per tick, easing out packet jitter across the 360° seam.
+        previousAngle = clientAngle
+        val predicted = previousAngle + 1f
+        val error = Mth.wrapDegrees(target - predicted)
+        clientAngle = Mth.wrapDegrees(predicted + (error * 0.1f).coerceIn(-0.5f, 0.5f))
+    }
+
+    fun interpolatedAngle(partialTick: Float): Float =
+        if (clientAngle.isNaN()) tick.toFloat() else Mth.rotLerp(partialTick, previousAngle, clientAngle)
+
     var ownerUUID: UUID? = null
 
     protected val dataAccess: ContainerEnergyData = object : ContainerEnergyData {
@@ -327,13 +349,14 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
             val shipYaw = if (!ValkyrienSkiesCompat.hasMod()) 0.0
             else ValkyrienSkiesCompat.getShipYaw(level, Vec3.atCenterOf(pos)) ?: 0.0
 
+            val scanYaw = blockEntity.facingYaw + blockEntity.tick + shipYaw
             val sourceId = "block_${pos.x}_${pos.y}_${pos.z}"
             val config = RadarScanner.RadarConfig(
                 owner = player,
                 center = radarPos,
                 radius = range.toDouble(),
                 sweepAngle = 120.0,
-                yRot = blockEntity.tick.toDouble() + shipYaw,
+                yRot = scanYaw,
                 searchType = RadarScanner.SearchType.VEHICLES,
                 sourceId = sourceId,
                 affectedByStealthTarget = true
@@ -350,7 +373,7 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
                 center = radarPos,
                 radius = rangeLiving.toDouble(),
                 sweepAngle = 120.0,
-                yRot = blockEntity.tick.toDouble() + shipYaw,
+                yRot = scanYaw,
                 searchType = RadarScanner.SearchType.LIVING,
                 sourceId = sourceId,
             )

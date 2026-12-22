@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.block.entity.FuMO25BlockEntity
 import com.atsuishio.superbwarfare.init.ModBlockEntities
 import com.atsuishio.superbwarfare.tools.SeekTool
 import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
 import net.minecraft.world.entity.LivingEntity
@@ -12,16 +13,14 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.context.BlockPlaceContext
 import net.minecraft.world.level.BlockGetter
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.block.BaseEntityBlock
-import net.minecraft.world.level.block.Block
-import net.minecraft.world.level.block.RenderShape
-import net.minecraft.world.level.block.SoundType
+import net.minecraft.world.level.block.*
 import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.block.entity.BlockEntityTicker
 import net.minecraft.world.level.block.entity.BlockEntityType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.block.state.StateDefinition
 import net.minecraft.world.level.block.state.properties.BooleanProperty
+import net.minecraft.world.level.block.state.properties.DirectionProperty
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.Shapes
@@ -31,7 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape
 open class FuMO25Block :
     BaseEntityBlock(Properties.of().sound(SoundType.METAL).strength(3.0f).requiresCorrectToolForDrops()) {
     init {
-        this.registerDefaultState(this.stateDefinition.any().setValue(POWERED, false))
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(POWERED, false))
     }
 
     override fun use(
@@ -86,14 +85,12 @@ open class FuMO25Block :
         pState: BlockState,
         pBlockEntityType: BlockEntityType<T?>
     ): BlockEntityTicker<T?>? {
-        if (!pLevel.isClientSide) {
-            return createTickerHelper(
-                pBlockEntityType,
-                ModBlockEntities.FUMO_25.get(),
-                FuMO25BlockEntity::serverTick
-            )
-        }
-        return null
+        return createTickerHelper(
+            pBlockEntityType,
+            ModBlockEntities.FUMO_25.get(),
+            if (pLevel.isClientSide) BlockEntityTicker { _, _, _, radar -> radar.clientTick() }
+            else BlockEntityTicker(FuMO25BlockEntity::serverTick)
+        )
     }
 
     override fun setPlacedBy(
@@ -127,14 +124,23 @@ open class FuMO25Block :
     }
 
     override fun createBlockStateDefinition(pBuilder: StateDefinition.Builder<Block?, BlockState?>) {
-        pBuilder.add(POWERED)
+        pBuilder.add(FACING, POWERED)
     }
 
     override fun getStateForPlacement(pContext: BlockPlaceContext): BlockState? {
-        return this.defaultBlockState().setValue(POWERED, false)
+        return defaultBlockState().setValue(FACING, pContext.horizontalDirection.opposite)
     }
 
+    override fun rotate(state: BlockState, rotation: Rotation): BlockState =
+        state.setValue(FACING, rotation.rotate(state.getValue(FACING)))
+
+    override fun mirror(state: BlockState, mirror: Mirror): BlockState =
+        state.rotate(mirror.getRotation(state.getValue(FACING)))
+
     companion object {
+        @JvmField
+        val FACING: DirectionProperty = HorizontalDirectionalBlock.FACING
+
         @JvmField
         val POWERED: BooleanProperty = BooleanProperty.create("powered")
     }
