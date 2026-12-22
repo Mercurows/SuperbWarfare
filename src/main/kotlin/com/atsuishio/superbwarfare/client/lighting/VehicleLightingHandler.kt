@@ -60,13 +60,11 @@ object VehicleLightingHandler {
         val muzzlePos = shootPos.add(dir.scale(0.5))
         val strength = (maxLevel / 15f).coerceIn(0.35f, 2f)
         val radius = (5.5f + maxLevel * 0.40f).coerceIn(5.5f, 13.5f)
-        // 主炮（高单发伤害）保留快速瞬态阴影与车身遮挡，高频机枪/机炮连射关闭重度屏幕空间阴影步进避免帧耗时尖峰
-        val shadow = if (damage >= 45.0) 0.65f else 0f
         WorldLightHandler.put(
             FlashKey(vehicle, event.index), muzzlePos, Vec3.ZERO,
             strength = strength, radius = radius, durationTicks = duration,
             color = MuzzleFlashHelper.lightColor(gunData),
-            shadowThickness = shadow,
+            shadowThickness = 0.75f,
             follow = vehicle,
             muzzleFlash = true,
         )

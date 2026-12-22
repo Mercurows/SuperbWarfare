@@ -1,191 +1,242 @@
 package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.Mod
-import com.kltyton.lumenfx.gpu.LumenGpu
+import com.kltyton.lumenfx.api.client.EffectHandle
+import com.kltyton.lumenfx.api.client.VfxEffects
+import com.kltyton.lumenfx.client.VfxEngine
+import com.kltyton.lumenfx.client.render.EffectFrame
+import com.kltyton.lumenfx.client.render.EffectMeshBuilder
+import com.kltyton.lumenfx.client.render.hdr.WorldHdrCapture
+import com.kltyton.lumenfx.client.simulation.EmitterInstance
 import com.kltyton.lumenfx.gpu.LumenGpuBootstrap
-import com.kltyton.lumenfx.gpu.LumenRenderPassDescriptor
-import com.kltyton.lumenfx.gpu.buffer.LumenGpuBuffer
-import com.kltyton.lumenfx.gpu.gl.DirectGlCompiledPipeline
-import com.kltyton.lumenfx.gpu.gl.DirectGlDevice
-import com.kltyton.lumenfx.gpu.gl.DirectGlRenderTarget
-import com.kltyton.lumenfx.gpu.pipeline.*
-import com.kltyton.lumenfx.gpu.texture.LumenFilterMode
-import com.kltyton.lumenfx.gpu.texture.LumenGpuFormat
-import com.mojang.blaze3d.pipeline.TextureTarget
+import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.client.renderer.texture.AbstractTexture
+import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4f
+import org.joml.Quaternionf
 import org.lwjgl.BufferUtils
-import org.lwjgl.opengl.GL
 import org.lwjgl.opengl.GL11
-import java.nio.ByteBuffer
-import java.util.*
+import org.lwjgl.opengl.GL15
+import org.lwjgl.opengl.GL21
+import org.lwjgl.opengl.GL30
+import java.nio.FloatBuffer
 
-/** Render-thread only. The caller supplies a snapshot, never the active color attachment. */
+/** One camera-facing JSON sprite for the entire light list. LumenFX owns depth copies and drawing. */
 internal object LumenFxLightBackend {
-    private const val MAX_LIGHTS = 64
-    private const val MATRIX_BYTES = 64
-    private const val BOX_OFFSET = 4 * MATRIX_BYTES + 16 + MAX_LIGHTS * 6 * 16
+    private val effectId = Mod.loc("lighting/dynamic_light")
+    // EffectResources checks file existence. Keep these plain PNGs without Lumen texture
+    // metadata so the material resolves our live TextureManager registrations at draw time.
+    private val dataId = Mod.loc("textures/dynamic_lights/data.png")
+    private val depthId = Mod.loc("textures/dynamic_lights/world_depth.png")
+    private val colorId = Mod.loc("textures/dynamic_lights/surface.png")
+    // RGBA32F texels: header, two sets of matrices, 65 lights (including the hand), 192 OBBs.
+    private const val MAX_LIGHTS = 65
+    private const val BOX_OFFSET = 33 + MAX_LIGHTS * 7
     private const val MAX_BOXES = 192
-    private const val BLOCK_BYTES = BOX_OFFSET + MAX_BOXES * VehicleShadowBoxes.FLOATS_PER_BOX * Float.SIZE_BYTES
-    private const val BLOCK = "DynamicLights"
-    private val data = BufferUtils.createByteBuffer(BLOCK_BYTES)
+    private const val GRID_OFFSET = BOX_OFFSET + MAX_BOXES * 3
+    private const val WIDTH = GRID_OFFSET + BlockShadowGrid.CAPACITY
+    private val grids = BlockShadowGrid()
+    private val data = BufferUtils.createFloatBuffer(WIDTH * 4)
     private val inverse = Matrix4f()
-    private val polygonMode = BufferUtils.createIntBuffer(2)
-    private var owner: DirectGlDevice? = null
-    private var uniform: LumenGpuBuffer? = null
-    private val logger = com.mojang.logging.LogUtils.getLogger()
-    private val reportedSkips = mutableSetOf<String>()
-    private var submitted = false
+    private val worldProjection = Matrix4f()
+    private var level: ClientLevel? = null
+    private var handle: EffectHandle? = null
+    private var texture: FrameTexture? = null
+    private var world: DepthAlias? = null
+    private var surface: SurfaceTexture? = null
 
-    private fun skip(reason: String): Boolean {
-        if (reportedSkips.add(reason)) logger.warn("LumenFX dynamic lights skipped: {}", reason)
-        return false
-    }
-
-    private val pipeline = LumenRenderPipeline.builder()
-        .withLocation(Mod.loc("pipeline/dynamic_light"))
-        .withVertexShader(Mod.loc("lighting/dynamic_light"))
-        .withFragmentShader(Mod.loc("lighting/dynamic_light"))
-        .withBindGroupLayout(LumenBindGroupLayout.builder()
-            .withUniform(BLOCK, LumenUniformType.UNIFORM_BUFFER)
-            .withSampler("SceneColor").withSampler("SceneDepth").withSampler("WorldDepth")
-            .build())
-        .withColorTargetState(0, LumenColorTargetState(Optional.of(LumenBlendFunction.ADDITIVE),
-            LumenGpuFormat.RGBA8_UNORM, LumenColorTargetState.WRITE_COLOR))
-        .withDepthStencilState(Optional.empty())
-        .withCull(false)
-        .withPrimitiveTopology(LumenPrimitiveTopology.TRIANGLES)
-        .build()
-
-    fun draw(
-        draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f,
-        scene: TextureTarget, worldDepth: Int, shaderPack: Boolean, shadows: Boolean,
-    ): Boolean {
-        if (!GL.getCapabilities().OpenGL33) return skip("OpenGL 3.3 required")
-        if (worldDepth <= 0) return skip("missing world depth")
-        // Core profiles write one value, compatibility profiles can write front and back.
-        // Seed the optional back mode on every query, including after wireframe draws.
-        polygonMode.put(1, GL11.GL_FILL)
-        GL11.glGetIntegerv(GL11.GL_POLYGON_MODE, polygonMode)
-        if (polygonMode[0] != GL11.GL_FILL || polygonMode[1] != GL11.GL_FILL) {
-            return skip("non-fill polygon mode")
-        }
-        // Split at light boundaries so even a full vehicle scene keeps every shadow box.
-        var start = 0
-        var boxes = 0
-        for (i in draws.indices) {
-            val next = (draws[i].vehicleRows?.size ?: 0) / VehicleShadowBoxes.FLOATS_PER_BOX
-            if (boxes + next > MAX_BOXES || i - start == MAX_LIGHTS) {
-                if (!drawBatch(draws.subList(start, i), view, projection, scene, worldDepth, shaderPack, shadows)) return false
-                start = i
-                boxes = 0
-            }
-            boxes += next
-        }
-        return start == draws.size || drawBatch(draws.subList(start, draws.size), view, projection, scene, worldDepth, shaderPack, shadows)
-    }
-
-    private fun drawBatch(
-        draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f,
-        scene: TextureTarget, worldDepth: Int, shaderPack: Boolean, shadows: Boolean,
-    ): Boolean {
-        val count = draws.size
-        val backend = LumenGpuBootstrap.directBackend() ?: return skip("no DirectGL backend")
-        val device = backend.directDevice()
-        if (owner !== device) {
-            reset()
-            owner = device
-        }
-        // Validate the bindings before DirectGL can silently skip a failed pipeline.
-        val compiled = device.precompilePipeline(pipeline) as? DirectGlCompiledPipeline
-        if (compiled == null || !compiled.isValid || compiled.uboSlot(BLOCK) == null ||
-            compiled.samplerUnit("SceneColor") == null || compiled.samplerUnit("SceneDepth") == null ||
-            compiled.samplerUnit("WorldDepth") == null) {
-            return skip("invalid shader or missing DynamicLights/scene bindings")
-        }
-
-        val main = backend.mainRenderTarget()
-        val target = main.colorTextureView ?: return skip("missing main color target")
-        val width = scene.width
-        val height = scene.height
-        if (width <= 0 || height <= 0 || main.width != width || main.height != height ||
-            scene.colorTextureId <= 0 || scene.depthTextureId <= 0) return skip("invalid or mismatched scene target")
-        val snapshot = DirectGlRenderTarget.wrapExternal("SW scene", width, height,
-            scene.colorTextureId, scene.depthTextureId)
-        val color = snapshot.colorTextureView ?: return skip("missing scene color view")
-        val depth = snapshot.depthTextureView ?: return skip("missing scene depth view")
-        val world = if (worldDepth == scene.depthTextureId) depth else
-            DirectGlRenderTarget.wrapExternal("SW world depth", width, height, 0, worldDepth).depthTextureView
-                ?: return skip("missing world depth view")
-
-        // DirectGlHostRuntime owns beginFrame(). Do not rotate its transient arenas before particles.
-        val buffer = uniform ?: device.createBuffer({ "SW dynamic lights" },
-            LumenGpuBuffer.USAGE_UNIFORM or LumenGpuBuffer.USAGE_COPY_DST or LumenGpuBuffer.USAGE_MAP_WRITE,
-            BLOCK_BYTES.toLong()).also { uniform = it }
-        data.clear()
-        inverse.set(projection).invert().get(0, data)
-        inverse.set(view).invert().get(MATRIX_BYTES, data)
-        projection.get(2 * MATRIX_BYTES, data)
-        view.get(3 * MATRIX_BYTES, data)
-        data.position(4 * MATRIX_BYTES)
-        val dx = 1f / width
-        val dy = 1f / height
-        val firstPerson = draws.first().firstPerson
-        data.putFloat(dx).putFloat(dy).putFloat(if (shaderPack) 1f else 0f).putFloat(if (firstPerson) 1f else 0f)
-        var boxCount = 0
-        for (draw in draws) {
-            val light = draw.light
-            data.putVec4(draw.point, light.radius)
-            data.putVec4(light.direction, draw.strength)
-            data.putVec4(light.color, if (shadows) light.shadowThickness else 0f)
-            data.putFloat(light.coneCosOuter).putFloat(light.coneCosInner)
-                .putFloat(light.selfMask).putFloat(if (light.muzzleFlash) 1f else 0f)
-            // Scissor bounds are lower-left pixel coordinates plus extent, not the upper-right corner.
-            val b = draw.bounds
-            data.putFloat(b[0] * 2f * dx - 1f).putFloat(b[1] * 2f * dy - 1f)
-                .putFloat((b[0] + b[2]) * 2f * dx - 1f).putFloat((b[1] + b[3]) * 2f * dy - 1f)
-            val countForLight = (draw.vehicleRows?.size ?: 0) / VehicleShadowBoxes.FLOATS_PER_BOX
-            data.putFloat(boxCount.toFloat()).putFloat(countForLight.toFloat()).putLong(0L)
-            boxCount += countForLight
-        }
-        check(boxCount <= MAX_BOXES)
-        if (boxCount > 0) {
-            data.position(BOX_OFFSET)
-            for (draw in draws) {
-                val rows = draw.vehicleRows ?: continue
-                for (value in rows) data.putFloat(value)
+    // Capture the actual opaque scene, not the intermediate HDR particle layer.
+    private class SurfaceTexture : AbstractTexture() {
+        private var width = 0
+        private var height = 0
+        override fun load(manager: ResourceManager) { width = 0 }
+        fun capture(main: com.mojang.blaze3d.pipeline.RenderTarget) {
+            val read = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING)
+            val previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+            try {
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId)
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, getId())
+                if (width != main.width || height != main.height) {
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST)
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST)
+                    GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, 0, 0, main.width, main.height, 0)
+                    width = main.width
+                    height = main.height
+                } else {
+                    GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height)
+                }
+            } finally {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, previous)
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, read)
             }
         }
-        data.flip()
-        val encoder = device.createCommandEncoder()
-        encoder.writeToBuffer(buffer.slice(0L, data.remaining().toLong()), data)
-        val nearest = LumenGpu.getSamplerCache().getClampToEdge(LumenFilterMode.NEAREST)
-        val descriptor = LumenRenderPassDescriptor.create { "SW dynamic lights" }.withColorAttachment(target)
-        encoder.createRenderPass(descriptor).use { pass ->
-            pass.setPipeline(pipeline)
-            pass.setUniform(BLOCK, buffer)
-            pass.bindTexture("SceneColor", color, nearest)
-            pass.bindTexture("SceneDepth", if (firstPerson) world else depth, nearest)
-            pass.bindTexture("WorldDepth", if (firstPerson) depth else world, nearest)
-            pass.draw(6, count, 0, 0)
+    }
+
+    private class FrameTexture : AbstractTexture() {
+        private var allocated = false
+        override fun load(manager: ResourceManager) { allocated = false }
+        fun upload() {
+            val previous = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D)
+            // Atlas uploads can leave a sub-rectangle selected. Even a single RGBA32F row
+            // would then read past our direct buffer, or use its address as a PBO offset.
+            val unpackBuffer = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING)
+            val rowLength = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH)
+            val skipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS)
+            val skipPixels = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_PIXELS)
+            val swapBytes = GL11.glGetInteger(GL11.GL_UNPACK_SWAP_BYTES)
+            try {
+                if (unpackBuffer != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, 0)
+                GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, 0)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, 0)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, 0)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SWAP_BYTES, 0)
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, getId())
+                if (!allocated) {
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST)
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST)
+                    GL11.glTexParameteri(GL11.GL_TEXTURE_2D, org.lwjgl.opengl.GL12.GL_TEXTURE_MAX_LEVEL, 0)
+                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA32F, WIDTH, 1, 0, GL11.GL_RGBA, GL11.GL_FLOAT, 0L)
+                    allocated = true
+                }
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, data.remaining() / 4, 1, GL11.GL_RGBA, GL11.GL_FLOAT, data)
+            } finally {
+                GL11.glBindTexture(GL11.GL_TEXTURE_2D, previous)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SWAP_BYTES, swapBytes)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_PIXELS, skipPixels)
+                GL11.glPixelStorei(GL11.GL_UNPACK_SKIP_ROWS, skipRows)
+                GL11.glPixelStorei(GL11.GL_UNPACK_ROW_LENGTH, rowLength)
+                if (unpackBuffer != 0) GL15.glBindBuffer(GL21.GL_PIXEL_UNPACK_BUFFER, unpackBuffer)
+            }
         }
-        if (!submitted) {
-            logger.info("LumenFX dynamic lights submitted: count={}, shadows={}, shaderPack={}", count, shadows, shaderPack)
-            submitted = true
+    }
+
+    // Borrow Iris depthtex2 or the pre-model depth without owning either texture.
+    private class DepthAlias : AbstractTexture() {
+        var source = 0
+        override fun getId() = source
+        override fun load(manager: ResourceManager) = Unit
+        override fun releaseId() = Unit
+    }
+
+    fun submit(
+        draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f, shaderPack: Boolean,
+        flashlightEffects: Map<LightDraw, Pair<Float, Float>> = emptyMap(),
+        handProjection: Matrix4f? = null, handView: Matrix4f? = null, worldDepth: Int = 0,
+    ) {
+        val mc = Minecraft.getInstance()
+        worldProjection.set(projection)
+        val current = mc.level
+        if (current !== level || draws.isEmpty() || current == null) {
+            handle?.invalidate()
+            handle = null
+            level = current
+        }
+        if (current == null || draws.isEmpty() || !VfxEffects.hasEffect(effectId)) return
+        upload(draws, view, projection, flashlightEffects, handProjection, handView, if (shaderPack) worldDepth else 0)
+        val camera = mc.gameRenderer.mainCamera
+        val anchor = camera.position.add(Vec3(camera.lookVector).scale(0.5))
+        val active = handle?.takeIf { it.isAlive } ?: VfxEffects.spawn(current, effectId, anchor, 0L).also {
+            handle = it
+            it.trackRenderSamples()
+        }
+        active.moveTo(anchor)
+    }
+
+    // Vanilla clears world depth before rendering hands. Use the same JSON material in an
+    // isolated frame here: replaying the world frame would also draw all the explosions twice.
+    private val handBuilder by lazy { EffectMeshBuilder(1) }
+    private val handHandle by lazy { EffectHandle(Vec3(0.0, 0.0, -0.5)) }
+    fun drawModel(light: GunMuzzleLightHandler.Light, view: Matrix4f, projection: Matrix4f, beforeDepth: Int): Boolean {
+        val engine = VfxEngine.INSTANCE
+        val definition = engine.loadedDefinition(effectId) ?: return true
+        val main = LumenGpuBootstrap.directBackend()?.mainRenderTarget() ?: return false
+        val draw = LightDraw(light, light.position, intArrayOf(0, 0, main.width, main.height), light.strength, firstPerson = true)
+        upload(listOf(draw), view, projection, emptyMap(), projection, view, beforeDepth)
+        val rotation = Quaternionf()
+        handBuilder.begin(Vec3.ZERO, rotation)
+        val sprite = EmitterInstance(definition.emitters().first(), 0L).update(0.05, handHandle.input(), true)
+        handBuilder.add(definition, sprite)
+        val frame = EffectFrame(0L, 0.0, handBuilder.finish())
+        // The scene-depth material also reads the canonical projection, not just the frame UBO.
+        val capture = WorldHdrCapture.INSTANCE
+        capture.captureCameraProjection(projection)
+        try {
+            engine.renderIsolatedPreviewFrame(frame, Matrix4f(), projection, rotation, Vec3.ZERO, main)
+        } finally {
+            capture.captureCameraProjection(worldProjection)
         }
         return true
     }
 
-    private fun ByteBuffer.putVec4(v: Vec3, w: Float) {
-        putFloat(v.x.toFloat()).putFloat(v.y.toFloat()).putFloat(v.z.toFloat()).putFloat(w)
+    private fun upload(draws: List<LightDraw>, view: Matrix4f, projection: Matrix4f,
+                       flashlightEffects: Map<LightDraw, Pair<Float, Float>>, handProjection: Matrix4f?,
+                       handView: Matrix4f?, worldDepth: Int) {
+        val mc = Minecraft.getInstance()
+        val frame = texture ?: FrameTexture().also { mc.textureManager.register(dataId, it); texture = it }
+        val depth = world ?: DepthAlias().also { mc.textureManager.register(depthId, it); world = it }
+        val color = surface ?: SurfaceTexture().also { mc.textureManager.register(colorId, it); surface = it }
+        color.capture(mc.mainRenderTarget)
+        val splitDepth = worldDepth > 0
+        val count = minOf(draws.size, MAX_LIGHTS)
+        data.clear()
+        data.put(count.toFloat()).put(if (splitDepth) 1f else 0f).put(0f).put(0f)
+        matrices(view, projection)
+        matrices(handView ?: view, handProjection ?: projection)
+        var boxes = 0
+        grids.begin(mc.level, draws)
+        for (i in 0 until count) {
+            val draw = draws[i]
+            val light = draw.light
+            data.putVec4(draw.point, light.radius)
+            data.putVec4(light.direction, draw.strength)
+            data.putVec4(light.color, light.shadowThickness)
+            data.put(light.coneCosOuter).put(light.coneCosInner).put(light.selfMask).put(if (light.muzzleFlash) 1f else 0f)
+            val b = draw.bounds
+            data.put(b[0].toFloat()).put(b[1].toFloat()).put((b[0] + b[2]).toFloat()).put((b[1] + b[3]).toFloat())
+            val rows = draw.vehicleRows
+            val size = minOf((rows?.size ?: 0) / VehicleShadowBoxes.FLOATS_PER_BOX, MAX_BOXES - boxes)
+            val grid = grids.write(draw, data, GRID_OFFSET)
+            data.put(boxes.toFloat()).put(size.toFloat()).put(if (draw.firstPerson) 1f else 0f).put(grid.toFloat())
+            val fx = flashlightEffects[draw]
+            data.put(fx?.first ?: 0f).put(fx?.second ?: 0f).put(0f).put(0f)
+            if (rows != null && size > 0) {
+                data.put(4 * (BOX_OFFSET + 3 * boxes), rows, 0, size * VehicleShadowBoxes.FLOATS_PER_BOX)
+                boxes += size
+            }
+        }
+        if (grids.used > 0) data.position(4 * (GRID_OFFSET + grids.used))
+        else if (boxes > 0) data.position(4 * (BOX_OFFSET + 3 * boxes))
+        data.flip()
+        frame.upload()
+        depth.source = if (splitDepth) worldDepth else frame.id // unused sampler without Iris
+    }
+
+    private fun matrices(view: Matrix4f, projection: Matrix4f) {
+        val offset = data.position()
+        inverse.set(projection).invert().get(offset, data)
+        inverse.set(view).invert().get(offset + 16, data)
+        projection.get(offset + 32, data)
+        view.get(offset + 48, data)
+        data.position(offset + 64)
+    }
+
+    private fun FloatBuffer.putVec4(v: Vec3, w: Float) {
+        put(v.x.toFloat()).put(v.y.toFloat()).put(v.z.toFloat()).put(w)
     }
 
     fun reset() {
-        uniform?.close()
-        uniform = null
-        owner?.releasePipeline(pipeline)
-        owner = null
-        reportedSkips.clear()
-        submitted = false
+        grids.begin(null, emptyList())
+        handle?.invalidate()
+        handle = null
+        level = null
+        val manager = Minecraft.getInstance().textureManager
+        if (texture != null) manager.release(dataId)
+        if (world != null) manager.release(depthId)
+        if (surface != null) manager.release(colorId)
+        surface = null
+        texture = null
+        world = null
     }
 }

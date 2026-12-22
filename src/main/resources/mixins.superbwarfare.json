@@ -47,6 +47,7 @@
     "LivingEntityRendererMixin",
     "LocalPlayerMixin",
     "LumenFxRenderStageMixin",
+    "LumenFxVertexMaterialMixin",
     "MinecraftMixin",
     "MouseHandlerMixin",
     "MultiPlayerGameModeMixin",

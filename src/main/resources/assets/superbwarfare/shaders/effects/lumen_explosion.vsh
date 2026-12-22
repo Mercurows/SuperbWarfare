@@ -1,11 +1,10 @@
-#version 330 core
+#version 330
 
-layout(std140) uniform BlastFrame {
-    mat4 Projection;
-    mat4 View;
-    vec4 bursts[128]; // camera-relative origin + animation time, then seed, scale, LARGE flag, spare, then base and crown light
-};
+// EffectHandle.setMaterialParameters populates EffectFrame, not the per-particle
+// MaterialData attribute (which is sampled from the emitter's custom curves).
+layout(std140) uniform EffectFrame { vec4 EffectClock; vec4 MaterialParameters; };
 
+flat out vec2 depthTerms;
 out vec2 local;
 out float plumeHeight;
 out vec3 smokeLight;
@@ -25,16 +24,22 @@ float hash(float x) {
     return fract(x * (x + x));
 }
 
-void main() {
+vec3 blastLight(float rgb) {
+    return vec3((ivec3(int(rgb)) >> ivec3(0,8,16)) & ivec3(255)) / 255.0;
+}
+
+vec3 lfx_material_vertex_current(vec3 position, vec3 particleCenter) {
+    mat4 View = ModelViewMat;
+    mat4 Projection = ProjMat;
+    depthTerms = vec2(Projection[3].z, Projection[2].z);
     const int instancesPerBurst = 176;
     int slot = gl_InstanceID % instancesPerBurst;
-    int base = gl_InstanceID / instancesPerBurst * 4;
     // Composite the extra billows above the core but below flashes and sparks.
     int n = slot < 42 ? slot : (slot < 90 ? slot + 86 : slot - 48);
-    vec4 burst = bursts[base];
-    float seed = bursts[base+1].x;
-    float scale = bursts[base+1].y;
-    bool compact = bursts[base+1].z > .5;
+    vec4 burst = vec4(Center, MaterialParameters.x);
+    float seed = floor(abs(MaterialParameters.y)*.5);
+    float scale = abs(MaterialParameters.y)-2.0*seed;
+    bool compact = MaterialParameters.y < 0.0;
     // Only ballistic slots retain their original time. Slots 55–70 are smoke tufts.
     bool flying = (n >= 42 && n < 53) || (n >= 71 && n < 128);
     float t = flying ? burst.w : burst.w*1.1;
@@ -276,16 +281,16 @@ void main() {
     }
     vec4 center = View*vec4(burst.xyz+offset*scale,1);
     if (layer.y < .002 || center.z >= -.02) {
-        gl_Position = vec4(2,2,2,1);
-        return;
+        return Center - position;
     }
     float cs = cos(spin), sn = sin(spin);
     vec2 delta = mat2(cs,sn,-sn,cs)*(corners[gl_VertexID]*size);
     // Height above the burst, independent of billboard rotation and camera pitch.
     plumeHeight = offset.y + dot(View[1].xy,delta);
     // Interpolate in world height. Only the initial flash lights the smoke from within.
-    vec3 ambient = mix(bursts[base+2].rgb, bursts[base+3].rgb, clamp((plumeHeight-1.0)/7.0,0.0,1.0));
-    float flash = bursts[base+1].w; // same fireball envelope as the world light
+    vec3 ambient = mix(blastLight(MaterialParameters.z), blastLight(MaterialParameters.w), clamp((plumeHeight-1.0)/7.0,0.0,1.0));
+    float clock = burst.w*1.1;
+    float flash = .32*(1.0-smoothstep(0.0,.23,clock)) + .68*(1.0-smoothstep(.44,.98,clock));
     smokeLight = mix(ambient,vec3(1.0),flash*vec3(.90,.57,.27));
     center.xy += delta*scale;
     // All sheets share one square lattice projected onto the burst's view plane.
@@ -309,5 +314,11 @@ void main() {
     pixelGrid = (center.xy*ratio-origin.xy)/pitch;
     vec2 stepUV = local*corners[gl_VertexID]*pitch/(ratio*scale*max(size,vec2(.001)));
     gridToLocal = mat2(stepUV*vec2(cs,-sn),stepUV*vec2(sn,cs));
-    gl_Position = Projection*center;
+    return Center - position + scale*(offset + transpose(mat3(View))*vec3(delta,0.0));
 }
+
+#if LFX_PARTICLE_MOTION
+vec3 lfx_material_vertex_previous(vec3 position, vec3 particleCenter) {
+    return lfx_material_vertex_current(position, particleCenter);
+}
+#endif

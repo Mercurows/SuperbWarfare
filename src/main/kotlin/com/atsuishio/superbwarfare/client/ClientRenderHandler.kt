@@ -61,7 +61,7 @@ object ClientRenderHandler {
 
     @SubscribeEvent
     fun registerShaders(event: RegisterShadersEvent) {
-        GunMuzzleLightRenderer.onRegisterShaders(event)
+        GunMuzzleLightRenderer.close()
         NuclearExplosionRenderer.registerShader(event)
         ModRenderTypes.registerSwordWaveShader(event)
     }

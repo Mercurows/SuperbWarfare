@@ -3,20 +3,18 @@
   "MaxEnergy": 500000,
   "OBB": [
     {
-      "Size": [1.188, 0.906, 4.875],
-      "Position": [0, 0.906, 1.063]
-    },
-    {
-      "Size": [1.0625, 0.594, 1.438],
-      "Position": [0, 2.406, 0.0625]
-    },
-    {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [0.406, 0.344, 0.5],
-      "Position": [0.098, 0.406, 0.188],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -33,26 +31,31 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        0.5,
+        3
+      ],
       "Position": "seat_2",
+      "RotateWithVehicle": true,
+      "CanRotateHead": false,
       "MinPitch": -20,
       "MaxPitch": 60,
-      "CanRotateBody": true,
-      "Sensitivity": [0.57, 0.75, 0.9],
-      "CameraPos": {
-        "Position": "camera_seat_2",
-        "Direction": "Barrel:main"
-      },
-      "Weapons": [
-        "MachineGun"
-      ],
       "DismountInfo": {
         "Position": "dismount_2"
       },
-      "Turrets": [
+      "CameraPos": {
+        "Position": "camera_seat_2",
+        "Direction": "camera_seat_2"
+      },
+      "Sensitivity": [0.57, 0.75, 0.9],
+      "HideTurretsInAiming": [
         "main"
       ],
-      "HideTurretsInAiming": [
+      "Weapons": [
+        "MachineGun"
+      ],
+      "Turrets": [
         "main"
       ]
     },
@@ -111,9 +114,6 @@
       "ShootPos": {
         "Positions": [
           "muzzle_machinegun_1"
-        ],
-        "Directions": [
-          "Barrel:main"
         ]
       },
       "CrosshairColor": "0x66FF00",

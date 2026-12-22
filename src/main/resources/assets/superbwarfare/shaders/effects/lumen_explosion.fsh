@@ -1,12 +1,8 @@
-#version 330 core
+#version 330
 
-layout(std140) uniform BlastFrame {
-    mat4 Projection;
-    mat4 View;
-    vec4 bursts[128];
-};
+flat in vec2 depthTerms;
 uniform sampler2D BlastAtlas;
-uniform sampler2D SceneDepth;
+uniform sampler2D SceneDepthSampler;
 in vec2 local;
 in float plumeHeight;
 in vec3 smokeLight;
@@ -44,9 +40,9 @@ vec4 tile(float frame, vec2 coord) {
 }
 
 void main() {
-    float depth = texelFetch(SceneDepth,ivec2(gl_FragCoord.xy),0).r;
+    float depth = texelFetch(SceneDepthSampler,ivec2(gl_FragCoord.xy),0).r;
     if (depth <= gl_FragCoord.z) discard;
-    float sceneDistance = Projection[3].z / (2.0*depth-1.0+Projection[2].z);
+    float sceneDistance = depthTerms.x / (2.0*depth-1.0+depthTerms.y);
     float fade = smoothstep(0.0,softness,sceneDistance-1.0/gl_FragCoord.w)*layer.y;
     float r2 = dot(local,local);
     vec3 rgb;

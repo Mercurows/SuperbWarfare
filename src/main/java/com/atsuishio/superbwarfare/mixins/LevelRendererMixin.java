@@ -34,7 +34,7 @@ public class LevelRendererMixin {
     private void superbWarfare$captureLightingView(PoseStack poses, float partialTick, long finishTime,
                                                   boolean renderOutline, Camera camera, GameRenderer renderer,
                                                   LightTexture lightTexture, Matrix4f projection, CallbackInfo ci) {
-        GunMuzzleLightRenderer.captureWorld(poses.last().pose(), projection);
+        GunMuzzleLightRenderer.captureWorld(poses.last().pose());
     }
 
     // 感谢 Minecraft-Ping-Wheel 开源
