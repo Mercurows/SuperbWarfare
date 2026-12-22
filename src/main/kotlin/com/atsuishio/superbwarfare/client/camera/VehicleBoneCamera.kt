@@ -251,18 +251,7 @@ object VehicleBoneCamera {
             (seatIndex == 0 && vehicle.computed().engineType == EngineType.TOM6)
     }
 
-    /**
-     * 第三人称骨骼相机：
-     * - 位置直接绑定到 ThirdPersonBone 的世界位置（含 body roll）；
-     * - 基础朝向 = 载具本体朝向（含 roll）；
-     * - 自由视角 = 在本体局部轴上叠加 freeYaw/freePitch（保留旧方向感）；
-     * - 滚轮距离沿本体后方/上方平移（与载具后方/上方方向一致，但随 body roll 旋转）。
-     */
-    /**
-     * 构造水平无滚转或稳像云台专用的「模型空间 → 世界」变换（绕 `(0, rootY, 0)` 旋转）：
-     * - 普通四旋翼无人机（`EngineType.DRONE`）：仅保留世界水平偏航，完全隔绝 ±30° 机身加减速倾转（云台俯仰由骨骼链提供）；
-     * - 固定翼/直升机第三人称且 `AIRCRAFT_CAMERA_ROLL_3P = false`：沿用 [AttitudeIndicators.aircraftCameraTransform] 维持水平地平线。
-     */
+
     private fun buildCameraHullTransform(
         vehicle: VehicleEntity,
         renderer: GeoVehicleRenderer<*>,
@@ -271,21 +260,7 @@ object VehicleBoneCamera {
         thirdPerson: Boolean,
     ): Matrix4f {
         val rawModelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
-        val engineType = vehicle.computed().engineType
         val rootY = 0f
-
-        if (engineType == EngineType.DRONE) {
-            val bodyQuat = vehicle.getPhysicsQuaternion(partialTicks)
-                ?: Quaternionf().setFromUnnormalized(Matrix3f(rawModelToWorld)).mul(CAMERA_TO_MODEL)
-            val yawDeg = AttitudeIndicators.fromQuaternion(bodyQuat, entityYaw).yawDeg
-            val levelModelQuat = Quaternionf()
-                .rotationY(Math.toRadians(-yawDeg.toDouble()).toFloat())
-                .mul(CAMERA_TO_MODEL)
-            return Matrix4f()
-                .translate(0f, rootY, 0f)
-                .rotate(levelModelQuat)
-                .translate(0f, -rootY, 0f)
-        }
 
         val isAir = vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER
         val isNacelle = mc.player?.let { ClientEventHandler.isNacelleControl(it) } == true
