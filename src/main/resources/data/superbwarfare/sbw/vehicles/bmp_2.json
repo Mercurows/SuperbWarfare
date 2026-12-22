@@ -3,6 +3,14 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
+      "Part": "WheelLeft",
+      "Bone": "obb_wheel_l"
+    },
+    {
+      "Part": "WheelRight",
+      "Bone": "obb_wheel_r"
+    },
+    {
       "Bone": "obb_engine",
       "Part": "MainEngine"
     },

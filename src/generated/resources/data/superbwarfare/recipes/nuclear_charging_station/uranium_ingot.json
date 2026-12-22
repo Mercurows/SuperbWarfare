@@ -1,0 +1,9 @@
+{
+  "type": "superbwarfare:nuclear_charging_station",
+  "count": 1,
+  "duration": 2000,
+  "energy": 16384,
+  "ingredient": {
+    "tag": "forge:ingots/uranium"
+  }
+}

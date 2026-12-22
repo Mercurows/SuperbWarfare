@@ -76,10 +76,7 @@ internal object TrackedBeltRenderer {
         hideMarkers(instance, tracked.left.hiddenBones)
         hideMarkers(instance, tracked.right.hiddenBones)
         for (name in legacyRings) instance.getBone(name)?.visible = false
-        val groups = instance.boneGroups
-        sequenceOf(
-            groups.leftTrackMove, groups.leftTrackRot, groups.rightTrackMove, groups.rightTrackRot,
-        ).flatten().forEach { it.visible = false }
+        instance.boneGroups.legacyTrackBones.forEach { it.visible = false }
     }
 
     private fun placeWheels(instance: VehicleModelInstance, tracked: TrackedRenderState) {

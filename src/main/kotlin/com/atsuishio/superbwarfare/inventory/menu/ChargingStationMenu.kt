@@ -8,6 +8,7 @@ import net.minecraft.world.Container
 import net.minecraft.world.SimpleContainer
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.crafting.RecipeType
@@ -15,25 +16,30 @@ import net.minecraft.world.level.Level
 import net.minecraftforge.common.ForgeHooks
 import net.minecraftforge.common.capabilities.ForgeCapabilities
 
-open class ChargingStationMenu @JvmOverloads constructor(
+open class ChargingStationMenu protected constructor(
+    type: MenuType<*>,
     id: Int,
     inventory: Inventory,
-    container: Container = SimpleContainer(2),
-    containerData: ContainerEnergyData = SimpleEnergyData(ChargingStationBlockEntity.MAX_DATA_COUNT)
-) : EnergyMenu(ModMenuTypes.CHARGING_STATION_MENU.get(), id, containerData) {
-    private val container: Container
-    private val containerData: ContainerEnergyData
-    protected val level: Level
+    private val container: Container,
+    protected val containerData: ContainerEnergyData,
+    fuelSlot: Slot,
+    vararg extraSlots: Slot
+) : EnergyMenu(type, id, containerData) {
+    @JvmOverloads
+    constructor(
+        id: Int,
+        inventory: Inventory,
+        container: Container = SimpleContainer(2),
+        containerData: ContainerEnergyData = SimpleEnergyData(ChargingStationBlockEntity.MAX_DATA_COUNT)
+    ) : this(ModMenuTypes.CHARGING_STATION_MENU.get(), id, inventory, container, containerData, Slot(container, 0, 44, 54))
+
+    protected val level: Level = inventory.player.level()
 
     init {
-        checkContainerSize(container, 2)
-
-        this.container = container
-        this.containerData = containerData
-        this.level = inventory.player.level()
-
-        this.addSlot(Slot(container, 0, 44, 54))
-        this.addSlot(ChargingSlot(container, 1, 116, 54))
+        addSlot(fuelSlot)
+        addSlot(ChargingSlot(container, 1, 116, 54))
+        extraSlots.forEach { addSlot(it) }
+        checkContainerSize(container, slots.size)
 
         for (i in 0..2) {
             for (j in 0..8) {
@@ -47,53 +53,29 @@ open class ChargingStationMenu @JvmOverloads constructor(
     }
 
     override fun quickMoveStack(pPlayer: Player, pIndex: Int): ItemStack {
-        var itemstack = ItemStack.EMPTY
-        val slot = this.slots[pIndex]
-        if (slot.hasItem()) {
-            val itemstack1 = slot.item
-            itemstack = itemstack1.copy()
-            if (pIndex == 1) {
-                if (!this.moveItemStackTo(itemstack1, 2, 38, true)) {
-                    return ItemStack.EMPTY
-                }
-            } else if (pIndex != 0) {
-                if (itemstack1.getCapability(ForgeCapabilities.ENERGY).isPresent) {
-                    if (!this.moveItemStackTo(itemstack1, 1, 2, true)) {
-                        return ItemStack.EMPTY
-                    }
-                } else if (ForgeHooks.getBurnTime(itemstack1, RecipeType.SMELTING) > 0 || itemstack1.getFoodProperties(
-                        null
-                    ) != null
-                ) {
-                    if (!this.moveItemStackTo(itemstack1, 0, 1, false)) {
-                        return ItemStack.EMPTY
-                    }
-                } else if (pIndex in 2..<29) {
-                    if (!this.moveItemStackTo(itemstack1, 29, 38, false)) {
-                        return ItemStack.EMPTY
-                    }
-                } else if (pIndex in 29..<38 && !this.moveItemStackTo(itemstack1, 2, 29, false)) {
-                    return ItemStack.EMPTY
-                }
-            } else if (!this.moveItemStackTo(itemstack1, 2, 38, false)) {
-                return ItemStack.EMPTY
-            }
+        val slot = slots[pIndex]
+        if (!slot.hasItem()) return ItemStack.EMPTY
 
-            if (itemstack1.isEmpty) {
-                slot.setByPlayer(ItemStack.EMPTY)
-            } else {
-                slot.setChanged()
-            }
-
-            if (itemstack1.count == itemstack.count) {
-                return ItemStack.EMPTY
-            }
-
-            slot.onTake(pPlayer, itemstack1)
+        val stack = slot.item
+        val original = stack.copy()
+        val playerStart = slots.size - Inventory.INVENTORY_SIZE
+        val hotbarStart = slots.size - Inventory.getSelectionSize()
+        val moved = when {
+            pIndex < playerStart -> moveItemStackTo(stack, playerStart, slots.size, pIndex != 0)
+            stack.getCapability(ForgeCapabilities.ENERGY).isPresent -> moveItemStackTo(stack, 1, 2, true)
+            isFuel(stack) -> moveItemStackTo(stack, 0, 1, false)
+            pIndex < hotbarStart -> moveItemStackTo(stack, hotbarStart, slots.size, false)
+            else -> moveItemStackTo(stack, playerStart, hotbarStart, false)
         }
+        if (!moved || stack.count == original.count) return ItemStack.EMPTY
 
-        return itemstack
+        if (stack.isEmpty) slot.setByPlayer(ItemStack.EMPTY) else slot.setChanged()
+        slot.onTake(pPlayer, stack)
+        return original
     }
+
+    protected open fun isFuel(stack: ItemStack) =
+        ForgeHooks.getBurnTime(stack, RecipeType.SMELTING) > 0 || stack.getFoodProperties(null) != null
 
     override fun stillValid(pPlayer: Player): Boolean {
         return this.container.stillValid(pPlayer)

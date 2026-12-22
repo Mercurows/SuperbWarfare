@@ -106,39 +106,6 @@ object TrackedDefinitionValidator {
             }
         }
 
-        val terrain = definition.terrain
-        if (terrain.windowRadiusBlocks !in 2..16) {
-            error("terrain.radius", "Terrain.WindowRadius must be within 2..16 blocks, was ${terrain.windowRadiusBlocks}")
-        }
-        if (terrain.verticalAboveBlocks !in 2..16) {
-            error("terrain.above", "Terrain.VerticalAbove must be within 2..16 blocks, was ${terrain.verticalAboveBlocks}")
-        }
-        if (terrain.verticalBelowBlocks !in 2..24) {
-            error("terrain.below", "Terrain.VerticalBelow must be within 2..24 blocks, was ${terrain.verticalBelowBlocks}")
-        }
-        val ramps = terrain.bulletRamps
-        ramps.maxClimbM?.let {
-            if (!finite(it) || it <= 0.0) {
-                error("terrain.max-climb", "BulletRamps.MaxClimb must be finite positive metres, was $it")
-            }
-        }
-        ramps.stepM?.let {
-            if (!finite(it) || it <= 0.001) {
-                error("terrain.step", "BulletRamps.Step must be finite positive metres, was $it")
-            }
-        }
-        ramps.runPerRise?.let {
-            if (!finite(it) || it < 0.05) {
-                error("terrain.run-per-rise", "BulletRamps.RunPerRise must be finite and >= 0.05, was $it")
-            }
-        }
-        if (ramps.enabled && ramps.maxClimbM == null) {
-            error("terrain.max-climb", "BulletRamps.Enabled requires an explicit MaxClimb")
-        }
-        if (ramps.enabled && ramps.stepM == null) {
-            error("terrain.step", "BulletRamps.Enabled requires an explicit Step")
-        }
-
         return findings
     }
 

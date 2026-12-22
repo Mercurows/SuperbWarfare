@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.item.misc.MonitorItem;
 import com.atsuishio.superbwarfare.network.message.send.ChangeVehicleSeatMessage;
 import com.atsuishio.superbwarfare.network.message.send.SwitchVehicleWeaponMessage;
 import com.atsuishio.superbwarfare.tools.MinecraftUtil;
+import com.kltyton.lumenfx.gpu.LumenGpuBootstrap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
@@ -30,6 +31,14 @@ public class MinecraftMixin {
     @Shadow
     @Final
     public Options options;
+
+    // Minecraft recreates the main attachments even on a same-size resize. GL can
+    // reuse their IDs, so LumenFX's ID + size cache can still point to old storage.
+    @Inject(method = "resizeDisplay", at = @At("HEAD"))
+    private void superbWarfare$invalidateLumenFramebuffers(CallbackInfo ci) {
+        var backend = LumenGpuBootstrap.directBackend();
+        if (backend != null) backend.directDevice().invalidateFramebuffers();
+    }
 
     /**
      * 在可切换座位的载具上，按下潜行键+数字键时切换座位

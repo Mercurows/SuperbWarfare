@@ -915,13 +915,8 @@ object ClientEventHandler {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     fun renderWorldPostEffects(event: RenderLevelStageEvent) {
-        // Vanilla: light the world before particles can modify scene color or depth.
-        // Shader packs and non-main targets must wait for the completed composite.
-        if (event.stage === RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
-            GunMuzzleLightRenderer.render(beforeParticles = true)
-        } else if (event.stage === RenderLevelStageEvent.Stage.AFTER_LEVEL) {
+        if (event.stage === RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             ReforgingBallRenderer.endFrame(Minecraft.getInstance().level)
-            GunMuzzleLightRenderer.render(beforeParticles = false)
         }
         VehicleCameraShaderHandler.renderHiddenGui(event)
     }

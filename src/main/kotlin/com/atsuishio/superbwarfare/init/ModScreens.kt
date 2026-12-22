@@ -11,6 +11,7 @@ object ModScreens {
         MenuScreens.register(ModMenuTypes.LARGE_VEHICLE_CONTAINER_MENU.get(), ::LargeVehicleContainerScreen)
         MenuScreens.register(ModMenuTypes.HUGE_VEHICLE_CONTAINER_MENU.get(), ::HugeVehicleContainerScreen)
         MenuScreens.register(ModMenuTypes.REFORGING_TABLE_MENU.get(), ::ReforgingTableScreen)
+        MenuScreens.register(ModMenuTypes.NUCLEAR_CHARGING_STATION_MENU.get(), ::NuclearChargingStationScreen)
         MenuScreens.register(ModMenuTypes.CHARGING_STATION_MENU.get(), ::ChargingStationScreen)
         MenuScreens.register(ModMenuTypes.WEAPON_REPAIR_STATION_MENU.get(), ::WeaponRepairStationScreen)
         MenuScreens.register(ModMenuTypes.SUPERB_ITEM_INTERFACE_MENU.get(), ::SuperbItemInterfaceScreen)

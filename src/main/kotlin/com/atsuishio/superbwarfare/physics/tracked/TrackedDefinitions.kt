@@ -57,13 +57,6 @@ data class TrackedVehicleDefinition(
     @SerialName("Drivetrain")
     var drivetrain: TrackDrivetrainDefinition = TrackDrivetrainDefinition(),
 
-    /**
-     * Local mesh terrain policy. This never selects raw AABB collision; it
-     * only controls whether known rises may be replaced by Bullet ramps.
-     */
-    @SerialName("Terrain")
-    var terrain: TrackedTerrainDefinition = TrackedTerrainDefinition(),
-
     /** Optional turret/cradle masses and finite-torque servo limits (animated-belt runtime only). */
     @SerialName("Turret")
     var turret: TrackedTurretDefinition? = null,

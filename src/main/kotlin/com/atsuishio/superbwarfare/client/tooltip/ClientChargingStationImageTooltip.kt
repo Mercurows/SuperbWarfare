@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.client.tooltip
 
 import com.atsuishio.superbwarfare.client.tooltip.component.GunImageComponent
-import com.atsuishio.superbwarfare.config.server.MiscConfig
+import com.atsuishio.superbwarfare.item.blockitem.ChargingStationBlockItem
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
@@ -31,7 +31,7 @@ open class ClientChargingStationImageTooltip(tooltip: GunImageComponent) : Clien
         get() {
             val tag = BlockItem.getBlockEntityData(stack)
             val energy = tag?.getInt("Energy") ?: 0
-            val maxEnergy = max(1, MiscConfig.CHARGING_STATION_MAX_ENERGY.get())
+            val maxEnergy = (stack.item as ChargingStationBlockItem).capacity.coerceAtLeast(1)
             val percentage = (energy.toFloat() / maxEnergy).coerceIn(0f, 1f)
             val component = Component.empty()
             val format = if (percentage <= .2f) {

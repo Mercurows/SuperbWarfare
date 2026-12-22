@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "materials": {
+    "lighting": {
+      "fragment_shader": "superbwarfare:vfx/dynamic_light",
+      "textures": {
+        "LightData": "superbwarfare:textures/dynamic_lights/data.png",
+        "SurfaceColor": "superbwarfare:textures/dynamic_lights/surface.png",
+        "IrisDepth": "superbwarfare:textures/dynamic_lights/world_depth.png"
+      },
+      "depth_projection": true,
+      "scene_depth": true,
+      "blend": "additive",
+      "depth_test": false,
+      "depth_write": false,
+      "cull": false
+    }
+  },
+  "emitters": [
+    {
+      "name": "light_field",
+      "renderer": "sprite",
+      "material": "lighting",
+      "local_space": true,
+      "duration": 600,
+      "loop": true,
+      "max_particles": 1,
+      "rate": 0,
+      "bursts": [{ "time": 0, "min": 1, "max": 1, "cycles": 1 }],
+      "lifetime": 600,
+      "width": 16,
+      "height": 16,
+      "color": [1, 1, 1, 1]
+    }
+  ]
+}

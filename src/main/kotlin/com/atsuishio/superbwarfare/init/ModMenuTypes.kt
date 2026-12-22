@@ -24,6 +24,11 @@ object ModMenuTypes {
             IForgeMenuType.create { windowId, inv, _ -> ReforgingTableMenu(windowId, inv) }
         }
 
+    val NUCLEAR_CHARGING_STATION_MENU: RegistryObject<MenuType<NuclearChargingStationMenu>> =
+        REGISTRY.register("nuclear_charging_station_menu") {
+            IForgeMenuType.create { windowId, inv, _ -> NuclearChargingStationMenu(windowId, inv) }
+        }
+
     @JvmField
     val CHARGING_STATION_MENU: RegistryObject<MenuType<ChargingStationMenu>> =
         REGISTRY.register("charging_station_menu") {

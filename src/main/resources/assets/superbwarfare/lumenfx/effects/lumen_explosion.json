@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "materials": {
+    "blast": {
+      "vertex_material": "superbwarfare:effects/lumen_explosion",
+      "fragment_shader": "superbwarfare:effects/lumen_explosion",
+      "textures": { "BlastAtlas": "superbwarfare:textures/vfx/lumen_explosion.png" },
+      "parameters": [0, 3, 16777215, 16777215],
+      "maximum_vertex_displacement": 40,
+      "previous_clock": false,
+      "depth_projection": true,
+      "scene_depth": true,
+      "blend": "premultiplied",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    }
+  },
+  "emitters": [
+    {
+      "name": "fireball",
+      "renderer": "sprite",
+      "material": "blast",
+      "local_space": true,
+      "duration": 3,
+      "loop": false,
+      "max_particles": 176,
+      "rate": 0,
+      "bursts": [{ "time": 0, "min": 176, "max": 176, "cycles": 1 }],
+      "lifetime": 3,
+      "width": 1,
+      "height": 1,
+      "color": [1, 1, 1, 1]
+    }
+  ]
+}

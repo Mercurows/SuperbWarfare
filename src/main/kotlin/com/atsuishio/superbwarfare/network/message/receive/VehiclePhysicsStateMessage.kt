@@ -16,7 +16,6 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
 data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence: Long,
     val values: List<Double>, val grounded: Boolean,
     val leftSuspension: Double = 0.0, val rightSuspension: Double = 0.0,
-    val leftTrackPhase: Double = 0.0, val rightTrackPhase: Double = 0.0,
     /** Flattened wheel records: index, side, suspension, steering, spin, grounded, steerable. */
     val wheelValues: List<Double> = emptyList(),
     val tracked: TrackedRenderState? = null,
@@ -36,7 +35,6 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
     /** Shape and finiteness of every field; a packet failing this is dropped whole. */
     internal fun isWellFormed(): Boolean = values.size == 13 && values.all { it.isFinite() } &&
         leftSuspension.isFinite() && rightSuspension.isFinite() &&
-        leftTrackPhase.isFinite() && rightTrackPhase.isFinite() &&
         wheelValues.size % 7 == 0 && wheelValues.all { it.isFinite() } &&
         tracked?.finite() != false && (tracked == null || tracked.frame == frame) &&
         articulation?.finite() != false && air?.finite() != false &&
@@ -57,8 +55,6 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
             VehiclePhysicsRenderState(frame,
                 leftTravel = leftSuspension.coerceIn(-2.0, 2.0).toFloat(),
                 rightTravel = rightSuspension.coerceIn(-2.0, 2.0).toFloat(),
-                leftTrackPhase = leftTrackPhase.toFloat(),
-                rightTrackPhase = rightTrackPhase.toFloat(),
                 wheels = wheelValues.chunked(7).mapNotNull { values ->
                     val side = when (values[1].toInt()) {
                         0 -> WheelSide.LEFT
@@ -96,7 +92,6 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
             listOf(s.position.x,s.position.y,s.position.z,s.rotation.x.toDouble(),s.rotation.y.toDouble(),s.rotation.z.toDouble(),s.rotation.w.toDouble(),
                 s.velocity.x,s.velocity.y,s.velocity.z,s.angularVelocity.x,s.angularVelocity.y,s.angularVelocity.z), s.grounded,
             render.leftTravel.toDouble(), render.rightTravel.toDouble(),
-            render.leftTrackPhase.toDouble(), render.rightTrackPhase.toDouble(),
             render.wheels.flatMap { wheel ->
                 listOf(
                     wheel.index.toDouble(),

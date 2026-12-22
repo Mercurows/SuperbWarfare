@@ -1,0 +1,9 @@
+{
+  "type": "superbwarfare:nuclear_charging_station",
+  "count": 1,
+  "duration": 20000,
+  "energy": 16384,
+  "ingredient": {
+    "tag": "forge:storage_blocks/uranium"
+  }
+}

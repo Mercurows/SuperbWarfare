@@ -69,10 +69,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     var roll = 0f
     var leftWheelRot = 0f
     var rightWheelRot = 0f
-    var leftTrack = 0f
-    var rightTrack = 0f
-    /** Resolved track phase spacing for the current model instance. */
-    protected var resolvedTrackDistance = 2f
     private var wheelRenderStates: Map<Pair<Int, WheelSide>, WheelRenderState> = emptyMap()
 
     protected fun wheelState(side: WheelSide, ordinal: Int): WheelRenderState? =
@@ -433,10 +429,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
 
         val physicsRender = physicsRender(entity)
         wheelRenderStates = physicsRender.wheels.associateBy { it.index to it.side }
-        leftTrack = if (VehiclePhysics.hasBody(entity)) physicsRender.leftTrackPhase
-        else Mth.lerp(partialTicks, entity.leftTrackO, entity.leftTrack)
-        rightTrack = if (VehiclePhysics.hasBody(entity)) physicsRender.rightTrackPhase
-        else Mth.lerp(partialTicks, entity.rightTrackO, entity.rightTrack)
     }
 
     open fun getDummyRenderEntity(vehicle: T, projectileType: String): Entity? {
@@ -534,9 +526,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         partialTicks: Float
     ) {
         val boneGroups = instance.boneGroups
-        // Track profile: a JSON override wins, otherwise the spacing is derived
-        // from the authored track bones so every belt is covered evenly.
-        resolvedTrackDistance = resolveTrackDistance(entity, boneGroups)
         val suspension = physicsRender(entity)
         val leftSuspensionOffset = suspension.leftTravel * 16f
         val rightSuspensionOffset = suspension.rightTravel * 16f
@@ -791,30 +780,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             return pCamera.isVisible(aabb)
         }
     }
-
-    open fun getBoneRotX(t: Float) = t
-
-    open fun getBoneMoveY(t: Float) = t
-
-    open fun getBoneMoveZ(t: Float) = t
-
-    /**
-     * Track phase spacing between consecutive authored track bones. Subclasses
-     * may still override it, but the default now honours the JSON `TrackDistance`
-     * override and otherwise derives the spacing from the model bones.
-     */
-    open fun getTrackDistance() = resolvedTrackDistance
-
-    /** JSON override first, then the bone-derived spacing. */
-    private fun resolveTrackDistance(entity: T, boneGroups: VehicleModelBoneGroups): Float =
-        entity.computed().trackAnimationDistance?.toFloat()?.takeIf { it.isFinite() && it > 0f }
-            ?: boneGroups.derivedTrackDistance(entity.getTrackAnimationLength())
-
-    open fun wrap(value: Float, range: Int) = ((value % range) + range) % range
-
-    open fun wrap(value: Float, entity: T) = wrap(value, getDefaultWrapRange(entity))
-
-    fun getDefaultWrapRange(entity: T) = entity.getTrackAnimationLength()
 
     companion object {
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }

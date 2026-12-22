@@ -710,8 +710,6 @@ class TrackedVehicleSpec(
     val linkMassKg: Double,
     val angularLimitDegrees: Double,
     val drivetrain: CompiledDrivetrain,
-    /** Immutable local mesh/ramp policy; only generated geometry reaches Bullet. */
-    val terrain: CompiledTerrain,
     sides: Map<TrackedSide, CompiledTrackSide>,
     audit: List<TrackedAuditFinding>,
     renders: Map<TrackedSide, TrackedRenderTemplate>,
