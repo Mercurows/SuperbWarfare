@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.tools.sendPacketTo
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
@@ -79,19 +78,10 @@ open class VehicleAssemblingMenu @JvmOverloads constructor(
                         handler.extractItem(it, recordCount.get(it), false)
                     }
                 }
-                val level = player.level()
-                if (!level.isClientSide) {
-                    val itemEntity = ItemEntity(
-                        level,
-                        player.x,
-                        player.y + 0.5,
-                        player.z,
-                        recipe.getResultItem(player.level().registryAccess()).copy()
-                    )
-                    itemEntity.setPickUpDelay(0)
-                    level.addFreshEntity(itemEntity)
-                }
 
+                // 装配菜单没有背包槽位，先入包再同步，避免广播早于掉落物拾取
+                val result = recipe.getResultItem(player.level().registryAccess()).copy()
+                player.inventory.placeItemBackInInventory(result, false)
                 player.inventoryMenu.broadcastFullState()
                 sendPacketTo(player, FinishAssemblingVehicleMessage(this.containerId))
             }
