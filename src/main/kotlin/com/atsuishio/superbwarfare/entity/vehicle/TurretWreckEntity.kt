@@ -1,7 +1,12 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
+import cn.solarmoon.spark_core.api.physicsLevel
+import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.jme3.bullet.collision.PhysicsCollisionObject
+import java.util.concurrent.ConcurrentHashMap
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
@@ -53,7 +58,13 @@ import org.joml.Quaterniond
 import org.joml.Quaternionf
 import kotlin.random.Random
 
-open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level) {
+open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level), PhysicsHost {
+    override val physicsLevel: PhysicsLevel
+        get() = level().physicsLevel
+
+    override val allPhysicsBodies: MutableMap<String, PhysicsCollisionObject> = ConcurrentHashMap()
+
+    override fun shouldCreateDefaultPhysicsBody(): Boolean = false
     companion object {
         @JvmField
         val QUATERNION: EntityDataAccessor<Quaternionf> =
@@ -529,6 +540,7 @@ open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) 
     }
 
     override fun onRemovedFromWorld() {
+        VehiclePhysics.releaseEntity(this)
         super.onRemovedFromWorld()
         if (level().isClientSide) {
             VehicleLightingHandler.handleTurretWreckExplosion(this)

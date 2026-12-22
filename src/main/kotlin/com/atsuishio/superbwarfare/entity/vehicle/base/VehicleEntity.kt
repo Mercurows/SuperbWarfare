@@ -1,7 +1,12 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
+import cn.solarmoon.spark_core.api.physicsLevel
+import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
+import com.jme3.bullet.collision.PhysicsCollisionObject
+import java.util.concurrent.ConcurrentHashMap
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
@@ -146,8 +151,19 @@ import javax.annotation.ParametersAreNonnullByDefault
 import kotlin.math.*
 
 open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEntityType, pLevel),
-    VehiclePropertyModifier, HasCustomInventoryScreen, OBBEntity, BasicGeoVehicleEntity, IBvrSyncableEntity,
+    PhysicsHost, VehiclePropertyModifier, HasCustomInventoryScreen, OBBEntity, BasicGeoVehicleEntity, IBvrSyncableEntity,
     IEntityAdditionalSpawnData {
+
+    override val physicsLevel: PhysicsLevel
+        get() = level().physicsLevel
+
+    override val allPhysicsBodies: MutableMap<String, PhysicsCollisionObject> = ConcurrentHashMap()
+
+    /**
+     * 载具由 SBW 物理运行时自行管理真实刚体装配，禁止 SparkCore 为实体自动创建
+     * 名为 "body" 的默认运动学代理刚体。
+     */
+    override fun shouldCreateDefaultPhysicsBody(): Boolean = false
 
     val anim: VehicleAnimationInstance<VehicleEntity>? =
         if (pLevel.isClientSide) VehicleAnimationInstance.create(this) else null
@@ -1509,7 +1525,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     private fun missesVehicleParts(player: Player): Boolean {
         if (!physicsBoundsOnly) return false
         val eye = player.eyePosition
-        return clipVehicleParts(eye, eye.add(player.lookAngle.scale(player.entityReach))) == null
+        val reachSlack = if (level().isClientSide) 0.0
+        else if (player.mainHandItem.`is`(ModTags.Items.TOOLS_CROWBAR)) 3.5 else 1.5
+        return clipVehicleParts(eye, eye.add(player.lookAngle.scale(player.entityReach + reachSlack))) == null
     }
 
     /** 已警告过的缺失循环动画名，避免每 tick 刷日志。 */
@@ -1761,9 +1779,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     override fun remove(reason: RemovalReason) {
         if (!this.level().isClientSide) {
-            // 在原版销毁流程之前摘除仅服务端的原生根刚体。
-            // EntityLeaveLevelEvent 会幂等地重复此操作，并覆盖绕过
-            // VehicleEntity.remove 的区块卸载路径。
+            // 在原版销毁流程之前即时摘除服务端原生刚体装配；
+            // onRemovedFromWorld 会幂等地兜底区块卸载、跨维度切换与客户端取消追踪。
             VehiclePhysics.releaseEntity(this)
             vehicleRays.clear()
             ServerSyncedEntityHandler.unregister(this)
@@ -1780,6 +1797,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         this.clearTowingInfo()
         vehicleDataStrong = null  // Release strong ref, allow GC
         super.remove(reason)
+    }
+
+    override fun onRemovedFromWorld() {
+        VehiclePhysics.releaseEntity(this)
+        super.onRemovedFromWorld()
     }
 
     open fun shouldDropInventoryOnRemoval(reason: RemovalReason): Boolean =
@@ -2639,6 +2661,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         living: LivingEntity?, weaponName: String, targetPos: Vec3?, automationGuard: (() -> Boolean)?
     ) {
         if (isWreck) return
+        val serverLevel = this.level() as? ServerLevel ?: return
 
         val gunData = getGunData(weaponName) ?: return
         val delay = gunData.get(GunProp.SHOOT_DELAY_TIME)
@@ -2646,6 +2669,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val shotDir = clientShot?.direction ?: getShootVec(weaponName, 1f)
 
         queueServerWork(delay) {
+            if (isRemoved || isWreck) return@queueServerWork
             if (automationGuard?.invoke() == false) return@queueServerWork
             modifyGunData(weaponName) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
@@ -2665,7 +2689,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                     ShootParameters(
                         this.ammoSupplier,
                         living,
-                        this.level() as ServerLevel,
+                        serverLevel,
                         liveShotPos,
                         liveShotDir,
                         data,
@@ -2700,12 +2724,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** 按武器名发射，同时支持锁定实体 UUID 和指定目标位置 */
     open fun vehicleShoot(living: LivingEntity?, weaponName: String, uuid: UUID?, targetPos: Vec3?) {
         if (isWreck) return
+        val serverLevel = this.level() as? ServerLevel ?: return
         val gunData = getGunData(weaponName) ?: return
         val delay = gunData.get(GunProp.SHOOT_DELAY_TIME)
         val clientShot = if (delay <= 0) clientShotFor(living, weaponName) else null
         val shotDir = clientShot?.direction ?: getShootVec(weaponName, 1f)
 
         queueServerWork(delay) {
+            if (isRemoved || isWreck) return@queueServerWork
             modifyGunData(weaponName) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
@@ -2721,7 +2747,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 }
                 data.shoot(
                     ShootParameters(
-                        this.ammoSupplier, living, this.level() as ServerLevel,
+                        this.ammoSupplier, living, serverLevel,
                         liveShotPos, liveShotDir,
                         data, data.get(GunProp.SPREAD), true,
                         uuid, targetPos
@@ -2747,6 +2773,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     open fun vehicleShoot(living: LivingEntity?, uuid: UUID?, targetPos: Vec3?) {
         if (isWreck) return
+        val serverLevel = this.level() as? ServerLevel ?: return
         val seatIndex = getSeatIndex(living)
 
         val gunData = getGunData(seatIndex) ?: return
@@ -2755,6 +2782,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val shotDir = clientShot?.direction ?: getShootVec(living, 1f)
 
         queueServerWork(delay) {
+            if (isRemoved || isWreck) return@queueServerWork
             modifyGunData(seatIndex) { data ->
                 if (!data.canShoot(this.ammoSupplier)) return@modifyGunData
                 val boneIndex = data.get(GunProp.SHOOT_POS).positionIndex(data.fireIndex.get(), data.ammo.get())
@@ -2772,7 +2800,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                     ShootParameters(
                         this.ammoSupplier,
                         living,
-                        this.level() as ServerLevel,
+                        serverLevel,
                         liveShotPos,
                         liveShotDir,
                         data,
@@ -3631,12 +3659,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         if (this.isWreck) {
             return InteractionResult.PASS
         } else {
-            for (item in this.getRetrieveItems()) {
-                ItemHandlerHelper.giveItemToPlayer(player, item)
+            if (!this.level().isClientSide) {
+                for (item in this.getRetrieveItems()) {
+                    ItemHandlerHelper.giveItemToPlayer(player, item)
+                }
+                this.remove(RemovalReason.DISCARDED)
+                this.discard()
             }
-            this.remove(RemovalReason.DISCARDED)
-            this.discard()
-            return InteractionResult.SUCCESS
+            return InteractionResult.sidedSuccess(this.level().isClientSide)
         }
     }
 
@@ -3997,6 +4027,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                             syncEulerFromBody()
                         }
                     }
+                    VehiclePhysics.syncClientState(this)
                 }
             } else if (usesQuaternionBody()) {
                 val q = Quaternionf(

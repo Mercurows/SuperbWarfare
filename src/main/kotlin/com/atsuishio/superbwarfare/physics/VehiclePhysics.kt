@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
+import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
@@ -19,6 +20,7 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 
 /**
  * 已迁移至 Spark Core 2.0.0 的载具物理运行时持有者。
@@ -42,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap
 object VehiclePhysics {
     /** 原生白名单之外所有类型的稳定拒绝原因。 */
     const val UNAVAILABLE_REASON: String =
-        "only built-in fixed turrets have native Spark physics; this vehicle type is not migrated yet"
+        "only built-in fixed turrets and admitted wheeled vehicles have native Spark physics; this vehicle type is not migrated yet"
 
     /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
     private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
@@ -52,22 +54,33 @@ object VehiclePhysics {
     /** 仅服务端存在的会话。以实体身份为键；逻辑客户端永不写入。 */
     private val sessions = ConcurrentHashMap<Entity, VehicleBody>()
 
+    /** 仅客户端使用的轮态与仪表遥测缓存（保留前后两帧供渲染器按 partialTick 插值）。 */
+    private data class ClientRenderTrack(
+        val prev: VehiclePhysicsRenderState,
+        val curr: VehiclePhysicsRenderState,
+    )
+
+    private val clientRenderTracks = ConcurrentHashMap<Int, ClientRenderTrack>()
+    private val clientVelocities = ConcurrentHashMap<Int, Vec3>()
+    private val inboundSnapshots = ConcurrentLinkedQueue<VehiclePhysicsStateMessage>()
+    private const val MAX_QUEUED_INBOUND_SNAPSHOTS = 128
+
     /**
-     * 原生准入闸门。只有精确匹配的 Mk42 载具拥有原生根刚体。
-     *
-     * 这里刻意不查询 [VehiclePhysicsAllowlist]：该注册表描述计划支持的完整车型
-     * 名单，而非当前已实现原生刚体的范围。
+     * 原生准入闸门：覆盖已迁移的内置固定炮台与轮式样车。
      */
     fun supportsPhysics(entity: Entity): Boolean {
         if (entity !is VehicleEntity) return false
-        return StaticTurretPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))
+        val id = VehicleData.getRegistryId(entity.type)
+        return StaticTurretPhysicsPolicy.admits(id) || WheeledPhysicsPolicy.admits(id)
     }
 
     /** 实体创建前由物品/部署闸门使用的按类型判定形式。 */
-    fun supportsPhysicsType(type: EntityType<*>): Boolean =
-        StaticTurretPhysicsPolicy.admits(VehicleData.getRegistryId(type))
+    fun supportsPhysicsType(type: EntityType<*>): Boolean {
+        val id = VehicleData.getRegistryId(type)
+        return StaticTurretPhysicsPolicy.admits(id) || WheeledPhysicsPolicy.admits(id)
+    }
 
-    private fun profileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
+    private fun turretProfileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
         val id = VehicleData.getRegistryId(entity.type) ?: return null
         if (!StaticTurretPhysicsPolicy.admits(id)) return null
         val data = entity.computed()
@@ -75,17 +88,27 @@ object VehiclePhysics {
         return StaticTurretPhysicsPolicy.profileFor(id, data.mass)
     }
 
+    private fun wheeledProfileOf(entity: VehicleEntity): WheeledPhysicsProfile? {
+        val id = VehicleData.getRegistryId(entity.type) ?: return null
+        if (!WheeledPhysicsPolicy.admits(id)) return null
+        val data = entity.computed()
+        if (data.engineType != EngineType.WHEEL) return null
+        return WheeledPhysicsPolicy.profileFor(id, data.mass)
+    }
+
     /**
-     * tick 与渲染入口。对准入通过的客户端 Mk42 返回非原生哨兵，使实体继续 tick
+     * tick 与渲染入口。对准入通过的客户端载具返回非原生哨兵，使实体继续 tick
      * 与渲染；对不支持的实体保持明确的拒绝并丢弃行为，不回退旧实现。
      */
     internal fun begin(entity: Entity): VehicleBody? {
+        if (entity.isRemoved) return null
         if (entity !is VehicleEntity) {
             if (entity is TurretWreckEntity) reportUnavailable(entity)
             return null
         }
-        val profile = profileOf(entity)
-        if (profile == null) {
+        val turretProfile = turretProfileOf(entity)
+        val wheeledProfile = if (turretProfile == null) wheeledProfileOf(entity) else null
+        if (turretProfile == null && wheeledProfile == null) {
             reportUnavailable(entity)
             return null
         }
@@ -101,37 +124,120 @@ object VehiclePhysics {
             existing.poll(level)
             if (existing.failed) {
                 sessions.remove(entity, existing)
-                reportAssemblyFailure(entity, profile.vehicleId, existing.currentStatus)
+                val vehicleId = turretProfile?.vehicleId ?: wheeledProfile?.vehicleId ?: "unknown"
+                reportAssemblyFailure(entity, vehicleId, existing.currentStatus)
                 return null
             }
             return existing
         }
 
-        val mount = planMount(entity, profile) ?: run {
-            reportAssemblyFailure(
-                entity,
-                profile.vehicleId,
-                "hull, yaw turret, trunnion or recoil barrel boxes/pivots are missing or invalid",
-            )
-            return null
-        }
         val initialRotation = rootRotation(entity)
-        val session = VehicleBody.createServer(
-            entity = entity,
-            level = level,
-            mountPlan = mount,
-            profile = profile,
-            position = entity.position(),
-            rotation = initialRotation,
-        )
+        val session: VehicleBody
+        val vehicleId: String
+        if (turretProfile != null) {
+            vehicleId = turretProfile.vehicleId
+            val mount = planMount(entity, turretProfile) ?: run {
+                reportAssemblyFailure(
+                    entity,
+                    vehicleId,
+                    "hull, yaw turret, trunnion or recoil barrel boxes/pivots are missing or invalid",
+                )
+                return null
+            }
+            session = VehicleBody.createTurret(
+                entity = entity,
+                level = level,
+                mountPlan = mount,
+                profile = turretProfile,
+                position = entity.position(),
+                rotation = initialRotation,
+            )
+        } else {
+            val wProfile = wheeledProfile!!
+            vehicleId = wProfile.vehicleId
+            val wheeledPlan = planWheeled(entity, wProfile) ?: run {
+                reportAssemblyFailure(
+                    entity,
+                    vehicleId,
+                    "hull boxes or wheeled stations are missing or invalid",
+                )
+                return null
+            }
+            session = VehicleBody.createWheeled(
+                entity = entity,
+                level = level,
+                wheeledPlan = wheeledPlan,
+                profile = wProfile,
+                position = entity.position(),
+                rotation = initialRotation,
+            )
+        }
         sessions[entity] = session
         session.poll(level)
         if (session.failed) {
             sessions.remove(entity, session)
-            reportAssemblyFailure(entity, profile.vehicleId, session.currentStatus)
+            reportAssemblyFailure(entity, vehicleId, session.currentStatus)
             return null
         }
         return session
+    }
+
+    /** 为轮式载具解析车体复合盒体、四轮轮位与悬挂/变速箱规格。 */
+    private fun planWheeled(entity: VehicleEntity, profile: WheeledPhysicsProfile): NativeWheeledPlan? {
+        val data = entity.computed()
+        val hullBoxes = ArrayList<NativeHullBox>()
+        for (info in data.obb) {
+            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
+                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT ||
+                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE
+            ) continue
+            val bone = info.bone
+            if (bone != null) {
+                val cubes = bindBoxes(entity, bone) ?: continue
+                hullBoxes.addAll(cubes)
+                continue
+            }
+            val half = info.size
+            val pos = info.position
+            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
+                !pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
+                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
+            ) continue
+            val rot = org.joml.Quaterniond()
+                .rotateY(Math.toRadians(info.customRotate.y.toDouble()))
+                .rotateX(Math.toRadians(info.customRotate.x.toDouble()))
+                .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
+                .normalize()
+            hullBoxes += NativeHullBox(
+                center = org.joml.Vector3d(pos.x, pos.y, pos.z),
+                halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
+                rotation = rot,
+            )
+        }
+        if (hullBoxes.isEmpty()) return null
+
+        val fallbackOrigin = Vec3(0.0, entity.bbHeight.toDouble() * 0.5, 0.0)
+        val layoutResult = GroundVehicleLayouts.resolve(
+            data = data,
+            referencePoint = null,
+            fallbackOrigin = fallbackOrigin,
+            boneCubes = { bone -> runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull() },
+            bonePosition = { bone -> runCatching { entity.boneRuntime.bindPivotData(bone) }.getOrNull() },
+        )
+        val layout = layoutResult.layout ?: return null
+        val com = data.physics.centerOfMassOffset
+        val referenceRoot = org.joml.Vector3d(
+            fallbackOrigin.x + com.x,
+            fallbackOrigin.y + com.y,
+            fallbackOrigin.z + com.z,
+        )
+        return NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = layout.stations,
+            referenceRoot = referenceRoot,
+            settings = data.physics,
+        )
     }
 
     private fun bindBoxes(entity: VehicleEntity, bone: String): List<NativeHullBox>? {
@@ -439,7 +545,8 @@ object VehiclePhysics {
     fun isWriting(entity: Entity): Boolean = false
 
     fun currentVelocity(entity: Entity): Vec3? =
-        sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.linearVelocity
+        if (entity.level().isClientSide) clientVelocities[entity.id]
+        else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.linearVelocity
 
     fun currentAngularVelocity(entity: Entity): Vec3? =
         sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.angularVelocity
@@ -448,20 +555,29 @@ object VehiclePhysics {
         sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.rotation?.let(::Quaternionf)
 
     fun isGrounded(entity: Entity): Boolean =
-        sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.grounded == true
+        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.curr?.grounded == true
+        else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.grounded == true
 
-    fun hasGroundDrive(entity: VehicleEntity): Boolean = false
+    fun hasGroundDrive(entity: VehicleEntity): Boolean {
+        if (!supportsPhysics(entity)) return false
+        if (entity.level().isClientSide) {
+            return WheeledPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))
+        }
+        return sessions[entity]?.takeIf { !it.closed }?.hasGroundDrive == true
+    }
 
     internal fun handlesAirImpacts(entity: Entity): Boolean = false
 
     internal fun publishHullObbs(entity: VehicleEntity) = Unit
 
-    /** 该 Mk42 当前是否拥有可用的原生炮塔/俯仰架。客户端按准入视为呈现可用。 */
+    /** 该载具当前是否拥有可用的原生炮塔/俯仰架。客户端按固定炮台白名单视为呈现可用。 */
     fun usesPhysicalTurret(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
-        if (entity.level().isClientSide) return true
+        if (entity.level().isClientSide) {
+            return StaticTurretPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))
+        }
         val session = sessions[entity] ?: return false
-        return session.ready && !session.closed && session.attachedNative
+        return session.ready && !session.closed && session.attachedNative && session.usesPhysicalTurret
     }
 
     /**
@@ -469,10 +585,12 @@ object VehiclePhysics {
      * 主炮塔角并在相邻 tick 之间线性插值。尚未解算前返回 null。
      */
     fun articulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? {
-        if (entity !is VehicleEntity || !supportsPhysics(entity)) return null
+        if (entity !is VehicleEntity || !usesPhysicalTurret(entity)) return null
         if (!entity.level().isClientSide) {
-            val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
-            val solved = session.currentMountSample
+            val session = sessions[entity]
+                ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
+            val turretModule = session.mainTurretModule ?: return null
+            val solved = turretModule.currentSample
             if (!solved.turretYawRad.isFinite() || !solved.barrelPitchRad.isFinite() ||
                 !solved.barrelRecoilM.isFinite() || !solved.barrelRecoilVelMps.isFinite()
             ) return null
@@ -481,7 +599,7 @@ object VehiclePhysics {
                 barrelPitchRad = solved.barrelPitchRad,
                 barrelRecoilM = solved.barrelRecoilM,
                 barrelRecoilVelMps = solved.barrelRecoilVelMps,
-                recoilBone = session.currentRecoilBone,
+                recoilBone = turretModule.recoilBone,
             )
         }
         val turret = entity.mainTurretRuntime() ?: return null
@@ -518,23 +636,69 @@ object VehiclePhysics {
         return effective.isFinite() && effective >= MIN_SLIDE_RECOIL_FACTOR
     }
 
-    /** 仅当装配启用独立后坐滑台时返回 true；三刚体炮塔保留原有开火炮管动画。 */
+    /** 仅当装配启用独立后坐滑台时返回 true；三刚体炮塔与轮式车保留原有逻辑。 */
     fun hasPhysicalBarrelRecoil(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
             return StaticTurretPhysicsPolicy.hasPhysicalRecoilSlide(VehicleData.getRegistryId(entity.type))
         }
         val session = sessions[entity] ?: return false
-        return session.ready && !session.closed && session.attachedNative && session.hasRecoilSlide
+        return session.ready && !session.closed && session.attachedNative && session.hasPhysicalRecoilSlide
     }
 
     /**
-     * 当前没有自定义渲染快照流。调用方回退到原版受跟踪位姿，并叠加由
-     * `BODY_Q*` 承载的根四元数。
+     * 当前没有自定义根位姿渲染时间线。调用方回退到原版受跟踪位姿，并叠加由
+     * `BODY_Q*` 承载的根四元数；车轮/挡位/转速等部件态经 [renderState] 同步。
      */
     internal fun renderSnapshot(entity: Entity, partialTick: Float = 1f): VehicleSnapshot? = null
 
-    fun renderState(entity: Entity): VehiclePhysicsRenderState = VehiclePhysicsRenderState()
+    fun renderState(entity: Entity): VehiclePhysicsRenderState = renderState(entity, 1f)
+
+    /**
+     * 读取载具部件渲染态；客户端按 [partialTick] 在最近两帧服务端状态之间线性插值车轮悬挂、
+     * 转向角与滚动角，避免 20 Hz 同步在高刷新率下产生跳帧。
+     */
+    fun renderState(entity: Entity, partialTick: Float): VehiclePhysicsRenderState {
+        if (!entity.level().isClientSide) {
+            return sessions[entity]?.renderStateSnapshot() ?: VehiclePhysicsRenderState()
+        }
+        val track = clientRenderTracks[entity.id] ?: return VehiclePhysicsRenderState()
+        val t = partialTick.coerceIn(0f, 1f)
+        if (t >= 0.999f || track.prev.wheels.size != track.curr.wheels.size) return track.curr
+        val prevByKey = track.prev.wheels.associateBy { it.index to it.side }
+        val blendedWheels = track.curr.wheels.map { currW ->
+            val prevW = prevByKey[currW.index to currW.side] ?: return@map currW
+            currW.copy(
+                suspensionTravel = prevW.suspensionTravel + (currW.suspensionTravel - prevW.suspensionTravel) * t,
+                steeringAngle = prevW.steeringAngle + (currW.steeringAngle - prevW.steeringAngle) * t,
+                spin = prevW.spin + (currW.spin - prevW.spin) * t,
+            )
+        }
+        return track.curr.copy(
+            leftTravel = track.prev.leftTravel + (track.curr.leftTravel - track.prev.leftTravel) * t,
+            rightTravel = track.prev.rightTravel + (track.curr.rightTravel - track.prev.rightTravel) * t,
+            wheels = blendedWheels,
+        )
+    }
+
+    /** 服务端每 tick 向跟踪客户端同步轮式车轮姿态、挡位与转速。 */
+    internal fun syncClientState(entity: VehicleEntity) {
+        if (entity.level().isClientSide) return
+        val session = sessions[entity] ?: return
+        if (!session.ready || session.closed || !session.hasGroundDrive) return
+        val render = session.renderStateSnapshot() ?: return
+        val s = session.currentSample
+        val rigid = RigidState(
+            frame = s.frame,
+            sequence = 0L,
+            position = s.position,
+            rotation = Quaternionf(s.rotation),
+            velocity = s.linearVelocity,
+            angularVelocity = s.angularVelocity,
+            grounded = s.grounded,
+        )
+        entity.sendPacketToTrackingThis(VehiclePhysicsStateMessage.of(entity.id, rigid, render))
+    }
 
     @JvmStatic
     fun interpolatedWorldPosition(entity: Entity, partialTick: Float): Vec3 {
@@ -550,9 +714,19 @@ object VehiclePhysics {
 
     internal fun managesAirRender(entity: Entity): Boolean = false
 
-    internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) = Unit
+    internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
+        while (inboundSnapshots.size >= MAX_QUEUED_INBOUND_SNAPSHOTS) {
+            inboundSnapshots.poll() ?: break
+        }
+        inboundSnapshots.offer(message)
+    }
 
-    internal fun drainInboundSnapshots() = Unit
+    internal fun drainInboundSnapshots() {
+        while (true) {
+            val msg = inboundSnapshots.poll() ?: break
+            msg.applyClientSnapshot()
+        }
+    }
 
     @JvmStatic
     fun shouldSuppressVanillaTeleport(entity: Entity, x: Double, y: Double, z: Double): Boolean = false
@@ -586,7 +760,22 @@ object VehiclePhysics {
         sampledNanos: Long = 0,
         receivedNanos: Long = 0,
         aircraft: com.atsuishio.superbwarfare.network.message.send.AircraftAxes? = null,
-    ) = Unit
+    ) {
+        if (vehicle.level().isClientSide) return
+        vehicle.processInput(keys)
+        val session = sessions[vehicle] ?: return
+        val wheeled = session.wheeledModule ?: return
+        val bits = keys.toInt()
+        val left = (bits and 0b00000001) != 0
+        val right = (bits and 0b00000010) != 0
+        val forward = (bits and 0b00000100) != 0
+        val back = (bits and 0b00001000) != 0
+        val brake = (bits and 0b00010000) != 0
+        val throttle = (if (forward) 1.0 else 0.0) - (if (back) 1.0 else 0.0)
+        // 右手系 +Y 转向角为向左（A 键为正、D 键为负）
+        val steer = (if (left) 1.0 else 0.0) - (if (right) 1.0 else 0.0)
+        wheeled.setDriverInput(session, throttle, steer, brake)
+    }
 
     fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) = Unit
 
@@ -596,13 +785,16 @@ object VehiclePhysics {
      */
     fun syncAim(vehicle: VehicleEntity) {
         if (vehicle.level().isClientSide) return
-        val session = sessions[vehicle]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return
+        val session = sessions[vehicle]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return
+        val turretModule = session.mainTurretModule ?: return
         val turret = vehicle.mainTurretRuntime() ?: return
         if (!turret.servoTargetActive) return
         val yawDeg = turret.servoTargetYaw
         val pitchDeg = turret.servoTargetPitch
         if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
-        session.setServoTarget(
+        turretModule.setServoTarget(
+            session,
             Math.toRadians(yawDeg.toDouble()).toFloat(),
             Math.toRadians(pitchDeg.toDouble()).toFloat(),
         )
@@ -610,9 +802,11 @@ object VehiclePhysics {
 
     /** 已接入原生伺服的最大角速度，换算回逻辑层使用的度/游戏 tick。 */
     fun turretRateLimitDegPerTick(vehicle: VehicleEntity): Pair<Float, Float>? {
-        val session = sessions[vehicle]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
-        val yaw = Math.toDegrees(session.yawMaxRateRadPerS.toDouble()).toFloat() / 20f
-        val pitch = Math.toDegrees(session.pitchMaxRateRadPerS.toDouble()).toFloat() / 20f
+        val session = sessions[vehicle]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
+        val turretModule = session.mainTurretModule ?: return null
+        val yaw = Math.toDegrees(turretModule.yawMaxRateRadPerS.toDouble()).toFloat() / 20f
+        val pitch = Math.toDegrees(turretModule.pitchMaxRateRadPerS.toDouble()).toFloat() / 20f
         if (!(yaw > 0f) || !(pitch > 0f)) return null
         return yaw to pitch
     }
@@ -620,8 +814,11 @@ object VehiclePhysics {
     /** OP 诊断用：直接给原生伺服写入一个目标角（度），不经过玩家输入。 */
     fun debugSetTurretTarget(entity: Entity, yawDeg: Float, pitchDeg: Float): Boolean {
         if (entity.level().isClientSide || !yawDeg.isFinite() || !pitchDeg.isFinite()) return false
-        val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
-        session.setServoTarget(
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val turretModule = session.mainTurretModule ?: return false
+        turretModule.setServoTarget(
+            session,
             Math.toRadians(yawDeg.toDouble()).toFloat(),
             Math.toRadians(pitchDeg.toDouble()).toFloat(),
         )
@@ -637,14 +834,33 @@ object VehiclePhysics {
         pitchRateDegPerS: Float,
     ): Boolean {
         if (entity.level().isClientSide) return false
-        val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
-        session.tuneServo(
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val turretModule = session.mainTurretModule ?: return false
+        turretModule.tuneServo(
+            session,
             yawTorqueNm,
             pitchTorqueNm,
             Math.toRadians(yawRateDegPerS.toDouble()).toFloat(),
             Math.toRadians(pitchRateDegPerS.toDouble()).toFloat(),
         )
         return true
+    }
+
+    /** OP 诊断用：给轮式载具注入临时油门/转向/制动指令，便于无乘客服端自动化验收。 */
+    fun debugDrive(
+        entity: Entity,
+        throttle: Double,
+        steer: Double,
+        brake: Boolean,
+        durationTicks: Int,
+    ): Boolean {
+        if (entity.level().isClientSide) return false
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val level = session.ownedLevel ?: return false
+        val wheeled = session.wheeledModule ?: return false
+        return wheeled.debugDrive(session, level, throttle, steer, brake, durationTicks)
     }
 
     /** 当前没有任何履带运行时发布指令。 */
@@ -661,7 +877,18 @@ object VehiclePhysics {
         physicsUpdate: Long = 0L,
         simulationSeconds: Double = Double.NaN,
         snapshotSequence: Long = 0L,
-    ) = Unit
+    ) {
+        if (!entity.level().isClientSide) return
+        if (render != null) {
+            clientRenderTracks.compute(entity.id) { _, existing ->
+                val prev = existing?.curr ?: render
+                ClientRenderTrack(prev = prev, curr = render)
+            }
+        }
+        if (value.velocity.x.isFinite() && value.velocity.y.isFinite() && value.velocity.z.isFinite()) {
+            clientVelocities[entity.id] = value.velocity
+        }
+    }
 
     /** 原生根载具不得运行任何旧版 `travel()`/fixedEngine 路径。 */
     fun control(vehicle: VehicleEntity, action: () -> Unit) = Unit
@@ -764,7 +991,7 @@ object VehiclePhysics {
         if (!impulseNs.isFinite() || impulseNs <= 0.0) return false
         val recoilDir = shootVec.normalize().scale(-impulseNs)
         if (!recoilDir.finite() || !position.finite()) return false
-        if (body.submitRecoilImpulse(recoilDir, position)) return true
+        if (body.mainTurretModule?.submitRecoilImpulse(body, recoilDir, position) == true) return true
         impulse(entity, recoilDir, position)
         return true
     }
@@ -786,7 +1013,7 @@ object VehiclePhysics {
         val point = muzzleWorldPos ?: vehicle.boundingBox.center
         val recoilImpulse = direction.normalize().scale(-impulseNs)
         val body = sessions[entity]?.takeIf { it.ready && !it.closed } ?: return
-        if (strokeBarrelSlide && body.submitRecoilImpulse(recoilImpulse, point)) return
+        if (strokeBarrelSlide && body.mainTurretModule?.submitRecoilImpulse(body, recoilImpulse, point) == true) return
         impulse(entity, recoilImpulse, point)
     }
 
@@ -797,6 +1024,12 @@ object VehiclePhysics {
 
     /** 请求摘除 [level] 拥有的全部会话；可安全重复调用。 */
     fun closeVehicles(level: Level): CompletableFuture<Void> {
+        if (level.isClientSide) {
+            clientRenderTracks.clear()
+            clientVelocities.clear()
+            inboundSnapshots.clear()
+            return CompletableFuture.completedFuture(null)
+        }
         if (level !is ServerLevel) return CompletableFuture.completedFuture(null)
         closeVehiclesNow(level)
         return CompletableFuture.completedFuture(null)
@@ -814,40 +1047,14 @@ object VehiclePhysics {
 
     /** 供实体移除与离开世界事件调用的幂等摘除入口。 */
     fun releaseEntity(entity: Entity) {
+        clientRenderTracks.remove(entity.id)
+        clientVelocities.remove(entity.id)
         val body = sessions.remove(entity) ?: return
         body.close()
     }
 
-    fun diagnostic(entity: Entity): VehiclePhysicsDiagnostic? {
-        val session = sessions[entity] ?: return null
-        val s = session.currentSample
-        return VehiclePhysicsDiagnostic(
-            frame = s.frame,
-            waitingForTerrain = !session.ready,
-            position = s.position,
-            velocity = s.linearVelocity,
-            rotation = Quaternionf(s.rotation),
-            angularVelocity = s.angularVelocity,
-            ready = session.ready,
-            active = s.active,
-            grounded = s.grounded,
-            boxes = session.plan?.boxes?.size ?: 0,
-            massKg = session.profile?.massKg ?: 0f,
-            status = session.currentStatus,
-            bodies = session.bodyCount,
-            joints = session.jointCount,
-            turretYawRad = session.currentMountSample.turretYawRad,
-            barrelPitchRad = session.currentMountSample.barrelPitchRad,
-            pitchNativeXRad = session.currentMountSample.pitchNativeXRad,
-            yawNativeYRad = session.currentMountSample.yawNativeYRad,
-            barrelRecoilM = session.currentMountSample.barrelRecoilM,
-            barrelRecoilVelMps = session.currentMountSample.barrelRecoilVelMps,
-            barrelLagRad = session.currentMountSample.barrelLagRad,
-            recoilLateralErrorM = session.currentMountSample.recoilLateralErrorM,
-            recoilAxis = session.currentMountSample.recoilAxis,
-            recoilShiftWorld = session.currentMountSample.recoilShiftWorld,
-        )
-    }
+    fun diagnostic(entity: Entity): VehiclePhysicsDiagnostic? =
+        sessions[entity]?.diagnostic()
 
     /** 当前由原生物理会话拥有的已加载服务端实体（诊断/测试用）。 */
     internal fun debugManagedEntities(): List<VehicleEntity> =

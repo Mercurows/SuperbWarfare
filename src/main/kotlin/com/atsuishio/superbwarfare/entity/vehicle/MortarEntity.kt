@@ -213,12 +213,14 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
             if (this.isWreck) {
                 return InteractionResult.PASS
             } else {
-                for (item in this.getRetrieveItems()) {
-                    ItemHandlerHelper.giveItemToPlayer(player, item)
+                if (!this.level().isClientSide) {
+                    for (item in this.getRetrieveItems()) {
+                        ItemHandlerHelper.giveItemToPlayer(player, item)
+                    }
+                    this.remove(RemovalReason.DISCARDED)
+                    this.discard()
                 }
-                this.remove(RemovalReason.DISCARDED)
-                this.discard()
-                return InteractionResult.SUCCESS
+                return InteractionResult.sidedSuccess(this.level().isClientSide)
             }
         }
     }

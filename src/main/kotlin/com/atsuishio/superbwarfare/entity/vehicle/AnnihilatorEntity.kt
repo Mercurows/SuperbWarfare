@@ -35,21 +35,23 @@ open class AnnihilatorEntity(type: EntityType<out AnnihilatorEntity>, world: Lev
         hand: InteractionHand
     ): InteractionResult? {
         if (!player.isShiftKeyDown) {
-            if (chargeProgress >= 1) {
+            if (!this.level().isClientSide && chargeProgress >= 1) {
                 vehicleShoot(player, "Main", null)
             }
-            return InteractionResult.SUCCESS
+            return InteractionResult.sidedSuccess(this.level().isClientSide)
         } else {
             if (this.passengers.isNotEmpty()) return null
             if (this.isWreck) {
                 return InteractionResult.PASS
             } else {
-                for (item in this.getRetrieveItems()) {
-                    ItemHandlerHelper.giveItemToPlayer(player, item)
+                if (!this.level().isClientSide) {
+                    for (item in this.getRetrieveItems()) {
+                        ItemHandlerHelper.giveItemToPlayer(player, item)
+                    }
+                    this.remove(RemovalReason.DISCARDED)
+                    this.discard()
                 }
-                this.remove(RemovalReason.DISCARDED)
-                this.discard()
-                return InteractionResult.SUCCESS
+                return InteractionResult.sidedSuccess(this.level().isClientSide)
             }
         }
     }

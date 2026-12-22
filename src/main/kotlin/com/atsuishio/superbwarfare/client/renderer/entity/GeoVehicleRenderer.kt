@@ -78,7 +78,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     private var seatsCache: MutableList<SeatInfo>? = null
     private var framePhysics: VehicleSnapshot? = null
 
-    private fun physicsRender(entity: T) = framePhysics?.render ?: VehiclePhysics.renderState(entity)
+    private fun physicsRender(entity: T, partialTicks: Float = 1f) =
+        framePhysics?.render ?: VehiclePhysics.renderState(entity, partialTicks)
 
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
     private val dummyRenderEntities = CacheBuilder.newBuilder().maximumSize(64).weakValues().build<String, Entity>()
@@ -427,7 +428,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         leftWheelRot = Mth.lerp(partialTicks, entity.leftWheelRotO, entity.leftWheelRot)
         rightWheelRot = Mth.lerp(partialTicks, entity.rightWheelRotO, entity.rightWheelRot)
 
-        val physicsRender = physicsRender(entity)
+        val physicsRender = physicsRender(entity, partialTicks)
         wheelRenderStates = physicsRender.wheels.associateBy { it.index to it.side }
     }
 
@@ -526,7 +527,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         partialTicks: Float
     ) {
         val boneGroups = instance.boneGroups
-        val suspension = physicsRender(entity)
+        val suspension = physicsRender(entity, partialTicks)
         val leftSuspensionOffset = suspension.leftTravel * 16f
         val rightSuspensionOffset = suspension.rightTravel * 16f
         val trackedGear = suspension.tracked

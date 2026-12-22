@@ -1,24 +1,20 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.Mod
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent
+import net.minecraft.world.level.Level
 import net.minecraftforge.event.level.LevelEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod as ForgeMod
 
 /**
- * 原生根刚体的生命周期桥接。[VehicleEntity.remove] 是显式移除时的即时摘除点；
- * 该 Forge 监听器还覆盖区块卸载，以及任何绕过实体重写方法的移除路径。
+ * 维度卸载时的物理会话兜底清理。
+ * 单个载具实体的销毁、区块卸载与客户端取消追踪已由 [com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.remove]
+ * 与 [com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.onRemovedFromWorld] 直接处理，无需订阅全局实体离开事件。
  */
 @ForgeMod.EventBusSubscriber(modid = Mod.MODID, bus = ForgeMod.EventBusSubscriber.Bus.FORGE)
 object VehiclePhysicsLifecycleEvents {
     @SubscribeEvent
-    fun onEntityLeave(event: EntityLeaveLevelEvent) {
-        VehiclePhysics.releaseEntity(event.entity)
-    }
-
-    @SubscribeEvent
     fun onLevelUnload(event: LevelEvent.Unload) {
-        (event.level as? net.minecraft.world.level.Level)?.let(VehiclePhysics::closeVehiclesNow)
+        (event.level as? Level)?.let(VehiclePhysics::closeVehicles)
     }
 }

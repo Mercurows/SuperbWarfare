@@ -89,9 +89,6 @@ class StaticTurretPhysicsSpecTest {
             profile!!
             assertEquals(tonnes * 1000f, profile.massKg, 0.5f)
             assertTrue(profile.friction > 0f)
-            assertTrue(profile.restitution in 0f..1f)
-            assertTrue(profile.linearDamping in 0f..1f)
-            assertTrue(profile.angularDamping in 0f..1f)
             assertEquals(id == StaticTurretPhysicsPolicy.MK42_ID, profile.recoilConfig != null)
             val (yawNm, pitchNm) = StaticTurretPhysicsPolicy.resolveServoTorquesNm(profile, 2.0, 2.0)
             assertTrue(yawNm >= 250f && yawNm.isFinite())

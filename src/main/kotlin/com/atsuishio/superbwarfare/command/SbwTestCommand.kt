@@ -1,10 +1,13 @@
 package com.atsuishio.superbwarfare.command
 
+import cn.solarmoon.spark_core.api.physicsLevelOrNull
+import cn.solarmoon.spark_core.physics.body.owner
 import com.atsuishio.superbwarfare.command.builder.buildCommand
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
+import com.mojang.brigadier.arguments.BoolArgumentType
 import com.mojang.brigadier.arguments.DoubleArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
@@ -55,6 +58,10 @@ val SBWTEST_COMMAND = buildCommand("sbwtest") {
         add(physicsAimCommand())
         add(physicsTuneCommand())
         add(physicsRecoilCommand())
+        add(physicsDriveCommand())
+        "bodies" {
+            execute { physicsBodies(this) }
+        }
     }
 }
 
@@ -189,6 +196,57 @@ private fun physicsTuneCommand(): ArgumentBuilder<CommandSourceStack, *> =
         )
     )
 
+private fun physicsDriveCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("drive").then(
+        Commands.argument("throttle", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+            Commands.argument("steer", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+                Commands.argument("brake", BoolArgumentType.bool()).then(
+                    Commands.argument("ticks", IntegerArgumentType.integer(0, 600)).executes { ctx ->
+                        val targets = ownedMk42(ctx)
+                        if (targets.isEmpty()) {
+                            ctx.source.sendFailure(Component.literal("[SBW physics] no native physics session in this dimension"))
+                            0
+                        } else {
+                            val target = targets.first()
+                            val throttle = DoubleArgumentType.getDouble(ctx, "throttle")
+                            val steer = DoubleArgumentType.getDouble(ctx, "steer")
+                            val brake = BoolArgumentType.getBool(ctx, "brake")
+                            val ticks = IntegerArgumentType.getInteger(ctx, "ticks")
+                            if (VehiclePhysics.debugDrive(target, throttle, steer, brake, ticks)) {
+                                ctx.source.sendSuccess({
+                                    Component.literal(
+                                        "[SBW physics] queued drive throttle=${"%.2f".format(java.util.Locale.ROOT, throttle)} steer=${"%.2f".format(java.util.Locale.ROOT, steer)} brake=$brake ticks=$ticks on entity ${target.id}"
+                                    )
+                                }, false)
+                                1
+                            } else {
+                                ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} is not a ready wheeled physics session"))
+                                0
+                            }
+                        }
+                    }
+                )
+            )
+        )
+    )
+
+private fun physicsBodies(context: CommandContext<CommandSourceStack>): Int {
+    val level = context.source.level
+    val physics = level.physicsLevelOrNull
+    if (physics == null || physics.isTaskOfficeClosed) {
+        context.source.sendSuccess({ Component.literal("[SBW physics] sbwWorldBodies=0 vehicleDefaultBodies=0 (physics level unavailable)") }, false)
+        return 0
+    }
+    val allBodies = physics.world.pcoList.toList()
+    val sbwNames = allBodies
+        .mapNotNull { it.name?.takeIf { n -> n.startsWith("sbw_") } }
+    val vehicleDefaultCount = allBodies.count { it.owner is VehicleEntity && it.name == "body" }
+    context.source.sendSuccess({
+        Component.literal("[SBW physics] sbwWorldBodies=${sbwNames.size} vehicleDefaultBodies=$vehicleDefaultCount names=$sbwNames")
+    }, false)
+    return sbwNames.size
+}
+
 private fun CommandContext<CommandSourceStack>.player(): ServerPlayer? = source.entity as? ServerPlayer
 
 private fun CommandContext<CommandSourceStack>.riddenTracked(): VehicleEntity? {
@@ -245,19 +303,35 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
             append(" hullBoxes=").append(d.boxes)
             append(" bodies=").append(d.bodies)
             append(" joints=").append(d.joints)
-            if (d.bodies >= 3) {
+            if (d.bodies >= 3 && d.turretYawRad.isFinite()) {
                 append(" yawDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.turretYawRad.toDouble())))
                 append(" pitchDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelPitchRad.toDouble())))
                 append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
                 append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
             }
-            if (d.bodies >= 4) {
+            if (d.bodies == 4 && d.turretYawRad.isFinite()) {
                 append(" recoilM=").append("%.5f".format(java.util.Locale.ROOT, d.barrelRecoilM))
                 append(" recoilVelMps=").append("%.4f".format(java.util.Locale.ROOT, d.barrelRecoilVelMps))
                 append(" barrelLagDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelLagRad.toDouble())))
                 append(" recoilLateralM=").append("%.5f".format(java.util.Locale.ROOT, d.recoilLateralErrorM))
                 append(" recoilAxis=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilAxis.x, d.recoilAxis.y, d.recoilAxis.z)).append(")")
                 append(" recoilShift=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilShiftWorld.x, d.recoilShiftWorld.y, d.recoilShiftWorld.z)).append(")")
+            }
+            if (VehiclePhysics.hasGroundDrive(vehicle)) {
+                val r = VehiclePhysics.renderState(vehicle)
+                append(" gear=").append(r.gear)
+                append(" rpm=").append("%.0f".format(java.util.Locale.ROOT, r.engineRpm))
+                append(" wheels=[")
+                r.wheels.forEachIndexed { idx, w ->
+                    if (idx > 0) append(",")
+                    append(if (w.side == com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT) "L" else "R")
+                    append(w.index)
+                    append(":t=").append("%.3f".format(java.util.Locale.ROOT, w.suspensionTravel))
+                    append(",s=").append("%.1f".format(java.util.Locale.ROOT, Math.toDegrees(w.steeringAngle.toDouble())))
+                    append(",sp=").append("%.2f".format(java.util.Locale.ROOT, w.spin))
+                    append(",g=").append(if (w.grounded) 1 else 0)
+                }
+                append("]")
             }
             append(" pos=(").append("%.6f, %.6f, %.6f".format(java.util.Locale.ROOT, d.position.x, d.position.y, d.position.z)).append(")")
             append(" vel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.velocity.x, d.velocity.y, d.velocity.z)).append(")")
