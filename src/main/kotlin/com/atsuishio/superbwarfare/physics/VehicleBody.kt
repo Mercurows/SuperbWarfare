@@ -41,6 +41,7 @@ internal class VehicleBody private constructor(
     private val hullTuning: RigidBodyTuning?,
     val groundModule: GroundDriveModule?,
     val shipModule: ShipDriveModule?,
+    val airModule: AirFlightModule?,
     val amphibiousModule: AmphibiousBuoyancyModule?,
     val turretModules: List<TurretMountModule>,
     initialPosition: Vec3,
@@ -54,9 +55,10 @@ internal class VehicleBody private constructor(
         val detachOrderJoints: List<PhysicsJoint>,
     )
 
-    private val modules: List<NativeAssemblyModule> = buildList(3 + turretModules.size) {
+    private val modules: List<NativeAssemblyModule> = buildList(4 + turretModules.size) {
         if (groundModule != null) add(groundModule)
         if (shipModule != null) add(shipModule)
+        if (airModule != null) add(airModule)
         if (amphibiousModule != null) add(amphibiousModule)
         addAll(turretModules)
     }
@@ -121,12 +123,13 @@ internal class VehicleBody private constructor(
     val hasPhysicalRecoilSlide: Boolean get() = turretModules.any { it.hasRecoilSlide }
     val hasGroundDrive: Boolean get() = groundModule != null
     val hasShipDrive: Boolean get() = shipModule != null
+    val hasAirDrive: Boolean get() = airModule != null
 
     fun turretModule(turretId: String = TurretMountModule.DEFAULT_TURRET_ID): TurretMountModule? =
         turretModules.firstOrNull { it.turretId == turretId }
 
     fun renderStateSnapshot(): VehiclePhysicsRenderState? =
-        groundModule?.latestRenderState ?: shipModule?.latestRenderState
+        groundModule?.latestRenderState ?: shipModule?.latestRenderState ?: airModule?.latestRenderState
 
     /** 实体保持准入期间，每个服务端 tick 调用一次。 */
     fun poll(level: ServerLevel) {
@@ -512,6 +515,7 @@ internal class VehicleBody private constructor(
             hullTuning = null,
             groundModule = null,
             shipModule = null,
+            airModule = null,
             amphibiousModule = null,
             turretModules = emptyList(),
             initialPosition = Vec3.ZERO,
@@ -540,6 +544,18 @@ internal class VehicleBody private constructor(
             ccdSweptSphereRadius = WHEELED_CCD_SWEPT_SPHERE_RADIUS,
         )
 
+        /** 空中载具零人工阻尼调优：全部阻力与稳定力矩均由 6-DOF 气动/浮空求解器显式提供。 */
+        fun airHullTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
+            friction = friction,
+            restitution = 0.02f,
+            linearDamping = 0f,
+            angularDamping = 0f,
+            linearSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            angularSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            ccdMotionThreshold = WHEELED_CCD_MOTION_THRESHOLD,
+            ccdSweptSphereRadius = WHEELED_CCD_SWEPT_SPHERE_RADIUS,
+        )
+
         /** 构造固定炮台会话（车体 + 一个或多个原生炮塔模块）。 */
         fun createTurret(
             entity: VehicleEntity,
@@ -559,6 +575,7 @@ internal class VehicleBody private constructor(
                 hullTuning = tuning,
                 groundModule = null,
                 shipModule = null,
+                airModule = null,
                 amphibiousModule = null,
                 turretModules = listOf(TurretMountModule(mountPlan, tuning)),
                 initialPosition = position,
@@ -587,6 +604,7 @@ internal class VehicleBody private constructor(
                 hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
                 groundModule = ground,
                 shipModule = null,
+                airModule = null,
                 amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
                 turretModules = turretModules,
                 initialPosition = position,
@@ -615,6 +633,7 @@ internal class VehicleBody private constructor(
                 hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
                 groundModule = ground,
                 shipModule = null,
+                airModule = null,
                 amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
                 turretModules = turretModules,
                 initialPosition = position,
@@ -640,6 +659,32 @@ internal class VehicleBody private constructor(
             hullTuning = wheeledHullTuning(shipPlan.landFriction),
             groundModule = null,
             shipModule = ShipDriveModule(shipPlan),
+            airModule = null,
+            amphibiousModule = null,
+            turretModules = turretModules,
+            initialPosition = position,
+            initialRotation = rotation,
+        )
+
+        /** 构造空中载具会话（机身 + 通用 6-DOF 飞行模块 + 可选机载物理炮塔模块）。 */
+        fun createAir(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            airPlan: NativeAirPlan,
+            profile: AirPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+        ): VehicleBody = VehicleBody(
+            entity = entity,
+            ownedLevel = level,
+            vehicleId = profile.vehicleId,
+            massKg = profile.massKg,
+            hullPlan = airPlan.hull,
+            hullTuning = airHullTuning(airPlan.friction),
+            groundModule = null,
+            shipModule = null,
+            airModule = AirFlightModule(airPlan),
             amphibiousModule = null,
             turretModules = turretModules,
             initialPosition = position,

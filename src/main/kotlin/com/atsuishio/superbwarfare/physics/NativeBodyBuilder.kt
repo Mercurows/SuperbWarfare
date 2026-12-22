@@ -45,7 +45,7 @@ internal data class TerrainFootprintSphere(val centerLocal: Vector3d, val radius
  * 载具原生物理装配共享的刚体构造、地形探测、根位姿回读与四元数/轴角数学工具。
  */
 internal object NativeBodyBuilder {
-    private const val MAX_TERRAIN_FOOTPRINT_M = 64.0
+    private const val MAX_TERRAIN_FOOTPRINT_M = 128.0
 
     /**
      * 按绑定盒列表构造复合刚体，默认以 `part.massCenter` 为刚体局部原点；
@@ -67,8 +67,12 @@ internal object NativeBodyBuilder {
         for (box in part.boxes) {
             val half = box.halfExtents
             val center = box.center
-            minHalfExtent = minOf(minHalfExtent, half.x, half.y, half.z)
+            val boxMinHalf = minOf(half.x, half.y, half.z)
+            minHalfExtent = minOf(minHalfExtent, boxMinHalf)
             val child = BoxCollisionShape(half.x.toFloat(), half.y.toFloat(), half.z.toFloat())
+            if (boxMinHalf < 0.04) {
+                child.margin = (boxMinHalf * 0.25).toFloat().coerceIn(0.002f, 0.04f)
+            }
             val rotation = Quaternion(
                 box.rotation.x.toFloat(),
                 box.rotation.y.toFloat(),

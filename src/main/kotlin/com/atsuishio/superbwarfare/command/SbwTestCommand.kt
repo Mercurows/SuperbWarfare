@@ -60,6 +60,7 @@ val SBWTEST_COMMAND = buildCommand("sbwtest") {
         add(physicsTuneCommand())
         add(physicsRecoilCommand())
         add(physicsDriveCommand())
+        add(physicsAirCommand())
         "bodies" {
             execute { physicsBodies(this) }
         }
@@ -276,29 +277,80 @@ private fun physicsDriveCommand(): ArgumentBuilder<CommandSourceStack, *> =
             Commands.argument("steer", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
                 Commands.argument("brake", BoolArgumentType.bool()).then(
                     Commands.argument("ticks", IntegerArgumentType.integer(0, 600)).executes { ctx ->
-                        val targets = ownedMk42(ctx)
-                        if (targets.isEmpty()) {
-                            ctx.source.sendFailure(Component.literal("[SBW physics] no native physics session in this dimension"))
-                            0
-                        } else {
-                            val target = targets.first()
-                            val throttle = DoubleArgumentType.getDouble(ctx, "throttle")
-                            val steer = DoubleArgumentType.getDouble(ctx, "steer")
-                            val brake = BoolArgumentType.getBool(ctx, "brake")
-                            val ticks = IntegerArgumentType.getInteger(ctx, "ticks")
-                            if (VehiclePhysics.debugDrive(target, throttle, steer, brake, ticks)) {
-                                ctx.source.sendSuccess({
-                                    Component.literal(
-                                        "[SBW physics] queued drive throttle=${"%.2f".format(java.util.Locale.ROOT, throttle)} steer=${"%.2f".format(java.util.Locale.ROOT, steer)} brake=$brake ticks=$ticks on entity ${target.id}"
-                                    )
-                                }, false)
-                                1
-                            } else {
-                                ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} is not a ready wheeled physics session"))
-                                0
-                            }
+                        executePhysicsDrive(ctx, vertical = 0.0)
+                    }.then(
+                        Commands.argument("vertical", DoubleArgumentType.doubleArg(-1.0, 1.0)).executes { ctx ->
+                            executePhysicsDrive(ctx, vertical = DoubleArgumentType.getDouble(ctx, "vertical"))
                         }
-                    }
+                    )
+                )
+            )
+        )
+    )
+
+private fun executePhysicsDrive(ctx: CommandContext<CommandSourceStack>, vertical: Double): Int {
+    val targets = ownedMk42(ctx)
+    if (targets.isEmpty()) {
+        ctx.source.sendFailure(Component.literal("[SBW physics] no native physics session in this dimension"))
+        return 0
+    }
+    val target = targets.first()
+    val throttle = DoubleArgumentType.getDouble(ctx, "throttle")
+    val steer = DoubleArgumentType.getDouble(ctx, "steer")
+    val brake = BoolArgumentType.getBool(ctx, "brake")
+    val ticks = IntegerArgumentType.getInteger(ctx, "ticks")
+    return if (VehiclePhysics.debugDrive(target, throttle, steer, brake, ticks, vertical)) {
+        ctx.source.sendSuccess({
+            Component.literal(
+                "[SBW physics] queued drive throttle=${"%.2f".format(java.util.Locale.ROOT, throttle)} steer=${"%.2f".format(java.util.Locale.ROOT, steer)} brake=$brake ticks=$ticks vertical=${"%.2f".format(java.util.Locale.ROOT, vertical)} on entity ${target.id}"
+            )
+        }, false)
+        1
+    } else {
+        ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} is not a ready driveable physics session"))
+        0
+    }
+}
+
+private fun physicsAirCommand(): ArgumentBuilder<CommandSourceStack, *> =
+    Commands.literal("air").then(
+        Commands.argument("throttle", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+            Commands.argument("pitch", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+                Commands.argument("yaw", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+                    Commands.argument("roll", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+                        Commands.argument("vertical", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+                            Commands.argument("hover", BoolArgumentType.bool()).then(
+                                Commands.argument("ticks", IntegerArgumentType.integer(1, 600)).executes { ctx ->
+                                    val targets = ownedMk42(ctx)
+                                    if (targets.isEmpty()) {
+                                        ctx.source.sendFailure(Component.literal("[SBW physics] no native physics session in this dimension"))
+                                        0
+                                    } else {
+                                        val target = targets.first()
+                                        val throttle = DoubleArgumentType.getDouble(ctx, "throttle")
+                                        val pitch = DoubleArgumentType.getDouble(ctx, "pitch")
+                                        val yaw = DoubleArgumentType.getDouble(ctx, "yaw")
+                                        val roll = DoubleArgumentType.getDouble(ctx, "roll")
+                                        val vertical = DoubleArgumentType.getDouble(ctx, "vertical")
+                                        val hover = BoolArgumentType.getBool(ctx, "hover")
+                                        val ticks = IntegerArgumentType.getInteger(ctx, "ticks")
+                                        if (VehiclePhysics.debugAirFlight(target, throttle, pitch, yaw, roll, vertical, hover, ticks)) {
+                                            val loc = java.util.Locale.ROOT
+                                            ctx.source.sendSuccess({
+                                                Component.literal(
+                                                    "[SBW physics] queued air thr=${"%.2f".format(loc, throttle)} pit=${"%.2f".format(loc, pitch)} yaw=${"%.2f".format(loc, yaw)} roll=${"%.2f".format(loc, roll)} vert=${"%.2f".format(loc, vertical)} hover=$hover ticks=$ticks on entity ${target.id}"
+                                                )
+                                            }, false)
+                                            1
+                                        } else {
+                                            ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} is not a ready air physics session"))
+                                            0
+                                        }
+                                    }
+                                }
+                            )
+                        )
+                    )
                 )
             )
         )
