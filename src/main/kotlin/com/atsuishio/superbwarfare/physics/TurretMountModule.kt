@@ -5,12 +5,14 @@ import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutXRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutYRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
+import com.atsuishio.superbwarfare.physics.turret.TurretStabilizerMath
 import com.jme3.bullet.RotationOrder
 import com.jme3.bullet.joints.New6Dof
 import com.jme3.bullet.joints.SliderJoint
@@ -95,6 +97,41 @@ internal class TurretMountModule(
     @Volatile
     internal var debugTargetOverride: Boolean = false
         private set
+
+    // 100 Hz 物理稳像仪共享标量命令（服务端写、物理线程每子步无锁零分配读）
+    @Volatile
+    private var stabilizerMode: StabilizerType = StabilizerType.NONE
+
+    @Volatile
+    private var hasWorldAim: Boolean = false
+
+    @Volatile
+    private var worldAimX: Double = 0.0
+
+    @Volatile
+    private var worldAimY: Double = 0.0
+
+    @Volatile
+    private var worldAimZ: Double = 1.0
+
+    @Volatile
+    private var currentYawTorqueNm: Float = plan.yawMaxTorqueNm
+
+    @Volatile
+    private var currentPitchTorqueNm: Float = plan.pitchMaxTorqueNm
+
+    @Volatile
+    private var currentYawRateRadPerS: Float = plan.yawMaxRateRadPerS
+
+    @Volatile
+    private var currentPitchRateRadPerS: Float = plan.pitchMaxRateRadPerS
+
+    // 物理线程独占临时对象（热路径零分配）
+    private val tmpParentQuatDp = Quatd()
+    private val tmpTurretQuatDp = Quatd()
+    private val tmpPitchQuatDp = Quatd()
+    private val tmpParentOmegaDp = Vec3d()
+    private val tmpParentOmegaJoml = Vector3d()
 
     val isServoEngaged: Boolean get() = servoEngaged
 
@@ -286,7 +323,13 @@ internal class TurretMountModule(
         val (parentBody, _) = resolveParent(hull, hullPlan)
         currentSample = readMountSample(parentBody, activeRig, frame = 0L)
 
-        val subs = ArrayList<Subscription>(1)
+        val subs = ArrayList<Subscription>(2)
+        subs += activeRig.turret.onPrePhysicsTick {
+            val dt = stepSecondsProvider().toDouble()
+            if (dt.isFinite() && dt > 0.0) {
+                stepStabilizerOnPhysicsThread(physics, parentBody, activeRig, dt, wakeAll)
+            }
+        }
         if (activeRig.trunnion != null && plan.recoil != null) {
             subs += activeRig.barrel.onPrePhysicsTick {
                 applyRecoilSpring(activeRig, wakeAll)
@@ -311,12 +354,19 @@ internal class TurretMountModule(
         rig = null
     }
 
-    /** 将逻辑瞄准角（弧度）写为偏航、俯仰两个原生旋转伺服的目标，必要时从自由阻尼态切回伺服锁定态。 */
+    /**
+     * 将逻辑瞄准角（弧度）及可选世界稳像目标写给原生偏航/俯仰伺服，必要时从自由阻尼态切回伺服锁定态。
+     *
+     * 当 [stabilizerMode] 非 [StabilizerType.NONE] 且 [worldAimDir] 有效时，物理线程每子步（Spark Core 2.0
+     * 服务端 100 Hz）实时执行世界→炮座逆解与父刚体角速度反旋前馈；否则走原生位置伺服。
+     */
     fun setServoTarget(
         session: VehicleBody,
         yawRad: Float,
         pitchRad: Float,
         fromDebug: Boolean = false,
+        stabilizerMode: StabilizerType = StabilizerType.NONE,
+        worldAimDir: Vec3? = null,
     ) {
         if (!yawRad.isFinite() || !pitchRad.isFinite()) return
         val targetPitch = pitchRad.coerceIn(plan.pitchLowerRad, plan.pitchUpperRad)
@@ -331,16 +381,55 @@ internal class TurretMountModule(
             debugTargetOverride = false
             activelyDriven = true
         }
+
+        val validWorldAim = if (stabilizerMode != StabilizerType.NONE && worldAimDir != null) {
+            val lenSq = worldAimDir.lengthSqr()
+            if (lenSq.isFinite() && lenSq > 1.0e-10) {
+                val invLen = 1.0 / kotlin.math.sqrt(lenSq)
+                Vec3(worldAimDir.x * invLen, worldAimDir.y * invLen, worldAimDir.z * invLen)
+            } else null
+        } else null
+        val effectiveMode = if (validWorldAim != null) stabilizerMode else StabilizerType.NONE
+
+        val prevMode = this.stabilizerMode
+        val modeChanged = prevMode != effectiveMode
+        val worldAimChanged = if (validWorldAim != null) {
+            !hasWorldAim ||
+                (validWorldAim.x * worldAimX + validWorldAim.y * worldAimY + validWorldAim.z * worldAimZ) < 0.999999
+        } else {
+            hasWorldAim
+        }
+        val localAngleChanged = !servoCommandInitialized ||
+            abs(targetYaw - requestedYawRad) >= TARGET_EPSILON_RAD ||
+            abs(targetPitch - requestedPitchRad) >= TARGET_EPSILON_RAD
         val needsEngage = !servoEngaged
-        if (!needsEngage &&
-            servoCommandInitialized &&
-            abs(targetYaw - requestedYawRad) < TARGET_EPSILON_RAD &&
-            abs(targetPitch - requestedPitchRad) < TARGET_EPSILON_RAD
-        ) return
+
+        if (!needsEngage && !modeChanged && !worldAimChanged && !localAngleChanged) return
+
         requestedYawRad = targetYaw
         requestedPitchRad = targetPitch
+        if (validWorldAim != null) {
+            worldAimX = validWorldAim.x
+            worldAimY = validWorldAim.y
+            worldAimZ = validWorldAim.z
+            hasWorldAim = true
+            this.stabilizerMode = effectiveMode
+        } else {
+            hasWorldAim = false
+            this.stabilizerMode = StabilizerType.NONE
+        }
         servoCommandInitialized = true
         servoEngaged = true
+
+        if (effectiveMode != StabilizerType.NONE) {
+            if (needsEngage || modeChanged || worldAimChanged || (effectiveMode == StabilizerType.VERTICAL && localAngleChanged)) {
+                session.submitPhysics("turret stabilizer wake") { _, _ ->
+                    session.wakeAllBodiesOnPhysicsThread()
+                }
+            }
+            return
+        }
+
         session.submitPhysics("turret servo") { _, _ ->
             val activeRig = rig ?: return@submitPhysics
             session.wakeAllBodiesOnPhysicsThread()
@@ -352,7 +441,10 @@ internal class TurretMountModule(
     fun engageHoldCurrent(session: VehicleBody) {
         debugTargetOverride = false
         activelyDriven = true
-        if (servoEngaged) return
+        val wasStabilized = stabilizerMode != StabilizerType.NONE
+        stabilizerMode = StabilizerType.NONE
+        hasWorldAim = false
+        if (servoEngaged && !wasStabilized) return
         val m = currentSample
         val holdYaw = if (m.turretYawRad.isFinite()) m.turretYawRad else plan.initialYawRad
         val holdPitch = (if (m.barrelPitchRad.isFinite()) m.barrelPitchRad else plan.initialPitchRad)
@@ -378,8 +470,11 @@ internal class TurretMountModule(
      */
     fun onUnmannedIdle(session: VehicleBody) {
         if (debugTargetOverride) return
+        val wasStabilized = stabilizerMode != StabilizerType.NONE
+        stabilizerMode = StabilizerType.NONE
+        hasWorldAim = false
         if (!plan.unmannedLock) {
-            if (!servoEngaged) return
+            if (!servoEngaged && !wasStabilized) return
             servoEngaged = false
             activelyDriven = false
             servoCommandInitialized = false
@@ -390,7 +485,7 @@ internal class TurretMountModule(
             }
             return
         }
-        if (!activelyDriven) return
+        if (!activelyDriven && !wasStabilized) return
         activelyDriven = false
         val m = currentSample
         val holdYaw = if (m.turretYawRad.isFinite()) m.turretYawRad else requestedYawRad
@@ -426,6 +521,10 @@ internal class TurretMountModule(
             !yawRateRadPerS.isFinite() || !pitchRateRadPerS.isFinite() ||
             yawTorqueNm <= 0f || pitchTorqueNm <= 0f || yawRateRadPerS <= 0f || pitchRateRadPerS <= 0f
         ) return
+        currentYawTorqueNm = yawTorqueNm
+        currentPitchTorqueNm = pitchTorqueNm
+        currentYawRateRadPerS = yawRateRadPerS
+        currentPitchRateRadPerS = pitchRateRadPerS
         session.submitPhysics("turret servo tuning") { _, _ ->
             val activeRig = rig ?: return@submitPhysics
             val yawMotor = activeRig.yawJoint.getRotationMotor(1)
@@ -486,13 +585,18 @@ internal class TurretMountModule(
     }
 
     override fun diagnosticStatusSuffix(): String {
+        val stabTag = when (stabilizerMode) {
+            StabilizerType.TWO_PLANE -> ":stab2P"
+            StabilizerType.VERTICAL -> ":stabV"
+            StabilizerType.NONE -> ""
+        }
         if (parentModule == null && turretId == DEFAULT_TURRET_ID) {
-            return if (servoEngaged) "(turret=servo)" else "(turret=free)"
+            return if (servoEngaged) "(turret=servo$stabTag)" else "(turret=free)"
         }
         val m = currentSample
         val yawDeg = Math.toDegrees(m.turretYawRad.toDouble()).toFloat()
         val pitchDeg = Math.toDegrees(m.barrelPitchRad.toDouble()).toFloat()
-        val mode = if (servoEngaged) "servo" else "free"
+        val mode = if (servoEngaged) "servo$stabTag" else "free"
         return "($turretId=$mode:y=${fmt(yawDeg)},p=${fmt(pitchDeg)})"
     }
 
@@ -566,12 +670,71 @@ internal class TurretMountModule(
         motor.set(MotorParam.ServoTarget, targetRad)
     }
 
+    /** 仅物理线程调用：每子步（服务端 100 Hz）执行陀螺稳像逆解与原生 Spring2 伺服 ERP 超前前馈。 */
+    private fun stepStabilizerOnPhysicsThread(
+        physics: PhysicsLevel,
+        parentBody: PhysicsRigidBody,
+        activeRig: TurretRig,
+        dt: Double,
+        wakeAll: () -> Unit,
+    ) {
+        val mode = stabilizerMode
+        if (!servoEngaged || mode == StabilizerType.NONE || !hasWorldAim) return
+
+        parentBody.getPhysicsRotationDp(tmpParentQuatDp)
+        activeRig.turret.getPhysicsRotationDp(tmpTurretQuatDp)
+        activeRig.pitchBody.getPhysicsRotationDp(tmpPitchQuatDp)
+        parentBody.getAngularVelocityDp(tmpParentOmegaDp)
+        tmpParentOmegaJoml.set(tmpParentOmegaDp.x, tmpParentOmegaDp.y, tmpParentOmegaDp.z)
+
+        val measuredYaw = unwrapYawNearReference(
+            rotationAboutYRad(tmpParentQuatDp, tmpTurretQuatDp),
+            currentSample.turretYawRad,
+        )
+        val measuredPitch = rotationAboutXRad(tmpTurretQuatDp, tmpPitchQuatDp)
+        val jointErp = physics.world.solverInfo.jointErp()
+
+        val step = TurretStabilizerMath.solveStep(
+            mode = mode,
+            worldAimDirX = worldAimX,
+            worldAimDirY = worldAimY,
+            worldAimDirZ = worldAimZ,
+            parentQuat = tmpParentQuatDp.toJoml(),
+            parentOmegaWorld = tmpParentOmegaJoml,
+            measuredYawRad = measuredYaw.toDouble(),
+            measuredPitchRad = measuredPitch.toDouble(),
+            fallbackYawRad = requestedYawRad.toDouble(),
+            fallbackPitchRad = requestedPitchRad.toDouble(),
+            yawLowerRad = plan.yawLowerRad,
+            yawUpperRad = plan.yawUpperRad,
+            pitchLowerRad = plan.pitchLowerRad,
+            pitchUpperRad = plan.pitchUpperRad,
+            yawMaxRateRadPerS = currentYawRateRadPerS,
+            pitchMaxRateRadPerS = currentPitchRateRadPerS,
+            dtSeconds = dt,
+            jointErp = jointErp,
+        )
+
+        val islandSleeping = !parentBody.isActive && !activeRig.turret.isActive && !activeRig.pitchBody.isActive
+        if (islandSleeping && !step.activeCorrection) return
+        if (islandSleeping && step.activeCorrection) {
+            wakeAll()
+        }
+
+        val targetYaw = if (mode == StabilizerType.TWO_PLANE) step.servoTargetYawRad else requestedYawRad
+        engageServoOnPhysicsThread(activeRig, targetYaw, step.servoTargetPitchRad)
+    }
+
     /** 仅物理线程调用：关闭关节被动阻尼行，接通偏航/俯仰原生伺服电机并写入目标角。 */
     private fun engageServoOnPhysicsThread(activeRig: TurretRig, targetYawRad: Float, targetPitchRad: Float) {
         activeRig.yawJoint.enableSpring(YAW_DOF_INDEX, false)
         activeRig.pitchJoint.enableSpring(PITCH_DOF_INDEX, false)
         val yawMotor = activeRig.yawJoint.getRotationMotor(1)
         val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
+        yawMotor.set(MotorParam.MaxMotorForce, currentYawTorqueNm)
+        yawMotor.set(MotorParam.TargetVelocity, currentYawRateRadPerS)
+        pitchMotor.set(MotorParam.MaxMotorForce, currentPitchTorqueNm)
+        pitchMotor.set(MotorParam.TargetVelocity, currentPitchRateRadPerS)
         // Bullet 旋转伺服目标与刚体右手转角相反；扣除有限偏航关节的参考帧偏置后与初始装配保持同一取负约定。
         yawMotor.set(MotorParam.ServoTarget, -(targetYawRad - yawFrameOffsetRad))
         pitchMotor.set(MotorParam.ServoTarget, -targetPitchRad)
@@ -680,11 +843,7 @@ internal class TurretMountModule(
         val nativePitchAngles = activeRig.pitchJoint.getAngles(Vector3f())
         val nativeYawAngles = activeRig.yawJoint.getAngles(Vector3f())
         val previous = currentSample
-        val yaw = if (previous.turretYawRad.isFinite() && rawYaw.isFinite()) {
-            var delta = rawYaw - previous.turretYawRad
-            delta -= (2.0 * PI).toFloat() * floor((delta + PI.toFloat()) / (2.0 * PI).toFloat())
-            previous.turretYawRad + delta
-        } else rawYaw
+        val yaw = unwrapYawNearReference(rawYaw, previous.turretYawRad)
         val pitch = if (rawPitch.isFinite()) rawPitch else previous.barrelPitchRad
 
         val trunnion = activeRig.trunnion
@@ -725,6 +884,13 @@ internal class TurretMountModule(
             recoilAxis = axis,
             recoilShiftWorld = shift,
         )
+    }
+
+    private fun unwrapYawNearReference(rawYaw: Float, referenceYaw: Float): Float {
+        if (!referenceYaw.isFinite() || !rawYaw.isFinite()) return rawYaw
+        var delta = rawYaw - referenceYaw
+        delta -= (2.0 * PI).toFloat() * floor((delta + PI.toFloat()) / (2.0 * PI).toFloat())
+        return referenceYaw + delta
     }
 
     companion object {

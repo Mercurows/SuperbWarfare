@@ -208,6 +208,24 @@ private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
             }
         )
     ).then(
+        Commands.literal("world").then(
+            Commands.argument("worldYaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
+                Commands.argument("worldPitch", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes { ctx ->
+                    executeWorldAim(ctx, com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE)
+                }.then(
+                    Commands.argument("mode", StringArgumentType.word()).executes { ctx ->
+                        val raw = StringArgumentType.getString(ctx, "mode")
+                        val mode = when (raw.lowercase(java.util.Locale.ROOT)) {
+                            "none" -> com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.NONE
+                            "vertical", "v" -> com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.VERTICAL
+                            else -> com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE
+                        }
+                        executeWorldAim(ctx, mode)
+                    }
+                )
+            )
+        )
+    ).then(
         Commands.literal("turret").then(
             Commands.argument("turretId", StringArgumentType.word()).then(
                 Commands.argument("yaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
@@ -237,6 +255,32 @@ private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
             )
         )
     )
+
+private fun executeWorldAim(
+    ctx: com.mojang.brigadier.context.CommandContext<CommandSourceStack>,
+    mode: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType,
+): Int {
+    val targets = ownedMk42(ctx)
+    if (targets.isEmpty()) {
+        ctx.source.sendFailure(Component.literal("[SBW physics] no native turret session in this dimension"))
+        return 0
+    }
+    val target = targets.first()
+    val yaw = DoubleArgumentType.getDouble(ctx, "worldYaw").toFloat()
+    val pitch = DoubleArgumentType.getDouble(ctx, "worldPitch").toFloat()
+    return if (VehiclePhysics.debugSetTurretWorldAim(target, yaw, pitch, mode)) {
+        ctx.source.sendSuccess({
+            Component.literal(
+                "[SBW physics] queued world aim yaw=${"%.2f".format(java.util.Locale.ROOT, yaw)} " +
+                    "pitch=${"%.2f".format(java.util.Locale.ROOT, pitch)} deg mode=$mode on entity ${target.id}",
+            )
+        }, false)
+        1
+    } else {
+        ctx.source.sendFailure(Component.literal("[SBW physics] turret stabilizer is not ready for entity ${target.id}"))
+        0
+    }
+}
 
 private fun physicsTuneCommand(): ArgumentBuilder<CommandSourceStack, *> =
     Commands.literal("tune").then(

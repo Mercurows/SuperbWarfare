@@ -1816,9 +1816,11 @@ object VehiclePhysics {
                 val pitchDeg = turret.servoTargetPitch
                 if (!yawDeg.isFinite() || !pitchDeg.isFinite()) continue
                 turretModule.setServoTarget(
-                    session,
-                    Math.toRadians(yawDeg.toDouble()).toFloat(),
-                    Math.toRadians(pitchDeg.toDouble()).toFloat(),
+                    session = session,
+                    yawRad = Math.toRadians(yawDeg.toDouble()).toFloat(),
+                    pitchRad = Math.toRadians(pitchDeg.toDouble()).toFloat(),
+                    stabilizerMode = vehicle.stabilizerTypeFor(turret),
+                    worldAimDir = turret.worldAimDir,
                 )
                 continue
             }
@@ -1863,6 +1865,39 @@ object VehiclePhysics {
             Math.toRadians(yawDeg.toDouble()).toFloat(),
             Math.toRadians(pitchDeg.toDouble()).toFloat(),
             fromDebug = true,
+        )
+        return true
+    }
+
+    /** OP 诊断用：按世界空间偏航/俯仰角（度）与稳像等级驱动炮塔 100 Hz 陀螺稳像前馈。 */
+    fun debugSetTurretWorldAim(
+        entity: Entity,
+        worldYawDeg: Float,
+        worldPitchDeg: Float,
+        mode: com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType =
+            com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType.TWO_PLANE,
+        turretId: String = TurretMountModule.DEFAULT_TURRET_ID,
+    ): Boolean {
+        if (entity.level().isClientSide || !worldYawDeg.isFinite() || !worldPitchDeg.isFinite()) return false
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val turretModule = session.turretModule(turretId) ?: return false
+        val yawRad = Math.toRadians(worldYawDeg.toDouble())
+        val pitchRad = Math.toRadians(worldPitchDeg.toDouble())
+        val cosP = kotlin.math.cos(pitchRad)
+        // 右手系 +Z 前 / +X 左 / +Y 上，与 TurretFireControl 保持一致：pitch 负为仰角。
+        val worldDir = Vec3(
+            kotlin.math.sin(yawRad) * cosP,
+            -kotlin.math.sin(pitchRad),
+            kotlin.math.cos(yawRad) * cosP,
+        )
+        turretModule.setServoTarget(
+            session = session,
+            yawRad = turretModule.currentSample.turretYawRad,
+            pitchRad = pitchRad.toFloat(),
+            fromDebug = true,
+            stabilizerMode = mode,
+            worldAimDir = worldDir,
         )
         return true
     }
