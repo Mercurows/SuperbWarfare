@@ -196,12 +196,6 @@ internal class DroneDynamics(
 
         val throttleNorm = inp.powerNormalized.coerceIn(0.0, 1.0)
         val powered = inp.engineActive && !inp.wreckedOrCritical
-        val targetRpm = if (powered) (0.35 + 0.65 * throttleNorm).coerceIn(0.35, 1.0) else 0.0
-        val tau = if (targetRpm >= rotorRpm) 0.08 else 0.25
-        rotorRpm = (rotorRpm + (targetRpm - rotorRpm) * (dt / tau).coerceIn(0.0, 1.0)).coerceIn(0.0, 1.05)
-
-        val visualOmega = 84.0 * rotorRpm
-        rotorPhaseRad = ((rotorPhaseRad + visualOmega * dt + PI) % (2.0 * PI) + 2.0 * PI) % (2.0 * PI) - PI
 
         ctx.worldRotation.transformPositiveY(bodyUp)
         ctx.worldRotation.transformPositiveZ(bodyForward)
@@ -211,7 +205,7 @@ internal class DroneDynamics(
         val currentPitchRad = atan2(-bodyForward.y.toDouble(), horizForwardLen)
         val currentRollRad = asin(bodyLeft.y.toDouble().coerceIn(-1.0, 1.0))
 
-        // 1. 矢量总距推力：沿机体 +Y 轴输出超高推重比（满油门最高 ~3.4G，悬停约 0.36）
+        // 1. 矢量总距推力：沿机体 +Y 轴输出超高推重比（满油门最高 ~3.4G，悬停基准 0.36 -> 1.0G）
         val effectiveThrottle: Double = when {
             !powered -> {
                 altVelIntegral = 0.0
@@ -221,22 +215,31 @@ internal class DroneDynamics(
                 // 离座悬停保护：有电时在空中自动悬停防坠毁
                 val vyErr = -ctx.worldVelocity.y.toDouble()
                 altVelIntegral = (altVelIntegral + vyErr * dt).coerceIn(-1.5, 1.5)
-                val baseHover = (1.0 / (3.4 * uprightCos)).coerceIn(0.22, 0.72)
-                (baseHover + vyErr * 0.075 + altVelIntegral * 0.03).coerceIn(0.08, 0.95)
+                val baseHover = (0.36 / uprightCos).coerceIn(0.30, 0.85)
+                (baseHover + vyErr * 0.085 + altVelIntegral * 0.035).coerceIn(0.08, 0.95)
             }
             inp.hoverEngaged && !ctx.grounded -> {
                 val vyErr = -ctx.worldVelocity.y.toDouble()
                 altVelIntegral = (altVelIntegral + vyErr * dt).coerceIn(-1.5, 1.5)
-                val baseHover = (1.0 / (3.4 * uprightCos)).coerceIn(0.22, 0.72)
-                // 微操模式下玩家仍可用油门微调高度，松手趋于悬停
+                val baseHover = (0.36 / uprightCos).coerceIn(0.30, 0.85)
+                // 微操模式下玩家仍可用油门微调高度，油门位于悬停点附近自动锁定垂向速度
                 val pilotBias = (throttleNorm - 0.36) * 0.65
-                (baseHover + pilotBias + vyErr * 0.065 + altVelIntegral * 0.025).coerceIn(0.08, 0.95)
+                (baseHover + pilotBias + vyErr * 0.085 + altVelIntegral * 0.035).coerceIn(0.08, 0.95)
             }
             else -> {
                 altVelIntegral *= exp(-4.0 * dt)
                 throttleNorm
             }
         }
+
+        // 电机起转包络（rotorRpm 表示上电起转程度 [0, 1]，避免把已含油门曲线的推重比再二次平方削弱）
+        val targetSpool = if (powered) 1.0 else 0.0
+        val tau = if (targetSpool >= rotorRpm) 0.08 else 0.25
+        rotorRpm = (rotorRpm + (targetSpool - rotorRpm) * (dt / tau).coerceIn(0.0, 1.0)).coerceIn(0.0, 1.05)
+
+        val visualRpm = (rotorRpm * (0.35 + 0.65 * effectiveThrottle)).coerceIn(0.0, 1.05)
+        val visualOmega = 84.0 * visualRpm
+        rotorPhaseRad = ((rotorPhaseRad + visualOmega * dt + PI) % (2.0 * PI) + 2.0 * PI) % (2.0 * PI) - PI
 
         // 将油门 [0, 1] 映射到推重比：0->0.05G（接地怠速），0.36->1.0G，1.0->3.4G
         val twRatio = if (effectiveThrottle <= 0.36) {
@@ -315,7 +318,7 @@ internal class DroneDynamics(
         ctx.worldRotation.transform(localTorque, out.torqueWorld)
 
         out.rotorPhaseRad = rotorPhaseRad.toFloat()
-        out.rotorRpm = rotorRpm.toFloat()
+        out.rotorRpm = visualRpm.toFloat()
         out.powerDisplay = (effectiveThrottle * 0.18).toFloat()
         out.airspeedMps = totalSpeed.toFloat()
         out.aoaDeg = if (totalSpeed > 1.0) Math.toDegrees(atan2(-vy, max(0.3, vz))).toFloat() else 0f

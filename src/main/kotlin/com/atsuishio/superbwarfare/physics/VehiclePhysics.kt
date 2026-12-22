@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 object VehiclePhysics {
     /** 原生白名单之外所有类型的稳定拒绝原因。 */
     const val UNAVAILABLE_REASON: String =
-        "only built-in fixed turrets, admitted wheeled, tracked and ship vehicles have native Spark physics; this vehicle type is not migrated yet"
+        "only built-in fixed turrets, admitted wheeled, tracked, ship and air vehicles have native Spark physics; this vehicle type is not migrated yet"
 
     /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
     private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
@@ -66,7 +66,7 @@ object VehiclePhysics {
     private const val MAX_QUEUED_INBOUND_SNAPSHOTS = 128
 
     /**
-     * 原生准入闸门：覆盖已迁移的内置固定炮台、轮式、履带与船舰载具。
+     * 原生准入闸门：覆盖已迁移的内置固定炮台、轮式、履带、船舰与空中载具。
      */
     fun supportsPhysics(entity: Entity): Boolean {
         if (entity !is VehicleEntity) return false
@@ -74,7 +74,8 @@ object VehiclePhysics {
         return StaticTurretPhysicsPolicy.admits(id) ||
             WheeledPhysicsPolicy.admits(id) ||
             TrackedPhysicsPolicy.admits(id) ||
-            ShipPhysicsPolicy.admits(id)
+            ShipPhysicsPolicy.admits(id) ||
+            AirPhysicsPolicy.admits(id)
     }
 
     /** 实体创建前由物品/部署闸门使用的按类型判定形式。 */
@@ -83,7 +84,8 @@ object VehiclePhysics {
         return StaticTurretPhysicsPolicy.admits(id) ||
             WheeledPhysicsPolicy.admits(id) ||
             TrackedPhysicsPolicy.admits(id) ||
-            ShipPhysicsPolicy.admits(id)
+            ShipPhysicsPolicy.admits(id) ||
+            AirPhysicsPolicy.admits(id)
     }
 
     private fun turretProfileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
@@ -118,6 +120,20 @@ object VehiclePhysics {
         return ShipPhysicsPolicy.profileFor(id, data.mass)
     }
 
+    private fun airProfileOf(entity: VehicleEntity): AirPhysicsProfile? {
+        val id = VehicleData.getRegistryId(entity.type) ?: return null
+        if (!AirPhysicsPolicy.admits(id)) return null
+        val data = entity.computed()
+        if (data.engineType != EngineType.AIRSHIP &&
+            data.engineType != EngineType.DRONE &&
+            data.engineType != EngineType.FPV_DRONE &&
+            data.engineType != EngineType.HELICOPTER &&
+            data.engineType != EngineType.AIRCRAFT &&
+            data.engineType != EngineType.TOM6
+        ) return null
+        return AirPhysicsPolicy.profileFor(id, data.mass)
+    }
+
     /**
      * tick 与渲染入口。对准入通过的客户端载具返回非原生哨兵，使实体继续 tick
      * 与渲染；对不支持的实体保持明确的拒绝并丢弃行为，不回退旧实现。
@@ -134,7 +150,10 @@ object VehiclePhysics {
         val shipProfile = if (turretProfile == null && wheeledProfile == null && trackedProfile == null) {
             shipProfileOf(entity)
         } else null
-        if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null) {
+        val airProfile = if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null) {
+            airProfileOf(entity)
+        } else null
+        if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null && airProfile == null) {
             reportUnavailable(entity)
             return null
         }
@@ -154,6 +173,7 @@ object VehiclePhysics {
                     ?: wheeledProfile?.vehicleId
                     ?: trackedProfile?.vehicleId
                     ?: shipProfile?.vehicleId
+                    ?: airProfile?.vehicleId
                     ?: "unknown"
                 reportAssemblyFailure(entity, vehicleId, existing.currentStatus)
                 return null
@@ -244,10 +264,9 @@ object VehiclePhysics {
                 turretModules = turretModules,
                 amphibiousPlan = builtTracked.amphibious,
             )
-        } else {
-            val sProfile = shipProfile!!
-            vehicleId = sProfile.vehicleId
-            val builtShip = planShipAssembly(entity, sProfile) ?: run {
+        } else if (shipProfile != null) {
+            vehicleId = shipProfile.vehicleId
+            val builtShip = planShipAssembly(entity, shipProfile) ?: run {
                 reportAssemblyFailure(
                     entity,
                     vehicleId,
@@ -270,10 +289,29 @@ object VehiclePhysics {
                 entity = entity,
                 level = level,
                 shipPlan = builtShip.ship,
-                profile = sProfile,
+                profile = shipProfile,
                 position = entity.position(),
                 rotation = initialRotation,
                 turretModules = turretModules,
+            )
+        } else {
+            val aProfile = airProfile!!
+            vehicleId = aProfile.vehicleId
+            val airPlan = planAirAssembly(entity, aProfile) ?: run {
+                reportAssemblyFailure(
+                    entity,
+                    vehicleId,
+                    "airframe hull boxes or air spec parameters are missing or invalid",
+                )
+                return null
+            }
+            session = VehicleBody.createAir(
+                entity = entity,
+                level = level,
+                airPlan = airPlan,
+                profile = aProfile,
+                position = entity.position(),
+                rotation = initialRotation,
             )
         }
         sessions[entity] = session
@@ -308,6 +346,37 @@ object VehiclePhysics {
         val ship: NativeShipPlan,
         val turretMounts: List<PlannedTurretMount>,
     )
+
+    /** 为空中载具解析机身复合盒体（跳过动态同步触手/附属骨骼）与 6-DOF 气动/浮空规格。 */
+    private fun planAirAssembly(entity: VehicleEntity, profile: AirPhysicsProfile): NativeAirPlan? {
+        val data = entity.computed()
+        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
+        val hullBoxes = ArrayList<NativeHullBox>()
+        for (info in data.obb) {
+            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE) continue
+            val bone = info.bone?.takeIf { it.isNotBlank() } ?: continue
+            if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
+            val cubes = bindBoxes(entity, bone) ?: continue
+            hullBoxes.addAll(cubes)
+        }
+        if (hullBoxes.isEmpty()) {
+            val hw = (entity.bbWidth.toDouble() * 0.5).coerceIn(0.35, 32.0)
+            val hh = (entity.bbHeight.toDouble() * 0.5).coerceIn(0.35, 32.0)
+            hullBoxes += NativeHullBox(
+                center = org.joml.Vector3d(0.0, hh, 0.0),
+                halfExtents = org.joml.Vector3d(hw, hh, hw),
+                rotation = org.joml.Quaterniond(),
+            )
+        }
+        return NativeAirPlan.build(
+            profile = profile,
+            data = data,
+            hullBoxes = hullBoxes,
+            fallbackHalfWidth = (entity.bbWidth.toDouble() * 0.5).coerceAtLeast(0.5),
+            fallbackHeight = entity.bbHeight.toDouble().coerceAtLeast(0.8),
+            bonePosition = { bone -> runCatching { entity.boneRuntime.bindPivotData(bone) }.getOrNull() },
+        )
+    }
 
     /** 为船舰解析船体复合盒体、5 点龙骨浮力布局及可选船载炮塔装配计划。 */
     private fun planShipAssembly(entity: VehicleEntity, profile: ShipPhysicsProfile): PlannedShipAssembly? {
@@ -1434,10 +1503,12 @@ object VehiclePhysics {
 
     internal fun publishHullObbs(entity: VehicleEntity) = Unit
 
-    /** 该载具当前是否拥有可用的原生炮塔/俯仰架。客户端按准入且具备主炮塔判定呈现可用。 */
+    /** 该载具当前是否拥有可用的原生炮塔/俯仰架。客户端按准入且具备物理炮塔判定呈现可用。 */
     fun usesPhysicalTurret(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
+            val id = VehicleData.getRegistryId(entity.type)
+            if (AirPhysicsPolicy.admits(id)) return false
             return entity.mainTurretRuntime() != null
         }
         val session = sessions[entity] ?: return false
@@ -1448,6 +1519,8 @@ object VehiclePhysics {
     fun usesPhysicalTurret(entity: Entity, turretId: String): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
+            val id = VehicleData.getRegistryId(entity.type)
+            if (AirPhysicsPolicy.admits(id)) return false
             if (turretId.startsWith("move_port", ignoreCase = true)) return false
             return entity.turretRuntime(turretId) != null
         }
@@ -1575,11 +1648,11 @@ object VehiclePhysics {
         )
     }
 
-    /** 服务端每 tick 向跟踪客户端同步车轮/履带/船舰舵角与仪表态。 */
+    /** 服务端每 tick 向跟踪客户端同步车轮/履带/船舰/空中舵面与仪表态。 */
     internal fun syncClientState(entity: VehicleEntity) {
         if (entity.level().isClientSide) return
         val session = sessions[entity] ?: return
-        if (!session.ready || session.closed || (!session.hasGroundDrive && !session.hasShipDrive)) return
+        if (!session.ready || session.closed || (!session.hasGroundDrive && !session.hasShipDrive && !session.hasAirDrive)) return
         val render = session.renderStateSnapshot() ?: return
         val s = session.currentSample
         val rigid = RigidState(
@@ -1606,7 +1679,12 @@ object VehiclePhysics {
 
     internal fun presentedTickStartRigid(entity: Entity): RigidState? = null
 
-    internal fun managesAirRender(entity: Entity): Boolean = false
+    internal fun managesAirRender(entity: Entity): Boolean {
+        if (entity !is VehicleEntity) return false
+        val id = VehicleData.getRegistryId(entity.type)
+        if (!AirPhysicsPolicy.admits(id)) return false
+        return runCatching { entity.computed().engineType != EngineType.AIRSHIP }.getOrDefault(false)
+    }
 
     internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
         while (inboundSnapshots.size >= MAX_QUEUED_INBOUND_SNAPSHOTS) {
@@ -1656,14 +1734,21 @@ object VehiclePhysics {
         aircraft: com.atsuishio.superbwarfare.network.message.send.AircraftAxes? = null,
     ) {
         if (vehicle.level().isClientSide) return
-        vehicle.processInput(keys)
-        val session = sessions[vehicle] ?: return
+        val session = sessions[vehicle]
+        if (session?.airModule != null) {
+            vehicle.applyMovementInput(keys, aircraft)
+        } else {
+            vehicle.processInput(keys)
+        }
+        if (session == null) return
         val bits = keys.toInt()
         val left = (bits and 0b00000001) != 0
         val right = (bits and 0b00000010) != 0
         val forward = (bits and 0b00000100) != 0
         val back = (bits and 0b00001000) != 0
-        val brake = (bits and 0b00010000) != 0
+        val up = (bits and 0b00010000) != 0
+        val down = (bits and 0b00100000) != 0
+        val brake = up
         val sprint = (bits and 256) != 0
         val throttle = (if (forward) 1.0 else 0.0) - (if (back) 1.0 else 0.0)
         // 右手系 +Y 转向角为向左（A 键为正、D 键为负）
@@ -1673,10 +1758,23 @@ object VehiclePhysics {
             ground.setDriverInput(session, throttle, steer, brake)
             return
         }
-        session.shipModule?.setDriverInput(session, throttle, steer, sprint)
+        val ship = session.shipModule
+        if (ship != null) {
+            ship.setDriverInput(session, throttle, steer, sprint)
+            return
+        }
+        val air = session.airModule
+        if (air != null) {
+            air.setPilotInput(session, keys, aircraft)
+        }
     }
 
-    fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) = Unit
+    fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) {
+        if (vehicle.level().isClientSide) return
+        val session = sessions[vehicle] ?: return
+        val level = session.ownedLevel ?: return
+        session.airModule?.setMouseStick(session, level, speedX, speedY)
+    }
 
     /**
      * 将服务端逻辑层算好的全部炮塔瞄准目标角写给对应原生伺服；无人控制且无主动目标时，按炮塔 `UnmannedLock`
@@ -1776,13 +1874,14 @@ object VehiclePhysics {
         return true
     }
 
-    /** OP 诊断用：给轮式载具注入临时油门/转向/制动指令，便于无乘客服端自动化验收。 */
+    /** OP 诊断用：给轮式/履带/船舰/空中载具注入临时驱动指令，便于无乘客服端自动化验收。 */
     fun debugDrive(
         entity: Entity,
         throttle: Double,
         steer: Double,
         brake: Boolean,
         durationTicks: Int,
+        vertical: Double = 0.0,
     ): Boolean {
         if (entity.level().isClientSide) return false
         val session = sessions[entity]
@@ -1792,8 +1891,41 @@ object VehiclePhysics {
         if (ground != null) {
             return ground.debugDrive(session, level, throttle, steer, brake, durationTicks)
         }
-        val ship = session.shipModule ?: return false
-        return ship.debugDrive(session, level, throttle, steer, sprint = brake, durationTicks = durationTicks)
+        val ship = session.shipModule
+        if (ship != null) {
+            return ship.debugDrive(session, level, throttle, steer, sprint = brake, durationTicks = durationTicks)
+        }
+        val air = session.airModule ?: return false
+        return air.debugDrive(session, level, throttle, steer, vertical, sprint = brake, durationTicks = durationTicks)
+    }
+
+    /** OP 诊断用：给空中载具注入 6-DOF 三轴杆量、油门、垂向速度与悬停/微操开关。 */
+    fun debugAirFlight(
+        entity: Entity,
+        throttle: Double,
+        pitchStick: Double,
+        yawStick: Double,
+        rollStick: Double,
+        vertical: Double,
+        hover: Boolean,
+        durationTicks: Int,
+    ): Boolean {
+        if (entity.level().isClientSide) return false
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val level = session.ownedLevel ?: return false
+        val air = session.airModule ?: return false
+        return air.debugAirFlight(
+            session = session,
+            level = level,
+            throttle = throttle,
+            pitchStick = pitchStick,
+            yawStick = yawStick,
+            rollStick = rollStick,
+            vertical = vertical,
+            hover = hover,
+            durationTicks = durationTicks,
+        )
     }
 
     /** 当前没有任何履带运行时发布指令。 */
@@ -1818,9 +1950,28 @@ object VehiclePhysics {
                 ClientRenderTrack(prev = prev, curr = render)
             }
             val air = render.air
-            if (air != null && entity is VehicleEntity && ShipPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))) {
-                entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
-                entity.propellerRot = air.rotorPhaseRad
+            if (air != null && entity is VehicleEntity) {
+                val id = VehicleData.getRegistryId(entity.type)
+                if (ShipPhysicsPolicy.admits(id)) {
+                    entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
+                    entity.propellerRot = air.rotorPhaseRad
+                } else if (AirPhysicsPolicy.admits(id)) {
+                    entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
+                    if (AirPhysicsPolicy.isDrone(id)) {
+                        // 无人机旋翼每 tick 转速可能超过 π rad，按转速单调累加避免 ±π 折返引起倒转插值。
+                        entity.propellerRotO = entity.propellerRot
+                        entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.2f
+                    } else if (AirPhysicsPolicy.isHelicopter(id)) {
+                        // 直升机主/尾桨转速按 36 rad/s × 0.05 s 单调推进，消除跨 ±π 插值回跳。
+                        entity.propellerRotO = entity.propellerRot
+                        entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 1.8f
+                    } else {
+                        entity.propellerRot = air.rotorPhaseRad
+                        if (value.velocity.y.isFinite()) {
+                            entity.liftSpeed = (value.velocity.y.toFloat() * 0.5f).coerceIn(-2f, 2f)
+                        }
+                    }
+                }
             }
         }
         if (value.velocity.x.isFinite() && value.velocity.y.isFinite() && value.velocity.z.isFinite()) {
