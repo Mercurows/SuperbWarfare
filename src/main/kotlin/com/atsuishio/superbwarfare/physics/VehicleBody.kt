@@ -577,5 +577,27 @@ internal class VehicleBody private constructor(
             initialPosition = position,
             initialRotation = rotation,
         )
+
+        /** 构造履带载具会话（车体 + 履带行走模块 + 可选主炮塔/副炮塔/遥控武器站模块）。 */
+        fun createTracked(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            trackedPlan: NativeTrackedPlan,
+            profile: TrackedPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+        ): VehicleBody = VehicleBody(
+            entity = entity,
+            ownedLevel = level,
+            vehicleId = profile.vehicleId,
+            massKg = profile.massKg,
+            hullPlan = trackedPlan.hull,
+            hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
+            groundModule = TrackedDriveModule(trackedPlan, profile.stepHeightM, profile.massKg),
+            turretModules = turretModules,
+            initialPosition = position,
+            initialRotation = rotation,
+        )
     }
 }

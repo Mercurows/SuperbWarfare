@@ -106,6 +106,20 @@ internal class TurretMountModule(
     internal var initialTurretPose: InitialPartPose? = null
         private set
 
+    /**
+     * 有限单圈偏航限位的关节参考零点（rad）：当偏航范围跨过 ±180°（如侧装武器站 `[-30°, 210°]`）时，
+     * 将父侧关节帧绕 Y 预旋至限位中点，使 Bullet 铰链限位与伺服目标对称落在 `(-π, +π)` 内，避免欧拉角折返跳变。
+     */
+    internal val yawFrameOffsetRad: Float = run {
+        val lo = plan.yawLowerRad
+        val hi = plan.yawUpperRad
+        if (lo != null && hi != null && (hi - lo) < (2.0 * PI - 1.0e-3).toFloat()) {
+            0.5f * (lo + hi)
+        } else {
+            0f
+        }
+    }
+
     private fun partSuffix(part: String): String =
         if (turretId == DEFAULT_TURRET_ID) part else "${turretId}_$part"
 
@@ -174,17 +188,24 @@ internal class TurretMountModule(
             poseRotationLocal = poses.barrel.rotationLocal,
         )
 
+        val yawFrameInA = Matrix3f()
+        if (yawFrameOffsetRad != 0f) {
+            Quaternion().fromAngleNormalAxis(yawFrameOffsetRad, Vector3f(0f, 1f, 0f))
+                .toRotationMatrix(yawFrameInA)
+        }
         // 偏航轴 Y 放在复合旋转顺序首位，避免纯 Y 旋转到 90° 附近触发欧拉万向锁。
         val yawJoint = New6Dof(
             parentBody,
             turret,
             toJmeVector(Vector3d(plan.yawPivot).sub(parentPlan.massCenter)),
             toJmeVector(Vector3d(plan.yawPivot).sub(plan.turret.massCenter)),
-            Matrix3f(),
+            yawFrameInA,
             Matrix3f(),
             RotationOrder.YXZ,
         )
-        configureHinge(yawJoint, axis = 1, plan.yawLowerRad, plan.yawUpperRad)
+        val relYawLower = plan.yawLowerRad?.let { it - yawFrameOffsetRad }
+        val relYawUpper = plan.yawUpperRad?.let { it - yawFrameOffsetRad }
+        configureHinge(yawJoint, axis = 1, relYawLower, relYawUpper)
 
         val pitchTargetBody = trunnion ?: barrel
         val pitchTargetPlan = plan.pitchBody
@@ -244,7 +265,7 @@ internal class TurretMountModule(
         prepareServoParams(
             activeRig.yawJoint,
             motorIndex = 1,
-            targetRad = -plan.initialYawRad,
+            targetRad = -(plan.initialYawRad - yawFrameOffsetRad),
             maxTorqueNm = plan.yawMaxTorqueNm,
             maxRateRadPerS = plan.yawMaxRateRadPerS,
         )
@@ -551,8 +572,8 @@ internal class TurretMountModule(
         activeRig.pitchJoint.enableSpring(PITCH_DOF_INDEX, false)
         val yawMotor = activeRig.yawJoint.getRotationMotor(1)
         val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
-        // Bullet 旋转伺服目标与刚体右手转角相反；与初始装配保持同一取负约定。
-        yawMotor.set(MotorParam.ServoTarget, -targetYawRad)
+        // Bullet 旋转伺服目标与刚体右手转角相反；扣除有限偏航关节的参考帧偏置后与初始装配保持同一取负约定。
+        yawMotor.set(MotorParam.ServoTarget, -(targetYawRad - yawFrameOffsetRad))
         pitchMotor.set(MotorParam.ServoTarget, -targetPitchRad)
         yawMotor.setMotorEnabled(true)
         yawMotor.setServoEnabled(true)
