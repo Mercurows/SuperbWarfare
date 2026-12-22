@@ -44,7 +44,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 object VehiclePhysics {
     /** 原生白名单之外所有类型的稳定拒绝原因。 */
     const val UNAVAILABLE_REASON: String =
-        "only built-in fixed turrets, admitted wheeled vehicles and admitted tracked vehicles have native Spark physics; this vehicle type is not migrated yet"
+        "only built-in fixed turrets, admitted wheeled, tracked and ship vehicles have native Spark physics; this vehicle type is not migrated yet"
 
     /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
     private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
@@ -66,14 +66,15 @@ object VehiclePhysics {
     private const val MAX_QUEUED_INBOUND_SNAPSHOTS = 128
 
     /**
-     * 原生准入闸门：覆盖已迁移的内置固定炮台、轮式与履带载具。
+     * 原生准入闸门：覆盖已迁移的内置固定炮台、轮式、履带与船舰载具。
      */
     fun supportsPhysics(entity: Entity): Boolean {
         if (entity !is VehicleEntity) return false
         val id = VehicleData.getRegistryId(entity.type)
         return StaticTurretPhysicsPolicy.admits(id) ||
             WheeledPhysicsPolicy.admits(id) ||
-            TrackedPhysicsPolicy.admits(id)
+            TrackedPhysicsPolicy.admits(id) ||
+            ShipPhysicsPolicy.admits(id)
     }
 
     /** 实体创建前由物品/部署闸门使用的按类型判定形式。 */
@@ -81,7 +82,8 @@ object VehiclePhysics {
         val id = VehicleData.getRegistryId(type)
         return StaticTurretPhysicsPolicy.admits(id) ||
             WheeledPhysicsPolicy.admits(id) ||
-            TrackedPhysicsPolicy.admits(id)
+            TrackedPhysicsPolicy.admits(id) ||
+            ShipPhysicsPolicy.admits(id)
     }
 
     private fun turretProfileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
@@ -108,6 +110,14 @@ object VehiclePhysics {
         return TrackedPhysicsPolicy.profileFor(id, data.mass)
     }
 
+    private fun shipProfileOf(entity: VehicleEntity): ShipPhysicsProfile? {
+        val id = VehicleData.getRegistryId(entity.type) ?: return null
+        if (!ShipPhysicsPolicy.admits(id)) return null
+        val data = entity.computed()
+        if (data.engineType != EngineType.SHIP) return null
+        return ShipPhysicsPolicy.profileFor(id, data.mass)
+    }
+
     /**
      * tick 与渲染入口。对准入通过的客户端载具返回非原生哨兵，使实体继续 tick
      * 与渲染；对不支持的实体保持明确的拒绝并丢弃行为，不回退旧实现。
@@ -121,7 +131,10 @@ object VehiclePhysics {
         val turretProfile = turretProfileOf(entity)
         val wheeledProfile = if (turretProfile == null) wheeledProfileOf(entity) else null
         val trackedProfile = if (turretProfile == null && wheeledProfile == null) trackedProfileOf(entity) else null
-        if (turretProfile == null && wheeledProfile == null && trackedProfile == null) {
+        val shipProfile = if (turretProfile == null && wheeledProfile == null && trackedProfile == null) {
+            shipProfileOf(entity)
+        } else null
+        if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null) {
             reportUnavailable(entity)
             return null
         }
@@ -140,6 +153,7 @@ object VehiclePhysics {
                 val vehicleId = turretProfile?.vehicleId
                     ?: wheeledProfile?.vehicleId
                     ?: trackedProfile?.vehicleId
+                    ?: shipProfile?.vehicleId
                     ?: "unknown"
                 reportAssemblyFailure(entity, vehicleId, existing.currentStatus)
                 return null
@@ -197,11 +211,11 @@ object VehiclePhysics {
                 position = entity.position(),
                 rotation = initialRotation,
                 turretModules = turretModules,
+                amphibiousPlan = builtWheeled.amphibious,
             )
-        } else {
-            val tProfile = trackedProfile!!
-            vehicleId = tProfile.vehicleId
-            val builtTracked = planTrackedAssembly(entity, tProfile) ?: run {
+        } else if (trackedProfile != null) {
+            vehicleId = trackedProfile.vehicleId
+            val builtTracked = planTrackedAssembly(entity, trackedProfile) ?: run {
                 reportAssemblyFailure(
                     entity,
                     vehicleId,
@@ -224,7 +238,39 @@ object VehiclePhysics {
                 entity = entity,
                 level = level,
                 trackedPlan = builtTracked.tracked,
-                profile = tProfile,
+                profile = trackedProfile,
+                position = entity.position(),
+                rotation = initialRotation,
+                turretModules = turretModules,
+                amphibiousPlan = builtTracked.amphibious,
+            )
+        } else {
+            val sProfile = shipProfile!!
+            vehicleId = sProfile.vehicleId
+            val builtShip = planShipAssembly(entity, sProfile) ?: run {
+                reportAssemblyFailure(
+                    entity,
+                    vehicleId,
+                    "ship hull boxes, engine info or mounted turret geometry are missing or invalid",
+                )
+                return null
+            }
+            val turretTuning = VehicleBody.wheeledHullTuning(builtShip.ship.landFriction)
+            val modulesById = LinkedHashMap<String, TurretMountModule>(builtShip.turretMounts.size)
+            val turretModules = builtShip.turretMounts.map { planned ->
+                val parentModule = planned.parentTurretId?.let { modulesById[it] }
+                TurretMountModule(
+                    plan = planned.mountPlan,
+                    tuning = turretTuning,
+                    turretId = planned.turretId,
+                    parentModule = parentModule,
+                ).also { modulesById[planned.turretId] = it }
+            }
+            session = VehicleBody.createShip(
+                entity = entity,
+                level = level,
+                shipPlan = builtShip.ship,
+                profile = sProfile,
                 position = entity.position(),
                 rotation = initialRotation,
                 turretModules = turretModules,
@@ -249,12 +295,180 @@ object VehiclePhysics {
     private data class PlannedWheeledAssembly(
         val wheeled: NativeWheeledPlan,
         val turretMounts: List<PlannedTurretMount>,
+        val amphibious: NativeAmphibiousPlan? = null,
     )
 
     private data class PlannedTrackedAssembly(
         val tracked: NativeTrackedPlan,
         val turretMounts: List<PlannedTurretMount>,
+        val amphibious: NativeAmphibiousPlan? = null,
     )
+
+    private data class PlannedShipAssembly(
+        val ship: NativeShipPlan,
+        val turretMounts: List<PlannedTurretMount>,
+    )
+
+    /** 为船舰解析船体复合盒体、5 点龙骨浮力布局及可选船载炮塔装配计划。 */
+    private fun planShipAssembly(entity: VehicleEntity, profile: ShipPhysicsProfile): PlannedShipAssembly? {
+        val data = entity.computed()
+        val orderedTurrets = orderTurretsForAssembly(entity.turrets)
+        val mainTurret = entity.mainTurretRuntime()
+
+        data class ShipTurretPrep(
+            val runtime: com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime,
+            val parentTurretId: String?,
+            val yawPivot: org.joml.Vector3d,
+            val pitchPivot: org.joml.Vector3d,
+        )
+
+        val turretPreps = ArrayList<ShipTurretPrep>(orderedTurrets.size)
+        for ((turret, parentId) in orderedTurrets) {
+            val tp = turret.pivot
+            val bo = turret.barrelPos ?: return null
+            if (!tp.finite() || !bo.finite()) return null
+            turretPreps += ShipTurretPrep(
+                runtime = turret,
+                parentTurretId = parentId,
+                yawPivot = org.joml.Vector3d(tp.x, tp.y, tp.z),
+                pitchPivot = org.joml.Vector3d(tp.x + bo.x, tp.y + bo.y, tp.z + bo.z),
+            )
+        }
+
+        val hullBoxes = ArrayList<NativeHullBox>()
+        val turretBoxMap = LinkedHashMap<String, ArrayList<NativeHullBox>>(turretPreps.size)
+        val barrelBoxMap = LinkedHashMap<String, ArrayList<NativeHullBox>>(turretPreps.size)
+        for (prep in turretPreps) {
+            turretBoxMap[prep.runtime.def.id] = ArrayList()
+            barrelBoxMap[prep.runtime.def.id] = ArrayList()
+        }
+
+        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
+        val matchOrder = turretPreps.asReversed()
+        for (info in data.obb) {
+            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE) continue
+            val bone = info.bone?.takeIf { it.isNotBlank() } ?: continue
+            if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
+            val cubes = bindBoxes(entity, bone) ?: continue
+            var assigned = false
+            for (prep in matchOrder) {
+                val pitchBone = prep.runtime.def.pitchBone.takeIf { it.isNotBlank() }
+                if (pitchBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(pitchBone))) {
+                    barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
+                    assigned = true
+                    break
+                }
+            }
+            if (!assigned) {
+                for (prep in matchOrder) {
+                    val yawBone = prep.runtime.def.yawBone.takeIf { it.isNotBlank() }
+                    if (yawBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(yawBone))) {
+                        if (bone.contains("barrel", ignoreCase = true)) {
+                            barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
+                        } else {
+                            turretBoxMap[prep.runtime.def.id]!!.addAll(cubes)
+                        }
+                        assigned = true
+                        break
+                    }
+                }
+            }
+            if (!assigned) {
+                if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET) {
+                    val explicitId = info.turretId?.takeIf { it in turretBoxMap } ?: mainTurret?.def?.id
+                    if (explicitId != null && explicitId in turretBoxMap) {
+                        if (bone.contains("barrel", ignoreCase = true)) {
+                            barrelBoxMap[explicitId]!!.addAll(cubes)
+                        } else {
+                            turretBoxMap[explicitId]!!.addAll(cubes)
+                        }
+                    } else {
+                        hullBoxes.addAll(cubes)
+                    }
+                } else {
+                    hullBoxes.addAll(cubes)
+                }
+            }
+        }
+        if (hullBoxes.isEmpty()) return null
+
+        val turretPlans = LinkedHashMap<String, Pair<NativeHullPlan, NativeHullPlan>>(turretPreps.size)
+        var totalMountedMassKg = 0f
+        for (prep in turretPreps) {
+            val id = prep.runtime.def.id
+            val tMass = profile.massKg * ShipPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
+            val bMass = profile.massKg * ShipPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+            val tBoxes = turretBoxMap[id]!!.ifEmpty {
+                listOf(
+                    NativeHullBox(
+                        center = org.joml.Vector3d(prep.yawPivot),
+                        halfExtents = org.joml.Vector3d(0.20, 0.12, 0.20),
+                        rotation = org.joml.Quaterniond(),
+                    ),
+                )
+            }
+            val bBoxes = barrelBoxMap[id]!!.ifEmpty {
+                listOf(
+                    NativeHullBox(
+                        center = org.joml.Vector3d(prep.pitchPivot),
+                        halfExtents = org.joml.Vector3d(0.12, 0.12, 0.25),
+                        rotation = org.joml.Quaterniond(),
+                    ),
+                )
+            }
+            val tPlan = NativeHullPlan.fromBindBoxes(tBoxes, tMass) ?: return null
+            val bPlan = NativeHullPlan.fromBindBoxes(bBoxes, bMass) ?: return null
+            turretPlans[id] = tPlan to bPlan
+            totalMountedMassKg += tMass + bMass
+        }
+
+        val comOff = data.physics.centerOfMassOffset
+        val shipPlan = NativeShipPlan.build(
+            hullBoxes = hullBoxes,
+            centerOfMassOffset = org.joml.Vector3d(comOff.x, comOff.y, comOff.z),
+            totalMassKg = profile.massKg,
+            mountedMassKg = totalMountedMassKg,
+            engineInfoJson = data.engineInfo,
+            gravityMps2 = data.physics.gravity.takeIf { it.isFinite() && it > 0.0 }
+                ?: ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
+            waterFriction = profile.waterFriction,
+            landFriction = profile.landFriction,
+        ) ?: return null
+
+        val builtMounts = ArrayList<PlannedTurretMount>(turretPreps.size)
+        for (prep in turretPreps) {
+            val id = prep.runtime.def.id
+            val (tPlan, bPlan) = turretPlans[id] ?: return null
+            val parentHullPlan = prep.parentTurretId?.let { turretPlans[it]?.first } ?: shipPlan.hull
+            val (yawTorqueNm, pitchTorqueNm) = ShipPhysicsPolicy.resolveMountedTurretServoTorquesNm(
+                totalMassKg = profile.massKg,
+                turretMassKg = tPlan.massKg,
+                barrelMassKg = bPlan.massKg,
+            )
+            val yawRange = if (com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                    .isContinuousYaw(prep.runtime.minYaw, prep.runtime.maxYaw)
+            ) null else prep.runtime.minYaw to prep.runtime.maxYaw
+            val pitchRange = prep.runtime.minPitch to prep.runtime.maxPitch
+            val mountPlan = NativeTurretMountPlan.fromResolvedParts(
+                hull = parentHullPlan,
+                turret = tPlan,
+                barrel = bPlan,
+                yawPivot = prep.yawPivot,
+                pitchPivot = prep.pitchPivot,
+                yawRangeDeg = yawRange,
+                pitchRangeDeg = pitchRange,
+                initialYawDeg = prep.runtime.initialYaw,
+                initialPitchDeg = prep.runtime.initialPitch,
+                yawTurnDegPerTick = prep.runtime.yawSpeed,
+                pitchTurnDegPerTick = prep.runtime.pitchSpeed,
+                yawMaxTorqueNm = yawTorqueNm,
+                pitchMaxTorqueNm = pitchTorqueNm,
+                unmannedLock = prep.runtime.def.unmannedLock,
+            ) ?: return null
+            builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
+        }
+        return PlannedShipAssembly(shipPlan, builtMounts)
+    }
 
     /**
      * 为履带载具解析车体复合盒体、左右履带轮组、履带可视化标定及车载主/副炮塔装配计划；
@@ -545,7 +759,17 @@ object VehiclePhysics {
             ) ?: return null
             builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
         }
-        return PlannedTrackedAssembly(trackedPlan, builtMounts)
+        val amphibiousPlan = NativeAmphibiousPlan.build(
+            vehicleId = profile.vehicleId,
+            engineInfoJson = data.engineInfo,
+            hull = trackedPlan.hull,
+            totalMassKg = profile.massKg,
+            tracked = true,
+            wheelBottomCentersRoot = trackedPlan.allWheels.map { it.hubLocal to it.contactRadiusM.toDouble() },
+            gravityMps2 = data.physics.gravity.takeIf { it.isFinite() && it > 0.0 }
+                ?: ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
+        )
+        return PlannedTrackedAssembly(trackedPlan, builtMounts, amphibiousPlan)
     }
 
     /**
@@ -793,8 +1017,19 @@ object VehiclePhysics {
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
 
+        val amphibiousPlan = NativeAmphibiousPlan.build(
+            vehicleId = profile.vehicleId,
+            engineInfoJson = data.engineInfo,
+            hull = wheeledPlan.hull,
+            totalMassKg = profile.massKg,
+            tracked = false,
+            wheelBottomCentersRoot = wheeledPlan.wheels.map { it.hubLocal to it.radiusM.toDouble() },
+            gravityMps2 = data.physics.gravity.takeIf { it.isFinite() && it > 0.0 }
+                ?: ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
+        )
+
         if (builtShapes.isEmpty()) {
-            return PlannedWheeledAssembly(wheeledPlan, emptyList())
+            return PlannedWheeledAssembly(wheeledPlan, emptyList(), amphibiousPlan)
         }
 
         val plannedMounts = ArrayList<PlannedTurretMount>(builtShapes.size)
@@ -844,6 +1079,7 @@ object VehiclePhysics {
         return PlannedWheeledAssembly(
             wheeled = wheeledPlan,
             turretMounts = plannedMounts,
+            amphibious = amphibiousPlan,
         )
     }
 
@@ -1339,11 +1575,11 @@ object VehiclePhysics {
         )
     }
 
-    /** 服务端每 tick 向跟踪客户端同步轮式车轮姿态、挡位与转速。 */
+    /** 服务端每 tick 向跟踪客户端同步车轮/履带/船舰舵角与仪表态。 */
     internal fun syncClientState(entity: VehicleEntity) {
         if (entity.level().isClientSide) return
         val session = sessions[entity] ?: return
-        if (!session.ready || session.closed || !session.hasGroundDrive) return
+        if (!session.ready || session.closed || (!session.hasGroundDrive && !session.hasShipDrive)) return
         val render = session.renderStateSnapshot() ?: return
         val s = session.currentSample
         val rigid = RigidState(
@@ -1422,17 +1658,22 @@ object VehiclePhysics {
         if (vehicle.level().isClientSide) return
         vehicle.processInput(keys)
         val session = sessions[vehicle] ?: return
-        val ground = session.groundModule ?: return
         val bits = keys.toInt()
         val left = (bits and 0b00000001) != 0
         val right = (bits and 0b00000010) != 0
         val forward = (bits and 0b00000100) != 0
         val back = (bits and 0b00001000) != 0
         val brake = (bits and 0b00010000) != 0
+        val sprint = (bits and 256) != 0
         val throttle = (if (forward) 1.0 else 0.0) - (if (back) 1.0 else 0.0)
         // 右手系 +Y 转向角为向左（A 键为正、D 键为负）
         val steer = (if (left) 1.0 else 0.0) - (if (right) 1.0 else 0.0)
-        ground.setDriverInput(session, throttle, steer, brake)
+        val ground = session.groundModule
+        if (ground != null) {
+            ground.setDriverInput(session, throttle, steer, brake)
+            return
+        }
+        session.shipModule?.setDriverInput(session, throttle, steer, sprint)
     }
 
     fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) = Unit
@@ -1547,8 +1788,12 @@ object VehiclePhysics {
         val session = sessions[entity]
             ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
         val level = session.ownedLevel ?: return false
-        val ground = session.groundModule ?: return false
-        return ground.debugDrive(session, level, throttle, steer, brake, durationTicks)
+        val ground = session.groundModule
+        if (ground != null) {
+            return ground.debugDrive(session, level, throttle, steer, brake, durationTicks)
+        }
+        val ship = session.shipModule ?: return false
+        return ship.debugDrive(session, level, throttle, steer, sprint = brake, durationTicks = durationTicks)
     }
 
     /** 当前没有任何履带运行时发布指令。 */
@@ -1571,6 +1816,11 @@ object VehiclePhysics {
             clientRenderTracks.compute(entity.id) { _, existing ->
                 val prev = existing?.curr ?: render
                 ClientRenderTrack(prev = prev, curr = render)
+            }
+            val air = render.air
+            if (air != null && entity is VehicleEntity && ShipPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))) {
+                entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
+                entity.propellerRot = air.rotorPhaseRad
             }
         }
         if (value.velocity.x.isFinite() && value.velocity.y.isFinite() && value.velocity.z.isFinite()) {
