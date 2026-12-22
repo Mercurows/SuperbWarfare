@@ -130,8 +130,9 @@ sourceSets.main.get().resources {
 }
 
 repositories {
-    providers.gradleProperty("sparkCoreRepository").orNull?.let { path ->
-        val directory = file(path)
+    val sparkCoreRepository = providers.gradleProperty("sparkCoreRepository").orNull
+    if (sparkCoreRepository != null) {
+        val directory = file(sparkCoreRepository)
         require(directory.isDirectory) { "Spark Core repository does not exist: $directory" }
         exclusiveContent {
             forRepository {
@@ -140,11 +141,26 @@ repositories {
                     url = directory.toURI()
                 }
             }
-            filter { includeVersion("cn.solarmoon", "spark_core", project.property("spark_core_version").toString()) }
+            filter {
+                includeVersion(
+                    "io.github.solarmoonqaq",
+                    "spark-core-forge",
+                    project.property("spark_core_version").toString()
+                )
+            }
+        }
+    } else {
+        // Spark Core 默认从远程 Sighs Maven 解析，避免命中本地 mavenLocal 旧产物。
+        exclusiveContent {
+            forRepository {
+                maven {
+                    name = "Sighs Maven (SparkCore)"
+                    url = uri("https://maven.sighs.cc/repository/maven-public/")
+                }
+            }
+            filter { includeModule("io.github.solarmoonqaq", "spark-core-forge") }
         }
     }
-    // Spark Core 只允许由 sparkCoreRepository 或 mavenLocal 提供目标版本；
-    // 旧的 libs/maven 1.4.8 探针仓库已随 M0 移除，避免回落命中旧分支。
     mavenLocal()
     mavenCentral()
     flatDir {
@@ -262,7 +278,7 @@ dependencies {
     val sparkCoreVersion = project.property("spark_core_version").toString()
     val sparkCoreClassifier = providers.gradleProperty("sparkCoreClassifier").orNull
     val sparkCoreNotation = listOfNotNull(
-        "cn.solarmoon:spark_core:$sparkCoreVersion",
+        "io.github.solarmoonqaq:spark-core-forge:$sparkCoreVersion",
         sparkCoreClassifier,
     ).joinToString(":")
     modImplementation(sparkCoreNotation) {
