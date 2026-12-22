@@ -2,7 +2,7 @@
 
 > **状态：** **Mk42 已推进到服务端原生四刚体、三关节的物理炮塔总成**（2026-12-22，见 §0.0.1、§0.0.2）：`superbwarfare:mk_42` 的车体、偏航炮塔、耳轴与后坐炮管由 `hull→turret` 偏航 `New6Dof`、`turret→trunnion` 俯仰 `New6Dof`、`trunnion→barrel` 独立 `SliderJoint` 滑台串联；开火冲量施加于后坐炮管的实时炮口，复进弹簧阻尼作用于耳轴—炮管之间，每步回读沿耳轴轴线的实测行程与世界位移，并复用现有 `turret`/`barrel` 骨骼计算虚拟耳轴姿态，不修改模型/动画资产。实心弹丸、残骸脱离、通用多炮塔与驾驶输入仍未做，其他内置车型/残骸/附属车型仍明确拒绝。B1-Mk42 根刚体首版证据保留在 §0.0，M0 历史检查点见 §0.1～§0.3。
 >
-> **上游合并与 mesh 地形退场（2026-12-22，见 §0.0.3）：** 已合并 `origin/superbwarfare@4aa1212831`。冲突按保留 Spark Core 2.0.0 本地物理实现、淘汰旧局部 mesh 地形解决；上游 `WheelTerrainRecovery`、`WheelRampSelection` 及对旧履带/轮式运行时的补丁未带入，剩余的 mesh 规划/三角面/调试协议与旧坡道配置一并移除。今后地形只走 Spark 2.0 的原生接触/高度场路线，不保留旧网格物理拟态。
+> **上游合并与 mesh 地形退场（2026-12-22，见 §0.0.3）：** 已合并 `origin/superbwarfare@4aa1212831`，并继续吸收后续 `origin/superbwarfare@5af461af7a`。冲突按保留 Spark Core 2.0.0 本地物理实现、淘汰旧局部 mesh 地形解决；上游 `WheelTerrainRecovery`、`WheelRampSelection`、`HullPath` 及对旧履带/轮式运行时的补丁未带入，剩余的 mesh 规划/三角面/调试协议与旧坡道配置一并移除。今后地形只走 Spark 2.0 的原生接触/高度场路线，不保留旧网格物理拟态。
 >
 > **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）；当前分支先以 `引入 Spark Core 2.0.0` 清退旧运行时并建立显式拒绝门，再在此基础上提交 Mk42 原生根刚体接入。依赖仍为 `1.20.1-2.0.0`，旧运行时仍为零，不恢复任何旧物理或原版移动回退。
 >
@@ -134,6 +134,8 @@
 ### 0.0.3 上游合并与局部 mesh 地形退场（2026-12-22）
 
 **结论：** 合并 `origin/superbwarfare@4aa1212831` 后，旧 Spark 1.4.8 时代围绕局部三角网格地形建立的整条 SBW 路线已移除；没有恢复旧运行时、旧 native 或旧网格拟态。上游本轮新增的地形修复依赖被淘汰的旧多体/局部网格栈，不适用于 Spark Core 2.0.0，未移植。
+
+**后续同步 `5af461af7a`（优化建坡）：** 该提交只修改旧 `VehicleBody.kt` 的局部地形运行时、`TrackedLocalTerrainController.kt`、`WheelRampSelection.kt` 及其测试，并新增 `HullPath.kt` 作旧网格建坡的 OBB 路径检测。按同一口径保留本地 `VehicleBody.kt`、其余旧文件继续删除；`HullPath.kt` 在本地没有调用方，也一并删除，不保留孤立代码。此次合并后的运行时代码树与 `6103c2ea6f` 已验证的树一致。
 
 - **冲突处理：** `VehicleBody.kt`、`VehiclePhysics.kt` 保留本地四刚体 Mk42 实现；`VehiclePhysicsSpec.kt` 接受上游删除 `trackAnimationLength`，同时保持本地已移除 `trackedSpec`。`AnimatedBeltRuntime.kt`、`TrackedLocalTerrainController.kt`、`TrackedTerrainSampler.kt`、`WheeledTreeRuntime.kt` 保持本地删除。
 - **mesh 地形退场：** 不再带入上游 `WheelTerrainRecovery.kt`、`WheelRampSelection.kt` 及对应测试；删除本地残留的 `TrackedTerrainMeshPlanner`、`TrackedTerrainRegion`、`TrackedTerrainSurface`、`TrackedTerrainTiles`、`TrackedTerrainFeatures`、`TrackedTerrainStation`、`SupportedRampMesh`、`TrackedTerrainDebugMesh`、`TrackedEdgeIdentity`、`TrackedTerrainTypes` 与轮式 `WheeledTerrain` 坡道策略；`TrackedTerrainDebugMeshMessage` 及其网络注册一并删除。
@@ -570,6 +572,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | 2026-12-22 | **Mk42 整车质量接入既有数据**：整车质量改读载具 JSON 的 `Mass`；转速与限位沿用既有炮塔数据。其余物理标定仍硬编码，不新增载具数据字段。新增 `PhysicalTurretMount` 承接实体中的物理炮塔接入 | 离线 `test` 7 套件 / 35 测全过，新增读取真实 `mk_42.json` 的 `Mass` 并验证质量随数据变化的测试；未重跑专用服 |
 | 2026-12-22 | **记录物理标定数据来源约定**：明确优先复用现有 JSON 数据；暂缺物理属性先硬编码，由仓库所有者决定后续数据化接入方式 | 仅文档更新，未改代码；按文档约定不重跑编译或测试 |
 | 2026-12-22 | **上游合并与 mesh 地形退场**：合并 `origin/superbwarfare@4aa1212831`；保留本地 Mk42/Spark 2.0 物理实现，删除旧局部 mesh 地形生成、表面、坡道策略、配置校验与调试网格协议，未移植上游旧栈的恢复/坡道补丁 | 离线 `test` 7 套件 / 38 测全过；隔离专用服启动并重新挂接既有 Mk42 四刚体三关节，RCON 正常停服。详见 §0.0.3 |
+| 2026-12-22 | **同步上游建坡更新 `5af461af7a`**：同口径淘汰旧 `TrackedLocalTerrainController`、`WheelRampSelection` 及测试，并删除无调用方的旧网格建坡辅助 `HullPath` | 运行时代码树与上一次已验证树一致；离线 `test` 通过，台账随合并更新 |
 
 ## 附录 D　M0 删除与裁剪清单（2026-12-22）
 
