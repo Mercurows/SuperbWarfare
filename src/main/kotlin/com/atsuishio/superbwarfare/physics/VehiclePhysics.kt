@@ -1965,6 +1965,24 @@ object VehiclePhysics {
                         // 直升机主/尾桨转速按 36 rad/s × 0.05 s 单调推进，消除跨 ±π 插值回跳。
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 1.8f
+                    } else if (AirPhysicsPolicy.isFixedWing(id)) {
+                        entity.flap1LRotO = entity.flap1LRot
+                        entity.flap1RRotO = entity.flap1RRot
+                        entity.flap1L2RotO = entity.flap1L2Rot
+                        entity.flap1R2RotO = entity.flap1R2Rot
+                        entity.flap2LRotO = entity.flap2LRot
+                        entity.flap2RRotO = entity.flap2RRot
+                        entity.flap3RotO = entity.flap3Rot
+                        entity.flap1LRot = air.flapAileronL
+                        entity.flap1RRot = air.flapAileronR
+                        entity.flap1L2Rot = air.flapAileronL + air.airbrakeDeg * 0.4f
+                        entity.flap1R2Rot = air.flapAileronR + air.airbrakeDeg * 0.4f
+                        entity.flap2LRot = air.flapElevatorL
+                        entity.flap2RRot = air.flapElevatorR
+                        entity.flap3Rot = air.flapRudder
+                        entity.planeBreak = air.airbrakeDeg
+                        entity.propellerRotO = entity.propellerRot
+                        entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.1f
                     } else {
                         entity.propellerRot = air.rotorPhaseRad
                         if (value.velocity.y.isFinite()) {

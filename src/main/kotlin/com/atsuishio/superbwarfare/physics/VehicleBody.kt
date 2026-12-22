@@ -43,6 +43,7 @@ internal class VehicleBody private constructor(
     val shipModule: ShipDriveModule?,
     val airModule: AirFlightModule?,
     val amphibiousModule: AmphibiousBuoyancyModule?,
+    val landingGearModule: LandingGearModule? = null,
     val turretModules: List<TurretMountModule>,
     initialPosition: Vec3,
     initialRotation: Quaternionf,
@@ -55,10 +56,11 @@ internal class VehicleBody private constructor(
         val detachOrderJoints: List<PhysicsJoint>,
     )
 
-    private val modules: List<NativeAssemblyModule> = buildList(4 + turretModules.size) {
+    private val modules: List<NativeAssemblyModule> = buildList(5 + turretModules.size) {
         if (groundModule != null) add(groundModule)
         if (shipModule != null) add(shipModule)
         if (airModule != null) add(airModule)
+        if (landingGearModule != null) add(landingGearModule)
         if (amphibiousModule != null) add(amphibiousModule)
         addAll(turretModules)
     }
@@ -547,7 +549,7 @@ internal class VehicleBody private constructor(
         /** 空中载具零人工阻尼调优：全部阻力与稳定力矩均由 6-DOF 气动/浮空求解器显式提供。 */
         fun airHullTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
             friction = friction,
-            restitution = 0.02f,
+            restitution = 0.0f,
             linearDamping = 0f,
             angularDamping = 0f,
             linearSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
@@ -666,7 +668,7 @@ internal class VehicleBody private constructor(
             initialRotation = rotation,
         )
 
-        /** 构造空中载具会话（机身 + 通用 6-DOF 飞行模块 + 可选机载物理炮塔模块）。 */
+        /** 构造空中载具会话（机身 + 通用 6-DOF 飞行模块 + 可选起落架模块与机载物理炮塔模块）。 */
         fun createAir(
             entity: VehicleEntity,
             level: ServerLevel,
@@ -675,20 +677,24 @@ internal class VehicleBody private constructor(
             position: Vec3,
             rotation: Quaternionf,
             turretModules: List<TurretMountModule> = emptyList(),
-        ): VehicleBody = VehicleBody(
-            entity = entity,
-            ownedLevel = level,
-            vehicleId = profile.vehicleId,
-            massKg = profile.massKg,
-            hullPlan = airPlan.hull,
-            hullTuning = airHullTuning(airPlan.friction),
-            groundModule = null,
-            shipModule = null,
-            airModule = AirFlightModule(airPlan),
-            amphibiousModule = null,
-            turretModules = turretModules,
-            initialPosition = position,
-            initialRotation = rotation,
-        )
+        ): VehicleBody {
+            val gearModule = if (airPlan.gearWheels.isNotEmpty()) LandingGearModule(airPlan) else null
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = airPlan.hull,
+                hullTuning = airHullTuning(airPlan.friction),
+                groundModule = null,
+                shipModule = null,
+                airModule = AirFlightModule(airPlan, landingGear = gearModule),
+                amphibiousModule = null,
+                landingGearModule = gearModule,
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
     }
 }

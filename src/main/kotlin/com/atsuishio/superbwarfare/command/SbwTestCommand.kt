@@ -314,7 +314,7 @@ private fun executePhysicsDrive(ctx: CommandContext<CommandSourceStack>, vertica
 
 private fun physicsAirCommand(): ArgumentBuilder<CommandSourceStack, *> =
     Commands.literal("air").then(
-        Commands.argument("throttle", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
+        Commands.argument("throttle", DoubleArgumentType.doubleArg(-1.0, 3.0)).then(
             Commands.argument("pitch", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
                 Commands.argument("yaw", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
                     Commands.argument("roll", DoubleArgumentType.doubleArg(-1.0, 1.0)).then(
