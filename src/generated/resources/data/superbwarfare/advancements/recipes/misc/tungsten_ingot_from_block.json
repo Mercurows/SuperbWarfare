@@ -11,9 +11,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "superbwarfare:tungsten_block"
-            ]
+            "tag": "forge:storage_blocks/tungsten"
           }
         ]
       },

@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "superbwarfare:cemented_carbide_block"
+      "tag": "superbwarfare:storage_blocks/cemented_carbide"
     }
   ],
   "result": {
