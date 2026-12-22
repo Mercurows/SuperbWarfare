@@ -100,7 +100,10 @@ object VehiclePhysics {
         val id = VehicleData.getRegistryId(entity.type) ?: return null
         if (!WheeledPhysicsPolicy.admits(id)) return null
         val data = entity.computed()
-        if (data.engineType != EngineType.WHEEL && data.engineType != EngineType.WHEELCHAIR) return null
+        val isWheeled = data.engineType == EngineType.WHEEL ||
+            data.engineType == EngineType.WHEELCHAIR ||
+            data.physics.model == com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel.WHEEL_JOINT
+        if (!isWheeled) return null
         return WheeledPhysicsPolicy.profileFor(id, data.mass)
     }
 
@@ -1007,7 +1010,25 @@ object VehiclePhysics {
                 }
             }
         }
-        if (hullBoxes.isEmpty()) return null
+        if (hullBoxes.isEmpty()) {
+            // 无显式 OBB 的轮式载具（如载具组装台）：回退至 Physics.FallbackHullSize/Center 或实体兜底盒。
+            val entityFallback = entity.getFallbackHullBox()
+            val half = data.physics.fallbackHullSize?.takeIf {
+                it.x.isFinite() && it.y.isFinite() && it.z.isFinite() &&
+                    it.x > 1.0e-3 && it.y > 1.0e-3 && it.z > 1.0e-3
+            } ?: entityFallback?.first ?: return null
+            val center = data.physics.fallbackHullCenter?.takeIf {
+                it.x.isFinite() && it.y.isFinite() && it.z.isFinite()
+            } ?: entityFallback?.second ?: Vec3(0.0, half.y, 0.0)
+            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
+                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
+            ) return null
+            hullBoxes += NativeHullBox(
+                center = org.joml.Vector3d(center.x, center.y, center.z),
+                halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
+                rotation = org.joml.Quaterniond(),
+            )
+        }
 
         // 为未声明独立 OBB 的炮塔/俯仰枪械补充贴合枢轴的紧凑兜底盒体。
         for (prep in turretPreps) {
@@ -1082,6 +1103,8 @@ object VehiclePhysics {
             wheelStations = layout.stations,
             referenceRoot = referenceRoot,
             settings = data.physics,
+            defaultMaxForwardSpeedMps = entity.getGroundTargetSpeedMps(false) ?: 22.0,
+            defaultMaxReverseSpeedMps = entity.getGroundTargetSpeedMps(true) ?: 14.0,
             reservedExtraMassKg = reservedTurretMassKg,
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
@@ -1755,7 +1778,9 @@ object VehiclePhysics {
         val steer = (if (left) 1.0 else 0.0) - (if (right) 1.0 else 0.0)
         val ground = session.groundModule
         if (ground != null) {
-            ground.setDriverInput(session, throttle, steer, brake)
+            // 可跳跃轮式载具（轮椅 / 载具组装台）用 Space 起跳、Shift 刹车，避免起跳瞬间被手刹锁死车轮。
+            val groundBrake = if (vehicle.canGroundJump()) down else brake
+            ground.setDriverInput(session, throttle, steer, groundBrake)
             return
         }
         val ship = session.shipModule
@@ -1889,7 +1914,12 @@ object VehiclePhysics {
         val level = session.ownedLevel ?: return false
         val ground = session.groundModule
         if (ground != null) {
-            return ground.debugDrive(session, level, throttle, steer, brake, durationTicks)
+            val jumped = if (ground is WheeledDriveModule && vertical > 0.5) {
+                ground.debugJump(session, vertical * 12.0)
+            } else {
+                false
+            }
+            return ground.debugDrive(session, level, throttle, steer, brake, durationTicks) || jumped
         }
         val ship = session.shipModule
         if (ship != null) {

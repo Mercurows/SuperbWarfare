@@ -29,17 +29,24 @@ class WheeledPhysicsSpecTest {
             "superbwarfare:truck",
             "superbwarfare:fh_77bw",
             "superbwarfare:wheel_chair",
+            "superbwarfare:vehicle_assembling_table",
         )
         assertEquals(admitted.toSet(), WheeledPhysicsPolicy.admittedIds())
         for (id in admitted) {
             assertTrue(WheeledPhysicsPolicy.admits(id), "预期应准入内置轮式载具：$id")
-            val authoredTonnes = if (id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID) 0.03f else 3f
+            val isCompactJump = id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID ||
+                id == WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID
+            val authoredTonnes = when (id) {
+                WheeledPhysicsPolicy.WHEEL_CHAIR_ID -> 0.03f
+                WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID -> 1.0f
+                else -> 3f
+            }
             val profile = WheeledPhysicsPolicy.profileFor(id, authoredTonnes)
             assertNotNull(profile)
             assertEquals(authoredTonnes * 1000f, profile!!.massKg, 1e-2f)
-            val expectedStep = if (id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID) 1.05f else 2.05f
+            val expectedStep = if (isCompactJump) 1.05f else 2.05f
             assertEquals(expectedStep, profile.stepHeightM, 1e-4f)
-            assertEquals(id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID, profile.wheelChair)
+            assertEquals(isCompactJump, profile.wheelChair)
         }
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:bradley"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:m_1a_2"))
@@ -558,5 +565,59 @@ class WheeledPhysicsSpecTest {
         assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
         assertTrue(plan.wheels.filter { it.index == 1 }.all { !it.steerable && it.driven })
         assertEquals(30.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 0.5)
+    }
+
+    @Test
+    fun `vehicle_assembling_table 1t rigid jumping cart conserves mass and all 43 built-in vehicles are admitted`() {
+        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID, 1.0f)!!
+        assertTrue(profile.wheelChair)
+        assertEquals(1.05f, profile.stepHeightM, 1e-4f)
+        val referenceRoot = Vector3d(0.0, 0.9, 0.0)
+        val hullBoxes = listOf(
+            NativeHullBox(Vector3d(0.0, 1.06, 0.0), Vector3d(0.92, 0.74, 0.92), Quaterniond()),
+        )
+        val stations = listOf(
+            WheelStationSpec(0, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(1.0, 0.22 - 0.9, 1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(0, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-1.0, 0.22 - 0.9, 1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(1, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(1.0, 0.22 - 0.9, -1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(1, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-1.0, 0.22 - 0.9, -1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
+        )
+        val plan = NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = stations,
+            referenceRoot = referenceRoot,
+            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true),
+            defaultMaxForwardSpeedMps = 10.0,
+            defaultMaxReverseSpeedMps = 4.0,
+        )!!
+        assertTrue(plan.wheelChair)
+        assertEquals(5, plan.bodyCount)
+        assertEquals(4, plan.jointCount)
+        assertEquals(1_000f, plan.totalMassKg, 1e-2f)
+        assertEquals(GroundDriveKind.ELECTRIC_DIRECT, plan.transmissionSpec.driveKind)
+        assertEquals(10.0, plan.transmissionSpec.maxForwardSpeedMps, 1e-2)
+        assertEquals(4.0, plan.transmissionSpec.maxReverseSpeedMps, 1e-2)
+        assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable && it.driven })
+        assertEquals(2, plan.wheels.count { it.steerable })
+        assertEquals(1_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 1.0)
+
+        // 回归门禁：仓库内全部 43 个内置载具 JSON 均归属五条原生策略之一且互不重叠。
+        val vehicleFiles = java.io.File("src/main/resources/data/superbwarfare/sbw/vehicles")
+            .listFiles { f -> f.isFile && f.extension == "json" }
+            ?.map { "superbwarfare:${it.nameWithoutExtension}" }
+            ?.sorted()
+            ?: error("missing built-in vehicle json directory")
+        assertEquals(43, vehicleFiles.size)
+        for (id in vehicleFiles) {
+            val matches = listOf(
+                StaticTurretPhysicsPolicy.admits(id),
+                WheeledPhysicsPolicy.admits(id),
+                TrackedPhysicsPolicy.admits(id),
+                ShipPhysicsPolicy.admits(id),
+                AirPhysicsPolicy.admits(id),
+            ).count { it }
+            assertEquals(1, matches, "内置载具 $id 应且仅应命中一条原生策略")
+        }
     }
 }
