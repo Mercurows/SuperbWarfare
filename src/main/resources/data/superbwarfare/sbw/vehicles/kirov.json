@@ -76,6 +76,11 @@
       "AddShooterDeltaMovement": true,
       "Velocity": 1.0,
       "Projectile": "superbwarfare:bor_57",
+      "CameraPos": {
+        "ZoomPosition": "camera_zoom",
+        "Direction": "Bone",
+        "ZoomDirection": "Bomb"
+      },
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_bomb",
         "ShootDirectionForHud": "Bomb",

@@ -80,9 +80,9 @@
       ],
       "CameraPos": {
         "Position": "hmg_camera",
-        "ZoomPosition": "hmg_camera",
         "Direction": "move_hmgPitch",
-        "ZoomDirection": "move_hmgPitch"
+        "ThirdPersonPosition": "camera_3p",
+        "ThirdPersonDirection": "move_hmgPitch"
       },
       "HideTurretsInAiming": [
         "hmg"

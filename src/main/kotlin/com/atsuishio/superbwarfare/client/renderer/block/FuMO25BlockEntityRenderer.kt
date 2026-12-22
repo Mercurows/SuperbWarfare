@@ -26,7 +26,8 @@ class FuMO25BlockEntityRenderer : BlockEntityRenderer<FuMO25BlockEntity> {
 
         poseStack.translate(0.5, 0.0, 0.5)
 
-        bone.rotation.mul(Axis.YN.rotationDegrees(blockEntity.tick.toFloat()))
+        poseStack.mulPose(Axis.YN.rotationDegrees(blockEntity.facingYaw))
+        bone.rotation.mul(Axis.YN.rotationDegrees(blockEntity.interpolatedAngle(partialTick)))
 
         instance.renderToBuffer(
             poseStack,

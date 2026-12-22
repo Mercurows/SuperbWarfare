@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "superbwarfare:lead_block"
+      "tag": "forge:storage_blocks/lead"
     }
   ],
   "result": {

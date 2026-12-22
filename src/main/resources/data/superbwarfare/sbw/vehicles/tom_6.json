@@ -2,9 +2,19 @@
   "MaxHealth": 40,
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": {
-    "ThirdPersonCameraPos": [-0.5, 0, 1],
+    "ThirdPersonCameraPos": [0, 1.0, 4],
     "Position": "seat_1",
+    "CameraPos": {
+      "ThirdPersonPosition": "camera_3p",
+      "ThirdPersonDirection": "Passenger"
+    },
     "MinPitch": -60,
     "MaxPitch": 85,
     "MinYaw": -45,

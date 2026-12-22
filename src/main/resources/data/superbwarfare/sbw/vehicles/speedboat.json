@@ -46,7 +46,9 @@
       },
       "CameraPos": {
         "Position": "camera_seat_2",
-        "Direction": "camera_seat_2"
+        "Direction": "barrel",
+        "ThirdPersonPosition": "camera_3p",
+        "ThirdPersonDirection": "barrel"
       },
       "Sensitivity": [0.57, 0.75, 0.9],
       "HideTurretsInAiming": [

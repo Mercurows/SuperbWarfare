@@ -21,7 +21,7 @@ class NuclearChargingStationMenu(
         override fun mayPlace(stack: ItemStack) =
             NuclearChargingStationBlockEntity.accepts(inventory.player.level(), stack)
     },
-    object : Slot(container, NuclearChargingStationBlockEntity.OUTPUT, 144, 54) {
+    object : Slot(container, NuclearChargingStationBlockEntity.OUTPUT, 44, 19) {
         override fun mayPlace(stack: ItemStack) = false
     }
 ) {

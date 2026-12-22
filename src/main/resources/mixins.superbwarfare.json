@@ -46,6 +46,7 @@
     "LightTextureAccessor",
     "LivingEntityRendererMixin",
     "LocalPlayerMixin",
+    "LumenExplosionDistanceMixin",
     "LumenFxRenderStageMixin",
     "LumenFxVertexMaterialMixin",
     "MinecraftMixin",

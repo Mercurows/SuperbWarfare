@@ -19,6 +19,7 @@ import java.util.*
 open class ChargingStationScreen<T : ChargingStationMenu>(pMenu: T, pPlayerInventory: Inventory, pTitle: Component) :
     AbstractContainerScreen<T>(pMenu, pPlayerInventory, pTitle) {
     protected open val capacity get() = ChargingStationBlockEntity.MAX_ENERGY
+    protected open val texture get() = TEXTURE
 
     init {
         imageWidth = 176
@@ -28,7 +29,7 @@ open class ChargingStationScreen<T : ChargingStationMenu>(pMenu: T, pPlayerInven
     override fun renderBg(pGuiGraphics: GuiGraphics, pPartialTick: Float, pMouseX: Int, pMouseY: Int) {
         val i = (this.width - this.imageWidth) / 2
         val j = (this.height - this.imageHeight) / 2
-        pGuiGraphics.blit(TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight)
+        pGuiGraphics.blit(texture, i, j, 0, 0, this.imageWidth, this.imageHeight)
 
         val fuelTick = this.menu!!.fuelTick
         var maxFuelTick = this.menu!!.maxFuelTick
@@ -41,7 +42,7 @@ open class ChargingStationScreen<T : ChargingStationMenu>(pMenu: T, pPlayerInven
         // Fuel
         val fuelRate = fuelTick.toFloat() / maxFuelTick.toFloat()
         pGuiGraphics.blit(
-            TEXTURE,
+            texture,
             i + 45,
             j + 51 - (13 * fuelRate).toInt(),
             177,
@@ -53,7 +54,7 @@ open class ChargingStationScreen<T : ChargingStationMenu>(pMenu: T, pPlayerInven
         // Energy
         val energyRate = energy.toFloat() / capacity.toFloat()
         pGuiGraphics.blit(
-            TEXTURE, i + 80, j + 70 - (54 * energyRate).toInt(),
+            texture, i + 80, j + 70 - (54 * energyRate).toInt(),
             177, 17, 16, (54 * energyRate).toInt()
         )
     }

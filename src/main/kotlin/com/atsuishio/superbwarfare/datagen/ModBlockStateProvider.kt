@@ -160,7 +160,7 @@ class ModBlockStateProvider(output: PackOutput, exFileHelper: ExistingFileHelper
         blockWithItem(ModBlocks.RAW_SILVER_BLOCK)
         blockWithItem(ModBlocks.RAW_URANIUM_BLOCK)
 
-        simpleBlock(ModBlocks.FUMO_25.get(), UncheckedModelFile(modLoc("block/fumo_25")))
+        horizontalBlock(ModBlocks.FUMO_25.get(), UncheckedModelFile(modLoc("block/fumo_25")))
         simpleBlock(ModBlocks.TRIPOD.get(), UncheckedModelFile(modLoc("block/tripod")))
 
         getVariantBuilder(ModBlocks.ITEM_DISPLAY_BOARD.get()).forAllStatesExcept({ state ->

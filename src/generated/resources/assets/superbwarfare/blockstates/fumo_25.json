@@ -1,7 +1,19 @@
 {
   "variants": {
-    "": {
+    "facing=east": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 90
+    },
+    "facing=north": {
       "model": "superbwarfare:block/fumo_25"
+    },
+    "facing=south": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 270
     }
   }
 }

@@ -1,12 +1,13 @@
 package com.atsuishio.superbwarfare.client.screens
 
+import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.block.entity.WeaponRepairStationBlockEntity
 import com.atsuishio.superbwarfare.inventory.menu.WeaponRepairStationMenu
 import com.sighs.apricityui.init.Document
 import com.sighs.apricityui.init.Element
 import com.sighs.apricityui.layout.Position
 import com.sighs.apricityui.render.Base
 import com.sighs.apricityui.render.Drawer
-import com.sighs.apricityui.resource.Font
 import com.sighs.apricityui.screen.ApricityContainerMenu
 import com.sighs.apricityui.screen.ApricityContainerScreen
 import com.sighs.apricityui.spi.AuiItemRenderRequest
@@ -15,21 +16,18 @@ import net.minecraft.Util
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Inventory
+import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.item.ItemStack
-import kotlin.math.ceil
+import kotlin.math.roundToInt
 
-/** AUI owns real container slots and their input; only synchronized server data drives the dashboard. */
+/** AUI owns real container slots and their input; only synchronized server data drives the station. */
 open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inventory, title: Component) :
     ApricityContainerScreen<ApricityContainerMenu>(menu, inventory, title) {
     private val station get() = menu as WeaponRepairStationMenu
     private var generation = -1L
     private var boundDocument: Document? = null
-    private var layoutWidth = -1.0
-    private var layoutHeight = -1.0
-    private var layoutScale = 1.0
     private data class FloatingItem(val stack: ItemStack, val centerX: Int, val centerY: Int, val overlay: String?)
     private val floatingItems = mutableListOf<FloatingItem>()
-    private val texts = mutableMapOf<String, String>()
     private val styles = mutableMapOf<String, String>()
     private val elements = mutableMapOf<String, Element>()
     private var firstFrameReady = false
@@ -38,12 +36,12 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
     override fun init() {
         floatingItems.clear()
         super.init()
-        syncDashboard()
+        syncStation()
     }
 
     override fun containerTick() {
         super.containerTick()
-        syncDashboard()
+        syncStation()
     }
 
     override fun render(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) {
@@ -54,13 +52,11 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
     }
 
     private fun renderDocument(graphics: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float, doc: Document) {
-        if (boundDocument !== doc || !doc.isCurrentGeneration(generation)) syncDashboard()
+        if (boundDocument !== doc || !doc.isCurrentGeneration(generation)) syncStation()
         syncLayout(doc)
         if (!firstFrameReady) {
-            // Wait for this dashboard's stylesheet and font through public resource/style APIs.
-            // Resource loading continues on the client queue while painting and slot input are withheld.
-            if (!dashboardResourcesReady(doc)) {
-                graphics.fill(0, 0, width, height, 0xF2040B10.toInt())
+            if (!stationResourcesReady(doc)) {
+                graphics.fill(0, 0, width, height, 0x78000000.toInt())
                 return
             }
             commitScreenLayout(doc)
@@ -68,15 +64,15 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
         }
         floatingItems.clear()
         super.render(graphics, mouseX, mouseY, partialTick)
+        renderLabelsAndIcons(graphics)
         renderFloatingItems(graphics)
         renderStationTooltip(graphics, mouseX, mouseY)
     }
 
-    private fun dashboardResourcesReady(doc: Document): Boolean {
+    private fun stationResourcesReady(doc: Document): Boolean {
         doc.flushPendingStyleUpdates()
         val family = element(doc, "repair-layout")?.computedStyle?.fontFamily
-        val stylesheetReady = family != null && Font.parseFontFamilies(family).any { it.equals("RepairUI", ignoreCase = true) }
-        if (stylesheetReady && Font.isRegistered("RepairUI")) return true
+        if (family?.contains("Minecraft", ignoreCase = true) == true) return true
         return Util.getMillis() - resourceWaitStartedAt >= 5_000L
     }
 
@@ -116,11 +112,8 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
     }
 
     private fun renderFloatingItems(graphics: GuiGraphics) {
-        val doc = linkedDocument ?: return
         if (floatingItems.isEmpty()) return
-        val origin = doc.documentToGuiPosition(Position(0.0, 0.0))
-        val extent = doc.documentToGuiPosition(Position(32.0 * layoutScale, 0.0))
-        val iconScale = ((extent.x - origin.x) / 16.0).toFloat()
+        val iconScale = guiScale.toFloat()
         graphics.flush()
         Base.pushGuiItemZ(150f, 200f)
         try {
@@ -143,39 +136,58 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
         }
     }
 
+    private fun meterTooltip(mouseX: Int, mouseY: Int): Component? {
+        val x = (mouseX - panelX) / guiScale
+        val y = (mouseY - panelY) / guiScale
+        if (y !in 20.0..<62.0) return null
+        val key = "container.superbwarfare.weapon_repair_station"
+        return when {
+            x in 44.0..<56.0 -> Component.translatable("$key.energy")
+                .append(" ${station.energy} / ${station.capacity}")
+            x in 120.0..<132.0 -> {
+                val item = station.getSlot(0).item
+                val value = if (item.isDamageableItem) {
+                    "${(item.maxDamage - item.damageValue).coerceIn(0, item.maxDamage)} / ${item.maxDamage}"
+                } else "— / —"
+                Component.translatable("$key.durability").append(" $value")
+            }
+            else -> null
+        }
+    }
+
     /** AUI's item decorators can write above vanilla's tooltip Z. Paint one tooltip after all items. */
     private fun renderStationTooltip(graphics: GuiGraphics, mouseX: Int, mouseY: Int) {
         if (!station.carried.isEmpty || floatingItems.isNotEmpty()) return
-        val index = findSlotIndexAt(mouseX.toDouble(), mouseY.toDouble())
-        val stack = station.slots.getOrNull(index)?.item ?: return
-        if (stack.isEmpty) return
+        val meter = meterTooltip(mouseX, mouseY)
+        val stack = if (meter == null) {
+            val index = findSlotIndexAt(mouseX.toDouble(), mouseY.toDouble())
+            station.slots.getOrNull(index)?.item?.takeUnless { it.isEmpty } ?: return
+        } else null
         graphics.flush()
         val pose = graphics.pose()
         pose.pushPose()
         try {
             pose.translate(0.0, 0.0, Base.getFlatOverlayZ().toDouble())
-            graphics.renderTooltip(font, stack, mouseX, mouseY)
+            if (meter != null) graphics.renderTooltip(font, meter, mouseX, mouseY)
+            else graphics.renderTooltip(font, stack!!, mouseX, mouseY)
             graphics.flush()
         } finally {
             pose.popPose()
         }
     }
 
-    private fun syncDashboard() {
+    private fun syncStation() {
         val doc = linkedDocument ?: return
-        Document.runWithContext(doc) { syncDashboard(doc) }
+        Document.runWithContext(doc) { syncStation(doc) }
     }
 
-    private fun syncDashboard(doc: Document) {
+    private fun syncStation(doc: Document) {
         if (boundDocument !== doc || !doc.isCurrentGeneration(generation)) {
             boundDocument = doc
             generation = doc.refreshGeneration
-            texts.clear(); styles.clear(); elements.clear()
+            styles.clear(); elements.clear()
             firstFrameReady = false
             resourceWaitStartedAt = Util.getMillis()
-            layoutWidth = -1.0
-            layoutHeight = -1.0
-            doc.getElementById("close")?.addEventListener("click") { onClose() }
             doc.getElementById("toggle")?.addEventListener("click") {
                 minecraft?.gameMode?.handleInventoryButtonClick(station.containerId, 0)
             }
@@ -184,60 +196,59 @@ open class WeaponRepairStationScreen(menu: ApricityContainerMenu, inventory: Inv
         val damage = if (item.isDamageableItem) item.damageValue.coerceAtLeast(0) else 0
         val max = if (item.isDamageableItem) item.maxDamage else 0
         val ratio = if (max > 0) ((max - damage).toDouble() / max).coerceIn(0.0, 1.0) else 0.0
-        val status = when {
-            item.isEmpty -> "idle"
-            damage == 0 -> "complete"
-            !station.enabled -> "paused"
-            station.energy < station.energyCost -> "no_energy"
-            else -> "repairing"
-        }
-        text(doc, "status", tr(status))
-        text(doc, "item-name", if (item.isEmpty) "" else item.hoverName.string)
-        text(doc, "durability", if (max > 0) "${max - damage} / $max" else "— / —")
-        text(doc, "health-percent", if (max > 0) "${(ratio * 100).toInt()}%" else "—")
-        text(doc, "energy-value", "${station.energy} / ${station.capacity}")
-        text(doc, "fe-value", "${station.fe} / ${station.feCapacity} FE")
-        text(doc, "conversion-rate", tr("conversion_rate", station.fePerRepairEnergy))
-        text(doc, "required", (damage.toLong() * station.energyCost).toString())
-        val seconds = ceil((damage.toLong() * station.interval - station.progress).coerceAtLeast(0) / 20.0).toLong()
-        text(doc, "eta", if (damage == 0) "—" else tr("seconds", seconds))
-        text(doc, "toggle", tr(if (station.enabled) "pause" else "resume"))
-        style(doc, "health-fill", "width: ${ratio * 100}%;")
-        val energyRatio = station.energy.toDouble() / station.capacity.coerceAtLeast(1)
-        style(doc, "energy-fill", "width: ${energyRatio.coerceIn(0.0, 1.0) * 100}%;")
-        val feRatio = station.fe.toDouble() / station.feCapacity.coerceAtLeast(1)
-        style(doc, "fe-fill", "width: ${feRatio.coerceIn(0.0, 1.0) * 100}%;")
-        val color = when (status) {
-            "no_energy" -> "#efb765"; "repairing", "complete" -> "#73eed0"; else -> "#8faaa9"
-        }
-        style(doc, "status", "color: $color;")
-        style(doc, "scan-line", "display: ${if (status == "repairing") "block" else "none"};")
-        style(doc, "pulse-dot", "background: $color;")
-        // Batch the initial dashboard mutations with the viewport transform before committing layout.
+        val energy = station.energy.toDouble() / station.capacity.coerceAtLeast(1)
+        style(doc, "energy-fill", "height: ${(energy.coerceIn(0.0, 1.0) * 40).roundToInt()}px;")
+        style(doc, "health-fill", "height: ${(ratio * 40).roundToInt()}px;")
+        style(doc, "toggle", "background-color: ${if (station.enabled) "#14776c" else "#643536"};")
         syncLayout(doc)
     }
 
-    private fun syncLayout(doc: Document) {
-        val viewport = doc.viewportSize
-        val width = viewport.width()
-        val height = viewport.height()
-        if (width == layoutWidth && height == layoutHeight) return
-        layoutWidth = width
-        layoutHeight = height
-        firstFrameReady = false
-        layoutScale = minOf(width / 1280.0, height / 720.0).coerceAtLeast(0.001)
-        val left = (width - 1280.0 * layoutScale) / 2.0
-        val top = (height - 720.0 * layoutScale) / 2.0
-        style(doc, "repair-layout", "left: ${left}px; top: ${top}px; transform: scale($layoutScale);")
-        // The first render commits all dashboard/viewport changes together before native slot sync.
+    private var guiScale = 1.0
+    private var panelX = 0
+    private var panelY = 0
+    private val equipmentIcons = listOf("helmet", "chestplate", "leggings", "boots", "shield").map {
+        Mod.mcloc("item/empty_armor_slot_$it")
     }
 
-    private fun tr(key: String, vararg args: Any) =
-        Component.translatable("container.superbwarfare.weapon_repair_station.$key", *args).string
+    private fun syncLayout(doc: Document) {
+        val scale = minOf(1.0, width / 176.0, height / 178.0)
+        panelX = ((width - 176 * scale) / 2).toInt()
+        panelY = ((height - 178 * scale) / 2).toInt()
+        guiScale = scale
+        val origin = doc.guiToDocumentPosition(Position(panelX.toDouble(), panelY.toDouble()))
+        val end = doc.guiToDocumentPosition(Position(panelX + 176 * scale, panelY.toDouble()))
+        val transform = "left: ${origin.x}px; top: ${origin.y}px; transform: scale(${(end.x - origin.x) / 176});"
+        if (styles["repair-layout"] == transform) return
+        firstFrameReady = false
+        style(doc, "repair-layout", transform)
+    }
 
-    private fun text(doc: Document, id: String, value: String) {
-        if (texts[id] == value) return
-        element(doc, id)?.let { it.textContent = value; texts[id] = value }
+    private fun renderLabelsAndIcons(graphics: GuiGraphics) {
+        val pose = graphics.pose()
+        pose.pushPose()
+        try {
+            pose.translate(panelX.toDouble(), panelY.toDouble(), Base.getFlatOverlayZ().toDouble())
+            pose.scale(guiScale.toFloat(), guiScale.toFloat(), 1f)
+            graphics.drawString(font, title, 8, 7, 0xE0EBE9, false)
+            if (station.enabled && station.energy >= station.energyCost &&
+                WeaponRepairStationBlockEntity.canRepair(station.getSlot(0).item)
+            ) {
+                // Sweep the 24px recess without crossing the beveled frame.
+                val y = 29 + (Util.getMillis() % 960 / 40).toInt()
+                graphics.fill(76, maxOf(29, y - 3), 100, y, 0x5024EDC0)
+                graphics.fill(76, y, 100, y + 1, 0xE096FFEA.toInt())
+            }
+            val atlas = minecraft!!.getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+            equipmentIcons.forEachIndexed { index, icon ->
+                if (!station.getSlot(index + 1).hasItem()) {
+                    val x = if (index == 4) 98 else 8 + index * 18
+                    graphics.blit(x, 71, 0, 16, 16, atlas.apply(icon))
+                }
+            }
+            graphics.flush()
+        } finally {
+            pose.popPose()
+        }
     }
 
     private fun style(doc: Document, id: String, value: String) {

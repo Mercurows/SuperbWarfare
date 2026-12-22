@@ -358,7 +358,8 @@
   "item.superbwarfare.medical_kit": "医疗包",
   "des.superbwarfare.medical_kit": "潜行使用以丢出，在生命值未满的情况下长按使用以治疗",
   "item.superbwarfare.rad_away": "消辐宁",
-  "des.superbwarfare.rad_away": "降低一级辐射并减少500点辐射剂量，I级时解除辐射",
+  "des.superbwarfare.rad_away_1": "使用后降低辐射剂量",
+  "des.superbwarfare.rad_away_2": "潜行时右击其他生物可为其使用",
   "item.superbwarfare.vehicle_damage_analyzer": "载具损伤分析仪",
   "des.superbwarfare.vehicle_damage_analyzer": "右击载具以实时追踪载具的受损情况，再次右击取消追踪",
   "des.superbwarfare.vehicle_damage_analyzer.bind": "开始追踪%1$s的损伤情况",
@@ -1667,6 +1668,7 @@
   "jei.superbwarfare.vehicle_assembling": "载具装配",
   "jei.superbwarfare.researching": "蓝图研究",
   "jei.superbwarfare.researching.selectable": "[可自选]",
+  "jei.superbwarfare.nuclear_charging_station.total": "总发电量：%s FE",
 
   "config.jade.plugin_superbwarfare.vehicle_energy": "载具能量",
   "config.jade.plugin_superbwarfare.vehicle_info": "载具信息",
