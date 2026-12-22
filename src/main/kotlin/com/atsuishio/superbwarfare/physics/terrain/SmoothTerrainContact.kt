@@ -1071,7 +1071,7 @@ class SmoothTerrainContact private constructor(
     companion object {
         const val DEFAULT_HEIGHT_FIELD_RADIUS: Int = 3
         private const val MAX_HEIGHT_FIELD_RADIUS: Int = 6
-        const val DEFAULT_STEP_HEIGHT_M: Float = 1.05f
+        const val DEFAULT_STEP_HEIGHT_M: Float = 2.05f
         const val DEFAULT_REFRESH_INTERVAL_STEPS: Int = 20
         private const val VERTICAL_REBUILD_THRESHOLD_M: Float = 0.75f
         private const val DISABLED_CONTACT_DISTANCE_M: Float = 5000f

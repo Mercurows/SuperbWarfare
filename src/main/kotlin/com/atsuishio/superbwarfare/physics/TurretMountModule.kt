@@ -86,6 +86,18 @@ internal class TurretMountModule(
     @Volatile
     private var servoCommandInitialized: Boolean = false
 
+    @Volatile
+    private var servoEngaged: Boolean = plan.unmannedLock
+
+    @Volatile
+    private var activelyDriven: Boolean = false
+
+    @Volatile
+    internal var debugTargetOverride: Boolean = false
+        private set
+
+    val isServoEngaged: Boolean get() = servoEngaged
+
     val yawMaxRateRadPerS: Float get() = plan.yawMaxRateRadPerS
     val pitchMaxRateRadPerS: Float get() = plan.pitchMaxRateRadPerS
     val recoilBone: String get() = plan.recoilBone
@@ -228,21 +240,28 @@ internal class TurretMountModule(
         wakeAll: () -> Unit,
     ): List<Subscription> {
         val activeRig = rig ?: return emptyList()
-        // Bullet 旋转伺服目标与刚体右手转角相反；初始目标与 setServoTarget 保持同一取负约定。
-        configureServo(
+        // 预先写入伺服力矩/角速度与自由态关节粘性阻尼参数；再按 unmannedLock 决定初始处于锁定还是自由态。
+        prepareServoParams(
             activeRig.yawJoint,
             motorIndex = 1,
             targetRad = -plan.initialYawRad,
             maxTorqueNm = plan.yawMaxTorqueNm,
             maxRateRadPerS = plan.yawMaxRateRadPerS,
         )
-        configureServo(
+        prepareServoParams(
             activeRig.pitchJoint,
             motorIndex = 0,
             targetRad = -plan.initialPitchRad,
             maxTorqueNm = plan.pitchMaxTorqueNm,
             maxRateRadPerS = plan.pitchMaxRateRadPerS,
         )
+        if (plan.unmannedLock) {
+            engageServoOnPhysicsThread(activeRig, plan.initialYawRad, plan.initialPitchRad)
+            servoEngaged = true
+        } else {
+            releaseServoToJointDampingOnPhysicsThread(activeRig)
+            servoEngaged = false
+        }
         val (parentBody, _) = resolveParent(hull, hullPlan)
         currentSample = readMountSample(parentBody, activeRig, frame = 0L)
 
@@ -271,11 +290,12 @@ internal class TurretMountModule(
         rig = null
     }
 
-    /** 将逻辑瞄准角（弧度）写为偏航、俯仰两个原生旋转伺服的目标。 */
+    /** 将逻辑瞄准角（弧度）写为偏航、俯仰两个原生旋转伺服的目标，必要时从自由阻尼态切回伺服锁定态。 */
     fun setServoTarget(
         session: VehicleBody,
         yawRad: Float,
         pitchRad: Float,
+        fromDebug: Boolean = false,
     ) {
         if (!yawRad.isFinite() || !pitchRad.isFinite()) return
         val targetPitch = pitchRad.coerceIn(plan.pitchLowerRad, plan.pitchUpperRad)
@@ -284,19 +304,93 @@ internal class TurretMountModule(
         } else {
             yawRad.coerceIn(plan.yawLowerRad, plan.yawUpperRad)
         }
-        if (servoCommandInitialized &&
+        if (fromDebug) {
+            debugTargetOverride = true
+        } else {
+            debugTargetOverride = false
+            activelyDriven = true
+        }
+        val needsEngage = !servoEngaged
+        if (!needsEngage &&
+            servoCommandInitialized &&
             abs(targetYaw - requestedYawRad) < TARGET_EPSILON_RAD &&
             abs(targetPitch - requestedPitchRad) < TARGET_EPSILON_RAD
         ) return
         requestedYawRad = targetYaw
         requestedPitchRad = targetPitch
         servoCommandInitialized = true
+        servoEngaged = true
         session.submitPhysics("turret servo") { _, _ ->
             val activeRig = rig ?: return@submitPhysics
             session.wakeAllBodiesOnPhysicsThread()
-            activeRig.yawJoint.getRotationMotor(1).set(MotorParam.ServoTarget, -targetYaw)
-            activeRig.pitchJoint.getRotationMotor(0).set(MotorParam.ServoTarget, -targetPitch)
+            engageServoOnPhysicsThread(activeRig, targetYaw, targetPitch)
         }
+    }
+
+    /** 炮手刚入座尚未产生新瞄准角时，按当前实测角接通伺服，避免自由态枪架在握持状态下晃动。 */
+    fun engageHoldCurrent(session: VehicleBody) {
+        debugTargetOverride = false
+        activelyDriven = true
+        if (servoEngaged) return
+        val m = currentSample
+        val holdYaw = if (m.turretYawRad.isFinite()) m.turretYawRad else plan.initialYawRad
+        val holdPitch = (if (m.barrelPitchRad.isFinite()) m.barrelPitchRad else plan.initialPitchRad)
+            .coerceIn(plan.pitchLowerRad, plan.pitchUpperRad)
+        val clampedYaw = if (plan.yawLowerRad != null && plan.yawUpperRad != null) {
+            holdYaw.coerceIn(plan.yawLowerRad, plan.yawUpperRad)
+        } else holdYaw
+        requestedYawRad = clampedYaw
+        requestedPitchRad = holdPitch
+        servoCommandInitialized = true
+        servoEngaged = true
+        session.submitPhysics("turret servo hold") { _, _ ->
+            val activeRig = rig ?: return@submitPhysics
+            session.wakeAllBodiesOnPhysicsThread()
+            engageServoOnPhysicsThread(activeRig, clampedYaw, holdPitch)
+        }
+    }
+
+    /**
+     * 无人控制且无主动瞄准目标时的状态收口：
+     * - 无自锁炮塔（`unmannedLock = false`）：关闭旋转电机，切回关节自带粘性阻尼约束，允许随惯性与外力双轴自由摆动；
+     * - 自锁炮塔（`unmannedLock = true`）：保持伺服锁定，但在乘员刚离开的下降沿将目标贴合到当前实测角，防止无人后继续追完残留目标。
+     */
+    fun onUnmannedIdle(session: VehicleBody) {
+        if (debugTargetOverride) return
+        if (!plan.unmannedLock) {
+            if (!servoEngaged) return
+            servoEngaged = false
+            activelyDriven = false
+            servoCommandInitialized = false
+            session.submitPhysics("turret release to joint damping") { _, _ ->
+                val activeRig = rig ?: return@submitPhysics
+                releaseServoToJointDampingOnPhysicsThread(activeRig)
+                session.wakeAllBodiesOnPhysicsThread()
+            }
+            return
+        }
+        if (!activelyDriven) return
+        activelyDriven = false
+        val m = currentSample
+        val holdYaw = if (m.turretYawRad.isFinite()) m.turretYawRad else requestedYawRad
+        val holdPitch = (if (m.barrelPitchRad.isFinite()) m.barrelPitchRad else requestedPitchRad)
+            .coerceIn(plan.pitchLowerRad, plan.pitchUpperRad)
+        val clampedYaw = if (plan.yawLowerRad != null && plan.yawUpperRad != null) {
+            holdYaw.coerceIn(plan.yawLowerRad, plan.yawUpperRad)
+        } else holdYaw
+        requestedYawRad = clampedYaw
+        requestedPitchRad = holdPitch
+        servoCommandInitialized = true
+        session.submitPhysics("turret lock current angle") { _, _ ->
+            val activeRig = rig ?: return@submitPhysics
+            engageServoOnPhysicsThread(activeRig, clampedYaw, holdPitch)
+        }
+    }
+
+    /** 诊断用：解除 OP 瞄准指令覆盖，使无自锁炮塔回到关电机+关节阻尼自由态。 */
+    fun releaseDebugOverride(session: VehicleBody) {
+        debugTargetOverride = false
+        onUnmannedIdle(session)
     }
 
     /** 诊断用：运行中修改原生伺服的力矩与速度上限。 */
@@ -370,15 +464,25 @@ internal class TurretMountModule(
         )
     }
 
+    override fun diagnosticStatusSuffix(): String {
+        if (parentModule != null || turretId != DEFAULT_TURRET_ID) return ""
+        return if (servoEngaged) "(turret=servo)" else "(turret=free)"
+    }
+
     override fun describeAttachLog(): String {
         val recoil = plan.recoil
         val yawLimit = plan.yawLowerRad?.let {
             "${fmt(Math.toDegrees(it.toDouble()).toFloat())}..${fmt(Math.toDegrees(plan.yawUpperRad!!.toDouble()).toFloat())}"
         } ?: "continuous"
+        val idleDesc = if (plan.unmannedLock) {
+            "unmanned=lock"
+        } else {
+            "unmanned=free(damp=(${fmt(plan.freeYawDampingNmsPerRad)},${fmt(plan.freePitchDampingNmsPerRad)}))"
+        }
         return "turret(massesKg=(${fmt(plan.hull.massKg)}, ${fmt(plan.turret.massKg)}, ${fmt(recoil?.trunnion?.massKg ?: 0f)}, ${fmt(plan.barrel.massKg)}), " +
             "boxes=(${plan.hull.boxes.size}, ${plan.turret.boxes.size}, ${recoil?.trunnion?.boxes?.size ?: 0}, ${plan.barrel.boxes.size}), " +
             "yawLimitDeg=$yawLimit, pitchLimitDeg=(${fmt(Math.toDegrees(plan.pitchLowerRad.toDouble()).toFloat())}, ${fmt(Math.toDegrees(plan.pitchUpperRad.toDouble()).toFloat())}), " +
-            "recoilSlide=${recoil?.let { "${it.recoilBone}:${fmt(it.maxStrokeM)}m" } ?: "none"})"
+            "recoilSlide=${recoil?.let { "${it.recoilBone}:${fmt(it.maxStrokeM)}m" } ?: "none"}, $idleDesc)"
     }
 
     private fun configureHinge(joint: New6Dof, axis: Int, lower: Float?, upper: Float?) {
@@ -419,7 +523,7 @@ internal class TurretMountModule(
         joint.overrideIterations(SLIDE_SOLVER_ITERATIONS)
     }
 
-    private fun configureServo(
+    private fun prepareServoParams(
         joint: New6Dof,
         motorIndex: Int,
         targetRad: Float,
@@ -427,11 +531,45 @@ internal class TurretMountModule(
         maxRateRadPerS: Float,
     ) {
         val motor = joint.getRotationMotor(motorIndex)
-        motor.setServoEnabled(true)
-        motor.setMotorEnabled(true)
         motor.set(MotorParam.MaxMotorForce, maxTorqueNm)
         motor.set(MotorParam.TargetVelocity, maxRateRadPerS)
         motor.set(MotorParam.ServoTarget, targetRad)
+    }
+
+    /** 仅物理线程调用：关闭关节被动阻尼行，接通偏航/俯仰原生伺服电机并写入目标角。 */
+    private fun engageServoOnPhysicsThread(activeRig: TurretRig, targetYawRad: Float, targetPitchRad: Float) {
+        activeRig.yawJoint.enableSpring(YAW_DOF_INDEX, false)
+        activeRig.pitchJoint.enableSpring(PITCH_DOF_INDEX, false)
+        val yawMotor = activeRig.yawJoint.getRotationMotor(1)
+        val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
+        // Bullet 旋转伺服目标与刚体右手转角相反；与初始装配保持同一取负约定。
+        yawMotor.set(MotorParam.ServoTarget, -targetYawRad)
+        pitchMotor.set(MotorParam.ServoTarget, -targetPitchRad)
+        yawMotor.setMotorEnabled(true)
+        yawMotor.setServoEnabled(true)
+        pitchMotor.setMotorEnabled(true)
+        pitchMotor.setServoEnabled(true)
+    }
+
+    /**
+     * 仅物理线程调用：彻底关闭偏航/俯仰旋转电机，改由 New6Dof 关节自身的粘性阻尼约束
+     * （刚度为 0，仅启用限幅后的阻尼行）抑制自由摆动，绝不用电机冒充阻尼。
+     */
+    private fun releaseServoToJointDampingOnPhysicsThread(activeRig: TurretRig) {
+        val yawMotor = activeRig.yawJoint.getRotationMotor(1)
+        val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
+        yawMotor.setServoEnabled(false)
+        yawMotor.setMotorEnabled(false)
+        pitchMotor.setServoEnabled(false)
+        pitchMotor.setMotorEnabled(false)
+
+        activeRig.yawJoint.setStiffness(YAW_DOF_INDEX, 0f, true)
+        activeRig.yawJoint.setDamping(YAW_DOF_INDEX, plan.freeYawDampingNmsPerRad, true)
+        activeRig.yawJoint.enableSpring(YAW_DOF_INDEX, plan.freeYawDampingNmsPerRad > 0f)
+
+        activeRig.pitchJoint.setStiffness(PITCH_DOF_INDEX, 0f, true)
+        activeRig.pitchJoint.setDamping(PITCH_DOF_INDEX, plan.freePitchDampingNmsPerRad, true)
+        activeRig.pitchJoint.enableSpring(PITCH_DOF_INDEX, plan.freePitchDampingNmsPerRad > 0f)
     }
 
     private fun measureRecoil(
@@ -561,6 +699,8 @@ internal class TurretMountModule(
 
     companion object {
         const val DEFAULT_TURRET_ID: String = "main"
+        private const val PITCH_DOF_INDEX = 3
+        private const val YAW_DOF_INDEX = 4
         private const val TARGET_EPSILON_RAD = 1.0e-5f
         private const val RECOIL_SLEEP_TRAVEL_EPSILON_M = 5.0e-4
         private const val RECOIL_SLEEP_VELOCITY_EPSILON_MPS = 5.0e-3

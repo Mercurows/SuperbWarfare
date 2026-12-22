@@ -129,7 +129,10 @@ object GroundVehicleLayouts {
             val frontBySide = normalized.groupBy { it.side }.mapValues { (_, group) -> group.maxOf { it.center.z } }
             normalized.map { it.copy(steerable = it.center.z >= (frontBySide[it.side] ?: Double.POSITIVE_INFINITY) - .05) }
         } else normalized
-        val indexed = if (wheeledLike) normalizeWheelIndices(withSteering) else withSteering
+        val indexed = if (wheeledLike) {
+            val base = normalizeWheelIndices(withSteering)
+            if (!explicit) equalizeSymmetricAxleRadii(base) else base
+        } else withSteering
         val validation = validate(if (wheeledLike) EngineType.WHEEL else engine, indexed, explicit)
         if (validation != null) return GroundVehicleLayoutResult(reason = validation)
 
@@ -146,6 +149,33 @@ object GroundVehicleLayouts {
                     .mapIndexed { ordinal, station -> station.copy(index = ordinal) }
             }
         }
+
+    /**
+     * 视觉车轮骨骼在绑定态残留绕轴自转（例如单侧前轮带 80° 初旋）时，多面体轮胎的 AABB 包络会
+     * 被轻微撑大 1～3%，导致左右同轴轮半径不等、车辆静置倾斜微漂无法休眠。
+     * 对齐同一车轴的左右对称轮位，在半径偏差小于 6% 时取较小值还原真实轮胎半径。
+     */
+    internal fun equalizeSymmetricAxleRadii(stations: List<WheelStationSpec>): List<WheelStationSpec> {
+        val byKey = stations.associateBy { it.side to it.index }
+        return stations.map { station ->
+            val oppositeSide = if (station.side == WheelSide.LEFT) WheelSide.RIGHT else WheelSide.LEFT
+            val mate = byKey[oppositeSide to station.index] ?: return@map station
+            if (abs(station.center.z - mate.center.z) > 0.05 ||
+                abs(station.center.y - mate.center.y) > 0.05
+            ) return@map station
+            val maxR = max(station.contactRadius, mate.contactRadius)
+            val minR = min(station.contactRadius, mate.contactRadius)
+            if (maxR <= 1.0e-6 || (maxR - minR) / maxR > 0.06 || station.contactRadius <= minR) {
+                station
+            } else {
+                station.copy(
+                    radius = min(station.radius, mate.radius),
+                    contactRadius = minR,
+                    halfLength = min(station.halfLength, mate.halfLength),
+                )
+            }
+        }
+    }
 
     private fun legacyStations(
         obb: List<OBBInfo>,
@@ -172,16 +202,26 @@ object GroundVehicleLayouts {
         )
     }
 
-    /** 解析 OBB 条目的中心与半尺寸：骨骼驱动 OBB 自动聚合绑定态所有 cube 的包络盒。 */
+    /**
+     * 解析 OBB 条目的中心与半尺寸：骨骼驱动 OBB 自动聚合绑定态所有 cube 的包络盒；
+     * 若模型省略了 `obb_` 代理骨（例如武装皮卡仅建模了 `wheelL0Turn` 而 JSON 声明 `obb_wheelL0Turn`），
+     * 自动回退到去掉 `obb_` 前缀后的同名视觉骨骼。
+     */
     internal fun resolveObbBox(
         info: OBBInfo,
         boneCubes: (String) -> List<VehicleSkeleton.BindCube>?,
     ): Pair<Vec3, Vec3>? {
         val bone = info.bone
         if (bone != null) {
-            val cubes = boneCubes(bone)
-            if (!cubes.isNullOrEmpty()) {
-                return mergeBindCubesBounds(cubes)
+            val direct = boneCubes(bone)
+            if (!direct.isNullOrEmpty()) {
+                return mergeBindCubesBounds(direct)
+            }
+            if (bone.startsWith("obb_", ignoreCase = true) && bone.length > 4) {
+                val visualFallback = boneCubes(bone.substring(4))
+                if (!visualFallback.isNullOrEmpty()) {
+                    return mergeBindCubesBounds(visualFallback)
+                }
             }
         }
         return if (validExtents(info.size)) info.position to info.size else null

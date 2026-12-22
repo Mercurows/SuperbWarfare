@@ -508,7 +508,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port2",
@@ -532,7 +533,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     }
   ],
   "Wheels": [

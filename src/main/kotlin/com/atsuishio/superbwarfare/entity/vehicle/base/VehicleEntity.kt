@@ -945,6 +945,20 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun turretControllerSeatFor(index: Int): Int =
         turretControllerSeat(getTurretId(index) ?: "")
 
+    /** 该炮塔当前是否由活体乘员（非纯飞行员占位、未毁伤且非残骸）握持控制。 */
+    internal fun hasActiveTurretController(turret: VehicleTurretRuntime): Boolean {
+        if (isWreck || turret.damaged) return false
+        val id = turret.def.id
+        val candidates = computed().seats().indices.filter { seatIndex ->
+            controlledTurretIds(seatIndex).contains(id)
+        }
+        val controllerSeat = candidates.firstOrNull { getNthEntity(it) is Player }
+            ?: candidates.firstOrNull { getNthEntity(it) != null }
+            ?: return false
+        val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle && !pilotCanControlTurrets
+        return !controllerIsPilot
+    }
+
     open fun turretYawRangeFor(turret: VehicleTurretRuntime): Pair<Float, Float> {
         var low = turret.minYaw
         var high = turret.maxYaw

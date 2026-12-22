@@ -479,7 +479,8 @@
       ],
       "YawBone": "move_lmg_yaw",
       "PitchBone": "move_lmg_pitch",
-      "Parent": "main"
+      "Parent": "main",
+      "UnmannedLock": false
     }
   ],
   "Wheels": [

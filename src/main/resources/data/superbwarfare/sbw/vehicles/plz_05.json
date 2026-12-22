@@ -389,7 +389,8 @@
       ],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
-      "Parent": "main"
+      "Parent": "main",
+      "UnmannedLock": false
     }
   ],
   "Wheels": [

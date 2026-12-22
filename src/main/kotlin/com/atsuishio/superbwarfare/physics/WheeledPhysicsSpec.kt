@@ -20,13 +20,24 @@ import kotlin.math.sqrt
 /**
  * 轮式载具的原生 Spark 准入白名单与材质标定。
  *
- * 首批以 `superbwarfare:sodayo_pick_up` 作为四轮无炮塔验证样车，其余未迁移轮式载具继续走明确拒绝路径。
+ * 当前已准入民用皮卡及全部 3 款武装皮卡变体（重机枪、火箭炮、陶氏导弹），
+ * 其余未迁移轮式载具继续走明确拒绝路径。
  */
 internal object WheeledPhysicsPolicy {
     const val SODAYO_PICK_UP_ID: String = "superbwarfare:sodayo_pick_up"
+    const val SODAYO_PICK_UP_HMG_ID: String = "superbwarfare:sodayo_pick_up_hmg"
+    const val SODAYO_PICK_UP_ROCKET_ID: String = "superbwarfare:sodayo_pick_up_rocket"
+    const val SODAYO_PICK_UP_TOW_ID: String = "superbwarfare:sodayo_pick_up_tow"
+
+    /** 车载轻型武器站/炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
+    const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
+    const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
 
     private val ADMITTED_IDS: Set<String> = setOf(
         SODAYO_PICK_UP_ID,
+        SODAYO_PICK_UP_HMG_ID,
+        SODAYO_PICK_UP_ROCKET_ID,
+        SODAYO_PICK_UP_TOW_ID,
     )
 
     fun admittedIds(): Set<String> = ADMITTED_IDS
@@ -37,10 +48,25 @@ internal object WheeledPhysicsPolicy {
         if (registryId == null || !admits(registryId)) return null
         if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
         val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
-        return when (registryId) {
-            SODAYO_PICK_UP_ID -> WheeledPhysicsProfile.sodayoPickUp(massKg)
-            else -> null
-        }
+        return WheeledPhysicsProfile.standard(registryId, massKg)
+    }
+
+    /**
+     * 按车载炮塔/炮械刚体质量与力臂换算旋转伺服最大力矩（N·m）。
+     * 与固定炮台不同，车载底盘坐落在弹性悬挂上，力矩按炮塔自身质量缩放既能顶住行驶颠簸与坡道重力，
+     * 又能避免炮管碰障时把轻型车体掀翻。
+     */
+    fun resolveMountedTurretServoTorquesNm(
+        turretMassKg: Float,
+        barrelMassKg: Float,
+        turretReachM: Double,
+        barrelReachM: Double,
+    ): Pair<Float, Float> {
+        val turretScale = (turretReachM.coerceAtLeast(0.0) / 1.5).coerceAtLeast(1.0).toFloat()
+        val barrelScale = (barrelReachM.coerceAtLeast(0.0) / 1.5).coerceAtLeast(1.0).toFloat()
+        val yawTorque = maxOf(350f, turretMassKg * 45f * turretScale)
+        val pitchTorque = maxOf(450f, barrelMassKg * 120f * barrelScale)
+        return yawTorque to pitchTorque
     }
 }
 
@@ -62,15 +88,18 @@ internal data class WheeledPhysicsProfile(
     }
 
     companion object {
-        const val DEFAULT_STEP_HEIGHT_M: Float = 1.05f
+        const val DEFAULT_STEP_HEIGHT_M: Float = 2.05f
 
-        fun sodayoPickUp(massKg: Float): WheeledPhysicsProfile? {
-            if (!massKg.isFinite() || massKg <= 0f) return null
+        fun standard(vehicleId: String, massKg: Float): WheeledPhysicsProfile? {
+            if (vehicleId.isBlank() || !massKg.isFinite() || massKg <= 0f) return null
             return WheeledPhysicsProfile(
-                vehicleId = WheeledPhysicsPolicy.SODAYO_PICK_UP_ID,
+                vehicleId = vehicleId,
                 massKg = massKg,
             )
         }
+
+        fun sodayoPickUp(massKg: Float): WheeledPhysicsProfile? =
+            standard(WheeledPhysicsPolicy.SODAYO_PICK_UP_ID, massKg)
     }
 }
 
@@ -129,16 +158,19 @@ internal data class NativeWheeledPlan(
             settings: VehiclePhysicsSettings = VehiclePhysicsSettings(),
             defaultMaxForwardSpeedMps: Double = 22.0,
             defaultMaxReverseSpeedMps: Double = 14.0,
+            reservedExtraMassKg: Float = 0f,
+            additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
         ): NativeWheeledPlan? {
             val gravity = settings.gravity.takeIf { it.isFinite() && it > 0.1 } ?: 9.81
             if (hullBoxes.isEmpty() || wheelStations.size < 4) return null
             if (!referenceRoot.isFinite) return null
+            if (!reservedExtraMassKg.isFinite() || reservedExtraMassKg < 0f) return null
 
             val totalMassKg = profile.massKg
             val wheelMassFraction = settings.wheelMassFraction.takeIf { it.isFinite() }?.coerceIn(0.04f, 0.35f) ?: 0.08f
             val wheelCount = wheelStations.size
             val perWheelMassKg = (totalMassKg * wheelMassFraction) / wheelCount
-            val hullMassKg = totalMassKg - perWheelMassKg * wheelCount
+            val hullMassKg = totalMassKg - perWheelMassKg * wheelCount - reservedExtraMassKg
             if (!(perWheelMassKg > 0f) || !(hullMassKg > 0f)) return null
 
             val hullFriction = settings.friction.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(2.5f) ?: 0.7f
@@ -185,7 +217,21 @@ internal data class NativeWheeledPlan(
             val steering = SteeringGeometry.of(planPoints)
             val splitZ = steering?.let { (it.frontZ + it.pivotZ) * 0.5 } ?: hullCom.z
             val totalWeightN = totalMassKg.toDouble() * gravity
-            val staticLoads = staticWheelLoads(planPoints, totalWeightN, hullCom.x, hullCom.z)
+            // 将车体与车载炮塔等附加部件的水平质心合并后再分配四轮静载，使后斗载炮时后悬挂自然承担附加车重。
+            var loadMassSum = hullMassKg.toDouble()
+            var loadWeightedX = hullCom.x * hullMassKg.toDouble()
+            var loadWeightedZ = hullCom.z * hullMassKg.toDouble()
+            for ((point, extraMass) in additionalMassPoints) {
+                if (point.isFinite && extraMass.isFinite() && extraMass > 0f) {
+                    val m = extraMass.toDouble()
+                    loadMassSum += m
+                    loadWeightedX += point.x * m
+                    loadWeightedZ += point.z * m
+                }
+            }
+            val loadComX = if (loadMassSum > 1.0e-6) loadWeightedX / loadMassSum else hullCom.x
+            val loadComZ = if (loadMassSum > 1.0e-6) loadWeightedZ / loadMassSum else hullCom.z
+            val staticLoads = staticWheelLoads(planPoints, totalWeightN, loadComX, loadComZ)
 
             val frontBySide = wheelStations.indices.groupBy { wheelStations[it].side }
                 .mapValues { (_, ids) -> ids.maxOf { wheelHubsRoot[it].z } }

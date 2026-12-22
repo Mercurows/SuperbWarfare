@@ -155,21 +155,26 @@ object VehiclePhysics {
         } else {
             val wProfile = wheeledProfile!!
             vehicleId = wProfile.vehicleId
-            val wheeledPlan = planWheeled(entity, wProfile) ?: run {
+            val builtWheeled = planWheeledAssembly(entity, wProfile) ?: run {
                 reportAssemblyFailure(
                     entity,
                     vehicleId,
-                    "hull boxes or wheeled stations are missing or invalid",
+                    "hull boxes, wheeled stations or mounted turret geometry are missing or invalid",
                 )
                 return null
+            }
+            val turretTuning = VehicleBody.wheeledHullTuning(builtWheeled.wheeled.hullFriction)
+            val turretModules = builtWheeled.turretMounts.map { (turretId, mountPlan) ->
+                TurretMountModule(mountPlan, turretTuning, turretId = turretId)
             }
             session = VehicleBody.createWheeled(
                 entity = entity,
                 level = level,
-                wheeledPlan = wheeledPlan,
+                wheeledPlan = builtWheeled.wheeled,
                 profile = wProfile,
                 position = entity.position(),
                 rotation = initialRotation,
+                turretModules = turretModules,
             )
         }
         sessions[entity] = session
@@ -182,39 +187,53 @@ object VehiclePhysics {
         return session
     }
 
-    /** 为轮式载具解析车体复合盒体、四轮轮位与悬挂/变速箱规格。 */
-    private fun planWheeled(entity: VehicleEntity, profile: WheeledPhysicsProfile): NativeWheeledPlan? {
+    private data class PlannedWheeledAssembly(
+        val wheeled: NativeWheeledPlan,
+        val turretMounts: List<Pair<String, NativeTurretMountPlan>>,
+    )
+
+    /**
+     * 为轮式载具解析车体复合盒体、车轮轮位、悬挂/变速箱规格及可选车载炮塔装配计划；
+     * 车体、四轮与车载炮塔的总质量严格守恒于载具声明质量，静载分配计入炮塔水平质心偏移。
+     */
+    private fun planWheeledAssembly(entity: VehicleEntity, profile: WheeledPhysicsProfile): PlannedWheeledAssembly? {
         val data = entity.computed()
-        val hullBoxes = ArrayList<NativeHullBox>()
-        for (info in data.obb) {
-            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
-                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT ||
-                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE
-            ) continue
-            val bone = info.bone
-            if (bone != null) {
-                val cubes = bindBoxes(entity, bone) ?: continue
-                hullBoxes.addAll(cubes)
-                continue
-            }
-            val half = info.size
-            val pos = info.position
-            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
-                !pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
-                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
-            ) continue
-            val rot = org.joml.Quaterniond()
-                .rotateY(Math.toRadians(info.customRotate.y.toDouble()))
-                .rotateX(Math.toRadians(info.customRotate.x.toDouble()))
-                .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
-                .normalize()
-            hullBoxes += NativeHullBox(
-                center = org.joml.Vector3d(pos.x, pos.y, pos.z),
-                halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                rotation = rot,
-            )
+        val mainTurret = entity.mainTurretRuntime()
+        val yawPivot: org.joml.Vector3d?
+        val pitchPivot: org.joml.Vector3d?
+        if (mainTurret != null) {
+            val tp = mainTurret.pivot
+            val bo = mainTurret.barrelPos ?: return null
+            if (!tp.finite() || !bo.finite()) return null
+            yawPivot = org.joml.Vector3d(tp.x, tp.y, tp.z)
+            pitchPivot = org.joml.Vector3d(tp.x + bo.x, tp.y + bo.y, tp.z + bo.z)
+        } else {
+            yawPivot = null
+            pitchPivot = null
         }
-        if (hullBoxes.isEmpty()) return null
+
+        val classified = classifyAssemblyBoxes(
+            entity = entity,
+            turretRuntime = mainTurret,
+            yawPivot = yawPivot,
+            pitchPivot = pitchPivot,
+            excludeWheels = true,
+            allowFallbackHull = false,
+        )
+        if (classified.hull.isEmpty()) return null
+
+        val turretMassKg = if (mainTurret != null) {
+            profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
+        } else 0f
+        val barrelMassKg = if (mainTurret != null) {
+            profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+        } else 0f
+        val turretPlan = if (mainTurret != null) {
+            NativeHullPlan.fromBindBoxes(classified.turret, turretMassKg) ?: return null
+        } else null
+        val barrelPlan = if (mainTurret != null) {
+            NativeHullPlan.fromBindBoxes(classified.barrelAssembly, barrelMassKg) ?: return null
+        } else null
 
         val fallbackOrigin = Vec3(0.0, entity.bbHeight.toDouble() * 0.5, 0.0)
         val layoutResult = GroundVehicleLayouts.resolve(
@@ -225,18 +244,65 @@ object VehiclePhysics {
             bonePosition = { bone -> runCatching { entity.boneRuntime.bindPivotData(bone) }.getOrNull() },
         )
         val layout = layoutResult.layout ?: return null
-        val com = data.physics.centerOfMassOffset
+        val comOffset = data.physics.centerOfMassOffset
         val referenceRoot = org.joml.Vector3d(
-            fallbackOrigin.x + com.x,
-            fallbackOrigin.y + com.y,
-            fallbackOrigin.z + com.z,
+            fallbackOrigin.x + comOffset.x,
+            fallbackOrigin.y + comOffset.y,
+            fallbackOrigin.z + comOffset.z,
         )
-        return NativeWheeledPlan.build(
+        val additionalMassPoints = buildList(2) {
+            if (turretPlan != null) add(turretPlan.massCenter to turretPlan.massKg)
+            if (barrelPlan != null) add(barrelPlan.massCenter to barrelPlan.massKg)
+        }
+        val wheeledPlan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = classified.hull,
             wheelStations = layout.stations,
             referenceRoot = referenceRoot,
             settings = data.physics,
+            reservedExtraMassKg = turretMassKg + barrelMassKg,
+            additionalMassPoints = additionalMassPoints,
+        ) ?: return null
+
+        if (mainTurret == null || yawPivot == null || pitchPivot == null || turretPlan == null || barrelPlan == null) {
+            return PlannedWheeledAssembly(wheeledPlan, emptyList())
+        }
+
+        val yawRange = if (com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
+                .isContinuousYaw(mainTurret.minYaw, mainTurret.maxYaw)
+        ) {
+            null
+        } else {
+            mainTurret.minYaw to mainTurret.maxYaw
+        }
+        val pitchRange = mainTurret.minPitch to mainTurret.maxPitch
+        val turretReach = turretPlan.boxes.maxOfOrNull { it.center.distance(yawPivot) + it.halfExtents.length() } ?: 1.0
+        val barrelReach = barrelPlan.boxes.maxOfOrNull { it.center.distance(pitchPivot) + it.halfExtents.length() } ?: 1.0
+        val (yawTorqueNm, pitchTorqueNm) = WheeledPhysicsPolicy.resolveMountedTurretServoTorquesNm(
+            turretMassKg = turretPlan.massKg,
+            barrelMassKg = barrelPlan.massKg,
+            turretReachM = turretReach,
+            barrelReachM = barrelReach,
+        )
+        val mountPlan = NativeTurretMountPlan.fromResolvedParts(
+            hull = wheeledPlan.hull,
+            turret = turretPlan,
+            barrel = barrelPlan,
+            yawPivot = yawPivot,
+            pitchPivot = pitchPivot,
+            yawRangeDeg = yawRange,
+            pitchRangeDeg = pitchRange,
+            initialYawDeg = mainTurret.initialYaw,
+            initialPitchDeg = mainTurret.initialPitch,
+            yawTurnDegPerTick = mainTurret.yawSpeed,
+            pitchTurnDegPerTick = mainTurret.pitchSpeed,
+            yawMaxTorqueNm = yawTorqueNm,
+            pitchMaxTorqueNm = pitchTorqueNm,
+            unmannedLock = mainTurret.def.unmannedLock,
+        ) ?: return null
+        return PlannedWheeledAssembly(
+            wheeled = wheeledPlan,
+            turretMounts = listOf(mainTurret.def.id to mountPlan),
         )
     }
 
@@ -270,7 +336,14 @@ object VehiclePhysics {
             turretPivot.y + barrelOffset.y,
             turretPivot.z + barrelOffset.z,
         )
-        val classified = classifyStaticTurretBoxes(entity, turretRuntime, yawPivot, pitchPivot)
+        val classified = classifyAssemblyBoxes(
+            entity = entity,
+            turretRuntime = turretRuntime,
+            yawPivot = yawPivot,
+            pitchPivot = pitchPivot,
+            excludeWheels = false,
+            allowFallbackHull = true,
+        )
         val recoilConfig = profile.recoilConfig
         val trunnionBoxes: List<NativeHullBox>?
         val barrelBoxes: List<NativeHullBox>
@@ -321,50 +394,62 @@ object VehiclePhysics {
             recoilMaxStrokeM = recoilConfig?.maxStrokeM ?: 0.55f,
             recoilStiffnessNPerM = recoilConfig?.stiffnessNPerM ?: 360_000f,
             recoilDampingNsPerM = recoilConfig?.dampingNsPerM ?: 38_000f,
+            unmannedLock = turretRuntime.def.unmannedLock,
         )
     }
 
-    private data class ClassifiedStaticTurretBoxes(
+    private data class ClassifiedAssemblyBoxes(
         val hull: List<NativeHullBox>,
         val turret: List<NativeHullBox>,
         val barrelAssembly: List<NativeHullBox>,
     )
 
     /**
-     * 按骨骼归属与显式 OBB 声明将固定炮台碰撞盒拆分为底座、偏航炮塔与俯仰炮械三组；
-     * 缺省 OBB 的炮台（如陶氏、波能塔）或缺少底座 OBB 的迫击炮会按尺寸生成接地兜底盒体。
+     * 按骨骼归属与显式 OBB 声明将载具碰撞盒拆分为车体、偏航炮塔与俯仰炮械三组；
+     * 轮式载具跳过车轮 OBB，固定炮台缺省 OBB 时按尺寸生成接地兜底盒体。
      */
-    private fun classifyStaticTurretBoxes(
+    private fun classifyAssemblyBoxes(
         entity: VehicleEntity,
-        turretRuntime: com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime,
-        yawPivot: org.joml.Vector3d,
-        pitchPivot: org.joml.Vector3d,
-    ): ClassifiedStaticTurretBoxes {
+        turretRuntime: com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime?,
+        yawPivot: org.joml.Vector3d?,
+        pitchPivot: org.joml.Vector3d?,
+        excludeWheels: Boolean,
+        allowFallbackHull: Boolean,
+    ): ClassifiedAssemblyBoxes {
         val hullBoxes = ArrayList<NativeHullBox>()
         val turretBoxes = ArrayList<NativeHullBox>()
         val barrelBoxes = ArrayList<NativeHullBox>()
 
         val data = entity.computed()
-        val yawBone = turretRuntime.def.yawBone.takeIf { it.isNotBlank() }
-        val pitchBone = turretRuntime.def.pitchBone.takeIf { it.isNotBlank() }
+        val yawBone = turretRuntime?.def?.yawBone?.takeIf { it.isNotBlank() }
+        val pitchBone = turretRuntime?.def?.pitchBone?.takeIf { it.isNotBlank() }
         val yawAncestors = yawBone?.let(::listOf).orEmpty()
         val pitchAncestors = pitchBone?.let(::listOf).orEmpty()
 
         for (info in data.obb) {
+            if (excludeWheels && (
+                    info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
+                        info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT
+                    )
+            ) continue
             val bone = info.bone
             if (bone != null) {
                 if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE) continue
                 val cubes = bindBoxes(entity, bone) ?: continue
-                val isBarrel = (pitchAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, pitchAncestors)) ||
-                    bone.contains("barrel", ignoreCase = true)
-                val isTurret = !isBarrel && (
-                    (yawAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, yawAncestors)) ||
-                        info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET
-                    )
-                when {
-                    isBarrel -> barrelBoxes.addAll(cubes)
-                    isTurret -> turretBoxes.addAll(cubes)
-                    else -> hullBoxes.addAll(cubes)
+                if (turretRuntime != null) {
+                    val isBarrel = (pitchAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, pitchAncestors)) ||
+                        bone.contains("barrel", ignoreCase = true)
+                    val isTurret = !isBarrel && (
+                        (yawAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, yawAncestors)) ||
+                            info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET
+                        )
+                    when {
+                        isBarrel -> barrelBoxes.addAll(cubes)
+                        isTurret -> turretBoxes.addAll(cubes)
+                        else -> hullBoxes.addAll(cubes)
+                    }
+                } else {
+                    hullBoxes.addAll(cubes)
                 }
                 continue
             }
@@ -372,6 +457,7 @@ object VehiclePhysics {
             // 显式数值 OBB（如 63 式牵引炮）：跳过炮塔/炮管交互盒，仅保留根坐标系驻锄用于接地支撑。
             val tr = info.transform?.trim()
             if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.INTERACTIVE) {
+                if (excludeWheels) continue
                 val hasSubTransform = !tr.isNullOrEmpty() && !tr.equals("Default", ignoreCase = true)
                 val hasSubRotation = !info.rotation.isNullOrBlank() && !info.rotation.equals("Default", ignoreCase = true)
                 if (hasSubTransform || hasSubRotation) continue
@@ -388,14 +474,14 @@ object VehiclePhysics {
                 .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
                 .normalize()
             when {
-                tr != null && tr.startsWith("Barrel", ignoreCase = true) -> {
+                pitchPivot != null && tr != null && tr.startsWith("Barrel", ignoreCase = true) -> {
                     barrelBoxes += NativeHullBox(
                         center = org.joml.Vector3d(pitchPivot.x + pos.x, pitchPivot.y + pos.y, pitchPivot.z + pos.z),
                         halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
                         rotation = rot,
                     )
                 }
-                tr != null && tr.startsWith("Turret", ignoreCase = true) -> {
+                yawPivot != null && tr != null && tr.startsWith("Turret", ignoreCase = true) -> {
                     turretBoxes += NativeHullBox(
                         center = org.joml.Vector3d(yawPivot.x + pos.x, yawPivot.y + pos.y, yawPivot.z + pos.z),
                         halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
@@ -412,7 +498,7 @@ object VehiclePhysics {
             }
         }
 
-        if (hullBoxes.isEmpty()) {
+        if (hullBoxes.isEmpty() && allowFallbackHull && yawPivot != null) {
             val fbSize = data.physics.fallbackHullSize
             val fbCenter = data.physics.fallbackHullCenter
             if (fbSize != null && fbSize.x.isFinite() && fbSize.y.isFinite() && fbSize.z.isFinite() &&
@@ -437,7 +523,7 @@ object VehiclePhysics {
                 )
             }
         }
-        if (turretBoxes.isEmpty()) {
+        if (turretRuntime != null && yawPivot != null && turretBoxes.isEmpty()) {
             val halfXZ = (entity.bbWidth.toDouble() * 0.15).coerceIn(0.12, 0.40)
             turretBoxes += NativeHullBox(
                 center = org.joml.Vector3d(yawPivot),
@@ -445,7 +531,7 @@ object VehiclePhysics {
                 rotation = org.joml.Quaterniond(),
             )
         }
-        if (barrelBoxes.isEmpty()) {
+        if (turretRuntime != null && pitchPivot != null && barrelBoxes.isEmpty()) {
             val half = (entity.bbWidth.toDouble() * 0.12).coerceIn(0.10, 0.35)
             barrelBoxes += NativeHullBox(
                 center = org.joml.Vector3d(pitchPivot),
@@ -453,7 +539,7 @@ object VehiclePhysics {
                 rotation = org.joml.Quaterniond(),
             )
         }
-        return ClassifiedStaticTurretBoxes(hullBoxes, turretBoxes, barrelBoxes)
+        return ClassifiedAssemblyBoxes(hullBoxes, turretBoxes, barrelBoxes)
     }
 
     /** 与既有载具/OBB 代码共用的根朝向约定。 */
@@ -500,7 +586,7 @@ object VehiclePhysics {
     private fun reportAssemblyFailure(entity: VehicleEntity, vehicleId: String, reason: String) {
         if (entity.level().isClientSide) return
         Mod.LOGGER.error(
-            "[SBW physics] {} cannot assemble its Mk42 root body: {}. Refusing the entity rather than falling back to vanilla movement.",
+            "[SBW physics] {} cannot assemble its native physics body: {}. Refusing the entity rather than falling back to vanilla movement.",
             vehicleId,
             reason,
         )
@@ -570,11 +656,11 @@ object VehiclePhysics {
 
     internal fun publishHullObbs(entity: VehicleEntity) = Unit
 
-    /** 该载具当前是否拥有可用的原生炮塔/俯仰架。客户端按固定炮台白名单视为呈现可用。 */
+    /** 该载具当前是否拥有可用的原生炮塔/俯仰架。客户端按准入且具备主炮塔判定呈现可用。 */
     fun usesPhysicalTurret(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
-            return StaticTurretPhysicsPolicy.admits(VehicleData.getRegistryId(entity.type))
+            return entity.mainTurretRuntime() != null
         }
         val session = sessions[entity] ?: return false
         return session.ready && !session.closed && session.attachedNative && session.usesPhysicalTurret
@@ -780,8 +866,8 @@ object VehiclePhysics {
     fun serverMouseInput(vehicle: VehicleEntity, speedX: Double, speedY: Double, player: Player) = Unit
 
     /**
-     * 将服务端逻辑层已经算好的瞄准目标角直接写给原生伺服。只在目标变化时排队；
-     * 最大力矩、最大角速度和限位由装配时的原生关节参数约束。
+     * 将服务端逻辑层算好的瞄准目标角写给原生伺服；无人控制且无主动目标时，按炮塔 `UnmannedLock`
+     * 决定保持自锁还是关闭旋转电机切入关节阻尼自由态。
      */
     fun syncAim(vehicle: VehicleEntity) {
         if (vehicle.level().isClientSide) return
@@ -789,15 +875,22 @@ object VehiclePhysics {
             ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return
         val turretModule = session.mainTurretModule ?: return
         val turret = vehicle.mainTurretRuntime() ?: return
-        if (!turret.servoTargetActive) return
-        val yawDeg = turret.servoTargetYaw
-        val pitchDeg = turret.servoTargetPitch
-        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
-        turretModule.setServoTarget(
-            session,
-            Math.toRadians(yawDeg.toDouble()).toFloat(),
-            Math.toRadians(pitchDeg.toDouble()).toFloat(),
-        )
+        if (turret.servoTargetActive && !vehicle.isWreck && !turret.damaged) {
+            val yawDeg = turret.servoTargetYaw
+            val pitchDeg = turret.servoTargetPitch
+            if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return
+            turretModule.setServoTarget(
+                session,
+                Math.toRadians(yawDeg.toDouble()).toFloat(),
+                Math.toRadians(pitchDeg.toDouble()).toFloat(),
+            )
+            return
+        }
+        if (vehicle.hasActiveTurretController(turret)) {
+            turretModule.engageHoldCurrent(session)
+        } else {
+            turretModule.onUnmannedIdle(session)
+        }
     }
 
     /** 已接入原生伺服的最大角速度，换算回逻辑层使用的度/游戏 tick。 */
@@ -811,7 +904,7 @@ object VehiclePhysics {
         return yaw to pitch
     }
 
-    /** OP 诊断用：直接给原生伺服写入一个目标角（度），不经过玩家输入。 */
+    /** OP 诊断用：直接给原生伺服写入一个目标角（度），不经过玩家输入；会接通伺服直到释放或被乘员接管。 */
     fun debugSetTurretTarget(entity: Entity, yawDeg: Float, pitchDeg: Float): Boolean {
         if (entity.level().isClientSide || !yawDeg.isFinite() || !pitchDeg.isFinite()) return false
         val session = sessions[entity]
@@ -821,7 +914,18 @@ object VehiclePhysics {
             session,
             Math.toRadians(yawDeg.toDouble()).toFloat(),
             Math.toRadians(pitchDeg.toDouble()).toFloat(),
+            fromDebug = true,
         )
+        return true
+    }
+
+    /** OP 诊断用：释放 `debugSetTurretTarget` 的伺服覆盖，使无自锁炮塔回到关电机+关节阻尼自由态。 */
+    fun debugReleaseTurret(entity: Entity): Boolean {
+        if (entity.level().isClientSide) return false
+        val session = sessions[entity]
+            ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return false
+        val turretModule = session.mainTurretModule ?: return false
+        turretModule.releaseDebugOverride(session)
         return true
     }
 

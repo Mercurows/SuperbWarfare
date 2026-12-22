@@ -118,18 +118,23 @@ private fun physicsRecoilCommand(): ArgumentBuilder<CommandSourceStack, *> =
             0
         } else {
             val target = targets.first()
-            val gun = target.getGunData("Main")
-            if (gun == null) {
-                ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} has no Main gun data"))
+            val weaponName = if (target.getGunData("Main") != null) {
+                "Main"
+            } else {
+                target.computed().weapons().keys.firstOrNull { !it.startsWith("@") }
+            }
+            val gun = weaponName?.let { target.getGunData(it) }
+            if (weaponName == null || gun == null) {
+                ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} has no primary gun data"))
                 0
             } else {
-                // 仅用于诊断：沿当前 Main 真实炮管射向、在实时世界炮口走后坐桥接，
+                // 仅用于诊断：沿当前主武器真实炮管射向、在实时世界炮口走后坐桥接，
                 // 但不生成弹丸。
-                val direction = target.getShootVec("Main", 1f)
-                val muzzle = target.getShootPos("Main", 1f)
+                val direction = target.getShootVec(weaponName, 1f)
+                val muzzle = target.getShootPos(weaponName, 1f)
                 val queued = VehiclePhysics.fireRecoil(target, gun, direction, muzzle, 1)
                 ctx.source.sendSuccess({
-                    Component.literal("[SBW physics] Main-shot recoil queued=$queued for entity ${target.id}; muzzle=($muzzle)")
+                    Component.literal("[SBW physics] $weaponName-shot recoil queued=$queued for entity ${target.id}; muzzle=($muzzle)")
                 }, false)
                 if (queued) 1 else 0
             }
@@ -138,6 +143,25 @@ private fun physicsRecoilCommand(): ArgumentBuilder<CommandSourceStack, *> =
 
 private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
     Commands.literal("aim").then(
+        Commands.literal("release").executes { ctx ->
+            val targets = ownedMk42(ctx)
+            if (targets.isEmpty()) {
+                ctx.source.sendFailure(Component.literal("[SBW physics] no native turret session in this dimension"))
+                0
+            } else {
+                val target = targets.first()
+                if (VehiclePhysics.debugReleaseTurret(target)) {
+                    ctx.source.sendSuccess({
+                        Component.literal("[SBW physics] released turret servo override on entity ${target.id}")
+                    }, false)
+                    1
+                } else {
+                    ctx.source.sendFailure(Component.literal("[SBW physics] turret servo is not ready for entity ${target.id}"))
+                    0
+                }
+            }
+        }
+    ).then(
         Commands.argument("yaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
             Commands.argument("pitch", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes { ctx ->
                 val targets = ownedMk42(ctx)
@@ -309,7 +333,7 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
                 append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
                 append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
             }
-            if (d.bodies == 4 && d.turretYawRad.isFinite()) {
+            if (VehiclePhysics.hasPhysicalBarrelRecoil(vehicle) && d.turretYawRad.isFinite()) {
                 append(" recoilM=").append("%.5f".format(java.util.Locale.ROOT, d.barrelRecoilM))
                 append(" recoilVelMps=").append("%.4f".format(java.util.Locale.ROOT, d.barrelRecoilVelMps))
                 append(" barrelLagDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelLagRad.toDouble())))

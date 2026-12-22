@@ -212,6 +212,12 @@ internal data class NativeTurretMountPlan(
     val yawMaxTorqueNm: Float,
     val pitchMaxTorqueNm: Float,
     val recoil: NativeRecoilSlidePlan? = null,
+    /** 无人控制时是否保持伺服自锁；false 时关闭旋转电机，改由关节自带粘性阻尼约束自由摆动。 */
+    val unmannedLock: Boolean = true,
+    /** 无人自由摆动时偏航关节的粘性阻尼系数（N·m·s/rad）。 */
+    val freeYawDampingNmsPerRad: Float = 0f,
+    /** 无人自由摆动时俯仰关节的粘性阻尼系数（N·m·s/rad）。 */
+    val freePitchDampingNmsPerRad: Float = 0f,
 ) {
     val trunnion: NativeHullPlan? get() = recoil?.trunnion
     val pitchBody: NativeHullPlan get() = recoil?.trunnion ?: barrel
@@ -260,6 +266,7 @@ internal data class NativeTurretMountPlan(
             recoilMaxStrokeM: Float = 0.55f,
             recoilStiffnessNPerM: Float = 360_000f,
             recoilDampingNsPerM: Float = 38_000f,
+            unmannedLock: Boolean = true,
         ): NativeTurretMountPlan? {
             if (!totalMassKg.isFinite() || totalMassKg <= 0f) return null
             if (!yawPivot.isFinite || !pitchPivot.isFinite) return null
@@ -336,10 +343,23 @@ internal data class NativeTurretMountPlan(
                 )
             } else null
 
+            val resolvedTurret = turretShape.copy(massKg = turretMassKg)
+            val rawBarrel = barrelShape.copy(massKg = barrelMassKg)
+            val resolvedBarrel = if (!unmannedLock && recoilPlan == null) {
+                balancePartAtPivot(rawBarrel, pitchPivot)
+            } else {
+                rawBarrel
+            }
+            val (freeYawDamping, freePitchDamping) = if (unmannedLock) {
+                0f to 0f
+            } else {
+                computeFreeJointDampingNmsPerRad(resolvedTurret, resolvedBarrel, yawPivot, pitchPivot)
+            }
+
             return NativeTurretMountPlan(
                 hull = hullShape.copy(massKg = hullMassKg),
-                turret = turretShape.copy(massKg = turretMassKg),
-                barrel = barrelShape.copy(massKg = barrelMassKg),
+                turret = resolvedTurret,
+                barrel = resolvedBarrel,
                 yawPivot = yawPivot,
                 pitchPivot = pitchPivot,
                 yawLowerRad = yawLower,
@@ -354,7 +374,154 @@ internal data class NativeTurretMountPlan(
                 yawMaxTorqueNm = yawMaxTorqueNm,
                 pitchMaxTorqueNm = pitchMaxTorqueNm,
                 recoil = recoilPlan,
+                unmannedLock = unmannedLock,
+                freeYawDampingNmsPerRad = freeYawDamping,
+                freePitchDampingNmsPerRad = freePitchDamping,
             )
+        }
+
+        /**
+         * 由已经确定质量与质心的车体、偏航炮塔、俯仰炮管（及可选耳轴滑台）直接拼装炮塔挂载计划，
+         * 供轮式/履带等带行走机构的复合载具复用，使车体质心与总质量严格闭环。
+         */
+        fun fromResolvedParts(
+            hull: NativeHullPlan,
+            turret: NativeHullPlan,
+            barrel: NativeHullPlan,
+            yawPivot: Vector3d,
+            pitchPivot: Vector3d,
+            yawRangeDeg: Pair<Float, Float>?,
+            pitchRangeDeg: Pair<Float, Float>,
+            initialYawDeg: Float,
+            initialPitchDeg: Float,
+            yawTurnDegPerTick: Float,
+            pitchTurnDegPerTick: Float,
+            yawMaxTorqueNm: Float,
+            pitchMaxTorqueNm: Float,
+            recoil: NativeRecoilSlidePlan? = null,
+            unmannedLock: Boolean = true,
+        ): NativeTurretMountPlan? {
+            if (!yawPivot.isFinite || !pitchPivot.isFinite) return null
+            if (!initialYawDeg.isFinite() || !initialPitchDeg.isFinite()) return null
+            if (yawTurnDegPerTick <= 0f || pitchTurnDegPerTick <= 0f ||
+                !yawTurnDegPerTick.isFinite() || !pitchTurnDegPerTick.isFinite()
+            ) return null
+            if (yawMaxTorqueNm <= 0f || pitchMaxTorqueNm <= 0f ||
+                !yawMaxTorqueNm.isFinite() || !pitchMaxTorqueNm.isFinite()
+            ) return null
+            if (pitchRangeDeg.first > pitchRangeDeg.second ||
+                !pitchRangeDeg.first.isFinite() || !pitchRangeDeg.second.isFinite()
+            ) return null
+
+            val yawLower: Float?
+            val yawUpper: Float?
+            if (yawRangeDeg == null) {
+                yawLower = null
+                yawUpper = null
+            } else {
+                val lo = yawRangeDeg.first
+                val hi = yawRangeDeg.second
+                if (!lo.isFinite() || !hi.isFinite() || lo > hi) return null
+                yawLower = Math.toRadians(lo.toDouble()).toFloat()
+                yawUpper = Math.toRadians(hi.toDouble()).toFloat()
+            }
+            val pitchLower = Math.toRadians(pitchRangeDeg.first.toDouble()).toFloat()
+            val pitchUpper = Math.toRadians(pitchRangeDeg.second.toDouble()).toFloat()
+            val clampedInitialPitch = Math.toRadians(initialPitchDeg.toDouble()).toFloat()
+                .coerceIn(pitchLower, pitchUpper)
+            val rawInitialYaw = Math.toRadians(initialYawDeg.toDouble()).toFloat()
+            val clampedInitialYaw = if (yawLower != null && yawUpper != null) {
+                rawInitialYaw.coerceIn(yawLower, yawUpper)
+            } else {
+                rawInitialYaw
+            }
+
+            val resolvedBarrel = if (!unmannedLock && recoil == null) {
+                balancePartAtPivot(barrel, pitchPivot)
+            } else {
+                barrel
+            }
+            val (freeYawDamping, freePitchDamping) = if (unmannedLock) {
+                0f to 0f
+            } else {
+                computeFreeJointDampingNmsPerRad(turret, resolvedBarrel, yawPivot, pitchPivot)
+            }
+
+            return NativeTurretMountPlan(
+                hull = hull,
+                turret = turret,
+                barrel = resolvedBarrel,
+                yawPivot = yawPivot,
+                pitchPivot = pitchPivot,
+                yawLowerRad = yawLower,
+                yawUpperRad = yawUpper,
+                pitchLowerRad = pitchLower,
+                pitchUpperRad = pitchUpper,
+                initialYawRad = clampedInitialYaw,
+                initialPitchRad = clampedInitialPitch,
+                yawMaxRateRadPerS = Math.toRadians(yawTurnDegPerTick.toDouble() * 20.0).toFloat(),
+                pitchMaxRateRadPerS = Math.toRadians(pitchTurnDegPerTick.toDouble() * 20.0).toFloat(),
+                yawMaxTorqueNm = yawMaxTorqueNm,
+                pitchMaxTorqueNm = pitchMaxTorqueNm,
+                recoil = recoil,
+                unmannedLock = unmannedLock,
+                freeYawDampingNmsPerRad = freeYawDamping,
+                freePitchDampingNmsPerRad = freePitchDamping,
+            )
+        }
+
+        private const val FREE_YAW_DECAY_PER_S = 0.40
+        private const val FREE_PITCH_DECAY_PER_S = 0.65
+        private const val MIN_FREE_JOINT_DAMPING = 0.2f
+
+        /**
+         * 将无自锁俯仰炮械的刚体质心配平到耳轴枢轴处，保留全部真实碰撞盒几何与转动惯量，
+         * 避免枪身碰撞盒高出立柱枢轴时在平地静止状态下像倒摆一样自行翘起顶死仰角限位。
+         */
+        internal fun balancePartAtPivot(part: NativeHullPlan, pivot: Vector3d): NativeHullPlan {
+            val balancedCom = Vector3d(pivot)
+            val radius = part.boxes.maxOfOrNull { it.center.distance(balancedCom) + it.halfExtents.length() }
+                ?.takeIf { it.isFinite() && it > 0.0 } ?: part.boundingRadius
+            return part.copy(massCenter = balancedCom, boundingRadius = radius)
+        }
+
+        /**
+         * 按偏航/俯仰部件围绕枢轴的等效转动惯量自动标定无人自由态的关节粘性阻尼系数（N·m·s/rad）。
+         */
+        internal fun computeFreeJointDampingNmsPerRad(
+            turret: NativeHullPlan,
+            barrel: NativeHullPlan,
+            yawPivot: Vector3d,
+            pitchPivot: Vector3d,
+        ): Pair<Float, Float> {
+            fun axisInertia(part: NativeHullPlan, pivot: Vector3d, aboutX: Boolean): Double {
+                val volumes = part.boxes.map { 8.0 * it.halfExtents.x * it.halfExtents.y * it.halfExtents.z }
+                val totalVol = volumes.sum()
+                if (!(totalVol > 0.0) || !totalVol.isFinite()) return 1.0
+                var inertia = 0.0
+                for (i in part.boxes.indices) {
+                    val box = part.boxes[i]
+                    val m = part.massKg.toDouble() * (volumes[i] / totalVol)
+                    val hx = box.halfExtents.x
+                    val hy = box.halfExtents.y
+                    val hz = box.halfExtents.z
+                    val dx = box.center.x - pivot.x
+                    val dy = box.center.y - pivot.y
+                    val dz = box.center.z - pivot.z
+                    inertia += if (aboutX) {
+                        m * ((hy * hy + hz * hz) / 3.0 + dy * dy + dz * dz)
+                    } else {
+                        m * ((hx * hx + hz * hz) / 3.0 + dx * dx + dz * dz)
+                    }
+                }
+                return inertia.coerceAtLeast(0.2)
+            }
+            val yawInertia = axisInertia(turret, yawPivot, aboutX = false) +
+                axisInertia(barrel, yawPivot, aboutX = false)
+            val pitchInertia = axisInertia(barrel, pitchPivot, aboutX = true)
+            val yawDamping = (yawInertia * FREE_YAW_DECAY_PER_S).toFloat().coerceAtLeast(MIN_FREE_JOINT_DAMPING)
+            val pitchDamping = (pitchInertia * FREE_PITCH_DECAY_PER_S).toFloat().coerceAtLeast(MIN_FREE_JOINT_DAMPING)
+            return yawDamping to pitchDamping
         }
     }
 }
