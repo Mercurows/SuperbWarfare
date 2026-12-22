@@ -6,6 +6,7 @@ import cn.solarmoon.spark_core.physics.articulation.MultiBodyAttachment
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyInitialState
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyQueries
+import com.atsuishio.superbwarfare.physics.ground.WheelTerrainRecovery
 import cn.solarmoon.spark_core.physics.articulation.Rotation3d
 import cn.solarmoon.spark_core.physics.articulation.Vector3d
 import cn.solarmoon.spark_core.physics.body.BodyRuntime
@@ -191,6 +192,7 @@ internal class AnimatedBeltRuntime(
     private var lastProbeNanos = 0L
     private var wakeRequested = true
     private var lastTerrainHashForWake = Long.MIN_VALUE
+    private val terrainRecovery = WheelTerrainRecovery()
     private var lastWakeAimYaw = Double.NaN
     private var lastWakeAimPitch = Double.NaN
     private var lastWakeAimActive = false
@@ -808,7 +810,8 @@ internal class AnimatedBeltRuntime(
         // Event-driven sleep gate: skip kinematics, terrain crest probe, and row rewrites
         // while Bullet holds this tree asleep and no drive/turret/terrain/impulse wake occurs.
         val terrainHashNow = localTerrain?.terrainInstalledHash() ?: Long.MIN_VALUE
-        if (terrainHashNow != lastTerrainHashForWake) {
+        val terrainChanged = terrainHashNow != lastTerrainHashForWake
+        if (terrainChanged) {
             lastTerrainHashForWake = terrainHashNow
             wakeRequested = true
         }
@@ -833,7 +836,20 @@ internal class AnimatedBeltRuntime(
         tree.clearForcesAndTorques()
 
         // Single-JNI read-only tree kinematics snapshot replaces ~20 per-step JNI calls.
-        val kin = query.kinematics()
+        var kin = query.kinematics()
+        if (terrainChanged && !anchored) {
+            val change = terrainRecovery.replace(localTerrain?.installedSurface())
+            if (change != null && kin.direction(BASE, UP).y() > 0.7) {
+                for (layout in sides.values) for (wheel in layout.wheels) {
+                    change.wheel(kin, wheel.link, wheel.colliderRadius, wheel.colliderHalfWidth)
+                }
+                if (change.lift > 0.0) {
+                    change.apply(tree, colliders)
+                    wallClimb.clear()
+                    kin = query.kinematics()
+                }
+            }
+        }
         val base = kin.point(BASE, Vector3d.ZERO)
         val basePos = base.position().toMinecraft()
         val rotF = rotation()

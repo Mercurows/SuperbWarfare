@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.articulation.MultiBodyAttachment
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyInitialState
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyQueries
+import com.atsuishio.superbwarfare.physics.ground.WheelTerrainRecovery
 import cn.solarmoon.spark_core.physics.articulation.Rotation3d
 import cn.solarmoon.spark_core.physics.articulation.Vector3d
 import cn.solarmoon.spark_core.physics.body.BodyRuntime
@@ -706,6 +707,7 @@ internal class WheeledTreeRuntime(
 
     private var wakeRequested = true
     private var lastTerrainHashForWake = Long.MIN_VALUE
+    private val terrainRecovery = WheelTerrainRecovery()
     private var lastWakeAimYaw = Double.NaN
     private var lastWakeAimPitch = Double.NaN
     private var lastWakeAimActive = false
@@ -775,7 +777,8 @@ internal class WheeledTreeRuntime(
         val query = queries ?: return false
         val dt = level.substepStamp?.dtSeconds ?: nominalStepSeconds
         val terrainHashNow = localTerrain.terrainInstalledHash()
-        if (terrainHashNow != lastTerrainHashForWake) {
+        val terrainChanged = terrainHashNow != lastTerrainHashForWake
+        if (terrainChanged) {
             lastTerrainHashForWake = terrainHashNow
             wakeRequested = true
         }
@@ -805,7 +808,20 @@ internal class WheeledTreeRuntime(
         wakeRequested = false
         cachedSleepingRenderState = null
         tree.clearForcesAndTorques()
-        val kin = query.kinematics()
+        var kin = query.kinematics()
+        if (terrainChanged) {
+            val change = terrainRecovery.replace(localTerrain.installedSurface())
+            if (change != null && kin.direction(BASE, UP).y() > 0.7) {
+                for (wheel in wheels) {
+                    change.wheel(kin, wheel.wheelLink, wheel.station.contactRadius, wheel.station.halfWidth)
+                }
+                if (change.lift > 0.0) {
+                    change.apply(tree, colliders)
+                    wallClimb.clear()
+                    kin = query.kinematics()
+                }
+            }
+        }
         val base = kin.point(BASE, Vector3d.ZERO)
         val up = kin.direction(BASE, UP)
         val velocity = base.velocity()
