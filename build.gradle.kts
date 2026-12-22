@@ -253,8 +253,8 @@ dependencies {
     testImplementation("com.google.code.gson:gson:2.10.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
 
-    ksp(project(":ksp"))
-    compileOnly(project(":ksp"))
+    ksp(project(path = ":ksp", configuration = "unpackedRuntime"))
+    compileOnly(project(path = ":ksp", configuration = "unpackedClasses"))
 
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
