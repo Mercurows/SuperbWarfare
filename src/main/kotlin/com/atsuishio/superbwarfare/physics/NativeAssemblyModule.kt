@@ -80,3 +80,19 @@ internal interface NativeAssemblyModule {
     /** 输出本模块挂接成功后的日志描述段。 */
     fun describeAttachLog(): String = ""
 }
+
+/** 地面行走模块（轮式/履带共用）：接收驾驶输入、调试驱动并输出部件渲染态。 */
+internal interface GroundDriveModule : NativeAssemblyModule {
+    val latestRenderState: VehiclePhysicsRenderState
+
+    fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean)
+
+    fun debugDrive(
+        session: VehicleBody,
+        level: ServerLevel,
+        throttle: Double,
+        steer: Double,
+        brake: Boolean,
+        durationTicks: Int,
+    ): Boolean
+}

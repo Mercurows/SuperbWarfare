@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
 import com.mojang.brigadier.arguments.BoolArgumentType
 import com.mojang.brigadier.arguments.DoubleArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
+import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.ArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import net.minecraft.commands.CommandSourceStack
@@ -160,13 +161,33 @@ private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
                     0
                 }
             }
-        }
+        }.then(
+            Commands.argument("turretId", StringArgumentType.word()).executes { ctx ->
+                val targets = ownedMk42(ctx)
+                if (targets.isEmpty()) {
+                    ctx.source.sendFailure(Component.literal("[SBW physics] no native turret session in this dimension"))
+                    0
+                } else {
+                    val target = targets.first()
+                    val turretId = StringArgumentType.getString(ctx, "turretId")
+                    if (VehiclePhysics.debugReleaseTurret(target, turretId)) {
+                        ctx.source.sendSuccess({
+                            Component.literal("[SBW physics] released turret[$turretId] servo override on entity ${target.id}")
+                        }, false)
+                        1
+                    } else {
+                        ctx.source.sendFailure(Component.literal("[SBW physics] turret[$turretId] servo is not ready for entity ${target.id}"))
+                        0
+                    }
+                }
+            }
+        )
     ).then(
         Commands.argument("yaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
             Commands.argument("pitch", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes { ctx ->
                 val targets = ownedMk42(ctx)
                 if (targets.isEmpty()) {
-                    ctx.source.sendFailure(Component.literal("[SBW physics] no native turret Mk42 session in this dimension"))
+                    ctx.source.sendFailure(Component.literal("[SBW physics] no native turret session in this dimension"))
                     0
                 } else {
                     val target = targets.first()
@@ -184,6 +205,35 @@ private fun physicsAimCommand(): ArgumentBuilder<CommandSourceStack, *> =
                     }
                 }
             }
+        )
+    ).then(
+        Commands.literal("turret").then(
+            Commands.argument("turretId", StringArgumentType.word()).then(
+                Commands.argument("yaw", DoubleArgumentType.doubleArg(-360.0, 360.0)).then(
+                    Commands.argument("pitch", DoubleArgumentType.doubleArg(-90.0, 90.0)).executes { ctx ->
+                        val targets = ownedMk42(ctx)
+                        if (targets.isEmpty()) {
+                            ctx.source.sendFailure(Component.literal("[SBW physics] no native turret session in this dimension"))
+                            0
+                        } else {
+                            val target = targets.first()
+                            val turretId = StringArgumentType.getString(ctx, "turretId")
+                            val yaw = DoubleArgumentType.getDouble(ctx, "yaw").toFloat()
+                            val pitch = DoubleArgumentType.getDouble(ctx, "pitch").toFloat()
+                            val queued = VehiclePhysics.debugSetTurretTarget(target, yaw, pitch, turretId)
+                            if (queued) {
+                                ctx.source.sendSuccess({
+                                    Component.literal("[SBW physics] queued turret[$turretId] servo target yaw=${"%.3f".format(java.util.Locale.ROOT, yaw)} pitch=${"%.3f".format(java.util.Locale.ROOT, pitch)} deg on entity ${target.id}")
+                                }, false)
+                                1
+                            } else {
+                                ctx.source.sendFailure(Component.literal("[SBW physics] turret[$turretId] servo is not ready for entity ${target.id}"))
+                                0
+                            }
+                        }
+                    }
+                )
+            )
         )
     )
 

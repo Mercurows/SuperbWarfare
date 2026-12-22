@@ -465,8 +465,14 @@ internal class TurretMountModule(
     }
 
     override fun diagnosticStatusSuffix(): String {
-        if (parentModule != null || turretId != DEFAULT_TURRET_ID) return ""
-        return if (servoEngaged) "(turret=servo)" else "(turret=free)"
+        if (parentModule == null && turretId == DEFAULT_TURRET_ID) {
+            return if (servoEngaged) "(turret=servo)" else "(turret=free)"
+        }
+        val m = currentSample
+        val yawDeg = Math.toDegrees(m.turretYawRad.toDouble()).toFloat()
+        val pitchDeg = Math.toDegrees(m.barrelPitchRad.toDouble()).toFloat()
+        val mode = if (servoEngaged) "servo" else "free"
+        return "($turretId=$mode:y=${fmt(yawDeg)},p=${fmt(pitchDeg)})"
     }
 
     override fun describeAttachLog(): String {
@@ -479,7 +485,8 @@ internal class TurretMountModule(
         } else {
             "unmanned=free(damp=(${fmt(plan.freeYawDampingNmsPerRad)},${fmt(plan.freePitchDampingNmsPerRad)}))"
         }
-        return "turret(massesKg=(${fmt(plan.hull.massKg)}, ${fmt(plan.turret.massKg)}, ${fmt(recoil?.trunnion?.massKg ?: 0f)}, ${fmt(plan.barrel.massKg)}), " +
+        val parentName = parentModule?.turretId ?: "hull"
+        return "turret[$turretId->$parentName](massesKg=(${fmt(plan.hull.massKg)}, ${fmt(plan.turret.massKg)}, ${fmt(recoil?.trunnion?.massKg ?: 0f)}, ${fmt(plan.barrel.massKg)}), " +
             "boxes=(${plan.hull.boxes.size}, ${plan.turret.boxes.size}, ${recoil?.trunnion?.boxes?.size ?: 0}, ${plan.barrel.boxes.size}), " +
             "yawLimitDeg=$yawLimit, pitchLimitDeg=(${fmt(Math.toDegrees(plan.pitchLowerRad.toDouble()).toFloat())}, ${fmt(Math.toDegrees(plan.pitchUpperRad.toDouble()).toFloat())}), " +
             "recoilSlide=${recoil?.let { "${it.recoilBone}:${fmt(it.maxStrokeM)}m" } ?: "none"}, $idleDesc)"
@@ -497,7 +504,9 @@ internal class TurretMountModule(
                     joint.set(MotorParam.LowerLimit, dof, 0f)
                     joint.set(MotorParam.UpperLimit, dof, 0f)
                 }
-                lower == null || upper == null -> {
+                // 连续旋转或跨度超过整圈的多圈限位（如 FH-77BW 的 [-225°, 225°]）：
+                // Bullet 铰链保持无机械折返限位，由伺服目标限幅与多圈角展开维持逻辑止挡。
+                lower == null || upper == null || (upper - lower) >= (2.0 * PI - 1.0e-3).toFloat() -> {
                     joint.set(MotorParam.LowerLimit, dof, 1f)
                     joint.set(MotorParam.UpperLimit, dof, -1f)
                 }

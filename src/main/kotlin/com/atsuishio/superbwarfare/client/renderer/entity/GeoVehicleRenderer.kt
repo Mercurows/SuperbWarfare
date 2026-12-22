@@ -205,7 +205,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             OverlayTexture.NO_OVERLAY
         )
         framePhysics?.let { VehiclePhysics.observeDraw(entity, it) }
-        val trackedRender = physicsRender(entity).tracked
+        val trackedRender = physicsRender(entity, partialTick).tracked
         if (trackedRender != null) {
             TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender)
             (trackedRender.collision?.let { snapshot ->
@@ -596,16 +596,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        val physicalMount = VehiclePhysics.articulationState(entity, partialTicks)
-        val primaryTurret = entity.mainTurretRuntime()
-
-        // 统一多炮塔渲染（主物理炮塔优先应用 Bullet 伺服与驻退解算，嵌套子炮塔自动跟随父骨骼）
+        // 统一多炮塔渲染（全部物理托管炮塔优先应用 Bullet 伺服与驻退解算，嵌套子炮塔自动跟随父骨骼）
         for (turretRuntime in entity.turrets) {
-            val usePhysical = physicalMount != null && turretRuntime === primaryTurret
+            val physicalMount = VehiclePhysics.articulationState(entity, turretRuntime.def.id, partialTicks)
             val yawBone = instance.getBone(turretRuntime.def.yawBone)
             if (yawBone != null) {
-                val yawRad = if (usePhysical) {
-                    physicalMount!!.turretYawRad + shipYaw * Mth.DEG_TO_RAD
+                val yawRad = if (physicalMount != null) {
+                    physicalMount.turretYawRad + shipYaw * Mth.DEG_TO_RAD
                 } else {
                     (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
                 }
@@ -615,8 +612,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
             val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
             if (pitchBone != null) {
-                val pitchRad = if (usePhysical) {
-                    -physicalMount!!.barrelPitchRad
+                val pitchRad = if (physicalMount != null) {
+                    -physicalMount.barrelPitchRad
                 } else {
                     val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
                     Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
@@ -625,8 +622,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
             }
-            if (usePhysical) {
-                GunMountPose.slideRecoilBone(instance, physicalMount!!, 1f)
+            if (physicalMount != null) {
+                GunMountPose.slideRecoilBone(instance, physicalMount, 1f)
             }
         }
 

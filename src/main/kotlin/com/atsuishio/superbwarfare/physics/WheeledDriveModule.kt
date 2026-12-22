@@ -17,6 +17,7 @@ import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
 import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
+import com.atsuishio.superbwarfare.physics.wheeled.WheelChairControl
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.corneringSteerLimit
 import com.atsuishio.superbwarfare.physics.wheeled.slewSurfaceSpeed
@@ -49,7 +50,7 @@ internal class WheeledDriveModule(
     val plan: NativeWheeledPlan,
     val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
-) : NativeAssemblyModule {
+) : GroundDriveModule {
 
     private data class WheelRig(
         val plan: NativeWheelPlan,
@@ -65,7 +66,7 @@ internal class WheeledDriveModule(
     private var hullTerrainContact: SmoothTerrainContact? = null
 
     @Volatile
-    var latestRenderState: VehiclePhysicsRenderState = VehiclePhysicsRenderState(
+    override var latestRenderState: VehiclePhysicsRenderState = VehiclePhysicsRenderState(
         physicsFrame = 0L,
         wheels = plan.wheels.map {
             WheelRenderState(index = it.index, side = it.side, steerable = it.steerable)
@@ -101,6 +102,7 @@ internal class WheeledDriveModule(
 
     // 物理线程独占状态
     private val transmission = GroundTransmission(plan.transmissionSpec)
+    private val wheelChairControl: WheelChairControl? = if (plan.wheelChair) WheelChairControl() else null
     private var smoothedSteerInput: Double = 0.0
     private val prevRawSpinRad = FloatArray(plan.wheels.size)
     private val accumulatedSpinRad = FloatArray(plan.wheels.size)
@@ -224,12 +226,13 @@ internal class WheeledDriveModule(
             return
         }
         val engine = entity.groundEngine ?: GroundEngine().also { entity.groundEngine = it }
-        engine.tick(entity, latestTxOutput, chair = null)
+        engine.tick(entity, latestTxOutput, chair = wheelChairControl)
         enginePowered = engine.running
     }
 
     override fun onCloseOnServerThread(entity: VehicleEntity?) {
         entity?.groundEngine?.stop()
+        wheelChairControl?.reset()
     }
 
     override fun onDetachedOnPhysicsThread() {
@@ -238,7 +241,7 @@ internal class WheeledDriveModule(
     }
 
     /** 接收驾驶员按键状态（服务端线程调用）。 */
-    fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean) {
+    override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean) {
         debugDriveActive = false
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
@@ -248,7 +251,7 @@ internal class WheeledDriveModule(
     }
 
     /** OP 诊断用：注入临时驾驶指令（持续 [durationTicks] 个游戏 tick）。 */
-    fun debugDrive(
+    override fun debugDrive(
         session: VehicleBody,
         level: ServerLevel,
         throttle: Double,
@@ -346,6 +349,7 @@ internal class WheeledDriveModule(
         }
 
         val grounded = anyWheelGrounded || hull.isColliding || !hull.isActive
+        wheelChairControl?.afterSolve(anyWheelGrounded)
         val tx = latestTxOutput
         val leftTravel = wheelStates.filter { it.side == WheelSide.LEFT }.map { it.suspensionTravel }.average()
             .takeIf { it.isFinite() }?.toFloat() ?: 0f
@@ -401,20 +405,29 @@ internal class WheeledDriveModule(
         joint.set(MotorParam.LowerLimit, 2, 0f)
         joint.set(MotorParam.UpperLimit, 2, 0f)
 
-        joint.set(MotorParam.LowerLimit, 1, -susp.limitDownM.toFloat())
-        joint.set(MotorParam.UpperLimit, 1, susp.limitUpM.toFloat())
-        joint.set(MotorParam.Bounce, 1, 0f)
-        joint.enableSpring(1, true)
-        joint.setStiffness(1, susp.stiffnessNPerM.toFloat(), false)
-        joint.setDamping(1, susp.baseDampingNsPerM.toFloat(), false)
-        joint.setEquilibriumPoint(1, susp.restPositionM.toFloat())
+        if (susp.rigid) {
+            // 硬性悬挂（如轮椅）：垂直自由度刚性锁死，避免超硬短程弹簧在轻型小轮上产生微颤阻碍休眠。
+            joint.set(MotorParam.LowerLimit, 1, 0f)
+            joint.set(MotorParam.UpperLimit, 1, 0f)
+            joint.set(MotorParam.Bounce, 1, 0f)
+            joint.enableSpring(1, false)
+        } else {
+            joint.set(MotorParam.LowerLimit, 1, -susp.limitDownM.toFloat())
+            joint.set(MotorParam.UpperLimit, 1, susp.limitUpM.toFloat())
+            joint.set(MotorParam.Bounce, 1, 0f)
+            joint.enableSpring(1, true)
+            joint.setStiffness(1, susp.stiffnessNPerM.toFloat(), false)
+            joint.setDamping(1, susp.baseDampingNsPerM.toFloat(), false)
+            joint.setEquilibriumPoint(1, susp.restPositionM.toFloat())
+        }
 
         joint.set(MotorParam.LowerLimit, 5, 0f)
         joint.set(MotorParam.UpperLimit, 5, 0f)
 
         if (wheelPlan.steerable) {
             val maxSteer = plan.maxSteerRad
-            val steerTorqueNm = (totalVehicleMassKg * STEER_SERVO_TORQUE_PER_KG).coerceAtLeast(MIN_STEER_SERVO_TORQUE_NM)
+            // 转向伺服扭矩按整车质量等比缩放，轻型轮椅维持合理上限避免小脚轮求解震荡。
+            val steerTorqueNm = (totalVehicleMassKg * STEER_SERVO_TORQUE_PER_KG).coerceAtLeast(MIN_LIGHT_STEER_SERVO_TORQUE_NM)
             val steerRateRadPerS = (maxSteer / plan.transmissionSpec.steeringResponseSeconds.coerceAtLeast(0.08).toFloat())
                 .coerceIn(MIN_STEER_RATE_RAD_PER_S, MAX_STEER_RATE_RAD_PER_S)
             joint.set(MotorParam.LowerLimit, 4, -maxSteer)
@@ -544,7 +557,9 @@ internal class WheeledDriveModule(
                     } else 1.0
                     val wheelOmegaRadPerS = (desiredSpeedMps * diffScale) / wPlan.radiusM
                     val torqueBudget = (tx.maxWheelTorqueNm / drivenCount) * abs(tx.effectiveThrottle).coerceAtLeast(0.45)
-                    val safeTorque = torqueBudget.coerceIn(150.0, wPlan.staticLoadN * plan.wheelFriction * wPlan.radiusM * 2.2)
+                    val maxTractionTorque = (wPlan.staticLoadN * plan.wheelFriction * wPlan.radiusM * 2.2).coerceAtLeast(1.0)
+                    val minDriveTorque = minOf(150.0, maxTractionTorque * 0.25)
+                    val safeTorque = torqueBudget.coerceIn(minDriveTorque, maxTractionTorque)
                     spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, safeTorque.toFloat())
                 }
@@ -561,6 +576,51 @@ internal class WheeledDriveModule(
         }
 
         applyAntiRollTorque(hull, activeRigs, hullRot)
+        stepWheelChairExtras(hull, activeRigs, hullRot, groundedDrivenCount > 0, wakeAll)
+    }
+
+    /** 轮椅专属跳跃冲量与行驶/腾空姿态平衡力矩（静置直立时不施力，保证真休眠）。 */
+    private fun stepWheelChairExtras(
+        hull: PhysicsRigidBody,
+        activeRigs: List<WheelRig>,
+        hullRot: Quaterniond,
+        anyGrounded: Boolean,
+        wakeAll: () -> Unit,
+    ) {
+        val chair = wheelChairControl ?: return
+        val jumpSpeed = chair.takeJump()
+        if (jumpSpeed > 0.0 && jumpSpeed.isFinite()) {
+            wakeAll()
+            val hVel = hull.getLinearVelocity(Vector3f())
+            hVel.y += jumpSpeed.toFloat()
+            hull.setLinearVelocity(hVel)
+            for (rig in activeRigs) {
+                val wVel = rig.body.getLinearVelocity(Vector3f())
+                wVel.y += jumpSpeed.toFloat()
+                rig.body.setLinearVelocity(wVel)
+            }
+        }
+        if (!hull.isActive) return
+        val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
+        if (!driverSeated && !debugDriveActive && anyGrounded && up.y > 0.96) return
+        val leftV = rotateVector(hullRot, 1.0, 0.0, 0.0)
+        val fwdV = rotateVector(hullRot, 0.0, 0.0, 1.0)
+        val omega = hull.getAngularVelocityDp(Vec3d())
+        val invI = hull.getInverseInertiaLocal(Vector3f())
+        val ix = if (invI.x > 1.0e-5f) (1.0 / invI.x).coerceIn(0.5, 500.0) else totalVehicleMassKg * 0.12
+        val iz = if (invI.z > 1.0e-5f) (1.0 / invI.z).coerceIn(0.5, 500.0) else totalVehicleMassKg * 0.12
+        val torque = chair.balanceTorque(
+            rollInput = 0.0,
+            left = Vec3(leftV.x, leftV.y, leftV.z),
+            upY = up.y,
+            forward = Vec3(fwdV.x, fwdV.y, fwdV.z),
+            omega = Vec3(omega.x, omega.y, omega.z),
+            inertiaX = ix,
+            inertiaZ = iz,
+        )
+        if (torque.x.isFinite() && torque.y.isFinite() && torque.z.isFinite()) {
+            hull.applyTorque(torque)
+        }
     }
 
     private fun applyAntiRollTorque(hull: PhysicsRigidBody, activeRigs: List<WheelRig>, hullRot: Quaterniond) {
@@ -580,7 +640,8 @@ internal class WheeledDriveModule(
             totalRollTorqueLocalZ += diffM * kArb * trackHalf
         }
         if (abs(totalRollTorqueLocalZ) < 1.0) return
-        val clamped = totalRollTorqueLocalZ.coerceIn(-MAX_ANTI_ROLL_TORQUE_NM, MAX_ANTI_ROLL_TORQUE_NM)
+        val maxAntiRoll = maxOf(MAX_ANTI_ROLL_TORQUE_NM, totalVehicleMassKg.toDouble() * 6.0)
+        val clamped = totalRollTorqueLocalZ.coerceIn(-maxAntiRoll, maxAntiRoll)
         val forwardAxis = rotateVector(hullRot, 0.0, 0.0, 1.0)
         hull.applyTorque(
             Vector3f(
@@ -662,7 +723,7 @@ internal class WheeledDriveModule(
         private const val CCD_MOTION_THRESHOLD = 0.25f
         private const val CCD_SWEPT_SPHERE_RADIUS = 0.10f
         private const val STEER_SERVO_TORQUE_PER_KG = 4.0f
-        private const val MIN_STEER_SERVO_TORQUE_NM = 1_500f
+        private const val MIN_LIGHT_STEER_SERVO_TORQUE_NM = 15f
         private const val MIN_STEER_RATE_RAD_PER_S = 1.5f
         private const val MAX_STEER_RATE_RAD_PER_S = 8.0f
     }

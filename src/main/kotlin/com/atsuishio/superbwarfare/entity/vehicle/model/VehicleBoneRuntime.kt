@@ -54,21 +54,19 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             h = h * 31L + vehicle.tickCount.toLong()
             h = h * 31L + java.lang.Float.floatToRawIntBits(partialTick).toLong()
         }
-        val mainTurret = vehicle.mainTurretRuntime()
-        val physicalMount = VehiclePhysics.articulationState(vehicle, partialTick)
         for (turret in vehicle.turrets) {
-            val usePhysical = physicalMount != null && turret === mainTurret
-            val yawBits = if (usePhysical) {
-                java.lang.Float.floatToRawIntBits(physicalMount!!.turretYawRad)
+            val physicalMount = VehiclePhysics.articulationState(vehicle, turret.def.id, partialTick)
+            val yawBits = if (physicalMount != null) {
+                java.lang.Float.floatToRawIntBits(physicalMount.turretYawRad)
             } else {
                 java.lang.Float.floatToRawIntBits(Mth.lerp(partialTick, turret.yawO, turret.yaw))
             }
-            val pitchBits = if (usePhysical) {
-                java.lang.Float.floatToRawIntBits(physicalMount!!.barrelPitchRad)
+            val pitchBits = if (physicalMount != null) {
+                java.lang.Float.floatToRawIntBits(physicalMount.barrelPitchRad)
             } else {
                 java.lang.Float.floatToRawIntBits(Mth.lerp(partialTick, turret.pitchO, turret.pitch))
             }
-            val recoilBits = if (usePhysical) java.lang.Float.floatToRawIntBits(physicalMount!!.barrelRecoilM) else 0
+            val recoilBits = if (physicalMount != null) java.lang.Float.floatToRawIntBits(physicalMount.barrelRecoilM) else 0
             h = h * 31L + yawBits.toLong()
             h = h * 31L + pitchBits.toLong()
             h = h * 31L + recoilBits.toLong()
@@ -122,17 +120,15 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         }
         try {
             model.pose(age(partialTick), fireTimes)
-            val mainTurret = vehicle.mainTurretRuntime()
-            val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, partialTick)
             for (turret in vehicle.turrets) {
-                val usePhysical = physicalMount != null && turret === mainTurret
-                val yawDeg = if (usePhysical) {
-                    Math.toDegrees(physicalMount!!.turretYawRad.toDouble()).toFloat()
+                val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, turret.def.id, partialTick)
+                val yawDeg = if (physicalMount != null) {
+                    Math.toDegrees(physicalMount.turretYawRad.toDouble()).toFloat()
                 } else {
                     Mth.lerp(partialTick, turret.yawO, turret.yaw)
                 }
-                val pitchDeg = if (usePhysical) {
-                    Math.toDegrees(physicalMount!!.barrelPitchRad.toDouble()).toFloat()
+                val pitchDeg = if (physicalMount != null) {
+                    Math.toDegrees(physicalMount.barrelPitchRad.toDouble()).toFloat()
                 } else {
                     Mth.lerp(partialTick, turret.pitchO, turret.pitch)
                 }
@@ -143,7 +139,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                     pitch = renderedPitchRad,
                     relativeToBind = true,
                 )
-                if (usePhysical && physicalMount!!.recoilBone.isNotBlank() && physicalMount.barrelRecoilM != 0f) {
+                if (physicalMount != null && physicalMount.recoilBone.isNotBlank() && physicalMount.barrelRecoilM != 0f) {
                     model.translateBoneByRecoil(
                         physicalMount.recoilBone,
                         renderedPitchRad,

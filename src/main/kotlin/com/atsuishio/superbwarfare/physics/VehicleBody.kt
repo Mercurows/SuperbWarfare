@@ -28,7 +28,7 @@ import org.joml.Quaternionf
  * 3. 幂等关闭、先子后父移除关节与刚体（含最多 3 次下一物理步重试）；
  * 4. 物理步后统一的根位姿回读、线程安全任务派发与整车唤醒。
  *
- * 具体子系统能力通过组合挂载：[wheeledModule]（轮式行走）与 [turretModules]（单炮塔、多炮塔及
+ * 具体子系统能力通过组合挂载：[groundModule]（轮式或履带行走）与 [turretModules]（单炮塔、多炮塔及
  * 炮塔叠炮塔/遥控武器站，按父先子后顺序排列）。客户端实例不持有任何 Bullet 对象；[CLIENT_VIEW]
  * 仅作为 tick/渲染准入哨兵。
  */
@@ -39,7 +39,7 @@ internal class VehicleBody private constructor(
     val massKg: Float,
     private val hullPlan: NativeHullPlan?,
     private val hullTuning: RigidBodyTuning?,
-    val wheeledModule: WheeledDriveModule?,
+    val groundModule: GroundDriveModule?,
     val turretModules: List<TurretMountModule>,
     initialPosition: Vec3,
     initialRotation: Quaternionf,
@@ -53,7 +53,7 @@ internal class VehicleBody private constructor(
     )
 
     private val modules: List<NativeAssemblyModule> = buildList(1 + turretModules.size) {
-        if (wheeledModule != null) add(wheeledModule)
+        if (groundModule != null) add(groundModule)
         addAll(turretModules)
     }
 
@@ -115,12 +115,12 @@ internal class VehicleBody private constructor(
     val mainTurretModule: TurretMountModule? get() = turretModules.firstOrNull()
     val usesPhysicalTurret: Boolean get() = turretModules.isNotEmpty()
     val hasPhysicalRecoilSlide: Boolean get() = turretModules.any { it.hasRecoilSlide }
-    val hasGroundDrive: Boolean get() = wheeledModule != null
+    val hasGroundDrive: Boolean get() = groundModule != null
 
     fun turretModule(turretId: String = TurretMountModule.DEFAULT_TURRET_ID): TurretMountModule? =
         turretModules.firstOrNull { it.turretId == turretId }
 
-    fun renderStateSnapshot(): VehiclePhysicsRenderState? = wheeledModule?.latestRenderState
+    fun renderStateSnapshot(): VehiclePhysicsRenderState? = groundModule?.latestRenderState
 
     /** 实体保持准入期间，每个服务端 tick 调用一次。 */
     fun poll(level: ServerLevel) {
@@ -504,7 +504,7 @@ internal class VehicleBody private constructor(
             massKg = 0f,
             hullPlan = null,
             hullTuning = null,
-            wheeledModule = null,
+            groundModule = null,
             turretModules = emptyList(),
             initialPosition = Vec3.ZERO,
             initialRotation = Quaternionf(),
@@ -549,7 +549,7 @@ internal class VehicleBody private constructor(
                 massKg = profile.massKg,
                 hullPlan = mountPlan.hull,
                 hullTuning = tuning,
-                wheeledModule = null,
+                groundModule = null,
                 turretModules = listOf(TurretMountModule(mountPlan, tuning)),
                 initialPosition = position,
                 initialRotation = rotation,
@@ -572,7 +572,7 @@ internal class VehicleBody private constructor(
             massKg = profile.massKg,
             hullPlan = wheeledPlan.hull,
             hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
-            wheeledModule = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg),
+            groundModule = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg),
             turretModules = turretModules,
             initialPosition = position,
             initialRotation = rotation,

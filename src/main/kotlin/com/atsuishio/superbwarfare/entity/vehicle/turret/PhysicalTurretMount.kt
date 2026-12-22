@@ -33,16 +33,16 @@ data class PhysicalTurretPose(
  * 不再直接拼装物理字段。
  */
 class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntity) {
-    private fun isMainTurret(turret: VehicleTurretRuntime): Boolean =
-        turret === vehicle.mainTurretRuntime()
+    private fun isPhysicalTurret(turret: VehicleTurretRuntime): Boolean =
+        VehiclePhysics.usesPhysicalTurret(vehicle, turret.def.id)
 
-    /** 服务端：仅当主炮塔已有原生装配且回读角有效时返回物理姿态。 */
+    /** 服务端：仅当该炮塔已有原生装配且回读角有效时返回物理姿态。 */
     fun poseFor(turret: VehicleTurretRuntime): PhysicalTurretPose? {
-        if (!isMainTurret(turret) || !VehiclePhysics.hasBody(vehicle)) return null
-        return VehiclePhysics.solvedArticulationState(vehicle)?.let(PhysicalTurretPose::from)
+        if (!VehiclePhysics.hasBody(vehicle) || !isPhysicalTurret(turret)) return null
+        return VehiclePhysics.solvedArticulationState(vehicle, turret.def.id)?.let(PhysicalTurretPose::from)
     }
 
-    /** 服务端：将原生实测角作为主炮塔的逻辑角，使炮口、OBB 与 TURRET_STATES 同源。 */
+    /** 服务端：将原生实测角作为炮塔的逻辑角，使炮口、OBB 与 TURRET_STATES 同源。 */
     fun adoptServerSolvedAngles(turret: VehicleTurretRuntime): PhysicalTurretPose? {
         val pose = poseFor(turret) ?: return null
         val (yawMin, yawMax) = vehicle.turretYawRangeFor(turret)
@@ -56,7 +56,7 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
 
     /** 客户端直接控制时，用服务端同步的实测角覆盖本地预测显示。 */
     fun adoptClientSyncedAngles(turret: VehicleTurretRuntime, tag: CompoundTag): Boolean {
-        if (!isMainTurret(turret) || !VehiclePhysics.usesPhysicalTurret(vehicle)) return false
+        if (!isPhysicalTurret(turret)) return false
         val solvedYaw = tag.getFloat("Yaw")
         val solvedPitch = tag.getFloat("Pitch")
         if (!solvedYaw.isFinite() || !solvedPitch.isFinite()) return false
@@ -70,7 +70,7 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
 
     /** 客户端只读服务端实测的滑台行程/速度，不在本地预测物理。 */
     fun adoptClientSyncedRecoil(turret: VehicleTurretRuntime, tag: CompoundTag): Boolean {
-        if (!isMainTurret(turret) || !VehiclePhysics.usesPhysicalTurret(vehicle)) return false
+        if (!isPhysicalTurret(turret)) return false
         val recoil = tag.getFloat("Recoil")
         val recoilVel = tag.getFloat("RecoilVel")
         if (!recoil.isFinite() || !recoilVel.isFinite()) return false
@@ -80,7 +80,7 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
     }
 
     /**
-     * 把逻辑目标角交给原生伺服，并同步主炮塔的实测状态。
+     * 把逻辑目标角交给原生伺服，并同步炮塔的实测状态。
      * 只做目标限位、受阻方向截断与同源回写；实际运动由原生伺服按力矩/角速度约束完成。
      */
     fun aim(
@@ -93,6 +93,16 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
         if (pose == null || !desiredYawDeg.isFinite() || !desiredPitchDeg.isFinite()) return false
         val (yawMin, yawMax) = vehicle.turretYawRangeFor(turret)
         val (pitchMin, pitchMax) = vehicle.turretPitchRangeFor(turret)
+        // 行军锁等机制把转速锁为 0 时，不向原生伺服下发新目标，保持当前锁止姿态。
+        if (vehicle.turretYawSpeedFor(turret) <= 0f && vehicle.turretPitchSpeedFor(turret) <= 0f) {
+            turret.servoTargetActive = false
+            turret.worldAimDir = null
+            turret.yaw = pose.yawDeg.coerceIn(yawMin, yawMax)
+            turret.pitch = pose.pitchDeg.coerceIn(pitchMin, pitchMax)
+            vehicle.clampTurretRuntime(turret)
+            syncTarget(turret)
+            return true
+        }
         val continuousYaw = TurretFireControl.isContinuousYaw(yawMin, yawMax)
         val solvedYaw = pose.yawDeg
         val solvedPitch = pose.pitchDeg.coerceIn(pitchMin, pitchMax)
@@ -132,12 +142,12 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
         return true
     }
 
-    /** 当前原生伺服生效的最大角速度（度/游戏 tick）；未装配或非主炮塔返回 null。 */
+    /** 当前原生伺服生效的最大角速度（度/游戏 tick）；未装配物理炮塔时返回 null。 */
     fun rateLimitDegPerTick(turret: VehicleTurretRuntime): Pair<Float, Float>? =
-        if (isMainTurret(turret)) VehiclePhysics.turretRateLimitDegPerTick(vehicle) else null
+        if (isPhysicalTurret(turret)) VehiclePhysics.turretRateLimitDegPerTick(vehicle, turret.def.id) else null
 
-    /** 将主炮塔当前逻辑伺服目标提交给原生关节；非主炮塔或非物理载具为空操作。 */
+    /** 将物理炮塔当前逻辑伺服目标提交给原生关节；非物理炮塔为空操作。 */
     fun syncTarget(turret: VehicleTurretRuntime) {
-        if (isMainTurret(turret)) VehiclePhysics.syncAim(vehicle)
+        if (isPhysicalTurret(turret)) VehiclePhysics.syncAim(vehicle)
     }
 }

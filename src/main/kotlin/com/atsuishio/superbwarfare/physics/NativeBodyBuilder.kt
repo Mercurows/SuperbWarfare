@@ -136,20 +136,43 @@ internal object NativeBodyBuilder {
         tuning: RigidBodyTuning,
         initialRootPosition: Vec3,
         initialRootRotation: Quaternionf,
+    ): PhysicsRigidBody = buildCylinderWheelBody(
+        name = name,
+        hubLocal = wheelPlan.hubLocal,
+        radiusM = wheelPlan.radiusM,
+        halfWidthM = wheelPlan.halfWidthM,
+        massKg = wheelPlan.massKg,
+        host = host,
+        tuning = tuning,
+        initialRootPosition = initialRootPosition,
+        initialRootRotation = initialRootRotation,
+    )
+
+    /** 构造沿局部 X 轴对齐的独立圆柱轮体刚体（轮式车轮与履带负重轮/主动轮/诱导轮共用）。 */
+    fun buildCylinderWheelBody(
+        name: String,
+        hubLocal: Vector3d,
+        radiusM: Float,
+        halfWidthM: Float,
+        massKg: Float,
+        host: PhysicsHost,
+        tuning: RigidBodyTuning,
+        initialRootPosition: Vec3,
+        initialRootRotation: Quaternionf,
     ): PhysicsRigidBody {
         val shape = CylinderCollisionShape(
-            wheelPlan.radiusM,
-            wheelPlan.halfWidthM * 2f,
+            radiusM,
+            halfWidthM * 2f,
             PhysicsSpace.AXIS_X,
         )
-        val native = PhysicsRigidBody(shape, wheelPlan.massKg)
+        val native = PhysicsRigidBody(shape, massKg)
         configureCommonRigidBody(native, name, host, tuning)
-        val safeRadius = minOf(tuning.ccdSweptSphereRadius, (wheelPlan.radiusM * 0.45f).coerceAtLeast(0.02f))
+        val safeRadius = minOf(tuning.ccdSweptSphereRadius, (radiusM * 0.45f).coerceAtLeast(0.02f))
         native.ccdMotionThreshold = tuning.ccdMotionThreshold
         native.ccdSweptSphereRadius = safeRadius
 
         val rotatedHub = initialRootRotation.rotate(
-            Vec3(wheelPlan.hubLocal.x, wheelPlan.hubLocal.y, wheelPlan.hubLocal.z)
+            Vec3(hubLocal.x, hubLocal.y, hubLocal.z)
         )
         val worldHub = initialRootPosition.add(rotatedHub)
         native.setPhysicsLocationDp(Vec3d(worldHub.x, worldHub.y, worldHub.z))

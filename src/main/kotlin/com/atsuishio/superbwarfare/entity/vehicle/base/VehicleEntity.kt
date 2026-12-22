@@ -609,23 +609,19 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     open fun getTurretYawO(index: Int): Float = getTurret(index)?.yawO ?: 0f
 
-    /** 渲染/脚本用插值角度（物理托管主炮塔优先返回 60 Hz 物理权威角，保证 fh_77bw.js 等脚本与物理炮管严丝合缝） */
+    /** 渲染/脚本用插值角度（物理托管炮塔优先返回 60 Hz 物理权威角，保证 fh_77bw.js 等脚本与物理炮管严丝合缝） */
     open fun getTurretYaw(index: Int, partialTicks: Float): Float {
         val turret = getTurret(index) ?: return 0f
-        if (turret === mainTurretRuntime()) {
-            VehiclePhysics.articulationState(this, partialTicks)?.let {
-                return Math.toDegrees(it.turretYawRad.toDouble()).toFloat()
-            }
+        VehiclePhysics.articulationState(this, turret.def.id, partialTicks)?.let {
+            return Math.toDegrees(it.turretYawRad.toDouble()).toFloat()
         }
         return Mth.lerp(partialTicks, turret.yawO, turret.yaw)
     }
 
     open fun getTurretPitch(index: Int, partialTicks: Float): Float {
         val turret = getTurret(index) ?: return 0f
-        if (turret === mainTurretRuntime()) {
-            VehiclePhysics.articulationState(this, partialTicks)?.let {
-                return Math.toDegrees(it.barrelPitchRad.toDouble()).toFloat()
-            }
+        VehiclePhysics.articulationState(this, turret.def.id, partialTicks)?.let {
+            return Math.toDegrees(it.barrelPitchRad.toDouble()).toFloat()
         }
         return Mth.lerp(partialTicks, turret.pitchO, turret.pitch)
     }

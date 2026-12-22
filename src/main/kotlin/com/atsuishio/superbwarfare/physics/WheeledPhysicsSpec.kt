@@ -20,24 +20,40 @@ import kotlin.math.sqrt
 /**
  * 轮式载具的原生 Spark 准入白名单与材质标定。
  *
- * 当前已准入民用皮卡及全部 3 款武装皮卡变体（重机枪、火箭炮、陶氏导弹），
- * 其余未迁移轮式载具继续走明确拒绝路径。
+ * 当前已准入全部内置轮式载具（民用/武装皮卡、LAV-150/LAV-25/LAV-AD、卡车、FH-77BW 与轮椅），
+ * 其余未迁移载具继续走明确拒绝路径。
  */
 internal object WheeledPhysicsPolicy {
     const val SODAYO_PICK_UP_ID: String = "superbwarfare:sodayo_pick_up"
     const val SODAYO_PICK_UP_HMG_ID: String = "superbwarfare:sodayo_pick_up_hmg"
     const val SODAYO_PICK_UP_ROCKET_ID: String = "superbwarfare:sodayo_pick_up_rocket"
     const val SODAYO_PICK_UP_TOW_ID: String = "superbwarfare:sodayo_pick_up_tow"
+    const val LAV_150_ID: String = "superbwarfare:lav_150"
+    const val LAV_25_ID: String = "superbwarfare:lav_25"
+    const val LAV_AD_ID: String = "superbwarfare:lav_ad"
+    const val TRUCK_ID: String = "superbwarfare:truck"
+    const val FH_77BW_ID: String = "superbwarfare:fh_77bw"
+    const val WHEEL_CHAIR_ID: String = "superbwarfare:wheel_chair"
 
-    /** 车载轻型武器站/炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
+    /** 车载主武器站/主炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
     const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
     const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
+
+    /** 车载副炮塔/遥控武器站占整车质量的比例（偏航座 1% + 俯仰枪械 0.5%）。 */
+    const val SECONDARY_TURRET_MASS_FRACTION: Float = 0.01f
+    const val SECONDARY_BARREL_MASS_FRACTION: Float = 0.005f
 
     private val ADMITTED_IDS: Set<String> = setOf(
         SODAYO_PICK_UP_ID,
         SODAYO_PICK_UP_HMG_ID,
         SODAYO_PICK_UP_ROCKET_ID,
         SODAYO_PICK_UP_TOW_ID,
+        LAV_150_ID,
+        LAV_25_ID,
+        LAV_AD_ID,
+        TRUCK_ID,
+        FH_77BW_ID,
+        WHEEL_CHAIR_ID,
     )
 
     fun admittedIds(): Set<String> = ADMITTED_IDS
@@ -48,7 +64,15 @@ internal object WheeledPhysicsPolicy {
         if (registryId == null || !admits(registryId)) return null
         if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
         val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
-        return WheeledPhysicsProfile.standard(registryId, massKg)
+        return when (registryId) {
+            WHEEL_CHAIR_ID -> WheeledPhysicsProfile(
+                vehicleId = registryId,
+                massKg = massKg,
+                stepHeightM = WheeledPhysicsProfile.WHEEL_CHAIR_STEP_HEIGHT_M,
+                wheelChair = true,
+            )
+            else -> WheeledPhysicsProfile.standard(registryId, massKg)
+        }
     }
 
     /**
@@ -80,6 +104,8 @@ internal data class WheeledPhysicsProfile(
     val massKg: Float,
     /** 允许平滑攀爬的最大台阶高度（米）；超出该高度的立面由 `ClimbWall` 水平阻挡。 */
     val stepHeightM: Float = DEFAULT_STEP_HEIGHT_M,
+    /** 是否为轮椅类轻型电驱跳跃/自平衡载具。 */
+    val wheelChair: Boolean = false,
 ) {
     init {
         require(vehicleId.isNotBlank())
@@ -89,6 +115,7 @@ internal data class WheeledPhysicsProfile(
 
     companion object {
         const val DEFAULT_STEP_HEIGHT_M: Float = 2.05f
+        const val WHEEL_CHAIR_STEP_HEIGHT_M: Float = 1.05f
 
         fun standard(vehicleId: String, massKg: Float): WheeledPhysicsProfile? {
             if (vehicleId.isBlank() || !massKg.isFinite() || massKg <= 0f) return null
@@ -135,6 +162,7 @@ internal data class NativeWheeledPlan(
     val wheelFriction: Float,
     val maxSteerRad: Float,
     val gravity: Double = 9.81,
+    val wheelChair: Boolean = false,
 ) {
     val bodyCount: Int get() = 1 + wheels.size
     val jointCount: Int get() = wheels.size
@@ -250,10 +278,10 @@ internal data class NativeWheeledPlan(
                 val steerable = steering?.steered?.contains(idx) ?: station.steerable
                 val driven = settings.wheelDrive.drives(hub.z >= splitZ, station.driven)
 
-                val staticLoadN = staticLoads[idx].coerceAtLeast(50.0)
+                val staticLoadN = staticLoads[idx].coerceAtLeast(5.0)
                 val cornerMassKg = staticLoadN / gravity
                 val omega = 2.0 * PI * suspensionFreqHz
-                val defaultStiffness = (cornerMassKg * omega * omega).coerceIn(2_000.0, 2.0e7)
+                val defaultStiffness = (cornerMassKg * omega * omega).coerceIn(200.0, 2.0e7)
                 val criticalDamping = 2.0 * sqrt(defaultStiffness * cornerMassKg)
                 val defaultStaticSag = (staticLoadN / defaultStiffness).coerceIn(0.02, travelDownM * 0.60)
                 val defaults = CornerSuspensionDefaults(
@@ -300,11 +328,13 @@ internal data class NativeWheeledPlan(
             if (wheels.none { it.driven }) return null
 
             val driveRadiusM = wheels.filter { it.driven }.map { it.radiusM.toDouble() }.average()
+            val isWheelChair = profile.wheelChair || settings.canJump
             val transmissionSpec = GroundTransmissionResolver.resolve(
                 config = settings.transmission,
                 vehicleMassKg = totalMassKg.toDouble(),
                 driveWheelRadiusM = driveRadiusM,
                 isTracked = false,
+                isElectricDefault = isWheelChair,
                 defaultMaxForwardSpeedMps = defaultMaxForwardSpeedMps,
                 defaultMaxReverseSpeedMps = defaultMaxReverseSpeedMps,
                 gravity = gravity,
@@ -319,6 +349,7 @@ internal data class NativeWheeledPlan(
                 wheelFriction = wheelFriction,
                 maxSteerRad = maxSteerRad,
                 gravity = gravity,
+                wheelChair = isWheelChair,
             )
         }
     }

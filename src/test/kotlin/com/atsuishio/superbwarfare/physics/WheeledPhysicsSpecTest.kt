@@ -17,30 +17,36 @@ import org.junit.jupiter.api.Test
 
 class WheeledPhysicsSpecTest {
     @Test
-    fun `policy admits civilian and all three armed pickups and rejects unmigrated vehicles`() {
+    fun `policy admits all built-in wheeled vehicles and rejects unmigrated vehicles`() {
         val admitted = listOf(
             "superbwarfare:sodayo_pick_up",
             "superbwarfare:sodayo_pick_up_hmg",
             "superbwarfare:sodayo_pick_up_rocket",
             "superbwarfare:sodayo_pick_up_tow",
+            "superbwarfare:lav_150",
+            "superbwarfare:lav_25",
+            "superbwarfare:lav_ad",
+            "superbwarfare:truck",
+            "superbwarfare:fh_77bw",
+            "superbwarfare:wheel_chair",
         )
         assertEquals(admitted.toSet(), WheeledPhysicsPolicy.admittedIds())
         for (id in admitted) {
-            assertTrue(WheeledPhysicsPolicy.admits(id), "预期应准入皮卡系列：$id")
-            val profile = WheeledPhysicsPolicy.profileFor(id, 3f)
+            assertTrue(WheeledPhysicsPolicy.admits(id), "预期应准入内置轮式载具：$id")
+            val authoredTonnes = if (id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID) 0.03f else 3f
+            val profile = WheeledPhysicsPolicy.profileFor(id, authoredTonnes)
             assertNotNull(profile)
-            assertEquals(3_000f, profile!!.massKg, 1e-3f)
-            assertEquals(2.05f, profile.stepHeightM, 1e-4f)
+            assertEquals(authoredTonnes * 1000f, profile!!.massKg, 1e-2f)
+            val expectedStep = if (id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID) 1.05f else 2.05f
+            assertEquals(expectedStep, profile.stepHeightM, 1e-4f)
+            assertEquals(id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID, profile.wheelChair)
         }
-        assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:truck"))
-        assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:lav_150"))
-        assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:wheel_chair"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:bradley"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:m_1a_2"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:a_10a"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:mk_42"))
         assertFalse(WheeledPhysicsPolicy.admits(null))
-        assertNull(WheeledPhysicsPolicy.profileFor("superbwarfare:truck", 5f))
+        assertNull(WheeledPhysicsPolicy.profileFor("superbwarfare:bradley", 25f))
     }
 
     @Test
@@ -320,5 +326,237 @@ class WheeledPhysicsSpecTest {
         assertTrue(free.freePitchDampingNmsPerRad > 1f, "自由俯仰阻尼应为正值: ${free.freePitchDampingNmsPerRad}")
         assertEquals(pivot, free.barrel.massCenter)
         assertEquals(barrel.boxes, free.barrel.boxes)
+    }
+
+    @Test
+    fun `lav_25 8x8 plan steers front two axles drives all 8 wheels and conserves 16t mass`() {
+        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.LAV_25_ID, 16f)!!
+        val referenceRoot = Vector3d(0.0, 2.35 * 0.5 - 0.376, 0.25)
+        val hullBoxes = listOf(
+            NativeHullBox(Vector3d(0.0, 1.55, 0.0), Vector3d(1.1, 0.75, 2.9), Quaterniond()),
+        )
+        val axleZ = listOf(2.21, 0.843, -0.85, -2.27)
+        val stations = buildList {
+            axleZ.forEachIndexed { idx, z ->
+                for (side in listOf(WheelSide.LEFT, WheelSide.RIGHT)) {
+                    val x = if (side == WheelSide.LEFT) 1.367 else -1.367
+                    val rootPos = Vec3(x, 0.625, z)
+                    add(
+                        WheelStationSpec(
+                            index = idx,
+                            side = side,
+                            role = WheelRole.SUPPORT,
+                            center = rootPos.subtract(referenceRoot.x, referenceRoot.y, referenceRoot.z),
+                            radius = 0.625,
+                            halfWidth = 0.273,
+                            halfLength = 0.625,
+                            contactRadius = 0.625,
+                            driven = null,
+                        )
+                    )
+                }
+            }
+        }
+        val turretMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
+        val barrelMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+        val plan = NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = stations,
+            referenceRoot = referenceRoot,
+            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
+            reservedExtraMassKg = turretMassKg + barrelMassKg,
+            additionalMassPoints = listOf(
+                Vector3d(0.0, 2.8, -1.1) to turretMassKg,
+                Vector3d(0.0, 2.9, -0.2) to barrelMassKg,
+            ),
+        )!!
+        assertEquals(9, plan.bodyCount)
+        assertEquals(8, plan.jointCount)
+        assertEquals(16_000f, plan.totalMassKg + turretMassKg + barrelMassKg, 1e-1f)
+        // 8x8 四轴布局：前两轴（index 0, 1）共 4 轮转向，后两轴（index 2, 3）固定，全 8 轮驱动
+        assertEquals(4, plan.wheels.count { it.steerable })
+        assertTrue(plan.wheels.filter { it.index <= 1 }.all { it.steerable })
+        assertTrue(plan.wheels.filter { it.index >= 2 }.none { it.steerable })
+        assertTrue(plan.wheels.all { it.driven })
+        assertEquals(16_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 2.0)
+    }
+
+    @Test
+    fun `truck 6x4 100t plan conserves heavy mass and resolves 7-gear transmission`() {
+        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.TRUCK_ID, 100f)!!
+        val referenceRoot = Vector3d(0.0, 1.5 - 0.525, 0.71875)
+        val hullBoxes = listOf(
+            NativeHullBox(Vector3d(0.0, 1.6, 0.5), Vector3d(1.25, 0.85, 4.4), Quaterniond()),
+        )
+        val axleSpecs = listOf(
+            Triple(0, 3.20, false),
+            Triple(1, -1.06, null),
+            Triple(2, -2.26, null),
+        )
+        val stations = buildList {
+            for ((idx, z, driven) in axleSpecs) {
+                for (side in listOf(WheelSide.LEFT, WheelSide.RIGHT)) {
+                    val x = if (side == WheelSide.LEFT) 1.02 else -1.02
+                    val rootPos = Vec3(x, 0.54, z)
+                    add(
+                        WheelStationSpec(
+                            index = idx,
+                            side = side,
+                            role = WheelRole.SUPPORT,
+                            center = rootPos.subtract(referenceRoot.x, referenceRoot.y, referenceRoot.z),
+                            radius = 0.551,
+                            halfWidth = 0.27,
+                            halfLength = 0.551,
+                            contactRadius = 0.551,
+                            driven = driven,
+                        )
+                    )
+                }
+            }
+        }
+        val tx = GroundTransmissionConfig(
+            driveKind = GroundDriveKind.WHEELED,
+            enginePowerKw = 4600.0,
+            forwardGears = listOf(6.2, 4.45, 3.2, 2.3, 1.68, 1.25, 0.96),
+            reverseGears = listOf(3.5, 1.46),
+            maxForwardSpeedMps = 28.5,
+            maxReverseSpeedMps = 16.5,
+        )
+        val plan = NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = stations,
+            referenceRoot = referenceRoot,
+            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All, transmission = tx),
+        )!!
+        assertEquals(7, plan.bodyCount)
+        assertEquals(6, plan.jointCount)
+        assertEquals(100_000f, plan.totalMassKg, 1e-1f)
+        assertEquals(2, plan.wheels.count { it.steerable })
+        assertEquals(4, plan.wheels.count { it.driven })
+        assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
+        assertTrue(plan.wheels.filter { it.index > 0 }.all { !it.steerable && it.driven })
+        assertEquals(7, plan.transmissionSpec.forwardGears.size)
+        assertEquals(100_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 5.0)
+        assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM in 500_000.0..5_000_000.0 })
+    }
+
+    @Test
+    fun `fh_77bw dual-turret 6x6 conserves 26t mass and treats body parent as hull`() {
+        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.FH_77BW_ID, 26f)!!
+        val mainDef = com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo().apply {
+            id = "main"
+            parent = ""
+        }
+        val hmgDef = com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo().apply {
+            id = "hmg"
+            parent = "body"
+        }
+        val dummyGeom = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretGeometry(Vec3.ZERO, Vec3(0.0, 0.5, 0.0), 0f, 0f)
+        val ordered = VehiclePhysics.orderTurretsForAssembly(
+            listOf(
+                com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime(mainDef) { dummyGeom },
+                com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime(hmgDef) { dummyGeom },
+            )
+        )
+        assertEquals(2, ordered.size)
+        assertEquals("main", ordered[0].first.def.id)
+        assertNull(ordered[0].second)
+        assertEquals("hmg", ordered[1].first.def.id)
+        assertNull(ordered[1].second, "parent='body' 应解析为车体挂载（null），而非不存在的炮塔 Id")
+
+        val referenceRoot = Vector3d(0.0, 2.0 - 0.7625, 1.0)
+        val hullBoxes = listOf(
+            NativeHullBox(Vector3d(0.0, 1.9, 0.0), Vector3d(1.8, 0.85, 5.5), Quaterniond()),
+        )
+        val stations = buildList {
+            for ((idx, z) in listOf(0 to 5.725, 1 to -2.572, 2 to -4.634)) {
+                for (side in listOf(WheelSide.LEFT, WheelSide.RIGHT)) {
+                    val x = if (side == WheelSide.LEFT) 1.81 else -1.81
+                    val rootPos = Vec3(x, 0.96875, z)
+                    add(
+                        WheelStationSpec(
+                            index = idx,
+                            side = side,
+                            role = WheelRole.SUPPORT,
+                            center = rootPos.subtract(referenceRoot.x, referenceRoot.y, referenceRoot.z),
+                            radius = 0.96875,
+                            halfWidth = 0.5,
+                            halfLength = 0.96875,
+                            contactRadius = 0.96875,
+                            driven = null,
+                        )
+                    )
+                }
+            }
+        }
+        val mainTMass = profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
+        val mainBMass = profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+        val hmgTMass = profile.massKg * WheeledPhysicsPolicy.SECONDARY_TURRET_MASS_FRACTION
+        val hmgBMass = profile.massKg * WheeledPhysicsPolicy.SECONDARY_BARREL_MASS_FRACTION
+        val totalTurretMass = mainTMass + mainBMass + hmgTMass + hmgBMass
+        val plan = NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = stations,
+            referenceRoot = referenceRoot,
+            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
+            reservedExtraMassKg = totalTurretMass,
+            additionalMassPoints = listOf(
+                Vector3d(0.0, 2.5, -6.38) to mainTMass,
+                Vector3d(0.0, 3.0, -4.5) to mainBMass,
+                Vector3d(-0.74, 4.7, 4.65) to hmgTMass,
+                Vector3d(-0.55, 5.0, 4.67) to hmgBMass,
+            ),
+        )!!
+        assertEquals(7, plan.bodyCount)
+        assertEquals(6, plan.jointCount)
+        assertEquals(26_000f, plan.totalMassKg + totalTurretMass, 1e-1f)
+        assertEquals(2, plan.wheels.count { it.steerable })
+        assertEquals(6, plan.wheels.count { it.driven })
+        assertEquals(26_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 3.0)
+    }
+
+    @Test
+    fun `wheel_chair 30kg rigid electric plan conserves mass and enables wheelChair mode`() {
+        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.WHEEL_CHAIR_ID, 0.03f)!!
+        assertTrue(profile.wheelChair)
+        assertEquals(1.05f, profile.stepHeightM, 1e-4f)
+        val referenceRoot = Vector3d(0.0, 0.5, 0.0)
+        val hullBoxes = listOf(
+            NativeHullBox(Vector3d(0.0, 0.67, 0.08), Vector3d(0.45, 0.25, 0.49), Quaterniond()),
+        )
+        val stations = listOf(
+            WheelStationSpec(0, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(0.431, 0.173 - 0.5, 0.5875), 0.1645, 0.12, 0.1645, contactRadius = 0.1645, driven = false),
+            WheelStationSpec(0, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-0.431, 0.173 - 0.5, 0.5875), 0.1645, 0.12, 0.1645, contactRadius = 0.1645, driven = false),
+            WheelStationSpec(1, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(0.51, 0.5656 - 0.5, -0.3125), 0.5656, 0.08, 0.5656, contactRadius = 0.5656, driven = true),
+            WheelStationSpec(1, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-0.51, 0.5656 - 0.5, -0.3125), 0.5656, 0.08, 0.5656, contactRadius = 0.5656, driven = true),
+        )
+        val tx = GroundTransmissionConfig(
+            driveKind = GroundDriveKind.ELECTRIC_DIRECT,
+            enginePowerKw = 3.6,
+            peakTorqueNm = 26.0,
+            forwardGears = listOf(1.0),
+            reverseGears = listOf(1.0),
+            maxForwardSpeedMps = 19.0,
+            maxReverseSpeedMps = 10.5,
+        )
+        val plan = NativeWheeledPlan.build(
+            profile = profile,
+            hullBoxes = hullBoxes,
+            wheelStations = stations,
+            referenceRoot = referenceRoot,
+            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true, transmission = tx),
+        )!!
+        assertTrue(plan.wheelChair)
+        assertEquals(5, plan.bodyCount)
+        assertEquals(4, plan.jointCount)
+        assertEquals(30f, plan.totalMassKg, 1e-2f)
+        assertEquals(GroundDriveKind.ELECTRIC_DIRECT, plan.transmissionSpec.driveKind)
+        assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable })
+        assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
+        assertTrue(plan.wheels.filter { it.index == 1 }.all { !it.steerable && it.driven })
+        assertEquals(30.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 0.5)
     }
 }
