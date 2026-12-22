@@ -1,6 +1,6 @@
 # SBW 物理迁移台账与防漏清单
 
-> **状态：** **Mk42 已推进到服务端原生四刚体、三关节的物理炮塔总成**（2026-12-22，见 §0.0.1、§0.0.2）：`superbwarfare:mk_42` 的车体、偏航炮塔、耳轴与后坐炮管由 `hull→turret` 偏航 `New6Dof`、`turret→trunnion` 俯仰 `New6Dof`、`trunnion→barrel` 独立 `SliderJoint` 滑台串联；开火冲量施加于后坐炮管的实时炮口，复进弹簧阻尼作用于耳轴—炮管之间，每步回读沿耳轴轴线的实测行程与世界位移，并复用现有 `turret`/`barrel` 骨骼计算虚拟耳轴姿态，不修改模型/动画资产。实心弹丸、残骸脱离、通用多炮塔与驾驶输入仍未做，其他内置车型/残骸/附属车型仍明确拒绝。B1-Mk42 根刚体首版证据保留在 §0.0，M0 历史检查点见 §0.1～§0.3。
+> **状态：** **全部 10 款内置固定炮台/防空塔/牵引炮已接入服务端原生物理装配**（2026-12-22，见 §0.0.4）：`superbwarfare:mk_42` 保持四刚体三关节（偏航 `New6Dof` + 俯仰 `New6Dof` + 独立后坐 `SliderJoint`），**客户端已由用户人工验证炮塔可用**；其余 9 款固定炮台（`bl_132`、`mle_1934`、`hpj_11`、`laser_tower`、`annihilator`、`waveforce_tower`、`tow`、`mortar`、`type_63`）已按三刚体两关节（`hull→turret→barrel`，保留原多管/开火动画、后坐冲量直施炮管刚体）泛化接入，自动瞄准/间瞄/迫击炮转向/63 式手轮均已走原生伺服，并在超平坦专用服逐一完成挂接、休眠、伺服转向与摘除验证。轮式、履带、空中、舰船、残骸与附属车型仍明确拒绝；伺服前馈稳定（B3）、平滑高度场消费（B4）尚未开始。B1-Mk42 历史检查点见 §0.0～§0.0.2，上游合并见 §0.0.3，M0 见 §0.1～§0.3。
 >
 > **上游合并与 mesh 地形退场（2026-12-22，见 §0.0.3）：** 已合并 `origin/superbwarfare@4aa1212831`，并继续吸收后续 `origin/superbwarfare@5af461af7a`。冲突按保留 Spark Core 2.0.0 本地物理实现、淘汰旧局部 mesh 地形解决；上游 `WheelTerrainRecovery`、`WheelRampSelection`、`HullPath` 及对旧履带/轮式运行时的补丁未带入，剩余的 mesh 规划/三角面/调试协议与旧坡道配置一并移除。今后地形只走 Spark 2.0 的原生接触/高度场路线，不保留旧网格物理拟态。
 >
@@ -142,6 +142,35 @@
 - **只保留纯几何/表现旁路：** `BeltTerrainProbe.fromWorldPoints` 仅把服务端已同步的世界地形点投影到履带平面，供客户端带路径显示；不读 mesh、不建地形、不生成碰撞。`TrackedCollisionDebug` 只保留碰撞线框 DTO/绘制，不再有地形网格线框。
 - **配置退场：** `VehiclePhysicsSettings.BulletRamps`、`TrackedVehicleDefinition.Terrain`、`CompiledTerrain`/`TrackedTerrainTypes` 与相应校验已移除，现有 JSON 中残留的旧字段不再驱动任何建坡或物理；旧运行时遗留的履带/轮式模块仍为不可用，等待在 Spark 2.0.0 上按原生接触/高度场重写（见 TRACK-05、TERRAIN-01/02/04）。
 - **验证：** `gradle test --offline --console=plain` 成功，7 套件 / 38 测试 / 0 失败 / 0 错误；隔离专用服 `runServer --offline -PdevRunDir=build/mk42-recoil-v2-server` 启动至 `Done`，日志确认既有 Mk42 重新挂接 `bodies=4, joints=3, massesKg=(55260.000, 4912.000, 368.400, 859.600), boxes=(4, 9, 1, 1), recoilBone=barrel, recoilMaxStrokeM=0.550`，随后 RCON `stop` 正常存档退出。未做真实客户端画面/驾驶验收。
+
+### 0.0.4 全量固定炮台原生接入（10 款内置固定炮台/防空塔/牵引炮，2026-12-22）
+
+**结论：** 在 Mk42 四刚体方案已获**用户真实客户端炮塔验证**的基础上，将固定炮台原生装配泛化至全部 10 款内置 `STATIC_TURRET` 车型：`mk_42` 保留四刚体三关节（含独立后坐滑台），其余 9 款（`bl_132`、`mle_1934`、`hpj_11`、`laser_tower`、`annihilator`、`waveforce_tower`、`tow`、`mortar`、`type_63`）采用三刚体两关节（`hull→turret→barrel`），保留原有开火动画并将开火冲量直接施加于 `barrel` 刚体实时炮口。未迁移的轮式、履带、空中、舰船、残骸与附属车型继续由精确白名单拒绝。
+
+**实现落点：**
+
+- `StaticTurretPhysicsSpec.kt`：`StaticTurretPhysicsPolicy` 精确准入 10 款内置固定炮台；仅 `mk_42` 启用 `StaticTurretRecoilConfig`（四刚体滑台），其余 9 款 `recoilConfig=null`（三刚体两关节）；`type_63` 摩擦系数设为 `0.72` 保留牵引推动语义。`resolveServoTorquesNm` 对 Mk42 保持 `200,000 / 350,000 N·m`，对其余 50 kg～2,774 t 炮台按整车质量与可动件力臂缩放，避免轻型迫击炮/陶氏过驱动或巨型炮台力矩不足。新增 `computeInitialTurretMountPoses`，将非零初始偏航/俯仰角（如迫击炮默认 `-70°`）在挂接前预旋转到刚体初始位姿，避免首步落出限位弹跳。
+- `VehicleBody.kt`：`NativeMountSet` 支持可选 `trunnion`/`slideJoint`（3 刚体 2 关节或 4 刚体 3 关节）；修正挂接时 `configureServo` 初始目标角未取负的隐藏缺陷；按最小盒半边夹紧 CCD 扫掠半径；将地形探测最大尺寸上限由 16 m 放宽至 64 m 以覆盖 `annihilator` 巨型底座。
+- `VehiclePhysics.kt`：取消硬编码 `obb_body`/`obb_turret`/`obb_barrel` 与零初角限制，新增 `classifyStaticTurretBoxes` 按骨骼父子层级与显式 OBB 分类（自动过滤 `annihilator` 零厚度平面盒、收录 `type_63` 根坐标双尾撑驻锄、为无 OBB 的 `tow`/`waveforce_tower` 与缺底座 OBB 的 `mortar` 生成接地兜底盒）；客户端 `hasPhysicalBarrelRecoil` 与 `recoilBone` 按是否启用滑台分流，避免覆盖多管炮开火动画。
+- `VehicleEntity.kt` / `Mk42Entity.kt` / `VehicleWeaponUtils.kt` / `MortarEntity.kt` / `Type63Entity.kt` / `SbwTestCommand.kt`：`VehicleEntity.usesQuaternionBody()` 与 `isLocalPilot()` 统一按 `VehiclePhysics.supportsPhysics(this)` 生效（涵盖共享 `VehicleEntity` 的 `hpj_11`/`laser_tower`/`waveforce_tower`）；`refreshBoundsMode()` 仅对有 OBB 声明的物理载具开启 `physicsBoundsOnly`，保证无 OBB 的 `tow`/`waveforce_tower` 继续走实体 AABB 选中与交互，同时由 `suppressVanillaBodyCollision()` 屏蔽原版推挤；`VehicleWeaponUtils.aimTurretLocal` 路由至原生伺服，打通防空塔自动瞄准、火炮间瞄与 AI 炮手；`MortarEntity.turn()` 与 `Type63Entity` 手轮目标变化驱动原生伺服；`sbwtest physics status` 支持全部三/四刚体装配并输出车型 ID。
+
+**超平坦专用服逐车型实测证据（2026-12-22，`build/fixed-turret-server`，RCON 逐一召唤、静置休眠、伺服瞄准与清理）：**
+
+| 载具 ID | 质量 (kg) | 刚体/关节 | 底座盒 | 静置与初始角 | 伺服瞄准目标 → 实测 | 附加验证 |
+| --- | ---: | --- | ---: | --- | --- | --- |
+| `mk_42` | 61,400 | 4 / 3 | 4 | `0.00° / 0.09°`，`active=false` | `30 / -25` → `30.00° / -24.92°` | 后坐峰值 `0.1988 m`→回位；用户客户端已验证炮塔可用 |
+| `bl_132` | 300,000 | 3 / 2 | 8 | `0.00° / 0.00°`，`active=false` | `30 / -20` → `30.00° / -20.00°` | Main 后坐冲量正常传导并稳态回正 |
+| `mle_1934` | 100,000 | 3 / 2 | 8 | `0.00° / 0.00°`，`active=false` | `-45 / -20` → `-45.00° / -20.00°` | Main 后坐冲量正常传导并稳态回正 |
+| `hpj_11` | 30,000 | 3 / 2 | 4 | `0.00° / 0.00°`，`active=false` | `60 / -30` → `60.00° / -30.00°` | 含 `obb_radar` 归属炮塔；自动瞄准走原生伺服 |
+| `laser_tower` | 500 | 3 / 2 | 1 | `0.00° / 0.00°`，`active=false` | `90 / -40` → `90.00° / -40.00°` | 转向后重新 `active=false` |
+| `annihilator` | 2,774,000 | 3 / 2 | 8 | `0.00° / 0.00°`，`active=false` | `30 / -25` → `30.00° / -25.00°` | 过滤 2 块零厚度平面盒；2,774 t 底座亚毫米稳态 |
+| `waveforce_tower` | 10,000 | 3 / 2 | 1 | `0.00° / 0.00°`，`active=false` | `-30 / -15` → `-30.00° / -15.00°` | 兜底盒接地稳态并重新休眠 |
+| `tow` | 50 | 3 / 2 | 1 | `0.00° / 0.00°`，`active=false` | `45 / -20` → `45.00° / -20.00°` | 50 kg 轻载稳定不炸飞并重新休眠 |
+| `mortar` | 50 | 3 / 2 | 1 | `0.00° / -70.00°`，`active=false` | `TargetYaw=45`→`45.00°/-70.00°`；`aim 45 -45`→`45.00°/-45.00°` | 非零初始仰角 `-70°` 无弹跳；支持 `TargetYaw` 转向 |
+| `type_63` | 450 | 3 / 2 | 5 | `0.00° / 0.00°`，`active=false` | `10 / -30` → `10.00° / -30.00°` | 2 轮+车轴+2 尾撑驻锄稳态落地；偏航限位 `±15°` |
+| 拒绝门回归 | — | — | — | `m_1a_2`、`turret_wreck` | 召唤首 tick 即丢弃 | 均 `Test failed`，无刚体泄漏 |
+
+> 其余 9 款固定炮台尚待客户端目视与实弹手测；迫击炮/陶氏/63 式的牵引推动、驻锄旋转与开火反冲手感待实机继续微调。
 
 > **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的根刚体历史结果见 §0.0，三刚体原生炮塔阶段见 §0.0.1，当前四刚体含独立后坐滑台状态、改动与证据以 §0.0.2 为准。
 
@@ -549,16 +578,16 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | `truck` | Car/Wheel；Turret 0/Wheel 0；Transmission | 同上 | WHEEL / B4 | 已停用（M0） |
 | `vehicle_assembling_table` | EngineType 缺省；`Physics.Model=Wheeled`、`RigidSuspension`、`CanJump`、Wheel 4 | `WheeledTreeRuntime`（满足准入时），或旧普通刚体 | WHEEL（刚性悬挂/跳车）+ HULL / B4 | 已停用（M0） |
 | `wheel_chair` | WheelChair；`Physics.Model=Wheeled`、`RigidSuspension`、`Transmission`；Wheel 4 | `WheeledTreeRuntime`（满足准入时） | WHEEL-07/08 + HULL / B4 | 已停用（M0） |
-| `annihilator` | Artillery/Fixed；FallbackHull*；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（基线多体空间可用时） | HULL + GUN / B1/B2 | 已停用（M0） |
-| `bl_132` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `hpj_11` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `laser_tower` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `mk_42` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | **B1 根刚体已验证（仅根体/逻辑炮塔；B2 未做）** |
-| `mle_1934` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `mortar` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（迫击炮特殊底座/驻锄接触） | HULL + GUN（可能无后坐滑台）/ B1/B2 | 已停用（M0） |
-| `tow` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（牵引/部署语义核对） | HULL + GUN、`PreserveEntityAngles` / B1/B2 | 已停用（M0） |
-| `waveforce_tower` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 已停用（M0） |
-| `type_63` | JSON 无 EngineType；Type Artillery；Turret 1/Wheel 0 | 由缺省/推导规则决定（待运行时核对，候选静态炮台/旧刚体） | HULL + GUN；先确认基线路径 / B1/B2 | 已停用（M0） |
+| `annihilator` | Artillery/Fixed；FallbackHull*；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（基线多体空间可用时） | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（§0.0.4；待客户端手测） |
+| `bl_132` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（§0.0.4；待客户端手测） |
+| `hpj_11` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（§0.0.4；待客户端手测） |
+| `laser_tower` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（§0.0.4；待客户端手测） |
+| `mk_42` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | **服务端四刚体三关节已验证，客户端炮塔已验证（§0.0.2/§0.0.4）** |
+| `mle_1934` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（§0.0.4；待客户端手测） |
+| `mortar` | Artillery/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（迫击炮特殊底座/驻锄接触） | HULL + GUN（无后坐滑台）/ B1/B2 | 服务端三刚体两关节已验证（初始仰角 `-70°`，§0.0.4；待客户端手测） |
+| `tow` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（牵引/部署语义核对） | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（兜底盒，§0.0.4；待客户端手测） |
+| `waveforce_tower` | Defense/Fixed；Turret 1/Wheel 0 | `StaticTurretTreeRuntime` | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（兜底盒，§0.0.4；待客户端手测） |
+| `type_63` | JSON 无 EngineType；Type Artillery；Turret 1/Wheel 0 | `StaticTurretTreeRuntime`（双轮+双尾撑牵引火炮） | HULL + GUN / B1/B2 | 服务端三刚体两关节已验证（5 底座盒，§0.0.4；待客户端手测） |
 
 > 说明：`air_sheep` 的 `EngineType=AirShip` 在 `VehiclePhysicsRegistry` 中映射为飞艇类，不应因为名字带 sheep 或没有 `Physics.Air` 字段就漏出矩阵；`mortar`、`tow`、`type_63`、`fh_77bw` 等特殊/命名与物理类不一致的车型必须在对应块逐一实机核对，静态推导只作起点。
 
@@ -573,6 +602,7 @@ rg -n 'cn\.solarmoon\.spark_core\.physics\.articulation|MultiBody(Definition|Att
 | 2026-12-22 | **记录物理标定数据来源约定**：明确优先复用现有 JSON 数据；暂缺物理属性先硬编码，由仓库所有者决定后续数据化接入方式 | 仅文档更新，未改代码；按文档约定不重跑编译或测试 |
 | 2026-12-22 | **上游合并与 mesh 地形退场**：合并 `origin/superbwarfare@4aa1212831`；保留本地 Mk42/Spark 2.0 物理实现，删除旧局部 mesh 地形生成、表面、坡道策略、配置校验与调试网格协议，未移植上游旧栈的恢复/坡道补丁 | 离线 `test` 7 套件 / 38 测全过；隔离专用服启动并重新挂接既有 Mk42 四刚体三关节，RCON 正常停服。详见 §0.0.3 |
 | 2026-12-22 | **同步上游建坡更新 `5af461af7a`**：同口径淘汰旧 `TrackedLocalTerrainController`、`WheelRampSelection` 及测试，并删除无调用方的旧网格建坡辅助 `HullPath` | 运行时代码树与上一次已验证树一致；离线 `test` 通过，台账随合并更新 |
+| 2026-12-22 | **全量固定炮台原生接入（10 款）**：记录 Mk42 客户端炮塔已由用户验证；将原生炮塔总成泛化至全部 10 款内置固定炮台/防空塔/牵引炮（支持 3/4 刚体、非零初角预旋、质量/力臂缩放伺服力矩、通用骨骼/显式/兜底 OBB 分类、自动瞄准与手轮/迫击炮伺服路由） | 离线 `test` 7 套件 / 39 测全过；超平坦专用服逐一验证 10 款挂接、休眠、伺服转向与清理，并验证 `m_1a_2`/`turret_wreck` 仍拒绝。详见 §0.0.4 |
 
 ## 附录 D　M0 删除与裁剪清单（2026-12-22）
 

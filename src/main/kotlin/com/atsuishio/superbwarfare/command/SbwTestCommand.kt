@@ -226,14 +226,15 @@ private fun ownedMk42(context: CommandContext<CommandSourceStack>): List<Vehicle
 private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
     val owned = ownedMk42(context)
     if (owned.isEmpty()) {
-        context.source.sendFailure(Component.literal("[SBW physics] no native-root Mk42 session in this dimension"))
+        context.source.sendFailure(Component.literal("[SBW physics] no native physics session in this dimension"))
         return 0
     }
     for (vehicle in owned) {
         val d = VehiclePhysics.diagnostic(vehicle) ?: continue
         val q = d.rotation
         val line = buildString {
-            append("[SBW physics] entity=").append(vehicle.id)
+            append("[SBW physics] type=").append(com.atsuishio.superbwarfare.data.vehicle.VehicleData.getRegistryId(vehicle.type))
+            append(" entity=").append(vehicle.id)
             append(" status=").append(d.status)
             append(" ready=").append(d.ready)
             append(" attached=").append(VehiclePhysics.debugAttached(vehicle))
@@ -244,17 +245,19 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
             append(" hullBoxes=").append(d.boxes)
             append(" bodies=").append(d.bodies)
             append(" joints=").append(d.joints)
-            if (d.bodies == 4) {
+            if (d.bodies >= 3) {
                 append(" yawDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.turretYawRad.toDouble())))
                 append(" pitchDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelPitchRad.toDouble())))
+                append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
+                append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
+            }
+            if (d.bodies >= 4) {
                 append(" recoilM=").append("%.5f".format(java.util.Locale.ROOT, d.barrelRecoilM))
                 append(" recoilVelMps=").append("%.4f".format(java.util.Locale.ROOT, d.barrelRecoilVelMps))
                 append(" barrelLagDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelLagRad.toDouble())))
                 append(" recoilLateralM=").append("%.5f".format(java.util.Locale.ROOT, d.recoilLateralErrorM))
                 append(" recoilAxis=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilAxis.x, d.recoilAxis.y, d.recoilAxis.z)).append(")")
                 append(" recoilShift=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilShiftWorld.x, d.recoilShiftWorld.y, d.recoilShiftWorld.z)).append(")")
-                append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
-                append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
             }
             append(" pos=(").append("%.6f, %.6f, %.6f".format(java.util.Locale.ROOT, d.position.x, d.position.y, d.position.z)).append(")")
             append(" vel=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.velocity.x, d.velocity.y, d.velocity.z)).append(")")

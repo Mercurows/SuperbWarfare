@@ -84,10 +84,20 @@ object VehicleWeaponUtils {
             turret.yaw
         }
         val targetPitch = Math.toDegrees(Math.asin((-local.y).coerceIn(-1.0, 1.0))).toFloat()
-        aimTurretLocal(vehicle, turret, targetYaw, targetPitch)
+        val worldAim = if (shootVec.lengthSqr() > 1.0e-10) shootVec.normalize() else null
+        aimTurretLocal(vehicle, turret, targetYaw, targetPitch, worldAim)
     }
 
-    internal fun aimTurretLocal(vehicle: VehicleEntity, turret: VehicleTurretRuntime, targetYaw: Float, targetPitch: Float) {
+    internal fun aimTurretLocal(
+        vehicle: VehicleEntity,
+        turret: VehicleTurretRuntime,
+        targetYaw: Float,
+        targetPitch: Float,
+        worldAimDir: Vec3? = null,
+    ) {
+        if (!vehicle.level().isClientSide && vehicle.aimPhysicalTurret(turret, targetYaw, targetPitch, worldAimDir)) {
+            return
+        }
         var ySpeed = turret.yawSpeed
         var xSpeed = turret.pitchSpeed
         val (yawLow, yawHigh) = vehicle.turretYawRangeFor(turret)

@@ -317,9 +317,16 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         if (isWreck) return
         if (!lockTurret) return
         val turret = turretRuntime("main")?: return
+        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
+        if (!level().isClientSide && VehiclePhysics.usesPhysicalTurret(this)) {
+            if (kotlin.math.abs(diffY) > 0.05f) {
+                val holdPitch = if (turret.servoTargetActive) turret.servoTargetPitch else turret.pitch
+                aimPhysicalTurret(turret, targetYaw, holdPitch, null)
+            }
+            return
+        }
         val ySpeed = turret.yawSpeed
 
-        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
         val (yawLow, yawHigh) = turretYawRangeFor(turret)
         turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.25f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }

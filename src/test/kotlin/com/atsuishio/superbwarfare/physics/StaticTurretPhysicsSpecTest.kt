@@ -18,18 +18,34 @@ import kotlin.math.sin
 class StaticTurretPhysicsSpecTest {
 
     @Test
-    fun onlyExactMk42RegistryIdIsAdmitted() {
-        assertTrue(StaticTurretPhysicsPolicy.admits("superbwarfare:mk_42"))
-
-        // 其他人操固定炮台、残骸、通用载具及附加模组式命名，不得蹭用 Mk42 的
-        // 原生准入。
-        for (id in listOf(
-            "superbwarfare:hpj_11",
-            "superbwarfare:mle_1934",
+    fun allTenBuiltInFixedTurretsAreAdmittedAndOthersRejected() {
+        val expectedAdmitted = listOf(
+            "superbwarfare:mk_42",
             "superbwarfare:bl_132",
+            "superbwarfare:mle_1934",
+            "superbwarfare:hpj_11",
+            "superbwarfare:laser_tower",
             "superbwarfare:annihilator",
+            "superbwarfare:waveforce_tower",
             "superbwarfare:tow",
+            "superbwarfare:mortar",
             "superbwarfare:type_63",
+        )
+        assertEquals(expectedAdmitted.toSet(), StaticTurretPhysicsPolicy.admittedIds())
+        for (id in expectedAdmitted) {
+            assertTrue(StaticTurretPhysicsPolicy.admits(id), "预期应准入固定炮台：$id")
+            assertEquals(id == "superbwarfare:mk_42", StaticTurretPhysicsPolicy.hasPhysicalRecoilSlide(id))
+        }
+
+        // 未迁移的轮式、履带、空中、舰船、残骸及附加模组命名不得蹭用固定炮台准入。
+        for (id in listOf(
+            "superbwarfare:m_1a_2",
+            "superbwarfare:ztz_99a",
+            "superbwarfare:lav_150",
+            "superbwarfare:truck",
+            "superbwarfare:a_10a",
+            "superbwarfare:ah_6",
+            "superbwarfare:speedboat",
             "superbwarfare:turret_wreck",
             "superbwarfare:vehicle_assembling_table",
             "exampleaddon:mk_42",
@@ -42,34 +58,58 @@ class StaticTurretPhysicsSpecTest {
         }
     }
 
-    private fun mk42AuthoredMassTonnes(): Float {
-        val path = "/data/superbwarfare/sbw/vehicles/mk_42.json"
+    private fun authoredMassTonnes(vehiclePath: String): Float {
+        val path = "/data/superbwarfare/sbw/vehicles/$vehiclePath.json"
         val text = checkNotNull(javaClass.getResourceAsStream(path)).bufferedReader().use { it.readText() }
         return Json.parseToJsonElement(text).jsonObject.getValue("Mass").jsonPrimitive.float
     }
 
     @Test
-    fun mk42ProfileUsesAuthoredTonnesAsKilograms() {
-        val authoredMassTonnes = mk42AuthoredMassTonnes()
-        assertEquals(61.4f, authoredMassTonnes)
-        val profile = StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", authoredMassTonnes)
-        assertNotNull(profile)
-        assertEquals(61_400f, profile!!.massKg, 0.02f)
-        assertEquals("superbwarfare:mk_42", profile.vehicleId)
-        assertTrue(profile.friction > 0f)
-        assertTrue(profile.restitution in 0f..1f)
-        assertTrue(profile.linearDamping in 0f..1f)
-        assertTrue(profile.angularDamping in 0f..1f)
-        assertTrue(profile.linearSleepingThreshold > 0f)
-        assertTrue(profile.angularSleepingThreshold > 0f)
+    fun allFixedTurretProfilesUseAuthoredMassAndScaleServoTorques() {
+        val mk42Mass = authoredMassTonnes("mk_42")
+        assertEquals(61.4f, mk42Mass)
+        val mk42 = StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", mk42Mass)!!
+        assertEquals(61_400f, mk42.massKg, 0.02f)
+        assertNotNull(mk42.recoilConfig)
+        assertEquals(200_000f to 350_000f, StaticTurretPhysicsPolicy.resolveServoTorquesNm(mk42, 3.0, 4.0))
 
         // 总质量随载具数据变化，不再由代码常量固定。
-        val heavier = StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", 70f)
-        assertNotNull(heavier)
-        assertEquals(70_000f, heavier!!.massKg, 0.02f)
+        val heavier = StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", 70f)!!
+        assertEquals(70_000f, heavier.massKg, 0.02f)
         assertNull(StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", 0f))
         assertNull(StaticTurretPhysicsPolicy.profileFor("superbwarfare:mk_42", Float.NaN))
-        assertNull(StaticTurretPhysicsPolicy.profileFor("superbwarfare:hpj_11", 61.4f))
+        assertNull(StaticTurretPhysicsPolicy.profileFor("superbwarfare:m_1a_2", 61.4f))
+
+        // 其余 9 款固定炮台均按 JSON 质量生成三刚体配置，力矩按质量和力臂缩放。
+        for (id in StaticTurretPhysicsPolicy.admittedIds()) {
+            val shortName = id.substringAfter(':')
+            val tonnes = authoredMassTonnes(shortName)
+            val profile = StaticTurretPhysicsPolicy.profileFor(id, tonnes)
+            assertNotNull(profile, "配置缺失：$id")
+            profile!!
+            assertEquals(tonnes * 1000f, profile.massKg, 0.5f)
+            assertTrue(profile.friction > 0f)
+            assertTrue(profile.restitution in 0f..1f)
+            assertTrue(profile.linearDamping in 0f..1f)
+            assertTrue(profile.angularDamping in 0f..1f)
+            assertEquals(id == StaticTurretPhysicsPolicy.MK42_ID, profile.recoilConfig != null)
+            val (yawNm, pitchNm) = StaticTurretPhysicsPolicy.resolveServoTorquesNm(profile, 2.0, 2.0)
+            assertTrue(yawNm >= 250f && yawNm.isFinite())
+            assertTrue(pitchNm >= 400f && pitchNm.isFinite())
+        }
+
+        val mortar = StaticTurretPhysicsPolicy.profileFor("superbwarfare:mortar", authoredMassTonnes("mortar"))!!
+        val (mortarYaw, mortarPitch) = StaticTurretPhysicsPolicy.resolveServoTorquesNm(mortar, 0.6, 0.8)
+        assertEquals(250f, mortarYaw)
+        assertEquals(400f, mortarPitch)
+
+        val annihilator = StaticTurretPhysicsPolicy.profileFor("superbwarfare:annihilator", authoredMassTonnes("annihilator"))!!
+        val (annYaw, annPitch) = StaticTurretPhysicsPolicy.resolveServoTorquesNm(annihilator, 8.0, 7.0)
+        assertTrue(annYaw > 20_000_000f)
+        assertTrue(annPitch > 30_000_000f)
+
+        val type63 = StaticTurretPhysicsPolicy.profileFor("superbwarfare:type_63", authoredMassTonnes("type_63"))!!
+        assertEquals(0.72f, type63.friction)
     }
 
     @Test
@@ -172,8 +212,11 @@ class StaticTurretPhysicsSpecTest {
         assertEquals(61_400f, plan.totalMassKg, 0.02f)
         assertEquals(55_260f, plan.hull.massKg, 0.02f)
         assertEquals(4_912f, plan.turret.massKg, 0.02f)
-        assertEquals(368.4f, plan.trunnion.massKg, 0.02f)
+        assertEquals(368.4f, plan.trunnion!!.massKg, 0.02f)
         assertEquals(859.6f, plan.barrel.massKg, 0.02f)
+        assertEquals(4, plan.bodyCount)
+        assertEquals(3, plan.jointCount)
+        assertTrue(plan.hasRecoilSlide)
         assertNull(plan.yawLowerRad)
         assertNull(plan.yawUpperRad)
         assertEquals(Math.toRadians(-85.0).toFloat(), plan.pitchLowerRad, 1.0e-6f)
@@ -187,9 +230,69 @@ class StaticTurretPhysicsSpecTest {
         assertEquals(38_000f, plan.recoilDampingNsPerM)
         // Bullet 以自身惯量计算四个刚体的惯量，原点必须位于各自碰撞盒的质心。
         assertEquals(1.0, plan.hull.massCenter.y, 1.0e-9)
-        assertEquals(1.5, plan.trunnion.massCenter.y, 1.0e-9)
-        assertEquals(2.0, plan.trunnion.massCenter.z, 1.0e-9)
+        assertEquals(1.5, plan.trunnion!!.massCenter.y, 1.0e-9)
+        assertEquals(2.0, plan.trunnion!!.massCenter.z, 1.0e-9)
         assertEquals(4.0, plan.barrel.massCenter.z, 1.0e-9)
+    }
+
+    @Test
+    fun threeBodyMountPlanWithoutRecoilSlideKeepsMassClosedAndRotatesInitialPose() {
+        val hullBox = NativeHullBox(
+            center = Vector3d(0.0, 0.12, 0.0),
+            halfExtents = Vector3d(0.36, 0.12, 0.36),
+            rotation = Quaterniond(),
+        )
+        val turretBox = NativeHullBox(
+            center = Vector3d(0.0, 0.10, 0.0),
+            halfExtents = Vector3d(0.3, 0.06, 0.3),
+            rotation = Quaterniond(),
+        )
+        val barrelBox = NativeHullBox(
+            center = Vector3d(0.0, 0.20, 0.70),
+            halfExtents = Vector3d(0.1, 0.1, 0.7),
+            rotation = Quaterniond(),
+        )
+        val plan = NativeTurretMountPlan.fromBindBoxes(
+            hullBoxes = listOf(hullBox),
+            turretBoxes = listOf(turretBox),
+            trunnionBoxes = null,
+            barrelBoxes = listOf(barrelBox),
+            totalMassKg = 50f,
+            yawPivot = Vector3d(0.0, 0.0, 0.0),
+            pitchPivot = Vector3d(0.0, 0.20, 0.0),
+            yawRangeDeg = null,
+            pitchRangeDeg = -89f to -20f,
+            initialYawDeg = 30f,
+            initialPitchDeg = -70f,
+            yawTurnDegPerTick = 10f,
+            pitchTurnDegPerTick = 10f,
+            yawMaxTorqueNm = 250f,
+            pitchMaxTorqueNm = 400f,
+        )!!
+        assertEquals(3, plan.bodyCount)
+        assertEquals(2, plan.jointCount)
+        assertFalse(plan.hasRecoilSlide)
+        assertNull(plan.trunnion)
+        assertEquals("", plan.recoilBone)
+        assertEquals(50f, plan.totalMassKg, 0.01f)
+        assertEquals(45f, plan.hull.massKg, 0.01f)
+        assertEquals(4f, plan.turret.massKg, 0.01f)
+        assertEquals(1f, plan.barrel.massKg, 0.01f)
+        assertEquals(Math.toRadians(30.0).toFloat(), plan.initialYawRad, 1.0e-6f)
+        assertEquals(Math.toRadians(-70.0).toFloat(), plan.initialPitchRad, 1.0e-6f)
+
+        val poses = computeInitialTurretMountPoses(plan)
+        assertNull(poses.trunnion)
+        // 验证旋转后的炮管质心通过关节局部枢轴反推回的俯仰铰点与炮塔端完全重合。
+        val pitchPivotOnTurret = Vector3d(plan.pitchPivot).sub(plan.turret.massCenter)
+        val pitchPivotWorldA = Vector3d(poses.turret.centerLocal)
+            .add(poses.turret.rotationLocal.transform(pitchPivotOnTurret, Vector3d()))
+        val pitchPivotOnBarrel = Vector3d(plan.pitchPivot).sub(plan.barrel.massCenter)
+        val pitchPivotWorldB = Vector3d(poses.barrel.centerLocal)
+            .add(poses.barrel.rotationLocal.transform(pitchPivotOnBarrel, Vector3d()))
+        assertEquals(0.0, pitchPivotWorldA.distance(pitchPivotWorldB), 1.0e-9)
+        // 炮管相对炮塔绕 X 的初始仰角应为 -70°，因此炮管质心应抬高到枢轴上方。
+        assertTrue(poses.barrel.centerLocal.y > plan.pitchPivot.y + 0.6)
     }
 
     @Test

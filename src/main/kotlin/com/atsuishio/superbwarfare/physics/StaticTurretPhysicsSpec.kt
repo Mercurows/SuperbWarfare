@@ -5,33 +5,111 @@ import org.joml.Vector3d
 import kotlin.math.abs
 
 /**
- * 固定炮台的准入规则与原生材质硬编码标定。
+ * 固定炮台与牵引火炮的准入规则与原生材质硬编码标定。
  *
- * 这里刻意采用精确白名单，而非引擎类型/类别判断：其他所有固定炮台、火炮实体、
- * 残骸和附加模组载具仍走明确的拒绝路径，直到各自完成原生接入。
- * 除整车质量读取载具数据、角速度/限位读取炮塔数据外，其余物理标定暂留在本文件；
- * 是否接入数据驱动及字段形态留待仓库所有者决定。
+ * 采用精确白名单覆盖全部 10 款内置固定炮台/防空塔/牵引炮；其余轮式、履带、空中、
+ * 舰船、残骸和附加模组载具仍走明确的拒绝路径，直到各自完成原生接入。
+ * 除整车质量读取载具数据、角速度/限位与初始指向读取炮塔数据、碰撞盒读取 OBB/模型外，
+ * 其余物理标定暂留在本文件；是否接入数据驱动及字段形态留待仓库所有者决定。
  */
 internal object StaticTurretPhysicsPolicy {
     const val MK42_ID: String = "superbwarfare:mk_42"
+    const val BL132_ID: String = "superbwarfare:bl_132"
+    const val MLE1934_ID: String = "superbwarfare:mle_1934"
+    const val HPJ11_ID: String = "superbwarfare:hpj_11"
+    const val LASER_TOWER_ID: String = "superbwarfare:laser_tower"
+    const val ANNIHILATOR_ID: String = "superbwarfare:annihilator"
+    const val WAVEFORCE_TOWER_ID: String = "superbwarfare:waveforce_tower"
+    const val TOW_ID: String = "superbwarfare:tow"
+    const val MORTAR_ID: String = "superbwarfare:mortar"
+    const val TYPE63_ID: String = "superbwarfare:type_63"
+
     const val HULL_BONE: String = "obb_body"
     const val TURRET_BONE: String = "obb_turret"
     const val CRADLE_BONE: String = "obb_barrel"
     const val RECOIL_RENDER_BONE: String = "barrel"
 
-    private val ADMITTED_IDS: Set<String> = setOf(MK42_ID)
+    private val ADMITTED_IDS: Set<String> = setOf(
+        MK42_ID,
+        BL132_ID,
+        MLE1934_ID,
+        HPJ11_ID,
+        LASER_TOWER_ID,
+        ANNIHILATOR_ID,
+        WAVEFORCE_TOWER_ID,
+        TOW_ID,
+        MORTAR_ID,
+        TYPE63_ID,
+    )
+
+    fun admittedIds(): Set<String> = ADMITTED_IDS
 
     fun admits(registryId: String?): Boolean = registryId != null && registryId in ADMITTED_IDS
 
+    /** 仅单管滑动后坐火炮启用独立的耳轴—炮管滑台关节；多管交替或无后坐武器走三刚体两关节。 */
+    fun hasPhysicalRecoilSlide(registryId: String?): Boolean = registryId == MK42_ID
+
     fun profileFor(registryId: String?, authoredMassTonnes: Float): StaticTurretPhysicsProfile? {
-        if (registryId != MK42_ID) return null
+        if (registryId == null || !admits(registryId)) return null
         if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
-        return StaticTurretPhysicsProfile.mk42(VehiclePhysicsUnits.massKg(authoredMassTonnes))
+        val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
+        return when (registryId) {
+            MK42_ID -> StaticTurretPhysicsProfile.mk42(massKg)
+            TYPE63_ID -> StaticTurretPhysicsProfile.generic(
+                vehicleId = registryId,
+                massKg = massKg,
+                friction = 0.72f,
+            )
+            else -> StaticTurretPhysicsProfile.generic(
+                vehicleId = registryId,
+                massKg = massKg,
+            )
+        }
+    }
+
+    /**
+     * 按整车质量与可动件尺度换算偏航/俯仰伺服的默认最大力矩（N·m）。
+     * Mk42 沿用已标定的 200,000 / 350,000 N·m；其余 50 kg～2,774 t 炮台按质量与力臂等比缩放，
+     * 避免小质量迫击炮/陶氏因力矩过大炸飞，也避免巨型炮台因力矩不足无法抬管。
+     */
+    fun resolveServoTorquesNm(
+        profile: StaticTurretPhysicsProfile,
+        turretReachM: Double,
+        barrelReachM: Double,
+    ): Pair<Float, Float> {
+        if (profile.vehicleId == MK42_ID) {
+            return profile.yawServoMaxTorqueNm to profile.pitchServoMaxTorqueNm
+        }
+        val turretScale = (turretReachM.coerceAtLeast(0.0) / 2.5).coerceAtLeast(1.0).toFloat()
+        val barrelScale = (barrelReachM.coerceAtLeast(0.0) / 2.5).coerceAtLeast(1.0).toFloat()
+        val yawTorque = maxOf(250f, profile.yawServoMaxTorqueNm * turretScale)
+        val pitchTorque = maxOf(400f, profile.pitchServoMaxTorqueNm * barrelScale)
+        return yawTorque to pitchTorque
     }
 }
 
 /**
- * 某型建模炮台的原生材质参数。距离单位为方块/米，质量单位为千克，角度单位为弧度，
+ * 独立耳轴—炮管后坐滑台的静态参数配置；为 null 时表示三刚体两关节装配（无滑台）。
+ */
+internal data class StaticTurretRecoilConfig(
+    /** 俯仰总成质量中分配给耳轴（非后坐段）的比例，其余归后坐炮管。 */
+    val trunnionShareOfPitchAssembly: Float = 0.30f,
+    val recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
+    val maxStrokeM: Float = 0.55f,
+    val stiffnessNPerM: Float = 360_000f,
+    val dampingNsPerM: Float = 38_000f,
+) {
+    init {
+        require(trunnionShareOfPitchAssembly.isFinite() && trunnionShareOfPitchAssembly > 0f && trunnionShareOfPitchAssembly < 1f)
+        require(recoilBone.isNotBlank())
+        require(maxStrokeM.isFinite() && maxStrokeM > 0f)
+        require(stiffnessNPerM.isFinite() && stiffnessNPerM > 0f)
+        require(dampingNsPerM.isFinite() && dampingNsPerM >= 0f)
+    }
+}
+
+/**
+ * 某型固定炮台的原生材质参数。距离单位为方块/米，质量单位为千克，角度单位为弧度，
  * 阻尼值为 Bullet 使用的无量纲线性/角阻尼系数。
  */
 internal data class StaticTurretPhysicsProfile(
@@ -45,19 +123,25 @@ internal data class StaticTurretPhysicsProfile(
     val angularSleepingThreshold: Float,
     val ccdMotionThreshold: Float,
     val ccdSweptSphereRadius: Float,
-    /** 偏航、俯仰伺服的最大输出力矩（N·m）。 */
+    /** 偏航、俯仰伺服的基准最大输出力矩（N·m）。 */
     val yawServoMaxTorqueNm: Float = 200_000f,
     val pitchServoMaxTorqueNm: Float = 350_000f,
-    /** 炮塔与俯仰架占整车质量的比例；其余归车体。固定炮台的底座质量远大于可动部分。 */
+    /** 偏航炮塔与整个俯仰炮械各占整车质量的比例；其余归车体。 */
     val turretMassFraction: Float = 0.08f,
-    /** 耳轴（俯仰摇架）与独立后坐炮管各占整车质量的比例；其余归车体。 */
-    val trunnionMassFraction: Float = 0.006f,
-    val barrelMassFraction: Float = 0.014f,
-    /** 炮管相对耳轴的向后最大行程、复进弹簧刚度与阻尼，暂为 Mk42 硬编码标定。 */
-    val recoilMaxStrokeM: Float = 0.55f,
-    val recoilStiffnessNPerM: Float = 360_000f,
-    val recoilDampingNsPerM: Float = 38_000f,
+    val barrelAssemblyMassFraction: Float = 0.02f,
+    /** 非空时启用四刚体三关节独立后坐滑台。 */
+    val recoilConfig: StaticTurretRecoilConfig? = null,
 ) {
+    val trunnionMassFraction: Float
+        get() = recoilConfig?.let { barrelAssemblyMassFraction * it.trunnionShareOfPitchAssembly } ?: 0f
+
+    val barrelMassFraction: Float
+        get() = barrelAssemblyMassFraction - trunnionMassFraction
+
+    val recoilMaxStrokeM: Float get() = recoilConfig?.maxStrokeM ?: 0f
+    val recoilStiffnessNPerM: Float get() = recoilConfig?.stiffnessNPerM ?: 0f
+    val recoilDampingNsPerM: Float get() = recoilConfig?.dampingNsPerM ?: 0f
+
     init {
         require(vehicleId.isNotBlank())
         require(massKg.isFinite() && massKg > 0f)
@@ -72,23 +156,19 @@ internal data class StaticTurretPhysicsProfile(
         require(yawServoMaxTorqueNm.isFinite() && yawServoMaxTorqueNm > 0f)
         require(pitchServoMaxTorqueNm.isFinite() && pitchServoMaxTorqueNm > 0f)
         require(turretMassFraction.isFinite() && turretMassFraction > 0f)
-        require(trunnionMassFraction.isFinite() && trunnionMassFraction > 0f)
-        require(barrelMassFraction.isFinite() && barrelMassFraction > 0f)
-        require(turretMassFraction + trunnionMassFraction + barrelMassFraction < 1f)
-        require(recoilMaxStrokeM.isFinite() && recoilMaxStrokeM > 0f)
-        require(recoilStiffnessNPerM.isFinite() && recoilStiffnessNPerM > 0f)
-        require(recoilDampingNsPerM.isFinite() && recoilDampingNsPerM >= 0f)
+        require(barrelAssemblyMassFraction.isFinite() && barrelAssemblyMassFraction > 0f)
+        require(turretMassFraction + barrelAssemblyMassFraction < 1f)
     }
 
     companion object {
+        private const val BASE_YAW_TORQUE_PER_KG = 200_000f / 61_400f
+        private const val BASE_PITCH_TORQUE_PER_KG = 350_000f / 61_400f
+
         /**
          * 除整车质量外，Mk42 的其余物理标定暂硬编码，待仓库所有者决定如何接入数据驱动。
          * 总质量由载具 JSON 的 `Mass` 换算后传入；车体 90%、偏航炮塔 8%，
          * 原合并的俯仰架/炮管 2% 再按旧组合约定拆为耳轴 0.6%、后坐炮管 1.4%；
-         * 偏航/俯仰伺服上限初调为 200000/350000 N·m。弹簧阻尼与最大行程沿用
-         * 同一套暂定标定，拆分后以实测重新核对。摩擦系数刻意高于通用移动载具，
-         * 让落地部署的固定炮台在常规转动与冲量下保持稳定。这里的比例和力矩是原生
-         * 实测得到的初始标定值，并非旧 `StaticTurretSpec` 稳定器的移植。
+         * 偏航/俯仰伺服上限初调为 200000/350000 N·m。
          */
         fun mk42(massKg: Float): StaticTurretPhysicsProfile? {
             if (!massKg.isFinite() || massKg <= 0f) return null
@@ -103,22 +183,62 @@ internal data class StaticTurretPhysicsProfile(
                 angularSleepingThreshold = 0.05f,
                 ccdMotionThreshold = 0.2f,
                 ccdSweptSphereRadius = 0.08f,
+                yawServoMaxTorqueNm = 200_000f,
+                pitchServoMaxTorqueNm = 350_000f,
+                turretMassFraction = 0.08f,
+                barrelAssemblyMassFraction = 0.02f,
+                recoilConfig = StaticTurretRecoilConfig(),
+            )
+        }
+
+        /** 其余固定炮台/防空塔/牵引炮的通用三刚体材质标定。 */
+        fun generic(
+            vehicleId: String,
+            massKg: Float,
+            friction: Float = 1.2f,
+        ): StaticTurretPhysicsProfile? {
+            if (vehicleId.isBlank() || !massKg.isFinite() || massKg <= 0f) return null
+            if (!friction.isFinite() || friction < 0f) return null
+            return StaticTurretPhysicsProfile(
+                vehicleId = vehicleId,
+                massKg = massKg,
+                friction = friction,
+                restitution = 0.0f,
+                linearDamping = 0.05f,
+                angularDamping = 0.2f,
+                linearSleepingThreshold = 0.05f,
+                angularSleepingThreshold = 0.05f,
+                ccdMotionThreshold = 0.2f,
+                ccdSweptSphereRadius = 0.08f,
+                yawServoMaxTorqueNm = maxOf(250f, massKg * BASE_YAW_TORQUE_PER_KG),
+                pitchServoMaxTorqueNm = maxOf(400f, massKg * BASE_PITCH_TORQUE_PER_KG),
+                turretMassFraction = 0.08f,
+                barrelAssemblyMassFraction = 0.02f,
+                recoilConfig = null,
             )
         }
     }
 }
 
+/** 独立耳轴与滑台计划；仅在四刚体后坐滑台装配中存在。 */
+internal data class NativeRecoilSlidePlan(
+    val trunnion: NativeHullPlan,
+    val recoilBone: String,
+    val maxStrokeM: Float,
+    val stiffnessNPerM: Float,
+    val dampingNsPerM: Float,
+)
+
 /**
- * Mk42 原生炮塔装配的静态计划：车体、炮塔、耳轴、炮管四个刚体的质量/碰撞盒，
- * 偏航、俯仰、后坐滑台三个关节的枢轴/限位，以及原生旋转伺服参数。
+ * 固定炮台原生装配的静态计划：车体、偏航炮塔、俯仰炮管（及可选独立耳轴），
+ * 偏航、俯仰（及可选后坐滑台）关节的枢轴/限位，以及原生旋转伺服参数。
  *
- * 四个刚体的质量按显式比例拆分，总和与 [StaticTurretPhysicsProfile.massKg] 守恒。
+ * 所有刚体的质量按显式比例拆分，总和与 [StaticTurretPhysicsProfile.massKg] 守恒。
  * 坐标均为载具数据/OBB 坐标系中的绑定姿态位置。
  */
 internal data class NativeTurretMountPlan(
     val hull: NativeHullPlan,
     val turret: NativeHullPlan,
-    val trunnion: NativeHullPlan,
     val barrel: NativeHullPlan,
     val yawPivot: Vector3d,
     val pitchPivot: Vector3d,
@@ -133,22 +253,36 @@ internal data class NativeTurretMountPlan(
     val pitchMaxRateRadPerS: Float,
     val yawMaxTorqueNm: Float,
     val pitchMaxTorqueNm: Float,
-    val recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
-    val recoilMaxStrokeM: Float = 0.55f,
-    val recoilStiffnessNPerM: Float = 360_000f,
-    val recoilDampingNsPerM: Float = 38_000f,
+    val recoil: NativeRecoilSlidePlan? = null,
 ) {
-    val totalMassKg: Float get() = hull.massKg + turret.massKg + trunnion.massKg + barrel.massKg
+    val trunnion: NativeHullPlan? get() = recoil?.trunnion
+    val pitchBody: NativeHullPlan get() = recoil?.trunnion ?: barrel
+    val hasRecoilSlide: Boolean get() = recoil != null
+    val bodyCount: Int get() = if (recoil != null) 4 else 3
+    val jointCount: Int get() = if (recoil != null) 3 else 2
+    val recoilBone: String get() = recoil?.recoilBone ?: ""
+    val recoilMaxStrokeM: Float get() = recoil?.maxStrokeM ?: 0f
+    val recoilStiffnessNPerM: Float get() = recoil?.stiffnessNPerM ?: 0f
+    val recoilDampingNsPerM: Float get() = recoil?.dampingNsPerM ?: 0f
+    val totalMassKg: Float
+        get() = hull.massKg + turret.massKg + (recoil?.trunnion?.massKg ?: 0f) + barrel.massKg
+    val allBoxes: List<NativeHullBox>
+        get() = buildList {
+            addAll(hull.boxes)
+            addAll(turret.boxes)
+            recoil?.trunnion?.boxes?.let(::addAll)
+            addAll(barrel.boxes)
+        }
 
     companion object {
         /**
-         * 由四组绑定盒体与模型派生的枢轴创建计划。任何一个部件缺失、退化或参数非有限
-         * 都返回 null，由调用方走既有的装配拒绝路径，而不是退回纯逻辑炮塔。
+         * 由三组（无滑台）或四组（带独立耳轴滑台）绑定盒体与模型派生的枢轴创建计划。
+         * 任何一个必需部件缺失、退化或参数非有限都返回 null，由调用方走既有拒绝路径。
          */
         fun fromBindBoxes(
             hullBoxes: List<NativeHullBox>,
             turretBoxes: List<NativeHullBox>,
-            trunnionBoxes: List<NativeHullBox>,
+            trunnionBoxes: List<NativeHullBox>? = null,
             barrelBoxes: List<NativeHullBox>,
             totalMassKg: Float,
             yawPivot: Vector3d,
@@ -162,8 +296,8 @@ internal data class NativeTurretMountPlan(
             yawMaxTorqueNm: Float,
             pitchMaxTorqueNm: Float,
             turretMassFraction: Float = 0.08f,
-            trunnionMassFraction: Float = 0.006f,
-            barrelMassFraction: Float = 0.014f,
+            trunnionMassFraction: Float = if (trunnionBoxes != null) 0.006f else 0f,
+            barrelMassFraction: Float = if (trunnionBoxes != null) 0.014f else 0.02f,
             recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
             recoilMaxStrokeM: Float = 0.55f,
             recoilStiffnessNPerM: Float = 360_000f,
@@ -178,28 +312,38 @@ internal data class NativeTurretMountPlan(
             if (yawMaxTorqueNm <= 0f || pitchMaxTorqueNm <= 0f ||
                 !yawMaxTorqueNm.isFinite() || !pitchMaxTorqueNm.isFinite()
             ) return null
-            if (!(turretMassFraction > 0f) || !(trunnionMassFraction > 0f) || !(barrelMassFraction > 0f) ||
-                !turretMassFraction.isFinite() || !trunnionMassFraction.isFinite() || !barrelMassFraction.isFinite() ||
-                turretMassFraction + trunnionMassFraction + barrelMassFraction >= 1f
+            val hasSlide = trunnionBoxes != null
+            if (!(turretMassFraction > 0f) || !(barrelMassFraction > 0f) ||
+                !turretMassFraction.isFinite() || !trunnionMassFraction.isFinite() || !barrelMassFraction.isFinite()
             ) return null
-            if (recoilBone.isBlank() || !recoilMaxStrokeM.isFinite() || recoilMaxStrokeM <= 0f ||
-                !recoilStiffnessNPerM.isFinite() || recoilStiffnessNPerM <= 0f ||
-                !recoilDampingNsPerM.isFinite() || recoilDampingNsPerM < 0f
-            ) return null
+            if (hasSlide) {
+                if (!(trunnionMassFraction > 0f)) return null
+                if (recoilBone.isBlank() || !recoilMaxStrokeM.isFinite() || recoilMaxStrokeM <= 0f ||
+                    !recoilStiffnessNPerM.isFinite() || recoilStiffnessNPerM <= 0f ||
+                    !recoilDampingNsPerM.isFinite() || recoilDampingNsPerM < 0f
+                ) return null
+            } else if (trunnionMassFraction != 0f) {
+                return null
+            }
+            if (turretMassFraction + trunnionMassFraction + barrelMassFraction >= 1f) return null
             if (pitchRangeDeg.first > pitchRangeDeg.second ||
                 !pitchRangeDeg.first.isFinite() || !pitchRangeDeg.second.isFinite()
             ) return null
 
-            // 先以质量 1 生成只保留可用盒体的布局，再按显式比例把总质量分给四个刚体。
+            // 先以质量 1 生成只保留可用盒体的布局，再按显式比例把总质量分给各刚体。
             val hullShape = NativeHullPlan.fromBindBoxes(hullBoxes, 1f) ?: return null
             val turretShape = NativeHullPlan.fromBindBoxes(turretBoxes, 1f) ?: return null
-            val trunnionShape = NativeHullPlan.fromBindBoxes(trunnionBoxes, 1f) ?: return null
+            val trunnionShape = if (hasSlide) {
+                NativeHullPlan.fromBindBoxes(trunnionBoxes!!, 1f) ?: return null
+            } else null
             val barrelShape = NativeHullPlan.fromBindBoxes(barrelBoxes, 1f) ?: return null
+
             val turretMassKg = totalMassKg * turretMassFraction
-            val trunnionMassKg = totalMassKg * trunnionMassFraction
+            val trunnionMassKg = if (hasSlide) totalMassKg * trunnionMassFraction else 0f
             val barrelMassKg = totalMassKg * barrelMassFraction
             val hullMassKg = totalMassKg - turretMassKg - trunnionMassKg - barrelMassKg
-            if (!(turretMassKg > 0f) || !(trunnionMassKg > 0f) || !(barrelMassKg > 0f) || !(hullMassKg > 0f)) return null
+            if (!(turretMassKg > 0f) || !(barrelMassKg > 0f) || !(hullMassKg > 0f)) return null
+            if (hasSlide && !(trunnionMassKg > 0f)) return null
 
             val yawLower: Float?
             val yawUpper: Float?
@@ -213,32 +357,95 @@ internal data class NativeTurretMountPlan(
                 yawLower = Math.toRadians(lo.toDouble()).toFloat()
                 yawUpper = Math.toRadians(hi.toDouble()).toFloat()
             }
+            val pitchLower = Math.toRadians(pitchRangeDeg.first.toDouble()).toFloat()
+            val pitchUpper = Math.toRadians(pitchRangeDeg.second.toDouble()).toFloat()
+            val clampedInitialPitch = Math.toRadians(initialPitchDeg.toDouble()).toFloat()
+                .coerceIn(pitchLower, pitchUpper)
+            val rawInitialYaw = Math.toRadians(initialYawDeg.toDouble()).toFloat()
+            val clampedInitialYaw = if (yawLower != null && yawUpper != null) {
+                rawInitialYaw.coerceIn(yawLower, yawUpper)
+            } else {
+                rawInitialYaw
+            }
+
+            val recoilPlan = if (trunnionShape != null) {
+                NativeRecoilSlidePlan(
+                    trunnion = trunnionShape.copy(massKg = trunnionMassKg),
+                    recoilBone = recoilBone,
+                    maxStrokeM = recoilMaxStrokeM,
+                    stiffnessNPerM = recoilStiffnessNPerM,
+                    dampingNsPerM = recoilDampingNsPerM,
+                )
+            } else null
 
             return NativeTurretMountPlan(
                 hull = hullShape.copy(massKg = hullMassKg),
                 turret = turretShape.copy(massKg = turretMassKg),
-                trunnion = trunnionShape.copy(massKg = trunnionMassKg),
                 barrel = barrelShape.copy(massKg = barrelMassKg),
                 yawPivot = yawPivot,
                 pitchPivot = pitchPivot,
                 yawLowerRad = yawLower,
                 yawUpperRad = yawUpper,
-                pitchLowerRad = Math.toRadians(pitchRangeDeg.first.toDouble()).toFloat(),
-                pitchUpperRad = Math.toRadians(pitchRangeDeg.second.toDouble()).toFloat(),
-                initialYawRad = Math.toRadians(initialYawDeg.toDouble()).toFloat(),
-                initialPitchRad = Math.toRadians(initialPitchDeg.toDouble()).toFloat(),
+                pitchLowerRad = pitchLower,
+                pitchUpperRad = pitchUpper,
+                initialYawRad = clampedInitialYaw,
+                initialPitchRad = clampedInitialPitch,
                 // 数据 TurnSpeed 的单位是度/游戏 tick。
                 yawMaxRateRadPerS = Math.toRadians(yawTurnDegPerTick.toDouble() * 20.0).toFloat(),
                 pitchMaxRateRadPerS = Math.toRadians(pitchTurnDegPerTick.toDouble() * 20.0).toFloat(),
                 yawMaxTorqueNm = yawMaxTorqueNm,
                 pitchMaxTorqueNm = pitchMaxTorqueNm,
-                recoilBone = recoilBone,
-                recoilMaxStrokeM = recoilMaxStrokeM,
-                recoilStiffnessNPerM = recoilStiffnessNPerM,
-                recoilDampingNsPerM = recoilDampingNsPerM,
+                recoil = recoilPlan,
             )
         }
     }
+}
+
+/** 载具局部坐标系下各刚体在初始关节角（含非零初始俯仰/偏航）时的质心位置与局部旋转。 */
+internal data class InitialPartPose(
+    val centerLocal: Vector3d,
+    val rotationLocal: Quaterniond,
+)
+
+internal data class InitialTurretMountPoses(
+    val hull: InitialPartPose,
+    val turret: InitialPartPose,
+    val trunnion: InitialPartPose?,
+    val barrel: InitialPartPose,
+)
+
+/**
+ * 将绑定姿态下的炮塔、耳轴和炮管绕各自关节枢轴旋转到初始偏航/俯仰角，
+ * 确保迫击炮（默认仰角 -70°）等非零初角炮台在首步就落在关节限位内，不产生初始限位弹跳。
+ */
+internal fun computeInitialTurretMountPoses(mount: NativeTurretMountPlan): InitialTurretMountPoses {
+    val qYaw = Quaterniond().rotateY(mount.initialYawRad.toDouble())
+    val qPitch = Quaterniond().rotateX(mount.initialPitchRad.toDouble())
+    val qBarrel = Quaterniond(qYaw).mul(qPitch).normalize()
+
+    val turretOffset = Vector3d(mount.turret.massCenter).sub(mount.yawPivot)
+    val turretCenter = Vector3d(mount.yawPivot).add(qYaw.transform(turretOffset))
+
+    val pitchPivotOffset = Vector3d(mount.pitchPivot).sub(mount.yawPivot)
+    val pitchPivotAfterYaw = Vector3d(mount.yawPivot).add(qYaw.transform(pitchPivotOffset))
+
+    val trunnionPose = mount.recoil?.trunnion?.let { trunnion ->
+        val offset = Vector3d(trunnion.massCenter).sub(mount.pitchPivot)
+        InitialPartPose(
+            centerLocal = Vector3d(pitchPivotAfterYaw).add(qBarrel.transform(offset)),
+            rotationLocal = Quaterniond(qBarrel),
+        )
+    }
+
+    val barrelOffset = Vector3d(mount.barrel.massCenter).sub(mount.pitchPivot)
+    val barrelCenter = Vector3d(pitchPivotAfterYaw).add(qBarrel.transform(barrelOffset))
+
+    return InitialTurretMountPoses(
+        hull = InitialPartPose(Vector3d(mount.hull.massCenter), Quaterniond()),
+        turret = InitialPartPose(turretCenter, qYaw),
+        trunnion = trunnionPose,
+        barrel = InitialPartPose(barrelCenter, qBarrel),
+    )
 }
 
 /**

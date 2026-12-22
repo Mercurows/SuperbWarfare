@@ -1467,7 +1467,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     override fun makeBoundingBox(): AABB = relativePhysicsBounds?.move(position()) ?: super.makeBoundingBox()
 
     private fun refreshBoundsMode() {
-        val supported = VehiclePhysics.supportsPhysics(this)
+        // 无 OBB 声明的载具（如 tow、waveforce_tower）必须继续使用实体 AABB 参与选中、交互与命中；
+        // 若对其启用 physicsBoundsOnly，isPickable/enableAABB 会变为 false，导致完全无法右键交互。
+        val supported = VehiclePhysics.supportsPhysics(this) && computed().obb.isNotEmpty()
         if (supported == physicsBoundsOnly) return
         physicsBoundsOnly = supported
         relativePhysicsBounds = null
@@ -2115,15 +2117,26 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         roll = rot
     }
 
-    /** 当前载具是否使用四元数作为本体朝向的权威表示（直升机/无人机/固定翼） */
+    /** 当前载具是否使用四元数作为本体朝向的权威表示（原生物理载具或空中六自由度载具） */
     open fun usesQuaternionBody(): Boolean {
+        if (VehiclePhysics.supportsPhysics(this)) return true
         val type = computed().engineType
         return type == EngineType.HELICOPTER || type == EngineType.DRONE || type == EngineType.AIRCRAFT || type == EngineType.TOM6 || type == EngineType.FPV_DRONE
     }
 
     /** 是否为本地玩家驾驶的四元数载具（客户端运行与服务端相同的本体积分以保证操控跟手） */
-    open fun isLocalPilot(): Boolean =
-        level().isClientSide && getActiveDriver() === net.minecraft.client.Minecraft.getInstance().player
+    open fun isLocalPilot(): Boolean {
+        if (VehiclePhysics.supportsPhysics(this)) return false
+        return level().isClientSide && getActiveDriver() === net.minecraft.client.Minecraft.getInstance().player
+    }
+
+    /** 供自动瞄准、间瞄与手轮逻辑将目标角下发给原生炮塔伺服；非主物理炮塔返回 false。 */
+    internal fun aimPhysicalTurret(
+        turret: VehicleTurretRuntime,
+        desiredYawDeg: Float,
+        desiredPitchDeg: Float,
+        worldAimDir: Vec3? = null,
+    ): Boolean = physicalTurret.aim(turret, desiredYawDeg, desiredPitchDeg, worldAimDir)
 
     /** 获取插值后的本体朝向四元数；物理托管载具优先返回 Bullet 60Hz 权威四元数。 */
     open fun getBodyRotation(partialTicks: Float): Quaternionf =
@@ -3865,16 +3878,18 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return this.enableAABB()
     }
 
-    override fun canCollideWith(other: Entity) = !physicsBoundsOnly && super.canCollideWith(other)
+    private fun suppressVanillaBodyCollision(): Boolean = physicsBoundsOnly || VehiclePhysics.isManaged(this)
+
+    override fun canCollideWith(other: Entity) = !suppressVanillaBodyCollision() && super.canCollideWith(other)
 
     override fun push(other: Entity) {
-        if (!physicsBoundsOnly) super.push(other)
+        if (!suppressVanillaBodyCollision()) super.push(other)
     }
 
-    override fun isIgnoringBlockTriggers() = physicsBoundsOnly || super.isIgnoringBlockTriggers()
+    override fun isIgnoringBlockTriggers() = suppressVanillaBodyCollision() || super.isIgnoringBlockTriggers()
 
     override fun checkInsideBlocks() {
-        if (!physicsBoundsOnly) super.checkInsideBlocks()
+        if (!suppressVanillaBodyCollision()) super.checkInsideBlocks()
     }
 
     override fun isPickable(): Boolean {
