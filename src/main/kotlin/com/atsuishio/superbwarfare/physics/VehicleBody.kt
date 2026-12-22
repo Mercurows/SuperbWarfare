@@ -949,6 +949,9 @@ internal class VehicleBody(
             terrain = terrain.terrain,
             envelope = terrain.envelope,
             regionRequestId = articulatedRegion,
+            hullParts = spec.collisionParts.ifEmpty {
+                listOf(CollisionPart(half, settings.centerOfMassOffset.scale(-1.0)))
+            },
         )
         val input = command
         val installed = controller.installInitialPlan(initialPlan, window, spawnCenter, initial.rotation,
@@ -1169,7 +1172,8 @@ internal class VehicleBody(
         val center = motion.position().toMinecraft()
         val velocity = motion.velocity().toMinecraft()
         val input = preparedInput ?: command
-        localTerrain?.publishSolvedPose(center, rotation, velocity, terrainDriveInput(input), terrainPivotDirection(input))
+        localTerrain?.publishSolvedPose(center, rotation, velocity, motion.angularVelocity().y(),
+            terrainDriveInput(input), terrainPivotDirection(input))
         grounded = runtime.isSupported()
         physicsUpdate++
         simulationSeconds += checkNotNull(physics.substepStamp).dtSeconds

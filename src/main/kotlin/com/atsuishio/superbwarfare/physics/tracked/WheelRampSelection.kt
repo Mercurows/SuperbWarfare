@@ -30,10 +30,10 @@ internal class WheelPath(
 internal data class RampFace(
     val direction: RampDirection, val face: Double, val lane: Int, val low: Double, val high: Double,
 ) {
-    private val alongX = direction == RampDirection.EAST || direction == RampDirection.WEST
-    private val sign = if (direction == RampDirection.EAST || direction == RampDirection.SOUTH) 1 else -1
+    val alongX = direction == RampDirection.EAST || direction == RampDirection.WEST
+    val sign = if (direction == RampDirection.EAST || direction == RampDirection.SOUTH) 1 else -1
 
-    fun needed(wheels: List<WheelPath>, run: Double, installed: Boolean): Boolean {
+    fun needed(wheels: List<WheelPath>, run: Double, installed: Boolean, hull: List<HullPath> = emptyList()): Boolean {
         for (wheel in wheels) {
             if (wheel.bottom < low - 0.5 || wheel.bottom > high + 0.15) continue
             val distance = sign * (face - if (alongX) wheel.x else wheel.z)
@@ -58,7 +58,7 @@ internal data class RampFace(
             } else if (distance > reach) continue
             if (hi - lo > 1e-6) return true
         }
-        return false
+        return hull.any { it.hits(this, run, installed) }
     }
 }
 
@@ -66,6 +66,7 @@ internal data class RampFace(
  * turn can enable a ramp without a block edit or a sampling-window shift. */
 class WheelRampSelection internal constructor(
     private val paths: List<WheelPath>, previous: WheelRampSelection? = null,
+    private val hull: List<HullPath> = emptyList(),
 ) {
     private val previousFaces = previous?.selected.orEmpty()
     private val candidates = HashMap<RampFace, Double>()
@@ -73,17 +74,17 @@ class WheelRampSelection internal constructor(
 
     internal fun accept(face: RampFace, run: Double): Boolean {
         candidates[face] = run
-        if (!face.needed(paths, run, face in previousFaces)) return false
+        if (!face.needed(paths, run, face in previousFaces, hull)) return false
         selected.add(face)
         return true
     }
 
-    internal fun changed(wheels: List<WheelPath>): Boolean = candidates.any { (face, run) ->
+    internal fun changed(wheels: List<WheelPath>, hull: List<HullPath> = emptyList()): Boolean = candidates.any { (face, run) ->
         val was = face in selected
-        was != face.needed(wheels, run, was)
+        was != face.needed(wheels, run, was, hull)
     }
 
-    internal fun stale(wheels: List<WheelPath>): Boolean = selected.any { face ->
-        !face.needed(wheels, candidates.getValue(face), face in previousFaces)
+    internal fun stale(wheels: List<WheelPath>, hull: List<HullPath> = emptyList()): Boolean = selected.any { face ->
+        !face.needed(wheels, candidates.getValue(face), face in previousFaces, hull)
     }
 }

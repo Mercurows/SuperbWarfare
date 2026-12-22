@@ -6,6 +6,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.physics.level.SubstepStamp
 import cn.solarmoon.spark_core.physics.terrain.TerrainRegionSnapshotResult
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.jme3.bullet.collision.ManifoldPoints
 import com.jme3.bullet.collision.PhysicsCollisionObject
 import com.jme3.math.Vector3f
@@ -96,6 +97,7 @@ internal class TrackedLocalTerrainController(
     private val terrain: CompiledTerrain,
     private val envelope: TerrainEnvelope,
     private val regionRequestId: Long,
+    private val hullParts: List<CollisionPart>,
     private val onMeshReplaced: () -> Unit = {},
 ) : TrackedLocalTerrainParticipant {
 
@@ -111,6 +113,7 @@ internal class TrackedLocalTerrainController(
         val up: Vec3,
         val stamp: SubstepStamp?,
         val wheels: List<WheelPath>,
+        val hull: List<HullPath>,
     )
 
     // Physics thread only. A sleeping substep keeps contact positions without predicting travel.
@@ -301,12 +304,12 @@ internal class TrackedLocalTerrainController(
     }
 
     /** Publish the integrated pose before the next native mesh commit. Physics thread only. */
-    fun publishSolvedPose(center: Vec3, rotation: Quaternionf, velocity: Vec3, driveInput: Double, pivotDirection: Int) {
+    fun publishSolvedPose(center: Vec3, rotation: Quaternionf, velocity: Vec3, yawRate: Double, driveInput: Double, pivotDirection: Int) {
         val previous = publishedPose
         if (wheelPaths.isEmpty() && previous != null) {
             wheelPaths = if (previous.wheels.any { it.speed > 0.0 }) previous.wheels.map { it.stopped() } else previous.wheels
         }
-        val pose = terrainPose(center, rotation, velocity, driveInput, pivotDirection)
+        val pose = terrainPose(center, rotation, velocity, driveInput, pivotDirection, yawRate)
         wheelPaths = emptyList()
         publishedPose = pose
         if (previous != null && meshInstalledAtNanos != 0L && tracing(appliedRequestId)) {
@@ -337,14 +340,18 @@ internal class TrackedLocalTerrainController(
         }
     }
 
-    private fun terrainPose(center: Vec3, rotation: Quaternionf, velocity: Vec3, driveInput: Double, pivotDirection: Int): TerrainPose {
+    private fun terrainPose(center: Vec3, rotation: Quaternionf, velocity: Vec3, driveInput: Double, pivotDirection: Int, yawRate: Double = 0.0): TerrainPose {
         rotation.transformPositiveZ(poseAxis)
         val forwardX = poseAxis.x.toDouble()
         val forwardZ = poseAxis.z.toDouble()
         rotation.transformPositiveY(poseAxis)
         val up = Vec3(poseAxis.x.toDouble(), poseAxis.y.toDouble(), poseAxis.z.toDouble())
         val climbVy = if (velocity.y.isFinite() && velocity.y > 0.0) velocity.y else 0.0
-        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, climbVy, driveInput, pivotDirection, up, level.substepStamp, wheelPaths)
+        val hull = if (!terrain.rampsEnabled) emptyList() else hullParts.mapNotNull { bind ->
+            val part = bind.appliedPose ?: bind
+            if (part.half == Vec3.ZERO) null else HullPath(part, center, rotation, velocity, yawRate)
+        }
+        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, climbVy, driveInput, pivotDirection, up, level.substepStamp, wheelPaths, hull)
     }
 
     override fun refreshDeadlineSeconds(): Double? {
@@ -423,7 +430,7 @@ internal class TrackedLocalTerrainController(
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
         } else if (speedBandChanged || !TrackedTerrainSampler.sameWindow(installed, window) ||
-            installedPlan?.wheelSelection?.changed(pose.wheels) == true) {
+            installedPlan?.wheelSelection?.changed(pose.wheels, pose.hull) == true) {
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
         }
@@ -486,7 +493,7 @@ internal class TrackedLocalTerrainController(
                 refreshDueNanos = 0L
                 missingReason = null
                 val gate = RampGate.worldForSpeedBand(if (terrain.speedGraded) currentSpeedBand else 0)
-                    .copy(wheelSelection = WheelRampSelection(pose.wheels, installed?.wheelSelection))
+                    .copy(wheelSelection = WheelRampSelection(pose.wheels, installed?.wheelSelection, pose.hull))
                 TrackedTerrainAutoSampler.buildAsync(
                     level = level,
                     snapshot = result.snapshot,
@@ -547,7 +554,7 @@ internal class TrackedLocalTerrainController(
                         // Only new geometry can intersect the running gear. Recheck after the
                         // asynchronous build, using the pose now on the physics thread.
                         val latest = publishedPose ?: continue
-                        if (!coversCurrentAssembly() || revision == null || next.wheelSelection?.stale(latest.wheels) == true) {
+                        if (!coversCurrentAssembly() || revision == null || next.wheelSelection?.stale(latest.wheels, latest.hull) == true) {
                             traceInstall(next, "rejected-coverage-or-token")
                             requestStartedNanos.remove(next.requestId)
                             missingReason = "stale terrain plan:${next.requestId}"
@@ -645,7 +652,7 @@ internal class TrackedLocalTerrainController(
         if (rebuildRequested.get() || terrainEditPending.get()) return true
         if (!TrackedTerrainSampler.coversAssembly(installedWin, pose.center, envelope)) return true
         if (terrain.speedGraded && installed.rampSpeedBand != currentSpeedBand) return true
-        if (installed.wheelSelection?.changed(pose.wheels) == true) return true
+        if (installed.wheelSelection?.changed(pose.wheels, pose.hull) == true) return true
         if (installed.terrainRevision != level.terrainManager.revisionTokenAt(installedWin)) return true
         if (candidateWindow != null && !TrackedTerrainSampler.sameWindow(installedWin, candidateWindow)) return true
         return false
