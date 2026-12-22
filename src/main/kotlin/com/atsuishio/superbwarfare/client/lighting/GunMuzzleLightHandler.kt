@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
-import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
 import com.atsuishio.superbwarfare.compat.sable.SableCompatHandler
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
@@ -13,14 +12,14 @@ import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.TreeModelInstance
-import com.mojang.blaze3d.vertex.*
+import com.mojang.blaze3d.vertex.DefaultVertexFormat
+import com.mojang.blaze3d.vertex.VertexConsumer
+import com.mojang.blaze3d.vertex.VertexFormat
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
-import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.core.BlockPos
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.LivingEntity
@@ -43,11 +42,11 @@ object GunMuzzleLightHandler {
 
     private const val MAX_SOURCES = 64
     private const val WALL_CLEARANCE = 0.12
-    private const val MODEL_LIGHT_RADIUS = 1.65
+    private const val MODEL_LIGHT_RADIUS = 2.5
     private const val NEAR_SHADOW_TESTS = 72
     private const val FAR_SHADOW_TESTS = 16
-    private const val MODEL_HIGHLIGHT_GAIN = 2.05
-    private const val MODEL_SHADOW_VISIBILITY = 1.0 / 105.0
+    private const val MODEL_HIGHLIGHT_GAIN = 3.2
+    private const val MODEL_SHADOW_VISIBILITY = 0.0
 
     /** 枪口到持枪者眼睛的合理上限；超过说明取到了别的坐标空间里的枪口位置。 */
     private const val MAX_MUZZLE_DISTANCE = 32.0
@@ -87,7 +86,6 @@ object GunMuzzleLightHandler {
     private val samples = linkedMapOf<SourceKey, MuzzleSample>()
     private var firstPersonShot: Pair<SourceKey, Light>? = null
     private var modelLight: ModelLight? = null
-    private val modelLightBuffers = ArrayDeque<ByteBufferBuilder>()
 
     /** 同一枪管连射刷新同一个脉冲，亮度不会随弹丸或渲染次数累加。时间单位为 tick。 */
     @JvmStatic
@@ -310,15 +308,13 @@ object GunMuzzleLightHandler {
             val tip = muzzle.getTranslation(Vector3f())
             val forward = muzzle.transformDirection(0f, 0f, -1f, Vector3f())
             if (forward.lengthSquared() > 1e-8f) tip.add(forward.normalize(0.055f))
-            modelLight = ModelLight(Vec3(tip), strength).also { it.addOccluder(model, pose) }
+            // 第一人称模型补光：真实枪口经常偏在屏幕一侧，只有前端受光。
+            // 把光源的相机 x/y 移到屏幕中心（保留枪口深度），让枪身受光分布更接近"枪口火球"而不是点光源。
+            val centered = Vector3f(0f, 0f, tip.z)
+            modelLight = ModelLight(Vec3(centered), strength).also { it.addOccluder(model, pose) }
         }
-        val current = modelLight
         return AutoCloseable {
-            try {
-                current?.discardPending()
-            } finally {
-                modelLight = previous
-            }
+            modelLight = previous
         }
     }
 
@@ -330,7 +326,7 @@ object GunMuzzleLightHandler {
         draw: (MultiBufferSource) -> Unit,
     ) {
         val light = modelLight
-        if (light == null || source !is MultiBufferSource.BufferSource) {
+        if (light == null) {
             draw(source)
             return
         }
@@ -346,19 +342,17 @@ object GunMuzzleLightHandler {
                 return@MultiBufferSource original
             }
             val consumer = consumers.getOrPut(type) {
-                ModelLightConsumer(light, source, texture, mode)
+                ModelLightConsumer(light)
             }
             consumer.target = original
             consumer
         }
         draw(litSource)
-        if (immediate) light.flush()
     }
 
+    /** 保留旧调用点；灯光贴图方案不需要额外 flush。 */
     @JvmStatic
-    fun flushFirstPersonModelLight() {
-        modelLight?.flush()
-    }
+    fun flushFirstPersonModelLight() = Unit
 
     private class ModelOccluder(val model: TreeModelInstance, val pose: Matrix4f)
 
@@ -367,8 +361,6 @@ object GunMuzzleLightHandler {
         private val shadows = Long2DoubleOpenHashMap()
         private var nearTests = 0
         private var farTests = 0
-        private var source: MultiBufferSource.BufferSource? = null
-        private val pending = linkedMapOf<RenderType, Pair<ByteBufferBuilder, BufferBuilder>>()
 
         fun addOccluder(model: TreeModelInstance, pose: Matrix4f) {
             if (occluders.none { it.model === model && it.pose == pose }) {
@@ -386,9 +378,11 @@ object GunMuzzleLightHandler {
             if (normalSquared < 1e-6f) return 0.0
             val distance = sqrt(distanceSquared)
             val facing = (nx * dx + ny * dy + nz * dz) / (distance * sqrt(normalSquared)).coerceAtLeast(0.001)
-            val angular = ((facing + 0.32) / 1.32).coerceIn(0.0, 1.0)
+            val angular = ((facing + 0.25) / 1.25).coerceIn(0.0, 1.0)
             val range = 1.0 - distance / MODEL_LIGHT_RADIUS
-            return strength * angular * range * range * range * 5.6
+            // 局部光：只照亮朝向枪口、距离足够近的面；不额外加环境项，让背光面保持暗，形成对比。
+            // 用 range^1.5 而不是 range²：枪口附近保持更亮，同时中段不会掉得太快。
+            return strength * angular * range * sqrt(range) * 8.0
         }
 
         fun visibility(x: Double, y: Double, z: Double, nx: Float, ny: Float, nz: Float): Double {
@@ -398,8 +392,8 @@ object GunMuzzleLightHandler {
             if (previous >= 0.0) return previous
             val used = if (near) nearTests else farTests
             val limit = if (near) NEAR_SHADOW_TESTS else FAR_SHADOW_TESTS
-            // 额度按实际模型检测计数，整把枪、配件和双臂共用。额度用完后保留近似补光。
-            if (used + occluders.size > limit) return 0.72
+            // 额度按实际模型检测计数，整把枪、配件和双臂共用。
+            if (used + occluders.size > limit) return 0.5
             val normal = Vec3(nx.toDouble(), ny.toDouble(), nz.toDouble()).normalize()
             val start = Vec3(x, y, z).add(normal.scale(0.018))
             val edge = muzzle.add(normal.scale(0.15))
@@ -414,94 +408,56 @@ object GunMuzzleLightHandler {
             shadows.put(cell, 1.0)
             return 1.0
         }
-
-        fun overlay(source: MultiBufferSource.BufferSource, texture: ResourceLocation, mode: VertexFormat.Mode): BufferBuilder {
-            if (this.source != null && this.source !== source) flush()
-            this.source = source
-            val material = ModRenderTypes.muzzleSurfaceLight(texture, mode)
-            return pending.getOrPut(material) {
-                val storage = modelLightBuffers.removeLastOrNull() ?: ByteBufferBuilder(4096)
-                storage to BufferBuilder(storage, mode, DefaultVertexFormat.NEW_ENTITY)
-            }.second
-        }
-
-        fun flush() {
-            val base = source ?: return
-            try {
-                if (!ShaderCompat.endBatch(base)) base.endBatch()
-                for ((type, batch) in pending) batch.second.build()?.let(type::draw)
-            } finally {
-                discardPending()
-            }
-        }
-
-        fun discardPending() {
-            for ((storage, _) in pending.values) {
-                // Finish any bytes left by a cancelled draw before reusing the storage.
-                storage.build()?.close()
-                modelLightBuffers.addLast(storage)
-            }
-            pending.clear()
-            source = null
-        }
     }
 
-    private class ModelLightConsumer(
-        private val light: ModelLight,
-        private val source: MultiBufferSource.BufferSource,
-        private val texture: ResourceLocation,
-        private val mode: VertexFormat.Mode,
-    ) : VertexConsumer {
+    /** 只提升 UV2 的方块光分量，保留天空光和模型原有的亮度下限。 */
+    private class ModelLightConsumer(private val light: ModelLight) : VertexConsumer {
         lateinit var target: VertexConsumer
-        private val vertexCount = if (mode == VertexFormat.Mode.TRIANGLES) 3 else 4
-        private val xs = DoubleArray(vertexCount)
-        private val ys = DoubleArray(vertexCount)
-        private val zs = DoubleArray(vertexCount)
-        private val nxs = FloatArray(vertexCount)
-        private val nys = FloatArray(vertexCount)
-        private val nzs = FloatArray(vertexCount)
-        private val us = FloatArray(vertexCount)
-        private val vs = FloatArray(vertexCount)
-        private val opacities = DoubleArray(vertexCount) { 1.0 }
-        private val exposures = DoubleArray(vertexCount)
-        private var vertexIndex = 0
-        private var overlayBuffer: BufferBuilder? = null
+        private var x = 0.0
+        private var y = 0.0
+        private var z = 0.0
+        private var nx = 0f
+        private var ny = 0f
+        private var nz = 0f
+        private var blockLight = 0
+        private var skyLight = 0
+        private var hasNormal = false
+        private var hasLight = false
+
+        private fun litBlock(x: Double, y: Double, z: Double, nx: Float, ny: Float, nz: Float, block: Int): Int {
+            val exposure = light.exposure(x, y, z, nx, ny, nz)
+            if (exposure <= 1e-5) return block
+            val visibility = light.visibility(x, y, z, nx, ny, nz)
+            val level = (sqrt((exposure * visibility * MODEL_HIGHLIGHT_GAIN).coerceIn(0.0, 1.0)) * 15.0).roundToInt()
+            return maxOf(block, level * 16)
+        }
 
         override fun addVertex(
             x: Float, y: Float, z: Float, color: Int, u: Float, v: Float,
             overlay: Int, packedLight: Int, nx: Float, ny: Float, nz: Float,
         ) {
-            target.addVertex(x, y, z, color, u, v, overlay, packedLight, nx, ny, nz)
-            xs[vertexIndex] = x.toDouble()
-            ys[vertexIndex] = y.toDouble()
-            zs[vertexIndex] = z.toDouble()
-            nxs[vertexIndex] = nx
-            nys[vertexIndex] = ny
-            nzs[vertexIndex] = nz
-            us[vertexIndex] = u
-            vs[vertexIndex] = v
-            opacities[vertexIndex] = (color ushr 24) / 255.0
-            finishVertex()
+            val block = litBlock(x.toDouble(), y.toDouble(), z.toDouble(), nx, ny, nz, packedLight and 0xFFFF)
+            val lit = (packedLight and -0x10000) or block
+            target.addVertex(x, y, z, color, u, v, overlay, lit, nx, ny, nz)
         }
 
         override fun addVertex(x: Float, y: Float, z: Float): VertexConsumer {
             target.addVertex(x, y, z)
-            xs[vertexIndex] = x.toDouble()
-            ys[vertexIndex] = y.toDouble()
-            zs[vertexIndex] = z.toDouble()
+            this.x = x.toDouble()
+            this.y = y.toDouble()
+            this.z = z.toDouble()
+            hasNormal = false
+            hasLight = false
             return this
         }
 
         override fun setColor(r: Int, g: Int, b: Int, a: Int): VertexConsumer {
             target.setColor(r, g, b, a)
-            opacities[vertexIndex] = a / 255.0
             return this
         }
 
         override fun setUv(u: Float, v: Float): VertexConsumer {
             target.setUv(u, v)
-            us[vertexIndex] = u
-            vs[vertexIndex] = v
             return this
         }
 
@@ -511,55 +467,26 @@ object GunMuzzleLightHandler {
         }
 
         override fun setUv2(u: Int, v: Int): VertexConsumer {
-            target.setUv2(u, v)
+            blockLight = u
+            skyLight = v
+            hasLight = true
+            if (hasNormal) writeLighting()
             return this
         }
 
         override fun setNormal(x: Float, y: Float, z: Float): VertexConsumer {
-            target.setNormal(x, y, z)
-            nxs[vertexIndex] = x
-            nys[vertexIndex] = y
-            nzs[vertexIndex] = z
-            finishVertex()
+            nx = x
+            ny = y
+            nz = z
+            hasNormal = true
+            if (hasLight) writeLighting()
             return this
         }
 
-        private fun finishVertex() {
-            exposures[vertexIndex] = if (opacities[vertexIndex] <= 0.0) 0.0 else light.exposure(
-                xs[vertexIndex], ys[vertexIndex], zs[vertexIndex], nxs[vertexIndex], nys[vertexIndex], nzs[vertexIndex]
-            )
-            if (++vertexIndex < vertexCount) return
-            vertexIndex = 0
-
-            var strongest = 0
-            var weight = 0.0
-            var x = 0.0
-            var y = 0.0
-            var z = 0.0
-            for (i in 0 until vertexCount) {
-                val exposure = exposures[i]
-                if (exposure > exposures[strongest]) strongest = i
-                if (exposure >= 0.012) {
-                    weight += exposure
-                    x += xs[i] * exposure
-                    y += ys[i] * exposure
-                    z += zs[i] * exposure
-                }
-            }
-            if (weight == 0.0) return
-
-            // 每个受光面只查一次遮挡，距离与法线亮度仍然按顶点插值。
-            val visibility = light.visibility(x / weight, y / weight, z / weight, nxs[strongest], nys[strongest], nzs[strongest])
-            // 提亮已进入补光范围的表面，保持遮挡采样范围和渲染批次。
-            val gain = visibility * MODEL_HIGHLIGHT_GAIN
-            if (exposures[strongest] * gain < 0.5 / 255) return
-            val overlay = overlayBuffer ?: light.overlay(source, texture, mode).also { overlayBuffer = it }
-            for (i in 0 until vertexCount) {
-                val alpha = (exposures[i] * gain).coerceIn(0.0, 1.0) * opacities[i]
-                val color = ((alpha * 255).toInt() shl 24) or 0xFFE4A0
-                overlay.addVertex(xs[i].toFloat(), ys[i].toFloat(), zs[i].toFloat(), color,
-                    us[i], vs[i], OverlayTexture.NO_OVERLAY, LightTexture.FULL_BRIGHT, nxs[i], nys[i], nzs[i])
-            }
+        // 1.21 没有 endVertex，收到 UV2 和法线后即可合并补光。
+        private fun writeLighting() {
+            target.setUv2(litBlock(x, y, z, nx, ny, nz, blockLight), skyLight)
+            target.setNormal(nx, ny, nz)
         }
     }
 
@@ -569,8 +496,6 @@ object GunMuzzleLightHandler {
         samples.clear()
         firstPersonShot = null
         modelLight = null
-        modelLightBuffers.forEach { it.close() }
-        modelLightBuffers.clear()
         world = null
     }
 }
