@@ -137,13 +137,18 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                     Mth.lerp(partialTick, turret.pitchO, turret.pitch)
                 }
                 model.setLocalRotation(turret.def.yawBone, yaw = (yawDeg + shipYaw) * Mth.DEG_TO_RAD, relativeToBind = true)
+                val renderedPitchRad = Mth.clamp(-pitchDeg, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD
                 model.setLocalRotation(
                     turret.def.pitchBone,
-                    pitch = Mth.clamp(-pitchDeg, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD,
+                    pitch = renderedPitchRad,
                     relativeToBind = true,
                 )
                 if (usePhysical && physicalMount!!.recoilBone.isNotBlank() && physicalMount.barrelRecoilM != 0f) {
-                    model.translateBoneZ(physicalMount.recoilBone, physicalMount.barrelRecoilM.toDouble())
+                    model.translateBoneByRecoil(
+                        physicalMount.recoilBone,
+                        renderedPitchRad,
+                        physicalMount.barrelRecoilM.toDouble(),
+                    )
                 }
             }
             if (!vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) {
@@ -239,6 +244,9 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun fire(weaponName: String, index: Int, animationName: String? = null) {
         ensureLoaded() ?: return
         val name = weaponName.camelToSnake()
+        // 物理滑台接管 Main 的炮管位移时，不再叠加旧开火片段里的炮管后坐关键帧。
+        val gunData = vehicle.gunDataMap.entries.firstOrNull { it.key.camelToSnake() == name }?.value
+        if (gunData != null && VehiclePhysics.drivesRecoilSlide(gunData, vehicle)) return
         val key = if (index == 0) name else "$name#$index"
         fireTimes[key] = VehicleSkeleton.FirePlay(age(1f), animationName)
         invalidatePoseCache()

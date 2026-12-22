@@ -28,8 +28,9 @@ data class PhysicalTurretPose(
  * 主炮塔与原生多体装配之间的适配器。
  *
  * [VehicleTurretRuntime] 保存所有炮塔共用的瞄准与同步状态，[VehiclePhysics] 持有服务端原生会话；
- * 本类负责把两者接起来：实测关节角回写到炮塔、把瞄准目标交给原生伺服、回读客户端同步角，
- * 以及换算逻辑层使用的角速度和限位。实体只需调用本类，不再直接拼装物理字段。
+ * 本类负责把两者接起来：实测俯仰/偏航角与滑台行程回写到炮塔、把瞄准目标交给原生伺服、
+ * 回读客户端同步角与滑台状态，以及换算逻辑层使用的角速度和限位。实体只需调用本类，
+ * 不再直接拼装物理字段。
  */
 class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntity) {
     private fun isMainTurret(turret: VehicleTurretRuntime): Boolean =
@@ -48,6 +49,8 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
         val (pitchMin, pitchMax) = vehicle.turretPitchRangeFor(turret)
         turret.yaw = pose.yawDeg.coerceIn(yawMin, yawMax)
         turret.pitch = pose.pitchDeg.coerceIn(pitchMin, pitchMax)
+        turret.barrelRecoilM = pose.state.barrelRecoilM
+        turret.barrelRecoilVelMps = pose.state.barrelRecoilVelMps
         return pose
     }
 
@@ -61,6 +64,18 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
         turret.syncedPitch = solvedPitch
         turret.yaw = solvedYaw
         turret.pitch = solvedPitch
+        adoptClientSyncedRecoil(turret, tag)
+        return true
+    }
+
+    /** 客户端只读服务端实测的滑台行程/速度，不在本地预测物理。 */
+    fun adoptClientSyncedRecoil(turret: VehicleTurretRuntime, tag: CompoundTag): Boolean {
+        if (!isMainTurret(turret) || !VehiclePhysics.usesPhysicalTurret(vehicle)) return false
+        val recoil = tag.getFloat("Recoil")
+        val recoilVel = tag.getFloat("RecoilVel")
+        if (!recoil.isFinite() || !recoilVel.isFinite()) return false
+        turret.barrelRecoilM = recoil
+        turret.barrelRecoilVelMps = recoilVel
         return true
     }
 

@@ -6,6 +6,7 @@ import cn.solarmoon.spark_core.api.scheduleChunkLoad
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
+import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.body.owner
 import cn.solarmoon.spark_core.physics.body.stateOf
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
@@ -15,6 +16,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.jme3.bullet.collision.shapes.BoxCollisionShape
 import com.jme3.bullet.collision.shapes.CompoundCollisionShape
 import com.jme3.bullet.joints.New6Dof
+import com.jme3.bullet.joints.SliderJoint
 import com.jme3.bullet.joints.motors.MotorParam
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Matrix3f
@@ -68,6 +70,17 @@ data class VehiclePhysicsDiagnostic(
     val barrelPitchRad: Float = Float.NaN,
     val pitchNativeXRad: Float = Float.NaN,
     val yawNativeYRad: Float = Float.NaN,
+    /** 后坐炮管相对耳轴沿炮轴向后滑动的实测行程（米）与速度（米/秒）。 */
+    val barrelRecoilM: Float = 0f,
+    val barrelRecoilVelMps: Float = 0f,
+    /** 炮管相对耳轴绕 X 的残留转角，弧度；理想纯滑台应始终为零。 */
+    val barrelLagRad: Float = 0f,
+    /** 实测滑移向量偏离耳轴轴线的横向误差，米。 */
+    val recoilLateralErrorM: Float = 0f,
+    /** 实测耳轴/炮管当前指向前方的世界单位向量。 */
+    val recoilAxis: Vec3 = Vec3.ZERO,
+    /** 炮管相对耳轴相对零位行程的实际世界位移向量；应平行于 [recoilAxis]。 */
+    val recoilShiftWorld: Vec3 = Vec3.ZERO,
 )
 
 /** 供后续稳定性观察使用的诊断结构。 */
@@ -105,6 +118,29 @@ internal data class NativeMountSample(
     val pitchNativeXRad: Float = 0f,
     /** `New6Dof.getAngles` 的 Y（偏航）原始值，仅用于标定方向。 */
     val yawNativeYRad: Float = 0f,
+    /** 从耳轴与炮管真实质心位置、耳轴世界朝向测得的相对滑移。 */
+    val barrelRecoilM: Float = 0f,
+    val barrelRecoilVelMps: Float = 0f,
+    val barrelLagRad: Float = 0f,
+    val recoilLateralErrorM: Float = 0f,
+    val recoilAxis: Vec3 = Vec3.ZERO,
+    val recoilShiftWorld: Vec3 = Vec3.ZERO,
+)
+
+/**
+ * 独立耳轴与后坐炮管的运动学回读。正行程与正速度都指向炮尾（沿耳轴局部 -Z），
+ * [shiftWorldX] 等分量是扣除耳轴刚体转动后扣出的炮管质心实际世界位移。
+ */
+private data class RecoilSlideKinematics(
+    val travelM: Double,
+    val velocityMps: Double,
+    val axisForwardX: Double,
+    val axisForwardY: Double,
+    val axisForwardZ: Double,
+    val shiftWorldX: Double,
+    val shiftWorldY: Double,
+    val shiftWorldZ: Double,
+    val lateralErrorM: Double,
 )
 
 /**
@@ -112,10 +148,12 @@ internal data class NativeMountSample(
  *
  * 生命周期：
  * 1. 游戏线程按静态计划等待覆盖全部碰撞盒的地形就绪；
- * 2. 地形就绪后构造车体、偏航炮塔、俯仰架三个动态刚体及两个 `New6Dof`；
+ * 2. 地形就绪后构造车体、偏航炮塔、耳轴、后坐炮管四个动态刚体；偏航与俯仰是
+ *    纯旋转 `New6Dof`，耳轴与炮管之间用独立 `SliderJoint` 平移副沿耳轴局部 Z 滑移；
  * 3. 物理线程发布刚体与关节，直接配置原生旋转伺服的力矩/角速度上限和目标；
- * 4. 每个子步结束时回读根位姿以及从真实父子变换提取的 yaw/pitch；
- * 5. 关闭时先移除两个关节，再摘除子刚体与根体，全程幂等。
+ * 4. 每个子步求解前在耳轴与炮管之间施加共线反向的复进弹簧阻尼，求解后回读根位姿、
+ *    真实父子转角以及炮管相对耳轴的实测行程、速度和世界位移；
+ * 5. 关闭时先移除三个关节，再摘除子刚体与根体，全程幂等。
  *
  * 客户端实例不持有任何 Bullet 对象；[CLIENT_VIEW] 仅作为 tick/渲染准入哨兵。
  */
@@ -185,7 +223,7 @@ internal class VehicleBody private constructor(
 
     private var lastTerrainScheduleTick: Long = Long.MIN_VALUE
     @Volatile
-    private var disposalSubscription: Subscription? = null
+    private var disposalSubscriptions: List<Subscription> = emptyList()
 
     /** 串行化游戏线程的关闭操作与工作线程的挂接发布。 */
     private val lifecycleLock = Any()
@@ -197,6 +235,7 @@ internal class VehicleBody private constructor(
     val ownedLevel: ServerLevel? get() = serverLevel
     val yawMaxRateRadPerS: Float get() = mountPlan?.yawMaxRateRadPerS ?: 0f
     val pitchMaxRateRadPerS: Float get() = mountPlan?.pitchMaxRateRadPerS ?: 0f
+    val currentRecoilBone: String get() = mountPlan?.recoilBone ?: ""
 
     private data class ReadyProbe(val chunk: ChunkPos, val yMin: Double, val yMax: Double)
 
@@ -204,9 +243,11 @@ internal class VehicleBody private constructor(
         val host: AssemblyPhysicsHost,
         val hull: PhysicsRigidBody,
         val turret: PhysicsRigidBody,
-        val cradle: PhysicsRigidBody,
+        val trunnion: PhysicsRigidBody,
+        val barrel: PhysicsRigidBody,
         val yawJoint: New6Dof,
         val pitchJoint: New6Dof,
+        val slideJoint: SliderJoint,
     )
 
     /** 同一炮台装配共用 owner；Spark 默认让相同 owner 的刚体互不碰撞。 */
@@ -268,7 +309,8 @@ internal class VehicleBody private constructor(
             buildNativeMount(mount, AssemblyPhysicsHost(physics)).also {
                 stateOf(it.hull)
                 stateOf(it.turret)
-                stateOf(it.cradle)
+                stateOf(it.trunnion)
+                stateOf(it.barrel)
             }
         } catch (t: Throwable) {
             Mod.LOGGER.error("[SBW physics] failed to construct Mk42 native turret mount", t)
@@ -281,7 +323,7 @@ internal class VehicleBody private constructor(
         status = "attaching"
         physics.submitImmediateTask(PPhase.ALL) {
             var published = false
-            var subscription: Subscription? = null
+            val subscriptions = ArrayList<Subscription>(2)
             try {
                 val cancel = synchronized(lifecycleLock) {
                     closed || entity?.isRemoved == true || entity?.level() !== level
@@ -295,9 +337,11 @@ internal class VehicleBody private constructor(
                 val world = physics.world
                 world.attachBody(built.hull)
                 world.attachBody(built.turret)
-                world.attachBody(built.cradle)
+                world.attachBody(built.trunnion)
+                world.attachBody(built.barrel)
                 world.addJoint(built.yawJoint)
                 world.addJoint(built.pitchJoint)
+                world.addJoint(built.slideJoint)
                 configureServo(
                     built.yawJoint,
                     motorIndex = 1,
@@ -312,8 +356,11 @@ internal class VehicleBody private constructor(
                     maxTorqueNm = mount.pitchMaxTorqueNm,
                     maxRateRadPerS = mount.pitchMaxRateRadPerS,
                 )
-                // 成功加入世界后再订阅；每次 world.update() 在求解器步进后触发 post-tick。
-                subscription = built.hull.onPostPhysicsTick {
+                // 求解前在耳轴与后坐炮管之间施加复进弹簧阻尼；求解后回读真实位姿。
+                subscriptions += built.barrel.onPrePhysicsTick {
+                    applyRecoilSpring(built, mount)
+                }
+                subscriptions += built.hull.onPostPhysicsTick {
                     capture(built, mount, physics.tickCount.toLong())
                 }
                 val attachRootSample = sampleAtAttach(built.hull, mount.hull)
@@ -321,7 +368,7 @@ internal class VehicleBody private constructor(
                 synchronized(lifecycleLock) {
                     if (!closed) {
                         attached = true
-                        disposalSubscription = subscription
+                        disposalSubscriptions = subscriptions.toList()
                         sample = attachRootSample
                         mountSample = attachMountSample
                         status = "running"
@@ -330,18 +377,20 @@ internal class VehicleBody private constructor(
                     }
                 }
                 if (!published) {
-                    disposeNativeMount(built, physics, subscription, attempt = 0, announce = false)
+                    disposeNativeMount(built, physics, subscriptions.toList(), attempt = 0, announce = false)
                     return@submitImmediateTask
                 }
                 Mod.LOGGER.info(
-                    "[SBW physics] attached Mk42 turret mount: entityId={}, bodies=3, joints=2, massesKg=({}, {}, {}), boxes=({}, {}, {}), yawPivot={}, pitchPivot={}, yawLimitDeg={}, pitchLimitDeg=({}, {}), yawRateRadPerS={}, pitchRateRadPerS={}, yawTorqueNm={}, pitchTorqueNm={}",
+                    "[SBW physics] attached Mk42 turret mount: entityId={}, bodies=4, joints=3, massesKg=({}, {}, {}, {}), boxes=({}, {}, {}, {}), yawPivot={}, pitchPivot={}, yawLimitDeg={}, pitchLimitDeg=({}, {}), yawRateRadPerS={}, pitchRateRadPerS={}, yawTorqueNm={}, pitchTorqueNm={}, recoilBone={}, recoilMaxStrokeM={}, recoilStiffnessNPerM={}, recoilDampingNsPerM={}",
                     entity?.id,
                     fmt(mount.hull.massKg),
                     fmt(mount.turret.massKg),
-                    fmt(mount.cradle.massKg),
+                    fmt(mount.trunnion.massKg),
+                    fmt(mount.barrel.massKg),
                     mount.hull.boxes.size,
                     mount.turret.boxes.size,
-                    mount.cradle.boxes.size,
+                    mount.trunnion.boxes.size,
+                    mount.barrel.boxes.size,
                     mount.yawPivot,
                     mount.pitchPivot,
                     mount.yawLowerRad?.let { "${fmt(Math.toDegrees(it.toDouble()).toFloat())}..${fmt(Math.toDegrees(mount.yawUpperRad!!.toDouble()).toFloat())}" } ?: "continuous",
@@ -351,13 +400,19 @@ internal class VehicleBody private constructor(
                     fmt(mount.pitchMaxRateRadPerS),
                     fmt(mount.yawMaxTorqueNm),
                     fmt(mount.pitchMaxTorqueNm),
+                    mount.recoilBone,
+                    fmt(mount.recoilMaxStrokeM),
+                    fmt(mount.recoilStiffnessNPerM),
+                    fmt(mount.recoilDampingNsPerM),
                 )
             } catch (t: Throwable) {
                 if (!published) {
-                    subscription?.dispose()
-                    disposeNativeMount(built, physics, subscription, attempt = 0, announce = false)
+                    for (subscription in subscriptions) {
+                        runCatching { subscription.dispose() }
+                    }
+                    disposeNativeMount(built, physics, subscriptions.toList(), attempt = 0, announce = false)
                     synchronized(lifecycleLock) {
-                        disposalSubscription = null
+                        disposalSubscriptions = emptyList()
                         nativeMount = null
                         attached = false
                         ready = false
@@ -387,13 +442,13 @@ internal class VehicleBody private constructor(
             physics = serverLevel?.physicsLevelOrNull
         }
         if (physics == null || physics.isTaskOfficeClosed) {
-            disposalSubscription = null
+            disposalSubscriptions = emptyList()
             attached = false
             return
         }
-        val subscription = disposalSubscription
+        val subscriptions = disposalSubscriptions
         physics.submitImmediateTask(PPhase.ALL) {
-            disposeNativeMount(mount, physics, subscription, attempt = 0, announce = true)
+            disposeNativeMount(mount, physics, subscriptions, attempt = 0, announce = true)
         }
     }
 
@@ -404,21 +459,24 @@ internal class VehicleBody private constructor(
     private fun disposeNativeMount(
         mount: NativeMountSet,
         physics: cn.solarmoon.spark_core.physics.level.PhysicsLevel,
-        subscription: Subscription?,
+        subscriptions: List<Subscription>,
         attempt: Int,
         announce: Boolean,
     ) {
-        try {
-            subscription?.dispose()
-        } catch (_: Throwable) {
-            // 订阅可能已被重叠的 close 释放。
+        for (subscription in subscriptions) {
+            try {
+                subscription.dispose()
+            } catch (_: Throwable) {
+                // 订阅可能已被重叠的 close 释放。
+            }
         }
-        if (disposalSubscription === subscription) disposalSubscription = null
+        if (disposalSubscriptions === subscriptions) disposalSubscriptions = emptyList()
         try {
             val world = physics.world
             if (world.contains(mount.yawJoint)) world.removeJoint(mount.yawJoint)
             if (world.contains(mount.pitchJoint)) world.removeJoint(mount.pitchJoint)
-            for (body in listOf(mount.cradle, mount.turret, mount.hull)) {
+            if (world.contains(mount.slideJoint)) world.removeJoint(mount.slideJoint)
+            for (body in listOf(mount.barrel, mount.trunnion, mount.turret, mount.hull)) {
                 if (body.isInWorld) world.detachBody(body)
             }
             attached = false
@@ -437,7 +495,7 @@ internal class VehicleBody private constructor(
                     PPhase.ALL,
                     1,
                 ) {
-                    disposeNativeMount(mount, physics, subscription, attempt + 1, announce)
+                    disposeNativeMount(mount, physics, subscriptions, attempt + 1, announce)
                 }
             }
         }
@@ -461,7 +519,52 @@ internal class VehicleBody private constructor(
     }
 
     /**
-     * 将逻辑瞄准角（弧度）直接写为两个原生旋转伺服的目标。力矩上限、最大角速度与齿轮比
+     * 把世界空间后坐冲量施加到独立的后坐炮管刚体；[position] 是实时世界炮口，
+     * 偏心冲量会自然产生力矩并沿滑台、耳轴、炮塔、车体串链传递。装配未就绪或任务
+     * 未入队时返回 false，调用方据此回退根体路径。
+     */
+    fun submitRecoilImpulse(impulse: Vec3, position: Vec3): Boolean {
+        if (closed || !ready) return false
+        val mount = nativeMount ?: return false
+        val physics = serverLevel?.physicsLevelOrNull ?: return false
+        if (physics.isTaskOfficeClosed) return false
+        val ix = impulse.x.toFloat()
+        val iy = impulse.y.toFloat()
+        val iz = impulse.z.toFloat()
+        if (!ix.isFinite() || !iy.isFinite() || !iz.isFinite() ||
+            !position.x.isFinite() || !position.y.isFinite() || !position.z.isFinite()
+        ) return false
+        physics.submitImmediateTask(PPhase.ALL) {
+            if (closed && !attached) return@submitImmediateTask
+            try {
+                if (mount.barrel.isInWorld) {
+                    wakeAssembly(mount)
+                    val center = mount.barrel.getPhysicsLocationDp(Vec3d())
+                    val offset = Vector3f(
+                        (position.x - center.x).toFloat(),
+                        (position.y - center.y).toFloat(),
+                        (position.z - center.z).toFloat(),
+                    )
+                    if (offset.x.isFinite() && offset.y.isFinite() && offset.z.isFinite()) {
+                        mount.barrel.applyImpulse(Vector3f(ix, iy, iz), offset)
+                    }
+                }
+            } catch (t: Throwable) {
+                Mod.LOGGER.error("[SBW physics] native recoil impulse failed", t)
+            }
+        }
+        return true
+    }
+
+    private fun wakeAssembly(mount: NativeMountSet) {
+        mount.hull.activate(true)
+        mount.turret.activate(true)
+        mount.trunnion.activate(true)
+        mount.barrel.activate(true)
+    }
+
+    /**
+     * 将逻辑瞄准角（弧度）直接写为偏航、俯仰两个原生旋转伺服的目标。力矩上限、最大角速度与齿轮比
      * 在挂接时一次性设置；这里仅在目标变化时更新 `ServoTarget` 并唤醒装配体。
      */
     fun setServoTarget(yawRad: Float, pitchRad: Float) {
@@ -484,9 +587,7 @@ internal class VehicleBody private constructor(
         val mount = nativeMount ?: return
         submitPhysics("turret servo") { _, _ ->
             if (closed) return@submitPhysics
-            mount.hull.activate(true)
-            mount.turret.activate(true)
-            mount.cradle.activate(true)
+            wakeAssembly(mount)
             // Bullet 这两个自由度的正目标角对应负的右手旋转；取负后物理转动方向与
             // 逻辑 yaw（正偏航）及 pitch（正俯仰压低炮口）同向。
             mount.yawJoint.getRotationMotor(1).set(MotorParam.ServoTarget, -targetYaw)
@@ -510,16 +611,15 @@ internal class VehicleBody private constructor(
             pitchMotor.set(MotorParam.MaxMotorForce, pitchTorqueNm)
             yawMotor.set(MotorParam.TargetVelocity, yawRateRadPerS)
             pitchMotor.set(MotorParam.TargetVelocity, pitchRateRadPerS)
-            mount.hull.activate(true)
-            mount.turret.activate(true)
-            mount.cradle.activate(true)
+            wakeAssembly(mount)
         }
     }
 
     private fun buildNativeMount(mount: NativeTurretMountPlan, host: AssemblyPhysicsHost): NativeMountSet {
         val hull = buildRigidBody("sbw_mk42_hull", mount.hull, mount.hull.massCenter, host)
         val turret = buildRigidBody("sbw_mk42_turret", mount.turret, mount.turret.massCenter, host)
-        val cradle = buildRigidBody("sbw_mk42_cradle", mount.cradle, mount.cradle.massCenter, host)
+        val trunnion = buildRigidBody("sbw_mk42_trunnion", mount.trunnion, mount.trunnion.massCenter, host)
+        val barrel = buildRigidBody("sbw_mk42_barrel", mount.barrel, mount.barrel.massCenter, host)
 
         // 两侧刚体在绑定姿态下局部轴均与车体对齐；枢轴换算为相对各自质心的局部偏移。
         val yawJoint = New6Dof(
@@ -536,15 +636,35 @@ internal class VehicleBody private constructor(
 
         val pitchJoint = New6Dof(
             turret,
-            cradle,
+            trunnion,
             toJmeVector(org.joml.Vector3d(mount.pitchPivot).sub(mount.turret.massCenter)),
-            toJmeVector(org.joml.Vector3d(mount.pitchPivot).sub(mount.cradle.massCenter)),
+            toJmeVector(org.joml.Vector3d(mount.pitchPivot).sub(mount.trunnion.massCenter)),
             Matrix3f(),
             Matrix3f(),
             com.jme3.bullet.RotationOrder.XYZ,
         )
         configureHinge(pitchJoint, axis = 0, mount.pitchLowerRad, mount.pitchUpperRad)
-        return NativeMountSet(host, hull, turret, cradle, yawJoint, pitchJoint)
+        // 俯仰现在直接拖动带独立固定转角的耳轴，再经滑台带动长炮管；抬高俯仰约束的
+        // 迭代次数，避免额外串联质量在固定出差下留下明显静态低头误差。
+        pitchJoint.overrideIterations(TURRET_PITCH_SOLVER_ITERATIONS)
+
+        // 独立 SliderJoint 承担纯移动副：以耳轴为参考端、炮管为从动端，两帧原点同在
+        // 耳轴枢轴。原生滑台默认沿 X，这里把两端的关节坐标统一绕 Y 转 -90°，使滑轨
+        // 对齐耳轴局部 Z（炮管轴线）；角度上下限同为零，锁死包括绕炮轴滚转在内的转动。
+        val sliderRotation = Matrix3f()
+        Quaternion().fromAngleNormalAxis((-Math.PI / 2.0).toFloat(), Vector3f(0f, 1f, 0f))
+            .toRotationMatrix(sliderRotation)
+        val slideJoint = SliderJoint(
+            trunnion,
+            barrel,
+            toJmeVector(org.joml.Vector3d(mount.pitchPivot).sub(mount.trunnion.massCenter)),
+            toJmeVector(org.joml.Vector3d(mount.pitchPivot).sub(mount.barrel.massCenter)),
+            sliderRotation,
+            sliderRotation,
+            true,
+        )
+        configureSlide(slideJoint, mount.recoilMaxStrokeM)
+        return NativeMountSet(host, hull, turret, trunnion, barrel, yawJoint, pitchJoint, slideJoint)
     }
 
     /**
@@ -575,6 +695,27 @@ internal class VehicleBody private constructor(
                 }
             }
         }
+    }
+
+    /**
+     * 滑台只保留沿关节 X（已旋到耳轴局部 Z）的平移。凸轮轴翻转自由度也由角限位锁死；
+     * 参考系取 A（耳轴），B（炮管）沿 +Z 向前，所以后方零位是上限、后坐负向最多 [strokeM]。
+     */
+    private fun configureSlide(joint: SliderJoint, strokeM: Float) {
+        joint.setLowerLinLimit(-strokeM)
+        joint.setUpperLinLimit(0f)
+        joint.setLowerAngLimit(0f)
+        joint.setUpperAngLimit(0f)
+        // 滑台锁住其余五个自由度时仍承受长炮管的重力矩；默认每步迭代和撞击回弹
+        // 会留下厘米级横向爬移。这里去掉限位回弹并只提高该约束的求解迭代，硬化
+        // 正交角约束和行程硬限位，不改变复进弹簧阻尼或俯仰伺服参数。
+        joint.setRestitutionOrthoAng(0f)
+        joint.setRestitutionOrthoLin(0f)
+        joint.setRestitutionDirAng(0f)
+        joint.setRestitutionDirLin(0f)
+        joint.setRestitutionLimAng(0f)
+        joint.setRestitutionLimLin(0f)
+        joint.overrideIterations(SLIDE_SOLVER_ITERATIONS)
     }
 
     /**
@@ -672,7 +813,7 @@ internal class VehicleBody private constructor(
         var maxY = Double.NEGATIVE_INFINITY
         var minZ = Double.POSITIVE_INFINITY
         var maxZ = Double.NEGATIVE_INFINITY
-        for (box in mount.hull.boxes + mount.turret.boxes + mount.cradle.boxes) {
+        for (box in mount.hull.boxes + mount.turret.boxes + mount.trunnion.boxes + mount.barrel.boxes) {
             val world = rot.rotate(Vec3(box.center.x, box.center.y, box.center.z))
             val cx = initialRootPosition.x + world.x
             val cy = initialRootPosition.y + world.y
@@ -708,6 +849,78 @@ internal class VehicleBody private constructor(
         return sampleFrom(native, loc, rot, plan, frame = 0L)
     }
 
+    /**
+     * 测量炮管质心相对耳轴在耳轴 Z 轴上的滑移。零位取绑定姿态两质心的相对向量，
+     * 先随耳轴刚体旋转再与实际相对位置作差，因此俯仰/偏航本身不会被算成行程。
+     */
+    private fun measureRecoil(mount: NativeMountSet, plan: NativeTurretMountPlan): RecoilSlideKinematics {
+        val trunnionRot = mount.trunnion.getPhysicsRotationDp(Quatd()).toJoml()
+        val trunnionPos = mount.trunnion.getPhysicsLocationDp(Vec3d())
+        val barrelPos = mount.barrel.getPhysicsLocationDp(Vec3d())
+        val trunnionVel = mount.trunnion.getLinearVelocityDp(Vec3d())
+        val barrelVel = mount.barrel.getLinearVelocityDp(Vec3d())
+        val trunnionAngVel = mount.trunnion.getAngularVelocityDp(Vec3d())
+        val axis = rotateVector(trunnionRot, 0.0, 0.0, 1.0)
+        val bindOffset = plan.barrel.massCenter.sub(plan.trunnion.massCenter, org.joml.Vector3d())
+        val expectedOffset = rotateVector(trunnionRot, bindOffset.x, bindOffset.y, bindOffset.z)
+        val delta = org.joml.Vector3d(
+            barrelPos.x - trunnionPos.x - expectedOffset.x,
+            barrelPos.y - trunnionPos.y - expectedOffset.y,
+            barrelPos.z - trunnionPos.z - expectedOffset.z,
+        )
+        val omega = org.joml.Vector3d(trunnionAngVel.x, trunnionAngVel.y, trunnionAngVel.z)
+        val rigidOffsetVelocity = omega.cross(expectedOffset, org.joml.Vector3d())
+        val slideVelocity = org.joml.Vector3d(
+            barrelVel.x - trunnionVel.x - rigidOffsetVelocity.x,
+            barrelVel.y - trunnionVel.y - rigidOffsetVelocity.y,
+            barrelVel.z - trunnionVel.z - rigidOffsetVelocity.z,
+        )
+        val travel = -delta.dot(axis)
+        val lateralError = org.joml.Vector3d(axis).mul(travel).add(delta).length()
+        return RecoilSlideKinematics(
+            travelM = travel,
+            velocityMps = -slideVelocity.dot(axis),
+            axisForwardX = axis.x,
+            axisForwardY = axis.y,
+            axisForwardZ = axis.z,
+            shiftWorldX = delta.x,
+            shiftWorldY = delta.y,
+            shiftWorldZ = delta.z,
+            lateralErrorM = lateralError,
+        )
+    }
+
+    /**
+     * 求解前在耳轴与后坐炮管之间施加复进弹簧阻尼。炮管受力沿耳轴当前 +Z，
+     * 耳轴受等大反向力；两个质心都在滑轨轴线上，因此净力与净力矩都为零，不会给
+     * 整车凭空施力。力只作用在滑台副的 E/B 两端，不再触碰俯仰铰。
+     */
+    private fun applyRecoilSpring(mount: NativeMountSet, plan: NativeTurretMountPlan) {
+        if (closed) return
+        val kinematics = measureRecoil(mount, plan)
+        if (!kinematics.travelM.isFinite() || !kinematics.velocityMps.isFinite() ||
+            !kinematics.axisForwardX.isFinite() || !kinematics.axisForwardY.isFinite() ||
+            !kinematics.axisForwardZ.isFinite()
+        ) return
+        if (abs(kinematics.travelM) < RECOIL_SLEEP_TRAVEL_EPSILON_M &&
+            abs(kinematics.velocityMps) < RECOIL_SLEEP_VELOCITY_EPSILON_MPS
+        ) return
+        val force = recoilSpringForceN(
+            plan.recoilStiffnessNPerM,
+            plan.recoilDampingNsPerM,
+            kinematics.travelM,
+            kinematics.velocityMps,
+        )
+        if (!force.isFinite() || force == 0.0) return
+        val fx = (force * kinematics.axisForwardX).toFloat()
+        val fy = (force * kinematics.axisForwardY).toFloat()
+        val fz = (force * kinematics.axisForwardZ).toFloat()
+        if (!fx.isFinite() || !fy.isFinite() || !fz.isFinite()) return
+        if (!mount.barrel.isActive || !mount.trunnion.isActive) wakeAssembly(mount)
+        mount.barrel.applyCentralForce(Vector3f(fx, fy, fz))
+        mount.trunnion.applyCentralForce(Vector3f(-fx, -fy, -fz))
+    }
+
     /** 在 Spark 物理线程上、一次完整的 world.update() 之后运行。 */
     private fun capture(mount: NativeMountSet, plan: NativeTurretMountPlan, frame: Long) {
         if (closed) return
@@ -721,9 +934,9 @@ internal class VehicleBody private constructor(
     private fun readMountSample(mount: NativeMountSet, plan: NativeTurretMountPlan, frame: Long): NativeMountSample {
         val hull = mount.hull.getPhysicsRotationDp(Quatd())
         val turret = mount.turret.getPhysicsRotationDp(Quatd())
-        val cradle = mount.cradle.getPhysicsRotationDp(Quatd())
+        val trunnion = mount.trunnion.getPhysicsRotationDp(Quatd())
         val rawYaw = rotationAboutYRad(hull, turret)
-        val rawPitch = rotationAboutXRad(turret, cradle)
+        val rawPitch = rotationAboutXRad(turret, trunnion)
         val nativePitchAngles = mount.pitchJoint.getAngles(Vector3f())
         val nativeYawAngles = mount.yawJoint.getAngles(Vector3f())
         val previousYaw = mountSample.turretYawRad
@@ -734,12 +947,35 @@ internal class VehicleBody private constructor(
             previousYaw + delta
         } else rawYaw
         val pitch = if (rawPitch.isFinite()) rawPitch else mountSample.barrelPitchRad
+        val kinematics = measureRecoil(mount, plan)
+        val barrelLag = rotationAboutXRad(
+            mount.trunnion.getPhysicsRotationDp(Quatd()),
+            mount.barrel.getPhysicsRotationDp(Quatd()),
+        )
+        val recoilM = if (kinematics.travelM.isFinite() && kinematics.velocityMps.isFinite()) {
+            kinematics.travelM.toFloat()
+        } else mountSample.barrelRecoilM
+        val recoilVel = if (kinematics.travelM.isFinite() && kinematics.velocityMps.isFinite()) {
+            kinematics.velocityMps.toFloat()
+        } else mountSample.barrelRecoilVelMps
+        val axis = if (kinematics.axisForwardX.isFinite() && kinematics.axisForwardY.isFinite() &&
+            kinematics.axisForwardZ.isFinite()
+        ) Vec3(kinematics.axisForwardX, kinematics.axisForwardY, kinematics.axisForwardZ) else mountSample.recoilAxis
+        val shift = if (kinematics.shiftWorldX.isFinite() && kinematics.shiftWorldY.isFinite() &&
+            kinematics.shiftWorldZ.isFinite()
+        ) Vec3(kinematics.shiftWorldX, kinematics.shiftWorldY, kinematics.shiftWorldZ) else mountSample.recoilShiftWorld
         return NativeMountSample(
             frame,
             yaw,
             pitch,
             pitchNativeXRad = nativePitchAngles.x,
             yawNativeYRad = nativeYawAngles.y,
+            barrelRecoilM = recoilM,
+            barrelRecoilVelMps = recoilVel,
+            barrelLagRad = if (barrelLag.isFinite()) barrelLag else mountSample.barrelLagRad,
+            recoilLateralErrorM = kinematics.lateralErrorM.toFloat(),
+            recoilAxis = axis,
+            recoilShiftWorld = shift,
         )
     }
 
@@ -784,6 +1020,10 @@ internal class VehicleBody private constructor(
         private const val TERRAIN_RESCHEDULE_TICKS = 40L
         private const val MAX_DETACH_RETRIES = 3
         private const val TARGET_EPSILON_RAD = 1.0e-5f
+        private const val RECOIL_SLEEP_TRAVEL_EPSILON_M = 5.0e-4
+        private const val RECOIL_SLEEP_VELOCITY_EPSILON_MPS = 5.0e-3
+        private const val SLIDE_SOLVER_ITERATIONS = 100
+        private const val TURRET_PITCH_SOLVER_ITERATIONS = 100
 
         /** 非空的 tick/渲染准入哨兵，不持有任何原生状态。 */
         val CLIENT_VIEW: VehicleBody = VehicleBody(
@@ -810,6 +1050,18 @@ internal class VehicleBody private constructor(
             Vector3f(v.x.toFloat(), v.y.toFloat(), v.z.toFloat())
 
         private fun Quatd.toJoml(): Quaterniond = Quaterniond(x, y, z, w).normalize()
+
+        /** 单位四元数对三维向量的旋转；q 的 x/y/z 为 JOML 的向量部分。 */
+        private fun rotateVector(q: Quaterniond, x: Double, y: Double, z: Double): org.joml.Vector3d {
+            val tx = 2.0 * (q.y * z - q.z * y)
+            val ty = 2.0 * (q.z * x - q.x * z)
+            val tz = 2.0 * (q.x * y - q.y * x)
+            return org.joml.Vector3d(
+                x + q.w * tx + (q.y * tz - q.z * ty),
+                y + q.w * ty + (q.z * tx - q.x * tz),
+                z + q.w * tz + (q.x * ty - q.y * tx),
+            )
+        }
 
         private fun rotationAboutXRad(parent: Quatd, child: Quatd): Float {
             val rel = parent.toJoml().conjugate().mul(child.toJoml())

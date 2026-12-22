@@ -1159,6 +1159,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                             if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
                             if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
                             clampTurretRuntime(turret)
+                            physicalTurret.adoptClientSyncedRecoil(turret, tag)
                         }
                     }
                 }
@@ -1252,6 +1253,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val tag = CompoundTag()
             tag.putFloat("Yaw", turret.yaw)
             tag.putFloat("Pitch", turret.pitch)
+            tag.putFloat("Recoil", turret.barrelRecoilM)
+            tag.putFloat("RecoilVel", turret.barrelRecoilVelMps)
             tag.putFloat("Health", turret.health)
             tag.putBoolean("Burned", turret.burned)
             tag.putInt("BurnTimer", turret.burnTimer)
@@ -1259,6 +1262,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             if (!changed) {
                 val old = turretStates.getCompound(id)
                 if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch ||
+                    old.getFloat("Recoil") != turret.barrelRecoilM ||
+                    old.getFloat("RecoilVel") != turret.barrelRecoilVelMps ||
                     old.getFloat("Health") != turret.health || old.getBoolean("Burned") != turret.burned ||
                     old.getInt("BurnTimer") != turret.burnTimer
                 ) {
@@ -1337,6 +1342,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             val t = CompoundTag()
             t.putFloat("Yaw", turret.yaw)
             t.putFloat("Pitch", turret.pitch)
+            t.putFloat("Recoil", turret.barrelRecoilM)
+            t.putFloat("RecoilVel", turret.barrelRecoilVelMps)
             t.putFloat("Health", turret.health)
             t.putBoolean("Burned", turret.burned)
             t.putInt("BurnTimer", turret.burnTimer)
@@ -1356,6 +1363,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             turret.pitch = if (savedPitch.isFinite()) savedPitch else turret.initialPitch
             turret.yawO = turret.yaw
             turret.pitchO = turret.pitch
+            // 滑台行程/速度是原生刚体的实时瞬态量，不跨存档或区块卸载保留。
+            turret.barrelRecoilM = 0f
+            turret.barrelRecoilPrevM = 0f
+            turret.barrelRecoilVelMps = 0f
+            turret.barrelRecoilPrevVelMps = 0f
             if (t.contains("Health")) turret.health = t.getFloat("Health").takeIf { it.isFinite() } ?: turret.maxHealth
             // damaged 必须由当前 health 推导；旧存档里的 Damaged=true 不能在满血时继续隐藏炮塔
             turret.damaged = turret.health <= 0f

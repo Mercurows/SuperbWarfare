@@ -24,11 +24,14 @@ import java.util.concurrent.ConcurrentHashMap
  * 已迁移至 Spark Core 2.0.0 的载具物理运行时持有者。
  *
  * **当前范围：** 内置载具中仅 `superbwarfare:mk_42` 拥有服务端权威的原生装配：
- * 车体、偏航炮塔、俯仰架三个动态刚体，由两个原生 `New6Dof` 单轴关节连接。
+ * 车体、偏航炮塔、耳轴、后坐炮管四个动态刚体，由偏航、俯仰、滑台三个原生
+ * `New6Dof` 连接。耳轴只负责俯仰指向，炮管只相对耳轴沿其局部 Z 滑移。
  * 整车质量取载具 `Mass`，`TurnSpeed` 换算为伺服最大角速度；其余物理标定暂硬编码，
  * 待仓库所有者决定如何接入数据驱动。直接设置原生旋转伺服的力矩上限与目标角；
- * 每个物理步回读真实关节角，服务端据此同步主炮塔状态，客户端只做呈现插值。
- * 炮管仍随俯仰架运动，独立后坐滑台、驾驶输入与自定义快照时间线不在当前范围内。
+ * 每个物理步回读真实关节角、炮管相对耳轴的实测行程/速度及世界位移。主炮开火冲量
+ * 只施加于真实炮口处的炮管刚体，由滑台、耳轴和炮塔串链自然传给车体；复进弹簧阻尼
+ * 成对作用于耳轴与炮管。现有 `turret`/`barrel` 骨骼以虚拟耳轴表达俯仰后的滑移，
+ * 不修改模型或动画资产。驾驶输入与自定义快照时间线不在当前范围内。
  *
  * 呈现层复用原版受跟踪实体的 20 Hz 通道：服务端 tick 将原生根位姿写回
  * [VehicleEntity]，根四元数通过既有 `BODY_Q*` 同步，主炮塔实测角写入既有炮塔状态；
@@ -40,6 +43,9 @@ object VehiclePhysics {
     /** 原生白名单之外所有类型的稳定拒绝原因。 */
     const val UNAVAILABLE_REASON: String =
         "only superbwarfare:mk_42 has a native Spark root body; this vehicle type is not migrated yet"
+
+    /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
+    private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
 
     private val reportedTypes = ConcurrentHashMap.newKeySet<String>()
 
@@ -103,7 +109,7 @@ object VehiclePhysics {
             reportAssemblyFailure(
                 entity,
                 profile.vehicleId,
-                "hull, yaw turret or pitch cradle boxes/pivots are missing or invalid",
+                "hull, yaw turret, trunnion or recoil barrel boxes/pivots are missing or invalid",
             )
             return null
         }
@@ -155,7 +161,8 @@ object VehiclePhysics {
 
         val hullBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.HULL_BONE) ?: return null
         val turretBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.TURRET_BONE) ?: return null
-        val cradleBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.CRADLE_BONE) ?: return null
+        val barrelAssemblyBoxes = bindBoxes(entity, StaticTurretPhysicsPolicy.CRADLE_BONE) ?: return null
+        val (trunnionBoxes, barrelBoxes) = splitBarrelAssemblyBoxes(barrelAssemblyBoxes) ?: return null
 
         val yawRange = if (com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
                 .isContinuousYaw(turretRuntime.minYaw, turretRuntime.maxYaw)
@@ -168,7 +175,8 @@ object VehiclePhysics {
         return NativeTurretMountPlan.fromBindBoxes(
             hullBoxes = hullBoxes,
             turretBoxes = turretBoxes,
-            cradleBoxes = cradleBoxes,
+            trunnionBoxes = trunnionBoxes,
+            barrelBoxes = barrelBoxes,
             totalMassKg = profile.massKg,
             yawPivot = org.joml.Vector3d(turretPivot.x, turretPivot.y, turretPivot.z),
             pitchPivot = org.joml.Vector3d(
@@ -185,7 +193,12 @@ object VehiclePhysics {
             yawMaxTorqueNm = profile.yawServoMaxTorqueNm,
             pitchMaxTorqueNm = profile.pitchServoMaxTorqueNm,
             turretMassFraction = profile.turretMassFraction,
-            cradleMassFraction = profile.cradleMassFraction,
+            trunnionMassFraction = profile.trunnionMassFraction,
+            barrelMassFraction = profile.barrelMassFraction,
+            recoilBone = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
+            recoilMaxStrokeM = profile.recoilMaxStrokeM,
+            recoilStiffnessNPerM = profile.recoilStiffnessNPerM,
+            recoilDampingNsPerM = profile.recoilDampingNsPerM,
         )
     }
 
@@ -312,15 +325,22 @@ object VehiclePhysics {
         if (!entity.level().isClientSide) {
             val session = sessions[entity]?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
             val solved = session.currentMountSample
-            if (!solved.turretYawRad.isFinite() || !solved.barrelPitchRad.isFinite()) return null
+            if (!solved.turretYawRad.isFinite() || !solved.barrelPitchRad.isFinite() ||
+                !solved.barrelRecoilM.isFinite() || !solved.barrelRecoilVelMps.isFinite()
+            ) return null
             return ArticulationRenderState(
                 turretYawRad = solved.turretYawRad,
                 barrelPitchRad = solved.barrelPitchRad,
+                barrelRecoilM = solved.barrelRecoilM,
+                barrelRecoilVelMps = solved.barrelRecoilVelMps,
+                recoilBone = session.currentRecoilBone,
             )
         }
         val turret = entity.mainTurretRuntime() ?: return null
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite() ||
-            !turret.yawO.isFinite() || !turret.pitchO.isFinite()
+            !turret.yawO.isFinite() || !turret.pitchO.isFinite() ||
+            !turret.barrelRecoilM.isFinite() || !turret.barrelRecoilPrevM.isFinite() ||
+            !turret.barrelRecoilVelMps.isFinite() || !turret.barrelRecoilPrevVelMps.isFinite()
         ) return null
         val t = partialTick.coerceIn(0f, 1f)
         val yaw = turret.yawO + net.minecraft.util.Mth.wrapDegrees(turret.yaw - turret.yawO) * t
@@ -328,16 +348,30 @@ object VehiclePhysics {
         return ArticulationRenderState(
             turretYawRad = Math.toRadians(yaw.toDouble()).toFloat(),
             barrelPitchRad = Math.toRadians(pitch.toDouble()).toFloat(),
+            barrelRecoilM = turret.barrelRecoilPrevM +
+                (turret.barrelRecoilM - turret.barrelRecoilPrevM) * t,
+            barrelRecoilVelMps = turret.barrelRecoilPrevVelMps +
+                (turret.barrelRecoilVelMps - turret.barrelRecoilPrevVelMps) * t,
+            recoilBone = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
         )
     }
 
     fun solvedArticulationState(entity: Entity, partialTick: Float = 1f): ArticulationRenderState? =
         articulationState(entity, partialTick)
 
-    /** 物理炮管后坐滑移尚未接入；当前保留既有的开火动画。 */
-    fun drivesRecoilSlide(gunData: GunData, vehicle: VehicleEntity? = null): Boolean = false
+    /**
+     * 该武器的单发后坐是否驱动物理炮管滑台。滑台由后坐自动复进，因此开火动画中
+     * 炮管位移需要让位；过小的后坐系数只在原地产生动画，不推动滑台。
+     */
+    fun drivesRecoilSlide(gunData: GunData, vehicle: VehicleEntity? = null): Boolean {
+        if (vehicle == null || !hasPhysicalBarrelRecoil(vehicle)) return false
+        val factor = gunData.get(GunProp.RECOIL_FACTOR)
+        val effective = if (factor.isFinite() && factor >= 0f) factor else gunData.get(GunProp.RECOIL_FORCE)
+        return effective.isFinite() && effective >= MIN_SLIDE_RECOIL_FACTOR
+    }
 
-    fun hasPhysicalBarrelRecoil(entity: Entity): Boolean = false
+    /** 服务端以已挂接的独立滑台为准；客户端以已准入的 Mk42 呈现口径为准。 */
+    fun hasPhysicalBarrelRecoil(entity: Entity): Boolean = usesPhysicalTurret(entity)
 
     /**
      * 当前没有自定义渲染快照流。调用方回退到原版受跟踪位姿，并叠加由
@@ -543,8 +577,8 @@ object VehiclePhysics {
     }
 
     /**
-     * 仅作用于根刚体的武器后坐部分。沿用弹道公式算出的整发冲量施加在单个
-     * 根刚体的炮口位置；尚无炮管滑移或物理炮塔。
+     * 沿用弹道公式算出整发后坐冲量。独立滑台已就绪时，把它施加在后坐炮管刚体的
+     * 实时世界炮口，由滑台、耳轴和炮塔串链把反作用传给车体；其余路径才回退根刚体。
      */
     @JvmOverloads
     fun fireRecoil(
@@ -574,12 +608,13 @@ object VehiclePhysics {
         )
         if (!impulseNs.isFinite() || impulseNs <= 0.0) return false
         val recoilDir = shootVec.normalize().scale(-impulseNs)
-        if (!recoilDir.finite()) return false
+        if (!recoilDir.finite() || !position.finite()) return false
+        if (body.submitRecoilImpulse(recoilDir, position)) return true
         impulse(entity, recoilDir, position)
         return true
     }
 
-    /** 外部后坐 API；当前将其全部导向单个根刚体。 */
+    /** 外部后坐 API；要求驱动滑台时施加于后坐炮管的炮口，否则仍施加于根刚体。 */
     fun applyExternalRecoil(
         entity: Entity,
         direction: Vec3,
@@ -594,7 +629,10 @@ object VehiclePhysics {
             WeaponRecoilFormula.LEGACY_RECOIL_SCALE_REFERENCE
         if (!impulseNs.isFinite() || impulseNs <= 0.0) return
         val point = muzzleWorldPos ?: vehicle.boundingBox.center
-        impulse(entity, direction.normalize().scale(-impulseNs), point)
+        val recoilImpulse = direction.normalize().scale(-impulseNs)
+        val body = sessions[entity]?.takeIf { it.ready && !it.closed } ?: return
+        if (strokeBarrelSlide && body.submitRecoilImpulse(recoilImpulse, point)) return
+        impulse(entity, recoilImpulse, point)
     }
 
     /** 从保存的实体位姿重建原生刚体；不序列化任何 Bullet 对象。 */
@@ -641,12 +679,18 @@ object VehiclePhysics {
             boxes = session.plan?.boxes?.size ?: 0,
             massKg = session.profile?.massKg ?: 0f,
             status = session.currentStatus,
-            bodies = if (session.attachedNative) 3 else 0,
-            joints = if (session.attachedNative) 2 else 0,
+            bodies = if (session.attachedNative) 4 else 0,
+            joints = if (session.attachedNative) 3 else 0,
             turretYawRad = session.currentMountSample.turretYawRad,
             barrelPitchRad = session.currentMountSample.barrelPitchRad,
             pitchNativeXRad = session.currentMountSample.pitchNativeXRad,
             yawNativeYRad = session.currentMountSample.yawNativeYRad,
+            barrelRecoilM = session.currentMountSample.barrelRecoilM,
+            barrelRecoilVelMps = session.currentMountSample.barrelRecoilVelMps,
+            barrelLagRad = session.currentMountSample.barrelLagRad,
+            recoilLateralErrorM = session.currentMountSample.recoilLateralErrorM,
+            recoilAxis = session.currentMountSample.recoilAxis,
+            recoilShiftWorld = session.currentMountSample.recoilShiftWorld,
         )
     }
 

@@ -1,6 +1,6 @@
 # SBW 物理迁移台账与防漏清单
 
-> **状态：** **Mk42 已从单根刚体推进到服务端原生三刚体、双关节的物理炮塔**（2026-12-22，见 §0.0.1）：`superbwarfare:mk_42` 的车体根、偏航炮塔与俯仰架由 `New6Dof` 连接，直接使用原生旋转伺服的力矩上限、最大角速度和目标角；每个物理步回读真实关节角并回写服务端炮塔状态。独立炮管后坐滑台、残骸脱离、通用多炮塔与驾驶输入仍未做，其他内置车型/残骸/附属车型仍明确拒绝。B1-Mk42 根刚体首版证据保留在 §0.0，M0 历史检查点见 §0.1～§0.3。
+> **状态：** **Mk42 已推进到服务端原生四刚体、三关节的物理炮塔总成**（2026-12-22，见 §0.0.1、§0.0.2）：`superbwarfare:mk_42` 的车体、偏航炮塔、耳轴与后坐炮管由 `hull→turret` 偏航 `New6Dof`、`turret→trunnion` 俯仰 `New6Dof`、`trunnion→barrel` 独立 `SliderJoint` 滑台串联；开火冲量施加于后坐炮管的实时炮口，复进弹簧阻尼作用于耳轴—炮管之间，每步回读沿耳轴轴线的实测行程与世界位移，并复用现有 `turret`/`barrel` 骨骼计算虚拟耳轴姿态，不修改模型/动画资产。实心弹丸、残骸脱离、通用多炮塔与驾驶输入仍未做，其他内置车型/残骸/附属车型仍明确拒绝。B1-Mk42 根刚体首版证据保留在 §0.0，M0 历史检查点见 §0.1～§0.3。
 >
 > **迁移基线：** SBW `superbwarfare` 分支提交 `01e805f1ca`（2026-12-21，迁移前使用旧内嵌 `spark_core:1.20.1-1.4.8`）；当前分支先以 `引入 Spark Core 2.0.0` 清退旧运行时并建立显式拒绝门，再在此基础上提交 Mk42 原生根刚体接入。依赖仍为 `1.20.1-2.0.0`，旧运行时仍为零，不恢复任何旧物理或原版移动回退。
 >
@@ -17,7 +17,7 @@
 > - **优先复用现有 JSON 数据：** 载具、炮塔或模型已有字段能表达的，运行时直接读取，不在代码中复制同一常量，也不为同一语义另造字段。例如整车质量读取载具 `Mass`（吨换算为千克），偏航/俯仰最大角速度读取 `Turrets[].TurnSpeed`，角度限位读取 `Turrets[].TurretYawRange` / `BarrelPitchRange`，几何与枢轴沿用已有炮塔骨骼和绑定碰撞盒。
 > - **暂缺属性先硬编码：** 现有 JSON 尚无对应字段的物理标定（如摩擦/阻尼/休眠/CCD、质量拆分、原生伺服最大力矩、绑定骨骼角色与 Mk42 准入）先在实现内集中硬编码并标明为临时标定；不擅自新增或猜测数据字段、格式及默认值，方便仓库所有者决定后续如何接入数据驱动及兼容策略。
 >
-> **目标核心：** Spark-Core `1.20.1-2.0.0`（1.20.1 Forge，Maven Local 已覆盖发布；公共层只有 `physics.geometry`、`physics.belt`、`physics.terrain.climb`，关节不设 Spark-Core 公共封装，SBW 直接用原生 `PhysicsWorld`/`PhysicsRigidBody`/`New6Dof`）。
+> **目标核心：** Spark-Core `1.20.1-2.0.0`（1.20.1 Forge，Maven Local 已覆盖发布；公共层只有 `physics.geometry`、`physics.belt`、`physics.terrain.climb`，关节不设 Spark-Core 公共封装，SBW 直接用原生 `PhysicsWorld`/`PhysicsRigidBody`/`New6Dof`/`SliderJoint`）。
 >
 > **配套设计文档（另一仓库）：** `Spark-Core/docs/plan/进行中/sbw_physics_migration_plan.md`。该文记录路线、调研与取舍；本台账只负责**逐项销项、防漏和验收证据**。
 
@@ -97,9 +97,39 @@
 | 权威回写/清理 | 调试 `aim 30 -20` 后查询实体 NBT；`kill @e[type=superbwarfare:mk_42]` | 实体数据 `ExtraTurrets` 的 `main.Yaw=30.000015f, main.Pitch=-19.993029f` 与原生回读一致；移除日志 `detached Mk42 turret mount: entityId=3`，随后实体查询 `Test failed`。 |
 | 未在本轮完成 | 真实客户端联机目视、实弹开火、遮挡堵转反馈、残骸与全车型 | 客户端同步代码路径已编译并复用既有 `TURRET_STATES`，但没有本轮真实客户端截图/鼠标联机验收；独立后坐炮管、碰撞堵转方向输出、殉爆脱离和其他车型均未做。超平坦首轮曾误判 -18.23° 为卡阻，实际是测试服为常规世界且炮口命中地下空间/地面；约束原始角与限位方向修正后在超平坦验证通过。 |
 
-**已确认的 API 口径：** Spark Core 2.0.0 的 `PhysicsWorld.needsCollision` 与物理碰撞组各自生效、效果叠加；同一 `PhysicsHost owner` 的刚体默认不互相碰撞，不能把碰撞组当作炮塔内部刚体的过滤手段。Mk42 装配三刚体共用 owner，碰撞组仍保留常规 `PHYSICS_BODY` 与对 `TERRAIN|PHYSICS_BODY` 的掩码。
+**已确认的 API 口径：** Spark Core 2.0.0 的 `PhysicsWorld.needsCollision` 与物理碰撞组各自生效、效果叠加；同一 `PhysicsHost owner` 的刚体默认不互相碰撞，不能把碰撞组当作炮塔内部刚体的过滤手段。Mk42 装配四刚体共用 owner，碰撞组仍保留常规 `PHYSICS_BODY` 与对 `TERRAIN|PHYSICS_BODY` 的掩码。
 
-> **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的根刚体历史结果见 §0.0，当前三刚体炮塔状态、改动与证据以 §0.0.1 为准。
+### 0.0.2 Mk42 独立耳轴、后坐滑台与既有骨骼虚拟耳轴（2026-12-22）
+
+**结论：** Mk42 炮塔总成由车体、偏航炮塔、耳轴、后坐炮管四个真实动态刚体组成，三个关节各司其职：耳轴只负责俯仰指向，炮管只相对耳轴沿其局部 Z（当前炮管轴线）平移。仰射 -30° 时实测后坐位移沿带仰角的耳轴轴线，不再沿炮塔水平前后方向；模型、动画、JSON 数据资产均未改，表现层用现有 `turret`/`barrel` 骨骼计算“虚拟耳轴”姿态。
+
+**物理实现：**
+
+- `StaticTurretPhysicsSpec.kt` / `RecoilSlideMath.kt`：原“炮架+炮管”合计 2% 的质量按旧的炮架/后坐 30%/70% 约定拆为耳轴 0.6%（368.4 kg）与炮管 1.4%（859.6 kg）；加车体 90%（55,260 kg）、炮塔 8%（4,912 kg），四刚体闭合为 61,400 kg。滑台暂定标定更新为最大向后行程 0.55 m、复进刚度 360,000 N/m、阻尼 38,000 N·s/m；`recoilSpringForceN` 为纯函数。现有 `obb_barrel` 两盒仍不改资产，运行时按纵向长度把短盒 `8×8×20`（耳轴/炮架段）与长盒 `5×5×73`（管身）分给两刚体，盒数变为 `(4,9,1,1)`。
+- `VehicleBody.kt`：`hull→turret` 偏航 `New6Dof`、`turret→trunnion` 俯仰 `New6Dof` 保持单轴旋转；新增 `trunnion→barrel` 专用 `SliderJoint`，两端帧原点同在耳轴枢轴，帧绕 Y 转 -90° 使滑轨对齐耳轴局部 Z，行程限位 `[-0.55,0] m`，角度上下限同为零（无绕炮轴滚转）。滑台去除正交/限位回弹并把该约束求解迭代提高到 100，俯仰约束也提高到 100，消除额外串联长炮管在零角度限位下造成的厘米级横向爬移和明显低头误差。弹簧阻尼是作用在炮管（沿耳轴 +Z）与耳轴（等大反向）质心上的共线力对，净力/净力矩为零；后坐冲量只施加于后坐炮管真实炮口，由滑台—耳轴—炮塔—车体自然传力，关闭先移除三个关节再摘四刚体。
+- 回读不再依赖关节原始标量：从耳轴与炮管真实质心位置差中扣除耳轴刚体旋转后的零位偏移，得到实际世界滑移向量；行程为它沿耳轴局部 Z 的负投影，横向误差为其垂直分量，速度同样扣除耳轴转动刚体速度。诊断输出 `recoilM/recoilVelMps/recoilAxis/recoilShift` 以及内部核对的 `barrelLagDeg/recoilLateralM`。
+- `VehiclePhysics.kt`：`fireRecoil/applyExternalRecoil(strokeBarrelSlide=true)` 优先经 `VehicleBody.submitRecoilImpulse` 施加到炮管；其余情况才回退根体。`drivesRecoilSlide` 对有效后坐系数 ≥0.3 的主炮生效，`hasPhysicalBarrelRecoil=usesPhysicalTurret`；服务端与客户端既有炮塔状态通路新增实测 `Recoil/RecoilVel` 与 tick 间线性插值，不改网络协议字段名。
+
+**表现实现（不改资产）：**
+
+- SimpleBedrockModel 的 `BoneState` 在父坐标系先平移再绕枢轴旋转自身；原 `GunMountPose.slideRecoilBone` 仅改承担俯仰的 `barrel.z`，实际把炮管沿炮塔水平前后搬动，这是上一版方向错误的直接原因。现由 `RecoilSlideMath.recoilBoneOffset(pitchRotationRad, travelM)` 把局部 `(0,0,行程)` 经实际俯仰旋转转回父系，再同时写 `barrel` 的 X/Y/Z 偏移；`VehicleSkeleton.translateBoneByRecoil` 对服务端炮口、OBB 骨骼使用同一旋转向量。
+- `GunMountPose`、`GeoVehicleRenderer` 与 `VehicleCameraUtils.applyVehicleBonePose` 共用该位移，`barrel` 子骨骼 `paoguan/shoot_pos/driver_zoom_camera` 一起随行；`VehicleEntity.getBarrelTransformById` 原有的旋转后 `-recoilM` 平移与实测世界向量一致。服务端/客户端旧开火片段由既有 `isStrokedBySimulation` 和新补的 `VehicleBoneRuntime.fire` 判定跳过，不重复叠加罐头炮管位移。
+
+**最终验证证据（2026-12-22；日志与摘要均在忽略目录 `build/`：`mk42-recoil-v2-test.log`、`mk42-recoil-v2-server-final.log`、`mk42-recoil-v2-final-evidence.txt`）：**
+
+| 门禁 | 场景 | 实际结果 |
+| --- | --- | --- |
+| 离线单测 | `gradle test --offline --console=plain` | `BUILD SUCCESSFUL`；7 套件 / 38 测试 / 0 失败 / 0 错误。新增真实绑定盒拆分、弹簧阻尼方向与虚拟耳轴旋转向量测试，更新质量闭合与非法参数拒绝。 |
+| 四刚体三关节挂接 | 隔离超平坦服，`summon superbwarfare:mk_42 8.5 -60 8.5`，`forceload add 0 0` | `bodies=4, joints=3, massesKg=(55260.000, 4912.000, 368.400, 859.600), boxes=(4,9,1,1), recoilBone=barrel, recoilMaxStrokeM=0.550, recoilStiffnessNPerM=360000.000, recoilDampingNsPerM=38000.000`；新实体静置 `active=false`、约 4 s 后速度零。 |
+| 静置与回读 | 水平 `aim 0 0` 后 `physics status` | `pitchDeg=0.0852°`（约 0.08° 残余安装/伺服误差）、`recoilM=0.00000 m`、`recoilVelMps=0.0000`、`barrelLagDeg=-0.0142°`、`recoilLateralM=0.00103 m`，根体静止。 |
+| 直线开火 | `physics recoil`（实际 Main 射向与实时炮口） | 峰值采样 `recoilM=0.54631 m < 0.55 m`；轴 `(-0.00105,-0.00120,1.00000)`，实测位移 `(0.00053,0.00158,-0.54631)`，横向误差 `0.00092 m`，炮管残余角差 `-0.0122°`；根体产生反向后坐并被地面摩擦停住；约 1 s 回 `recoilM=0.00000 m`、`recoilVelMps=0.0000`，根速近零。 |
+| 仰射/偏航开火 | `aim -45 -30` 稳定后 `physics recoil` | 稳态 `yaw=-45.0000°, pitch=-29.9253°`，轴 `(-0.61397,0.49789,0.61250)`，重力静下垂 `recoilM=0.01167 m`（沿轴、弹簧无预压）；峰值采样 `recoilM=0.53662 m < 0.55 m`，轴 `(-0.61517,0.49484,0.61376)`，位移 `(0.33057,-0.26438,-0.32984)`，与 `-轴` 夹角约 `0.143°`，横向误差 `0.00134 m`，炮管残余角差 `-0.0273°`；1.3 s 后回到同一重力平衡位，速度近零，根速近零。证明仰射时沿真实倾斜炮轴而非炮塔水平前后轴。 |
+| 清理/重生成 | `kill @e[type=superbwarfare:mk_42]`；再 `summon` 新实体查询 | 日志 `detached Mk42 turret mount: entityId=1`；`execute if entity` 为 `Test failed`、`physics status` 无会话；新实体 `entityId=2` 重新 `bodies=4,joints=3, active=false`。 |
+| 未在本轮完成 | 真实客户端联机目视/鼠标实弹、“GunItem” 生成弹丸、其他武器与车型 | 仅离线单测、无头服务端真实原生装配、真实 Main GunData 经同一 `fireRecoil` 的诊断冲量、纯数学与静态接线检查；没有真实客户端截图验收。表现层按实际俯仰旋转计算位移向量，仍建议进入客户端目视确认一次镜头/模型贴合。 |
+
+**已知边界：** 纯复进弹簧无预压/重力补偿，抬炮静置仍沿滑轨向后下垂（本次 k=360 kN/m 下 -30° 约 11.7 mm）；残余角度差约 0.01°–0.03°、横向读数约 1 mm 属高迭代下的小量约束/静下垂偏差。未逐帧记录硬限位最深穿透，峰值 <0.55 m 基于 RCON 约 10 ms 采样；真实弹丸生成/命中/反作用和客户端渲染表现仍需手测。本次改动未提交，保持可在工作树审阅。
+
+> **以下 §0.1～§0.3 是 M0 历史检查点原文**（2026-12-22），其中"所有载具不可用/刚体数 0"只描述 M0 当时状态；B1-Mk42 的根刚体历史结果见 §0.0，三刚体原生炮塔阶段见 §0.0.1，当前四刚体含独立后坐滑台状态、改动与证据以 §0.0.2 为准。
 
 ### 0.1 M0 范围与结论（历史）
 
@@ -242,13 +272,13 @@
 | 编号 | 能力 / 旧锚点 | 初始处置 | 目标归属（待实现） | 状态 | 验证证据 | 初排 |
 | --- | --- | --- | --- | --- | --- | --- |
 | GUN-01 | 炮塔偏航旋转副：`GunMountAssembly` yaw link、`ArticulationSpec(turret)` 轴/上下限/连续/初始 yaw/pivot/安装朝向 | 原生重写 | `hull→turret` 单自由度 `New6Dof`；显式原生六轴配置并实测方向/符号/限位 | 迁移中 | 2026-12-22 Mk42：`hull→turret` 仅放开 Y，`YXZ` 顺序，原生伺服目标/限位符号映射完成；超平坦实测连续偏航到 120°/240°/360°，见 §0.0.1。通用安装倾角/多炮塔未做。 | B2 |
-| GUN-02 | 炮管俯仰/摇架旋转副：cradle link、安装俯仰/横滚、`mountPitchRad/mountRollRad`、上下限、初始 pitch | 原生重写 | `turret→cradle` 单自由度 `New6Dof`；核对默认 XYZ 角方向与物理角速度符号 | 迁移中 | 2026-12-22 Mk42：`turret→cradle` 仅放开 X、`XYZ` 顺序，逻辑限位映射到原生反向区间；超平坦实测上仰 -30°/-85°、下压限位约 +15°（软约束瞬态过冲至约15.27°）、冲量后保持；安装倾角/独立滑台未做，见 §0.0.1。 | B2 |
-| GUN-03 | 后坐滑台移动副：`recoil link`、`BarrelRecoilSpec.axis/maxStrokeM`、后坐位移/速度、限位与回位 | 原生重写 | `cradle→recoil` prismatic `New6Dof`；核对原生平移轴符号/软限位特性、初始位置 | 待迁移 | — | B2 |
-| GUN-04 | 后坐复进弹簧/阻尼：`stiffnessNPerM/recoilDampingNsPerM/returnDampingNsPerM/preloadN/maxForceN`、回弹能量 | 原生重写 | 原生 spring/damping/motor 或受控力；实测 stiffness/damping 单位、稳定性、预压/回返；不再照搬旧非对称阻尼参数即认为等价 | 待迁移 | — | B2 |
-| GUN-05 | 炮塔/炮管/后坐/配重质量惯量：`turretMassKg/cradleMassKg/recoilMassKg`、`balanceProp`、质量计划、质心 | 复用数学/适配 | `VehicleMassPlan` 分配新刚体质量惯量；保留质量闭合校验 | 迁移中 | 2026-12-22 Mk42：仅车体/偏航炮塔/俯仰架显式 90%/8%/2% 拆分，55,260/4,912/1,228 kg 闭合 61,400 kg；独立后坐质量与通用 `VehicleMassPlan` 接线未做。见 §0.0.1。 | B2 |
+| GUN-02 | 炮管俯仰/摇架旋转副：cradle link、安装俯仰/横滚、`mountPitchRad/mountRollRad`、上下限、初始 pitch | 原生重写 | `turret→trunnion` 单自由度 `New6Dof`；核对 XYZ 角方向与物理角速度符号 | 迁移中 | 2026-12-22 Mk42：第一版 `turret→cradle` 偏航/俯仰已验证（详见 §0.0.1）；现有独立耳轴后 `turret→trunnion` 仍只放开 X，`aim -45 -30` 稳定 -45.0000°/-29.9253°，峰值约0.08°残余低头误差；安装倾角、通用多炮塔未做。见 §0.0.2。 | B2 |
+| GUN-03 | 后坐滑台移动副：`recoil link`、`BarrelRecoilSpec.axis/maxStrokeM`、后坐位移/速度、限位与回位 | 原生重写 | `trunnion→barrel` 独立 prismatic `SliderJoint`；核对平移轴方向、行程限位与实测世界位移 | 迁移中 | 2026-12-22 Mk42：独立 `SliderJoint`（旋转帧使轴对齐耳轴局部 Z）与回读接入；`aim -45 -30` 后实测位移向量 `(0.33057,-0.26438,-0.32984) m`，与耳轴 `-Z` 向后轴夹角约 `0.143°`，横向误差 `0.00134 m`；峰值采样 `0.53662 m < 0.55 m`。仅 Mk42 主炮、无通用 `BarrelRecoilSpec` 接线。见 §0.0.2。 | B2 |
+| GUN-04 | 后坐复进弹簧/阻尼：`stiffnessNPerM/recoilDampingNsPerM/returnDampingNsPerM/preloadN/maxForceN`、回弹能量 | 原生重写 | 受控力对/原生 spring；实测刚度、阻尼、稳定回位、预压与回返能量 | 迁移中 | 2026-12-22 Mk42：仅对称线性弹簧阻尼作用在耳轴—炮管之间，k=360000 N/m、c=38000 N·s/m；直线/仰射击发后均收敛回静下原位、根速近零。无预压/重力补偿，仰射 -30° 静下垂约 11.7 mm；无非对称回程阻尼、最大复力或通用数据接线。见 §0.0.2。 | B2 |
+| GUN-05 | 炮塔/炮管/后坐/配重质量惯量：`turretMassKg/cradleMassKg/recoilMassKg`、`balanceProp`、质量计划、质心 | 复用数学/适配 | `VehicleMassPlan` 分配新刚体质量惯量；保留质量闭合校验 | 迁移中 | 2026-12-22 Mk42：四刚体显式拆为车体90%、炮塔8%、耳轴0.6%、炮管1.4%，55,260/4,912/368.4/859.6 kg 闭合 61,400 kg；沿用原2%炮械份额内30%/70%的旧约定，盒体质心分别重定位。通用 `VehicleMassPlan` 接线未做。见 §0.0.2。 | B2 |
 | GUN-06 | 瞄准驱动：`turretYaw/barrelPitch` 目标、`maxRateRadPerS/maxAccelRadPerS2/maxTorqueNm`、`TurretArticulationController`、`TurretServo`、`articulationEnabled/servoForce/massFraction`、部分物理速率限制 | 允许降级 | 原生 servo/motor + SBW 内所需限速/限力；`TurretServo` 等纯数学可复用；不再保留旧加权行状态机 | 迁移中 | 2026-12-22 Mk42：不经参考轨迹/PD，直接设置原生伺服 `MaxMotorForce`(200k/350kN·m)、`TargetVelocity`(40°/s)、`ServoTarget`，`syncAim` 下发逻辑目标；超平坦多目标与限位实测，见 §0.0.1。通用加速度限制、稳像前馈与全车型未做。 | B2 |
-| GUN-07 | 炮塔输出：`GunMountState`、`ArticulationRenderState`（yaw/pitch/recoil/recoilVel/recoilBone/blockedDirection）、`baseMotion/gunMountState/hasRecoilSlide`、客户端炮塔/炮管/后坐插值 | 重写适配 | 从新关节读取/换算为原输出字段；`recoilBone` 驱动动画，保持渲染与瞄准消费方可读 | 迁移中 | 2026-12-22 Mk42：服务端从真实父子刚体四元数提取 yaw/pitch，每 tick 回写主炮塔并写入 `ExtraTurrets`；`articulationState` 服务端读原生样本、客户端插值。`recoil*` 仍为0/false，堵转方向未输出；客户端同步本轮未做真实联机目视，见 §0.0.1。 | B2 |
-| GUN-08 | 开火物理后坐路由：`VehiclePhysics.fireRecoil`、`drivesRecoilSlide`、`hasPhysicalBarrelRecoil`、`WeaponRecoilFormula`、`applyExternalRecoil`、`useExplicitImpulse/recoilImpulseNs/recoilFactor/recoilScale/ExplosionScale`、根体反冲与滑台分配 | 重写/复用公式 | 物理后坐按新串链施加到 recoil 刚体，车体反作用由约束自然产生或显式补充；必须验证炮口动画与实际滑台一致 | 迁移中 | 2026-12-22 B1-Mk42：`fireRecoil/applyExternalRecoil` 复用 `WeaponRecoilFormula`，将整发冲量施加于根体炮口世界点并返回 true；诊断用真实 Main GunData 得 queued=true，根体产生位移/转动后休眠。`drivesRecoilSlide/hasPhysicalBarrelRecoil` 仍 false，无炮塔串链、无滑台/复进、未实弹开火观测。 | B2 |
+| GUN-07 | 炮塔输出：`GunMountState`、`ArticulationRenderState`（yaw/pitch/recoil/recoilVel/recoilBone/blockedDirection）、`baseMotion/gunMountState/hasRecoilSlide`、客户端炮塔/炮管/后坐插值 | 重写适配 | 从新关节读取/换算为原输出字段；`recoilBone` 驱动动画，保持渲染与瞄准消费方可读 | 迁移中 | 2026-12-22 Mk42：服务端从真实父子刚体四元数提取 yaw/pitch、从耳轴/炮管真实位置与耳轴朝向读取滑台行程/速度并写入主炮塔、`TURRET_STATES` 与 `ExtraTurrets`；客户端只读同步角/行程/速度并插值。手写动画资产未改，`barrel` 骨骼按当前俯仰旋转后的位移向量虚拟耳轴滑移，开火片段让位；堵转方向/通用参数未输出。仅代码与无头实测，未真实客户端目视。见 §0.0.2。 | B2 |
+| GUN-08 | 开火物理后坐路由：`VehiclePhysics.fireRecoil`、`drivesRecoilSlide`、`hasPhysicalBarrelRecoil`、`WeaponRecoilFormula`、`applyExternalRecoil`、`useExplicitImpulse/recoilImpulseNs/recoilFactor/recoilScale/ExplosionScale`、根体反冲与滑台分配 | 重写/复用公式 | 物理后坐按新串链施加到 recoil 刚体，车体反作用由约束自然产生或显式补充；必须验证炮口动画与实际滑台一致 | 迁移中 | 2026-12-22 Mk42：`fireRecoil/applyExternalRecoil(strokeBarrelSlide=true)` 复用 `WeaponRecoilFormula` 后把整发冲量经 `submitRecoilImpulse` 施加于后坐炮管实时世界炮口，约束串链传到耳轴/炮塔/车体；其余才回退根体。真实 Main GunData 诊断 queued=true，直线与 -45°/-30° 实测回到原位。仅主炮、仅诊断不生成真实弹丸，通用 `RecoilFactor` 分级/外部高级参数留后。见 §0.0.2。 | B2 |
 | GUN-09 | 稳定器与伺服前馈：`StabilizerType`、`aimGuns(worldAimDir/stabilizerType)`、`TurretServo`、`syncAim`、`VehicleEntity` 世界瞄准→安装系 IK、炮管/炮塔陀螺补偿、MM 前馈参考 | 重写（保留游戏性） | SBW 内部前馈/稳像适配；不可随“全部可降级”删除，不复刻旧物理稳像器全部内部实现但必须实测稳像效果 | 待迁移 | — | B3 |
 | GUN-10 | 阻挡/堵转反馈：`turretBlockedDirection`、`barrelBlockedDirection`、炮塔撞墙/卡滞、外力使炮塔被推动、无乘员时自由偏转 | 允许降级 | 原生接触/限位/外部力矩下的可接受表现；明确哪些旧精确堵转检测/方向反馈降级 | 待迁移 | — | B2 |
 | GUN-11 | 炮塔归属与分支：`TurretMechanism`、主/副炮塔哪些有物理刚体、`mainTurretRuntime`、无炮塔/`articulationEnabled=false`/无炮管/无后坐配置、无人控制与 AI/远程瞄准 | 重写适配 | 明确每个配置的物理串链长度与输出；禁止只迁主炮塔后副炮塔/无炮塔车型静默缺失 | 待迁移 | — | B2 |

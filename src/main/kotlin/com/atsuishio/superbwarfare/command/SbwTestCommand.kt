@@ -116,10 +116,10 @@ private fun physicsRecoilCommand(): ArgumentBuilder<CommandSourceStack, *> =
                 ctx.source.sendFailure(Component.literal("[SBW physics] entity ${target.id} has no Main gun data"))
                 0
             } else {
-                // 仅用于诊断：走与 GunItem 真实开火后相同的根刚体后坐桥接，
+                // 仅用于诊断：沿当前 Main 真实炮管射向、在实时世界炮口走后坐桥接，
                 // 但不生成弹丸。
-                val direction = Vec3(0.6, -0.05, 0.8).normalize()
-                val muzzle = target.getShootPos(0, 1f)
+                val direction = target.getShootVec("Main", 1f)
+                val muzzle = target.getShootPos("Main", 1f)
                 val queued = VehiclePhysics.fireRecoil(target, gun, direction, muzzle, 1)
                 ctx.source.sendSuccess({
                     Component.literal("[SBW physics] Main-shot recoil queued=$queued for entity ${target.id}; muzzle=($muzzle)")
@@ -244,9 +244,15 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
             append(" hullBoxes=").append(d.boxes)
             append(" bodies=").append(d.bodies)
             append(" joints=").append(d.joints)
-            if (d.bodies == 3) {
+            if (d.bodies == 4) {
                 append(" yawDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.turretYawRad.toDouble())))
                 append(" pitchDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelPitchRad.toDouble())))
+                append(" recoilM=").append("%.5f".format(java.util.Locale.ROOT, d.barrelRecoilM))
+                append(" recoilVelMps=").append("%.4f".format(java.util.Locale.ROOT, d.barrelRecoilVelMps))
+                append(" barrelLagDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.barrelLagRad.toDouble())))
+                append(" recoilLateralM=").append("%.5f".format(java.util.Locale.ROOT, d.recoilLateralErrorM))
+                append(" recoilAxis=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilAxis.x, d.recoilAxis.y, d.recoilAxis.z)).append(")")
+                append(" recoilShift=(").append("%.5f, %.5f, %.5f".format(java.util.Locale.ROOT, d.recoilShiftWorld.x, d.recoilShiftWorld.y, d.recoilShiftWorld.z)).append(")")
                 append(" nativePitchXDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.pitchNativeXRad.toDouble())))
                 append(" nativeYawYDeg=").append("%.4f".format(java.util.Locale.ROOT, Math.toDegrees(d.yawNativeYRad.toDouble())))
             }
