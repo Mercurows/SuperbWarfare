@@ -84,6 +84,10 @@ internal interface NativeAssemblyModule {
 /** 地面行走模块（轮式/履带共用）：接收驾驶输入、调试驱动并输出部件渲染态。 */
 internal interface GroundDriveModule : NativeAssemblyModule {
     val latestRenderState: VehiclePhysicsRenderState
+    val currentThrottleInput: Double
+    val currentSteerInput: Double
+    val isEnginePowered: Boolean
+    val isGroundSupported: Boolean
 
     fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean)
 

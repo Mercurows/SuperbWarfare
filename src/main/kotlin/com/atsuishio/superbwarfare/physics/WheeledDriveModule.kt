@@ -109,6 +109,11 @@ internal class WheeledDriveModule(
     private val spinInitialized = BooleanArray(plan.wheels.size)
     private val lastWheelTravelM = FloatArray(plan.wheels.size)
 
+    override val currentThrottleInput: Double get() = requestedThrottle
+    override val currentSteerInput: Double get() = requestedSteer
+    override val isEnginePowered: Boolean get() = enginePowered && (driverSeated || debugDriveActive)
+    override val isGroundSupported: Boolean get() = latestRenderState.grounded
+
     override val extraBodyCount: Int get() = plan.wheels.size
     override val extraJointCount: Int get() = plan.wheels.size
     override fun terrainPadXZ(): Double = 2.0

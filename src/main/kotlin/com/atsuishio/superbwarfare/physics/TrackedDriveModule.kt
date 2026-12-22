@@ -102,6 +102,11 @@ internal class TrackedDriveModule(
     private var wheelGroundedCache: BooleanArray = BooleanArray(plan.allWheels.size)
     private val revisionId: Long = System.nanoTime()
 
+    override val currentThrottleInput: Double get() = requestedThrottle
+    override val currentSteerInput: Double get() = requestedSteer
+    override val isEnginePowered: Boolean get() = enginePowered && (driverSeated || debugDriveActive)
+    override val isGroundSupported: Boolean get() = latestRenderState.grounded
+
     override val extraBodyCount: Int get() = plan.allWheels.size
     override val extraJointCount: Int get() = plan.allWheels.size
 

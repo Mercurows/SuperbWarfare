@@ -28,9 +28,9 @@ import org.joml.Quaternionf
  * 3. 幂等关闭、先子后父移除关节与刚体（含最多 3 次下一物理步重试）；
  * 4. 物理步后统一的根位姿回读、线程安全任务派发与整车唤醒。
  *
- * 具体子系统能力通过组合挂载：[groundModule]（轮式或履带行走）与 [turretModules]（单炮塔、多炮塔及
- * 炮塔叠炮塔/遥控武器站，按父先子后顺序排列）。客户端实例不持有任何 Bullet 对象；[CLIENT_VIEW]
- * 仅作为 tick/渲染准入哨兵。
+ * 具体子系统能力通过组合挂载：[groundModule]（轮式或履带行走）、[shipModule]（水面浮力与水动力推进）
+ * 与 [turretModules]（单炮塔、多炮塔及炮塔叠炮塔/遥控武器站，按父先子后顺序排列）。客户端实例不持有任何
+ * Bullet 对象；[CLIENT_VIEW] 仅作为 tick/渲染准入哨兵。
  */
 internal class VehicleBody private constructor(
     val entity: VehicleEntity?,
@@ -40,6 +40,8 @@ internal class VehicleBody private constructor(
     private val hullPlan: NativeHullPlan?,
     private val hullTuning: RigidBodyTuning?,
     val groundModule: GroundDriveModule?,
+    val shipModule: ShipDriveModule?,
+    val amphibiousModule: AmphibiousBuoyancyModule?,
     val turretModules: List<TurretMountModule>,
     initialPosition: Vec3,
     initialRotation: Quaternionf,
@@ -52,8 +54,10 @@ internal class VehicleBody private constructor(
         val detachOrderJoints: List<PhysicsJoint>,
     )
 
-    private val modules: List<NativeAssemblyModule> = buildList(1 + turretModules.size) {
+    private val modules: List<NativeAssemblyModule> = buildList(3 + turretModules.size) {
         if (groundModule != null) add(groundModule)
+        if (shipModule != null) add(shipModule)
+        if (amphibiousModule != null) add(amphibiousModule)
         addAll(turretModules)
     }
 
@@ -116,11 +120,13 @@ internal class VehicleBody private constructor(
     val usesPhysicalTurret: Boolean get() = turretModules.isNotEmpty()
     val hasPhysicalRecoilSlide: Boolean get() = turretModules.any { it.hasRecoilSlide }
     val hasGroundDrive: Boolean get() = groundModule != null
+    val hasShipDrive: Boolean get() = shipModule != null
 
     fun turretModule(turretId: String = TurretMountModule.DEFAULT_TURRET_ID): TurretMountModule? =
         turretModules.firstOrNull { it.turretId == turretId }
 
-    fun renderStateSnapshot(): VehiclePhysicsRenderState? = groundModule?.latestRenderState
+    fun renderStateSnapshot(): VehiclePhysicsRenderState? =
+        groundModule?.latestRenderState ?: shipModule?.latestRenderState
 
     /** 实体保持准入期间，每个服务端 tick 调用一次。 */
     fun poll(level: ServerLevel) {
@@ -473,8 +479,8 @@ internal class VehicleBody private constructor(
     }
 
     private fun currentStepSeconds(physics: PhysicsLevel): Float {
-        val stepsPerSec = (physics.tps * physics.dynamicRepeat).coerceAtLeast(20)
-        return 1f / stepsPerSec.toFloat()
+        // Spark PhysicsLevel.tps 已包含 baseStep * 20，每次 world.update 的固定步长即为 1 / tps。
+        return 1f / physics.tps.coerceAtLeast(20).toFloat()
     }
 
     companion object {
@@ -505,6 +511,8 @@ internal class VehicleBody private constructor(
             hullPlan = null,
             hullTuning = null,
             groundModule = null,
+            shipModule = null,
+            amphibiousModule = null,
             turretModules = emptyList(),
             initialPosition = Vec3.ZERO,
             initialRotation = Quaternionf(),
@@ -550,13 +558,15 @@ internal class VehicleBody private constructor(
                 hullPlan = mountPlan.hull,
                 hullTuning = tuning,
                 groundModule = null,
+                shipModule = null,
+                amphibiousModule = null,
                 turretModules = listOf(TurretMountModule(mountPlan, tuning)),
                 initialPosition = position,
                 initialRotation = rotation,
             )
         }
 
-        /** 构造轮式载具会话（车体 + 轮式行走模块 + 可选主炮塔/副炮塔/武器站模块）。 */
+        /** 构造轮式载具会话（车体 + 轮式行走模块 + 可选两栖浮渡与炮塔模块）。 */
         fun createWheeled(
             entity: VehicleEntity,
             level: ServerLevel,
@@ -565,20 +575,26 @@ internal class VehicleBody private constructor(
             position: Vec3,
             rotation: Quaternionf,
             turretModules: List<TurretMountModule> = emptyList(),
-        ): VehicleBody = VehicleBody(
-            entity = entity,
-            ownedLevel = level,
-            vehicleId = profile.vehicleId,
-            massKg = profile.massKg,
-            hullPlan = wheeledPlan.hull,
-            hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
-            groundModule = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg),
-            turretModules = turretModules,
-            initialPosition = position,
-            initialRotation = rotation,
-        )
+            amphibiousPlan: NativeAmphibiousPlan? = null,
+        ): VehicleBody {
+            val ground = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg)
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = wheeledPlan.hull,
+                hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
+                groundModule = ground,
+                shipModule = null,
+                amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
 
-        /** 构造履带载具会话（车体 + 履带行走模块 + 可选主炮塔/副炮塔/遥控武器站模块）。 */
+        /** 构造履带载具会话（车体 + 履带行走模块 + 可选两栖浮渡与炮塔/遥控武器站模块）。 */
         fun createTracked(
             entity: VehicleEntity,
             level: ServerLevel,
@@ -587,14 +603,44 @@ internal class VehicleBody private constructor(
             position: Vec3,
             rotation: Quaternionf,
             turretModules: List<TurretMountModule> = emptyList(),
+            amphibiousPlan: NativeAmphibiousPlan? = null,
+        ): VehicleBody {
+            val ground = TrackedDriveModule(trackedPlan, profile.stepHeightM, profile.massKg)
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = trackedPlan.hull,
+                hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
+                groundModule = ground,
+                shipModule = null,
+                amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
+
+        /** 构造船舰会话（船体 + 原生 Spark 浮力水动力模块 + 可选船载炮塔模块）。 */
+        fun createShip(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            shipPlan: NativeShipPlan,
+            profile: ShipPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
         ): VehicleBody = VehicleBody(
             entity = entity,
             ownedLevel = level,
             vehicleId = profile.vehicleId,
             massKg = profile.massKg,
-            hullPlan = trackedPlan.hull,
-            hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
-            groundModule = TrackedDriveModule(trackedPlan, profile.stepHeightM, profile.massKg),
+            hullPlan = shipPlan.hull,
+            hullTuning = wheeledHullTuning(shipPlan.landFriction),
+            groundModule = null,
+            shipModule = ShipDriveModule(shipPlan),
+            amphibiousModule = null,
             turretModules = turretModules,
             initialPosition = position,
             initialRotation = rotation,
