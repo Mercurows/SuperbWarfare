@@ -3481,6 +3481,15 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('e', Items.NOTE_BLOCK)
                 .unlockedBy(getHasName(Items.OBSERVER), has(Items.OBSERVER))
                 .save(writer, loc(getItemName(ModItems.GEIGER_COUNTER.get())))
+            ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.RAD_AWAY.get(), 3)
+                .requires(Items.HONEY_BOTTLE)
+                .requires(Items.MILK_BUCKET)
+                .requires(Items.GLISTERING_MELON_SLICE)
+                .requires(Items.DRIED_KELP)
+                .requires(PLATES_PLASTIC)
+                .unlockedBy(getHasName(Items.GLISTERING_MELON_SLICE), has(Items.GLISTERING_MELON_SLICE))
+                .unlockedBy(getHasName(ModItems.ENGINEERING_PLASTIC.get()), has(PLATES_PLASTIC))
+                .save(writer, loc(getItemName(ModItems.RAD_AWAY.get())))
         }
 
         private fun buildSpecialRecipes(writer: Consumer<FinishedRecipe>) {
