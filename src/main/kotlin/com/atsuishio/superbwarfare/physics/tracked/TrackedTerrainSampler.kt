@@ -259,16 +259,16 @@ object TrackedTerrainSampler {
         }
         // The planner hashes the resulting panels and strips, including local toe changes.
         val boxesReady = if (recordTimes == null) 0L else System.nanoTime()
-        // Whole-block rises and their supported approach surface depend only on terrain
-        // geometry, climb policy and discrete speed band (0/1/2), never on chassis heading
-        // or fine speed jitter. Share one static world-space plan per speed band across vehicles.
+        // At placement no wheel kinematics exist yet. Collect the possible approaches but
+        // don't build any until the first moving hub snapshot arrives.
         val local = rampGate?.takeIf { it.exclusion != null && it.allowNewRamps }
         val planningGate = if (local != null) {
-            if (terrain.speedGraded) RampGate.worldForSpeedBand(local.speedBand) else RampGate.WORLD
+            RampGate.worldForSpeedBand(if (terrain.speedGraded) local.speedBand else 0)
+                .copy(wheelSelection = local.wheelSelection ?: WheelRampSelection(emptyList()))
         } else {
             rampGate
         }
-        val input = if (cache != null) PlanInput(region, terrain, planningGate, hash, boxes) else null
+        val input = if (cache != null && planningGate?.wheelSelection == null) PlanInput(region, terrain, planningGate, hash, boxes) else null
         val cached = if (input != null) cache?.planned(input) else null
         fun build(
             gate: RampGate?,
@@ -288,18 +288,11 @@ object TrackedTerrainSampler {
             rampGate = gate,
             reusePanels = reusePanels,
         )
-        val shared = cached?.forRequest(snapshot.revision, requestId, runtimeGeneration) ?: build(planningGate)
-        if (cached == null && cache != null && input != null) {
-            cache.attachGeometry(shared)
-            cache.remember(input, shared)
+        val plan = cached?.forRequest(snapshot.revision, requestId, runtimeGeneration) ?: build(planningGate)
+        if (cached == null && cache != null) {
+            cache.attachGeometry(plan)
+            if (input != null) cache.remember(input, plan)
         }
-        // Install the same supported world sheet for every vehicle pose. A local
-        // footprint cut can remove the approach slope beneath a vehicle, then keep
-        // that slope deferred until the vehicle has completely cleared it. A vehicle
-        // that needs the slope to climb cannot satisfy that restoration condition.
-        // The shared plan already rejects unsupported spans and occupied terrain
-        // volumes, so pose-based clipping would only make valid slopes disappear.
-        val plan = shared
         val meshReady = if (recordTimes == null) 0L else System.nanoTime()
         // Both plans can be submitted directly to the physics thread. Finish
         // partitioning and adjacency on the worker before publishing either.

@@ -6,6 +6,7 @@ import cn.solarmoon.spark_core.physics.articulation.MultiBodyDefinition
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyInitialState
 import cn.solarmoon.spark_core.physics.articulation.MultiBodyQueries
 import com.atsuishio.superbwarfare.physics.ground.WheelTerrainRecovery
+import com.atsuishio.superbwarfare.physics.tracked.WheelPath
 import cn.solarmoon.spark_core.physics.articulation.Rotation3d
 import cn.solarmoon.spark_core.physics.articulation.Vector3d
 import cn.solarmoon.spark_core.physics.body.BodyRuntime
@@ -821,6 +822,9 @@ internal class WheeledTreeRuntime(
                     kin = query.kinematics()
                 }
             }
+        }
+        localTerrain.wheelPaths = wheels.map { wheel ->
+            WheelPath.from(kin, wheel.wheelLink, wheel.station.contactRadius, wheel.station.halfWidth)
         }
         val base = kin.point(BASE, Vector3d.ZERO)
         val up = kin.direction(BASE, UP)

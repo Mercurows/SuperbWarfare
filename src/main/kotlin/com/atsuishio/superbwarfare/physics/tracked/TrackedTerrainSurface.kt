@@ -7,7 +7,8 @@ import kotlin.math.*
 /** Ray queries on the exact installed terrain triangles. No wheel/plate GJK
  * queries, native ray-result allocations or replacement support geometry. */
 internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray,
-                                      val contactMargin: Float = 0f) {
+                                      val contactMargin: Float = 0f,
+                                      private val rampTriangles: BooleanArray? = null) {
     internal class Triangle(
         val id: Int,
         val a: Vector3f,
@@ -281,10 +282,11 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
         return false
     }
 
-    fun supportHeightAt(px: Double, pz: Double, minY: Double, maxY: Double): Double? {
+    fun supportHeightAt(px: Double, pz: Double, minY: Double, maxY: Double, includeRamps: Boolean = true): Double? {
         var best = Double.NEGATIVE_INFINITY
         fun inspect(t: Triangle) {
             if (t.normalY < 0.40f) return
+            if (!includeRamps && rampTriangles?.get(t.id) == true) return
             if (t.surfMaxY < minY || t.surfMinY > maxY) return
             val h = heightAtHorizontalPoint(t, px, pz) ?: return
             if (h in minY..maxY && h > best) best = h
@@ -574,6 +576,6 @@ internal class TrackedTerrainSurface(vertices: List<Vector3f>, indices: IntArray
                     (plan.originY + plan.vertices[offset + 1]).toFloat(),
                     (plan.originZ + plan.vertices[offset + 2]).toFloat(),
                 )
-            }, plan.indices, TrackedTerrainMeshProxyRuntime.MESH_MARGIN)
+            }, plan.indices, TrackedTerrainMeshProxyRuntime.MESH_MARGIN, plan.rampTriangles)
     }
 }

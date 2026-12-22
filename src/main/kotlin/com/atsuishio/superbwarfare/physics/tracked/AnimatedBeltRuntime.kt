@@ -850,6 +850,11 @@ internal class AnimatedBeltRuntime(
                 }
             }
         }
+        localTerrain?.wheelPaths = buildList {
+            for (layout in sides.values) for (wheel in layout.wheels) {
+                add(WheelPath.from(kin, wheel.link, wheel.colliderRadius, wheel.colliderHalfWidth))
+            }
+        }
         val base = kin.point(BASE, Vector3d.ZERO)
         val basePos = base.position().toMinecraft()
         val rotF = rotation()

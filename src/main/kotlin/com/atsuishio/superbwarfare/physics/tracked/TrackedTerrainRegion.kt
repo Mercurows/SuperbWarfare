@@ -369,10 +369,10 @@ internal class TrackedTerrainRegion {
             if (addedApproach) includedRises.add(rise)
         }
 
-        // A strip ending at a convex corner must taper into the adjacent supported
-        // floor. Include one ring, but never bridge an opening or another deck.
+        // Only static sheets taper into adjacent lanes. A dynamic strip ends at the
+        // block edge; the extra ring would lift wheels passing alongside the block.
         val initialCells = ArrayList<RampGround>(cells.size)
-        run {
+        if (gate?.wheelSelection == null) {
             val it = cells.values.iterator()
             while (it.hasNext()) initialCells.add(it.next())
         }

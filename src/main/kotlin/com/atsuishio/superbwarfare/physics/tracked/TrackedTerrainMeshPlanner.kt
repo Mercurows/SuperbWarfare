@@ -715,6 +715,7 @@ object TrackedTerrainMeshPlanner {
             rampTriangles = rampTriangles,
             panels = regional.panels,
             hasRampCandidates = regional.hasRises || ramps.isNotEmpty(),
+            wheelSelection = rampGate?.wheelSelection,
             corners = corners.mapTo(LinkedHashSet()) { it.bounds },
             blends = blends.mapTo(LinkedHashSet()) { it.plan },
         )
@@ -2099,6 +2100,7 @@ object TrackedTerrainMeshPlanner {
                 if (available < minFeasible - HEIGHT_EPS) continue
                 val high = highFootprint(direction, x, z, lateralCell)
                 if (!surfaceCovered(boxes, high[0], high[1], high[2], high[3], highY)) continue
+                if (gate?.wheelSelection?.accept(RampFace(direction, face, lateralCell, lowY, highY), available) == false) continue
                 val low = RampGround(x, z, lowY)
                 val crest = RampGround(highX, highZ, highY)
                 // Full supported ground is planned in world space. Only partial blocks
@@ -2486,6 +2488,7 @@ object TrackedTerrainMeshPlanner {
                         rampStep = 0.5
                     }
                     if (!terrain.acceptsRun(highY - rampLowY, rampStep)) continue
+                    if (gate?.wheelSelection?.accept(RampFace(direction, face, lateralCell, rampLowY, highY), rampStep) == false) continue
                     val foot = rampFootprint(direction, face, rampStep, lateralCell)
                     if (gate != null && !gate.allowsCandidate(direction, face, lateralCell, foot[0], foot[1], foot[2], foot[3], rampLowY, highY)) {
                         continue

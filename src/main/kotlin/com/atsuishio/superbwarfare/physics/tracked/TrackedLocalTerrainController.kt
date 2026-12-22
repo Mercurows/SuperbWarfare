@@ -110,7 +110,11 @@ internal class TrackedLocalTerrainController(
         val pivotDirection: Int,
         val up: Vec3,
         val stamp: SubstepStamp?,
+        val wheels: List<WheelPath>,
     )
+
+    // Physics thread only. A sleeping substep keeps contact positions without predicting travel.
+    internal var wheelPaths: List<WheelPath> = emptyList()
 
     private val proxy = TrackedTerrainMeshProxyRuntime(
         level = level,
@@ -299,7 +303,11 @@ internal class TrackedLocalTerrainController(
     /** Publish the integrated pose before the next native mesh commit. Physics thread only. */
     fun publishSolvedPose(center: Vec3, rotation: Quaternionf, velocity: Vec3, driveInput: Double, pivotDirection: Int) {
         val previous = publishedPose
+        if (wheelPaths.isEmpty() && previous != null) {
+            wheelPaths = if (previous.wheels.any { it.speed > 0.0 }) previous.wheels.map { it.stopped() } else previous.wheels
+        }
         val pose = terrainPose(center, rotation, velocity, driveInput, pivotDirection)
+        wheelPaths = emptyList()
         publishedPose = pose
         if (previous != null && meshInstalledAtNanos != 0L && tracing(appliedRequestId)) {
             traceRampArrival(previous, pose)
@@ -336,7 +344,7 @@ internal class TrackedLocalTerrainController(
         rotation.transformPositiveY(poseAxis)
         val up = Vec3(poseAxis.x.toDouble(), poseAxis.y.toDouble(), poseAxis.z.toDouble())
         val climbVy = if (velocity.y.isFinite() && velocity.y > 0.0) velocity.y else 0.0
-        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, climbVy, driveInput, pivotDirection, up, level.substepStamp)
+        return TerrainPose(center, forwardX, forwardZ, velocity.x, velocity.z, climbVy, driveInput, pivotDirection, up, level.substepStamp, wheelPaths)
     }
 
     override fun refreshDeadlineSeconds(): Double? {
@@ -379,18 +387,6 @@ internal class TrackedLocalTerrainController(
         return TerrainRefreshPriority(TerrainRefreshUrgency.NORMAL_SHIFT, ttc.coerceAtMost(1.5))
     }
 
-    private fun clearanceGate(window: AABB, pose: TerrainPose, installed: TerrainMeshPlan?): RampGate {
-        val band = if (terrain.speedGraded) currentSpeedBand else 0
-        val gate = rampGateForMotion(
-            window, pose.center, pose.forwardX, pose.forwardZ, pose.velX, pose.velZ,
-            envelope, driveInput = pose.driveInput, pivotDirection = pose.pivotDirection, up = pose.up,
-            installedRamps = installed?.ramps.orEmpty(), previousSpeedBand = band,
-        ).copy(speedBand = band)
-        if (installed == null) return gate
-        return gate.copy(installedCorners = installed.corners, installedJoins = installed.joins,
-            installedBlends = installed.blends, installedPanels = installed.panels)
-    }
-
     /** Game thread: keep the sampling region alive and flag rebuilds when needed. */
     override fun maintainTerrainRequest() {
         if (!active.get()) return
@@ -426,7 +422,8 @@ internal class TrackedLocalTerrainController(
             terrainEditPending.set(true)
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
-        } else if (speedBandChanged || !TrackedTerrainSampler.sameWindow(installed, window)) {
+        } else if (speedBandChanged || !TrackedTerrainSampler.sameWindow(installed, window) ||
+            installedPlan?.wheelSelection?.changed(pose.wheels) == true) {
             rebuildRequested.set(true)
             if (refreshDueNanos == 0L) refreshDueNanos = System.nanoTime()
         }
@@ -488,22 +485,15 @@ internal class TrackedLocalTerrainController(
                 waitStartedNanos = 0L
                 refreshDueNanos = 0L
                 missingReason = null
-                // An edited riser may have disappeared while its old toe still
-                // has a solid floor. Recompute occupied panels on such edits.
-                // A window shift alone adds and removes sections without editing them.
-                val revisions = result.snapshot.revision.sectionRevisions
-                val edited = installed?.terrainRevision?.sectionRevisions?.any { (section, old) ->
-                    val current = revisions[section]
-                    current != null && current != old
-                } == true
-                val gate = clearanceGate(window, pose, installed)
+                val gate = RampGate.worldForSpeedBand(if (terrain.speedGraded) currentSpeedBand else 0)
+                    .copy(wheelSelection = WheelRampSelection(pose.wheels, installed?.wheelSelection))
                 TrackedTerrainAutoSampler.buildAsync(
                     level = level,
                     snapshot = result.snapshot,
                     terrain = terrain,
                     requestId = nextRequestId,
                     runtimeGeneration = buildGen,
-                    rampGate = if (edited) gate.copy(retainOccupiedPanels = false) else gate,
+                    rampGate = gate,
                     traceRegionId = if (trace) regionRequestId else null,
                     priority = buildPriority,
                     isStillValid = {
@@ -557,7 +547,7 @@ internal class TrackedLocalTerrainController(
                         // Only new geometry can intersect the running gear. Recheck after the
                         // asynchronous build, using the pose now on the physics thread.
                         val latest = publishedPose ?: continue
-                        if (!coversCurrentAssembly() || revision == null) {
+                        if (!coversCurrentAssembly() || revision == null || next.wheelSelection?.stale(latest.wheels) == true) {
                             traceInstall(next, "rejected-coverage-or-token")
                             requestStartedNanos.remove(next.requestId)
                             missingReason = "stale terrain plan:${next.requestId}"
@@ -655,6 +645,7 @@ internal class TrackedLocalTerrainController(
         if (rebuildRequested.get() || terrainEditPending.get()) return true
         if (!TrackedTerrainSampler.coversAssembly(installedWin, pose.center, envelope)) return true
         if (terrain.speedGraded && installed.rampSpeedBand != currentSpeedBand) return true
+        if (installed.wheelSelection?.changed(pose.wheels) == true) return true
         if (installed.terrainRevision != level.terrainManager.revisionTokenAt(installedWin)) return true
         if (candidateWindow != null && !TrackedTerrainSampler.sameWindow(installedWin, candidateWindow)) return true
         return false

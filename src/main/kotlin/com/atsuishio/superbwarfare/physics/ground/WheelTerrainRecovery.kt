@@ -40,7 +40,8 @@ internal class WheelTerrainRecovery {
                     val across = lateral * horizontal + down * axle.y()
                     val px = hub.x() + x * across - z * along
                     val pz = hub.z() + z * across + x * along
-                    val top = after.supportHeightAt(px, pz, bottom + MIN_DEPTH, bottom + MAX_DEPTH) ?: continue
+                    // A newly predicted approach is not a solid block placed inside the wheel.
+                    val top = after.supportHeightAt(px, pz, bottom + MIN_DEPTH, bottom + MAX_DEPTH, includeRamps = false) ?: continue
                     val old = before.supportHeightAt(px, pz, bottom - 1.0, bottom + MAX_DEPTH)
                     if (old != null && top - old < MIN_DEPTH) continue
                     // One translation for the entire articulation, never a sum of wheel impulses.

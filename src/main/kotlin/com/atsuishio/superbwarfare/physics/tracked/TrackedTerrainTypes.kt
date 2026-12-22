@@ -754,6 +754,7 @@ data class RampGate(
     val pivotDirection: Int = 0,
     val retainOccupiedPanels: Boolean = true,
     private val worldSpace: Boolean = false,
+    val wheelSelection: WheelRampSelection? = null,
 ) {
     internal val regionalSurface: Boolean get() = worldSpace || exclusion != null
 
@@ -1192,6 +1193,7 @@ class TerrainMeshPlan(
     val panels: Set<TerrainRampPanel> = emptySet(),
     /** A vehicle may temporarily occupy every approach in a small window. */
     val hasRampCandidates: Boolean = panels.isNotEmpty() || ramps.isNotEmpty(),
+    val wheelSelection: WheelRampSelection? = null,
 ) {
     val rampCount: Int get() = ramps.size + panels.size
     val cornerPatchCount: Int get() = corners.size
@@ -1212,7 +1214,7 @@ class TerrainMeshPlan(
     internal fun forRequest(revision: TerrainRevisionToken, request: Long, generation: Long) = TerrainMeshPlan(
         originX, originY, originZ, vertices, indices, ramps, wallQuadCount, triangleCount, contentHash,
         complete, region, revision.hash, request, generation, revision, rampHeadingBucket, rampTriangles,
-        corners, joins, blends, rampSpeedBand, rampPivotDirection, panels, hasRampCandidates,
+        corners, joins, blends, rampSpeedBand, rampPivotDirection, panels, hasRampCandidates, wheelSelection,
     ).also { it.geometry = geometry }
 
     /** True when [other] supersedes this plan for the same runtime. */
