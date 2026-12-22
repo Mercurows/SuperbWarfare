@@ -20,8 +20,7 @@ import kotlin.math.sqrt
 /**
  * 轮式载具的原生 Spark 准入白名单与材质标定。
  *
- * 当前已准入全部内置轮式载具（民用/武装皮卡、LAV-150/LAV-25/LAV-AD、卡车、FH-77BW 与轮椅），
- * 其余未迁移载具继续走明确拒绝路径。
+ * 已覆盖全部内置轮式载具（民用/武装皮卡、LAV-150/LAV-25/LAV-AD、卡车、FH-77BW、轮椅与载具组装台）。
  */
 internal object WheeledPhysicsPolicy {
     const val SODAYO_PICK_UP_ID: String = "superbwarfare:sodayo_pick_up"
@@ -34,6 +33,7 @@ internal object WheeledPhysicsPolicy {
     const val TRUCK_ID: String = "superbwarfare:truck"
     const val FH_77BW_ID: String = "superbwarfare:fh_77bw"
     const val WHEEL_CHAIR_ID: String = "superbwarfare:wheel_chair"
+    const val VEHICLE_ASSEMBLING_TABLE_ID: String = "superbwarfare:vehicle_assembling_table"
 
     /** 车载主武器站/主炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
     const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
@@ -54,6 +54,7 @@ internal object WheeledPhysicsPolicy {
         TRUCK_ID,
         FH_77BW_ID,
         WHEEL_CHAIR_ID,
+        VEHICLE_ASSEMBLING_TABLE_ID,
     )
 
     fun admittedIds(): Set<String> = ADMITTED_IDS
@@ -65,7 +66,7 @@ internal object WheeledPhysicsPolicy {
         if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
         val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
         return when (registryId) {
-            WHEEL_CHAIR_ID -> WheeledPhysicsProfile(
+            WHEEL_CHAIR_ID, VEHICLE_ASSEMBLING_TABLE_ID -> WheeledPhysicsProfile(
                 vehicleId = registryId,
                 massKg = massKg,
                 stepHeightM = WheeledPhysicsProfile.WHEEL_CHAIR_STEP_HEIGHT_M,

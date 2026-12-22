@@ -274,6 +274,17 @@ internal class WheeledDriveModule(
         return true
     }
 
+    /** OP 诊断用：触发跳跃型轮式载具（轮椅 / 载具组装台）单次竖直起跳冲量。 */
+    fun debugJump(session: VehicleBody, speedMps: Double): Boolean {
+        val chair = wheelChairControl ?: return false
+        if (!speedMps.isFinite() || speedMps <= 0.0) return false
+        if (!chair.requestJump(speedMps)) return false
+        session.submitPhysics("wake wheeled jump") { _, _ ->
+            session.wakeAllBodiesOnPhysicsThread()
+        }
+        return true
+    }
+
     private fun wakeIfCommanded(session: VehicleBody) {
         if (abs(requestedThrottle) > 0.01 || abs(requestedSteer) > 0.01 || requestedBrake) {
             session.submitPhysics("wake wheeled assembly") { _, _ ->
@@ -612,8 +623,9 @@ internal class WheeledDriveModule(
         val fwdV = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val omega = hull.getAngularVelocityDp(Vec3d())
         val invI = hull.getInverseInertiaLocal(Vector3f())
-        val ix = if (invI.x > 1.0e-5f) (1.0 / invI.x).coerceIn(0.5, 500.0) else totalVehicleMassKg * 0.12
-        val iz = if (invI.z > 1.0e-5f) (1.0 / invI.z).coerceIn(0.5, 500.0) else totalVehicleMassKg * 0.12
+        val maxInertiaClamp = maxOf(500.0, totalVehicleMassKg.toDouble())
+        val ix = if (invI.x > 1.0e-5f) (1.0 / invI.x).coerceIn(0.5, maxInertiaClamp) else totalVehicleMassKg * 0.12
+        val iz = if (invI.z > 1.0e-5f) (1.0 / invI.z).coerceIn(0.5, maxInertiaClamp) else totalVehicleMassKg * 0.12
         val torque = chair.balanceTorque(
             rollInput = 0.0,
             left = Vec3(leftV.x, leftV.y, leftV.z),
