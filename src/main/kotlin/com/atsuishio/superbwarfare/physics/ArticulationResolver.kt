@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.tools.OBB
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
+import org.joml.Vector3d
 
 /** The authored vehicle values the gun mount geometry is resolved from. */
 internal data class ArticulationSource(
@@ -65,8 +66,30 @@ internal object ArticulationResolver {
         mechanism: CompiledTurretMechanism? = null,
     ): Pair<ArticulationSpec?, ArticulationSpec?> {
         val turretPos = source.turretPos ?: return null to null
-        val turretParts = parts(source, isBarrel = false, pivotInVehicle = turretPos)
-        val barrelParts = parts(source, isBarrel = true, pivotInVehicle = turretPos.add(source.barrelPos))
+        // 骨骼绑定盒位于车体坐标中，已经含有炮座安装倾角；物理炮塔连杆会再次施加安装倾角。
+        // 因此骨骼盒必须先转回关节局部坐标，确保安装角只生效一次。
+        val inverseMount = Quaternionf()
+        if (source.mountPitchDeg.isFinite() && source.mountPitchDeg != 0f) {
+            inverseMount.rotateX(Math.toRadians(source.mountPitchDeg.toDouble()).toFloat())
+        }
+        if (source.mountRollDeg.isFinite() && source.mountRollDeg != 0f) {
+            inverseMount.rotateZ(Math.toRadians(source.mountRollDeg.toDouble()).toFloat())
+        }
+        inverseMount.conjugate()
+        val turretParts = parts(
+            source,
+            isBarrel = false,
+            pivotInVehicle = turretPos,
+            turretPos = turretPos,
+            inverseMount = inverseMount,
+        )
+        val barrelParts = parts(
+            source,
+            isBarrel = true,
+            pivotInVehicle = turretPos.add(source.barrelPos),
+            turretPos = turretPos,
+            inverseMount = inverseMount,
+        )
         val rawYaw = source.yawRangeDeg
         val initYaw = if (source.initialYawDeg.isFinite()) source.initialYawDeg else 0f
         fun shiftFinite(limit: Float): Float =
@@ -173,6 +196,8 @@ internal object ArticulationResolver {
         source: ArticulationSource,
         isBarrel: Boolean,
         pivotInVehicle: Vec3,
+        turretPos: Vec3,
+        inverseMount: Quaternionf,
     ): List<CollisionPart> {
         val out = ArrayList<CollisionPart>()
         val mainId = source.mainTurretId.ifBlank { "main" }
@@ -195,17 +220,21 @@ internal object ArticulationResolver {
                     val h = cube.halfExtents
                     val c = cube.center
                     if (!h.isFinite || !c.isFinite || h.x <= .001 || h.y <= .001 || h.z <= .001) continue
-                    val localCenter = Vec3(c.x, c.y, c.z).subtract(pivotInVehicle)
-                    val rot = Quaternionf(
+                    val localCenter = Vector3d(c.x, c.y, c.z)
+                        .sub(turretPos.x, turretPos.y, turretPos.z)
+                    inverseMount.transform(localCenter)
+                    if (isBarrel) localCenter.sub(source.barrelPos.x, source.barrelPos.y, source.barrelPos.z)
+                    val bindRotation = Quaternionf(
                         cube.rotation.x.toFloat(),
                         cube.rotation.y.toFloat(),
                         cube.rotation.z.toFloat(),
                         cube.rotation.w.toFloat(),
                     ).takeIf { it.isFinite && it.lengthSquared() > 1e-6f }?.normalize() ?: Quaternionf()
+                    val localRotation = Quaternionf(inverseMount).mul(bindRotation).normalize()
                     out += CollisionPart(
                         half = Vec3(h.x, h.y, h.z),
-                        center = localCenter,
-                        rotation = rot,
+                        center = Vec3(localCenter.x, localCenter.y, localCenter.z),
+                        rotation = localRotation,
                     )
                 }
                 continue

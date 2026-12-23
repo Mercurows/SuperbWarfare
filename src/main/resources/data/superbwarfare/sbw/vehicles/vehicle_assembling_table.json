@@ -2,6 +2,12 @@
   "MaxHealth": 100,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": {
     "ThirdPersonCameraPos": [
       0,

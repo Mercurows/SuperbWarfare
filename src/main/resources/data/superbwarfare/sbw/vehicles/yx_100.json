@@ -14,113 +14,40 @@
       "Turret": "laser_2"
     },
     {
-      "Size": [
-        2.3752,
-        0.7184,
-        4
-      ],
-      "Position": [
-        0,
-        1.4064,
-        -0.3752
-      ]
-    },
-    {
-      "Size": [
-        2.3752,
-        0.5936,
-        0.656
-      ],
-      "Position": [
-        0,
-        1.2816,
-        4.2816
-      ]
-    },
-    {
       "Part": "WheelLeft",
-      "Size": [
-        0.6248,
-        0.844,
-        3.8752
-      ],
-      "Position": [
-        1.8128,
-        0.844,
-        0.0624
-      ]
+      "Bone": "obb_wheel_l"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.6248,
-        0.844,
-        3.8752
-      ],
-      "Position": [
-        -1.8128,
-        0.844,
-        0.0624
-      ]
+      "Bone": "obb_wheel_r"
     },
     {
-      "Part": "MainEngine",
-      "Size": [
-        2.0624,
-        0.5936,
-        0.6248
-      ],
-      "Position": [
-        0,
-        1.656,
-        -3.9376
-      ]
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [
-        2.3752,
-        0.5624,
-        2.1872
-      ],
-      "Position": [
-        0,
-        0.5624,
-        -1.1248
-      ],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
     },
     {
+      "Bone": "obb_barrel",
       "Part": "Turret",
-      "Size": [
-        1.6248,
-        0.4064,
-        0.5936
-      ],
-      "Position": [
-        0,
-        0.4064,
-        1.656
-      ],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
     },
     {
-      "Size": [
-        0.35,
-        0.35,
-        2.9
-      ],
-      "Position": [
-        0,
-        0.0,
-        3.25
-      ],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Bone": "obb_passengerWeaponStationYaw",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Bone": "obb_passengerWeaponStationPitch",
+      "Part": "Turret",
+      "Turret": "main"
     }
   ],
   "Seats": [

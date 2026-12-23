@@ -3,97 +3,30 @@
   "MaxEnergy": 10000000,
   "OBB": [
     {
-      "Size": [
-        1.4433125,
-        0.568359375,
-        1.44181225
-      ],
-      "Position": [
-        0,
-        1.682640625,
-        -2.81681225
-      ]
-    },
-    {
-      "Size": [
-        1.4433125,
-        0.443859375,
-        2.833531
-      ],
-      "Position": [
-        0,
-        1.558140625,
-        1.458531
-      ]
-    },
-    {
       "Part": "WheelLeft",
-      "Size": [
-        0.344,
-        0.531,
-        3.906
-      ],
-      "Position": [
-        1.844,
-        0.531,
-        0.031
-      ]
+      "Bone": "obb_wheel_l"
     },
     {
       "Part": "WheelRight",
-      "Size": [
-        0.344,
-        0.531,
-        3.906
-      ],
-      "Position": [
-        -1.844,
-        0.531,
-        0.031
-      ]
+      "Bone": "obb_wheel_r"
     },
     {
-      "Part": "MainEngine",
-      "Size": [
-        1.375,
-        0.531,
-        0.59781225
-      ],
-      "Position": [
-        0,
-        1.781,
-        -3.66081225
-      ]
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
     },
     {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [
-        1.813,
-        0.594,
-        2.313
-      ],
-      "Position": [
-        0,
-        0.656,
-        -0.5
-      ],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
     },
     {
-      "Size": [
-        0.18,
-        0.18,
-        3.15
-      ],
-      "Position": [
-        0,
-        0.03,
-        3.85
-      ],
-      "Transform": "Barrel",
-      "Rotation": "Barrel"
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -849,12 +782,12 @@
         }
       ],
       "Drivetrain": {
-        "MaxDriveTorque": 223000.0,
-        "MaxBrakeTorque": 360000.0,
-        "MaxSpeed": 22.0,
+        "MaxDriveTorque": 603000.0,
+        "MaxBrakeTorque": 490000.0,
+        "MaxSpeed": 20,
         "Differential": 1.7,
         "PivotSpeed": 3.5,
-        "Accel": 4.5,
+        "Accel": 7.5,
         "Brake": 6.5,
         "RollingResistance": 0.015,
         "Friction": 2.5
