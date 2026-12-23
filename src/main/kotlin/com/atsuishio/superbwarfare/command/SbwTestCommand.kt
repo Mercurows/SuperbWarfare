@@ -3,10 +3,8 @@ package com.atsuishio.superbwarfare.command
 import cn.solarmoon.spark_core.api.physicsLevelOrNull
 import cn.solarmoon.spark_core.physics.body.owner
 import com.atsuishio.superbwarfare.command.builder.buildCommand
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainDebugService
 import com.mojang.brigadier.arguments.BoolArgumentType
 import com.mojang.brigadier.arguments.DoubleArgumentType
 import com.mojang.brigadier.arguments.IntegerArgumentType
@@ -16,12 +14,10 @@ import com.mojang.brigadier.context.CommandContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.Commands
 import net.minecraft.network.chat.Component
-import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.phys.Vec3
 
 /**
  * ```
- * /superbwarfare sbwtest bt show|hide|status
  * /superbwarfare sbwtest physics status
  * /superbwarfare sbwtest physics impulse <x> <y> <z>            (N·s)
  * /superbwarfare sbwtest physics angular <x> <y> <z>            (rad/s)
@@ -29,24 +25,9 @@ import net.minecraft.world.phys.Vec3
  * /superbwarfare sbwtest physics tune <yawNm> <pitchNm> <yawDegPerS> <pitchDegPerS>
  * /superbwarfare sbwtest physics recoil                         (单次 Main 主炮射击冲量)
  * ```
- *
- * `show` 绘制当前维度中每辆已加载履带载具的已安装 Bullet 网格、车体 OBB、
- * 轮柱与运行盒。该命令不要求有乘客，只是查看器，不会重建地形。
  */
 val SBWTEST_COMMAND = buildCommand("sbwtest") {
     requirePermission(2)
-
-    "bt" {
-        "show" {
-            execute { showBulletTerrain(this) }
-        }
-        "hide" {
-            execute { hideBulletTerrain(this) }
-        }
-        "status" {
-            execute { bulletTerrainStatus(this) }
-        }
-    }
 
     // 仅针对原生根刚体的诊断命令。它们报告原生状态，不属于游戏输入路径，
     // 并需要管理员权限。
@@ -415,35 +396,6 @@ private fun physicsBodies(context: CommandContext<CommandSourceStack>): Int {
         Component.literal("[SBW physics] sbwWorldBodies=${sbwNames.size} vehicleDefaultBodies=$vehicleDefaultCount names=$sbwNames")
     }, false)
     return sbwNames.size
-}
-
-private fun CommandContext<CommandSourceStack>.player(): ServerPlayer? = source.entity as? ServerPlayer
-
-private fun CommandContext<CommandSourceStack>.riddenTracked(): VehicleEntity? {
-    val riding = player()?.vehicle as? VehicleEntity ?: return null
-    return riding.takeIf { it.computed().engineType == EngineType.TRACK }
-}
-
-private fun showBulletTerrain(context: CommandContext<CommandSourceStack>): Int {
-    val player = context.player() ?: return fail(context, "需要由玩家执行")
-    val message = TrackedTerrainDebugService.show(player)
-    context.source.sendSuccess({ Component.literal(message) }, false)
-    return 1
-}
-
-private fun hideBulletTerrain(context: CommandContext<CommandSourceStack>): Int {
-    val player = context.player() ?: return fail(context, "需要由玩家执行")
-    TrackedTerrainDebugService.hide(player)
-    context.source.sendSuccess({ Component.literal("物理调试视图当前未启用，无需关闭") }, false)
-    return 1
-}
-
-private fun bulletTerrainStatus(context: CommandContext<CommandSourceStack>): Int {
-    val player = context.player() ?: return fail(context, "需要由玩家执行")
-    for (line in TrackedTerrainDebugService.status(player, context.riddenTracked())) {
-        context.source.sendSuccess({ Component.literal(line) }, false)
-    }
-    return 1
 }
 
 private fun ownedMk42(context: CommandContext<CommandSourceStack>): List<VehicleEntity> =

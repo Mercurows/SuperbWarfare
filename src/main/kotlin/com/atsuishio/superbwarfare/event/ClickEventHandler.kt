@@ -82,9 +82,6 @@ object ClickEventHandler {
     private var controllerNextWeaponDown: Boolean = false
     private var controllerThermalDown: Boolean = false
 
-    /** Previous tick of the Bullet-terrain toggle, including a controller button bound to that key. */
-    private var bulletTerrainDown: Boolean = false
-
     /** 右键是否按着；枪械会 cancel 掉这个按键，`KeyMapping.isDown()` 之后就不再更新了 */
     var useKeyHeld: Boolean = false
         private set
@@ -768,25 +765,6 @@ object ClickEventHandler {
                 }
             }
         }
-    }
-
-    /**
-     * Rising edge of the terrain-debug key.
-     *
-     * Controllable writes a bound controller button into `KeyMapping.isDown`
-     * and does not emit a keyboard event, so this has to be polled. Keyboard
-     * uses the same edge.
-     */
-    fun pollBulletTerrainToggle() {
-        if (notInGame) {
-            bulletTerrainDown = false
-            return
-        }
-        val down = ModKeyMappings.TOGGLE_BULLET_TERRAIN.isDown || ControllableCompatHolder.bulletTerrainDown()
-        if (down && !bulletTerrainDown) {
-            sendPacketToServer(ToggleBulletTerrainMessage)
-        }
-        bulletTerrainDown = down
     }
 
     fun handleWeaponFirePress(player: Player, stack: ItemStack) {

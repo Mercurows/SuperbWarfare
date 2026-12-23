@@ -1,8 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.client.debug.TrackedTerrainDebugClient
-import com.atsuishio.superbwarfare.client.debug.TrackedTerrainDebugRenderer
 import com.atsuishio.superbwarfare.client.debug.VehicleRenderTransform
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
@@ -12,6 +10,7 @@ import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
@@ -21,8 +20,9 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehicleSnapshot
 import com.atsuishio.superbwarfare.physics.WheelRenderState
-import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
+import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.tools.RenderDistanceHelper
@@ -55,9 +55,6 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 import org.joml.Quaternionf
-import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.VehicleSnapshot
-import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
 
 open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     EntityRenderer<T>(manager) where T : VehicleEntity, T : BasicGeoVehicleEntity {
@@ -208,17 +205,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val trackedRender = physicsRender(entity, partialTick).tracked
         if (trackedRender != null) {
             TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender)
-            (trackedRender.collision?.let { snapshot ->
-                TrackedTerrainDebugClient.ShapeView(snapshot.epoch, snapshot.update, snapshot.truncated, snapshot.segments,
-                    entity.id, floatArrayOf(snapshot.originX, snapshot.originY, snapshot.originZ))
-            }?.takeIf { TrackedTerrainDebugClient.shapesVisible(entity.id) }
-                ?: TrackedTerrainDebugClient.shapesFor(entity.id, trackedRender.update))?.let { shape ->
-                TrackedTerrainDebugRenderer.drawShapes(poseStack, buffer.getBuffer(RenderType.lines()), trackedRender, shape)
-            }
-        } else {
-            TrackedTerrainDebugClient.sampleShapesFor(entity.id, framePhysics?.presentationUpdate)?.let { shape ->
-                TrackedTerrainDebugRenderer.drawShapeSegments(poseStack, buffer.getBuffer(RenderType.lines()), 1.0, shape)
-            }
         }
 
         this.renderEmissive(entity, instance, yaw, partialTick, poseStack, buffer, packedLight)

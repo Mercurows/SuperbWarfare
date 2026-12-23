@@ -7,7 +7,6 @@ import com.atsuishio.superbwarfare.event.ClientMouseHandler
 import com.atsuishio.superbwarfare.event.ManualAircraftControls
 import com.mrcrayfish.controllable.Config
 import com.mrcrayfish.controllable.Controllable
-import com.mrcrayfish.controllable.client.binding.BindingContext
 import com.mrcrayfish.controllable.client.binding.BindingRegistry
 import com.mrcrayfish.controllable.client.binding.ButtonBinding
 import com.mrcrayfish.controllable.client.binding.IBindingContext
@@ -26,10 +25,9 @@ object ControllableCompatHolderInner {
         override fun conflicts(other: IBindingContext) = other === this
     }
 
-    private fun binding(button: Int, action: String, context: IBindingContext = inVehicle) =
-        ButtonBinding(button, "key.superbwarfare.$action", "key.categories.superbwarfare", context)
+    private fun binding(button: Int, action: String) =
+        ButtonBinding(button, "key.superbwarfare.$action", "key.categories.superbwarfare", inVehicle)
 
-    private val bulletTerrain = binding(-1, "toggle_bullet_terrain", BindingContext.IN_GAME)
     private val vehicleSpace = binding(Buttons.A, "move_space")
     private val vehicleBrake = binding(Buttons.RIGHT_THUMB_STICK, "move_shift")
     private val vehicleBoost = binding(Buttons.LEFT_THUMB_STICK, "move_ctrl")
@@ -52,7 +50,6 @@ object ControllableCompatHolderInner {
 
     fun registerClientBindings() {
         val registry = BindingRegistry.getInstance()
-        registry.register(bulletTerrain)
         registry.register(vehicleSpace)
         registry.register(vehicleBrake)
         registry.register(vehicleBoost)
@@ -127,25 +124,23 @@ object ControllableCompatHolderInner {
 
     fun isControllerInUse() = controller() != null && Controllable.getInput()?.isControllerInUse == true
 
-    fun leftStickX() = controller()?.getLThumbStickXValue() ?: 0f
+    fun leftStickX() = controller()?.lThumbStickXValue ?: 0f
 
-    fun leftStickY() = controller()?.getLThumbStickYValue() ?: 0f
+    fun leftStickY() = controller()?.lThumbStickYValue ?: 0f
 
-    fun rightStickX() = controller()?.getRThumbStickXValue() ?: 0f
+    fun rightStickX() = controller()?.rThumbStickXValue ?: 0f
 
-    fun rightStickY() = controller()?.getRThumbStickYValue() ?: 0f
+    fun rightStickY() = controller()?.rThumbStickYValue ?: 0f
 
-    fun rightTrigger() = controller()?.getRTriggerValue() ?: 0f
+    fun rightTrigger() = controller()?.rTriggerValue ?: 0f
 
-    fun leftTrigger() = controller()?.getLTriggerValue() ?: 0f
+    fun leftTrigger() = controller()?.lTriggerValue ?: 0f
 
     private fun flightButtonDown(binding: ButtonBinding): Boolean {
         val pad = controller() ?: return false
         val button = binding.button
         return button >= 0 && pad.isButtonPressed(button)
     }
-
-    fun bulletTerrainDown() = bulletTerrain.isButtonDown
 
     fun vehicleSpaceDown() = if (manualFlight()) flightButtonDown(vehicleSpace) else vehicleSpace.isButtonDown
 
