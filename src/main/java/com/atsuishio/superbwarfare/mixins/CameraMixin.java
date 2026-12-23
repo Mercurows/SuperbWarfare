@@ -141,8 +141,16 @@ public abstract class CameraMixin {
     }
 
     @Shadow
-    protected abstract void move(double x, double y, double z);
+    protected abstract void move(float x, float y, float z);
+
+    private void move(double x, double y, double z) {
+        move((float) x, (float) y, (float) z);
+    }
 
     @Shadow
-    protected abstract double getMaxZoom(double desiredCameraDistance);
+    protected abstract float getMaxZoom(float desiredCameraDistance);
+
+    private double getMaxZoom(double desiredCameraDistance) {
+        return getMaxZoom((float) desiredCameraDistance);
+    }
 }
