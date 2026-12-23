@@ -1,0 +1,17 @@
+{
+  "type": "superbwarfare:vehicle_assembling",
+  "category": "misc",
+  "inputs": [
+    "64 #forge:plates/steel",
+    "32 superbwarfare:high_energy_explosives",
+    "16 superbwarfare:enriched_uranium",
+    "32 #forge:plates/plastic",
+    "3 superbwarfare:fusee",
+    "superbwarfare:cell",
+    "8 #superbwarfare:ingots/cemented_carbide",
+    "minecraft:clock"
+  ],
+  "result": {
+    "item": "superbwarfare:smelly_boy"
+  }
+}

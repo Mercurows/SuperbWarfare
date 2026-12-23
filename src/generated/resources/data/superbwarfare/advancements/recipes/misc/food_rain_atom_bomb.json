@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_suspicious_yellow_cake": {
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "superbwarfare:suspicious_yellow_cake"
+            ]
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "superbwarfare:food_rain_atom_bomb"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_suspicious_yellow_cake",
+      "has_the_recipe"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "superbwarfare:food_rain_atom_bomb"
+    ]
+  },
+  "sends_telemetry_event": false
+}

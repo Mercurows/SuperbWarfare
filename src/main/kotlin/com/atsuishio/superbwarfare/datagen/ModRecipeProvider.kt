@@ -1096,6 +1096,40 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('c', Items.GLASS_BOTTLE)
                 .unlockedBy(getHasName(Items.BLAZE_POWDER), has(Items.BLAZE_POWDER))
                 .save(writer, loc(getItemName(ModItems.MOLOTOV.get())))
+
+            VehicleAssemblingRecipeBuilder.item(
+                ModItems.SMELLY_BOY.get(),
+                1,
+                VehicleAssemblingRecipe.Category.MISC
+            )
+                .require(PLATES_STEEL, 64)
+                .require(ModItems.HIGH_ENERGY_EXPLOSIVES.get(), 32)
+                .require(ModItems.ENRICHED_URANIUM.get(), 16)
+                .require(PLATES_PLASTIC, 32)
+                .require(ModItems.FUSEE.get(), 3)
+                .require(ModItems.CELL.get(), 1)
+                .require(ModTags.Items.INGOTS_CEMENTED_CARBIDE, 8)
+                .require(Items.CLOCK, 1)
+                .unlockedBy(getHasName(ModItems.ENRICHED_URANIUM.get()), has(ModItems.ENRICHED_URANIUM.get()))
+                .save(writer, loc(getItemName(ModItems.SMELLY_BOY.get())))
+            VehicleAssemblingRecipeBuilder.item(
+                ModItems.FOOD_RAIN_ATOM_BOMB.get(),
+                1,
+                VehicleAssemblingRecipe.Category.MISC
+            )
+                .require(PLATES_STEEL, 64)
+                .require(ModItems.HIGH_ENERGY_EXPLOSIVES.get(), 8)
+                .require(ModItems.SUSPICIOUS_YELLOW_CAKE.get(), 1)
+                .require(PLATES_PLASTIC, 32)
+                .require(ModItems.FUSEE.get(), 1)
+                .require(ModItems.CELL.get(), 1)
+                .require(ModTags.Items.FOOD_RAIN_FOODS, 64)
+                .require(Items.CLOCK, 1)
+                .unlockedBy(
+                    getHasName(ModItems.SUSPICIOUS_YELLOW_CAKE.get()),
+                    has(ModItems.SUSPICIOUS_YELLOW_CAKE.get())
+                )
+                .save(writer, loc(getItemName(ModItems.FOOD_RAIN_ATOM_BOMB.get())))
         }
 
         private fun buildMaterialRecipes(writer: Consumer<FinishedRecipe>) {

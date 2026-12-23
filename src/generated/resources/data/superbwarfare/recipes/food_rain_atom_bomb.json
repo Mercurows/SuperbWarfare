@@ -1,0 +1,17 @@
+{
+  "type": "superbwarfare:vehicle_assembling",
+  "category": "misc",
+  "inputs": [
+    "64 #forge:plates/steel",
+    "8 superbwarfare:high_energy_explosives",
+    "superbwarfare:suspicious_yellow_cake",
+    "32 #forge:plates/plastic",
+    "superbwarfare:fusee",
+    "superbwarfare:cell",
+    "64 #superbwarfare:food_rain_foods",
+    "minecraft:clock"
+  ],
+  "result": {
+    "item": "superbwarfare:food_rain_atom_bomb"
+  }
+}
