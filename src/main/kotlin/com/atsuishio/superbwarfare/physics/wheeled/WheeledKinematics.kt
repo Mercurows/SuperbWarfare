@@ -5,6 +5,12 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.tan
 
+/**
+ * Implicit load-proportional tyre slip compliance gain, carried with the pure
+ * wheel-drive math after the old Bullet runtime was removed.
+ */
+internal const val DRIVE_SLIP_COMPLIANCE_GAIN = 8.0
+
 /*
  * Pure geometry and statics of a front-steered wheeled running gear.
  *
@@ -136,7 +142,7 @@ internal fun drivenSurfaceSpeed(
     if (tangentY * demand <= 0.0 || normalY <= 0.0) return speed
     // The row's supported mass is N/g. On a grade the corresponding mass
     // share is N/(g * normalY), so convert gravity to the required target slip.
-    val slip = gravity * tangentY * dt / (WheeledTreeRuntime.DRIVE_SLIP_COMPLIANCE_GAIN * normalY)
+    val slip = gravity * tangentY * dt / (DRIVE_SLIP_COMPLIANCE_GAIN * normalY)
     return speed + slip
 }
 
@@ -219,7 +225,7 @@ internal fun computeActiveWheeledDriveRow(
     // 严格遵守质量守恒：Σ sharedMassKg == totalTreeMassKg（受压时绝不虚增总推进质量，卸载时由着地轮接管整车份额）。
     val effectiveSharedMass = sharedMassKg.coerceAtLeast(1.0e-3)
     val massRatio = (effectiveSharedMass / safeCornerMass).coerceIn(0.4, 4.0)
-    val gain = WheeledTreeRuntime.DRIVE_SLIP_COMPLIANCE_GAIN
+    val gain = DRIVE_SLIP_COMPLIANCE_GAIN
 
     val target: Double
     val driveLimitNs: Double

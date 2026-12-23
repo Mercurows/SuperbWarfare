@@ -70,7 +70,11 @@ legacyForge {
                 "-XX:+IgnoreUnrecognizedVMOptions",
                 "-XX:+AllowEnhancedClassRedefinition"
             )
-            gameDirectory = project.file("run")
+            // M0 smoke runs use isolated, disposable directories via -PdevRunDir=...;
+            // the default remains the historical shared `run/` directory.
+            gameDirectory = providers.gradleProperty("devRunDir").orNull
+                ?.let { project.file(it) }
+                ?: project.file("run")
             systemProperty("forge.logging.markers", "REGISTRIES")
             systemProperty("forge.logging.console.level", "info")
             systemProperty("geckolib.disable_examples", "true")
@@ -81,6 +85,11 @@ legacyForge {
             client()
             systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
             articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
+            // Optional space-separated program arguments for isolated smoke runs,
+            // e.g. -PdevClientArgs="--quickPlayMultiplayer 127.0.0.1:25570".
+            providers.gradleProperty("devClientArgs").orNull?.takeIf { it.isNotBlank() }?.let {
+                programArguments.addAll(it.trim().split(Regex("\\s+")))
+            }
         }
 
         create("server") {
@@ -134,18 +143,8 @@ repositories {
             filter { includeVersion("cn.solarmoon", "spark_core", project.property("spark_core_version").toString()) }
         }
     }
-    val bundledSparkCoreRepo = file("libs/maven")
-    if (bundledSparkCoreRepo.isDirectory) {
-        exclusiveContent {
-            forRepository {
-                maven {
-                    name = "bundledSparkCore"
-                    url = bundledSparkCoreRepo.toURI()
-                }
-            }
-            filter { includeGroup("cn.solarmoon") }
-        }
-    }
+    // Spark Core 只允许由 sparkCoreRepository 或 mavenLocal 提供目标版本；
+    // 旧的 libs/maven 1.4.8 探针仓库已随 M0 移除，避免回落命中旧分支。
     mavenLocal()
     mavenCentral()
     flatDir {
@@ -254,8 +253,8 @@ dependencies {
     testImplementation("com.google.code.gson:gson:2.10.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
 
-    ksp(project(":ksp"))
-    compileOnly(project(":ksp"))
+    ksp(project(path = ":ksp", configuration = "unpackedRuntime"))
+    compileOnly(project(path = ":ksp", configuration = "unpackedClasses"))
 
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
@@ -275,7 +274,7 @@ dependencies {
     jarJar(sparkCoreNotation) {
         isTransitive = false
         version {
-            strictly("[1.20.1-1.4.8,1.20.2)")
+            strictly("[1.20.1-2.0.0,1.20.2)")
             prefer(sparkCoreVersion)
         }
     }

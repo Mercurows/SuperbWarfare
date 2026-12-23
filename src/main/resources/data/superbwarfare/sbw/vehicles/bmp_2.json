@@ -621,7 +621,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port2",
@@ -645,7 +646,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port3",
@@ -669,7 +671,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port4",
@@ -693,7 +696,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port5",
@@ -717,7 +721,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port6",
@@ -741,7 +746,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     },
     {
       "Id": "move_port7",
@@ -765,7 +771,8 @@
       ],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false
+      "Stabilized": false,
+      "UnmannedLock": false
     }
   ],
   "Wheels": [

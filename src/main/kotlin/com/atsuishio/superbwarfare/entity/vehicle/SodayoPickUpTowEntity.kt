@@ -25,13 +25,14 @@ open class SodayoPickUpTowEntity(type: EntityType<out SodayoPickUpTowEntity>, wo
 
     override fun vehicleShoot(living: LivingEntity?, uuid: UUID?, targetPos: Vec3?) {
         super.vehicleShoot(living, uuid, targetPos)
+        val level = this.level() as? ServerLevel ?: return
 
         val barrelVector = getBarrelVector(0, 1f)
         val pos = getShootPos(living, 1f).add(barrelVector.scale(-0.5))
         val ab = AABB(pos, pos).inflate(0.75).move(barrelVector.scale(-2.0)).expandTowards(barrelVector.scale(-5.0))
 
         // 尾焰伤害
-        for (entity in level().getEntities(EntityTypeTest.forClass(Entity::class.java), ab) {
+        for (entity in level.getEntities(EntityTypeTest.forClass(Entity::class.java), ab) {
             target -> target !== this && target !== getFirstPassenger() && target.vehicle == null }
         ) {
             entity.hurt(
@@ -43,10 +44,7 @@ open class SodayoPickUpTowEntity(type: EntityType<out SodayoPickUpTowEntity>, wo
         }
 
         // 粒子效果
-        val level = this.level()
-        if (level is ServerLevel) {
-            ParticleTool.spawnMediumCannonMuzzleParticles(-barrelVector, pos, level, this)
-            ParticleTool.spawnMediumCannonMuzzleParticles(barrelVector, pos, level, this)
-        }
+        ParticleTool.spawnMediumCannonMuzzleParticles(-barrelVector, pos, level, this)
+        ParticleTool.spawnMediumCannonMuzzleParticles(barrelVector, pos, level, this)
     }
 }

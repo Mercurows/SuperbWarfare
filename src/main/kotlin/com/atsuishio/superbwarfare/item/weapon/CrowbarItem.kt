@@ -74,13 +74,15 @@ open class CrowbarItem : SwordItem(Tiers.IRON, 2, -2f, Properties().durability(4
             if (vehicle.isWreck) {
                 return InteractionResult.PASS
             } else {
-                vehicle.clearTowingInfo()
-                for (item in vehicle.getRetrieveItems()) {
-                    ItemHandlerHelper.giveItemToPlayer(player, item)
+                if (!vehicle.level().isClientSide) {
+                    vehicle.clearTowingInfo()
+                    for (item in vehicle.getRetrieveItems()) {
+                        ItemHandlerHelper.giveItemToPlayer(player, item)
+                    }
+                    vehicle.remove(RemovalReason.DISCARDED)
+                    vehicle.discard()
                 }
-                vehicle.remove(RemovalReason.DISCARDED)
-                vehicle.discard()
-                return InteractionResult.SUCCESS
+                return InteractionResult.sidedSuccess(vehicle.level().isClientSide)
             }
         }
     }

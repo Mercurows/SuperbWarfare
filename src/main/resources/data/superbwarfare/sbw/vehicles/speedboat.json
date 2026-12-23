@@ -196,7 +196,8 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [25, 25],
-      "BarrelPitchRange": [-20, 60]
+      "BarrelPitchRange": [-20, 60],
+      "UnmannedLock": false
     }
   ],
   "Physics": {

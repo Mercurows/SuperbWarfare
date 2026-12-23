@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.SpArtilleryEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleWeaponUtils
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.VectorTool
 import com.atsuishio.superbwarfare.tools.angleTo
@@ -33,9 +34,13 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
     open var out by OUT
     open var hoeUp by HOE_UP
 
+    /** 原生物理托管时读取 Bullet 实时速度并换算为方块/tick，确保驻锄抬升、行军锁归位与停车开火校验生效。 */
+    private fun currentMotionPerTick(): Vec3 =
+        VehiclePhysics.currentVelocity(this)?.scale(1.0 / VehiclePhysicsUnits.TICKS_PER_SECOND) ?: deltaMovement
+
     override fun baseTick() {
         if (!level().isClientSide) {
-            hoeUp = forwardInputDown || backInputDown || deltaMovement.horizontalDistanceSqr() > 0.004
+            hoeUp = forwardInputDown || backInputDown || currentMotionPerTick().horizontalDistanceSqr() > 0.004
         }
         boneRuntime.fadePose("animation.fh_77bw.hoe_up", hoeUp, 20)
         if (!isWreck) updateTravelLock()
@@ -66,7 +71,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
 
     private fun updateTravelLock() {
         val manned = getNthEntity(turretControllerSeatFor(0)) != null
-        val moving = forwardInputDown || backInputDown || deltaMovement.horizontalDistanceSqr() > 0.007
+        val moving = forwardInputDown || backInputDown || currentMotionPerTick().horizontalDistanceSqr() > 0.007
         val joint = VehiclePhysics.solvedArticulationState(this)
         val yaw = joint?.let { Mth.wrapDegrees(Math.toDegrees(it.turretYawRad.toDouble()).toFloat()) } ?: wrappedTurretYRot
         val pitch = joint?.let { Math.toDegrees(it.barrelPitchRad.toDouble()).toFloat() } ?: getTurretPitch(0)
@@ -131,7 +136,7 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
                 }
                 return false
             }
-            if (deltaMovement.lengthSqr() > 0.001) {
+            if (currentMotionPerTick().lengthSqr() > 0.001) {
                 if (living is Player) {
                     living.displayClientMessage(
                         Component.translatable("tips.superbwarfare.fh77bw.not_stopped").withStyle(ChatFormatting.RED),

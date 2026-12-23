@@ -78,6 +78,13 @@ class ContainerBlockItem : BlockItem(ModBlocks.CONTAINER.get(), Properties().sta
         // TODO 打开空间检测，优化这部分代码
         if (tag == null || entityType == null) return false
         val level = context.level
+        // 只允许准入通过的原生根载具部署。在创建实体或消耗物品之前检查精确的
+        // 容器实体类型，避免全局“已有某物理可用”的开关意外重新启用其余 42 种
+        // 未迁移载具。客户端与服务端使用同一谓词进行放置预测。
+        if (!com.atsuishio.superbwarfare.physics.VehiclePhysics.supportsPhysicsType(entityType)) {
+            com.atsuishio.superbwarfare.physics.VehiclePhysics.notifyUnavailable(context.player)
+            return false
+        }
         if (level.isClientSide) return true
         val entity = entityType.create(level) ?: return false
 

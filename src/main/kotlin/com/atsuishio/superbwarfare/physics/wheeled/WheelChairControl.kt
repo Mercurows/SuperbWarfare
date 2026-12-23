@@ -1,12 +1,10 @@
 package com.atsuishio.superbwarfare.physics.wheeled
 
 import com.jme3.math.Vector3f
-import com.atsuishio.superbwarfare.physics.tracked.TrackedTerrainSurface
 import net.minecraft.world.phys.Vec3
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /** A jump consumes one solved support contact, not the generic (possibly floating) grounded flag. */
 internal class WheelChairControl {
@@ -68,21 +66,4 @@ internal class WheelChairControl {
         return if (airborne) rate * 0.85 else rate
     }
 
-    /** Minimum vertical speed for a small caster. Keep the guard inside the tyre so
-     * ordinary contacts, including those on a banked wheel, still carry the load. */
-    fun casterFloorSpeed(surface: TrackedTerrainSurface, center: Vec3, velocity: Vec3, axleY: Double,
-                         radius: Double, halfWidth: Double, dt: Double): Double? {
-        val extent = sqrt(radius * radius * (1.0 - axleY * axleY).coerceAtLeast(0.0) +
-            halfWidth * halfWidth * axleY * axleY)
-        val clearance = extent * 0.72
-        val next = center.add(velocity.scale(dt))
-        val floor = surface.supportHeightAt(center.x, center.z, center.y - clearance, center.y + radius * 1.5)
-        if (floor != null) {
-            // A corner already buried in the mesh must be able to rise, never be pulled down.
-            return ((floor + clearance - center.y) * 0.25 / dt).coerceAtMost(1.2)
-        }
-        if (velocity.y >= 0.0) return null
-        val landing = surface.supportHeightAt(next.x, next.z, next.y - clearance, center.y) ?: return null
-        return ((landing + clearance - center.y) / dt).coerceAtMost(0.0)
-    }
 }

@@ -74,11 +74,10 @@ data class VehicleMovementMessage(
         } else return
 
         if (vehicleId != vehicle.id) return
-        if (com.atsuishio.superbwarfare.physics.VehiclePhysics.supportsPhysics(vehicle)) {
-            com.atsuishio.superbwarfare.physics.VehiclePhysics.serverInput(vehicle, keys, sequence, player,
-                sampledNanos, receivedNanos, aircraft)
-        } else {
-            vehicle.applyMovementInput(keys, null)
-        }
+        // M0: only a migrated native body may consume driver input. Do not feed
+        // the removed legacy control path when physics is unavailable.
+        if (!com.atsuishio.superbwarfare.physics.VehiclePhysics.supportsPhysics(vehicle)) return
+        com.atsuishio.superbwarfare.physics.VehiclePhysics.serverInput(vehicle, keys, sequence, player,
+            sampledNanos, receivedNanos, aircraft)
     }
 }

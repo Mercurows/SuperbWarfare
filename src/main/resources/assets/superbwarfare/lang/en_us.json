@@ -481,6 +481,7 @@
   "block.superbwarfare.aircraft_catapult": "Aircraft Catapult",
   "block.superbwarfare.catapult_controller": "Catapult Controller",
   "message.superbwarfare.catapult_power": "Catapult Power: %1$s",
+  "message.superbwarfare.vehicle_physics_unavailable": "Vehicle physics is not available yet (M0 migration checkpoint)",
   "block.superbwarfare.superb_item_interface": "Superb Item Interface",
   "des.superbwarfare.superb_item_interface": "A fast omnidirectional hopper for transferring items to targeted entities",
   "block.superbwarfare.creative_superb_item_interface": "Superb Item Interface",

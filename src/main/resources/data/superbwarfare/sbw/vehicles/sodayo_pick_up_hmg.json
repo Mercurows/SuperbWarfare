@@ -223,7 +223,8 @@
         -45,
         85
       ],
-      "HasTurnSounds": false
+      "HasTurnSounds": false,
+      "UnmannedLock": false
     }
   ],
   "Physics": {

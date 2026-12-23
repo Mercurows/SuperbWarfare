@@ -13,9 +13,10 @@ data class MouseMoveMessage(val speedX: Double, val speedY: Double) : ServerPack
         val player = sender()
         val entity = player.vehicle
 
-        if (entity is VehicleEntity && entity.firstPassenger === player) {
-            entity.mouseInput(speedX, speedY)
-            com.atsuishio.superbwarfare.physics.VehiclePhysics.serverMouseInput(entity, speedX, speedY, player)
-        }
+        if (entity !is VehicleEntity || entity.firstPassenger !== player) return
+        // M0: aim input is accepted only once a migrated native turret exists.
+        if (!com.atsuishio.superbwarfare.physics.VehiclePhysics.supportsPhysics(entity)) return
+        entity.mouseInput(speedX, speedY)
+        com.atsuishio.superbwarfare.physics.VehiclePhysics.serverMouseInput(entity, speedX, speedY, player)
     }
 }

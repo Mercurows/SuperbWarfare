@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.physics.ArticulationRenderState
+import com.atsuishio.superbwarfare.physics.recoilBoneOffset
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.runtime.BakedModelInstance
 import net.minecraft.util.Mth
 
@@ -67,12 +68,22 @@ internal object GunMountPose {
         base.rotation.rotateZ(lateral * recoilShake * Mth.DEG_TO_RAD)
     }
 
-    /** The solved stroke runs rearward, which is +Z in the barrel's bone space. */
+    /**
+     * 沿耳轴/炮管轴线向后显示实测行程。现有资产里承担俯仰的 `barrel` 骨骼自身平移在
+     * 父骨骼系生效，所以行程必须先用实际俯仰旋转转到父系，不能只加到骨骼 Z 上。
+     */
     internal fun slideRecoilBone(instance: BakedModelInstance, mount: ArticulationRenderState, modelScale: Float = 1f) {
         if (mount.recoilBone.isBlank()) return
         val bone = instance.getBone(mount.recoilBone) ?: return
         val scale = if (modelScale > 0f) modelScale else 1f
-        bone.z = bone.definition().bindZ() + mount.barrelRecoilM * PIXELS_PER_METRE / scale
+        val pitchRotationRad = -mount.barrelPitchRad
+        val offset = recoilBoneOffset(
+            pitchRotationRad,
+            (mount.barrelRecoilM * PIXELS_PER_METRE / scale).toDouble(),
+        )
+        bone.x = bone.definition().bindX() + offset.x.toFloat()
+        bone.y = bone.definition().bindY() + offset.y.toFloat()
+        bone.z = bone.definition().bindZ() + offset.z.toFloat()
         // A canned recoil clip may still hold a key on these helper pitch bones.
         for (helper in RECOIL_PITCH_HELPER_BONES) {
             instance.getBone(helper)?.rotation?.identity()

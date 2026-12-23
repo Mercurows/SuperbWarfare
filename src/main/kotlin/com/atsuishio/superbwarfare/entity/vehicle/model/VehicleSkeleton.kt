@@ -248,12 +248,18 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         bone.dirtyFromBind = true
     }
 
-    /** Adds a local Z translation (in blocks/metres, +Z rearward in Bedrock model space), e.g. physical barrel recoil. */
-    fun translateBoneZ(name: String?, blocksDelta: Double) {
-        if (name.isNullOrBlank() || !blocksDelta.isFinite() || blocksDelta == 0.0) return
+    /**
+     * 把沿耳轴/炮管当前轴向向后的后坐行程加到骨骼平移上（方块/米）。
+     * 骨骼平移在父坐标系中先于自身旋转生效，所以必须用实际俯仰旋转 [pitchRotationRad]
+     * 把局部 +Z 行程转回父系；直接只改 Z 会让炮管沿横向水平前后移动。
+     */
+    fun translateBoneByRecoil(name: String?, pitchRotationRad: Float, travelM: Double) {
+        if (name.isNullOrBlank() || !pitchRotationRad.isFinite() || !travelM.isFinite() || travelM == 0.0) return
+        val offset = com.atsuishio.superbwarfare.physics.recoilBoneOffset(pitchRotationRad, travelM)
         indices[name]?.let {
-            bones[it].translation.z += blocksDelta
-            bones[it].dirtyFromBind = true
+            val bone = bones[it]
+            bone.translation.add(offset.x, offset.y, offset.z)
+            bone.dirtyFromBind = true
         }
     }
 

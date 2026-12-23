@@ -55,12 +55,9 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Matrix3f
 import org.joml.Matrix4f
 import org.joml.Quaternionf
-import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
 import com.atsuishio.superbwarfare.physics.VehicleSnapshot
 import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 
 open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     EntityRenderer<T>(manager) where T : VehicleEntity, T : BasicGeoVehicleEntity {
@@ -81,7 +78,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     private var seatsCache: MutableList<SeatInfo>? = null
     private var framePhysics: VehicleSnapshot? = null
 
-    private fun physicsRender(entity: T) = framePhysics?.render ?: VehiclePhysics.renderState(entity)
+    private fun physicsRender(entity: T, partialTicks: Float = 1f) =
+        framePhysics?.render ?: VehiclePhysics.renderState(entity, partialTicks)
 
     private val mountRenderEntities = CacheBuilder.newBuilder().maximumSize(32).weakValues().build<ResourceLocation, Entity>()
     private val dummyRenderEntities = CacheBuilder.newBuilder().maximumSize(64).weakValues().build<String, Entity>()
@@ -207,7 +205,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             OverlayTexture.NO_OVERLAY
         )
         framePhysics?.let { VehiclePhysics.observeDraw(entity, it) }
-        val trackedRender = physicsRender(entity).tracked
+        val trackedRender = physicsRender(entity, partialTick).tracked
         if (trackedRender != null) {
             TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender)
             (trackedRender.collision?.let { snapshot ->
@@ -430,7 +428,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         leftWheelRot = Mth.lerp(partialTicks, entity.leftWheelRotO, entity.leftWheelRot)
         rightWheelRot = Mth.lerp(partialTicks, entity.rightWheelRotO, entity.rightWheelRot)
 
-        val physicsRender = physicsRender(entity)
+        val physicsRender = physicsRender(entity, partialTicks)
         wheelRenderStates = physicsRender.wheels.associateBy { it.index to it.side }
     }
 
@@ -529,7 +527,7 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         partialTicks: Float
     ) {
         val boneGroups = instance.boneGroups
-        val suspension = physicsRender(entity)
+        val suspension = physicsRender(entity, partialTicks)
         val leftSuspensionOffset = suspension.leftTravel * 16f
         val rightSuspensionOffset = suspension.rightTravel * 16f
         val trackedGear = suspension.tracked
@@ -537,28 +535,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val rightTrackRoot = instance.getBone("TrackR") ?: instance.getBone("trackR")
 
         if (trackedGear == null) {
-            val trackedId = VehicleData.getRegistryId(entity.type)
-            val data = entity.computed()
-            if (VehiclePhysicsAllowlist.modelOf(trackedId, data, entity) ==
-                VehiclePhysicsAllowlist.Model.TRACK_RUN
-            ) {
-                val hiddenBones = HIDDEN_TRACK_BONES_CACHE.computeIfAbsent(trackedId) {
-                    val embedded = data.physics.tracked
-                    val loaded = if (embedded != null) {
-                        TrackedVehicleDefinitions.load(trackedId, embedded)
-                    } else {
-                        TrackedVehicleDefinitions.load(trackedId)
-                    }
-                    if (loaded is TrackedVehicleDefinitions.Result.Loaded) {
-                        loaded.spec.renders.values.flatMap { it.hiddenBones }
-                    } else {
-                        emptyList()
-                    }
-                }
-                if (hiddenBones.isNotEmpty()) {
-                    TrackedBeltRenderer.hideMarkers(instance, hiddenBones)
-                }
-            }
+            // M0: the compiled tracked runtime is unavailable, so no physics
+            // render state can request renderer-side marker hiding. Model
+            // preparation still strips markers through TrackedModelMarkers.
             leftTrackRoot?.let { root ->
                 root.y = root.definition().pivotY() * 16f + leftSuspensionOffset
             }
@@ -617,16 +596,13 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
         }
 
-        val physicalMount = VehiclePhysics.articulationState(entity, partialTicks)
-        val primaryTurret = entity.mainTurretRuntime()
-
-        // 统一多炮塔渲染（主物理炮塔优先应用 Bullet 伺服与驻退解算，嵌套子炮塔自动跟随父骨骼）
+        // 统一多炮塔渲染（全部物理托管炮塔优先应用 Bullet 伺服与驻退解算，嵌套子炮塔自动跟随父骨骼）
         for (turretRuntime in entity.turrets) {
-            val usePhysical = physicalMount != null && turretRuntime === primaryTurret
+            val physicalMount = VehiclePhysics.articulationState(entity, turretRuntime.def.id, partialTicks)
             val yawBone = instance.getBone(turretRuntime.def.yawBone)
             if (yawBone != null) {
-                val yawRad = if (usePhysical) {
-                    physicalMount!!.turretYawRad + shipYaw * Mth.DEG_TO_RAD
+                val yawRad = if (physicalMount != null) {
+                    physicalMount.turretYawRad + shipYaw * Mth.DEG_TO_RAD
                 } else {
                     (Mth.lerp(partialTicks, turretRuntime.yawO, turretRuntime.yaw) + shipYaw) * Mth.DEG_TO_RAD
                 }
@@ -636,8 +612,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             }
             val pitchBone = instance.getBone(turretRuntime.def.pitchBone)
             if (pitchBone != null) {
-                val pitchRad = if (usePhysical) {
-                    -physicalMount!!.barrelPitchRad
+                val pitchRad = if (physicalMount != null) {
+                    -physicalMount.barrelPitchRad
                 } else {
                     val extraPitch = Mth.lerp(partialTicks, turretRuntime.pitchO, turretRuntime.pitch)
                     Mth.clamp(-extraPitch, turretRuntime.renderMinPitch, turretRuntime.renderMaxPitch) * Mth.DEG_TO_RAD
@@ -646,8 +622,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                 pitchBone.visible = !(entity.isWreck && entity.sympatheticDetonated) &&
                         !hiddenTurretIds.contains(turretRuntime.def.id)
             }
-            if (usePhysical) {
-                GunMountPose.slideRecoilBone(instance, physicalMount!!, 1f)
+            if (physicalMount != null) {
+                GunMountPose.slideRecoilBone(instance, physicalMount, 1f)
             }
         }
 
@@ -807,7 +783,6 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         val BLENDER: EulerAdditiveBlender = SimpleEulerAdditiveBlender(ZYXBoneTransformFactory()) { ArrayPoseBuilder() }
         private val WHEEL_ID_REGEX = Regex("(?:wheel[LR]|w_[lLrR])(\\d+).*")
         private val WHEEL_ID_CACHE = java.util.concurrent.ConcurrentHashMap<String, Int>(64)
-        private val HIDDEN_TRACK_BONES_CACHE = java.util.concurrent.ConcurrentHashMap<String, List<String>>(32)
 
         private fun resolveWheelOrdinal(boneName: String): Int =
             WHEEL_ID_CACHE.computeIfAbsent(boneName) { name ->

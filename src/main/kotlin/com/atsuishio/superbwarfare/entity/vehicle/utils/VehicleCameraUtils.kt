@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
+import com.atsuishio.superbwarfare.client.renderer.entity.GunMountPose
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
@@ -226,6 +227,8 @@ object VehicleCameraUtils {
                 Mth.clamp(-extraPitch, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD
             )
         }
+        // 第一人称瞄具挂在炮管下：与渲染器共用同一俯仰后滑移向量，避免炮管和镜头/准星错位。
+        if (physicalMount != null) GunMountPose.slideRecoilBone(instance, physicalMount, 1f)
     }
 
     private fun getShipYaw(vehicle: VehicleEntity): Float {

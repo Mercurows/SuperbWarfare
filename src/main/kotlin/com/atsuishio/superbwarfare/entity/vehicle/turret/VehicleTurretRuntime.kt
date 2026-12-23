@@ -44,6 +44,12 @@ class VehicleTurretRuntime(
     var syncedYaw: Float = initialYaw
     var syncedPitch: Float = initialPitch
 
+    /** 原生滑台实测的炮管后坐行程（米，正向后）与速度；仅主炮塔由物理适配器写入。 */
+    var barrelRecoilM: Float = 0f
+    var barrelRecoilPrevM: Float = 0f
+    var barrelRecoilVelMps: Float = 0f
+    var barrelRecoilPrevVelMps: Float = 0f
+
     var maxHealth: Float = def.maxHealth
     var health: Float = def.maxHealth
     var damaged: Boolean = false
@@ -109,6 +115,8 @@ class VehicleTurretRuntime(
     fun markPrevious() {
         yawO = yaw
         pitchO = pitch
+        barrelRecoilPrevM = barrelRecoilM
+        barrelRecoilPrevVelMps = barrelRecoilVelMps
     }
 
     fun applySynced(partialTicks: Float) {

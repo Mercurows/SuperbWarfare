@@ -51,6 +51,8 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
 
     var interactionTick: Double = 0.0
     var cooldown: Int = 0
+    private var lastSyncedTargetYaw: Float = Float.NaN
+    private var lastSyncedTargetPitch: Float = Float.NaN
 
     override fun canBeCollidedWith(): Boolean {
         return true
@@ -419,6 +421,22 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         val bodyYawStep = entityData.get(BODY_YAW) * 0.8f
         entityData.set(BODY_YAW, bodyYawStep)
         if (physicsManaged) {
+            if (!level().isClientSide) {
+                val cmdYaw = entityData.get(TARGET_YAW)
+                val cmdPitch = entityData.get(TARGET_PITCH)
+                if (cmdYaw != lastSyncedTargetYaw || cmdPitch != lastSyncedTargetPitch) {
+                    mainTurretRuntime()?.let { turret ->
+                        if (aimPhysicalTurret(turret, cmdYaw, cmdPitch, null)) {
+                            lastSyncedTargetYaw = cmdYaw
+                            lastSyncedTargetPitch = cmdPitch
+                        }
+                    }
+                }
+            }
+            val linear = VehiclePhysics.currentVelocity(this)?.scale(0.05) ?: deltaMovement
+            val s0 = linear.dot(this.getViewVector(1f))
+            this.leftWheelRot = (this.leftWheelRot - 1.167 * s0).toFloat()
+            this.rightWheelRot = (this.rightWheelRot - 1.167 * s0).toFloat()
             if (abs(bodyYawStep) > 0.005f) {
                 VehiclePhysics.angularImpulse(this, Vec3(0.0, -Math.toRadians(bodyYawStep.toDouble()) * 10.0, 0.0))
             }

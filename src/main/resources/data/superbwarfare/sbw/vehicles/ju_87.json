@@ -300,7 +300,8 @@
       "TurretYawRange": [-55, 55],
       "BarrelPitchRange": [-10, 55],
       "HasTurnSounds": true,
-      "DefaultBarrelDirection": [0, 180]
+      "DefaultBarrelDirection": [0, 180],
+      "UnmannedLock": false
     }
   ],
   "Wheels": [

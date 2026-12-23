@@ -6,7 +6,6 @@ import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionConfig
 import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
 import com.atsuishio.superbwarfare.physics.ground.WheelDrive
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
-import com.atsuishio.superbwarfare.physics.tracked.VehicleRampSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -98,7 +97,6 @@ data class VehiclePhysicsSettings(
      * 若 [rigidSuspension] 为 true 或单条目 `Rigid` 为 true，则不允许调整。
      */
     @SerialName("SuspensionParts") val suspensionParts: List<SuspensionPartConfig> = emptyList(),
-    @SerialName("BulletRamps") val bulletRamps: VehicleRampSettings? = null,
     @SerialName("Air") val air: AirPhysicsOverride? = null,
     @SerialName("Tracked") val tracked: TrackedVehicleDefinition? = null,
 )

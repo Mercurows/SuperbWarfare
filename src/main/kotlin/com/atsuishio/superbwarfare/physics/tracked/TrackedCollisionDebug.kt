@@ -1,9 +1,6 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
-import cn.solarmoon.spark_core.physics.articulation.MultiBodyQueries
 import com.atsuishio.superbwarfare.physics.CollisionPart
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsSpec
-import com.jme3.bullet.MultiBody
 import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
 import kotlinx.serialization.Serializable
@@ -232,76 +229,7 @@ object TrackedCollisionDebug {
         appendCylinder(out, localCenter, localRotation, halfWidth, radius, kind, segments)
     }
 
-    /**
-     * Captures a chassis-local debug wireframe snapshot for any multibody vehicle runtime
-     * (wheeled, air, ship, static/towed turret) from its real Bullet collision shapes:
-     * yellow hull OBBs, blue articulated turret/barrel OBBs, plus optional extra shapes
-     * (e.g., white wheel/gear cylinders) via [appendExtra].
-     */
-    internal fun captureTreeSnapshot(
-        epoch: Long,
-        update: Long,
-        vehicle: VehiclePhysicsSpec,
-        tree: MultiBody,
-        base: MultiBodyQueries.PointState,
-        rotation: Quaternionf,
-        gunAssembly: GunMountAssembly?,
-        appendExtra: ((out: ArrayList<Float>, basePos: Vector3f, baseRot: Quaternion) -> Unit)? = null,
-    ): Snapshot {
-        val segments = ArrayList<Float>(256)
-        val basePos = base.position()
-        val basePosF = Vector3f(basePos.x().toFloat(), basePos.y().toFloat(), basePos.z().toFloat())
-        val baseRotJme = Quaternion(rotation.x, rotation.y, rotation.z, rotation.w)
-
-        // 1. 车体/机身/船体/底座 OBB（黄色，与 VehicleBody.createHullShape 100% 同源）
-        val hullParts = if (vehicle.collisionParts.isNotEmpty()) {
-            vehicle.collisionParts
-        } else {
-            listOf(CollisionPart(vehicle.half, vehicle.settings.centerOfMassOffset.scale(-1.0)))
-        }
-        for (bind in hullParts) {
-            val part = bind.appliedPose ?: bind
-            if (part.half.lengthSqr() == 0.0) continue
-            appendBox(
-                segments,
-                Vector3f(part.center.x.toFloat(), part.center.y.toFloat(), part.center.z.toFloat()),
-                Quaternion(part.rotation.x, part.rotation.y, part.rotation.z, part.rotation.w),
-                Vector3f(part.half.x.toFloat(), part.half.y.toFloat(), part.half.z.toFloat()),
-                KIND_HULL,
-            )
-        }
-
-        // 2. 可动炮塔/炮架/炮管 OBB（蓝色）
-        if (gunAssembly != null) {
-            for (art in gunAssembly.parts) {
-                val collider = tree.getLink(art.link).collider ?: continue
-                appendLinkBoxes(
-                    segments,
-                    collider.getPhysicsLocation(null),
-                    collider.getPhysicsRotation(null),
-                    art.parts,
-                    basePosF,
-                    baseRotJme,
-                    KIND_ARTICULATION,
-                )
-            }
-        }
-
-        // 3. 车轮/起落架/牵引轮等附加碰撞体（白色）
-        appendExtra?.invoke(segments, basePosF, baseRotJme)
-
-        val frameOrigin = vehicle.localCenter.add(0.0, vehicle.pivot, 0.0)
-        val truncated = segments.size / FLOATS_PER_SEGMENT >= MAX_SEGMENTS
-        return Snapshot(
-            epoch = epoch,
-            segments = FloatArray(segments.size) { segments[it] },
-            truncated = truncated,
-            originX = frameOrigin.x.toFloat(),
-            originY = frameOrigin.y.toFloat(),
-            originZ = frameOrigin.z.toFloat(),
-            update = update,
-        )
-    }
+    // MIGRATION-TODO(CORE-11): native tree collision debug capture returns with the runtime.
 
     fun worldHalf(rotation: Quaternion, half: Vector3f): Vector3f {
         val matrix = rotation.toRotationMatrix()

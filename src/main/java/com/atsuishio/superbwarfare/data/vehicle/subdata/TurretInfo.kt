@@ -69,6 +69,14 @@ class TurretInfo {
     @SerialName("StabilizerType")
     var stabilizerType: StabilizerType? = null
 
+    /**
+     * 无人控制时是否由蜗轮齿圈/行军锁自锁（保持伺服锁定）。
+     * - `true`（默认）：正经炮塔、遥控武器站与手摇蜗轮架，无人时保持伺服锁定；
+     * - `false`：手操枪架、球座射击孔等无自锁机构，无人时关闭旋转电机，仅靠关节阻尼约束自由摆动。
+     */
+    @SerialName("UnmannedLock")
+    var unmannedLock: Boolean = true
+
     /** 炮管俯仰（pitch）限位，`[min, max]` 为仰角范围。 */
     @SerialName("BarrelPitchRange")
     var barrelPitchRange: SerializedVec2 = Vec2(-10f, 30f)

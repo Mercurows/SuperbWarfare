@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics
 
-import cn.solarmoon.spark_core.physics.articulation.MultiBodyAttachment
 import com.jme3.math.Vector3f
 import org.joml.Quaternionf
 import kotlin.math.asin
@@ -17,8 +16,6 @@ import kotlin.math.abs
  * 3. Minecraft 离散 1 格折角斜坡缺少真实坡顶圆弧过渡导致的过度抬头（30-35°）与失重飞坡。
  */
 internal object GroundDynamicsControl {
-    private val UNIT_WEIGHT = doubleArrayOf(1.0)
-
     /** 开始触发附加回弹阻尼的伸展速度死区（m/s），平地静置微振严格不触发。 */
     const val REBOUND_DEADBAND_MPS = 0.04
     /** 速度感应阻尼阀开启下限（m/s）：静止、原地开炮后座与极低速蠕行保持原厂悬挂不加硬。 */
@@ -34,59 +31,9 @@ internal object GroundDynamicsControl {
     /** 刚脱离地面后仍属于坡顶过渡窗口的时间上限（s）。 */
     const val CREST_AIRBORNE_WINDOW_S = 0.45
 
-    /**
-     * 更新单根轮悬架的按需非对称回弹阻尼与渐进末端压缩阻尼行。
-     *
-     * 关节坐标 `q` 沿车身 +Y 向上（压缩为正 `q > 0`，伸展回弹为负 `q < 0`；
-     * `qd < 0` 表示悬架正在向下伸展回弹把车身顶起，`qd > 0` 表示悬架正在受压收缩）。
-     * 末端仅叠加纯阻尼（不叠加高刚度硬弹簧以免冲坡脚变硬弹飞），平地静置或正常小幅起伏时
-     * 主动 `deactivateRow()`，保持 0.00% 静载误差与原生休眠。
-     */
-    fun updateAsymmetricSuspensionRow(
-        row: MultiBodyAttachment,
-        link: Int,
-        q: Double,
-        qd: Double,
-        limitUpM: Double,
-        stiffnessNPerM: Double,
-        extraReboundDampingNsPerM: Double,
-        maxForceN: Double,
-        dt: Double,
-        horizSpeedMps: Double = REBOUND_FULL_HORIZ_SPEED_MPS,
-    ): Boolean {
-        val speedWeight = ((horizSpeedMps - REBOUND_MIN_HORIZ_SPEED_MPS) /
-            (REBOUND_FULL_HORIZ_SPEED_MPS - REBOUND_MIN_HORIZ_SPEED_MPS)).coerceIn(0.0, 1.0)
-        val bumpStart = limitUpM * BUMP_STOP_START_FRACTION
-        // 仅在中高速冲坡快撞死硬限位（qd > 0.35 m/s）时介入压缩油气缓冲；低速爬坡/连续缓坡折角绝不顶硬前轮。
-        val inBumpZone = speedWeight > 0.0 && limitUpM > 0.02 && q > bumpStart && qd > 0.35
-        val rebounding = speedWeight > 0.0 && qd < -REBOUND_DEADBAND_MPS
-
-        if (!inBumpZone && !rebounding) {
-            row.deactivateRow()
-            return false
-        }
-
-        val links = intArrayOf(link)
-        val maxImpulse = maxForceN * dt
-        if (rebounding) {
-            // 速度感应油气回弹阀：原地开炮/静置完全停用，中高速行驶平顺渐入满额回弹阻尼，消除坡顶跳板效应。
-            row.updateJointRow(
-                links, UNIT_WEIGHT, 0.0, 1.0e-6, extraReboundDampingNsPerM * speedWeight,
-                0.0, maxImpulse, 0.0,
-            )
-        } else {
-            // 渐进末端油气压缩阻尼：仅耗散中高速快撞到硬限位时的垂向速度，不叠加高刚度硬弹起
-            val depth = q - bumpStart
-            val span = (limitUpM - bumpStart).coerceAtLeast(0.02)
-            val ratio = (depth / span).coerceIn(0.15, 1.0)
-            val bumpDamping = extraReboundDampingNsPerM * 0.70 * ratio * speedWeight
-            row.updateJointRow(
-                links, UNIT_WEIGHT, 0.0, 1.0e-6, bumpDamping,
-                -maxImpulse, 0.0, 0.0,
-            )
-        }
-        return true
-    }
+    // MIGRATION-TODO(HULL-06): the old `MultiBodyAttachment` damping-row writer was
+    // removed with Spark Core 1.x. The passive crest/unload math below is retained
+    // for the native force/torque rewrite; no replacement physics is claimed in M0.
 
     data class CrestWrench(
         val forceWorld: Vector3f,
