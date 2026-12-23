@@ -3,107 +3,35 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        1.367,
-        0.625,
-        2.21
-      ],
+      "Bone": "obb_wheelL0Turn",
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        1.367,
-        0.625,
-        0.843
-      ],
+      "Bone": "obb_wheelL1Turn",
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        1.367,
-        0.625,
-        -0.85
-      ],
+      "Bone": "obb_wheelL2",
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        1.367,
-        0.625,
-        -2.27
-      ],
+      "Bone": "obb_wheelL3",
       "Part": "WheelLeft"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        -1.367,
-        0.625,
-        2.21
-      ],
+      "Bone": "obb_wheelR0Turn",
       "Part": "WheelRight"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        -1.367,
-        0.625,
-        0.843
-      ],
+      "Bone": "obb_wheelR1Turn",
       "Part": "WheelRight"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        -1.367,
-        0.625,
-        -0.85
-      ],
+      "Bone": "obb_wheelR2",
       "Part": "WheelRight"
     },
     {
-      "Size": [
-        0.273,
-        0.625,
-        0.625
-      ],
-      "Position": [
-        -1.367,
-        0.625,
-        -2.27
-      ],
+      "Bone": "obb_wheelR3",
       "Part": "WheelRight"
     },
     {
