@@ -66,6 +66,11 @@
   ],
   "Physics": {
     "CanJump": true,
+    "Transmission": {
+      "MaxForwardSpeedMps": 10.0,
+      "MaxReverseSpeedMps": 4.0
+    },
+    "StepHeightM": 1.05,
     "FallbackHullSize": [0.92, 0.74, 0.92],
     "FallbackHullCenter": [0.0, 1.06, 0.0],
     "Model": "Wheeled",

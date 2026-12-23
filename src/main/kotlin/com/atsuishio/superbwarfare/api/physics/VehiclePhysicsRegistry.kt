@@ -1,12 +1,16 @@
 package com.atsuishio.superbwarfare.api.physics
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry.register
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry.registerAdmissionPredicate
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry.registerModelResolver
 import com.atsuishio.superbwarfare.data.CustomData
 import com.atsuishio.superbwarfare.data.DataLoader
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import net.minecraft.resources.ResourceLocation
@@ -16,7 +20,7 @@ import org.jetbrains.annotations.ApiStatus
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.Collections
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.function.BiFunction
@@ -38,6 +42,13 @@ object VehiclePhysicsRegistry {
     private val modelResolvers = CopyOnWriteArrayList<BiFunction<String, DefaultVehicleData?, VehiclePhysicsModel?>>()
     private val admissionPredicates = CopyOnWriteArrayList<BiPredicate<VehicleEntity, DefaultVehicleData>>()
 
+    private data class Bundled(val model: VehiclePhysicsModel, val physics: JsonObject?)
+
+    internal fun settingsFor(id: String): VehiclePhysicsSettings =
+        vehicleData(id)?.physics ?: bundledModels[id]?.physics?.let {
+            DataLoader.JSON.decodeFromJsonElement(VehiclePhysicsSettings.serializer(), it)
+        } ?: VehiclePhysicsSettings()
+
     // During initial registration there are no synced vehicle data yet. Read only the
     // model selectors, without constructing entities or initializing game registries.
     private val bundledModels by lazy {
@@ -54,9 +65,9 @@ object VehiclePhysicsRegistry {
         FileSystems.newFileSystem(archive).use { readBundledModels(it.getPath(directory)) }
     }
 
-    private fun readBundledModels(root: Path): Map<String, VehiclePhysicsModel> {
+    private fun readBundledModels(root: Path): Map<String, Bundled> {
         if (!Files.isDirectory(root)) return emptyMap()
-        val models = mutableMapOf<String, VehiclePhysicsModel>()
+        val models = mutableMapOf<String, Bundled>()
         Files.walk(root).use { paths ->
             paths.filter { it.fileName.toString().endsWith(".json") }.forEach { file ->
                 val path = root.relativize(file).joinToString("/").removeSuffix(".json")
@@ -73,7 +84,7 @@ object VehiclePhysicsRegistry {
                     (json["Wheels"] as? JsonArray)?.size ?: 0,
                     !(json["Turrets"] as? JsonArray).isNullOrEmpty(),
                 )
-                if (model != null) models["${Mod.MODID}:$path"] = model
+                if (model != null) models["${Mod.MODID}:$path"] = Bundled(model, physics)
             }
         }
         return models
@@ -176,7 +187,7 @@ object VehiclePhysicsRegistry {
         }
         registeredModels[vehicleId]?.let { return it }
         if (definition != null) return inferModelFromData(definition)
-        return if (loadedVehicles == null && vehicleId.startsWith("${Mod.MODID}:")) bundledModels[vehicleId] else null
+        return if (loadedVehicles == null && vehicleId.startsWith("${Mod.MODID}:")) bundledModels[vehicleId]?.model else null
     }
 
     /** 仅根据载具 JSON 数据通用推导物理模型，零硬编码载具 ID。 */
@@ -211,6 +222,17 @@ object VehiclePhysicsRegistry {
             hasTurrets -> VehiclePhysicsModel.STATIC_TURRET
             else -> null
         }
+    }
+
+    /** Per-instance overrides and admission predicates apply equally to simulation and presentation. */
+    internal fun admittedModel(entity: VehicleEntity): VehiclePhysicsModel? =
+        runtimeModel(entity, entity.computed())?.takeIf { it.isEnabled }
+
+    internal fun runtimeModel(entity: VehicleEntity, data: DefaultVehicleData): VehiclePhysicsModel? {
+        if (!allowsEntity(entity, data) || entity.physicsRegistrationCancelled) return VehiclePhysicsModel.NONE
+        val model = resolveModel(VehicleData.getRegistryId(entity.type), data, entity)
+        if (model == VehiclePhysicsModel.NONE) return model
+        return model?.takeIf { data.mass.isFinite() && data.mass > 0f }
     }
 
     /** 检查所有注册的准入谓词是否允许该实体接入物理系统。 */

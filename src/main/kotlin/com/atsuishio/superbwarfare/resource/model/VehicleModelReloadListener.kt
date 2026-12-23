@@ -1,17 +1,19 @@
 package com.atsuishio.superbwarfare.resource.model
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.entity.vehicle.model.VEHICLE_OBB_BONE_PATTERN_REGEX
+import com.atsuishio.superbwarfare.physics.tracked.TrackedModelMarkers
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
+import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener.PATTERNS
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.animation.BedrockAnimation
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.resource.pojo.BedrockModelPOJO
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.BakedBedrockModel
 import com.github.mcmodderanchor.simplebedrockmodel.v2.common.model.baked.BakerOptions
+import com.google.gson.JsonObject
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.packs.resources.ResourceManager
 import net.minecraft.util.profiling.ProfilerFiller
-import com.atsuishio.superbwarfare.physics.tracked.TrackedModelMarkers
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
-import com.google.gson.JsonObject
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.regex.Pattern
 
@@ -85,11 +87,13 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
             val id = this.idToModelPaths.entries.firstOrNull { it.value == location }?.key
             val animPath = id?.let { i -> this.animPathToIds.entries.firstOrNull { it.value == i }?.key }
             val anim = animPath?.let { this.animFiles[it] }
+            val preserved = preservedBones(id?.let(::trackedDefinition)) + getAttachmentMarkerPatterns(pojo)
+            val slide = id?.let { VehiclePhysicsRegistry.settingsFor(it.toString()).staticTurret.recoil }
             val options = if (anim != null) {
                 BakerOptions.ofAnimationFile(anim)
             } else {
                 BakerOptions.defaults()
-            }.withPreservedBoneRegexes(preservedBones(id?.let(::trackedDefinition)) + getAttachmentMarkerPatterns(pojo))
+            }.withPreservedBoneRegexes(if (slide == null) preserved else preserved + "^${Regex.escape(slide.recoilBone)}$")
 
             this.models[location] = BakedBedrockModel.bake(pojo, options)
         }

@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
@@ -22,84 +24,30 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
 
-/**
- * 内置空中载具的原生 Spark 物理准入白名单与高层标定策略。
- */
-internal object AirPhysicsPolicy {
-    const val AIR_SHEEP_ID: String = "superbwarfare:air_sheep"
-    const val KIROV_ID: String = "superbwarfare:kirov"
-    const val HAPPIEST_GHAST_ID: String = "superbwarfare:happiest_ghast"
-    const val DRONE_ID: String = "superbwarfare:drone"
-    const val FPV_DRONE_ID: String = "superbwarfare:fpv_drone"
-    const val AH_6_ID: String = "superbwarfare:ah_6"
-    const val MI_28_ID: String = "superbwarfare:mi_28"
-    const val TOM_6_ID: String = "superbwarfare:tom_6"
-    const val KV_16_ID: String = "superbwarfare:kv_16"
-    const val JU_87_ID: String = "superbwarfare:ju_87"
-    const val A_10A_ID: String = "superbwarfare:a_10a"
-    const val AC_130H_ID: String = "superbwarfare:ac_130h"
-
-    private val ADMITTED_IDS: Set<String> = setOf(
-        AIR_SHEEP_ID,
-        KIROV_ID,
-        HAPPIEST_GHAST_ID,
-        DRONE_ID,
-        FPV_DRONE_ID,
-        AH_6_ID,
-        MI_28_ID,
-        TOM_6_ID,
-        KV_16_ID,
-        JU_87_ID,
-        A_10A_ID,
-        AC_130H_ID,
-    )
-
-    private val DRONE_IDS: Set<String> = setOf(
-        DRONE_ID,
-        FPV_DRONE_ID,
-    )
-
-    private val HELICOPTER_IDS: Set<String> = setOf(
-        AH_6_ID,
-        MI_28_ID,
-    )
-
-    private val FIXED_WING_IDS: Set<String> = setOf(
-        TOM_6_ID,
-        KV_16_ID,
-        JU_87_ID,
-        A_10A_ID,
-        AC_130H_ID,
-    )
-
+internal object AirPhysicsPolicy : NativePhysicsPolicy<AirPhysicsProfile>({ it.isAir }) {
     const val DEFAULT_AIRFRAME_FRICTION: Float = 0.45f
     const val DEFAULT_GRAVITY_MPS2: Double = 9.81
     private const val MIN_DRONE_MASS_KG: Float = 2.0f
 
-    fun admits(vehicleId: String?): Boolean = vehicleId != null && vehicleId in ADMITTED_IDS
+    fun isDrone(id: String?) = id?.let { VehiclePhysicsRegistry.resolveModel(it) } == VehiclePhysicsModel.DRONE_MULTIBODY
+    fun isHelicopter(id: String?) = id?.let { VehiclePhysicsRegistry.resolveModel(it) } == VehiclePhysicsModel.HELICOPTER_MULTIBODY
+    fun isFixedWing(id: String?) = id?.let { VehiclePhysicsRegistry.resolveModel(it) } == VehiclePhysicsModel.FIXED_WING_MULTIBODY
 
-    fun isDrone(vehicleId: String?): Boolean = vehicleId != null && vehicleId in DRONE_IDS
-
-    fun isHelicopter(vehicleId: String?): Boolean = vehicleId != null && vehicleId in HELICOPTER_IDS
-
-    fun isFixedWing(vehicleId: String?): Boolean = vehicleId != null && vehicleId in FIXED_WING_IDS
-
-    fun profileFor(vehicleId: String?, authoredMassTonnes: Float): AirPhysicsProfile? {
-        if (vehicleId == null || !admits(vehicleId)) return null
-        val rawMassKg = authoredMassTonnes * 1000f
-        if (!rawMassKg.isFinite() || rawMassKg <= 0f) return null
-        val massKg = if (vehicleId in DRONE_IDS) max(rawMassKg, MIN_DRONE_MASS_KG) else rawMassKg
-        return AirPhysicsProfile(
-            vehicleId = vehicleId,
-            massKg = massKg,
-        )
-    }
+    override fun build(
+        id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
+    ) = AirPhysicsProfile(
+        vehicleId = id,
+        massKg = if (model == VehiclePhysicsModel.DRONE_MULTIBODY) max(massKg, MIN_DRONE_MASS_KG) else massKg,
+        model = model,
+        friction = settings.airframeFriction,
+    )
 }
 
 /** 某型空中载具的高层载具级物理规格。 */
 internal data class AirPhysicsProfile(
     val vehicleId: String,
     val massKg: Float,
+    val model: VehiclePhysicsModel,
     val friction: Float = AirPhysicsPolicy.DEFAULT_AIRFRAME_FRICTION,
 ) {
     init {
@@ -164,7 +112,7 @@ internal data class NativeAirPlan(
             bonePosition: (String) -> Vec3? = { null },
         ): NativeAirPlan? = build(
             profile = profile,
-            engineType = data.engineType,
+            engineType = profile.model.controlEngine(data.engineType),
             engineInfo = data.engineInfo,
             wheels = data.wheels,
             settings = data.physics,
@@ -285,6 +233,7 @@ internal data class NativeAirPlan(
                     rotationInertia = num("RotationInertia", 1.0),
                     bonePosition = bonePosition,
                 ),
+                resolvedModel = profile.model,
             ) ?: return null
 
             val hasWheeledGear = airSpec.gearLayout != LandingGearLayout.SKID && airSpec.gearStations.isNotEmpty()

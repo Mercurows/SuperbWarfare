@@ -25,7 +25,7 @@ object VehiclePhysicsApi {
     @JvmStatic
     fun isManaged(entity: Entity): Boolean = VehiclePhysics.isManaged(entity)
 
-    /** 查询指定实体是否已成功装配物理体并处于 60 Hz 仿真中。 */
+    /** 查询指定实体是否已成功装配物理体并处于原生仿真中。 */
     @JvmStatic
     fun hasBody(entity: Entity): Boolean = VehiclePhysics.hasBody(entity)
 
@@ -151,16 +151,16 @@ object VehiclePhysicsApi {
         slideRecoilFactor = slideRecoilFactor,
     )
 
-    /** 供附属模组复用预封装炮管复进器公式：由精简系数字段自动推导 60 Hz 稳定的全套 SI 动力学参数。 */
+    /** 整车质量与返回的后坐质量均以吨计，行程用米，力用牛顿。 */
     @JvmStatic
     @JvmOverloads
     fun deriveBarrelRecoil(
-        vehicleMassKg: Double,
+        vehicleMassTonnes: Double,
         recoilFactor: Double = 1.0,
         returnSpeedFactor: Double = 1.0,
         maxStrokeM: Double? = null,
     ): DerivedBarrelRecoil = WeaponRecoilFormula.deriveBarrelRecoil(
-        vehicleMassKg = vehicleMassKg,
+        vehicleMassTonnes = vehicleMassTonnes,
         recoilFactor = recoilFactor,
         returnSpeedFactor = returnSpeedFactor,
         maxStrokeM = maxStrokeM,

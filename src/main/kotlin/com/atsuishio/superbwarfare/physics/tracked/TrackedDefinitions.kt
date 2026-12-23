@@ -151,7 +151,7 @@ data class TrackWheelDefinition(
     @SerialName("Role")
     var role: TrackWheelRole = TrackWheelRole.SUPPORT,
 
-    /** Wheel mass in kg before the chassis mass budget is applied. */
+    /** Wheel mass in metric tonnes before the chassis mass budget is applied. */
     @SerialName("Mass")
     var mass: Double = 0.0,
 
@@ -166,7 +166,9 @@ data class TrackWheelDefinition(
     /** Lateral half width in metres. */
     @SerialName("HalfWidth")
     var halfWidth: Double = 0.0,
-)
+) {
+    internal fun massKg(): Double = (mass * 1000.0).takeIf { it.isFinite() && it > 0.0 } ?: 120.0
+}
 
 @Serializable
 data class TrackSuspensionDefinition(

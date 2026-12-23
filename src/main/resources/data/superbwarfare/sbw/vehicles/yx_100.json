@@ -777,63 +777,63 @@
           {
             "Bone": "wheelL6",
             "Role": "IdlerGuide",
-            "Mass": 700.0,
+            "Mass": 0.7,
             "Radius": 0.236147,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL0",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL1",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL2",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL8",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL3",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL4",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL5",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelL7",
             "Role": "DriveGuide",
-            "Mass": 700.0,
+            "Mass": 0.7,
             "Radius": 0.285738,
             "HalfWidth": 0.42488
           }
@@ -854,63 +854,63 @@
           {
             "Bone": "wheelR6",
             "Role": "IdlerGuide",
-            "Mass": 700.0,
+            "Mass": 0.7,
             "Radius": 0.236147,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR0",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR1",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR2",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR8",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR3",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR4",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR5",
             "Role": "Support",
-            "Mass": 1140.0,
+            "Mass": 1.14,
             "Radius": 0.429359,
             "HalfWidth": 0.42488
           },
           {
             "Bone": "wheelR7",
             "Role": "DriveGuide",
-            "Mass": 700.0,
+            "Mass": 0.7,
             "Radius": 0.285738,
             "HalfWidth": 0.42488
           }

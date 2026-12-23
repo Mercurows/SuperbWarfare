@@ -6,11 +6,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.joml.Quaterniond
 import org.joml.Vector3d
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import kotlin.math.cos
 import kotlin.math.sin
@@ -89,7 +85,7 @@ class StaticTurretPhysicsSpecTest {
             profile!!
             assertEquals(tonnes * 1000f, profile.massKg, 0.5f)
             assertTrue(profile.friction > 0f)
-            assertEquals(id == StaticTurretPhysicsPolicy.MK42_ID, profile.recoilConfig != null)
+            assertEquals(id == "superbwarfare:mk_42", profile.recoilConfig != null)
             val (yawNm, pitchNm) = StaticTurretPhysicsPolicy.resolveServoTorquesNm(profile, 2.0, 2.0)
             assertTrue(yawNm >= 250f && yawNm.isFinite())
             assertTrue(pitchNm >= 400f && pitchNm.isFinite())

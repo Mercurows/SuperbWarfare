@@ -1,0 +1,86 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 20,
+  "EngineType": "Aircraft",
+  "EngineInfo": {
+    "EnergyCostRate": 256,
+    "Increment": 1,
+    "Decrement": 1,
+    "PitchSpeed": 1,
+    "YawSpeed": 1,
+    "RollSpeed": 1,
+    "LiftSpeed": 1,
+    "SpeedRate": 1,
+    "EngineStartSound": "superbwarfare:a_10a_engine_start",
+    "EngineSoundVolume": 0.8
+  },
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_gear"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_gear2"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_gear3"
+    },
+    {
+      "Bone": "obb_main_engine",
+      "Part": "MainEngine"
+    },
+    {
+      "Bone": "obb_sub_engine",
+      "Part": "SubEngine"
+    }
+  ],
+  "Turrets": [
+    {
+      "Id": "nacelle",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "TurnSpeed": [10, 10],
+      "BarrelPitchRange": [-90, 5],
+      "HasTurnSounds": false,
+      "Stabilized": false
+    }
+  ],
+  "Wheels": [
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "bone75",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "bone79",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": "bone77",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    }
+  ],
+  "Physics": {
+    "Model": "FixedWing",
+    "Air": {
+      "ReferenceComFoot": [0, 1.78, -0.094],
+      "MaxPitchRateDegPerS": 55,
+      "HighSpeedPitchFraction": 0.93
+    },
+    "AirframeFriction": 0.45
+  }
+}

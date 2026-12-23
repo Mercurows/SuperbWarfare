@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics.air
 
-import com.atsuishio.superbwarfare.physics.CollisionPart
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import net.minecraft.world.phys.Vec3
@@ -146,11 +145,15 @@ data class AirPhysicsSpec(
     val airshipMaxUpMps: Double = 4.0,
     /** 飞艇最大下降速度（m/s）。 */
     val airshipMaxDownMps: Double = 4.0,
+    val wreckYawRateRadPerS: Double = -0.85,
+    val wreckRollRateRadPerS: Double = 1.45,
 )
 
 /** 可选 JSON 气动调参覆写结构（位于 `data/superbwarfare/sbw/vehicles/<id>.json` 的 `Physics.Air` 字段）。 */
 @Serializable
 data class AirPhysicsOverride(
+    @SerialName("WreckYawRateRadPerS") val wreckYawRateRadPerS: Double = -0.85,
+    @SerialName("WreckRollRateRadPerS") val wreckRollRateRadPerS: Double = 1.45,
     @SerialName("ReferenceComFoot") val referenceComFoot: List<Double>? = null,
     @SerialName("WingSpanM") val wingSpanM: Double? = null,
     @SerialName("WingAreaM2") val wingAreaM2: Double? = null,

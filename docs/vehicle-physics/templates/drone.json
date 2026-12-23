@@ -1,0 +1,40 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 0.0005,
+  "EngineType": "Drone",
+  "EngineInfo": {
+    "EnergyCostRate": 1,
+    "Increment": 1,
+    "Decrement": 1,
+    "PitchSpeed": 1,
+    "YawSpeed": 1,
+    "RollSpeed": 1,
+    "LiftSpeed": 1,
+    "Speed": 1,
+    "ClampPitch": 30,
+    "ClampRoll": 30,
+    "EngineSoundVolume": 0.55
+  },
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "TurnSpeed": [10, 10],
+      "TurretYawRange": [0, 0],
+      "BarrelPitchRange": [-90, 10],
+      "HasTurnSounds": false,
+      "Stabilized": false
+    }
+  ],
+  "Physics": {
+    "Model": "Drone",
+    "AirframeFriction": 0.45
+  }
+}

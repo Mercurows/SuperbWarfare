@@ -18,7 +18,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.sounds.SoundSource
-import net.minecraft.world.phys.Vec3
 import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -274,10 +273,4 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
     override fun createMenu(pContainerId: Int, pPlayerInventory: Inventory, pPlayer: Player): AbstractContainerMenu? {
         return VehicleAssemblingMenu(pContainerId, pPlayerInventory, ContainerLevelAccess.NULL, true)
     }
-
-    override fun canGroundJump(): Boolean = true
-
-    override fun getGroundTargetSpeedMps(reversing: Boolean): Double = if (reversing) 4.0 else 10.0
-
-    override fun getFallbackHullBox(): Pair<Vec3, Vec3> = Vec3(0.92, 0.74, 0.92) to Vec3(0.0, 1.06, 0.0)
 }

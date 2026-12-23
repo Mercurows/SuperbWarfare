@@ -1,13 +1,16 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics.renderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
 import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
 import net.minecraft.network.chat.Component
@@ -17,34 +20,15 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
+import net.minecraftforge.common.MinecraftForge
 import org.joml.Quaternionf
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 
-/**
- * 已迁移至 Spark Core 2.0.0 的载具物理运行时持有者。
- *
- * **当前范围：** 内置载具中仅 `superbwarfare:mk_42` 拥有服务端权威的原生装配：
- * 车体、偏航炮塔、耳轴、后坐炮管四个动态刚体，由偏航、俯仰、滑台三个原生
- * `New6Dof` 连接。耳轴只负责俯仰指向，炮管只相对耳轴沿其局部 Z 滑移。
- * 整车质量取载具 `Mass`，`TurnSpeed` 换算为伺服最大角速度；其余物理标定暂硬编码，
- * 待仓库所有者决定如何接入数据驱动。直接设置原生旋转伺服的力矩上限与目标角；
- * 每个物理步回读真实关节角、炮管相对耳轴的实测行程/速度及世界位移。主炮开火冲量
- * 只施加于真实炮口处的炮管刚体，由滑台、耳轴和炮塔串链自然传给车体；复进弹簧阻尼
- * 成对作用于耳轴与炮管。现有 `turret`/`barrel` 骨骼以虚拟耳轴表达俯仰后的滑移，
- * 不修改模型或动画资产。驾驶输入与自定义快照时间线不在当前范围内。
- *
- * 呈现层复用原版受跟踪实体的 20 Hz 通道：服务端 tick 将原生根位姿写回
- * [VehicleEntity]，根四元数通过既有 `BODY_Q*` 同步，主炮塔实测角写入既有炮塔状态；
- * 客户端在 `partialTick` 中对根位姿球面插值并线性插值关节角。客户端不存在任何 Bullet 对象。
- *
- * 其他所有载具类实体仍走明确的拒绝路径，不退回旧物理或原版驾驶移动。
- */
+/** Server-owned native assemblies and their client presentation. */
 object VehiclePhysics {
-    /** 原生白名单之外所有类型的稳定拒绝原因。 */
-    const val UNAVAILABLE_REASON: String =
-        "only built-in fixed turrets, admitted wheeled, tracked, ship and air vehicles have native Spark physics; this vehicle type is not migrated yet"
+    const val UNAVAILABLE_REASON: String = "missing vehicle physics model or invalid Mass"
 
     /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
     private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
@@ -65,125 +49,59 @@ object VehiclePhysics {
     private val inboundSnapshots = ConcurrentLinkedQueue<VehiclePhysicsStateMessage>()
     private const val MAX_QUEUED_INBOUND_SNAPSHOTS = 128
 
-    /**
-     * 原生准入闸门：覆盖已迁移的内置固定炮台、轮式、履带、船舰与空中载具。
-     */
-    fun supportsPhysics(entity: Entity): Boolean {
-        if (entity !is VehicleEntity) return false
-        val id = VehicleData.getRegistryId(entity.type)
-        return StaticTurretPhysicsPolicy.admits(id) ||
-            WheeledPhysicsPolicy.admits(id) ||
-            TrackedPhysicsPolicy.admits(id) ||
-            ShipPhysicsPolicy.admits(id) ||
-            AirPhysicsPolicy.admits(id)
-    }
+    fun supportsPhysics(entity: Entity): Boolean =
+        entity is VehicleEntity && VehiclePhysicsRegistry.admittedModel(entity) != null
 
-    /** 实体创建前由物品/部署闸门使用的按类型判定形式。 */
-    fun supportsPhysicsType(type: EntityType<*>): Boolean {
-        val id = VehicleData.getRegistryId(type)
-        return StaticTurretPhysicsPolicy.admits(id) ||
-            WheeledPhysicsPolicy.admits(id) ||
-            TrackedPhysicsPolicy.admits(id) ||
-            ShipPhysicsPolicy.admits(id) ||
-            AirPhysicsPolicy.admits(id)
-    }
+    fun supportsPhysicsType(type: EntityType<*>): Boolean =
+        VehiclePhysicsRegistry.resolveModel(VehicleData.getRegistryId(type))?.isEnabled == true
 
-    private fun turretProfileOf(entity: VehicleEntity): StaticTurretPhysicsProfile? {
-        val id = VehicleData.getRegistryId(entity.type) ?: return null
-        if (!StaticTurretPhysicsPolicy.admits(id)) return null
-        val data = entity.computed()
-        if (data.engineType != EngineType.FIXED && id != StaticTurretPhysicsPolicy.TYPE63_ID) return null
-        return StaticTurretPhysicsPolicy.profileFor(id, data.mass)
-    }
-
-    private fun wheeledProfileOf(entity: VehicleEntity): WheeledPhysicsProfile? {
-        val id = VehicleData.getRegistryId(entity.type) ?: return null
-        if (!WheeledPhysicsPolicy.admits(id)) return null
-        val data = entity.computed()
-        val isWheeled = data.engineType == EngineType.WHEEL ||
-            data.engineType == EngineType.WHEELCHAIR ||
-            data.physics.model == com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel.WHEEL_JOINT
-        if (!isWheeled) return null
-        return WheeledPhysicsPolicy.profileFor(id, data.mass)
-    }
-
-    private fun trackedProfileOf(entity: VehicleEntity): TrackedPhysicsProfile? {
-        val id = VehicleData.getRegistryId(entity.type) ?: return null
-        if (!TrackedPhysicsPolicy.admits(id)) return null
-        val data = entity.computed()
-        if (data.engineType != EngineType.TRACK) return null
-        return TrackedPhysicsPolicy.profileFor(id, data.mass)
-    }
-
-    private fun shipProfileOf(entity: VehicleEntity): ShipPhysicsProfile? {
-        val id = VehicleData.getRegistryId(entity.type) ?: return null
-        if (!ShipPhysicsPolicy.admits(id)) return null
-        val data = entity.computed()
-        if (data.engineType != EngineType.SHIP) return null
-        return ShipPhysicsPolicy.profileFor(id, data.mass)
-    }
-
-    private fun airProfileOf(entity: VehicleEntity): AirPhysicsProfile? {
-        val id = VehicleData.getRegistryId(entity.type) ?: return null
-        if (!AirPhysicsPolicy.admits(id)) return null
-        val data = entity.computed()
-        if (data.engineType != EngineType.AIRSHIP &&
-            data.engineType != EngineType.DRONE &&
-            data.engineType != EngineType.FPV_DRONE &&
-            data.engineType != EngineType.HELICOPTER &&
-            data.engineType != EngineType.AIRCRAFT &&
-            data.engineType != EngineType.TOM6
-        ) return null
-        return AirPhysicsPolicy.profileFor(id, data.mass)
-    }
-
-    /**
-     * tick 与渲染入口。对准入通过的客户端载具返回非原生哨兵，使实体继续 tick
-     * 与渲染；对不支持的实体保持明确的拒绝并丢弃行为，不回退旧实现。
-     */
-    internal fun begin(entity: Entity): VehicleBody? {
-        if (entity.isRemoved) return null
+    internal fun begin(entity: Entity): Boolean {
+        if (entity.isRemoved) return false
         if (entity !is VehicleEntity) {
             if (entity is TurretWreckEntity) reportUnavailable(entity)
-            return null
+            return false
         }
-        val turretProfile = turretProfileOf(entity)
-        val wheeledProfile = if (turretProfile == null) wheeledProfileOf(entity) else null
-        val trackedProfile = if (turretProfile == null && wheeledProfile == null) trackedProfileOf(entity) else null
-        val shipProfile = if (turretProfile == null && wheeledProfile == null && trackedProfile == null) {
-            shipProfileOf(entity)
-        } else null
-        val airProfile = if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null) {
-            airProfileOf(entity)
-        } else null
-        if (turretProfile == null && wheeledProfile == null && trackedProfile == null && shipProfile == null && airProfile == null) {
+        val data = entity.computed()
+        val model = VehiclePhysicsRegistry.runtimeModel(entity, data)
+        if (model == VehiclePhysicsModel.NONE) {
+            if (sessions.containsKey(entity)) releaseEntity(entity)
+            return true
+        }
+        if (model == null) {
             reportUnavailable(entity)
-            return null
+            return false
         }
-        if (entity.level().isClientSide) return VehicleBody.CLIENT_VIEW
-        val level = entity.level() as? ServerLevel ?: return null
+        if (entity.level().isClientSide) return true
+        val level = entity.level() as? ServerLevel ?: return false
+        val id = VehicleData.getRegistryId(entity.type)
 
         val existing = sessions[entity]
         if (existing != null) {
             if (existing.closed) {
                 sessions.remove(entity, existing)
-                return null
+                return false
             }
             existing.poll(level)
             if (existing.failed) {
                 sessions.remove(entity, existing)
-                val vehicleId = turretProfile?.vehicleId
-                    ?: wheeledProfile?.vehicleId
-                    ?: trackedProfile?.vehicleId
-                    ?: shipProfile?.vehicleId
-                    ?: airProfile?.vehicleId
-                    ?: "unknown"
-                reportAssemblyFailure(entity, vehicleId, existing.currentStatus)
-                return null
+                reportAssemblyFailure(entity, id, existing.currentStatus)
+                return false
             }
-            return existing
+            return true
         }
 
+        if (MinecraftForge.EVENT_BUS.post(VehiclePhysicsEvent.RegisterBody(entity, id, model))) {
+            entity.physicsRegistrationCancelled = true
+            return true
+        }
+        if (entity.isRemoved) return false
+
+        // The same model drives admission, assembly, input and client animation.
+        val turretProfile = StaticTurretPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
+        val wheeledProfile = WheeledPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
+        val trackedProfile = TrackedPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
+        val shipProfile = ShipPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
+        val airProfile = AirPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
         val initialRotation = rootRotation(entity)
         val session: VehicleBody
         val vehicleId: String
@@ -195,7 +113,7 @@ object VehiclePhysics {
                     vehicleId,
                     "hull, yaw turret, trunnion or recoil barrel boxes/pivots are missing or invalid",
                 )
-                return null
+                return false
             }
             session = VehicleBody.createTurret(
                 entity = entity,
@@ -213,7 +131,7 @@ object VehiclePhysics {
                     vehicleId,
                     "hull boxes, wheeled stations or mounted turret geometry are missing or invalid",
                 )
-                return null
+                return false
             }
             val turretTuning = VehicleBody.wheeledHullTuning(builtWheeled.wheeled.hullFriction)
             val modulesById = LinkedHashMap<String, TurretMountModule>(builtWheeled.turretMounts.size)
@@ -244,7 +162,7 @@ object VehiclePhysics {
                     vehicleId,
                     "hull boxes, tracked wheel bones or mounted turret geometry are missing or invalid",
                 )
-                return null
+                return false
             }
             val turretTuning = VehicleBody.wheeledHullTuning(builtTracked.tracked.hullFriction)
             val modulesById = LinkedHashMap<String, TurretMountModule>(builtTracked.turretMounts.size)
@@ -275,7 +193,7 @@ object VehiclePhysics {
                     vehicleId,
                     "ship hull boxes, engine info or mounted turret geometry are missing or invalid",
                 )
-                return null
+                return false
             }
             val turretTuning = VehicleBody.wheeledHullTuning(builtShip.ship.landFriction)
             val modulesById = LinkedHashMap<String, TurretMountModule>(builtShip.turretMounts.size)
@@ -306,7 +224,7 @@ object VehiclePhysics {
                     vehicleId,
                     "airframe hull boxes or air spec parameters are missing or invalid",
                 )
-                return null
+                return false
             }
             session = VehicleBody.createAir(
                 entity = entity,
@@ -322,9 +240,9 @@ object VehiclePhysics {
         if (session.failed) {
             sessions.remove(entity, session)
             reportAssemblyFailure(entity, vehicleId, session.currentStatus)
-            return null
+            return false
         }
-        return session
+        return true
     }
 
     private data class PlannedTurretMount(
@@ -468,8 +386,9 @@ object VehiclePhysics {
         var totalMountedMassKg = 0f
         for (prep in turretPreps) {
             val id = prep.runtime.def.id
-            val tMass = profile.massKg * ShipPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
-            val bMass = profile.massKg * ShipPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+            val defaults = (profile.massKg * ShipPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION) to
+                (profile.massKg * ShipPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION)
+            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaults.first, defaults.second) ?: defaults
             val tBoxes = turretBoxMap[id]!!.ifEmpty {
                 listOf(
                     NativeHullBox(
@@ -533,8 +452,8 @@ object VehiclePhysics {
                 initialPitchDeg = prep.runtime.initialPitch,
                 yawTurnDegPerTick = prep.runtime.yawSpeed,
                 pitchTurnDegPerTick = prep.runtime.pitchSpeed,
-                yawMaxTorqueNm = yawTorqueNm,
-                pitchMaxTorqueNm = pitchTorqueNm,
+                yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
+                pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
             ) ?: return null
             builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
@@ -697,12 +616,13 @@ object VehiclePhysics {
                     rotation = org.joml.Quaterniond(),
                 )
             }
-            val (tMass, bMass) = if (prep.isPrimary) {
+            val defaults = if (prep.isPrimary) {
                 (profile.massKg * TrackedPhysicsPolicy.PRIMARY_TURRET_MASS_FRACTION) to
                     (profile.massKg * TrackedPhysicsPolicy.PRIMARY_BARREL_MASS_FRACTION)
             } else {
                 TrackedPhysicsPolicy.resolveSecondaryTurretMassesKg(profile.massKg)
             }
+            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaults.first, defaults.second) ?: defaults
             val tPlan = NativeHullPlan.fromBindBoxes(tBoxes, tMass) ?: return null
             val bPlan = NativeHullPlan.fromBindBoxes(bBoxes, bMass) ?: return null
             turretPlansById[id] = tPlan to bPlan
@@ -825,8 +745,8 @@ object VehiclePhysics {
                 initialPitchDeg = prep.runtime.initialPitch,
                 yawTurnDegPerTick = prep.runtime.yawSpeed,
                 pitchTurnDegPerTick = prep.runtime.pitchSpeed,
-                yawMaxTorqueNm = yawTorqueNm,
-                pitchMaxTorqueNm = pitchTorqueNm,
+                yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
+                pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
             ) ?: return null
             builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
@@ -1064,16 +984,18 @@ object VehiclePhysics {
         val additionalMassPoints = ArrayList<Pair<org.joml.Vector3d, Float>>(turretPreps.size * 2)
         for (prep in turretPreps) {
             val id = prep.runtime.def.id
-            val tMass = profile.massKg * if (prep.isPrimary) {
+            val defaultTurret = profile.massKg * if (prep.isPrimary) {
                 WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
             } else {
                 WheeledPhysicsPolicy.SECONDARY_TURRET_MASS_FRACTION
             }
-            val bMass = profile.massKg * if (prep.isPrimary) {
+            val defaultBarrel = profile.massKg * if (prep.isPrimary) {
                 WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
             } else {
                 WheeledPhysicsPolicy.SECONDARY_BARREL_MASS_FRACTION
             }
+            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaultTurret, defaultBarrel)
+                ?: (defaultTurret to defaultBarrel)
             val tPlan = NativeHullPlan.fromBindBoxes(turretBoxMap[id]!!, tMass) ?: return null
             val bPlan = NativeHullPlan.fromBindBoxes(barrelBoxMap[id]!!, bMass) ?: return null
             reservedTurretMassKg += tMass + bMass
@@ -1085,12 +1007,16 @@ object VehiclePhysics {
         val fallbackOrigin = Vec3(0.0, entity.bbHeight.toDouble() * 0.5, 0.0)
         val layoutResult = GroundVehicleLayouts.resolve(
             data = data,
+            model = VehiclePhysicsModel.WHEEL_JOINT,
             referencePoint = null,
             fallbackOrigin = fallbackOrigin,
             boneCubes = { bone -> runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull() },
             bonePosition = { bone -> runCatching { entity.boneRuntime.bindPivotData(bone) }.getOrNull() },
         )
-        val layout = layoutResult.layout ?: return null
+        val layout = layoutResult.layout ?: run {
+            Mod.LOGGER.error("[SBW physics] {} invalid wheel layout: {}", profile.vehicleId, layoutResult.reason)
+            return null
+        }
         val comOffset = data.physics.centerOfMassOffset
         val referenceRoot = org.joml.Vector3d(
             fallbackOrigin.x + comOffset.x,
@@ -1157,8 +1083,8 @@ object VehiclePhysics {
                 initialPitchDeg = turret.initialPitch,
                 yawTurnDegPerTick = turret.yawSpeed,
                 pitchTurnDegPerTick = turret.pitchSpeed,
-                yawMaxTorqueNm = yawTorqueNm,
-                pitchMaxTorqueNm = pitchTorqueNm,
+                yawMaxTorqueNm = data.physics.mounts[turret.def.id]?.yawTorqueNm ?: yawTorqueNm,
+                pitchMaxTorqueNm = data.physics.mounts[turret.def.id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = turret.def.unmannedLock,
             ) ?: return null
             turretHullPlansById[turret.def.id] = shape.turretPlan
@@ -1425,10 +1351,10 @@ object VehiclePhysics {
     private fun reportUnavailable(entity: Entity) {
         val server = !entity.level().isClientSide
         if (server) {
-            val id = entity.type.descriptionId
+            val id = VehicleData.getRegistryId(entity.type)
             if (reportedTypes.add(id)) {
                 Mod.LOGGER.warn(
-                    "[SBW physics] {} is unavailable: {}. The entity is discarded; legacy 1.4.8 physics, unmigrated fixed turrets and vanilla driving fallback are disabled.",
+                    "[SBW physics] {} is unavailable: {}. Check EngineType, Physics.Model and Mass in the vehicle JSON.",
                     id,
                     UNAVAILABLE_REASON,
                 )
@@ -1442,7 +1368,7 @@ object VehiclePhysics {
                     )
                 }
         } else {
-            val id = entity.type.descriptionId
+            val id = VehicleData.getRegistryId(entity.type)
             // 客户端世界可能在服务端已记录该类型之后才加入；每个客户端会话输出
             // 一行简明日志即可诊断被拒绝的生成预测，又不会刷屏。
             if (reportedTypes.add("client:$id")) {
@@ -1465,10 +1391,7 @@ object VehiclePhysics {
         if (!entity.isRemoved) entity.discard()
     }
 
-    /**
-     * 当准入的 Mk42 由原生根设计驱动时返回 true：服务端涵盖创建中/已就绪，
-     * 客户端仅覆盖渲染/呈现。旧移动载具的控制分支对它保持禁用。
-     */
+    /** Client presentation or an active server assembly. */
     fun isManaged(entity: Entity): Boolean {
         if (!supportsPhysics(entity)) return false
         if (entity.level().isClientSide) return true
@@ -1516,8 +1439,7 @@ object VehiclePhysics {
     fun hasGroundDrive(entity: VehicleEntity): Boolean {
         if (!supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
-            val id = VehicleData.getRegistryId(entity.type)
-            return WheeledPhysicsPolicy.admits(id) || TrackedPhysicsPolicy.admits(id)
+            return VehiclePhysicsRegistry.admittedModel(entity)?.isGround == true
         }
         return sessions[entity]?.takeIf { !it.closed }?.hasGroundDrive == true
     }
@@ -1530,8 +1452,7 @@ object VehiclePhysics {
     fun usesPhysicalTurret(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
-            val id = VehicleData.getRegistryId(entity.type)
-            if (AirPhysicsPolicy.admits(id)) return false
+            if (VehiclePhysicsRegistry.admittedModel(entity)?.isAir == true) return false
             return entity.mainTurretRuntime() != null
         }
         val session = sessions[entity] ?: return false
@@ -1542,8 +1463,7 @@ object VehiclePhysics {
     fun usesPhysicalTurret(entity: Entity, turretId: String): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
-            val id = VehicleData.getRegistryId(entity.type)
-            if (AirPhysicsPolicy.admits(id)) return false
+            if (VehiclePhysicsRegistry.admittedModel(entity)?.isAir == true) return false
             if (turretId.startsWith("move_port", ignoreCase = true)) return false
             return entity.turretRuntime(turretId) != null
         }
@@ -1599,7 +1519,7 @@ object VehiclePhysics {
                 (turret.barrelRecoilM - turret.barrelRecoilPrevM) * t,
             barrelRecoilVelMps = turret.barrelRecoilPrevVelMps +
                 (turret.barrelRecoilVelMps - turret.barrelRecoilPrevVelMps) * t,
-            recoilBone = if (isPrimary && hasPhysicalBarrelRecoil(entity)) StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE else "",
+            recoilBone = if (isPrimary && hasPhysicalBarrelRecoil(entity)) entity.computed().physics.staticTurret.recoil?.recoilBone.orEmpty() else "",
         )
     }
 
@@ -1624,7 +1544,8 @@ object VehiclePhysics {
     fun hasPhysicalBarrelRecoil(entity: Entity): Boolean {
         if (entity !is VehicleEntity || !supportsPhysics(entity)) return false
         if (entity.level().isClientSide) {
-            return StaticTurretPhysicsPolicy.hasPhysicalRecoilSlide(VehicleData.getRegistryId(entity.type))
+            return VehiclePhysicsRegistry.admittedModel(entity)?.isStaticTurret == true &&
+                entity.computed().physics.staticTurret.recoil != null
         }
         val session = sessions[entity] ?: return false
         return session.ready && !session.closed && session.attachedNative && session.hasPhysicalRecoilSlide
@@ -1704,9 +1625,8 @@ object VehiclePhysics {
 
     internal fun managesAirRender(entity: Entity): Boolean {
         if (entity !is VehicleEntity) return false
-        val id = VehicleData.getRegistryId(entity.type)
-        if (!AirPhysicsPolicy.admits(id)) return false
-        return runCatching { entity.computed().engineType != EngineType.AIRSHIP }.getOrDefault(false)
+        val model = VehiclePhysicsRegistry.admittedModel(entity) ?: return false
+        return model.isAir && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY
     }
 
     internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
@@ -2016,21 +1936,21 @@ object VehiclePhysics {
             }
             val air = render.air
             if (air != null && entity is VehicleEntity) {
-                val id = VehicleData.getRegistryId(entity.type)
-                if (ShipPhysicsPolicy.admits(id)) {
+                val model = VehiclePhysicsRegistry.admittedModel(entity)
+                if (model?.isShip == true) {
                     entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
                     entity.propellerRot = air.rotorPhaseRad
-                } else if (AirPhysicsPolicy.admits(id)) {
+                } else if (model?.isAir == true) {
                     entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
-                    if (AirPhysicsPolicy.isDrone(id)) {
+                    if (model == VehiclePhysicsModel.DRONE_MULTIBODY) {
                         // 无人机旋翼每 tick 转速可能超过 π rad，按转速单调累加避免 ±π 折返引起倒转插值。
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.2f
-                    } else if (AirPhysicsPolicy.isHelicopter(id)) {
+                    } else if (model == VehiclePhysicsModel.HELICOPTER_MULTIBODY) {
                         // 直升机主/尾桨转速按 36 rad/s × 0.05 s 单调推进，消除跨 ±π 插值回跳。
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 1.8f
-                    } else if (AirPhysicsPolicy.isFixedWing(id)) {
+                    } else if (model == VehiclePhysicsModel.FIXED_WING_MULTIBODY) {
                         entity.flap1LRotO = entity.flap1LRot
                         entity.flap1RRotO = entity.flap1RRot
                         entity.flap1L2RotO = entity.flap1L2Rot
@@ -2063,7 +1983,9 @@ object VehiclePhysics {
     }
 
     /** 原生根载具不得运行任何旧版 `travel()`/fixedEngine 路径。 */
-    fun control(vehicle: VehicleEntity, action: () -> Unit) = Unit
+    fun control(vehicle: VehicleEntity, action: () -> Unit) {
+        if (!isManaged(vehicle)) action()
+    }
 
     fun velocityChanged(entity: Entity, old: Vec3, value: Vec3): Boolean = false
 
@@ -2209,11 +2131,8 @@ object VehiclePhysics {
 
     internal fun closeVehiclesNow(level: Level) {
         if (level !is ServerLevel) return
-        sessions.entries.removeIf { (_, body) ->
-            if (body.ownedLevel === level) {
-                body.close()
-                true
-            } else false
+        sessions.forEach { (entity, body) ->
+            if (body.ownedLevel === level) releaseEntity(entity)
         }
     }
 
@@ -2221,8 +2140,10 @@ object VehiclePhysics {
     fun releaseEntity(entity: Entity) {
         clientRenderTracks.remove(entity.id)
         clientVelocities.remove(entity.id)
+        if (entity is VehicleEntity && !entity.level().isClientSide) entity.physicsRegistrationCancelled = false
         val body = sessions.remove(entity) ?: return
         body.close()
+        MinecraftForge.EVENT_BUS.post(VehiclePhysicsEvent.RemoveBody(entity))
     }
 
     fun diagnostic(entity: Entity): VehiclePhysicsDiagnostic? =

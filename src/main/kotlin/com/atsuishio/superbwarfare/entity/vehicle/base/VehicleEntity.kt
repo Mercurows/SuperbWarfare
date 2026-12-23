@@ -5,8 +5,6 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
-import com.jme3.bullet.collision.PhysicsCollisionObject
-import java.util.concurrent.ConcurrentHashMap
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
@@ -69,8 +67,8 @@ import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMes
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
+import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
@@ -80,6 +78,7 @@ import com.atsuishio.superbwarfare.tools.OBB.Part.*
 import com.atsuishio.superbwarfare.tools.VectorTool.lerpGetEntityBoundingBoxCenter
 import com.atsuishio.superbwarfare.world.saveddata.TDMSavedData
 import com.google.common.collect.ImmutableList
+import com.jme3.bullet.collision.PhysicsCollisionObject
 import com.mojang.math.Axis
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -119,7 +118,6 @@ import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.AbstractArrow
 import net.minecraft.world.entity.projectile.Projectile
-import net.minecraft.world.entity.projectile.ProjectileUtil
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.NameTagItem
@@ -128,7 +126,6 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.gameevent.GameEvent
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
@@ -144,6 +141,7 @@ import net.minecraftforge.network.NetworkHooks
 import net.minecraftforge.registries.ForgeRegistries
 import org.joml.*
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.Function
@@ -2471,6 +2469,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(SUB_ENGINE_DAMAGED, false)
 
             define(POWER, 0f)
+            define(PHYSICS_CANCELLED, false)
             define(BODY_QX, 0f)
             define(BODY_QY, 0f)
             define(BODY_QZ, 0f)
@@ -3999,11 +3998,12 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return controller
     }
 
+    internal var physicsRegistrationCancelled: Boolean
+        get() = entityData.get(PHYSICS_CANCELLED)
+        set(value) { entityData.set(PHYSICS_CANCELLED, value) }
+
     override fun tick() {
-        // 物理入口统一闸门：只有准入通过的实体能继续 tick 并持有原生刚体。
-        // 未迁移或装配失败的实体由 begin 报告明确原因并丢弃，不得退回旧物理或
-        // 原版驾驶移动路径。
-        if (VehiclePhysics.begin(this) == null) return
+        if (!VehiclePhysics.begin(this)) return
         super.tick()
     }
 
@@ -6817,6 +6817,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun usePlayerEyeForArtilleryRangefinder(): Boolean = false
 
     companion object {
+        private val PHYSICS_CANCELLED = SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
         const val TAG_SEAT_INDEX: String = "SBWSeatIndex"
 
         /**

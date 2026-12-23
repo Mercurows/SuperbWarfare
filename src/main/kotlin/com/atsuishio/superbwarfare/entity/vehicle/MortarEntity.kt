@@ -11,7 +11,6 @@ import com.atsuishio.superbwarfare.item.projectile.MortarShellItem
 import com.atsuishio.superbwarfare.item.projectile.MortarShellItem.Companion.createShell
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.ParticleTool.spawnMediumCannonMuzzleParticles
 import com.atsuishio.superbwarfare.tools.SoundTool
 import com.atsuishio.superbwarfare.tools.sendPacketToAll
@@ -373,8 +372,6 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
     override fun canBind(): Boolean {
         return this.entityData.get(INTELLIGENT)
     }
-
-    override fun preserveStaticTurretAngles(): Boolean = true
 
     override fun showMortarInfoOverlay(): Boolean = true
 

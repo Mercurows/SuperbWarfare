@@ -13,12 +13,21 @@ import net.minecraft.world.phys.Vec3
 
 @Serializable
 data class VehiclePhysicsSettings(
+    /** Ground obstacle height in metres. Defaults to 2.05 m, or 1.05 m for jumping carts. */
+    @SerialName("StepHeightM") val stepHeightM: Float? = null,
+    @SerialName("TrackFriction") val trackFriction: Float = 1.15f,
+    @SerialName("WaterFriction") val waterFriction: Float = 0.15f,
+    @SerialName("LandFriction") val landFriction: Float = 0.75f,
+    @SerialName("AirframeFriction") val airframeFriction: Float = 0.45f,
+    /** Per-mount overrides keyed by Turrets[].Id. */
+    @SerialName("Mounts") val mounts: Map<String, MountedTurretSettings> = emptyMap(),
+    @SerialName("StaticTurret") val staticTurret: StaticTurretSettings = StaticTurretSettings(),
     @SerialName("CenterOfMassOffset") val centerOfMassOffset: SerializedVec3 = Vec3.ZERO,
     @SerialName("Gravity") val gravity: Double = 9.81,
     @SerialName("Friction") val friction: Float = 0.7f,
-    @SerialName("Restitution") val restitution: Float = 0.05f,
-    @SerialName("LinearDamping") val linearDamping: Float = 0.01f,
-    @SerialName("AngularDamping") val angularDamping: Float = 0.15f,
+    @SerialName("Restitution") val restitution: Float? = null,
+    @SerialName("LinearDamping") val linearDamping: Float? = null,
+    @SerialName("AngularDamping") val angularDamping: Float? = null,
     @SerialName("WheelDrive") val wheelDrive: WheelDrive = WheelDrive.All,
     @SerialName("RecoilScale") val recoilScale: Double = 1000.0,
     /** 精简整车物理后坐力总倍率（1.0 = 标准预封装物理公式标定；0.0 = 关闭整车武器物理后坐；缺省时兼容 RecoilScale / 1000）。 */
@@ -58,4 +67,49 @@ data class VehiclePhysicsSettings(
     @SerialName("SuspensionParts") val suspensionParts: List<SuspensionPartConfig> = emptyList(),
     @SerialName("Air") val air: AirPhysicsOverride? = null,
     @SerialName("Tracked") val tracked: TrackedVehicleDefinition? = null,
-)
+) {
+    internal fun hullTuning(defaults: RigidBodyTuning): RigidBodyTuning = defaults.copy(
+        restitution = restitution ?: defaults.restitution,
+        linearDamping = linearDamping ?: defaults.linearDamping,
+        angularDamping = angularDamping ?: defaults.angularDamping,
+    )
+
+    init {
+        require(listOfNotNull(restitution, linearDamping, angularDamping).all { it in 0f..1f })
+        require(stepHeightM == null || stepHeightM.isFinite() && stepHeightM >= 0f)
+        require(listOf(trackFriction, waterFriction, landFriction, airframeFriction).all { it.isFinite() && it >= 0f })
+    }
+}
+
+@Serializable
+data class StaticTurretSettings(
+    @SerialName("Friction") val friction: Float = 1.2f,
+    @SerialName("YawTorqueNm") val yawTorqueNm: Float? = null,
+    @SerialName("PitchTorqueNm") val pitchTorqueNm: Float? = null,
+    @SerialName("TurretMassFraction") val turretMassFraction: Float = 0.08f,
+    @SerialName("BarrelMassFraction") val barrelMassFraction: Float = 0.02f,
+    @SerialName("Recoil") val recoil: StaticTurretRecoilConfig? = null,
+) {
+    init {
+        require(friction.isFinite() && friction >= 0f)
+        require(yawTorqueNm == null || yawTorqueNm.isFinite() && yawTorqueNm > 0f)
+        require(pitchTorqueNm == null || pitchTorqueNm.isFinite() && pitchTorqueNm > 0f)
+        require(turretMassFraction > 0f && barrelMassFraction > 0f && turretMassFraction + barrelMassFraction < 1f)
+    }
+}
+
+/** Mounted turret masses are included in the vehicle total. Both values are in tonnes. */
+@Serializable
+data class MountedTurretSettings(
+    @SerialName("TurretMass") val turretMass: Float? = null,
+    @SerialName("BarrelMass") val barrelMass: Float? = null,
+    @SerialName("YawTorqueNm") val yawTorqueNm: Float? = null,
+    @SerialName("PitchTorqueNm") val pitchTorqueNm: Float? = null,
+) {
+    init {
+        require(listOfNotNull(turretMass, barrelMass, yawTorqueNm, pitchTorqueNm).all { it.isFinite() && it > 0f })
+    }
+
+    internal fun massesKg(defaultTurretKg: Float, defaultBarrelKg: Float): Pair<Float, Float> =
+        (turretMass?.times(1000f) ?: defaultTurretKg) to (barrelMass?.times(1000f) ?: defaultBarrelKg)
+}

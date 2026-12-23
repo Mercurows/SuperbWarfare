@@ -1,0 +1,900 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Superb Warfare 载具物理",
+  "type": "object",
+  "properties": {
+    "Mass": {
+      "$ref": "#/$defs/tonnes"
+    },
+    "EngineType": {
+      "enum": [
+        "Empty",
+        "Fixed",
+        "Wheel",
+        "Track",
+        "Helicopter",
+        "Drone",
+        "FpvDrone",
+        "Ship",
+        "Aircraft",
+        "WheelChair",
+        "Tom6",
+        "AirShip"
+      ]
+    },
+    "EngineInfo": {
+      "type": "object"
+    },
+    "Wheels": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/wheel"
+      },
+      "minItems": 0
+    },
+    "OBB": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "minItems": 0
+    },
+    "Turrets": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      },
+      "minItems": 0
+    },
+    "Physics": {
+      "$ref": "#/$defs/physics"
+    }
+  },
+  "required": [
+    "Mass"
+  ],
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "tonnes": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "质量，公吨。0.4 表示 400 kg。"
+    },
+    "suspensionPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "Side": {
+          "enum": [
+            "Left",
+            "Right"
+          ]
+        },
+        "Index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "Indices": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 0
+        },
+        "Rigid": {
+          "type": "boolean"
+        },
+        "Stiffness": {
+          "type": "number"
+        },
+        "StiffnessMultiplier": {
+          "type": "number"
+        },
+        "Frequency": {
+          "type": "number"
+        },
+        "Damping": {
+          "type": "number"
+        },
+        "CompressionDamping": {
+          "type": "number"
+        },
+        "ReboundDamping": {
+          "type": "number"
+        },
+        "DampingRatio": {
+          "type": "number"
+        },
+        "CompressionDampingRatio": {
+          "type": "number"
+        },
+        "ReboundDampingRatio": {
+          "type": "number"
+        },
+        "DampingMultiplier": {
+          "type": "number"
+        },
+        "TravelUp": {
+          "type": "number"
+        },
+        "TravelDown": {
+          "type": "number"
+        },
+        "MaxForce": {
+          "type": "number"
+        },
+        "Preload": {
+          "type": "number"
+        }
+      },
+      "required": []
+    },
+    "wheel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Side": {
+          "enum": [
+            "Left",
+            "Right"
+          ]
+        },
+        "Role": {
+          "enum": [
+            "Support",
+            "DriveGuide",
+            "IdlerGuide"
+          ]
+        },
+        "Position": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/vec3"
+            },
+            {
+              "type": "string",
+              "minLength": 1
+            }
+          ],
+          "description": "车轮中心的坐标（米）或骨骼名"
+        },
+        "Radius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "横向半宽，米"
+        },
+        "Index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ContactRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "Name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "Rigid": {
+          "type": "boolean"
+        },
+        "Suspension": {
+          "$ref": "#/$defs/suspensionPart"
+        },
+        "Driven": {
+          "type": "boolean"
+        }
+      },
+      "required": []
+    },
+    "trackWheel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Bone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "Role": {
+          "enum": [
+            "Support",
+            "DriveGuide",
+            "IdlerGuide",
+            "ReturnRoller"
+          ]
+        },
+        "Mass": {
+          "$ref": "#/$defs/tonnes"
+        },
+        "Radius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "半径，米"
+        },
+        "HalfWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "半宽，米"
+        }
+      },
+      "required": [
+        "Bone",
+        "Role",
+        "Mass",
+        "Radius",
+        "HalfWidth"
+      ]
+    },
+    "trackSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "LinkTemplateBone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "VisibleBonePrefix": {
+          "type": "string",
+          "minLength": 1
+        },
+        "WheelReferenceBones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "ReturnSupportBones": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 0
+        },
+        "Suspension": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "TravelUp": {
+              "type": "number",
+              "minimum": 0
+            },
+            "TravelDown": {
+              "type": "number",
+              "minimum": 0
+            },
+            "Frequency": {
+              "type": "number",
+              "minimum": 0
+            },
+            "CompressionDampingRatio": {
+              "type": "number",
+              "minimum": 0
+            },
+            "ReboundDampingRatio": {
+              "type": "number",
+              "minimum": 0
+            },
+            "MaxForce": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": []
+        },
+        "Wheels": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trackWheel"
+          },
+          "minItems": 3
+        }
+      },
+      "required": [
+        "LinkTemplateBone",
+        "Wheels"
+      ]
+    },
+    "tracked": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Model": {
+          "type": "string",
+          "minLength": 1,
+          "description": "模型资源路径，含命名空间"
+        },
+        "RenderScale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "ChassisOrigin": {
+          "$ref": "#/$defs/vec3"
+        },
+        "BarrelRecoil": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "RecoilBone": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": []
+        },
+        "Left": {
+          "$ref": "#/$defs/trackSide"
+        },
+        "Right": {
+          "$ref": "#/$defs/trackSide"
+        },
+        "Track": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Pitch": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "PinInset": {
+              "type": "number",
+              "minimum": 0
+            },
+            "LinkCount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "AnimatedBelt": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "RestSagM": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "MaxSagM": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "ContactHalfWidthM": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "CrestContactMarginM": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": []
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "Model",
+        "Left",
+        "Right",
+        "Track"
+      ]
+    },
+    "transmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "DriveKind": {
+          "enum": [
+            "Wheeled",
+            "Tracked",
+            "ElectricDirect"
+          ]
+        },
+        "ForwardGears": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1
+        },
+        "ReverseGears": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "minItems": 1
+        },
+        "EnginePowerKw": {
+          "type": "number",
+          "minimum": 0,
+          "description": "千瓦"
+        },
+        "PeakTorqueNm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "牛顿米"
+        },
+        "IdleRpm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "转/分"
+        },
+        "PeakTorqueRpm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "转/分"
+        },
+        "RedlineRpm": {
+          "type": "number",
+          "minimum": 0,
+          "description": "转/分"
+        },
+        "FinalDriveRatio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Efficiency": {
+          "type": "number",
+          "minimum": 0
+        },
+        "TorqueConverterRatio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "MaxForwardSpeedMps": {
+          "type": "number",
+          "minimum": 0,
+          "description": "米/秒"
+        },
+        "MaxReverseSpeedMps": {
+          "type": "number",
+          "minimum": 0,
+          "description": "米/秒"
+        },
+        "ShiftUpRpmRatio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ShiftDownRpmRatio": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ShiftDurationSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "秒"
+        },
+        "ShiftCooldownSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "秒"
+        },
+        "DragAreaM2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "RollingResistance": {
+          "type": "number",
+          "minimum": 0
+        },
+        "MaxBrakeDecelMps2": {
+          "type": "number",
+          "minimum": 0
+        },
+        "SteeringResponseSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "秒"
+        },
+        "LowSpeedAgilityBoost": {
+          "type": "number",
+          "minimum": 0
+        },
+        "PivotSpeedMps": {
+          "type": "number",
+          "minimum": 0,
+          "description": "米/秒"
+        }
+      },
+      "required": []
+    },
+    "air": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ReferenceComFoot": {
+          "$ref": "#/$defs/vec3"
+        },
+        "WingSpanM": {
+          "type": "number"
+        },
+        "WingAreaM2": {
+          "type": "number"
+        },
+        "StallAngleDeg": {
+          "type": "number"
+        },
+        "ClMax": {
+          "type": "number"
+        },
+        "ClZero": {
+          "type": "number"
+        },
+        "Cd0": {
+          "type": "number"
+        },
+        "MaxThrustN": {
+          "type": "number"
+        },
+        "RotorMaxThrustN": {
+          "type": "number"
+        },
+        "MaxSpeedMps": {
+          "type": "number"
+        },
+        "CruiseSpeedMps": {
+          "type": "number"
+        },
+        "ManeuverSpeedMps": {
+          "type": "number"
+        },
+        "MaxPitchRateDegPerS": {
+          "type": "number"
+        },
+        "HighSpeedPitchFraction": {
+          "type": "number"
+        },
+        "OleoFrequencyHz": {
+          "type": "number"
+        },
+        "GearMassFraction": {
+          "type": "number"
+        },
+        "WreckYawRateRadPerS": {
+          "type": "number"
+        },
+        "WreckRollRateRadPerS": {
+          "type": "number"
+        }
+      },
+      "required": []
+    },
+    "staticTurret": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Friction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.2
+        },
+        "YawTorqueNm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "PitchTorqueNm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "TurretMassFraction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "default": 0.08
+        },
+        "BarrelMassFraction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1,
+          "default": 0.02
+        },
+        "Recoil": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "Bone": {
+              "type": "string",
+              "minLength": 1
+            },
+            "TrunnionShareOfPitchAssembly": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "MaxStrokeM": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "StiffnessNPerM": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "DampingNsPerM": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": []
+        }
+      },
+      "required": []
+    },
+    "physics": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Model": {
+          "enum": [
+            "Wheeled",
+            "Tracked",
+            "Helicopter",
+            "FixedWing",
+            "Drone",
+            "Airship",
+            "Ship",
+            "StaticTurret",
+            "None"
+          ]
+        },
+        "StepHeightM": {
+          "type": "number",
+          "minimum": 0,
+          "description": "轮式和履带车辆的越障高度，米"
+        },
+        "CenterOfMassOffset": {
+          "$ref": "#/$defs/vec3"
+        },
+        "FallbackHullSize": {
+          "$ref": "#/$defs/vec3",
+          "description": "车体半尺寸，米"
+        },
+        "FallbackHullCenter": {
+          "$ref": "#/$defs/vec3"
+        },
+        "TrackFriction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.15
+        },
+        "WaterFriction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.15
+        },
+        "LandFriction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.75
+        },
+        "AirframeFriction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.45
+        },
+        "Gravity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Friction": {
+          "type": "number",
+          "minimum": 0
+        },
+        "Restitution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "车体参数，省略时使用对应车型默认值。"
+        },
+        "LinearDamping": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "车体参数，省略时使用对应车型默认值。"
+        },
+        "AngularDamping": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "车体参数，省略时使用对应车型默认值。"
+        },
+        "RecoilScale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "RecoilFactor": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ExplosionScale": {
+          "type": "number",
+          "minimum": 0
+        },
+        "SuspensionTravelUp": {
+          "type": "number",
+          "minimum": 0
+        },
+        "SuspensionTravelDown": {
+          "type": "number",
+          "minimum": 0
+        },
+        "WheelSteeringAngle": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.65,
+          "description": "最大转向角，弧度"
+        },
+        "WheelMassFraction": {
+          "type": "number",
+          "minimum": 0.04,
+          "default": 0.08,
+          "maximum": 0.35
+        },
+        "WheelSuspensionFrequency": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.5
+        },
+        "WheelSuspensionDampingRatio": {
+          "type": "number",
+          "minimum": 0,
+          "default": 0.65
+        },
+        "WheelTyreFriction": {
+          "type": "number",
+          "minimum": 0,
+          "default": 1.18
+        },
+        "WheelDrive": {
+          "enum": [
+            "All",
+            "Front",
+            "Rear"
+          ],
+          "default": "All"
+        },
+        "PreserveEntityAngles": {
+          "type": "boolean",
+          "default": false
+        },
+        "CanJump": {
+          "type": "boolean",
+          "default": false
+        },
+        "RigidSuspension": {
+          "type": "boolean",
+          "default": false
+        },
+        "SuspensionParts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/suspensionPart"
+          },
+          "minItems": 0
+        },
+        "Transmission": {
+          "$ref": "#/$defs/transmission"
+        },
+        "Air": {
+          "$ref": "#/$defs/air"
+        },
+        "Tracked": {
+          "$ref": "#/$defs/tracked"
+        },
+        "StaticTurret": {
+          "$ref": "#/$defs/staticTurret"
+        },
+        "Mounts": {
+          "type": "object",
+          "description": "以 Turrets[].Id 为键，质量填吨，力矩填 N·m。",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "TurretMass": {
+                "$ref": "#/$defs/tonnes"
+              },
+              "BarrelMass": {
+                "$ref": "#/$defs/tonnes"
+              },
+              "YawTorqueNm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "PitchTorqueNm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": []
+          }
+        }
+      },
+      "required": []
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "Physics"
+        ],
+        "properties": {
+          "Physics": {
+            "required": [
+              "Model"
+            ],
+            "properties": {
+              "Model": {
+                "const": "Tracked"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "Physics": {
+            "required": [
+              "Tracked"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "EngineType"
+        ],
+        "properties": {
+          "EngineType": {
+            "const": "Track"
+          }
+        },
+        "not": {
+          "required": [
+            "Physics"
+          ],
+          "properties": {
+            "Physics": {
+              "required": [
+                "Model"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "Physics"
+        ],
+        "properties": {
+          "Physics": {
+            "required": [
+              "Tracked"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

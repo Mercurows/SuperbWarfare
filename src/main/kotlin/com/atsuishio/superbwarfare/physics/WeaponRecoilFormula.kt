@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.WeaponRecoilFormula.resolveVehicleFactor
 import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.pow
@@ -40,9 +41,9 @@ data class WeaponBallisticsInput(
     }
 }
 
-/** 由精简系数字段经预封装物理公式推导出的炮管滑轨/液压复进器全套 SI 参数。 */
+/** 炮管滑轨和复进器参数，质量单位为吨，其他量使用 SI 单位。 */
 data class DerivedBarrelRecoil(
-    val recoilMassKg: Double,
+    val recoilMassTonnes: Double,
     val maxStrokeM: Double,
     val stiffnessNPerM: Double,
     val recoilDampingNsPerM: Double,
@@ -55,16 +56,7 @@ data class DerivedBarrelRecoil(
 /**
  * 载具武器物理后坐力与炮管驻退复进器预封装公式引擎。
  *
- * 设计目标：
- * 1. **精简配置**：载具与武器 JSON 不再需要手算 7 个 SI 动力学参数，仅需填写无量纲系数字段
- *    （武器级 `RecoilFactor`、炮管级 `BarrelRecoil.RecoilFactor` / `ReturnSpeedFactor`、
- *    整车级 `Physics.RecoilFactor`）；
- * 2. **每武器独立可配**：同一载具上的主炮、机炮、同轴机枪、车顶机枪、导弹、火箭巢均可各自
- *    单独配置 `RecoilFactor`（设为 `0` 可单独关闭该武器物理后坐），甚至可在 `AmmoType.Override`
- *    中按弹种分别标定；
- * 3. **物理自洽与 60 Hz 稳定**：复进弹簧固有频率严格受限于 60 Hz 稳定带宽内，非对称液压阻尼
- *    （后坐吸收 + 过阻尼平稳复进）自动按质量与刚度闭合，彻底避免发散或撞膛弹跳；
- * 4. **100% 向后兼容**：保留旧 `RecoilForce`、`RecoilScale` 与 `BarrelRecoil` 高级 SI 覆写字段。
+ * Author-facing masses use tonnes. The spring and damping calculation uses kilograms.
  */
 object WeaponRecoilFormula {
 
@@ -80,8 +72,8 @@ object WeaponRecoilFormula {
     /** 标准重力加速度（m/s²），用于计算大仰角不滑膛预载力。 */
     const val STANDARD_GRAVITY: Double = 9.81
 
-    /** 默认整车质量回退（kg），用于无整车上下文的独立调用。 */
-    const val DEFAULT_VEHICLE_MASS_KG: Double = 50_000.0
+    /** 默认整车质量回退（吨），用于无整车上下文的独立调用。 */
+    const val DEFAULT_VEHICLE_MASS_TONNES: Double = 50.0
 
     /** 旧 `Physics.RecoilScale` 基准值（1000.0 对应新 `Physics.RecoilFactor = 1.0`）。 */
     const val LEGACY_RECOIL_SCALE_REFERENCE: Double = 1_000.0
@@ -188,11 +180,11 @@ object WeaponRecoilFormula {
     @JvmStatic
     @JvmOverloads
     fun deriveBarrelRecoil(
-        vehicleMassKg: Double = DEFAULT_VEHICLE_MASS_KG,
+        vehicleMassTonnes: Double = DEFAULT_VEHICLE_MASS_TONNES,
         recoilFactor: Double = 1.0,
         returnSpeedFactor: Double = 1.0,
         maxStrokeM: Double? = null,
-        recoilMassKgOverride: Double? = null,
+        recoilMassTonnesOverride: Double? = null,
         stiffnessNPerMOverride: Double? = null,
         recoilDampingNsPerMOverride: Double? = null,
         returnDampingNsPerMOverride: Double? = null,
@@ -200,10 +192,10 @@ object WeaponRecoilFormula {
         maxForceNOverride: Double? = null,
         recoilImpulseNsOverride: Double? = null,
     ): DerivedBarrelRecoil {
-        val safeVehicleMass = if (vehicleMassKg.isFinite() && vehicleMassKg > 0.0) {
-            vehicleMassKg.coerceAtLeast(1_000.0)
+        val safeVehicleMass = if (vehicleMassTonnes.isFinite() && vehicleMassTonnes > 0.0) {
+            (vehicleMassTonnes * 1000.0).coerceAtLeast(1_000.0)
         } else {
-            DEFAULT_VEHICLE_MASS_KG
+            DEFAULT_VEHICLE_MASS_TONNES * 1000.0
         }
         val safeRecoilFactor = if (recoilFactor.isFinite()) recoilFactor.coerceAtLeast(0.0) else 1.0
         val safeReturnFactor = if (returnSpeedFactor.isFinite()) returnSpeedFactor.coerceIn(0.25, 3.0) else 1.0
@@ -214,8 +206,8 @@ object WeaponRecoilFormula {
         }
         val strokeScale = (stroke / REFERENCE_STROKE_M).coerceIn(0.35, 1.25)
         val derivedMass = (safeVehicleMass * 0.045 * strokeScale).coerceIn(180.0, 5_000.0)
-        // RecoilMassKg 为 0 表示使用质量分配计划自动拆分，此处保留兼容语义，但内部动力学公式使用等效质量
-        val authoredMass = recoilMassKgOverride?.takeIf { it.isFinite() && it >= 0.0 }
+        // 后坐质量为 0 表示使用质量分配计划自动拆分，此处保留兼容语义，但内部动力学公式使用等效质量
+        val authoredMass = recoilMassTonnesOverride?.takeIf { it.isFinite() && it >= 0.0 }?.times(1000.0)
         val effectiveMass = authoredMass?.takeIf { it > 0.0 } ?: derivedMass
 
         val freqHz = (BASE_RETURN_FREQUENCY_HZ * sqrt(safeReturnFactor)).coerceIn(0.70, 3.20)
@@ -236,7 +228,7 @@ object WeaponRecoilFormula {
         val impulse = recoilImpulseNsOverride ?: defaultImpulse
 
         return DerivedBarrelRecoil(
-            recoilMassKg = authoredMass ?: derivedMass,
+            recoilMassTonnes = (authoredMass ?: derivedMass) / 1000.0,
             maxStrokeM = stroke,
             stiffnessNPerM = stiffness,
             recoilDampingNsPerM = recoilDamping,

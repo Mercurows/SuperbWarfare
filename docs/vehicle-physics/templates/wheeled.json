@@ -1,0 +1,67 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 3,
+  "EngineType": "Wheel",
+  "EngineInfo": {
+    "Buoyancy": 0,
+    "EnergyCostRate": 32,
+    "MaxForwardSpeedRate": 1.48,
+    "MaxBackwardSpeedRate": 1.1,
+    "Increment": 0.024,
+    "Decrement": 0.012,
+    "SteeringSpeed": 0.075,
+    "EngineSoundVolume": 0.6
+  },
+  "Physics": {
+    "Model": "Wheeled",
+    "CenterOfMassOffset": [0, -0.1, 0],
+    "Transmission": {
+      "DriveKind": "Wheeled",
+      "EnginePowerKw": 280,
+      "IdleRpm": 750,
+      "PeakTorqueRpm": 2400,
+      "RedlineRpm": 5400,
+      "ForwardGears": [4.2, 2.65, 1.8, 1.3, 1, 0.78],
+      "ReverseGears": [2.8, 1.15],
+      "Efficiency": 0.9,
+      "TorqueConverterRatio": 1.55,
+      "MaxForwardSpeedMps": 33,
+      "MaxReverseSpeedMps": 22,
+      "DragAreaM2": 1.15,
+      "RollingResistance": 0.012,
+      "MaxBrakeDecelMps2": 10.5,
+      "SteeringResponseSeconds": 0.14,
+      "LowSpeedAgilityBoost": 1.32
+    },
+    "StepHeightM": 2.05,
+    "WheelDrive": "All",
+    "FallbackHullSize": [0.88, 0.55, 1.9],
+    "FallbackHullCenter": [0, 0.97, 0]
+  },
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Position": [0.87, 0.4, 1.3],
+      "Radius": 0.4,
+      "Width": 0.14
+    },
+    {
+      "Side": "Right",
+      "Position": [-0.87, 0.4, 1.3],
+      "Radius": 0.4,
+      "Width": 0.14
+    },
+    {
+      "Side": "Left",
+      "Position": [0.87, 0.4, -1.3],
+      "Radius": 0.4,
+      "Width": 0.14
+    },
+    {
+      "Side": "Right",
+      "Position": [-0.87, 0.4, -1.3],
+      "Radius": 0.4,
+      "Width": 0.14
+    }
+  ]
+}

@@ -95,6 +95,7 @@
     "Model": "Wheeled",
     "RigidSuspension": true,
     "CanJump": true,
+    "StepHeightM": 1.05,
     "Transmission": {
       "DriveKind": "ElectricDirect",
       "EnginePowerKw": 3.6,

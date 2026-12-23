@@ -1,0 +1,47 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 1.5,
+  "EngineType": "Ship",
+  "EngineInfo": {
+    "Buoyancy": 0.09,
+    "EnergyCostRate": 48,
+    "MaxForwardSpeedRate": 1.5,
+    "MaxBackwardSpeedRate": 1,
+    "Increment": 0.035,
+    "Decrement": 0.022,
+    "SteeringSpeed": 0.15,
+    "BodyRollRate": 0.8
+  },
+  "OBB": [
+    {
+      "Bone": "obb_turret",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
+  "Turrets": [
+    {
+      "Id": "main",
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "TurnSpeed": [25, 25],
+      "BarrelPitchRange": [-20, 60],
+      "UnmannedLock": false
+    }
+  ],
+  "Physics": {
+    "Model": "Ship",
+    "CenterOfMassOffset": [0, -0.094, 1.063],
+    "WaterFriction": 0.15,
+    "LandFriction": 0.75
+  }
+}

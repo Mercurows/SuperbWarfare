@@ -8,11 +8,7 @@ import com.atsuishio.superbwarfare.physics.ground.WheelDrive
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Vector3d
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class WheeledPhysicsSpecTest {
@@ -34,11 +30,11 @@ class WheeledPhysicsSpecTest {
         assertEquals(admitted.toSet(), WheeledPhysicsPolicy.admittedIds())
         for (id in admitted) {
             assertTrue(WheeledPhysicsPolicy.admits(id), "预期应准入内置轮式载具：$id")
-            val isCompactJump = id == WheeledPhysicsPolicy.WHEEL_CHAIR_ID ||
-                id == WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID
+            val isCompactJump = id == "superbwarfare:wheel_chair" ||
+                id == "superbwarfare:vehicle_assembling_table"
             val authoredTonnes = when (id) {
-                WheeledPhysicsPolicy.WHEEL_CHAIR_ID -> 0.03f
-                WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID -> 1.0f
+                "superbwarfare:wheel_chair" -> 0.03f
+                "superbwarfare:vehicle_assembling_table" -> 1.0f
                 else -> 3f
             }
             val profile = WheeledPhysicsPolicy.profileFor(id, authoredTonnes)
@@ -337,7 +333,7 @@ class WheeledPhysicsSpecTest {
 
     @Test
     fun `lav_25 8x8 plan steers front two axles drives all 8 wheels and conserves 16t mass`() {
-        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.LAV_25_ID, 16f)!!
+        val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:lav_25", 16f)!!
         val referenceRoot = Vector3d(0.0, 2.35 * 0.5 - 0.376, 0.25)
         val hullBoxes = listOf(
             NativeHullBox(Vector3d(0.0, 1.55, 0.0), Vector3d(1.1, 0.75, 2.9), Quaterniond()),
@@ -391,7 +387,7 @@ class WheeledPhysicsSpecTest {
 
     @Test
     fun `truck 6x4 100t plan conserves heavy mass and resolves 7-gear transmission`() {
-        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.TRUCK_ID, 100f)!!
+        val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:truck", 100f)!!
         val referenceRoot = Vector3d(0.0, 1.5 - 0.525, 0.71875)
         val hullBoxes = listOf(
             NativeHullBox(Vector3d(0.0, 1.6, 0.5), Vector3d(1.25, 0.85, 4.4), Quaterniond()),
@@ -451,7 +447,7 @@ class WheeledPhysicsSpecTest {
 
     @Test
     fun `fh_77bw dual-turret 6x6 conserves 26t mass and treats body parent as hull`() {
-        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.FH_77BW_ID, 26f)!!
+        val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:fh_77bw", 26f)!!
         val mainDef = com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo().apply {
             id = "main"
             parent = ""
@@ -527,7 +523,7 @@ class WheeledPhysicsSpecTest {
 
     @Test
     fun `wheel_chair 30kg rigid electric plan conserves mass and enables wheelChair mode`() {
-        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.WHEEL_CHAIR_ID, 0.03f)!!
+        val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:wheel_chair", 0.03f)!!
         assertTrue(profile.wheelChair)
         assertEquals(1.05f, profile.stepHeightM, 1e-4f)
         val referenceRoot = Vector3d(0.0, 0.5, 0.0)
@@ -569,7 +565,7 @@ class WheeledPhysicsSpecTest {
 
     @Test
     fun `vehicle_assembling_table 1t rigid jumping cart conserves mass and all 43 built-in vehicles are admitted`() {
-        val profile = WheeledPhysicsPolicy.profileFor(WheeledPhysicsPolicy.VEHICLE_ASSEMBLING_TABLE_ID, 1.0f)!!
+        val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:vehicle_assembling_table", 1.0f)!!
         assertTrue(profile.wheelChair)
         assertEquals(1.05f, profile.stepHeightM, 1e-4f)
         val referenceRoot = Vector3d(0.0, 0.9, 0.0)
