@@ -855,13 +855,7 @@
         0.0,
         0.969,
         0.906
-      ],
-      "BarrelRecoil": {
-        "RecoilFactor": 1.0,
-        "ReturnSpeedFactor": 0.9,
-        "MaxStrokeM": 0.65,
-        "RecoilBone": "tube"
-      }
+      ]
     },
     "Transmission": {
       "DriveKind": "Tracked",

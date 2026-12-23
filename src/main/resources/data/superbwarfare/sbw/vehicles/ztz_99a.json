@@ -805,11 +805,6 @@
         "ServoDampingRatio": 1.05,
         "SlipHoldBandDeg": 2.0
       },
-      "BarrelRecoil": {
-        "RecoilFactor": 1.0,
-        "MaxStrokeM": 0.55,
-        "RecoilBone": "barrel_action"
-      },
       "ChassisOrigin": [
         0.0,
         1.0938,
