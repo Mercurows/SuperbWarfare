@@ -144,6 +144,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         simpleItem(ModItems.RAW_URANIUM)
         simpleItem(ModItems.YELLOW_CAKE)
         simpleItem(ModItems.SUSPICIOUS_YELLOW_CAKE)
+        simpleItem(ModItems.ENRICHED_URANIUM)
         simpleItem(ModItems.HIGH_ENERGY_EXPLOSIVES)
         simpleItem(ModItems.GRAIN)
         simpleItem(ModItems.IRON_POWDER)
@@ -249,6 +250,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         simpleItem(ModItems.ENLARGEMENT_RESEARCH_MODULE)
         simpleItem(ModItems.EFFECTIVE_RESEARCH_MODULE)
         simpleItem(ModItems.BOOST_RESEARCH_MODULE)
+        simpleItem(ModItems.ENGINEERING_RESEARCH_MODULE)
 
         handheldItem(ModItems.VEHICLE_KEY)
         handheldItem(ModItems.CREATIVE_VEHICLE_KEY)

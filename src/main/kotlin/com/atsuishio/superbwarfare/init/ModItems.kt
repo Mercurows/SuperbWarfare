@@ -389,6 +389,7 @@ object ModItems {
     @JvmField val RAW_URANIUM = registerItem("raw_uranium")
     @JvmField val YELLOW_CAKE = registerItem("yellow_cake")
     @JvmField val SUSPICIOUS_YELLOW_CAKE = registerItem<SuspiciousYellowCakeItem>()
+    @JvmField val ENRICHED_URANIUM = registerItem("enriched_uranium")
     @JvmField val SLIME_COVERED_LEATHER = registerItem("slime_covered_leather")
     @JvmField val DOG_TAG = registerItem<DogTagItem>()
     @JvmField val IFF = registerItem<IffItem>()
@@ -456,6 +457,7 @@ object ModItems {
     @JvmField val ENLARGEMENT_RESEARCH_MODULE = registerItem("enlargement_research_module") { Item(Properties().rarity(Rarity.EPIC)) }
     @JvmField val EFFECTIVE_RESEARCH_MODULE = registerItem("effective_research_module") { Item(Properties().rarity(Rarity.RARE)) }
     @JvmField val BOOST_RESEARCH_MODULE = registerItem("boost_research_module") { Item(Properties().rarity(Rarity.RARE)) }
+    @JvmField val ENGINEERING_RESEARCH_MODULE = registerItem("engineering_research_module") { Item(Properties().rarity(Rarity.RARE)) }
 
     @JvmField val TRACHELIUM_BLUEPRINT = registerBlueprint("trachelium_blueprint", VIRTUAL)
     @JvmField val GLOCK_17_BLUEPRINT = registerBlueprint("glock_17_blueprint", Rarity.COMMON)

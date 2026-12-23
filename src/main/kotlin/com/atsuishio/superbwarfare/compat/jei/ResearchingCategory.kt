@@ -72,18 +72,11 @@ class ResearchingCategory(helper: IGuiHelper) : IRecipeCategory<ResearchingRecip
             )
         }
 
-        val color = recipe.color
-        val colorU = when (color) {
-            1, 3 -> 139
-            else -> 176
-        }
-        val colorV = when (color) {
-            1, 2 -> 0
-            else -> 25
-        }
-        if (color != 0) {
-            guiGraphics.blit(TEXTURE, 50, 28, colorU.toFloat(), colorV.toFloat(),
-                36, 24, 256, 128)
+        if (recipe.color in 1..ResearchingRecipe.MAX_COLOR) {
+            val index = recipe.color - 1
+            val u = 139 + index % 2 * 37
+            val v = index / 2 * 25
+            guiGraphics.blit(TEXTURE, 50, 28, u.toFloat(), v.toFloat(), 36, 24, 256, 128)
         }
     }
 

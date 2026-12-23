@@ -118,17 +118,7 @@ class BlueprintResearchTableScreen(
 
         // 模块指示灯
         val recipe = this.getRecipe() ?: return
-        val color = recipe.color
-        if (color == 0 || color > 4) return
-        val colorU = when (color) {
-            1, 3 -> 129
-            else -> 166
-        }
-        val colorV = when (color) {
-            1, 2 -> 178
-            else -> 203
-        }
-        guiGraphics.blit(TEXTURE, i + 70, j + 46, colorU, colorV, 36, 24)
+        drawModuleIndicator(guiGraphics, i + 70, j + 46, recipe.color)
     }
 
     fun renderRecipeOutputs(
@@ -228,6 +218,12 @@ class BlueprintResearchTableScreen(
     companion object {
         val TEXTURE: ResourceLocation = Mod.loc("textures/gui/blueprint_research_table.png")
         const val PAGE_SIZE = 27
+
+        fun drawModuleIndicator(graphics: GuiGraphics, x: Int, y: Int, color: Int) {
+            if (color !in 1..ResearchingRecipe.MAX_COLOR) return
+            val index = color - 1
+            graphics.blit(TEXTURE, x, y, 129 + index % 2 * 37, 178 + index / 2 * 25, 36, 24)
+        }
     }
 
     private class CraftButton(x: Int, y: Int) : AbstractButton(x, y, 10, 10, Component.empty()) {

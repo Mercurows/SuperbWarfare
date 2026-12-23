@@ -37,6 +37,10 @@ class ResearchingRecipe(
     val time: Int,
     val result: Result
 ) : Recipe<SimpleContainer> {
+    companion object {
+        const val MAX_COLOR = 5
+    }
+
     override fun matches(
         container: SimpleContainer,
         level: Level
@@ -44,10 +48,11 @@ class ResearchingRecipe(
         if (container.containerSize < 4) {
             return false
         }
-        return input.test(container.getItem(0))
-                && base.test(container.getItem(1))
-                && addition.test(container.getItem(2))
-                && special.test(container.getItem(3))
+        if (!input.test(container.getItem(0)) || !special.test(container.getItem(3))) return false
+
+        val left = container.getItem(1)
+        val right = container.getItem(2)
+        return (base.test(left) && addition.test(right)) || (base.test(right) && addition.test(left))
     }
 
     override fun assemble(
@@ -181,7 +186,7 @@ class ResearchingRecipe(
                 data.addition,
                 data.special,
                 data.selectable,
-                data.color.coerceIn(0, 4),
+                data.color.coerceIn(0, MAX_COLOR),
                 data.time,
                 data.result
             )

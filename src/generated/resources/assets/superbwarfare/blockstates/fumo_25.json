@@ -1,17 +1,32 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=east,powered=false": {
       "model": "superbwarfare:block/fumo_25",
       "y": 90
     },
-    "facing=north": {
+    "facing=east,powered=true": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 90
+    },
+    "facing=north,powered=false": {
       "model": "superbwarfare:block/fumo_25"
     },
-    "facing=south": {
+    "facing=north,powered=true": {
+      "model": "superbwarfare:block/fumo_25"
+    },
+    "facing=south,powered=false": {
       "model": "superbwarfare:block/fumo_25",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,powered=true": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 180
+    },
+    "facing=west,powered=false": {
+      "model": "superbwarfare:block/fumo_25",
+      "y": 270
+    },
+    "facing=west,powered=true": {
       "model": "superbwarfare:block/fumo_25",
       "y": 270
     }

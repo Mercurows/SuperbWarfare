@@ -1,0 +1,14 @@
+{
+  "type": "superbwarfare:researching",
+  "color": 5,
+  "input": {
+    "item": "superbwarfare:yellow_cake"
+  },
+  "result": {
+    "item": "superbwarfare:enriched_uranium"
+  },
+  "special": {
+    "item": "superbwarfare:engineering_research_module"
+  },
+  "time": 1200
+}

@@ -3325,6 +3325,16 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 .define('d', Tags.Items.STORAGE_BLOCKS_IRON)
                 .unlockedBy(getHasName(ModItems.ANCIENT_CPU.get()), has(ModItems.ANCIENT_CPU.get()))
                 .save(writer, loc(getItemName(ModItems.ENLARGEMENT_RESEARCH_MODULE.get())))
+            ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.ENGINEERING_RESEARCH_MODULE.get())
+                .pattern("ada")
+                .pattern("bcb")
+                .pattern("ada")
+                .define('a', ModTags.Items.INGOTS_CEMENTED_CARBIDE)
+                .define('b', Tags.Items.INGOTS_GOLD)
+                .define('c', PLATES_PLASTIC)
+                .define('d', PLATES_STEEL)
+                .unlockedBy(getHasName(ModItems.ENGINEERING_PLASTIC.get()), has(PLATES_PLASTIC))
+                .save(writer, loc(getItemName(ModItems.ENGINEERING_RESEARCH_MODULE.get())))
 
             ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModItems.AMMO_PERK_DATA_CHIP.get())
                 .pattern(" a ")
@@ -3531,6 +3541,13 @@ class ModRecipeProvider(pOutput: PackOutput) : RecipeProvider(pOutput), IConditi
                 ModRarities.SUPERB,
                 ModRarities.VIRTUAL
             ).forEach { this.generateAttachmentResearchingRecipe(writer, it) }
+
+            ResearchingRecipeBuilder.item(ModItems.ENRICHED_URANIUM.get(), 1, ModItems.YELLOW_CAKE.get())
+                .special(ModItems.ENGINEERING_RESEARCH_MODULE.get())
+                .color(5)
+                .time(1200)
+                .unlockedBy(getHasName(ModItems.YELLOW_CAKE.get()), has(ModItems.YELLOW_CAKE.get()))
+                .save(writer, loc(getItemName(ModItems.ENRICHED_URANIUM.get())))
         }
 
         fun copyBlueprint(writer: Consumer<FinishedRecipe>, result: ItemLike) {

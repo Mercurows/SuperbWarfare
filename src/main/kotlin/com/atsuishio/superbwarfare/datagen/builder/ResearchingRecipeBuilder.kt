@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.datagen.builder
 
 import com.atsuishio.superbwarfare.init.ModRecipes
+import com.atsuishio.superbwarfare.recipe.ResearchingRecipe
 import com.google.gson.JsonObject
 import net.minecraft.advancements.Advancement
 import net.minecraft.advancements.AdvancementRewards
@@ -139,7 +140,7 @@ open class ResearchingRecipeBuilder private constructor(
     fun special(tag: TagKey<Item>) = this.special(Ingredient.of(tag))
 
     fun color(color: Int): ResearchingRecipeBuilder {
-        this.color = color.coerceIn(0, 4)
+        this.color = color.coerceIn(0, ResearchingRecipe.MAX_COLOR)
         return this
     }
 
