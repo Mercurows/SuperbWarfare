@@ -38,9 +38,7 @@ class BlueprintResearchTableBlockEntityRenderer : BlockEntityRenderer<BlueprintR
         poseStack.translate(0.5, 0.0, 0.5)
         poseStack.mulPose(Axis.YP.rotationDegrees(rot))
 
-        if (blockEntity.crafting) {
-            bone.rotation.mul(Axis.XP.rotationDegrees(blockEntity.tick * 8 % 360f))
-        }
+        bone.rotation.mul(Axis.XN.rotationDegrees(blockEntity.rollingAngle(partialTick)))
 
         instance.renderToBuffer(
             poseStack,

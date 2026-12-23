@@ -55,6 +55,20 @@ open class BlueprintResearchTableBlockEntity(pos: BlockPos, state: BlockState) :
     var activated: Boolean = false
     var crafting: Boolean = false
 
+    // Client-only animation state, independent of recipe progress and packet timing.
+    private var rollingTicks = 0
+    private var rollingAngle = 0f
+    private var rollingSpeed = 0f
+
+    open fun tickRolling() {
+        rollingAngle = (rollingAngle + rollingSpeed) % 360f
+        rollingTicks = (rollingTicks + if (crafting) 1 else -2).coerceIn(0, ROLLING_RAMP_TICKS)
+        val t = rollingTicks.toFloat() / ROLLING_RAMP_TICKS
+        rollingSpeed = MAX_ROLLING_SPEED * t * t * (3f - 2f * t)
+    }
+
+    open fun rollingAngle(partialTick: Float) = rollingAngle + rollingSpeed * partialTick
+
     protected val dataAccess: ContainerData = object : ContainerData {
         override fun get(index: Int): Int {
             return when (index) {
@@ -354,6 +368,9 @@ open class BlueprintResearchTableBlockEntity(pos: BlockPos, state: BlockState) :
     }
 
     companion object {
+        private const val ROLLING_RAMP_TICKS = 40
+        private const val MAX_ROLLING_SPEED = 45f // degrees per tick
+
         val MODEL = loc("models/bedrock/block/blueprint_research_table.geo.json")
 
         const val SLOT_FUEL = 0
