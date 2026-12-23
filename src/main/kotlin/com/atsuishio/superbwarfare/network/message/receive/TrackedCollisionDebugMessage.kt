@@ -1,10 +1,11 @@
 package com.atsuishio.superbwarfare.network.message.receive
 
 import com.atsuishio.superbwarfare.client.debug.TrackedTerrainDebugClient
+import com.atsuishio.superbwarfare.ksp.annotation.RegisterPacket
 import com.atsuishio.superbwarfare.network.ClientPacketPayload
 import com.atsuishio.superbwarfare.network.PayloadContext
 import com.atsuishio.superbwarfare.physics.tracked.TrackedCollisionDebug
-import net.minecraft.network.FriendlyByteBuf
+import kotlinx.serialization.Serializable
 
 /**
  * One chunk of collision-shape edges for a tracked vehicle.
@@ -13,6 +14,8 @@ import net.minecraft.network.FriendlyByteBuf
  * the vehicle data frame. They are the hull, articulation, wheel and run shapes
  * that were installed, not a second collision shape.
  */
+@RegisterPacket
+@Serializable
 class TrackedCollisionDebugMessage(
     val entityId: Int,
     val clear: Boolean,
@@ -26,21 +29,9 @@ class TrackedCollisionDebugMessage(
     val originY: Float = 0f,
     val originZ: Float = 0f,
 ) : ClientPacketPayload() {
-
-    fun writeTo(buf: FriendlyByteBuf) {
-        buf.writeVarInt(entityId)
-        buf.writeBoolean(clear)
-        if (clear) return
-        buf.writeLong(epoch)
-        buf.writeLong(update)
-        buf.writeVarInt(chunkIndex)
-        buf.writeVarInt(chunkCount)
-        buf.writeBoolean(truncated)
-        buf.writeFloat(originX)
-        buf.writeFloat(originY)
-        buf.writeFloat(originZ)
-        buf.writeVarInt(segments.size / TrackedCollisionDebug.FLOATS_PER_SEGMENT)
-        for (value in segments) buf.writeFloat(value)
+    init {
+        val width = TrackedCollisionDebug.FLOATS_PER_SEGMENT
+        require(segments.size % width == 0 && segments.size / width <= TrackedCollisionDebug.CHUNK_SEGMENTS)
     }
 
     override fun PayloadContext.handler() {
@@ -82,28 +73,6 @@ class TrackedCollisionDebugMessage(
                     originZ = snapshot.originZ,
                 )
             }
-        }
-
-        @JvmStatic
-        fun readFrom(buf: FriendlyByteBuf): TrackedCollisionDebugMessage {
-            val entityId = buf.readVarInt()
-            val clear = buf.readBoolean()
-            if (clear) return clear(entityId)
-            val epoch = buf.readLong()
-            val update = buf.readLong()
-            val chunkIndex = buf.readVarInt()
-            val chunkCount = buf.readVarInt()
-            val truncated = buf.readBoolean()
-            val originX = buf.readFloat()
-            val originY = buf.readFloat()
-            val originZ = buf.readFloat()
-            val count = buf.readVarInt().coerceIn(0, TrackedCollisionDebug.CHUNK_SEGMENTS)
-            val segments = FloatArray(count * TrackedCollisionDebug.FLOATS_PER_SEGMENT)
-            for (index in segments.indices) segments[index] = buf.readFloat()
-            return TrackedCollisionDebugMessage(
-                entityId, false, epoch, chunkIndex, chunkCount, truncated, segments,
-                update, originX, originY, originZ,
-            )
         }
     }
 }

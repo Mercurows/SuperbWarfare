@@ -1,8 +1,10 @@
 package com.atsuishio.superbwarfare.api.targeting
 
+import kotlinx.serialization.Serializable
 import org.jetbrains.annotations.ApiStatus
 
 @ApiStatus.AvailableSince("0.8.10")
+@Serializable
 enum class ConditionFieldKind {
     BOOLEAN,
     INTEGER,

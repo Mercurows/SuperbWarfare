@@ -1,25 +1,18 @@
 package com.atsuishio.superbwarfare.network.message.send
 
+import com.atsuishio.superbwarfare.ksp.annotation.RegisterPacket
 import com.atsuishio.superbwarfare.network.PayloadContext
 import com.atsuishio.superbwarfare.network.ServerPacketPayload
 import com.atsuishio.superbwarfare.network.turret.TurretTargetingService
-import net.minecraft.network.FriendlyByteBuf
-import java.util.*
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
+import kotlinx.serialization.Serializable
 
+@RegisterPacket
+@Serializable
 class CloseTurretTargetingMessage(
-    private val sessionId: UUID,
+    private val sessionId: SerializedUUID,
 ) : ServerPacketPayload() {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeUUID(sessionId)
-    }
-
     override fun PayloadContext.handler() {
         TurretTargetingService.close(sender(), sessionId)
-    }
-
-    companion object {
-        @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): CloseTurretTargetingMessage =
-            CloseTurretTargetingMessage(buffer.readUUID())
     }
 }

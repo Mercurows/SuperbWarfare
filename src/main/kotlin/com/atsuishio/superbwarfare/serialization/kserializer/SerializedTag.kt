@@ -35,6 +35,6 @@ object TagSerializer : KSerializer<Tag> {
         val type = decoder.decodeByte().toInt()
         val byteArray = decoder.decodeSerializableValue(byteArraySerializer)
 
-        return TagTypes.getType(type).load(ByteStreams.newDataInput(byteArray), 0, NbtAccounter.UNLIMITED)
+        return TagTypes.getType(type).load(ByteStreams.newDataInput(byteArray), 0, NbtAccounter(2L * 1024 * 1024))
     }
 }

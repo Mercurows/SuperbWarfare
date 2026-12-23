@@ -90,7 +90,10 @@ class ByteBufDecoder(private val buf: FriendlyByteBuf, var elementIndex: Int = 0
     override fun decodeEnum(enumDescriptor: SerialDescriptor) = decodeInt()
 
     override fun decodeNotNullMark() = decodeBoolean()
-    override fun decodeCollectionSize(descriptor: SerialDescriptor) = decodeInt().also { elementsCount = it }
+    override fun decodeCollectionSize(descriptor: SerialDescriptor) = decodeInt().also {
+        require(it in 0..buf.readableBytes()) { "Invalid collection size: $it" }
+        elementsCount = it
+    }
 
     override fun beginStructure(descriptor: SerialDescriptor) = ByteBufDecoder(buf, descriptor.elementsCount)
 

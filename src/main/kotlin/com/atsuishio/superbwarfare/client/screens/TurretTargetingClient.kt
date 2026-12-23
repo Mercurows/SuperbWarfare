@@ -35,7 +35,7 @@ object TurretTargetingClient {
             first.towerUUID,
             first.towerName,
             first.limits,
-            ordered.firstOrNull { !it.config.isEmpty }?.config ?: CompoundTag(),
+            ordered.firstNotNullOfOrNull { (it.config as? CompoundTag)?.takeUnless { tag -> tag.isEmpty } } ?: CompoundTag(),
             ordered.flatMap { it.catalog }.distinctBy { it.id },
             0,
             1,

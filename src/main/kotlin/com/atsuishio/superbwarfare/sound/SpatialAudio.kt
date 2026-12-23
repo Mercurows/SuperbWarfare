@@ -1,6 +1,12 @@
 package com.atsuishio.superbwarfare.sound
 
+import com.atsuishio.superbwarfare.network.message.receive.SpatialAudioMessage
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import com.atsuishio.superbwarfare.tools.sendPacketTo
+import kotlinx.serialization.Serializable
+import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.Level
@@ -9,8 +15,23 @@ import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.level.LevelEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.atomic.AtomicLong
+
+@Serializable
+internal data class AudioSettings(
+    val sound: SerializedResourceLocation, val category: SoundSource, val seed: Long,
+    val range: Float, val doppler: Float, val loop: Boolean, val gap: Int,
+    val relative: Boolean, val delay: Int, val distanceDelay: Boolean,
+    val fadeIn: Int, val fadeOut: Int, val entityId: Int, val entityUUID: SerializedUUID?,
+)
+
+// A new subscription always gets a fresh id, even when returning to the same source.
+@Serializable
+internal data class AudioFrame(
+    val id: Long, val pos: SerializedVec3, val velocity: SerializedVec3, val volume: Float, val pitch: Float,
+    val start: AudioSettings? = null, val stop: Boolean = false, val immediate: Boolean = false,
+)
 
 internal class Emitter(
     val settings: AudioSettings, val entity: Entity?, var position: Vec3,

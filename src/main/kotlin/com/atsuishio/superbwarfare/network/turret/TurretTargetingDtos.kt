@@ -3,10 +3,13 @@ package com.atsuishio.superbwarfare.network.turret
 import com.atsuishio.superbwarfare.api.targeting.ConditionField
 import com.atsuishio.superbwarfare.api.targeting.ConditionFieldKind
 import com.atsuishio.superbwarfare.api.targeting.TurretTargetConditionType
-import net.minecraft.nbt.CompoundTag
-import net.minecraft.network.FriendlyByteBuf
-import java.util.*
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedTag
+import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
+import kotlinx.serialization.Serializable
 
+private const val MAX_TEXT = 256
+
+@Serializable
 class ConditionFieldDto(
     val name: String,
     val translationKey: String,
@@ -18,154 +21,66 @@ class ConditionFieldDto(
     val defaultValue: Double,
     val defaultMaxValue: Double,
 ) {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeUtf(this.name, MAX_TEXT)
-        buffer.writeUtf(this.translationKey, MAX_TEXT)
-        buffer.writeVarInt(this.kind.ordinal)
-        buffer.writeDouble(this.minValue)
-        buffer.writeDouble(this.maxValue)
-        buffer.writeUtf(this.unitTranslationKey, MAX_TEXT)
-        buffer.writeVarInt(this.options.size)
-        this.options.forEach { buffer.writeUtf(it, MAX_TEXT) }
-        buffer.writeDouble(this.defaultValue)
-        buffer.writeDouble(this.defaultMaxValue)
+    init {
+        require(name.length <= MAX_TEXT && translationKey.length <= MAX_TEXT && unitTranslationKey.length <= MAX_TEXT)
+        require(options.size <= 64 && options.all { it.length <= MAX_TEXT })
     }
 
     companion object {
-        const val MAX_TEXT = 256
-
-        @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): ConditionFieldDto {
-            val name = buffer.readUtf(MAX_TEXT)
-            val translationKey = buffer.readUtf(MAX_TEXT)
-            val kind = ConditionFieldKind.entries[buffer.readVarInt().coerceIn(0, ConditionFieldKind.entries.size - 1)]
-            val minValue = buffer.readDouble()
-            val maxValue = buffer.readDouble()
-            val unit = buffer.readUtf(MAX_TEXT)
-            val optionCount = buffer.readVarInt().coerceIn(0, MAX_OPTIONS)
-            val options = ArrayList<String>(optionCount)
-            repeat(optionCount) { options.add(buffer.readUtf(MAX_TEXT)) }
-            val defaultValue = buffer.readDouble()
-            val defaultMaxValue = buffer.readDouble()
-            return ConditionFieldDto(
-                name, translationKey, kind, minValue, maxValue, unit, options, defaultValue, defaultMaxValue
-            )
-        }
-
         @JvmStatic
         fun of(field: ConditionField): ConditionFieldDto = ConditionFieldDto(
             field.name, field.translationKey, field.kind, field.minValue, field.maxValue,
             field.unitTranslationKey, field.options, field.defaultValue, field.defaultMaxValue
         )
-
-        private const val MAX_OPTIONS = 64
     }
 }
 
+@Serializable
 class ConditionTypeDto(
     val id: String,
     val titleKey: String,
     val descriptionKey: String,
     val fields: List<ConditionFieldDto>,
 ) {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeUtf(this.id, ConditionFieldDto.MAX_TEXT)
-        buffer.writeUtf(this.titleKey, ConditionFieldDto.MAX_TEXT)
-        buffer.writeUtf(this.descriptionKey, ConditionFieldDto.MAX_TEXT)
-        buffer.writeVarInt(this.fields.size)
-        this.fields.forEach { it.writeTo(buffer) }
+    init {
+        require(id.length <= MAX_TEXT && titleKey.length <= MAX_TEXT && descriptionKey.length <= MAX_TEXT)
+        require(fields.size <= 16)
     }
 
     companion object {
         @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): ConditionTypeDto {
-            val id = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            val titleKey = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            val descriptionKey = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            val count = buffer.readVarInt().coerceIn(0, MAX_FIELDS)
-            val fields = ArrayList<ConditionFieldDto>(count)
-            repeat(count) { fields.add(ConditionFieldDto.readFrom(buffer)) }
-            return ConditionTypeDto(id, titleKey, descriptionKey, fields)
-        }
-
-        @JvmStatic
         fun of(type: TurretTargetConditionType): ConditionTypeDto = ConditionTypeDto(
             type.id.toString(), type.titleKey, type.descriptionKey, type.fields.map { ConditionFieldDto.of(it) }
         )
-
-        private const val MAX_FIELDS = 16
     }
 }
 
+@Serializable
 class TurretSeekLimits(
     val minSeekRange: Double,
     val maxSeekRange: Double,
     val minPitch: Double,
     val maxPitch: Double,
     val minTargetSize: Double,
-) {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeDouble(this.minSeekRange)
-        buffer.writeDouble(this.maxSeekRange)
-        buffer.writeDouble(this.minPitch)
-        buffer.writeDouble(this.maxPitch)
-        buffer.writeDouble(this.minTargetSize)
-    }
+)
 
-    companion object {
-        @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): TurretSeekLimits = TurretSeekLimits(
-            buffer.readDouble(), buffer.readDouble(), buffer.readDouble(), buffer.readDouble(), buffer.readDouble()
-        )
-    }
-}
-
+@Serializable
 class TurretTargetingOpenData(
-    val sessionId: UUID,
+    val sessionId: SerializedUUID,
     val towerUUID: String,
     val towerName: String,
     val limits: TurretSeekLimits,
-    val config: CompoundTag,
+    val config: SerializedTag,
     val catalog: List<ConditionTypeDto>,
     val page: Int,
     val totalPages: Int,
 ) {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeUUID(this.sessionId)
-        buffer.writeUtf(this.towerUUID, ConditionFieldDto.MAX_TEXT)
-        buffer.writeUtf(this.towerName, MAX_NAME)
-        this.limits.writeTo(buffer)
-        buffer.writeNbt(this.config)
-        buffer.writeVarInt(this.catalog.size)
-        this.catalog.forEach { it.writeTo(buffer) }
-        buffer.writeVarInt(this.page)
-        buffer.writeVarInt(this.totalPages)
-    }
-
-    companion object {
-        const val MAX_NAME = 512
-
-        @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): TurretTargetingOpenData {
-            val sessionId = buffer.readUUID()
-            val towerUUID = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            val towerName = buffer.readUtf(MAX_NAME)
-            val limits = TurretSeekLimits.readFrom(buffer)
-            val config = buffer.readNbt() ?: CompoundTag()
-            val count = buffer.readVarInt().coerceIn(0, MAX_CATALOG)
-            val catalog = ArrayList<ConditionTypeDto>(count)
-            repeat(count) { catalog.add(ConditionTypeDto.readFrom(buffer)) }
-            val page = buffer.readVarInt()
-            val totalPages = buffer.readVarInt()
-            return TurretTargetingOpenData(
-                sessionId, towerUUID, towerName, limits, config, catalog, page, totalPages
-            )
-        }
-
-        private const val MAX_CATALOG = 128
+    init {
+        require(towerUUID.length <= MAX_TEXT && towerName.length <= 512)
     }
 }
 
+@Serializable
 enum class TurretTargetingStatus {
     SUCCESS,
     INVALID_FIELD,
@@ -181,35 +96,16 @@ enum class TurretTargetingStatus {
     }
 }
 
+@Serializable
 class TurretTargetingResult(
-    val sessionId: UUID,
+    val sessionId: SerializedUUID,
     val requestId: Int,
     val status: TurretTargetingStatus,
-    val snapshot: CompoundTag?,
+    val snapshot: SerializedTag?,
     val fieldPath: String,
     val errorKey: String,
 ) {
-    fun writeTo(buffer: FriendlyByteBuf) {
-        buffer.writeUUID(this.sessionId)
-        buffer.writeVarInt(this.requestId)
-        buffer.writeVarInt(this.status.ordinal)
-        buffer.writeBoolean(this.snapshot != null)
-        this.snapshot?.let { buffer.writeNbt(it) }
-        buffer.writeUtf(this.fieldPath, ConditionFieldDto.MAX_TEXT)
-        buffer.writeUtf(this.errorKey, ConditionFieldDto.MAX_TEXT)
-    }
-
-    companion object {
-        @JvmStatic
-        fun readFrom(buffer: FriendlyByteBuf): TurretTargetingResult {
-            val sessionId = buffer.readUUID()
-            val requestId = buffer.readVarInt()
-            val status = TurretTargetingStatus.byId(buffer.readVarInt())
-            val hasSnapshot = buffer.readBoolean()
-            val snapshot = if (hasSnapshot) buffer.readNbt() else null
-            val fieldPath = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            val errorKey = buffer.readUtf(ConditionFieldDto.MAX_TEXT)
-            return TurretTargetingResult(sessionId, requestId, status, snapshot, fieldPath, errorKey)
-        }
+    init {
+        require(fieldPath.length <= MAX_TEXT && errorKey.length <= MAX_TEXT)
     }
 }
