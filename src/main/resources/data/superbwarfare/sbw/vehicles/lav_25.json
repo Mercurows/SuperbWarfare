@@ -55,11 +55,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "driver_camera",
@@ -75,11 +71,7 @@
       "CanRotateHead": false,
       "MinPitch": -6,
       "MaxPitch": 27,
-      "Sensitivity": [
-        0.45,
-        0.6,
-        0.9
-      ],
+      "Sensitivity": [0.45, 0.6, 0.9],
       "DismountInfo": {
         "Position": "dismount_pos"
       },
@@ -92,84 +84,56 @@
       ]
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_3",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_4",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_5",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       },
       "DismountInfo": {
         "Position": "dismount_pos"
@@ -323,8 +287,6 @@
   "EngineInfo": {
     "Buoyancy": 0.052,
     "EnergyCostRate": 64,
-    "WheelRotSpeed": 1.75,
-    "WheelDifferential": 0.3,
     "MaxForwardSpeedRate": 0.95,
     "MaxBackwardSpeedRate": 0.6,
     "Increment": 0.027,
@@ -377,21 +339,9 @@
   "CollisionLevel": {
     "Level": 3,
     "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.15,
-        0.09,
-        false
-      ]
+      [0, 0, true],
+      [0, 0, true],
+      [0.15, 0.09, false]
     ]
   },
   "EngineSound": "superbwarfare:lav_150_engine",
@@ -401,45 +351,22 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [
-        15,
-        15
-      ],
-      "BarrelPitchRange": [
-        -6,
-        27
-      ],
+      "TurnSpeed": [15, 15],
+      "BarrelPitchRange": [-6, 27],
       "HasTurnSounds": true,
       "CanBurn": true
     }
   ],
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.376,
-      0.25
-    ],
+    "CenterOfMassOffset": [0.0, -0.376, 0.25],
     "Transmission": {
       "DriveKind": "Wheeled",
       "EnginePowerKw": 840.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1650.0,
       "RedlineRpm": 2800.0,
-      "ForwardGears": [
-        5.2,
-        3.45,
-        2.3,
-        1.58,
-        1.12,
-        0.84
-      ],
-      "ReverseGears": [
-        3.4,
-        1.48
-      ],
+      "ForwardGears": [5.2, 3.45, 2.3, 1.58, 1.12, 0.84],
+      "ReverseGears": [3.4, 1.48],
       "Efficiency": 0.9,
       "TorqueConverterRatio": 1.75,
       "MaxForwardSpeedMps": 29.0,

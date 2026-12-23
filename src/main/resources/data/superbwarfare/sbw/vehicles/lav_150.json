@@ -39,11 +39,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "CameraPos": {
         "Position": "driver_camera",
@@ -58,11 +54,7 @@
       "CanRotateHead": false,
       "MinPitch": -15,
       "MaxPitch": 32.5,
-      "Sensitivity": [
-        0.45,
-        0.6,
-        0.9
-      ],
+      "Sensitivity": [0.45, 0.6, 0.9],
       "HasThermalImaging": true,
       "Turrets": [
         "main"
@@ -72,75 +64,47 @@
       ]
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Position": "seat_3",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "Position": "seat_4",
       "RotateWithVehicle": true,
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 1, 3],
       "HidePassenger": true,
       "BanHand": true,
       "RotateWithVehicle": true,
       "Position": "seat_5",
       "CameraPos": {
         "UseSimulate3P": true,
-        "Simulate3PPos": [
-          6,
-          1
-        ]
+        "Simulate3PPos": [6, 1]
       }
     }
   ],
@@ -256,8 +220,6 @@
   "EngineInfo": {
     "Buoyancy": 0.052,
     "EnergyCostRate": 64,
-    "WheelRotSpeed": 1.25,
-    "WheelDifferential": 0.3,
     "MaxForwardSpeedRate": 1,
     "MaxBackwardSpeedRate": 0.6,
     "Increment": 0.03,
@@ -310,21 +272,9 @@
   "CollisionLevel": {
     "Level": 3,
     "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.15,
-        0.09,
-        false
-      ]
+      [0, 0, true],
+      [0, 0, true],
+      [0.15, 0.09, false]
     ]
   },
   "EngineSound": "superbwarfare:lav_150_engine",
@@ -334,45 +284,22 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [
-        12.5,
-        10
-      ],
-      "BarrelPitchRange": [
-        -15,
-        32.5
-      ],
+      "TurnSpeed": [12.5, 10],
+      "BarrelPitchRange": [-15, 32.5],
       "HasTurnSounds": true,
       "CanBurn": true
     }
   ],
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.4375,
-      -0.125
-    ],
+    "CenterOfMassOffset": [0.0, -0.4375, -0.125],
     "Transmission": {
       "DriveKind": "Wheeled",
       "EnginePowerKw": 820.0,
       "IdleRpm": 700.0,
       "PeakTorqueRpm": 1600.0,
       "RedlineRpm": 2800.0,
-      "ForwardGears": [
-        5.1,
-        3.35,
-        2.25,
-        1.56,
-        1.12,
-        0.84
-      ],
-      "ReverseGears": [
-        3.4,
-        1.5
-      ],
+      "ForwardGears": [5.1, 3.35, 2.25, 1.56, 1.12, 0.84],
+      "ReverseGears": [3.4, 1.5],
       "Efficiency": 0.9,
       "TorqueConverterRatio": 1.7,
       "MaxForwardSpeedMps": 27.5,

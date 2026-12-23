@@ -3,11 +3,7 @@
   "MaxEnergy": 5000000,
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1.5,
-        7
-      ],
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Position": "seat_1",
       "IsEnclosed": true,
       "RotateWithVehicle": true,
@@ -20,11 +16,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1.5,
-        7
-      ],
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "HidePassenger": true,
       "Position": "seat_2",
       "IsEnclosed": true,
@@ -35,11 +27,7 @@
       },
       "MinPitch": 0,
       "MaxPitch": 55,
-      "Sensitivity": [
-        0.42,
-        0.55,
-        0.9
-      ],
+      "Sensitivity": [0.42, 0.55, 0.9],
       "Weapons": [
         "Main"
       ],
@@ -52,22 +40,14 @@
       ]
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1.5,
-        7
-      ],
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Position": "seat_3",
       "IsEnclosed": true,
       "RotateWithVehicle": true,
       "CanRotateHead": false,
       "MinPitch": -20,
       "MaxPitch": 60,
-      "Sensitivity": [
-        0.57,
-        0.75,
-        0.9
-      ],
+      "Sensitivity": [0.57, 0.75, 0.9],
       "Weapons": [
         "MachineGun"
       ],
@@ -89,32 +69,20 @@
       ]
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1.5,
-        7
-      ],
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Position": "seat_4",
       "IsEnclosed": true,
       "MinPitch": -60,
       "MaxPitch": 60,
       "MinYaw": -95,
       "MaxYaw": 95,
-      "Sensitivity": [
-        0.42,
-        0.55,
-        0.9
-      ],
+      "Sensitivity": [0.42, 0.55, 0.9],
       "DismountInfo": {
         "Position": "dismount_4"
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1.5,
-        7
-      ],
+      "ThirdPersonCameraPos": [0, 1.5, 7],
       "Position": "seat_5",
       "IsEnclosed": true,
       "RotateWithVehicle": true,
@@ -148,11 +116,7 @@
       "ExplosionDamage": 140,
       "ExplosionRadius": 5,
       "RecoilForce": 1.1,
-      "ShootShake": [
-        12,
-        14,
-        80
-      ],
+      "ShootShake": [12, 14, 80],
       "Spread": 0.06,
       "ProjectileLife": 800,
       "Crosshair": "@VehicleRuApc",
@@ -289,8 +253,6 @@
   "EngineInfo": {
     "Buoyancy": 0,
     "EnergyCostRate": 64,
-    "WheelRotSpeed": 0.833,
-    "WheelDifferential": 0.5,
     "MaxForwardSpeedRate": 1.25,
     "MaxBackwardSpeedRate": 0.75,
     "Increment": 0.01,
@@ -306,26 +268,10 @@
   "CollisionLevel": {
     "Level": 4,
     "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.1,
-        0.05,
-        false
-      ],
-      [
-        1,
-        0.3,
-        false
-      ]
+      [0, 0, true],
+      [0, 0, true],
+      [0.1, 0.05, false],
+      [1, 0.3, false]
     ]
   },
   "DestroyInfo": {
@@ -401,18 +347,9 @@
       "Id": "main",
       "YawBone": "turret",
       "PitchBone": "barrel",
-      "TurnSpeed": [
-        1.5,
-        1.5
-      ],
-      "TurretYawRange": [
-        -225,
-        225
-      ],
-      "BarrelPitchRange": [
-        0,
-        55
-      ],
+      "TurnSpeed": [1.5, 1.5],
+      "TurretYawRange": [-225, 225],
+      "BarrelPitchRange": [0, 55],
       "MaxHealth": 220,
       "CanBurn": true
     },
@@ -420,45 +357,22 @@
       "Id": "hmg",
       "YawBone": "move_hmgYaw",
       "PitchBone": "move_hmgPitch",
-      "TurnSpeed": [
-        45,
-        45
-      ],
-      "BarrelPitchRange": [
-        -20,
-        60
-      ],
+      "TurnSpeed": [45, 45],
+      "BarrelPitchRange": [-20, 60],
       "MaxHealth": 60,
       "Parent": "body"
     }
   ],
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.7625,
-      1.0
-    ],
+    "CenterOfMassOffset": [0.0, -0.7625, 1.0],
     "Transmission": {
       "DriveKind": "Wheeled",
       "EnginePowerKw": 1250.0,
       "IdleRpm": 650.0,
       "PeakTorqueRpm": 1350.0,
       "RedlineRpm": 2200.0,
-      "ForwardGears": [
-        5.6,
-        3.85,
-        2.65,
-        1.85,
-        1.3,
-        0.94
-      ],
-      "ReverseGears": [
-        3.4,
-        1.46
-      ],
+      "ForwardGears": [5.6, 3.85, 2.65, 1.85, 1.3, 0.94],
+      "ReverseGears": [3.4, 1.46],
       "Efficiency": 0.9,
       "TorqueConverterRatio": 1.85,
       "MaxForwardSpeedMps": 27.5,

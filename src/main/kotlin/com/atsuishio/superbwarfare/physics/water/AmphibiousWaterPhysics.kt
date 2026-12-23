@@ -1,21 +1,11 @@
 package com.atsuishio.superbwarfare.physics.water
 
-import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
-import com.atsuishio.superbwarfare.physics.CollisionPart
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
-import com.atsuishio.superbwarfare.physics.WheelStationSpec
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleSpec
 import com.jme3.math.Vector3f
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.exp
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
@@ -80,152 +70,7 @@ internal class AmphibiousWaterInput {
 }
 
 /**
- * 数据驱动两栖规格解析器：自动识别 `EngineInfo.Buoyancy > 0` 的履带与轮式载具
- * （如 `bmp_2`、`bradley`、`lav_150`、`lav_25`、`lav_ad`、`wheel_chair`），
- * 依据实车履带/轮轴包络与车身 OBB 推导 5 点龙骨浮筒与写实吃水深度。
- */
-object AmphibiousWaterSpecResolver {
-    fun resolve(
-        vehicleId: String,
-        data: DefaultVehicleData,
-        settings: VehiclePhysicsSettings,
-        hullParts: List<CollisionPart>,
-        wheelStations: List<WheelStationSpec>,
-        trackedSpec: TrackedVehicleSpec?,
-        fallbackHalfWidth: Double,
-        fallbackHeight: Double,
-    ): AmphibiousWaterSpec? = resolve(
-        vehicleId = vehicleId,
-        engineInfo = data.engineInfo,
-        settings = settings,
-        hullParts = hullParts,
-        wheelStations = wheelStations,
-        trackedSpec = trackedSpec,
-        fallbackHalfWidth = fallbackHalfWidth,
-        fallbackHeight = fallbackHeight,
-    )
-
-    fun resolve(
-        vehicleId: String,
-        engineInfo: JsonObject,
-        settings: VehiclePhysicsSettings,
-        hullParts: List<CollisionPart>,
-        wheelStations: List<WheelStationSpec>,
-        trackedSpec: TrackedVehicleSpec?,
-        fallbackHalfWidth: Double,
-        fallbackHeight: Double,
-    ): AmphibiousWaterSpec? {
-        fun num(key: String, default: Double): Double =
-            engineInfo[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
-
-        val buoyancy = num("Buoyancy", 0.0)
-        if (buoyancy <= 1.0e-4) return null
-
-        val maxFwdRate = num("MaxForwardSpeedRate", 0.85)
-        val maxBackRate = num("MaxBackwardSpeedRate", 0.55)
-        val tracked = trackedSpec != null
-
-        var minBottomY = Double.POSITIVE_INFINITY
-        var maxTopY = Double.NEGATIVE_INFINITY
-        var maxAbsX = 0.0
-        var minZ = Double.POSITIVE_INFINITY
-        var maxZ = Double.NEGATIVE_INFINITY
-
-        if (trackedSpec != null) {
-            for (side in trackedSpec.sides.values) {
-                maxAbsX = max(maxAbsX, abs(side.belt.centerPlaneX))
-                for (w in side.wheels) {
-                    val c = side.envelope?.wheelCenters?.get(w.index) ?: w.bindCenter
-                    minBottomY = min(minBottomY, c.y - w.radius - side.belt.thicknessM)
-                    minZ = min(minZ, c.z - w.radius)
-                    maxZ = max(maxZ, c.z + w.radius)
-                }
-            }
-        } else if (wheelStations.isNotEmpty()) {
-            for (s in wheelStations) {
-                maxAbsX = max(maxAbsX, abs(s.center.x))
-                minBottomY = min(minBottomY, s.center.y - s.contactRadius)
-                minZ = min(minZ, s.center.z - s.contactRadius)
-                maxZ = max(maxZ, s.center.z + s.contactRadius)
-            }
-        }
-
-        for (part in hullParts) {
-            maxTopY = max(maxTopY, part.center.y + part.half.y)
-            if (!minBottomY.isFinite()) minBottomY = min(minBottomY, part.center.y - part.half.y)
-            if (maxAbsX < 0.25) maxAbsX = max(maxAbsX, abs(part.center.x) + part.half.x)
-            if (!minZ.isFinite()) minZ = min(minZ, part.center.z - part.half.z)
-            if (!maxZ.isFinite()) maxZ = max(maxZ, part.center.z + part.half.z)
-        }
-
-        val fallbackHalfY = fallbackHeight * 0.5
-        if (!minBottomY.isFinite()) minBottomY = -fallbackHalfY - settings.centerOfMassOffset.y
-        if (!maxTopY.isFinite()) maxTopY = fallbackHalfY - settings.centerOfMassOffset.y
-        if (maxAbsX < 0.25) maxAbsX = fallbackHalfWidth.coerceAtLeast(0.4)
-        if (!minZ.isFinite() || !maxZ.isFinite() || maxZ - minZ < 0.4) {
-            val hz = fallbackHalfWidth.coerceAtLeast(0.5)
-            minZ = -hz
-            maxZ = hz
-        }
-
-        val centerZ = 0.5 * (minZ + maxZ)
-        val halfSpanZ = (0.5 * (maxZ - minZ)).coerceAtLeast(0.45)
-        val halfSpanX = maxAbsX.coerceAtLeast(0.4)
-        val hullHeight = (maxTopY - minBottomY).coerceIn(0.6, 3.2)
-
-        // 浮筒基面设在车底装甲/下轮缘略上方，5 点对称覆盖重心与四隅，提供自然纵/横静稳性恢复力矩
-        val keelY = minBottomY + min(0.16, hullHeight * 0.10)
-        val bx = halfSpanX * 0.85
-        val bzFront = centerZ + halfSpanZ * 0.78
-        val bzRear = centerZ - halfSpanZ * 0.78
-        val points = listOf(
-            Vec3(0.0, keelY, centerZ),
-            Vec3(bx, keelY, bzFront),
-            Vec3(-bx, keelY, bzFront),
-            Vec3(bx, keelY, bzRear),
-            Vec3(-bx, keelY, bzRear),
-        )
-
-        // 写实两栖吃水线：装甲两栖车浸没轮/履带与下车体（约 46% 车高），车体上部与炮塔稳稳露出水面；
-        // 轻型低浮力载具（如 wheel_chair, Buoyancy < 0.03）采用浅吃水稳定漂浮。
-        val isLight = buoyancy < 0.03
-        val designDraft = if (isLight) {
-            (hullHeight * 0.36).coerceIn(0.22, 0.55)
-        } else {
-            (hullHeight * 0.46).coerceIn(0.48, 1.15)
-        }
-
-        val waterFwd = if (isLight) {
-            (4.2 * maxFwdRate.coerceIn(0.3, 2.0)).coerceIn(2.5, 6.0)
-        } else {
-            (8.2 * maxFwdRate.coerceIn(0.3, 2.0)).coerceIn(4.8, 9.5)
-        }
-        val waterBack = if (isLight) {
-            (2.8 * maxBackRate.coerceIn(0.2, 1.5)).coerceIn(1.5, 4.0)
-        } else {
-            (6.8 * maxBackRate.coerceIn(0.2, 1.5)).coerceIn(3.2, 5.8)
-        }
-        val waterYawDegPerS = when {
-            isLight -> 75.0
-            tracked -> 52.0
-            else -> 44.0
-        }
-
-        return AmphibiousWaterSpec(
-            vehicleId = vehicleId,
-            buoyancyPointsLocal = points,
-            designDraftM = designDraft,
-            maxForwardSpeedMps = waterFwd,
-            maxBackwardSpeedMps = waterBack,
-            maxYawRateRadPerS = Math.toRadians(waterYawDegPerS),
-            tracked = tracked,
-        )
-    }
-}
-
-/**
- * 60 Hz 两栖地面载具水动力求解控制器（复用于 [com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRuntime]
- * 与 [com.atsuishio.superbwarfare.physics.wheeled.WheeledTreeRuntime]）。
+ * 60 Hz 两栖地面载具水动力求解控制器。
  *
  * 物理特性：
  * - 5 点分布式阿基米德浮力 + 过阻尼垂向水阻尼（入水平稳吃水不蹦跳、残骸按 0.25× 浮力缓慢下沉）；

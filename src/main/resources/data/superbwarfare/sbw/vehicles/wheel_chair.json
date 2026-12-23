@@ -9,11 +9,7 @@
     }
   ],
   "Seats": {
-    "ThirdPersonCameraPos": [
-      0,
-      0,
-      0.1
-    ],
+    "ThirdPersonCameraPos": [0, 0, 0.1],
     "Position": "seat_1",
     "MinYaw": -90,
     "MaxYaw": 90,
@@ -61,7 +57,6 @@
       "Swim": { "Range": 12, "Volume": 0.16 }
     },
     "EnergyCostRate": 4,
-    "WheelDifferential": 1,
     "JumpEnergyCost": 400,
     "JumpCoolDown": 3,
     "JumpForce": 0.6
@@ -97,9 +92,6 @@
     }
   ],
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
     "Model": "Wheeled",
     "RigidSuspension": true,
     "CanJump": true,
@@ -110,12 +102,8 @@
       "IdleRpm": 0.0,
       "PeakTorqueRpm": 1200.0,
       "RedlineRpm": 4800.0,
-      "ForwardGears": [
-        1.0
-      ],
-      "ReverseGears": [
-        1.0
-      ],
+      "ForwardGears": [1.0],
+      "ReverseGears": [1.0],
       "Efficiency": 0.93,
       "TorqueConverterRatio": 1.15,
       "MaxForwardSpeedMps": 19.0,

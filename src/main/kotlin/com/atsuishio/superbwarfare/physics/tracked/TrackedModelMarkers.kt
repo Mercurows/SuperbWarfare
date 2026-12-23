@@ -21,8 +21,7 @@ object TrackedModelMarkers {
         val left = definition.left.wheelReferenceBones
         val right = definition.right.wheelReferenceBones
         if (left.isEmpty() && right.isEmpty()) return model
-        val findings = TrackedDefinitionValidator.validate(definition).filter { it.severity == AuditSeverity.ERROR }
-        require(findings.isEmpty()) { findings.joinToString("; ") { "${it.code}: ${it.message}" } }
+        TrackedDefinitionValidator.validate(definition)
         val selected = left + right
         require(selected.distinct().size == selected.size) { "a wheel reference group cannot belong to both sides" }
         // Reject ambiguous direct geometry before removing anything. No descendant
