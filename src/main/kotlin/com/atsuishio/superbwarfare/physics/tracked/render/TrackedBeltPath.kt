@@ -64,6 +64,8 @@ internal object TrackedBeltPath {
     class Path internal constructor(
         val length: Double,
         private val pieces: List<Piece>,
+        private val lowerStart: Double = 0.0,
+        private val lowerEnd: Double = 0.0,
     ) {
         fun at(distance: Double): Sample {
             if (pieces.isEmpty() || length <= 1.0e-6) return Sample(0.0, 0.0, 0.0, 1.0)
@@ -100,10 +102,27 @@ internal object TrackedBeltPath {
             val index = pieceIndex(value)
             val center = sample(pieces[index], value)
             val half = pitch * 0.5
+            // Filter across wheel wraps as well as crests. Short tangents between them
+            // leave too little room to round each bend independently.
+            val step = minOf(pitch * 1.1, 0.18)
+            val reach = minOf(value - lowerStart, lowerEnd - value)
+            val radius = minOf(reach, 2.5 * step)
+            val extent = max(half, radius)
             // On a single straight or circular arc the midpoint tangent already matches the chord.
-            if (value - half >= pieces[index].s0 && value + half <= (pieces.getOrNull(index + 1)?.s0 ?: length)) {
+            if ((!pieces[index].arc || radius <= half) && value - extent >= pieces[index].s0 &&
+                value + extent <= (pieces.getOrNull(index + 1)?.s0 ?: length)) {
                 return center
             }
+            if (radius > half) {
+                val u = ((reach - half) / step).coerceAtMost(1.0)
+                val blend = u * u * (3.0 - 2.0 * u)
+                val base = if (blend == 1.0) center else chord(value, half, center)
+                return smoothPlate(value, base, radius / 2.5, blend)
+            }
+            return chord(value, half, center)
+        }
+
+        private fun chord(value: Double, half: Double, center: Sample): Sample {
             val start = at(value - half)
             val end = at(value + half)
             val dy = end.y - start.y
@@ -111,6 +130,29 @@ internal object TrackedBeltPath {
             val size = hypot(dy, dz)
             if (size <= 1e-9) return center
             return Sample(center.y, center.z, dy / size, dz / size)
+        }
+
+        private fun smoothPlate(s: Double, center: Sample, step: Double, blend: Double): Sample {
+            // Binomial average of five adjacent chords. Use their midpoints for
+            // placement and their vectors for heading, with no angle wrapping.
+            val a = at(s - 2.5 * step)
+            val b = at(s - 1.5 * step)
+            val c = at(s - 0.5 * step)
+            val d = at(s + 0.5 * step)
+            val e = at(s + 1.5 * step)
+            val f = at(s + 2.5 * step)
+            val dy = (a.y + f.y + 5 * (b.y + e.y) + 10 * (c.y + d.y)) / 32 - center.y
+            val dz = (a.z + f.z + 5 * (b.z + e.z) + 10 * (c.z + d.z)) / 32 - center.z
+            val ty = f.y - a.y + 3 * (e.y - b.y) + 2 * (d.y - c.y)
+            val tz = f.z - a.z + 3 * (e.z - b.z) + 2 * (d.z - c.z)
+            val norm = hypot(ty, tz)
+            if (norm <= 1e-9) return center
+            val scale = blend * 0.075 / max(0.075, hypot(dy, dz))
+            val y = center.tangentY * (1 - blend) + blend * ty / norm
+            val z = center.tangentZ * (1 - blend) + blend * tz / norm
+            val size = hypot(y, z)
+            if (size <= 1e-9) return center
+            return Sample(center.y + dy * scale, center.z + dz * scale, y / size, z / size)
         }
 
         private fun pieceIndex(value: Double): Int {

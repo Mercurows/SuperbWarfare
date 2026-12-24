@@ -15,11 +15,14 @@ import kotlin.math.sqrt
 /** Positive contact speeds in m/s. Published by the solver, consumed once per server tick. */
 internal class GroundContactMotion(
     val rolling: Double, val lateral: Double, val braking: Boolean, val wetRatio: Double = 0.0,
+    val groundSlip: Float = 0f,
 ) {
     fun rollGain(speed: Double = rolling) = sqrt(((speed - 0.22) / 13.0).coerceIn(0.0, 1.0)).toFloat()
-    val skidGain get() = max(
+    // Braking, lateral slide and powered slip share one loop, never sum the gains.
+    val skidGain get() = maxOf(
         if (braking) ((rolling - 0.8) / 8.0).coerceIn(0.0, 1.0) else 0.0,
         ((lateral - 1.25) / 4.5).coerceIn(0.0, 1.0),
+        if (groundSlip.isFinite()) groundSlip.toDouble().coerceIn(0.0, 1.0) else 0.0,
     ).toFloat()
 
     fun swimGain(horizontalMps: Double, immersion: Double = wetRatio): Float {
@@ -50,15 +53,12 @@ internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
     private val swim = Layer(ModSounds.VEHICLE_SWIM.get(), GroundSound.SWIM.resolve(info))
 
     fun tick(vehicle: VehicleEntity, motion: GroundContactMotion, grounded: Boolean, horizontalMps: Double,
-             amphibious: Boolean, tracks: TrackedRenderState?, groundSlip: Float = 0f) {
+             amphibious: Boolean, tracks: TrackedRenderState?) {
         val road = if (grounded) motion else GroundContactMotion.REST
         val immersion = if (amphibious) motion.wetRatio else
             vehicle.getFluidHeight(FluidTags.WATER) / vehicle.bbHeight.coerceAtLeast(0.1f)
         val water = if (swim.enabled) motion.swimGain(horizontalMps, immersion) else 0f
-        // A stationary hull can still spin its tyres or tracks. Share the skid loop
-        // with braking and lateral slip so simultaneous signals never double its gain.
-        val spin = if (groundSlip.isFinite()) groundSlip.coerceIn(0f, 1f) else 0f
-        val slip = if (grounded && skid.enabled) max(road.skidGain, spin) else 0f
+        val slip = if (skid.enabled) road.skidGain else 0f
         val roadGain = 1f - 0.7f * water
         // The animated belts can counter-rotate or freewheel independently of hull motion.
         val speed = if (tracks != null) (abs(tracks.left.beltSpeed) + abs(tracks.right.beltSpeed)) * 0.5 else road.rolling

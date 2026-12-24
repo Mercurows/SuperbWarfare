@@ -33,6 +33,30 @@ internal object GroundRolling {
 
     fun parkingBrake(driverSeated: Boolean, debugDriveActive: Boolean) = !driverSeated && !debugDriveActive
 
+    /** Opposite track forces can cancel during a pivot. Brake or launch the centre independently. */
+    fun trackTransitionAcceleration(config: GroundDriveConfig, drive: GroundDriveOutput,
+                                    speed: Double, yawSpeed: Double, steerInput: Double): Double {
+        if (drive.driveForceN <= 0.0 || drive.pivotSpeedMps <= 0.0) return 0.0
+        if (drive.effectiveThrottle == 0.0) {
+            val turn = min(abs(steerInput), abs(drive.steering))
+            val brake = min(config.brakePower, 0.65 * config.gravity) * turn
+            return (-speed * 5.0).coerceIn(-brake, brake)
+        }
+        // Use measured turning speed so releasing steering and pressing throttle together also works.
+        val pivot = (abs(yawSpeed) / config.pivotSpeedMps).coerceAtMost(1.0)
+        val launch = (1.0 - abs(speed) / config.pivotSpeedMps).coerceIn(0.0, 1.0)
+        val push = config.acceleration * drive.effectiveThrottle * pivot * launch
+        val error = drive.targetSpeedMps - speed
+        return if (error * push > 0.0) push.coerceIn(-abs(error) * 4.0, abs(error) * 4.0) else 0.0
+    }
+
+    /** Convert yaw error to an equivalent acceleration at the track centreline. */
+    fun trackTurnAcceleration(target: Double, measured: Double, gravity: Double): Double {
+        val limit = min(0.55 * gravity, abs(target) * 4.0)
+        val correction = ((target - measured) * 4.0).coerceIn(-limit, limit)
+        return if (correction * target > 0.0) correction else 0.0
+    }
+
     /** Resist translation at the centre of mass without opposing the yaw of a pivot turn. */
     fun lateralAcceleration(slip: Double, support: Double, gravity: Double): Double {
         val limit = 0.8 * gravity * support.coerceIn(0.0, 1.0)
@@ -52,6 +76,8 @@ internal object GroundRolling {
 
 /** Project the solved hub displacement onto its rolling direction. Suspension and lateral slide do not roll a tyre. */
 internal class HubOdometer {
+    var lateralDistance = 0.0
+        private set
     private val previous = Vector3d()
     private val tangent = Vector3d()
     private var ready = false
@@ -62,6 +88,10 @@ internal class HubOdometer {
         val tx = forward.x * c + left.x * s
         val ty = forward.y * c + left.y * s
         val tz = forward.z * c + left.z * s
+        // Project sideways in the steered wheel frame, not the chassis frame.
+        lateralDistance = if (ready) (x - previous.x) * (left.x * c - forward.x * s) +
+            (y - previous.y) * (left.y * c - forward.y * s) +
+            (z - previous.z) * (left.z * c - forward.z * s) else 0.0
         val distance = if (ready) 0.5 * ((x - previous.x) * (tx + tangent.x) +
             (y - previous.y) * (ty + tangent.y) + (z - previous.z) * (tz + tangent.z)) else 0.0
         previous.set(x, y, z)

@@ -14,6 +14,7 @@ import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
+import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
 import net.minecraft.server.level.ServerLevel
@@ -157,6 +158,7 @@ internal class VehicleBody private constructor(
         val veh = entity
         if (veh != null && ready) {
             for (module in modules) module.onServerTick(veh, level)
+            if (groundModule != null) updateRunningSound(veh)
         }
         if (ready || attachQueued) return
 
@@ -323,6 +325,8 @@ internal class VehicleBody private constructor(
             ready = false
             status = "closed"
             for (module in modules) module.onCloseOnServerThread(entity)
+            entity?.groundRunningSound?.stop()
+            entity?.groundRunningSound = null
             assembly = nativeAssembly ?: return
             nativeAssembly = null
             physics = ownedLevel?.physicsLevelOrNull
@@ -435,6 +439,21 @@ internal class VehicleBody private constructor(
         )
     }
 
+    // Independent of driver and ignition: a towed or coasting vehicle still rolls.
+    private fun updateRunningSound(vehicle: VehicleEntity) {
+        val snapshot = publishedSnapshot
+        val motion = snapshot?.contactMotion
+        if (motion == null || vehicle.isRemoved || !vehicle.computed().engineType.usesGroundMotor) {
+            vehicle.groundRunningSound?.stop()
+            return
+        }
+        val sound = vehicle.groundRunningSound ?: GroundRunningSound(
+            groundModule is TrackedDriveModule, vehicle.computed().engineInfo,
+        ).also { vehicle.groundRunningSound = it }
+        sound.tick(vehicle, motion, snapshot.rigid.grounded, snapshot.rigid.velocity.horizontalDistance(),
+            amphibiousModule != null, snapshot.render.tracked)
+    }
+
     private fun capture(
         assembly: NativeAssemblySet,
         hullPlan: NativeHullPlan,
@@ -467,6 +486,7 @@ internal class VehicleBody private constructor(
         }
         val render = renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame)
         publishedSnapshot = VehicleSnapshot(
+            contactMotion = groundModule?.contactMotion,
             rigid = RigidState(root.frame, 0L, root.position, Quaternionf(root.rotation),
                 root.linearVelocity, root.angularVelocity, root.grounded),
             render = if (mounts.isEmpty()) render else render.copy(mounts = mounts),
