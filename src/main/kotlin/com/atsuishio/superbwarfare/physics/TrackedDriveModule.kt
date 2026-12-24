@@ -11,9 +11,13 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmission
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionInput
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionOutput
+import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
+import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
+import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
+import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
+import com.atsuishio.superbwarfare.physics.ground.GroundRolling
+import com.atsuishio.superbwarfare.physics.ground.HubOdometer
+import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRenderData
@@ -21,6 +25,7 @@ import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedSideRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedWheelRenderPose
 import com.jme3.bullet.RotationOrder
+import com.jme3.bullet.collision.AfMode
 import com.jme3.bullet.joints.New6Dof
 import com.jme3.bullet.joints.motors.MotorParam
 import com.jme3.bullet.objects.PhysicsRigidBody
@@ -37,12 +42,11 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sign
 
 /**
  * 履带载具行走子系统模块：
  * 负责全部主动轮、负重轮与诱导轮刚体及原生 `New6Dof` 悬挂/滚动关节、
- * 左右独立差速与原地中心转向、自动变速箱、轮体与车体 `SmoothTerrainContact` 平滑地形接触，
+ * 左右独立差速与原地中心转向、共享牵引力预算、轮体与车体 `SmoothTerrainContact` 平滑地形接触，
  * 以及供客户端 [TrackedBeltRenderer] 消费的实时 [TrackedRenderState]。
  */
 internal class TrackedDriveModule(
@@ -56,6 +60,7 @@ internal class TrackedDriveModule(
         val body: PhysicsRigidBody,
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
+        var lateralScale: Float = 1f,
     )
 
     @Volatile
@@ -90,21 +95,25 @@ internal class TrackedDriveModule(
     private var debugDriveUntilTick: Long = Long.MIN_VALUE
 
     @Volatile
-    private var latestTxOutput: GroundTransmissionOutput? = null
+    override var driveOutput: GroundDriveOutput? = null
+        private set
+    override var waterState = GroundWaterState()
 
-    private val transmission = GroundTransmission(plan.transmissionSpec)
-    private var smoothedSteerInput: Double = 0.0
+    private val drive = GroundDriveController(plan.driveConfig)
+    private val contacts = GroundContactBudget(plan.allWheels.size, totalVehicleMassKg * plan.gravity, plan.trackFriction)
+    private val odometers = Array(plan.allWheels.size) { HubOdometer() }
+    private val frictionAxes = Vector3f(1f, 1f, 1f)
+    private val halfContactLength = plan.allWheels.filter { it.isSprung }
+        .maxOf { abs(it.hubLocal.z - plan.hull.massCenter.z) }.coerceAtLeast(0.1)
+    private var stepDt = 0.0
+    private var elapsedSeconds = 0.0
+    private val supportLoadN = totalVehicleMassKg * plan.gravity / plan.allWheels.count { it.isSprung }.coerceAtLeast(1)
     private var leftTravelM: Double = 0.0
     private var rightTravelM: Double = 0.0
-    private var lastLeftBeltSpeedMps: Double = 0.0
-    private var lastRightBeltSpeedMps: Double = 0.0
     private var lastWheelTravelM: FloatArray = FloatArray(plan.allWheels.size)
     private var wheelGroundedCache: BooleanArray = BooleanArray(plan.allWheels.size)
     private val revisionId: Long = System.nanoTime()
 
-    override val currentThrottleInput: Double get() = requestedThrottle
-    override val currentSteerInput: Double get() = requestedSteer
-    override val isEnginePowered: Boolean get() = enginePowered && (driverSeated || debugDriveActive)
     override val isGroundSupported: Boolean get() = latestRenderState.grounded
 
     override val extraBodyCount: Int get() = plan.allWheels.size
@@ -130,7 +139,7 @@ internal class TrackedDriveModule(
         initialRootRotation: Quaternionf,
     ): ModuleParts {
         val wheelTuning = RigidBodyTuning(
-            friction = plan.trackFriction,
+            friction = plan.trackFriction * 1.55f,
             restitution = 0.0f,
             linearDamping = TRACK_WHEEL_LINEAR_DAMPING,
             angularDamping = TRACK_WHEEL_ANGULAR_DAMPING,
@@ -199,7 +208,9 @@ internal class TrackedDriveModule(
             subs += wheel.terrainContact.attach(physics, wheel.body, stepSecondsProvider)
         }
         subs += hull.onPrePhysicsTick {
-            stepTrackedControls(hull, activeRigs, stepSecondsProvider(), wakeAll)
+            val dt = stepSecondsProvider()
+            stepDt = dt.toDouble()
+            stepTrackedControls(hull, activeRigs, dt, wakeAll)
         }
         return subs
     }
@@ -228,7 +239,7 @@ internal class TrackedDriveModule(
             return
         }
         val engine = entity.groundEngine ?: GroundEngine().also { entity.groundEngine = it }
-        engine.tick(entity, latestTxOutput, chair = null)
+        engine.tick(entity, driveOutput, chair = null)
         enginePowered = engine.running
     }
 
@@ -288,16 +299,19 @@ internal class TrackedDriveModule(
         val hullRotDp = hull.getPhysicsRotationDp(Quatd())
         val hullRot = hullRotDp.toJoml()
         val hullRight = rotateVector(hullRot, 1.0, 0.0, 0.0)
+        val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val hullUp = rotateVector(hullRot, 0.0, 1.0, 0.0)
         val hullCom = hullPlan.massCenter
         val hullAngVel = hull.getAngularVelocityDp(Vec3d())
         val hullAngX = hullAngVel.x * hullRight.x + hullAngVel.y * hullRight.y + hullAngVel.z * hullRight.z
 
         var anyGrounded = false
-        var leftSpeedSum = 0.0
-        var leftSpeedCount = 0
-        var rightSpeedSum = 0.0
-        var rightSpeedCount = 0
+        var leftDistance = 0.0
+        var leftContacts = 0
+        var rightDistance = 0.0
+        var rightContacts = 0
+        var freeLeftSpeed = 0.0
+        var freeRightSpeed = 0.0
         var leftTravelSum = 0.0
         var leftTravelCount = 0
         var rightTravelSum = 0.0
@@ -334,30 +348,34 @@ internal class TrackedDriveModule(
             // 前进 +Z 滚动时车轮绕 +X 轴角速度为正（Bullet 电机目标为负），故取 +relOmega * R 得正向履带线速度。
             val relOmegaX = wAngX - hullAngX
             val linearMps = relOmegaX * rig.plan.contactRadiusM.toDouble()
+            val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, hullRight, 0.0)
             if (rig.plan.isSprung && linearMps.isFinite()) {
                 if (rig.plan.side == WheelSide.LEFT) {
-                    leftSpeedSum += linearMps
-                    leftSpeedCount++
+                    if (grounded) {
+                        leftDistance += travel
+                        leftContacts++
+                    }
+                    freeLeftSpeed += linearMps
                     leftTravelSum += travelM
                     leftTravelCount++
                 } else {
-                    rightSpeedSum += linearMps
-                    rightSpeedCount++
+                    if (grounded) {
+                        rightDistance += travel
+                        rightContacts++
+                    }
+                    freeRightSpeed += linearMps
                     rightTravelSum += travelM
                     rightTravelCount++
                 }
             }
         }
 
-        val leftSpeed = if (leftSpeedCount > 0) leftSpeedSum / leftSpeedCount else 0.0
-        val rightSpeed = if (rightSpeedCount > 0) rightSpeedSum / rightSpeedCount else 0.0
-        lastLeftBeltSpeedMps = if (abs(leftSpeed) > 0.01) leftSpeed else 0.0
-        lastRightBeltSpeedMps = if (abs(rightSpeed) > 0.01) rightSpeed else 0.0
-
-        // 履带步长按物理步长（1/60s）或实测步长累计行程，驱动全部轮轴旋转与履带板相位滚动。
-        val stepDt = NOMINAL_PHYSICS_DT_S
-        leftTravelM += lastLeftBeltSpeedMps * stepDt
-        rightTravelM += lastRightBeltSpeedMps * stepDt
+        // Each side follows its own solved arc. Only a fully unloaded belt follows free motor spin.
+        val dl = if (leftContacts > 0) leftDistance / leftContacts else freeLeftSpeed * stepDt / leftTravelCount.coerceAtLeast(1)
+        val dr = if (rightContacts > 0) rightDistance / rightContacts else freeRightSpeed * stepDt / rightTravelCount.coerceAtLeast(1)
+        leftTravelM += dl
+        rightTravelM += dr
+        elapsedSeconds += stepDt
 
         val hullRootOffset = rotateVector(hullRot, -hullCom.x, -hullCom.y, -hullCom.z)
         val rootWorldX = hullLoc.x + hullRootOffset.x
@@ -369,7 +387,7 @@ internal class TrackedDriveModule(
             side = WheelSide.LEFT,
             visual = plan.leftVisual,
             travelM = leftTravelM,
-            beltSpeedMps = lastLeftBeltSpeedMps,
+            beltSpeedMps = if (stepDt > 0.0) dl / stepDt else 0.0,
             rootWorldX = rootWorldX,
             rootWorldY = rootWorldY,
             rootWorldZ = rootWorldZ,
@@ -380,7 +398,7 @@ internal class TrackedDriveModule(
             side = WheelSide.RIGHT,
             visual = plan.rightVisual,
             travelM = rightTravelM,
-            beltSpeedMps = lastRightBeltSpeedMps,
+            beltSpeedMps = if (stepDt > 0.0) dr / stepDt else 0.0,
             rootWorldX = rootWorldX,
             rootWorldY = rootWorldY,
             rootWorldZ = rootWorldZ,
@@ -410,10 +428,10 @@ internal class TrackedDriveModule(
             left = leftSideState,
             right = rightSideState,
             update = frame,
-            simulationSeconds = frame * stepDt,
+            simulationSeconds = elapsedSeconds,
             revision = revisionId,
         )
-        val tx = latestTxOutput
+        val output = driveOutput
         latestRenderState = VehiclePhysicsRenderState(
             physicsFrame = frame,
             leftTravel = if (leftTravelCount > 0) (leftTravelSum / leftTravelCount).toFloat() else 0f,
@@ -421,8 +439,8 @@ internal class TrackedDriveModule(
             wheels = wheelStates,
             grounded = anyGrounded,
             tracked = trackedState,
-            gear = tx?.gear ?: 0,
-            engineRpm = tx?.engineRpm?.toFloat() ?: 0f,
+            engineLoad = output?.engineLoad?.toFloat() ?: 0f,
+            engineRev = output?.engineRev?.toFloat() ?: 0f,
         )
         return anyGrounded
     }
@@ -437,7 +455,7 @@ internal class TrackedDriveModule(
         val wall = activeRigs.sumOf { it.terrainContact.wallContacts }
         val hc = hullTerrainContact
         val hullStat = if (hc != null) ",hHf=${hc.heightFieldContacts},hPad=${hc.liftPadContacts},hIg=${hc.ignoredContacts}" else ""
-        return "(track=gear:${r.gear},rpm:${r.engineRpm.toInt()},gRoad:$groundedSupport/$supportCount,hf=$hf,pad=$pad,wall=$wall$hullStat)"
+        return "(track=load:${r.engineLoad},rev:${r.engineRev},gRoad:$groundedSupport/$supportCount,hf=$hf,pad=$pad,wall=$wall$hullStat)"
     }
 
     override fun describeAttachLog(): String {
@@ -588,89 +606,69 @@ internal class TrackedDriveModule(
         val hullLinVel = hull.getLinearVelocityDp(Vec3d())
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
-        val forwardSlopeSin = forward.y.coerceIn(-0.85, 0.85)
-
-        val supportRigs = activeRigs.filter { it.plan.isSprung }
-        val groundedSupportCount = supportRigs.count { it.terrainContact.grounded || it.body.isColliding }
-        val groundedFraction = if (supportRigs.isNotEmpty()) {
-            groundedSupportCount.toDouble() / supportRigs.size
-        } else 0.0
-
-        val throttle = if (enginePowered) requestedThrottle else 0.0
-        val steerCmd = if (enginePowered) requestedSteer else 0.0
+        val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
+        contacts.clear()
+        for ((i, rig) in activeRigs.withIndex()) {
+            val w = rig.plan
+            val load = if (w.isSprung) w.staticLoadN else supportLoadN
+            contacts.sample(i, rig.body, rig.terrainContact, true, load, w.suspension,
+                lastWheelTravelM[i], w.contactRadiusM, forward, axle, waterState.floatSupport)
+        }
+        val powered = enginePowered && (driverSeated || debugDriveActive)
+        val steerCmd = if (powered) requestedSteer else 0.0
         val brakeCmd = requestedBrake
         val parked = !driverSeated && !debugDriveActive && abs(forwardSpeedMps) < PARK_ENGAGE_SPEED_MPS
 
-        val steerTau = plan.transmissionSpec.steeringResponseSeconds.coerceAtLeast(0.08)
-        val steerAlpha = (dtD / steerTau).coerceIn(0.0, 1.0)
-        smoothedSteerInput += (steerCmd - smoothedSteerInput) * steerAlpha
-        if (abs(steerCmd) < 1.0e-3 && abs(smoothedSteerInput) < 1.0e-3) smoothedSteerInput = 0.0
-
-        val txThrottle = if (abs(throttle) > 0.02) throttle else abs(smoothedSteerInput) * 0.55
-        val tx = transmission.step(
-            GroundTransmissionInput(
-                throttle = txThrottle,
-                steer = -smoothedSteerInput,
+        val output = drive.step(
+            GroundDriveInput(
+                throttle = requestedThrottle,
+                steer = steerCmd,
                 brake = brakeCmd || parked,
-                powered = enginePowered,
+                powered = powered,
                 forwardSpeedMps = forwardSpeedMps,
-                forwardSlopeSin = forwardSlopeSin,
-                groundedFraction = groundedFraction,
+                forwardSlopeSin = contacts.slopeSin,
+                groundedFraction = contacts.groundedFraction,
+                groundSupport = contacts.support,
+                gripLimitN = contacts.gripLimitN,
+                water = waterState,
                 dt = dtD,
             )
         )
-        latestTxOutput = tx
+        driveOutput = output
 
-        val activePivotOrTurn = abs(smoothedSteerInput) > 0.02 && !brakeCmd && !parked && enginePowered
-        val activeForwardDrive = abs(throttle) > 0.02 && tx.gear != 0 && !tx.reversingBrake && !brakeCmd && !parked
-        val activeDrive = activeForwardDrive || activePivotOrTurn
-        val activeBrake = brakeCmd || (activeForwardDrive && tx.reversingBrake)
+        val activeDrive = output.driveForceN > 0.0
+        val activeBrake = brakeCmd || output.reversingBrake
 
         if (activeDrive || activeBrake) {
             if (!hull.isActive) wakeAll()
         }
 
-        val maxFwd = plan.transmissionSpec.maxForwardSpeedMps
-        val maxRev = plan.transmissionSpec.maxReverseSpeedMps
-        val baseSpeed = if (activeForwardDrive) {
-            val dir = throttle.sign
-            val targetCap = dir * tx.directionalMaxSpeedMps * abs(throttle)
-            val slewed = slewSpeed(
-                measuredMps = forwardSpeedMps,
-                demandMps = targetCap,
-                accelMps2 = tx.availableAccelMps2.coerceAtLeast(2.2),
-                brakeMps2 = tx.brakeDecelMps2,
-                dt = dtD,
-            )
-            (slewed + dir * TRACK_DRIVE_SLIP_LEAD_MPS * abs(throttle)).coerceIn(-maxRev, maxFwd)
-        } else 0.0
-
-        // 速度敏感差速转向：低速/原地给足双流中心转向速率，高速平滑收敛防止甩尾。
-        val speedNorm = ((abs(forwardSpeedMps) - 2.5) / 10.0).coerceIn(0.0, 1.0)
-        val effectivePivot = plan.pivotSpeedMps * (1.0 - 0.45 * speedNorm)
-        val turnDiff = smoothedSteerInput * effectivePivot
+        val turnDiff = output.steering * output.pivotSpeedMps
+        val baseSpeed = GroundRolling.trackCenter(forwardSpeedMps, output.targetSpeedMps, turnDiff, dtD,
+            plan.driveConfig.acceleration)
         // 右手系 +X 左、+Z 前：左转（steer > 0）需右履带更快(+)、左履带更慢/反转(-)。
         var leftTargetMps = baseSpeed - turnDiff
         var rightTargetMps = baseSpeed + turnDiff
         val peak = max(abs(leftTargetMps), abs(rightTargetMps))
-        val cap = max(maxFwd, maxRev)
+        val cap = max(output.pivotSpeedMps, if (baseSpeed < 0.0) plan.driveConfig.maxReverseSpeedMps else plan.driveConfig.maxForwardSpeedMps)
         if (peak > cap && peak > 1e-6) {
             val s = cap / peak
             leftTargetMps *= s
             rightTargetMps *= s
         }
 
-        val avgSupportLoadN = (totalVehicleMassKg.toDouble() * plan.gravity) / supportRigs.size.coerceAtLeast(1)
-        val perSideRoadCount = (supportRigs.size / 2).coerceAtLeast(1)
-        val perWheelDrivetrainTorque = maxOf(
-            tx.maxWheelTorqueNm / supportRigs.size.coerceAtLeast(1),
-            avgSupportLoadN * plan.trackFriction * 0.45 * 1.4,
-        )
-
-        for (wheel in activeRigs) {
+        for ((i, wheel) in activeRigs.withIndex()) {
             val wPlan = wheel.plan
+            // Leave longitudinal grip intact. Front/rear stations must slide across the arc when turning.
+            val station = (wPlan.hubLocal.z - plan.hull.massCenter.z) / halfContactLength
+            val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0)
+            if (wheel.lateralScale != scale) {
+                wheel.lateralScale = scale
+                frictionAxes.x = scale
+                wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
+            }
             val spinMotor = wheel.joint.getRotationMotor(0)
-            val effectiveLoadN = if (wPlan.isSprung) wPlan.staticLoadN else avgSupportLoadN * 0.85
+            val effectiveLoadN = if (wPlan.isSprung) wPlan.staticLoadN else supportLoadN
             val sideTargetMps = if (wPlan.side == WheelSide.LEFT) leftTargetMps else rightTargetMps
             when {
                 parked -> {
@@ -678,25 +676,18 @@ internal class TrackedDriveModule(
                     spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * 0.85 * wPlan.contactRadiusM).toFloat())
                 }
                 activeBrake -> {
-                    val brakeForce = (effectiveLoadN / plan.gravity) * tx.brakeDecelMps2 * 1.35
+                    val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
                     spinMotor.set(MotorParam.MaxMotorForce, (brakeForce * wPlan.contactRadiusM).toFloat())
                 }
                 activeDrive -> {
                     val omega = sideTargetMps / wPlan.contactRadiusM.toDouble()
-                    val maxTractionTorque = effectiveLoadN * plan.trackFriction * wPlan.contactRadiusM * 2.5
-                    val torque = if (wPlan.isSprung) {
-                        min(perWheelDrivetrainTorque * (if (activePivotOrTurn) 1.4 else 1.0), maxTractionTorque)
-                            .coerceAtLeast(maxTractionTorque * 0.45)
-                    } else {
-                        // 主动轮/诱导轮保持足够攀爬牵引力，在车头搭上台阶瞬间主动把车体拉上坎。
-                        (maxTractionTorque * 0.70).coerceAtMost(perWheelDrivetrainTorque * 1.2)
-                    }
+                    val torque = contacts.driveN(i, output.driveForceN) * wPlan.contactRadiusM
                     spinMotor.set(MotorParam.TargetVelocity, (-omega).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, torque.toFloat())
                 }
                 else -> {
-                    val dragForce = (tx.engineBrakeForceN / (perSideRoadCount * 2)) + effectiveLoadN * 0.03
+                    val dragForce = contacts.brakeN(i, output.engineBrakeForceN) + wPlan.staticLoadN * 0.02
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
                     spinMotor.set(MotorParam.MaxMotorForce, (dragForce * wPlan.contactRadiusM).toFloat())
                 }
@@ -788,22 +779,6 @@ internal class TrackedDriveModule(
         )
     }
 
-    private fun slewSpeed(
-        measuredMps: Double,
-        demandMps: Double,
-        accelMps2: Double,
-        brakeMps2: Double,
-        dt: Double,
-    ): Double {
-        if (!measuredMps.isFinite() || !demandMps.isFinite()) return 0.0
-        val sameDir = measuredMps * demandMps >= 0.0
-        val accelerating = sameDir && abs(demandMps) > abs(measuredMps)
-        val rate = if (accelerating) accelMps2 else brakeMps2
-        val maxStep = rate * dt
-        val delta = demandMps - measuredMps
-        return if (abs(delta) <= maxStep) demandMps else measuredMps + delta.sign * maxStep
-    }
-
     companion object {
         private const val TRACK_WHEEL_LINEAR_DAMPING = 0.02f
         private const val TRACK_WHEEL_ANGULAR_DAMPING = 0.06f
@@ -812,8 +787,6 @@ internal class TrackedDriveModule(
         private const val TRACK_CCD_SWEPT_SPHERE_RADIUS = 0.12f
         private const val TRACK_WHEEL_SOLVER_ITERATIONS = 40
         private const val PARK_ENGAGE_SPEED_MPS = 0.25
-        private const val TRACK_DRIVE_SLIP_LEAD_MPS = 0.65
         private const val ANTI_ROLL_STIFFNESS_SHARE = 0.15
-        private const val NOMINAL_PHYSICS_DT_S = 1.0 / 60.0
     }
 }

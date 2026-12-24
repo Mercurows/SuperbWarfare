@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.physics.tracked.*
 import com.atsuishio.superbwarfare.physics.tracked.belt.*
 import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.joml.Quaterniond
 import org.joml.Vector3d
 import org.junit.jupiter.api.Assertions.*
@@ -76,7 +77,8 @@ class TrackedPhysicsSpecTest {
 
             val physics = rootObj.getAsJsonObject("Physics")
             val settings = Json.decodeFromString(VehiclePhysicsSettings.serializer(), physics.toString())
-            val transmission = physics.getAsJsonObject("Transmission")
+            assertFalse(physics.has("Transmission"))
+            val engine = rootObj.getAsJsonObject("EngineInfo")
             val def = TrackedVehicleDefinitions.decodeDefinition(jsonText)
             assertNotNull(def, "${spec.id} Physics.Tracked definition must decode")
             val modelText = TrackedVehicleDefinitions.resolveResource(TrackedVehicleDefinitions.modelPath(def!!))
@@ -119,6 +121,7 @@ class TrackedPhysicsSpecTest {
                 profile = profile,
                 trackedDef = def,
                 settings = settings,
+                engineInfo = Json.parseToJsonElement(engine.toString()).jsonObject,
                 hullBoxes = hullBoxes,
                 leftBones = leftBones,
                 rightBones = rightBones,
@@ -128,9 +131,16 @@ class TrackedPhysicsSpecTest {
             )
             assertNotNull(plan, "${spec.id} NativeTrackedPlan must build")
             val p = plan!!
-            assertEquals(transmission.get("MaxForwardSpeedMps").asDouble, p.transmissionSpec.maxForwardSpeedMps, 1e-6)
-            assertEquals(transmission.get("MaxReverseSpeedMps").asDouble, p.transmissionSpec.maxReverseSpeedMps, 1e-6)
-            assertEquals(transmission.get("PivotSpeedMps").asDouble, p.pivotSpeedMps, 1e-6)
+            assertTrue(p.driveConfig.tracked)
+            assertEquals(profile.massKg.toDouble(), p.driveConfig.massKg)
+            assertEquals(engine.get("MaxForwardSpeed").asDouble, p.driveConfig.maxForwardSpeedMps, 1e-6)
+            assertEquals(engine.get("MaxReverseSpeed").asDouble, p.driveConfig.maxReverseSpeedMps, 1e-6)
+            assertEquals(engine.get("Acceleration").asDouble, p.driveConfig.acceleration, 1e-6)
+            assertEquals(engine.get("PivotSpeed").asDouble, p.pivotSpeedMps, 1e-6)
+            val amphibious = spec.id in setOf("superbwarfare:bmp_2", "superbwarfare:bradley")
+            assertEquals(amphibious, p.driveConfig.buoyancy > 1.0)
+            assertEquals(amphibious, p.driveConfig.wadingDepth == -1.0)
+            assertEquals(if (amphibious) 6.97 else 0.0, p.driveConfig.maxWaterSpeed, 1e-6)
 
             assertEquals(spec.totalWheels, p.allWheels.size, "${spec.id} total wheels")
             assertEquals(1 + spec.totalWheels, p.bodyCount, "${spec.id} drive+hull bodyCount")

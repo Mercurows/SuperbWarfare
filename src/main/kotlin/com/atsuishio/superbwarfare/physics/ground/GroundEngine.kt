@@ -26,22 +26,22 @@ internal class GroundEngine {
     private var audio: GroundEngineAudio? = null
     private var pushKeys: ChairPushKeys? = null
 
-    fun tick(vehicle: VehicleEntity, tx: GroundTransmissionOutput?, chair: WheelChairControl?) {
+    fun tick(vehicle: VehicleEntity, drive: GroundDriveOutput?, chair: WheelChairControl?) {
         val storage = vehicle.hasEnergyStorage()
-        if (!operable(vehicle)) return stop()
+        if (!operable(vehicle) || drive?.flooded == true) return stop()
         val data = vehicle.computed()
         val info = data.engineInfo
         if (chair != null) tickWheelChair(vehicle, info, storage, chair)
         if (storage && vehicle.energy <= 0) return stopMotor()
-        val load = if (running) tx?.engineLoad ?: 0.0 else 0.0
-        val rpm = if (running) tx?.rpmAboveIdle ?: 0.0 else 0.0
+        val load = if (running) drive?.engineLoad ?: 0.0 else 0.0
+        val rev = if (running) drive?.engineRev ?: 0.0 else 0.0
         if (storage) {
             val full = info.number("EnergyCostRate", 64.0)
             val idle = info.number("IdleEnergyCostRate", full * 0.08).coerceAtMost(full)
             val ignition = if (running) 0.0 else info.number("EngineStartEnergy", full * 2.0)
             // A trickle charger must be able to accumulate enough energy to restart.
             if (!running && vehicle.energy <= ignition + idle) return
-            val cost = meter.charge(full, idle, ignition, load, rpm)
+            val cost = meter.charge(full, idle, ignition, load, rev)
             if (cost > 0) vehicle.consumeEnergy(cost)
             if (vehicle.energy <= 0) return stopMotor()
         }
@@ -55,7 +55,7 @@ internal class GroundEngine {
                 audio = GroundEngineAudio(vehicle, info, sound, volume)
             }
         }
-        audio?.update(load.toFloat(), rpm.toFloat())
+        audio?.update(load.toFloat(), rev.toFloat())
     }
 
     // Only the server tick applies impulses. Input packet refreshes must not repeat them.
@@ -129,9 +129,9 @@ internal class ChairPushKeys {
 internal class GroundEnergyMeter {
     private var fraction = 0.0
 
-    fun charge(full: Double, idle: Double, ignition: Double, load: Double, rpm: Double): Int {
-        // Retain a low-speed torque cost for converter slip, stalled climbs and neutral turns.
-        val total = fraction + ignition + idle + (full - idle) * load * (0.6 + 0.4 * rpm)
+    fun charge(full: Double, idle: Double, ignition: Double, load: Double, rev: Double): Int {
+        // Stalled climbs and pivot turns still consume energy at low speed.
+        val total = fraction + ignition + idle + (full - idle) * load * (0.6 + 0.4 * rev)
         val whole = total.toInt()
         fraction = total % 1.0
         return whole
@@ -172,12 +172,12 @@ private class GroundEngineAudio(
     private var blend = 0f
     private var speed = 0f
 
-    fun update(load: Float, rpm: Float) {
+    fun update(load: Float, rev: Float) {
         // Overlap the last 0.4 s of cranking, but respond immediately to an early pull-away.
         age++
-        val target = max(load, rpm * 0.55f)
+        val target = max(load, rev * 0.55f)
         blend += (target - blend) * if (target > blend) 0.32f else 0.16f
-        speed += (rpm - speed) * 0.35f
+        speed += (rev - speed) * 0.35f
         runningGain = max(runningGain, max(((age - startTicks + 8) / 8f).coerceIn(0f, 1f), blend))
         if (runningGain <= 0f) return
         if (age <= startTicks) transition?.volume(gain * start.volume * (1f - runningGain))

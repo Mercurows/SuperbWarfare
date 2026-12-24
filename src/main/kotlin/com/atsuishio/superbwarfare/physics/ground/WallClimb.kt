@@ -41,17 +41,17 @@ internal class WallClimb {
     /** Consume the previous solve once. Share one force budget across all manifold points and axles. */
     fun step(
         base: Vec3, nose: Vec3, pitchRate: Double, speed: Double, throttle: Double,
-        tx: GroundTransmissionOutput, weightN: Double, dt: Double, supported: Boolean,
+        drive: GroundDriveOutput, weightN: Double, dt: Double, supported: Boolean,
         floating: Boolean = false,
     ): Double {
         val dir = throttle.sign
-        val armed = (supported || floating) && abs(throttle) > 0.02 && tx.gear * dir > 0 && !tx.reversingBrake &&
-            tx.effectiveThrottle * dir > 0.02 && dt > 0.0
+        val armed = (supported || floating) && abs(throttle) > 0.02 && !drive.reversingBrake &&
+            drive.effectiveThrottle * dir > 0.02 && dt > 0.0
         var torque = 0.0
         var lift = 0.0
         if (armed && dir == direction && normalNs > 0.0) {
             val grip = min(0.75 * normalNs / dt, 0.48 * weightN)
-            val force = min(grip, tx.maxDriveForceN * abs(tx.effectiveThrottle))
+            val force = min(grip, drive.driveForceN)
             val blocked = ((3.0 - abs(speed)) / 2.0).coerceIn(0.0, 1.0)
             val incline = ((0.62 - nose.y * dir) / 0.32).coerceIn(0.0, 1.0)
             val rate = (1.0 + pitchRate * dir / 0.85).coerceIn(0.0, 1.0)

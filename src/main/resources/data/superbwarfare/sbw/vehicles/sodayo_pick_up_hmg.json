@@ -126,13 +126,15 @@
   },
   "EngineType": "Wheel",
   "EngineInfo": {
-    "Buoyancy": 0,
+    "MaxForwardSpeed": 33.0,
+    "MaxReverseSpeed": 22.0,
+    "Acceleration": 6.5,
+    "BrakePower": 10.5,
+    "SteeringResponse": 0.14,
+    "Traction": 0.85,
+    "Buoyancy": 0.4,
+    "WadingDepth": 0.8,
     "EnergyCostRate": 32,
-    "MaxForwardSpeedRate": 1.48,
-    "MaxBackwardSpeedRate": 1.1,
-    "Increment": 0.024,
-    "Decrement": 0.012,
-    "SteeringSpeed": 0.075,
     "EngineSoundVolume": 0.6
   },
   "Mass": 3,
@@ -196,24 +198,6 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.481, 0.563],
-    "Transmission": {
-      "DriveKind": "Wheeled",
-      "EnginePowerKw": 280.0,
-      "IdleRpm": 750.0,
-      "PeakTorqueRpm": 2400.0,
-      "RedlineRpm": 5400.0,
-      "ForwardGears": [4.2, 2.65, 1.8, 1.3, 1.0, 0.78],
-      "ReverseGears": [2.8, 1.15],
-      "Efficiency": 0.9,
-      "TorqueConverterRatio": 1.55,
-      "MaxForwardSpeedMps": 33.0,
-      "MaxReverseSpeedMps": 22.0,
-      "DragAreaM2": 1.15,
-      "RollingResistance": 0.012,
-      "MaxBrakeDecelMps2": 10.5,
-      "SteeringResponseSeconds": 0.14,
-      "LowSpeedAgilityBoost": 1.32
-    }
+    "CenterOfMassOffset": [0.0, -0.481, 0.563]
   }
 }

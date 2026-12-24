@@ -77,13 +77,13 @@ object VehiclePhysicsApi {
     @JvmStatic
     fun getRenderState(entity: Entity): VehiclePhysicsRenderState = VehiclePhysics.renderState(entity)
 
-    /** 读取地面载具通用变速箱当前挡位（>0 为前进挡，0 为空挡，<0 为倒挡）。 */
+    /** 读取地面载具当前发动机负载（0..1）。 */
     @JvmStatic
-    fun getCurrentGear(entity: Entity): Int = VehiclePhysics.renderState(entity).gear
+    fun getEngineLoad(entity: Entity): Float = VehiclePhysics.renderState(entity).engineLoad
 
-    /** 读取地面载具当前发动机转速（RPM）。 */
+    /** 读取地面载具当前发动机运转强度（0..1，不代表实际转速）。 */
     @JvmStatic
-    fun getEngineRpm(entity: Entity): Float = VehiclePhysics.renderState(entity).engineRpm
+    fun getEngineRev(entity: Entity): Float = VehiclePhysics.renderState(entity).engineRev
 
     /** 查询该载具是否锁定为不可调整的硬性悬挂。 */
     @JvmStatic

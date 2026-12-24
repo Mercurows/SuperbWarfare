@@ -712,6 +712,7 @@ object VehiclePhysics {
             rightBones = rightBones,
             referenceRoot = referenceRoot,
             settings = data.physics,
+            engineInfo = data.engineInfo,
             reservedExtraMassKg = reservedExtraMassKg,
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
@@ -753,13 +754,9 @@ object VehiclePhysics {
         }
         val amphibiousPlan = NativeAmphibiousPlan.build(
             vehicleId = profile.vehicleId,
-            engineInfoJson = data.engineInfo,
+            driveConfig = trackedPlan.driveConfig,
             hull = trackedPlan.hull,
-            totalMassKg = profile.massKg,
-            tracked = true,
             wheelBottomCentersRoot = trackedPlan.allWheels.map { it.hubLocal to it.contactRadiusM.toDouble() },
-            gravityMps2 = data.physics.gravity.takeIf { it.isFinite() && it > 0.0 }
-                ?: ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
         )
         return PlannedTrackedAssembly(trackedPlan, builtMounts, amphibiousPlan)
     }
@@ -801,7 +798,7 @@ object VehiclePhysics {
     }
 
     /**
-     * 为轮式载具解析车体复合盒体、车轮轮位、悬挂/变速箱规格及全部车载炮塔/武器站装配计划；
+     * 为轮式载具解析车体复合盒体、车轮轮位、悬挂/水陆动力规格及全部车载炮塔/武器站装配计划；
      * 车体、车轮与全部炮塔的总质量严格守恒于载具声明质量，静载分配计入所有炮塔水平质心偏移。
      */
     private fun planWheeledAssembly(entity: VehicleEntity, profile: WheeledPhysicsProfile): PlannedWheeledAssembly? {
@@ -1029,21 +1026,18 @@ object VehiclePhysics {
             wheelStations = layout.stations,
             referenceRoot = referenceRoot,
             settings = data.physics,
-            defaultMaxForwardSpeedMps = entity.getGroundTargetSpeedMps(false) ?: 22.0,
-            defaultMaxReverseSpeedMps = entity.getGroundTargetSpeedMps(true) ?: 14.0,
+            engineInfo = data.engineInfo,
+            defaultMaxForwardSpeedMps = entity.getGroundTargetSpeedMps(false),
+            defaultMaxReverseSpeedMps = entity.getGroundTargetSpeedMps(true),
             reservedExtraMassKg = reservedTurretMassKg,
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
 
         val amphibiousPlan = NativeAmphibiousPlan.build(
             vehicleId = profile.vehicleId,
-            engineInfoJson = data.engineInfo,
+            driveConfig = wheeledPlan.driveConfig,
             hull = wheeledPlan.hull,
-            totalMassKg = profile.massKg,
-            tracked = false,
             wheelBottomCentersRoot = wheeledPlan.wheels.map { it.hubLocal to it.radiusM.toDouble() },
-            gravityMps2 = data.physics.gravity.takeIf { it.isFinite() && it > 0.0 }
-                ?: ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
         )
 
         if (builtShapes.isEmpty()) {
@@ -1553,7 +1547,7 @@ object VehiclePhysics {
 
     /**
      * 当前没有自定义根位姿渲染时间线。调用方回退到原版受跟踪位姿，并叠加由
-     * `BODY_Q*` 承载的根四元数；车轮/挡位/转速等部件态经 [renderState] 同步。
+     * `BODY_Q*` 承载的根四元数；车轮、动力负载和运转强度经 [renderState] 同步。
      */
     internal fun renderSnapshot(entity: Entity, partialTick: Float = 1f): VehicleSnapshot? = null
 
