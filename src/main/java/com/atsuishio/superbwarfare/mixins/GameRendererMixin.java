@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera;
+import com.atsuishio.superbwarfare.client.gun.GravityBeam;
 import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer;
 import com.atsuishio.superbwarfare.client.overlay.FlashbangOverlay;
 import com.atsuishio.superbwarfare.client.renderer.gun.BladeTrailRenderer;
@@ -50,6 +51,7 @@ public class GameRendererMixin {
 
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void superbWarfare$beginScopeFrame(float partialTicks, long finishTime, PoseStack poseStack, CallbackInfo ci) {
+        GravityBeam.beginFrame();
         SwordWaveRenderer.beginFrame();
         BladeTrailRenderer.beginFrame();
         ExplosionParticleRenderer.beginFrame();
@@ -65,6 +67,7 @@ public class GameRendererMixin {
         SwordWaveRenderer.renderAfterComposite();
         ExplosionParticleRenderer.renderAfterComposite();
         NuclearExplosionRenderer.render(partialTicks);
+        GravityBeam.renderAfterComposite();
         ScopeThermalRenderer.captureWorldDepth();
         if (ShaderCompat.isShaderPackActive()) ScopeThermalRenderer.renderFullScreen();
         ScopeLensPostProcessor.render();
