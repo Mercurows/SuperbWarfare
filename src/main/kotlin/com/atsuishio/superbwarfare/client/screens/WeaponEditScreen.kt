@@ -62,7 +62,7 @@ import org.joml.Matrix4f
 import org.lwjgl.glfw.GLFW
 import java.util.*
 import kotlin.math.*
-import com.sighs.apricityui.element.Item as AuiItem
+import com.sighs.apricityui.element.AUIItem as AuiItem
 import com.sighs.apricityui.layout.Box as AuiBox
 import com.sighs.apricityui.resource.Font as AuiFont
 
@@ -2600,7 +2600,7 @@ class WeaponEditScreen(private val stack: ItemStack) : ApricityScreen(DOCUMENT_P
         /**
          * `editingAttachmentType` 的副武器弹种标记（定义在 [AttachmentSlots] 里，渲染器聚焦也要用）。
          */
-        private val SUB_WEAPON_AMMO_EDIT_INDEX = AttachmentSlots.SUB_WEAPON_AMMO_EDIT_INDEX
+        private const val SUB_WEAPON_AMMO_EDIT_INDEX = AttachmentSlots.SUB_WEAPON_AMMO_EDIT_INDEX
         private const val SCOPE_STACK_MOUNT_ID = "mount-scope_stack"
         private const val MOUNT_SIZE = 9f
         private const val ICON_SIZE = 17f

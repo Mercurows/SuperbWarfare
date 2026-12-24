@@ -334,7 +334,7 @@ dependencies {
     jijImplement("io.github.llamalad7:mixinextras-forge:0.3.6")
 
     // AUI
-    jijImplement("com.sighs:ApricityUI-forge-1.20.1:1.3.0")
+    jijImplement("com.sighs:ApricityUI-forge-1.20.1:1.3.3-fix.1:lite")
 
     // LumenFX
     jijImplement("com.kltyton.lumenfx:lumenfx-forge-1.20.1:0.4.7")
