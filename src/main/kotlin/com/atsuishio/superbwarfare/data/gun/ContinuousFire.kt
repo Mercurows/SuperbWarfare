@@ -9,15 +9,17 @@ import com.atsuishio.superbwarfare.network.message.send.ContinuousFireMessage.Ac
 import com.atsuishio.superbwarfare.tools.sendPacket
 import net.minecraft.server.level.ServerPlayer
 import net.minecraftforge.event.TickEvent
+import net.minecraftforge.event.entity.living.LivingFallEvent
 import net.minecraftforge.event.entity.player.PlayerEvent
 import net.minecraftforge.event.server.ServerStoppingEvent
+import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber
 
 interface ContinuousFireAction {
     fun update(modifier: Boolean, scroll: Int)
     fun tick(): Boolean
-    fun stop()
+    fun stop(released: Boolean = false)
 }
 
 @EventBusSubscriber(modid = Mod.MODID)
@@ -82,18 +84,27 @@ object ContinuousFire {
                 session.action.update(message.modifier && data.get(GunProp.RIGHT_CLICK_ACTION) == RightClickAction.MODIFIER,
                     message.scroll.coerceIn(-1, 1))
             }
-            Action.STOP -> sessions.remove(player)?.action?.stop()
+            Action.STOP, Action.CANCEL -> sessions.remove(player)?.let {
+                it.action.stop(message.action == Action.STOP && it.valid(activeGun(player)))
+            }
         }
     }
 
     @SubscribeEvent
     fun tick(event: TickEvent.ServerTickEvent) {
-        if (event.phase != TickEvent.Phase.END || sessions.isEmpty()) return
+        if (event.phase != TickEvent.Phase.END) return
+        GravityImpact.tick()
+        if (sessions.isEmpty()) return
         sessions.entries.removeIf { (player, session) ->
             val stop = !session.valid(activeGun(player)) || !session.action.tick()
             if (stop) session.action.stop()
             stop
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    fun fall(event: LivingFallEvent) {
+        if (!event.entity.level().isClientSide) GravityImpact.fall(event)
     }
 
     @SubscribeEvent
@@ -106,5 +117,6 @@ object ContinuousFire {
     fun shutdown(event: ServerStoppingEvent) {
         sessions.values.forEach { it.action.stop() }
         sessions.clear()
+        GravityImpact.clear()
     }
 }

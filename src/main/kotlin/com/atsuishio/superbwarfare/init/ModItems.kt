@@ -159,6 +159,7 @@ object ModItems {
     @JvmField val SUPER_STAR_SHOOTER = registerGun<SuperStarShooterItem>()
     @JvmField val REFORGING = registerGun("reforging") { GeoGunItem(Properties().rarity(SUPERB)) }
     @JvmField val RAUBTIER = registerGun("raubtier") { GeoGunItem(Properties().rarity(SUPERB)) }
+    @JvmField val SUPERB_GRAVITY_GUN = registerGun("superb_gravity_gun") { GeoGunItem(Properties().rarity(SUPERB)) }
 
     @JvmField val VEHICLE_GUN = registerGun<VehicleGunItem>()
     @JvmField val EMPTY_GUN = registerGun<EmptyGunItem>()

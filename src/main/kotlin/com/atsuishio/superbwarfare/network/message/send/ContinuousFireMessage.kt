@@ -15,7 +15,7 @@ data class ContinuousFireMessage(
     val scroll: Int = 0,
 ) : ServerPacketPayload() {
     @Serializable
-    enum class Action { START, UPDATE, STOP }
+    enum class Action { START, UPDATE, STOP, CANCEL }
 
     override fun PayloadContext.handler() = ContinuousFire.handle(sender(), this@ContinuousFireMessage)
 }

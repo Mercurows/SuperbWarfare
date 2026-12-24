@@ -1,11 +1,12 @@
 package com.atsuishio.superbwarfare.mixins;
 
+import com.atsuishio.superbwarfare.data.gun.GravityImpact;
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils;
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import com.atsuishio.superbwarfare.item.gun.launcher.SuperStarShooterItem;
@@ -14,11 +15,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityDimensions;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MoverType;
-import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
@@ -98,6 +95,23 @@ public abstract class EntityMixin implements OBBHitter {
         if (sbw$isPinned()) {
             ((Entity) (Object) this).setDeltaMovement(Vec3.ZERO);
             ci.cancel();
+        }
+    }
+
+    @WrapOperation(method = "move", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/Entity;collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 sbw$trackImpact(Entity entity, Vec3 requested, Operation<Vec3> original, MoverType type, Vec3 movement) {
+        Vec3 allowed = original.call(entity, requested);
+        if (type == MoverType.SELF && entity instanceof LivingEntity living && !entity.level().isClientSide) {
+            GravityImpact.record(living, requested, allowed);
+        }
+        return allowed;
+    }
+
+    @Inject(method = "move", at = @At("TAIL"))
+    private void sbw$finishImpact(MoverType type, Vec3 movement, CallbackInfo ci) {
+        if (type == MoverType.SELF && (Object) this instanceof LivingEntity living && !living.level().isClientSide) {
+            GravityImpact.finish(living);
         }
     }
 

@@ -15,10 +15,13 @@ data class FireActionInfo(
     @SerialName("ScrollStep") val scrollStep: Double = 1.0,
     @SerialName("BreakDistance") val breakDistance: Double = 12.0,
     @SerialName("AllowModeSwitchWhileHolding") val allowModeSwitchWhileHolding: Boolean = true,
+    @SerialName("Motion") val motion: Motion = Motion.Physics,
     @SerialName("Target") val target: Target = Target(),
     @SerialName("Primary") val primary: Grip = Grip(),
     @SerialName("Secondary") val secondary: Grip = Grip(Anchor.CenterOfMass, Rotation.KeepRotation),
     @SerialName("Physics") val physics: Physics = Physics(),
+    @SerialName("Vanilla") val vanilla: Vanilla = Vanilla(),
+    @SerialName("Impact") val impact: Impact = Impact(),
 ) {
     init {
         require(range.isFinite() && range > 0 && minDistance > 0 && maxDistance.isFinite() && maxDistance >= minDistance)
@@ -26,7 +29,16 @@ data class FireActionInfo(
     }
 
     @Serializable
-    data class Target(@SerialName("AllowOccupied") val allowOccupied: Boolean = false)
+    enum class Motion { Physics, Vanilla, Auto }
+
+    @Serializable
+    enum class TargetType { PhysicsVehicle, Living }
+
+    @Serializable
+    data class Target(
+        @SerialName("Types") val types: Set<TargetType> = setOf(TargetType.PhysicsVehicle),
+        @SerialName("AllowOccupied") val allowOccupied: Boolean = false,
+    )
 
     @Serializable
     enum class Anchor { HitPoint, CenterOfMass }
@@ -53,6 +65,37 @@ data class FireActionInfo(
             require(frequencyHz.isFinite() && frequencyHz > 0 && dampingRatio.isFinite() && dampingRatio >= 0)
             require(maxAcceleration.isFinite() && maxAcceleration > 0 && maxForce.isFinite() && maxForce > 0)
             require(maxSpeed.isFinite() && maxSpeed > 0 && gravityCompensation.isFinite() && gravityCompensation >= 0)
+        }
+    }
+
+    @Serializable
+    data class Vanilla(
+        @SerialName("Strength") val strength: Double = 0.35,
+        @SerialName("Damping") val damping: Double = 0.8,
+        @SerialName("MaxSpeed") val maxSpeed: Double = 3.5,
+        @SerialName("GravityCompensation") val gravityCompensation: Double = 1.0,
+    ) {
+        init {
+            require(strength.isFinite() && strength > 0 && damping in 0.0..1.0)
+            require(maxSpeed.isFinite() && maxSpeed > 0 && gravityCompensation.isFinite() && gravityCompensation >= 0)
+        }
+    }
+
+    @Serializable
+    data class Impact(
+        @SerialName("Enabled") val enabled: Boolean = false,
+        @SerialName("MinSpeed") val minSpeed: Double = 0.8,
+        @SerialName("DamageMultiplier") val damageMultiplier: Double = 4.0,
+        @SerialName("MaxDamage") val maxDamage: Double = 100.0,
+        @SerialName("Ground") val ground: Boolean = true,
+        @SerialName("Wall") val wall: Boolean = true,
+        @SerialName("Ceiling") val ceiling: Boolean = true,
+        @SerialName("TrackTicks") val trackTicks: Int = 60,
+        @SerialName("CooldownTicks") val cooldownTicks: Int = 5,
+    ) {
+        init {
+            require(minSpeed.isFinite() && minSpeed >= 0 && damageMultiplier.isFinite() && damageMultiplier >= 0)
+            require(maxDamage.isFinite() && maxDamage >= 0 && trackTicks >= 0 && cooldownTicks >= 0)
         }
     }
 

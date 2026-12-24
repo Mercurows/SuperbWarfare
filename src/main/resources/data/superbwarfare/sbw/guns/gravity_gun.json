@@ -4,7 +4,12 @@
   "RecoilY": 0,
   "Weight": 3,
   "DrawTime": 10,
-  "Projectile": "@empty",
+  "Projectile": {
+    "Type": "@empty",
+    "Data": {
+      "Color": 4448255
+    }
+  },
   "DefaultFireMode": "Auto",
   "GunType": "Special",
   "ArmPose": "SingleHand",

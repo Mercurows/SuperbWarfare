@@ -32,9 +32,10 @@ import org.lwjgl.opengl.GL11
 
 @Mod.EventBusSubscriber(value = [Dist.CLIENT])
 object GravityBeam {
-    private val primary = LaserEffectInfo(mode = "Continuous", color = 0x43DFFF, width = 0.045f, fadeOut = 0f)
-    private val secondary = primary.copy(color = 0xB478FF)
-    private class Beam(val message: GravityGripMessage, val expires: Long)
+    private class Beam(val message: GravityGripMessage, val expires: Long) {
+        val effect = LaserEffectInfo(mode = "Continuous", color = message.color, width = 0.045f, fadeOut = 0f)
+        val tint = Vec3.fromRGB24(message.color)
+    }
     private val beams = mutableMapOf<Int, Beam>()
     private val buffers = MultiBufferSource.immediate(BufferBuilder(16384))
     private val projection = Matrix4f()
@@ -42,13 +43,11 @@ object GravityBeam {
     private val pose = Matrix4f()
     private var frameCamera: Camera? = null
     private var partial = 0f
-    private val cyan = Vec3(0.26, 0.87, 1.0)
-    private val violet = Vec3(0.71, 0.47, 1.0)
     private val white = Vec3(1.0, 1.0, 1.0)
 
     fun receive(message: GravityGripMessage) {
         val level = clientLevel ?: return
-        if (message.vehicleId < 0) {
+        if (message.targetId < 0) {
             if (message.playerId == localPlayer?.id) ClickEventHandler.endContinuousFire(message.request)
             if (beams[message.playerId]?.message?.request == message.request) beams.remove(message.playerId)
         } else {
@@ -110,15 +109,17 @@ object GravityBeam {
             }
             val message = beam.message
             val player = level.getEntity(message.playerId) as? Player ?: continue
-            val vehicle = level.getEntity(message.vehicleId) as? VehicleEntity ?: continue
-            val end = VehiclePhysics.interpolatedWorldPosition(vehicle, partial)
-                .add(vehicle.getBodyRotation(partial).rotate(message.anchor))
+            val target = level.getEntity(message.targetId) ?: continue
+            val end = if (target is VehicleEntity) {
+                VehiclePhysics.interpolatedWorldPosition(target, partial)
+                    .add(target.getBodyRotation(partial).rotate(message.anchor))
+            } else target.getPosition(partial).add(message.anchor)
             val firstPerson = player === localPlayer && mc.options.cameraType.isFirstPerson
             val forward = player.getViewVector(partial)
             val muzzle = if (firstPerson) ClientRenderHandler.muzzleOffset else null
             val start = if (muzzle != null) camera.add(muzzle)
                 else player.getEyePosition(partial).add(forward.scale(0.55)).add(0.0, -0.24, 0.0)
-            val effect = if (message.secondary) secondary else primary
+            val effect = beam.effect
             fun visible(point: Vec3) = level.clip(ClipContext(camera, point, ClipContext.Block.VISUAL,
                 ClipContext.Fluid.NONE, view.entity)).type == HitResult.Type.MISS
             val foreground = visible(end) && (firstPerson || visible(start))
@@ -129,7 +130,7 @@ object GravityBeam {
                 Vec3(0.0, 1.0, 0.0), effect, partial, effect.duration, false, !firstPerson, 1, type)
             val size = (anchor.length() * 0.055).coerceIn(0.18, 3.5)
             val glow = LaserBeamGeometry(buffers.getBuffer(type), pose)
-            glow.billboard(anchor, size, 24, if (message.secondary) violet else cyan, 1f)
+            glow.billboard(anchor, size, 24, beam.tint, 1f)
             glow.billboard(anchor, size * 0.36, 16, white, 1f)
             buffers.endBatch(type)
         }

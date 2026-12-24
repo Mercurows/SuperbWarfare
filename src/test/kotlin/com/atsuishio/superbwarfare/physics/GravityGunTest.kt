@@ -40,6 +40,16 @@ class GravityGunTest {
         val preset = Json.decodeFromString<StringOrObject<FireActionInfo>>("""{"Type":"superbwarfare:gravity"}""").value
         assertEquals(preset, gun.fireAction?.value)
         assertFalse(preset.target.allowOccupied)
+        assertEquals(setOf(FireActionInfo.TargetType.PhysicsVehicle), preset.target.types)
+        assertEquals(0x43DFFF, gun.projectile.value.color)
+        val superb = Json.decodeFromString<DefaultGunData>(
+            File("src/main/resources/data/superbwarfare/sbw/guns/superb_gravity_gun.json").readText()
+        )
+        val action = superb.fireAction!!.value
+        assertEquals(FireActionInfo.Motion.Auto, action.motion)
+        assertEquals(setOf(FireActionInfo.TargetType.PhysicsVehicle, FireActionInfo.TargetType.Living), action.target.types)
+        assertTrue(action.impact.enabled)
+        assertEquals(0xB478FF, superb.projectile.value.color)
         assertEquals(FireActionInfo.Anchor.HitPoint, preset.primary.anchor)
         assertEquals(FireActionInfo.Rotation.KeepRotation, preset.secondary.rotation)
     }
@@ -47,7 +57,7 @@ class GravityGunTest {
     @Test
     fun packetRoundTrip() {
         val input = ContinuousFireMessage(14, ContinuousFireMessage.Action.UPDATE, true, -1)
-        val grip = GravityGripMessage(2, 14, 6, arm, true)
+        val grip = GravityGripMessage(2, 14, 6, arm, 0xB478FF)
         val buffer = FriendlyByteBuf(Unpooled.buffer())
         try {
             encodeTo(buffer, input)
@@ -58,6 +68,46 @@ class GravityGunTest {
         } finally {
             buffer.release()
         }
+    }
+
+    @Test
+    fun livingMotionAndSlam() {
+        val tuning = FireActionInfo.Vanilla()
+        val slam = GravityFireAction.velocity(tuning, zero, up.scale(-8.0), up.scale(-12.0), 0.08)
+        assertEquals(-tuning.maxSpeed, slam.y, 1e-6)
+        val impact = GravityImpact(FireActionInfo.Impact(enabled = true))
+        assertEquals(0f, impact.collision(slam, slam))
+        assertEquals(22.44f, impact.collision(up.scale(-2.5), zero), 1e-4f)
+        assertEquals(0f, impact.collision(slam, zero))
+        assertEquals(0f, impact.collision(up, up))
+        assertEquals(100f, impact.collision(up.scale(8.0), zero))
+        assertEquals(0f, impact.collision(Vec3(0.2, 0.0, 3.0), Vec3(0.0, 0.0, 3.0)))
+        assertEquals(13.44f, impact.collision(Vec3(0.0, -1.0, 2.0), zero), 1e-4f)
+    }
+
+    @Test
+    fun impactCooldownAndThrowLifetime() {
+        val config = FireActionInfo.Impact(enabled = true, trackTicks = 3, cooldownTicks = 2)
+        val impact = GravityImpact(config)
+        assertTrue(impact.collision(arm, zero) > 0)
+        impact.confirm()
+        impact.collision(arm, arm)
+        assertTrue(impact.advance())
+        assertEquals(0f, impact.collision(arm, zero))
+        assertTrue(impact.advance())
+        assertEquals(0f, impact.collision(arm, zero))
+        impact.collision(arm, arm)
+        assertTrue(impact.release())
+        assertTrue(impact.collision(arm, zero) > 0)
+        impact.confirm()
+        assertFalse(impact.advance())
+        val expired = GravityImpact(config)
+        assertTrue(expired.release())
+        repeat(2) { assertTrue(expired.advance()) }
+        assertFalse(expired.advance())
+        assertEquals(0f, expired.collision(arm, zero))
+        assertFalse(GravityImpact(config.copy(enabled = false)).release())
+        assertEquals(0f, GravityImpact(config.copy(wall = false)).collision(arm, zero))
     }
 
     @Test

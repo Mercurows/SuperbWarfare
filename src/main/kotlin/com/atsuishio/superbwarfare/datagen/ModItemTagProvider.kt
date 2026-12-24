@@ -192,7 +192,8 @@ class ModItemTagProvider(
             ModItems.M_1911.get(),
             ModItems.TRACHELIUM.get(),
             ModItems.REPAIR_TOOL.get(),
-            ModItems.GRAVITY_GUN.get()
+            ModItems.GRAVITY_GUN.get(),
+            ModItems.SUPERB_GRAVITY_GUN.get()
         )
         this.tag(ModTags.Items.ANIMATED_SNIPER).add(
             ModItems.MOSIN_NAGANT.get(),
