@@ -132,7 +132,10 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val rolling = weight * (if (config.tracked) 0.02 else 0.012)
         val drag = water.dragN * (water.forwardSpeedMps * dir).sign
         // 仅增加电机可用扭矩；重力、浮力、阻力及其反作用由物理世界结算。
-        val feedForward = (weight * min(0.0, slope * dir) + rolling + drag) * demand + reserve
+        // A high-centred hull may be pitched downhill but unable to roll under gravity.
+        // Keep launch torque until the tracks actually make progress in the requested direction.
+        val gravityShare = if (config.tracked) smooth(0.5, 2.0, speed * dir) else 1.0
+        val feedForward = (weight * min(0.0, slope * dir) * gravityShare + rolling + drag) * demand + reserve
         val forwardForce = max(0.0, mass * accel + feedForward)
         val forceRequest = forwardForce + turn * stallForce * 0.65
         val groundForce = min(input.gripLimitN.coerceAtLeast(0.0),

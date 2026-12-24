@@ -362,8 +362,7 @@
       "BarrelPitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",
       "PitchBone": "passengerWeaponStationPitch",
-      "Parent": "main",
-      "UnmannedLock": false
+      "Parent": "main"
     }
   ],
   "Physics": {

@@ -193,8 +193,7 @@
       "PitchBone": "barrel",
       "TurnSpeed": [12, 12],
       "BarrelPitchRange": [-45, 85],
-      "HasTurnSounds": false,
-      "UnmannedLock": false
+      "HasTurnSounds": false
     }
   ],
   "Physics": {

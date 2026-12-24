@@ -23,6 +23,19 @@ enum class WheelDrive {
     }
 }
 
+/** One continuous belt owns half the vehicle weight, even at a single guide contact. */
+internal class TrackGrip(private val sideWeightN: Double, private val roadWheels: Int) {
+    var contacts = 0
+        private set
+    fun clear() { contacts = 0 }
+    fun touch() { contacts++ }
+    fun loadAt(touching: Boolean) = if (!touching || contacts == 0) 0.0 else sideWeightN / contacts
+    // Bullet still limits motor torque by the local normal impulse. Increase only
+    // longitudinal friction at sparse contacts, bounded to avoid snagging a step.
+    val longitudinalScale get() = if (contacts == 0) 1f else
+        (roadWheels.toFloat() / contacts).coerceIn(1f, 3f)
+}
+
 /** One pass over the previous solve. Unloaded tyres cannot take traction from loaded ones. */
 internal class GroundContactBudget(count: Int, private val weightN: Double, private val friction: Float) {
     private val grip = DoubleArray(count)
@@ -65,11 +78,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         driveSlope = 0.0
     }
 
-    fun sample(
-        i: Int, body: PhysicsRigidBody, contact: SmoothTerrainContact, driven: Boolean,
-        staticLoadN: Double, suspension: ResolvedCornerSuspension?, travelM: Float, radiusM: Float,
-        forward: Vector3d, axle: Vector3d, floatSupport: Double,
-    ) {
+    private fun observeTerrain(contact: SmoothTerrainContact, forward: Vector3d): Double {
         if (contact.grounded) {
             terrainSupport = true
             // Opposing contact normals can cancel in the load-weighted slope on broken ground.
@@ -78,6 +87,23 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         val riser = contact.riserAgainst(forward.x, forward.z)
         minRiser = min(minRiser, riser)
         maxRiser = max(maxRiser, riser)
+        return if (contact.grounded) {
+            -(contact.lastGroundNormalX * forward.x + contact.lastGroundNormalZ * forward.z) /
+                hypot(forward.x, forward.z).coerceAtLeast(1e-6)
+        } else forward.y
+    }
+
+    fun sampleTrack(i: Int, contact: SmoothTerrainContact, forward: Vector3d, loadN: Double) {
+        // Individual roller slip and spring travel do not reduce continuous belt traction.
+        record(i, true, loadN, observeTerrain(contact, forward), 0.0, 0.0)
+    }
+
+    fun sample(
+        i: Int, body: PhysicsRigidBody, contact: SmoothTerrainContact, driven: Boolean,
+        staticLoadN: Double, suspension: ResolvedCornerSuspension?, travelM: Float, radiusM: Float,
+        forward: Vector3d, axle: Vector3d, floatSupport: Double,
+    ) {
+        val slope = observeTerrain(contact, forward)
         if (!contact.grounded && !body.isColliding) return record(i, driven, 0.0, 0.0, 0.0, 0.0)
         // Spring compression already reflects flotation. Only rigid stations need a buoyancy estimate.
         val normalLoad = if (suspension == null || suspension.rigid) {
@@ -85,10 +111,6 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         } else {
             ((travelM - suspension.restPositionM) * suspension.stiffnessNPerM).coerceIn(0.0, suspension.maxForceN)
         }
-        val slope = if (contact.grounded) {
-            -(contact.lastGroundNormalX * forward.x + contact.lastGroundNormalZ * forward.z) /
-                hypot(forward.x, forward.z).coerceAtLeast(1e-6)
-        } else forward.y
         // The hub velocity includes yaw: turning and counter-rotating tracks must not appear to slip.
         val v = body.getLinearVelocityDp(scratch)
         val road = v.x * forward.x + v.y * forward.y + v.z * forward.z

@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
+import com.atsuishio.superbwarfare.physics.ground.TrackGrip
 import com.atsuishio.superbwarfare.physics.ground.GroundRampProbe
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
@@ -120,6 +121,10 @@ internal class TrackedDriveModule(
     private var stepDt = 0.0
     private var elapsedSeconds = 0.0
     private val supportLoadN = totalVehicleMassKg * plan.gravity / plan.allWheels.count { it.isSprung }.coerceAtLeast(1)
+    private val leftGrip = TrackGrip(totalVehicleMassKg * plan.gravity * 0.5, plan.leftWheels.count { it.isSprung })
+    private val rightGrip = TrackGrip(totalVehicleMassKg * plan.gravity * 0.5, plan.rightWheels.count { it.isSprung })
+    private val beltContacts = BooleanArray(plan.allWheels.size)
+    private fun gripFor(side: WheelSide) = if (side == WheelSide.LEFT) leftGrip else rightGrip
     private var leftTravelM: Double = 0.0
     private var rightTravelM: Double = 0.0
     private var lastWheelTravelM: FloatArray = FloatArray(plan.allWheels.size)
@@ -323,9 +328,7 @@ internal class TrackedDriveModule(
 
         var anyGrounded = false
         var leftDistance = 0.0
-        var leftContacts = 0
         var rightDistance = 0.0
-        var rightContacts = 0
         var freeLeftSpeed = 0.0
         var freeRightSpeed = 0.0
         var leftTravelSum = 0.0
@@ -334,6 +337,8 @@ internal class TrackedDriveModule(
         var rightTravelCount = 0
 
         val wheelStates = ArrayList<WheelRenderState>(activeRigs.size)
+        leftGrip.clear()
+        rightGrip.clear()
         for (i in activeRigs.indices) {
             val rig = activeRigs[i]
             rig.terrainContact.flushStepObservation()
@@ -355,7 +360,13 @@ internal class TrackedDriveModule(
             } else 0f
             lastWheelTravelM[i] = travelM
 
-            val grounded = rig.terrainContact.grounded || rig.body.isColliding || (rig.plan.isSprung && !rig.body.isActive)
+            // A sleeping wheel alone is not a contact. Ignore a bare wall face,
+            // but keep support on a ledge even when the wheel also hits a riser.
+            val touching = rig.terrainContact.grounded || (rig.body.isColliding &&
+                abs(rig.terrainContact.riserAgainst(forward.x, forward.z)) < 0.55)
+            beltContacts[i] = touching
+            if (touching) gripFor(rig.plan.side).touch()
+            val grounded = touching || (rig.plan.isSprung && !rig.body.isActive)
             wheelGroundedCache[i] = grounded
             if (grounded) anyGrounded = true
 
@@ -365,20 +376,19 @@ internal class TrackedDriveModule(
             val relOmegaX = wAngX - hullAngX
             val linearMps = relOmegaX * rig.plan.contactRadiusM.toDouble()
             val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, hullRight, 0.0)
+            if (touching) {
+                if (rig.plan.side == WheelSide.LEFT) {
+                    leftDistance += travel
+                } else {
+                    rightDistance += travel
+                }
+            }
             if (rig.plan.isSprung && linearMps.isFinite()) {
                 if (rig.plan.side == WheelSide.LEFT) {
-                    if (grounded) {
-                        leftDistance += travel
-                        leftContacts++
-                    }
                     freeLeftSpeed += linearMps
                     leftTravelSum += travelM
                     leftTravelCount++
                 } else {
-                    if (grounded) {
-                        rightDistance += travel
-                        rightContacts++
-                    }
                     freeRightSpeed += linearMps
                     rightTravelSum += travelM
                     rightTravelCount++
@@ -389,11 +399,11 @@ internal class TrackedDriveModule(
         // Each belt shares a single phase with all of its wheels, including lifted ones.
         val output = driveOutput
         val differential = if (output != null) output.steering * output.pivotSpeedMps else 0.0
-        val leftRoad = leftDistance / leftContacts.coerceAtLeast(1)
-        val rightRoad = rightDistance / rightContacts.coerceAtLeast(1)
-        val dl = leftSpin.advance(stepDt, leftContacts > 0, leftRoad,
+        val leftRoad = leftDistance / leftGrip.contacts.coerceAtLeast(1)
+        val rightRoad = rightDistance / rightGrip.contacts.coerceAtLeast(1)
+        val dl = leftSpin.advance(stepDt, leftGrip.contacts > 0, leftRoad,
             freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential)
-        val dr = rightSpin.advance(stepDt, rightContacts > 0, rightRoad,
+        val dr = rightSpin.advance(stepDt, rightGrip.contacts > 0, rightRoad,
             freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential)
         val velocity = hull.getLinearVelocityDp(Vec3d())
         val lateral = abs(velocity.x * hullRight.x + velocity.y * hullRight.y + velocity.z * hullRight.z)
@@ -636,10 +646,7 @@ internal class TrackedDriveModule(
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
         contacts.clear()
         for ((i, rig) in activeRigs.withIndex()) {
-            val w = rig.plan
-            val load = if (w.isSprung) w.staticLoadN else supportLoadN
-            contacts.sample(i, rig.body, rig.terrainContact, true, load, w.suspension,
-                lastWheelTravelM[i], w.contactRadiusM, forward, axle, waterState.floatSupport)
+            contacts.sampleTrack(i, rig.terrainContact, forward, gripFor(rig.plan.side).loadAt(beltContacts[i]))
         }
         val powered = enginePowered && (driverSeated || debugDriveActive)
         val steerCmd = if (powered) requestedSteer else 0.0
@@ -660,9 +667,9 @@ internal class TrackedDriveModule(
                 forwardSpeedMps = forwardSpeedMps,
                 forwardSlopeSin = contacts.driveSlope,
                 stepContact = contacts.stepContact,
-                groundedFraction = contacts.groundedFraction,
+                groundedFraction = contacts.support,
                 groundSupport = contacts.support,
-                gripLimitN = contacts.gripLimitN,
+                gripLimitN = if (contacts.support > 0.0) contacts.gripLimitN else 0.0,
                 water = waterState,
                 dt = dtD,
             )
@@ -733,19 +740,21 @@ internal class TrackedDriveModule(
 
         for ((i, wheel) in activeRigs.withIndex()) {
             val wPlan = wheel.plan
-            // Leave longitudinal grip intact. Front/rear stations must slide across the arc when turning.
+            // Keep lateral scrub independent of the longitudinal boost at isolated contacts.
             val station = (wPlan.hubLocal.z - plan.hull.massCenter.z) / halfContactLength
             val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0, forwardSpeedMps)
-            if (wheel.lateralScale != scale || wheel.longitudinalScale != longitudinal) {
-                wheel.longitudinalScale = longitudinal
-                frictionAxes.y = longitudinal
-                frictionAxes.z = longitudinal
+            val grip = gripFor(wPlan.side)
+            val along = if (beltContacts[i]) longitudinal * grip.longitudinalScale else longitudinal
+            if (wheel.lateralScale != scale || wheel.longitudinalScale != along) {
+                wheel.longitudinalScale = along
+                frictionAxes.y = along
+                frictionAxes.z = along
                 wheel.lateralScale = scale
                 frictionAxes.x = scale
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             val spinMotor = wheel.joint.getRotationMotor(0)
-            val effectiveLoadN = if (wPlan.isSprung) wPlan.staticLoadN else supportLoadN
+            val effectiveLoadN = if (beltContacts[i]) grip.loadAt(true) else supportLoadN
             val sideTargetMps = if (wPlan.side == WheelSide.LEFT) leftTargetMps else rightTargetMps
             when {
                 parked -> {

@@ -58,6 +58,17 @@ class GroundDriveControllerTest {
         assertEquals(0.0, settle(reverse.copy(forwardSlopeSin = .707)).climb)
     }
 
+    @Test fun tiltedTracksRetainLaunchTorqueUntilMovingDownhill() {
+        for (direction in listOf(-1.0, 1.0)) {
+            val flat = forward.copy(throttle = direction, groundSupport = .5, groundedFraction = .5)
+            val tilted = flat.copy(forwardSlopeSin = -.707 * direction)
+            assertEquals(settle(flat).driveForceN, settle(tilted).driveForceN, 1e-5)
+            assertEquals(0.0, settle(tilted.copy(forwardSpeedMps = direction * 3.0)).driveForceN)
+            assertEquals(0.0, settle(tilted.copy(brake = true)).driveForceN)
+            assertEquals(0.0, settle(tilted.copy(gripLimitN = 0.0)).driveForceN)
+        }
+    }
+
     @Test fun `flat road remains power limited`() {
         for (speed in 1..20) {
             assertTrue(settle(forward.copy(forwardSpeedMps = speed.toDouble())).driveForceN *
