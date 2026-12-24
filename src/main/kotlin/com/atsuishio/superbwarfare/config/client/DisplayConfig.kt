@@ -15,6 +15,13 @@ object DisplayConfig {
     }
 
     @JvmField
+    val FORCE_VANILLA_FONT = buildClientConfig {
+        comment("Use the game's default font in all mod GUIs")
+        comment("开启后，模组内全部GUI都使用游戏默认字体")
+        define("force_vanilla_font", false)
+    }
+
+    @JvmField
     val ENABLE_DISPLAY_BOARD_GUN_CACHE = buildClientConfig {
         comment("Cache static guns and their attachments on display boards using SBM GPU meshes")
         comment("使用 SBM GPU 网格缓存洞洞板上的静态枪械与配件，可关闭以对比渲染性能")

@@ -1630,6 +1630,8 @@
   "config.superbwarfare.client.display.melee_hitbox_render": "近战判定体外框",
   "config.superbwarfare.client.display.melee_hitbox_render.des": "常显近战判定体外框（按 F3+B 也能显示）",
   "config.superbwarfare.client.display.anti_flash_mode": "防闪光模式",
+  "config.superbwarfare.client.display.force_vanilla_font": "强制原版字体",
+  "config.superbwarfare.client.display.force_vanilla_font.des": "开启后，模组内全部GUI都使用游戏默认字体",
   "config.superbwarfare.client.display.anti_flash_mode.des": "关闭可能导致光敏性癫痫的强烈闪光效果。",
   "config.superbwarfare.client.control": "控制配置",
   "config.superbwarfare.client.control.invert_aircraft_control": "飞行器俯仰反转",

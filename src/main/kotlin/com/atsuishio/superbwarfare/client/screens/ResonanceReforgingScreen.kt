@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.client.screens
 
+import com.atsuishio.superbwarfare.client.applyFontConfig
+import com.atsuishio.superbwarfare.client.guiFontFamily
 import com.atsuishio.superbwarfare.config.server.GunConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -158,6 +160,7 @@ class ResonanceReforgingScreen(private val tablePos: BlockPos, private val inven
         }
         val rebuilt = !doc.isCurrentGeneration(documentGeneration)
         if (rebuilt) {
+            doc.applyFontConfig()
             resetHoldStartedAt = 0L
             resetProgressStep = -1
             perkHoverTargets.clear()
@@ -575,7 +578,7 @@ class ResonanceReforgingScreen(private val tablePos: BlockPos, private val inven
     }
 
     private fun tooltipText(content: String, size: Double, foreground: String, leading: Double) = Text().apply {
-        fontFamily = "ResonanceUI, sans-serif"
+        fontFamily = guiFontFamily("ResonanceUI, sans-serif")
         fontSize = size
         fontWeight = 400
         lineHeight = leading

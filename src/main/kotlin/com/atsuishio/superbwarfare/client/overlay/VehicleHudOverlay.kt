@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.client.overlay
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.animation.AnimationTimer
+import com.atsuishio.superbwarfare.client.applyFontConfig
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Aircraft
@@ -77,6 +78,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
             generation = doc.refreshGeneration
         }
         Document.runWithContext(doc) {
+            doc.applyFontConfig()
             doc.update(player, vehicle, compatHeight)
             VehicleWeaponHud.update(doc, player, vehicle, screenWidth, screenHeight, compatHeight)
         }

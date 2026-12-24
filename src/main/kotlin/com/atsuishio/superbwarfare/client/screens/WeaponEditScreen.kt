@@ -1,6 +1,8 @@
 package com.atsuishio.superbwarfare.client.screens
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.client.applyFontConfig
+import com.atsuishio.superbwarfare.client.guiFontFamily
 import com.atsuishio.superbwarfare.client.tooltip.ClientAttachmentImageTooltip
 import com.atsuishio.superbwarfare.client.tooltip.component.AttachmentImageComponent
 import com.atsuishio.superbwarfare.config.server.GunConfig
@@ -587,6 +589,7 @@ class WeaponEditScreen(private val stack: ItemStack) : ApricityScreen(DOCUMENT_P
     private fun prepareDocument(doc: Document) {
         clearUiState()
         documentGeneration = doc.refreshGeneration
+        doc.applyFontConfig()
         doc.getElementById("title-mode")?.textContent = label("title")
         doc.getElementById("title-version")?.textContent = "v" + modVersion()
         prepareSharing(doc)
@@ -1666,7 +1669,7 @@ class WeaponEditScreen(private val stack: ItemStack) : ApricityScreen(DOCUMENT_P
     private data class TooltipRun(val text: Text, val left: Double, val width: Double)
 
     private fun tooltipText(style: Style, content: String = "") = Text().apply {
-        fontFamily = UI_FONT_FAMILY
+        fontFamily = guiFontFamily(UI_FONT_FAMILY)
         fontSize = TOOLTIP_FONT_SIZE
         fontWeight = if (style.isBold) 700 else 400
         lineHeight = TOOLTIP_LINE_HEIGHT.toDouble()

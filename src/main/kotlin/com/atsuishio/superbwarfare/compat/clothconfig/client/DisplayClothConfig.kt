@@ -24,6 +24,18 @@ object DisplayClothConfig {
         category.addEntry(
             entryBuilder
                 .startBooleanToggle(
+                    Component.translatable("config.superbwarfare.client.display.force_vanilla_font"),
+                    DisplayConfig.FORCE_VANILLA_FONT.get()
+                )
+                .setDefaultValue(DisplayConfig.FORCE_VANILLA_FONT.default)
+                .setSaveConsumer { DisplayConfig.FORCE_VANILLA_FONT.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.display.force_vanilla_font.des"))
+                .build()
+        )
+
+        category.addEntry(
+            entryBuilder
+                .startBooleanToggle(
                     Component.translatable("config.superbwarfare.client.display.enable_special_projectile_effects"),
                     DisplayConfig.ENABLE_SPECIAL_PROJECTILE_EFFECTS.get()
                 )
