@@ -10,7 +10,6 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
-import com.atsuishio.superbwarfare.physics.VehiclePhysics.renderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
 import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
 import net.minecraft.network.chat.Component
@@ -1387,6 +1386,8 @@ object VehiclePhysics {
         return sessions[entity]?.closed == false
     }
 
+    internal fun readyBody(entity: Entity) = sessions[entity]?.takeIf { it.ready && !it.closed }
+
     /** 仅当服务端原生刚体已挂接并正在发布位姿时为 true。 */
     fun hasBody(entity: Entity): Boolean =
         !entity.level().isClientSide && sessions[entity]?.ready == true
@@ -1394,7 +1395,7 @@ object VehiclePhysics {
     /** 服务端实体 tick 使用的最新完整根位姿；挂接前为 null。 */
     internal fun rootSample(entity: Entity): NativeRootSample? =
         if (entity.level().isClientSide) null
-        else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample
+        else readyBody(entity)?.currentSample
 
     fun isAvailable(): Boolean = true
 

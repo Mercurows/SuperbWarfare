@@ -2216,6 +2216,12 @@ object ClientEventHandler {
         val mode = fireModeInfo.mode
         val chargeConfig = fireModeInfo.chargeConfig()
         val singleShotMode = mode == FireMode.SEMI
+        if (data.usesContinuousFire(mode)) {
+            clientTimer.stop()
+            holdingFireKey = false
+            burstFireAmount = 0
+            return
+        }
 
         // 动作互斥：近战/副武器/换弹占用期间不开火。
         // 这里刻意放在最前面：被拒绝的入口不该产生任何副作用（包括后面的计时器推进）。

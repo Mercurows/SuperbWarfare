@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.data.gun
 import com.atsuishio.superbwarfare.data.ModColor
 import com.atsuishio.superbwarfare.data.Prop
 import com.atsuishio.superbwarfare.data.SingleOrList
+import com.atsuishio.superbwarfare.data.StringOrObject
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeAction
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeHitbox
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeSweep
@@ -83,6 +84,7 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         ammoCostPerShoot = int(GunProp.AMMO_COST_PER_SHOOT, ammoCostPerShoot),
         fuelPerAmmo = int(GunProp.FUEL_PER_AMMO, fuelPerAmmo),
         projectileAmount = int(GunProp.PROJECTILE_AMOUNT, projectileAmount),
+        fireAction = (diff[GunProp.FIRE_ACTION] as? FireActionInfo)?.let(::StringOrObject) ?: fireAction,
         projectilePenetrating = (diff[GunProp.PROJECTILE_PENETRATING] as? Boolean) ?: projectilePenetrating,
         aimAssist = int(GunProp.AIM_ASSIST, aimAssist),
         autoAim = (diff[GunProp.AUTO_AIM] as? Boolean) ?: autoAim,

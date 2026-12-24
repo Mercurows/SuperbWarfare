@@ -70,6 +70,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         gunItem(ModItems.AWM)
         gunItem(ModItems.IGLA_9K38)
         gunItem(ModItems.REPAIR_TOOL)
+        gunItem(ModItems.GRAVITY_GUN)
         gunItem(ModItems.QL_1031)
         gunItem(ModItems.SUPER_STAR_SHOOTER)
         gunItem(ModItems.REFORGING)

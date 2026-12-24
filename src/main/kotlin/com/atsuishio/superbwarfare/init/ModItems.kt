@@ -108,6 +108,7 @@ object ModItems {
 
     // @formatter:off
     @JvmField val REPAIR_TOOL = registerGun<RepairToolItem>()
+    @JvmField val GRAVITY_GUN = registerGun("gravity_gun") { GeoGunItem(Properties()) }
     @JvmField val TASER = registerGun("taser") { GeoGunItem(Properties()) }
     @JvmField val GLOCK_17 = registerGun("glock_17") { GeoGunItem(Properties()) }
     @JvmField val GLOCK_18 = registerGun("glock_18") { GeoGunItem(Properties().rarity(Rarity.RARE)) }

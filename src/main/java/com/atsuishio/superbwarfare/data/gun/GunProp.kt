@@ -225,6 +225,9 @@ class GunProp<T, R>(
             complexProp(DefaultGunData::availableFireModes) { it.list.map { l -> l.value } }
 
         @JvmField
+        val FIRE_ACTION = complexProp(DefaultGunData::fireAction) { it?.value }
+
+        @JvmField
         val MAGAZINE = GunProp(
             DefaultGunData::magazine,
             { it.firstOrNull() ?: 0 },

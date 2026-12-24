@@ -92,6 +92,9 @@ object ClientRenderHandler {
 
     private var muzzleDirectionTime: Long = 0L
 
+    var muzzleOffset: Vec3? = null
+        get() = field?.takeIf { muzzleDirection != null && System.nanoTime() - muzzleDirectionTime <= DIRECTION_TTL }
+
     var muzzleDirection: Vec3? = null
         set(value) {
             field = value

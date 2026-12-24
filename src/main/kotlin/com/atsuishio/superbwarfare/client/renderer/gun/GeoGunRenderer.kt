@@ -2319,9 +2319,9 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             Vector3f(adjusted.x.toFloat(), adjusted.y.toFloat(), adjusted.z.toFloat())
         )
         localPlayer?.takeIf { localFirstPersonHand == InteractionHand.MAIN_HAND }?.let { holder ->
-            val worldPos = Minecraft.getInstance().gameRenderer.mainCamera.position.add(
-                Vec3(offset.x.toDouble(), offset.y.toDouble(), offset.z.toDouble())
-            )
+            val muzzleOffset = Vec3(offset.x.toDouble(), offset.y.toDouble(), offset.z.toDouble())
+            ClientRenderHandler.muzzleOffset = muzzleOffset
+            val worldPos = Minecraft.getInstance().gameRenderer.mainCamera.position.add(muzzleOffset)
             val worldDir = ClientRenderHandler.muzzleDirection ?: holder.lookAngle
             GunMuzzleLightHandler.sample(holder, ActiveGun.stackOf(holder), worldPos, worldDir)
         }

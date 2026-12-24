@@ -5,9 +5,7 @@ import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
 import com.atsuishio.superbwarfare.data.attachment.AttachmentMountBone
 import com.atsuishio.superbwarfare.data.attachment.AttachmentRenderMode
 import com.atsuishio.superbwarfare.data.attachment.AttachmentSlots
-import com.atsuishio.superbwarfare.data.gun.DefaultGunData
-import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.data.gun.RightClickAction
+import com.atsuishio.superbwarfare.data.gun.*
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeEffectBehavior
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeEffectSpec
 import com.atsuishio.superbwarfare.data.gun.melee.MeleeHitboxType
@@ -159,7 +157,19 @@ object DataValidator {
                     entry.value.primary.type
                 }
 
-                decoded.fireModes.size
+                for (mode in decoded.fireModes) {
+                    if (mode.mode != FireMode.CONTINUOUS && mode.mode != FireMode.AUTO) continue
+                    val action = mode.override?.get("FireAction")?.let {
+                        STRICT.decodeFromJsonElement(serializer<StringOrObject<FireActionInfo>>(), it).value
+                    } ?: decoded.fireAction?.value
+                    if (mode.mode == FireMode.CONTINUOUS && action == null &&
+                        decoded.ammoConsumers.none { it.value.override?.containsKey("FireAction") == true }
+                    ) {
+                        warn("AvailableFireModes[${mode.name}]: missing FireAction")
+                    } else if (action != null && !ContinuousFire.isRegistered(action.type)) {
+                        warn("AvailableFireModes[${mode.name}]: unknown FireAction.Type '${action.type}'")
+                    }
+                }
                 decoded.availablePerks()
                 validateAvailableAttachments(decoded, warn)
                 validateAttachmentConflicts(decoded, warn)

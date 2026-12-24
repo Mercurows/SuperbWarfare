@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 
 /**
- * 寮€鐏寜閿寜涓?鏉惧紑鏃剁殑澶勭悊
+ * 开火按键按下/松开时的处理
  */
 @RegisterPacket
 @Serializable
@@ -26,12 +26,13 @@ data class FireKeyMessage(val type: Int, val power: Double, val zoom: Boolean) :
         val stack = ActiveGun.stackOf(player)
         if (stack.item !is GunItem) return
         val data = from(stack)
+        if (data.usesContinuousFire()) return
 
         if (type == 0) {
-            // 鎸変笅寮€鐏?
+            // 按下开火
             data.item.onFireKeyPress(data, player, zoom)
         } else if (type == 1) {
-            // 鏉惧紑寮€鐏?
+            // 松开开火
             data.item.onFireKeyRelease(data, player, power, zoom)
             queueServerWork(4) { handleGunBolt(player, stack) }
         }

@@ -8,6 +8,9 @@ enum class RightClickAction {
     @SerialName("Aim")
     AIM,
 
+    @SerialName("Modifier")
+    MODIFIER,
+
     @SerialName("HeavyStrike")
     HEAVY_STRIKE,
 

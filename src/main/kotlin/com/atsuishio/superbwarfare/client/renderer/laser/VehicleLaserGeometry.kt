@@ -3,13 +3,10 @@ package com.atsuishio.superbwarfare.client.renderer.laser
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.data.gun.LaserEffectInfo
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.client.renderer.RenderType
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4f
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.*
 
 /** Stateless renderer. Positions are already camera-relative; matrix contains only the view rotation. */
 object VehicleLaserGeometry {
@@ -18,6 +15,7 @@ object VehicleLaserGeometry {
     fun draw(
         buffers: MultiBufferSource, matrix: Matrix4f, start: Vec3, end: Vec3, up: Vec3,
         fx: LaserEffectInfo, age: Float, remaining: Float, impact: Boolean, muzzle: Boolean, quality: Int,
+        renderType: RenderType = ModRenderTypes.REFORGING_GLOW,
     ) {
         if (!fx.enabled || remaining <= 0f || age < 0f) return
         val delta = end.subtract(start)
@@ -57,7 +55,7 @@ object VehicleLaserGeometry {
         val body = color(fx.color)
         val tip = fx.endColor?.let(::color) ?: body
         val glow = fx.glowColor?.let(::color)
-        val geometry = LaserBeamGeometry(buffers.getBuffer(ModRenderTypes.REFORGING_GLOW), matrix)
+        val geometry = LaserBeamGeometry(buffers.getBuffer(renderType), matrix)
         with(geometry) {
             if (fx.mode == "WavePulse") {
                 wavePulse(start, forward, length, right, vertical, radius, minOf(halfWidth, halfHeight),

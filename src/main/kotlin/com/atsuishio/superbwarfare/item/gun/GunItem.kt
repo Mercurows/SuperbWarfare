@@ -503,6 +503,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
      * 判断武器能否开火
      */
     open fun canShoot(data: GunData, shooter: Entity?): Boolean {
+        if (data.usesContinuousFire()) return false
         if (isBroken(data.stack())) return false
         return data.get(GunProp.PROJECTILE_AMOUNT) > 0
                 && !data.overHeat.get()

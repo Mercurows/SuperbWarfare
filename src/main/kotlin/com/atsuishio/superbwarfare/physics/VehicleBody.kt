@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.api.physicsLevelOrNull
 import cn.solarmoon.spark_core.api.scheduleChunkLoad
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
+import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.body.owner
 import cn.solarmoon.spark_core.physics.body.stateOf
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
@@ -124,6 +125,16 @@ internal class VehicleBody private constructor(
     val attachedNative: Boolean get() = attached
     val currentStatus: String get() = status
     val currentSample: NativeRootSample get() = sample
+    val localCenter = hullPlan?.massCenter?.let { Vec3(it.x, it.y, it.z) } ?: Vec3.ZERO
+    @Volatile var grip: VehicleGrip? = null
+    fun clipHull(start: Vec3, end: Vec3): Vec3? {
+        val plan = hullPlan ?: return null
+        val pose = currentSample
+        val center = pose.position.add(pose.rotation.rotate(localCenter))
+        if (start.distanceTo(center) > start.distanceTo(end) + plan.boundingRadius) return null
+        return plan.clipHull(pose, start, end)
+    }
+
     val hullBoxCount: Int get() = hullPlan?.boxes?.size ?: 0
     val bodyCount: Int get() = if (attached) 1 + modules.sumOf { it.extraBodyCount } else 0
     val jointCount: Int get() = if (attached) modules.sumOf { it.extraJointCount } else 0
@@ -242,6 +253,12 @@ internal class VehicleBody private constructor(
                 for (module in modules) {
                     subscriptions += module.onAttachedOnPhysicsThread(physics, built.hull, hull, stepProvider, wakeAll)
                 }
+                subscriptions += built.hull.onPrePhysicsTick {
+                    if (!closed) grip?.let {
+                        if (!built.hull.isActive) wakeAll()
+                        it.step(built.hull, massKg.toDouble(), stepProvider().toDouble())
+                    }
+                }
                 subscriptions += built.hull.onPostPhysicsTick {
                     capture(built, hull, physics.tickCount.toLong(), wakeAll, stepProvider())
                 }
@@ -297,6 +314,7 @@ internal class VehicleBody private constructor(
 
     /** 释放原生所有权；可幂等重复调用（覆盖 `VehicleEntity.remove` / `onRemovedFromWorld` / `LevelEvent.Unload`）。 */
     fun close() {
+        grip = null
         val assembly: NativeAssemblySet
         val physics: PhysicsLevel?
         synchronized(lifecycleLock) {
