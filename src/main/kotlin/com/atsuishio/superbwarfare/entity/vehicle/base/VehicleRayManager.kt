@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.entity.vehicle.base
 
 import com.atsuishio.superbwarfare.api.event.VehicleRayEvent
+import com.atsuishio.superbwarfare.config.server.ExplosionConfig
+import com.atsuishio.superbwarfare.config.server.ProjectileConfig
+import com.atsuishio.superbwarfare.tools.TerrainVoxelDestruction
 import com.atsuishio.superbwarfare.tools.postEvent
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.gun.ShootParameters
@@ -12,8 +15,11 @@ import com.atsuishio.superbwarfare.entity.multipartRoot
 import com.atsuishio.superbwarfare.entity.projectile.BeamCollision
 import com.atsuishio.superbwarfare.entity.projectile.BeamTraceContext
 import com.atsuishio.superbwarfare.entity.projectile.BeamPlayerCache
+import net.minecraft.core.BlockPos
+import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 
@@ -93,21 +99,62 @@ internal class VehicleRayManager(private val vehicle: VehicleEntity) {
             }
             val end = origin.add(direction.scale(data.get(GunProp.RANGE).toDouble()))
             val level = shot.level
-            val block = level.clip(ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle))
+            var block = level.clip(ClipContext(origin, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, vehicle))
             val rectangle = ray.shape == "Rectangle" && ray.width > 0.0
             val transform = if (rectangle && bone.isNotEmpty()) vehicle.getBoneTransform(bone, 1f) else null
-            val trace = BeamTraceContext(vehicle, shot.shooter, origin, block.location, ray.width,
-                height = if (rectangle) ray.height ?: ray.width else null,
-                up = transform?.let { Vec3(it.m10(), it.m11(), it.m12()) } ?: Vec3(0.0, 1.0, 0.0),
-                rotation = ray.rotation, compensatePlayers = ray.compensatePlayers && shot.shooter is ServerPlayer,
-                playerCache = if (ray.compensatePlayers && shot.shooter is ServerPlayer) playerCache else null,
-                extraObbMargin = 8.0)
-            val entity = BeamCollision.nearest(trace) {
-                val root = it.multipartRoot
-                it.isAlive && root.isAlive && !root.isSpectator && root !== vehicle && root !== shot.shooter &&
-                    !root.isPassengerOfSameVehicle(vehicle)
-            }?.takeIf { block.type == HitResult.Type.MISS ||
-                origin.distanceToSqr(it.axis) < origin.distanceToSqr(block.location) }
+            // 在当前光束有效终点前检测最近实体目标（烧蚀穿墙后也会复用该函数重检墙后目标）
+            fun traceNearestEntity(beamEnd: Vec3, blockHit: BlockHitResult) =
+                BeamCollision.nearest(
+                    BeamTraceContext(
+                        vehicle, shot.shooter, origin, beamEnd, ray.width,
+                        height = if (rectangle) ray.height ?: ray.width else null,
+                        up = transform?.let { Vec3(it.m10(), it.m11(), it.m12()) } ?: Vec3(0.0, 1.0, 0.0),
+                        rotation = ray.rotation, compensatePlayers = ray.compensatePlayers && shot.shooter is ServerPlayer,
+                        playerCache = if (ray.compensatePlayers && shot.shooter is ServerPlayer) playerCache else null,
+                        extraObbMargin = 8.0
+                    )
+                ) {
+                    val root = it.multipartRoot
+                    it.isAlive && root.isAlive && !root.isSpectator && root !== vehicle && root !== shot.shooter &&
+                        !root.isPassengerOfSameVehicle(vehicle)
+                }?.takeIf {
+                    blockHit.type == HitResult.Type.MISS ||
+                        origin.distanceToSqr(it.axis) < origin.distanceToSqr(blockHit.location)
+                }
+
+            var entity = traceNearestEntity(block.location, block)
+            // 仅在伤害生效帧、未先命中近处实体且撞击方块时尝试微体素光束烧蚀
+            if (apply && entity == null && block.type == HitResult.Type.BLOCK) {
+                // 爆炸型光束（如歼灭者）复用爆炸破坏开关，普通激光（如激光塔）复用弹丸破坏方块开关并排除零伤害光束
+                val canAblate = if (ray.impact == "Blast") {
+                    ExplosionConfig.EXPLOSION_DESTROY.get() &&
+                        ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() &&
+                        data.get(GunProp.EXPLOSION_DESTROY)
+                } else {
+                    ProjectileConfig.PROJECTILE_DESTROY_BLOCKS.get() && data.get(GunProp.DAMAGE) > 0.0
+                }
+                if (canAblate) {
+                    val radius = (if (ray.width > 0.0) ray.width * 0.5 else 0.12).toFloat()
+                    val budget = TerrainVoxelDestruction.computeBeamEnergyBudget(
+                        damage = data.get(GunProp.DAMAGE).toFloat(),
+                        sustained = sustained
+                    )
+                    // 爆炸型高能炮束带轻微边缘毛刺，普通激光保持平整切口
+                    val roughness = if (ray.impact == "Blast") 0.15f else 0f
+                    val ablation = TerrainVoxelDestruction.ablateBeam(level, origin, end, radius, budget, roughness)
+                    if (ablation.carved) {
+                        val revDir = origin.subtract(end)
+                        // 若整段掩体已被完全烧穿，则构造射程末端的 MISS 结果以驱动光束视觉延伸
+                        block = ablation.stopBlockHit ?: BlockHitResult.miss(
+                            ablation.endPosition,
+                            Direction.getNearest(revDir.x, revDir.y, revDir.z),
+                            BlockPos.containing(ablation.endPosition)
+                        )
+                        // 本 tick 烧穿掩体后立即检测后方暴露目标
+                        entity = traceNearestEntity(ablation.endPosition, block)
+                    }
+                }
+            }
             val hit = entity ?: block
             val sample = if (age == 0) shot else shot.copy(shootPosition = origin, shootDirection = direction)
             postEvent(VehicleRayEvent.Updated(context, age, sample, hit))

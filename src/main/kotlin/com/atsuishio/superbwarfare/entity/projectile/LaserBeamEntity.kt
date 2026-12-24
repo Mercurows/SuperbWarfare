@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.projectile
 
+import com.atsuishio.superbwarfare.config.server.ProjectileConfig
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.multipartRoot
@@ -13,6 +14,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
@@ -117,9 +119,39 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
         val direction = deltaMovement.normalize()
         val end = position().add(direction.scale(range.coerceAtLeast(0.0)))
         val hit = level().clip(ClipContext(position(), end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+        var resolvedEnd = hit.location
         blockImpact = hit.takeIf { it.type == HitResult.Type.BLOCK }
         hitBlock = blockImpact != null
-        val offset = hit.location.subtract(position())
+
+        val serverLevel = level() as? ServerLevel
+        // 非爆炸型手持/高能激光复用 PROJECTILE_DESTROY_BLOCKS 开关，排除零伤害（如治疗/标记）光束
+        if (serverLevel != null &&
+            hit.type == HitResult.Type.BLOCK &&
+            ProjectileConfig.PROJECTILE_DESTROY_BLOCKS.get() &&
+            damageValue > 0f
+        ) {
+            // 按单发能量预算沿光束路径进行平整烧蚀，若切穿掩体则更新终点，使随后的 fireBeam() 可命中墙后目标
+            val budget = TerrainVoxelDestruction.computeBeamEnergyBudget(
+                damage = damageValue,
+                sustained = false,
+                power = power
+            )
+            val ablation = TerrainVoxelDestruction.ablateBeam(
+                level = serverLevel,
+                origin = position(),
+                maxEnd = end,
+                beamRadius = beamRadius.toFloat(),
+                energyBudget = budget,
+                roughness = 0f
+            )
+            if (ablation.carved) {
+                resolvedEnd = ablation.endPosition
+                blockImpact = ablation.stopBlockHit
+                hitBlock = ablation.stoppedInSolid
+            }
+        }
+
+        val offset = resolvedEnd.subtract(position())
         endX = offset.x.toFloat()
         endY = offset.y.toFloat()
         endZ = offset.z.toFloat()

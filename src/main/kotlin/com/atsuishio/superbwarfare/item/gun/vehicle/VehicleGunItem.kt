@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.item.gun.vehicle
 
+import cn.solarmoon.spark_core.api.terrain.TerrainVoxelDamage
 import com.atsuishio.superbwarfare.data.PMC
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.gun.GunData
@@ -108,8 +109,10 @@ open class VehicleGunItem : GunItem(Properties()) {
                         .damage(data.get(GunProp.EXPLOSION_DAMAGE).toFloat()).radius(radius)
                         .penetrationRatio(data.get(GunProp.EXPLOSION_PENETRATION_RATIO).toFloat())
                         .attacker(actor).position(pos).explode()
+                    // 若该方块已被光束烧蚀出微体素空洞，则跳过兜底整块破坏，保留微体素切口细节
                     if (hit is BlockHitResult && ExplosionConfig.EXPLOSION_DESTROY.get() &&
                         ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() &&
+                        !TerrainVoxelDamage.hasDamage(level, hit.blockPos) &&
                         level.getBlockState(hit.blockPos).getDestroySpeed(level, hit.blockPos) >= 0f) {
                         level.destroyBlock(hit.blockPos, true)
                     }

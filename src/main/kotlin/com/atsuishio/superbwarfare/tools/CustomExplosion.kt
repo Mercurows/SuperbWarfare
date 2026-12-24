@@ -240,21 +240,37 @@ open class CustomExplosion(
         val reach = blockDestructionRadius?.toDouble() ?: (0.6 * radius)
         val verticalReach = if (blockDestructionRadius != null || sphericalBlockDestruction)
             reach / sqrt(verticalScale) else 0.3 * radius
+        // 巨型/长时程爆炸（如 Mk84、核弹）直接跳过微体素外圈削切，避免单次冲击写满区块上限
+        val enableVoxelCarving = reach <= TerrainVoxelDestruction.MAX_EXPLOSION_VOXEL_REACH &&
+            blockDestructionDurationTicks == null
+        // 启用微体素削切时，游标向外多扫描一层薄壳，用来给弹坑唇边削出参差凹口
+        val scanReach = if (enableVoxelCarving) reach + TerrainVoxelDestruction.EXPLOSION_RIM_EXTENSION else reach
+        val scanVerticalReach = if (enableVoxelCarving) {
+            verticalReach + TerrainVoxelDestruction.EXPLOSION_RIM_VERTICAL_EXTENSION
+        } else verticalReach
         val cursor = ExplosionBlockCursor(
-            x, y, z, reach, 1.0,
-            maxOf(level.minBuildHeight, ceil(y - verticalReach - 0.5 - 1e-9).toInt()),
-            minOf(level.maxBuildHeight - 1, floor(y + verticalReach - 0.5 + 1e-9).toInt())
+            x, y, z, scanReach, 1.0,
+            maxOf(level.minBuildHeight, ceil(y - scanVerticalReach - 0.5 - 1e-9).toInt()),
+            minOf(level.maxBuildHeight - 1, floor(y + scanVerticalReach - 0.5 + 1e-9).toInt())
         )
-        val aabb = AABB(x - reach, y - verticalReach, z - reach, x + reach, y + verticalReach, z + reach)
+        val aabb = AABB(
+            x - scanReach, y - scanVerticalReach, z - scanReach,
+            x + scanReach, y + scanVerticalReach, z + scanReach
+        )
         // Resolve physics-body transforms on the worker's first tick, not on the detonation call stack.
         val ships by lazy {
             if (ValkyrienSkiesCompat.hasMod()) ValkyrienSkiesCompat.ShipTransformCache.create(level, aabb) else null
         }
         val random = level.random
         val startTick = level.gameTime
-        val travelTicks = blockDestructionDurationTicks ?: ceil(reach).toInt().coerceAtLeast(1)
+        val travelTicks = blockDestructionDurationTicks ?: ceil(scanReach).toInt().coerceAtLeast(1)
+        val origin = Vec3(x, y, z)
+        // 基于爆心坐标生成稳定空间种子，确保跨 tick 分批雕刻的弹坑毛刺连续一致
+        val voxelSeed = TerrainVoxelDestruction.deterministicSeed(x, y, z, 0xE10)
         val task = object : Runnable {
             private var lastTick = Long.MIN_VALUE
+            /** 本次爆炸累计已参与微体素削切的方块数（受 MAX_EXPLOSION_VOXEL_BLOCKS 上限约束）。 */
+            private var voxelCarvedCount = 0
 
             override fun run() {
                 if (serverLevel.server.isStopped) return
@@ -272,6 +288,7 @@ open class CustomExplosion(
                 var destroyed = 0
                 var budgetChecks = 0
                 val batch = ArrayList<BlockPos>(8)
+                val carveRadii = if (enableVoxelCarving) HashMap<BlockPos, Float>(32) else null
                 var chunkX = Int.MIN_VALUE
                 var chunkZ = Int.MIN_VALUE
                 var chunk: LevelChunk? = null
@@ -282,7 +299,7 @@ open class CustomExplosion(
                     }
                 }
                 val elapsed = (level.gameTime - startTick + 1).coerceAtLeast(1)
-                val frontier = (reach * elapsed / travelTicks).coerceAtMost(reach)
+                val frontier = (scanReach * elapsed / travelTicks).coerceAtMost(scanReach)
                 val maxShell = (ceil(frontier).toInt() - 1).coerceAtLeast(0)
                 val complete = cursor.visit(
                     maxSteps = 65536,
@@ -300,7 +317,17 @@ open class CustomExplosion(
                         }
                         legacy * 1.2
                     }
-                    if (blockDistanceSquared >= effectiveRadius * effectiveRadius) return@visit
+                    val effectiveRadiusSq = effectiveRadius * effectiveRadius
+                    val inCore = blockDistanceSquared < effectiveRadiusSq
+                    // 处于整块破坏半径之外的外圈过渡唇边：仅在启用微体素削切且未达方块上限时放行
+                    val ellipsoidalDist = if (!inCore) {
+                        if (!enableVoxelCarving || voxelCarvedCount >= TerrainVoxelDestruction.MAX_EXPLOSION_VOXEL_BLOCKS) {
+                            return@visit
+                        }
+                        val d = sqrt(blockDistanceSquared)
+                        if (d >= effectiveRadius + TerrainVoxelDestruction.EXPLOSION_RIM_EXTENSION) return@visit
+                        d
+                    } else 0.0
                     val worldPos = BlockPos(sample.x, sample.y, sample.z)
                     if (!level.isInWorldBounds(worldPos)) return@visit
                     val actualPos = ships?.toShipSpace(worldPos) ?: worldPos
@@ -324,17 +351,55 @@ open class CustomExplosion(
                     if (resistance < 0f) return@visit
                     if (state.soundType === SoundType.METAL || state.soundType === SoundType.COPPER ||
                         state.soundType === SoundType.NETHERITE_BLOCK) resistance *= 3f
-                    val falloff = (1.0 - blockDistanceSquared / (effectiveRadius * effectiveRadius)).coerceIn(0.0, 1.0)
-                    val force = (radius * (0.25f + random.nextFloat() * 0.15f) * 0.02f * damage * falloff).toFloat()
-                    if (force > resistance && damageCalculator.shouldBlockExplode(
-                            this@CustomExplosion, level, actualPos, state, force
-                        )) {
-                        batch.add(actualPos.immutable())
-                        destroyed++
-                        if (batch.size >= 8) flush()
+                    val baseForce = radius * (0.25f + random.nextFloat() * 0.15f) * 0.02f * damage
+                    if (inCore) {
+                        val falloff = (1.0 - blockDistanceSquared / effectiveRadiusSq).coerceIn(0.0, 1.0)
+                        val force = (baseForce * falloff).toFloat()
+                        if (force > resistance && damageCalculator.shouldBlockExplode(
+                                this@CustomExplosion, level, actualPos, state, force
+                            )) {
+                            batch.add(actualPos.immutable())
+                            destroyed++
+                            if (batch.size >= 8) flush()
+                        } else if (carveRadii != null && actualPos == worldPos &&
+                            voxelCarvedCount < TerrainVoxelDestruction.MAX_EXPLOSION_VOXEL_BLOCKS &&
+                            damageCalculator.shouldBlockExplode(this@CustomExplosion, level, actualPos, state, force)
+                        ) {
+                            // 核心区内未被整块摧毁的高抗性/边缘方块（排除 VS 船坞坐标方块），按冲量比例削出朝向爆心的凹坑
+                            val carveR = TerrainVoxelDestruction.computeExplosionCarveRadius(
+                                x, y, z, actualPos.x, actualPos.y, actualPos.z, force, resistance
+                            )
+                            if (carveR != null) {
+                                carveRadii[actualPos.immutable()] = carveR
+                                voxelCarvedCount++
+                            }
+                        }
+                    } else if (carveRadii != null && actualPos == worldPos &&
+                        voxelCarvedCount < TerrainVoxelDestruction.MAX_EXPLOSION_VOXEL_BLOCKS
+                    ) {
+                        // 弹坑外圈薄壳唇边（同样排除 VS 船只方块）：使用平滑衰减的等效唇边力削出参差边缘
+                        val lipForce = TerrainVoxelDestruction.computeOuterLipForce(
+                            baseForce, ellipsoidalDist, effectiveRadius
+                        )
+                        if (lipForce > 0f && damageCalculator.shouldBlockExplode(
+                                this@CustomExplosion, level, actualPos, state, lipForce
+                            )
+                        ) {
+                            val carveR = TerrainVoxelDestruction.computeExplosionCarveRadius(
+                                x, y, z, actualPos.x, actualPos.y, actualPos.z, lipForce, resistance
+                            )
+                            if (carveR != null) {
+                                carveRadii[actualPos.immutable()] = carveR
+                                voxelCarvedCount++
+                            }
+                        }
                     }
                 }
+                // 先提交整块破坏再执行外圈微体素削切，使 Spark-Core 的悬空碎片修剪能正确感知新形成的空气核心
                 flush()
+                if (carveRadii != null && carveRadii.isNotEmpty()) {
+                    TerrainVoxelDestruction.carveExplosionRimBatch(serverLevel, origin, carveRadii, voxelSeed)
+                }
                 if (!complete) Mod.queueServerWork(1, this)
             }
         }

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.item.gun
 
+import cn.solarmoon.spark_core.api.terrain.TerrainVoxelDamage
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.api.event.ShootEvent
 import com.atsuishio.superbwarfare.capability.energy.ItemEnergyProvider
@@ -1371,7 +1372,8 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
         pos: Vec3
     ) {
         val blockPos = result.blockPos
-        if (target == null) {
+        // 已有微体素损伤的方块不再贴平面弹孔贴花，避免贴花浮空在凹坑/穿孔上方
+        if (target == null && !TerrainVoxelDamage.hasDamage(level, blockPos)) {
             val bulletDecalOption = BulletDecalOption(result.direction, blockPos)
             ParticleTool.sendParticle(
                 level,

@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.resource.model.ProjectileModelReloadListener
 import com.atsuishio.superbwarfare.tools.CustomExplosion
+import com.atsuishio.superbwarfare.tools.TerrainVoxelDestruction
 import com.atsuishio.superbwarfare.tools.forceHurt
 import com.atsuishio.superbwarfare.tools.sendPacketTo
 import net.minecraft.server.level.ServerLevel
@@ -46,16 +47,11 @@ open class SmallCannonShellEntity(type: EntityType<out SmallCannonShellEntity>, 
     }
 
     override fun afterHitBlock(result: BlockHitResult) {
-        val resultPos = result.blockPos
-        if (this.level() is ServerLevel && !isInSafeTicks()) {
-            val hardness = this.level().getBlockState(resultPos).block.defaultDestroyTime()
-            if (hardness != -1f) {
-                if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
-                    val destroy = Math.random() < (1.0 - (hardness / 50.0)).coerceIn(0.1, 1.0)
-                    if (destroy) {
-                        this.level().destroyBlock(resultPos, true)
-                    }
-                }
+        val serverLevel = this.level() as? ServerLevel
+        if (serverLevel != null && !isInSafeTicks()) {
+            // 机炮命中：沿入射方向雕刻紧凑微体素弹坑替代旧版随机整块破坏，连射累积可自然触发崩塌拆块
+            if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
+                TerrainVoxelDestruction.carveAutocannonImpact(serverLevel, result, this.deltaMovement)
             }
             this.causeExplode(result.getLocation(), false)
         }

@@ -173,6 +173,9 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
 
     private var isFastMoving = false
 
+    /** 穿甲弹穿出墙体背面已直接重设位置时，本 tick 跳过叠加位移以避免略过墙后紧邻目标。 */
+    protected var skipNextPositionAdvance: Boolean = false
+
     var exploded: Boolean = false
 
     constructor(entityType: EntityType<out ThrowableItemProjectile>, level: Level) : super(entityType, level)
@@ -396,10 +399,13 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
     open fun projectileMove(level: Level) {
         // 客户端位置由 ClientMotionSyncMessage 每 tick 同步，不再自行推算
 
+        val skipMove = this.skipNextPositionAdvance
+        this.skipNextPositionAdvance = false
+
         val vec = this.deltaMovement
-        val posX = this.x + vec.x
-        val posY = this.y + vec.y
-        val posZ = this.z + vec.z
+        val posX = if (skipMove) this.x else this.x + vec.x
+        val posY = if (skipMove) this.y else this.y + vec.y
+        val posZ = if (skipMove) this.z else this.z + vec.z
         // 更新朝向（在 deltaMovement 可能被 onHit/反弹 修改之后）
         this.updateRotation()
 

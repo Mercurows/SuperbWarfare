@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes.causeProjectileHitDamage
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.tools.ParticleTool
+import com.atsuishio.superbwarfare.tools.TerrainVoxelDestruction
 import com.atsuishio.superbwarfare.tools.TraceTool
 import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.BlockPos
@@ -142,80 +143,33 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
             this.discard()
         } else {
             if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
-                // AP穿透：沿入射线遍历方块，从近到远执行破坏并消耗穿甲值
-                // 穿甲值不足以破坏下一个方块或检测到的方块为不可破坏的方块时停止
-                val direction = deltaMovement.normalize()
-                var rayPos = result.location.add(direction.scale(0.01))
-                val processedBlocks = mutableSetOf<BlockPos>()
+                // AP 火箭微体素连续穿深：孔径略大于主炮穿甲弹，同样支持紧致入孔 + 背面扩口与块内盲孔截停
+                val pen = TerrainVoxelDestruction.penetrateArmor(
+                    level = level,
+                    hitLocation = result.location,
+                    direction = deltaMovement,
+                    durability = durability,
+                    entryRadius = 0.18f,
+                    exitRadius = 0.34f,
+                    onTraverseBlock = { pos -> ParticleTool.cannonHitParticles(level, Vec3.atCenterOf(pos)) }
+                )
+                // 按实际穿透的实心厚度衰减速度、直击伤害与装药威力
+                durability = pen.remainingDurability
+                val retain = pen.speedAndDamageRetention
+                deltaMovement = deltaMovement.scale(retain)
+                setDamage((damageValue * retain).toFloat())
+                setExplosionDamage((explosionDamageValue * retain).toFloat())
+                setExplosionRadius((explosionRadiusValue * retain).toFloat())
 
-                for (step in 0..<30) {
-                    if (durability <= 0) {
-                        causeExplode(rayPos)
-                        discard()
-                        return
-                    }
-
-                    val blockPos = BlockPos.containing(rayPos)
-
-                    if (!processedBlocks.add(blockPos)) {
-                        rayPos = rayPos.add(direction.scale(0.5))
-                        continue
-                    }
-
-                    val blockState = level.getBlockState(blockPos)
-                    val hardness = blockState.block.defaultDestroyTime()
-
-                    // 不可破坏的方块，停止穿透并爆炸
-                    if (hardness == -1f) {
-                        causeExplode(rayPos)
-                        discard()
-                        return
-                    }
-
-                    // 跳过空气
-                    if (blockState.isAir) {
-                        rayPos = rayPos.add(direction.scale(0.5))
-                        continue
-                    }
-
-                    // 计算穿甲消耗
-                    var cost = 0
-                    if (blockState.canOcclude() || blockState.soundType == SoundType.GLASS) {
-                        cost += 5 + hardness.toInt()
-                    }
-                    if (blockState.soundType == SoundType.STONE) {
-                        cost += 5
-                    }
-                    if (blockState.soundType == SoundType.METAL || blockState.soundType == SoundType.COPPER || blockState.soundType == SoundType.NETHERITE_BLOCK) {
-                        cost += 25
-                    }
-
-                    // 穿甲值不足，停止穿透并爆炸
-                    if (durability < cost) {
-                        causeExplode(rayPos)
-                        discard()
-                        return
-                    }
-
-                    // 破坏方块
-                    level.destroyBlock(blockPos, true)
-                    durability -= cost
-
-                    // 累积减速和伤害衰减
-                    val resistance = 0.95 - (hardness / 100).coerceIn(0f, 1f)
-                    deltaMovement = deltaMovement.scale(resistance)
-                    setDamage((damageValue * resistance).toFloat())
-                    setExplosionDamage((explosionDamageValue * resistance).toFloat())
-                    setExplosionRadius((explosionRadiusValue * resistance).toFloat())
-
-                    ParticleTool.cannonHitParticles(level, Vec3.atCenterOf(blockPos))
-
-                    // 移动到下一个方块
-                    rayPos = rayPos.add(direction.scale(0.5))
+                // 穿甲耐久耗尽或遇不可破坏方块时在停滞点引爆
+                if (pen.stopped || durability <= 0) {
+                    causeExplode(pen.endPosition)
+                    discard()
+                    return
                 }
-
-                // 穿透完毕，重设位置后继续飞行
-                this.setPos(rayPos.x, rayPos.y, rayPos.z)
+                // 穿出墙体后重设至背面出口，本 tick 不再叠加原位移，确保能命中墙后紧邻目标
+                this.setPos(pen.endPosition.x, pen.endPosition.y, pen.endPosition.z)
+                this.skipNextPositionAdvance = true
             } else {
                 destroyBlock(result)
             }

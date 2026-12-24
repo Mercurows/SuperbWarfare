@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.client.particle
 
+import cn.solarmoon.spark_core.api.terrain.TerrainVoxelDamage
+import cn.solarmoon.spark_core.physics.terrain.voxel.VoxelBlockClipper
 import com.atsuishio.superbwarfare.tools.clientLevel
 import com.atsuishio.superbwarfare.tools.mc
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -15,6 +17,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.util.Mth
 import net.minecraft.world.inventory.InventoryMenu
+import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import org.joml.Vector3f
@@ -156,10 +159,23 @@ class BulletDecalParticle @JvmOverloads constructor(
             }
             val baseBlockBoundingBox = shape.bounds()
             val blockBoundingBox = baseBlockBoundingBox.move(this.pos)
-            return !blockBoundingBox.intersects(
-                this.x - 0.1, this.y - 0.1, this.z - 0.1,
-                this.x + 0.1, this.y + 0.1, this.z + 0.1
-            )
+            if (!blockBoundingBox.intersects(
+                    this.x - 0.1, this.y - 0.1, this.z - 0.1,
+                    this.x + 0.1, this.y + 0.1, this.z + 0.1
+                )
+            ) {
+                return true
+            }
+            // 若依托方块存在微体素损伤，沿附着面法线向块内回探 0.03 格；底下的体素被炸/烧掉后立刻清除悬空弹孔贴花
+            if (TerrainVoxelDamage.hasDamage(this.level, this.pos)) {
+                val probe = Vec3(
+                    this.x - this.direction.stepX * 0.03,
+                    this.y - this.direction.stepY * 0.03,
+                    this.z - this.direction.stepZ * 0.03
+                )
+                return !VoxelBlockClipper.isPointInRemainingSolid(this.level, this.pos, blockState, probe)
+            }
+            return false
         }
     }
 
