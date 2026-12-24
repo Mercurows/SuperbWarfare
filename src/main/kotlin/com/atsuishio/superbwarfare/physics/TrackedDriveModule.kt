@@ -17,6 +17,8 @@ import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
 import com.atsuishio.superbwarfare.physics.ground.GroundRolling
+import com.atsuishio.superbwarfare.physics.ground.DriveSpin
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.HubOdometer
 import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
@@ -100,12 +102,19 @@ internal class TrackedDriveModule(
     override var driveOutput: GroundDriveOutput? = null
         private set
     override var waterState = GroundWaterState()
+    override var contactMotion = GroundContactMotion.REST
+        private set
+    private var braking = false
 
     private val drive = GroundDriveController(plan.driveConfig)
     private var rampProbe: GroundRampProbe? = null
     private val contacts = GroundContactBudget(plan.allWheels.size, totalVehicleMassKg * plan.gravity, plan.trackFriction)
     private val odometers = Array(plan.allWheels.size) { HubOdometer() }
+    private val leftSpin = DriveSpin()
+    private val rightSpin = DriveSpin()
     private val frictionAxes = Vector3f(1f, 1f, 1f)
+    private val halfTrackWidth = (0.5 * abs(plan.leftWheels.first().hubLocal.x -
+        plan.rightWheels.first().hubLocal.x)).coerceAtLeast(0.1)
     private val halfContactLength = plan.allWheels.filter { it.isSprung }
         .maxOf { abs(it.hubLocal.z - plan.hull.massCenter.z) }.coerceAtLeast(0.1)
     private var stepDt = 0.0
@@ -377,9 +386,20 @@ internal class TrackedDriveModule(
             }
         }
 
-        // Each side follows its own solved arc. Only a fully unloaded belt follows free motor spin.
-        val dl = if (leftContacts > 0) leftDistance / leftContacts else freeLeftSpeed * stepDt / leftTravelCount.coerceAtLeast(1)
-        val dr = if (rightContacts > 0) rightDistance / rightContacts else freeRightSpeed * stepDt / rightTravelCount.coerceAtLeast(1)
+        // Each belt shares a single phase with all of its wheels, including lifted ones.
+        val output = driveOutput
+        val differential = if (output != null) output.steering * output.pivotSpeedMps else 0.0
+        val leftRoad = leftDistance / leftContacts.coerceAtLeast(1)
+        val rightRoad = rightDistance / rightContacts.coerceAtLeast(1)
+        val dl = leftSpin.advance(stepDt, leftContacts > 0, leftRoad,
+            freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential)
+        val dr = rightSpin.advance(stepDt, rightContacts > 0, rightRoad,
+            freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential)
+        val velocity = hull.getLinearVelocityDp(Vec3d())
+        val lateral = abs(velocity.x * hullRight.x + velocity.y * hullRight.y + velocity.z * hullRight.z)
+        val rolling = if (stepDt > 0.0) (abs(leftRoad) + abs(rightRoad)) * 0.5 / stepDt else 0.0
+        contactMotion = GroundContactMotion(rolling, lateral, braking, waterState.immersion,
+            maxOf(leftSpin.slipGain, rightSpin.slipGain))
         leftTravelM += dl
         rightTravelM += dr
         elapsedSeconds += stepDt
@@ -438,7 +458,6 @@ internal class TrackedDriveModule(
             simulationSeconds = elapsedSeconds,
             revision = revisionId,
         )
-        val output = driveOutput
         latestRenderState = VehiclePhysicsRenderState(
             physicsFrame = frame,
             leftTravel = if (leftTravelCount > 0) (leftTravelSum / leftTravelCount).toFloat() else 0f,
@@ -659,6 +678,7 @@ internal class TrackedDriveModule(
 
         val activeDrive = output.driveForceN > 0.0
         val activeBrake = brakeCmd || output.reversingBrake
+        braking = activeBrake
 
         if (activeDrive || activeBrake) {
             if (!hull.isActive) wakeAll()
@@ -677,6 +697,27 @@ internal class TrackedDriveModule(
         }
 
         val turnDiff = output.steering * output.pivotSpeedMps
+        if (activeDrive && !activeBrake && !parked && contacts.support > 0.0 && output.pivotSpeedMps > 0.0) {
+            val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
+            val omega = hull.getAngularVelocityDp(Vec3d())
+            val yawSpeed = (omega.x * up.x + omega.y * up.y + omega.z * up.z) * halfTrackWidth
+            val push = GroundRolling.trackTransitionAcceleration(plan.driveConfig, output, forwardSpeedMps,
+                yawSpeed, steerCmd)
+            val turn = GroundRolling.trackTurnAcceleration(turnDiff, yawSpeed, plan.gravity)
+            // Bound both assists together by available contact load. Never overwrite chassis velocities.
+            val limit = min(contacts.gripLimitN, totalVehicleMassKg * plan.gravity * contacts.support * 0.8)
+            val scale = min(totalVehicleMassKg.toDouble(), limit / max(0.001, abs(push) + abs(turn)))
+            if (push != 0.0) {
+                val force = scale * push
+                hull.applyCentralForce(Vector3f((forward.x * force).toFloat(), (forward.y * force).toFloat(),
+                    (forward.z * force).toFloat()))
+            }
+            if (turn != 0.0) {
+                val torque = scale * turn * halfTrackWidth
+                hull.applyTorque(Vector3f((up.x * torque).toFloat(), (up.y * torque).toFloat(),
+                    (up.z * torque).toFloat()))
+            }
+        }
         val baseSpeed = GroundRolling.trackCenter(forwardSpeedMps, output.targetSpeedMps, turnDiff, dtD,
             plan.driveConfig.acceleration)
         // 右手系 +X 左、+Z 前：左转（steer > 0）需右履带更快(+)、左履带更慢/反转(-)。

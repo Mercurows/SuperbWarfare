@@ -17,6 +17,30 @@ class BeltVisualSmoothingTest {
     private fun solve(vararg crests: BeltPoint) = BeltLoopSolver.taut(spec, DoubleArray(2),
         BeltObstacles(listOf(emptyList(), crests.toList(), emptyList())))
 
+    @Test fun stairEdgeSpreadsHeadingChangeAcrossSeveralShoes() {
+        val loop = BeltVisualBuilder.build(solve(BeltPoint(.26, .04), BeltPoint(.26, -.04)))!!
+        val path = loop.path
+        val pitch = loop.pitch
+        var oldPeak = 0.0
+        var peak = 0.0
+        for (i in 0..2000) {
+            val s = path.length * i / 2000
+            val p = path.at(s)
+            if (abs(p.z) > .45 || p.y > .5) continue
+            val shoe = path.plateAt(s, pitch)
+            assertTrue(hypot(shoe.y - p.y, shoe.z - p.z) <= .075001)
+            val a = path.at(s - pitch)
+            val b = path.at(s + pitch)
+            val dot = ((p.y - a.y) * (b.y - p.y) + (p.z - a.z) * (b.z - p.z)) /
+                (hypot(p.y - a.y, p.z - a.z) * hypot(b.y - p.y, b.z - p.z))
+            oldPeak = maxOf(oldPeak, 1 - dot)
+            val left = path.plateAt(s - pitch / 2, pitch)
+            val right = path.plateAt(s + pitch / 2, pitch)
+            peak = maxOf(peak, 1 - left.tangentY * right.tangentY - left.tangentZ * right.tangentZ)
+        }
+        assertTrue(peak < oldPeak * .55, "peak=$peak old=$oldPeak")
+    }
+
     @Test fun roundedCrestKeepsPhysicalCornerAndLimitsVisualInset() {
         val crest = BeltPoint(.29, 0.0)
         val taut = solve(crest)

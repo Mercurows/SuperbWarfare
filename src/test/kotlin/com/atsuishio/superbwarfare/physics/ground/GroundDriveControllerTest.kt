@@ -102,6 +102,39 @@ class GroundDriveControllerTest {
         assertTrue(climbing.driveForceN > settle(forward).driveForceN)
     }
 
+    @Test fun movingTracksBrakeAndTurnTogetherAboveTenKmh() {
+        for (direction in listOf(-1.0, 1.0)) {
+            val controller = GroundDriveController(tank)
+            val input = forward.copy(throttle = 0.0, steer = direction, forwardSpeedMps = 12.5)
+            repeat(14) { controller.step(input) }
+            val out = controller.step(input)
+            val diff = out.steering * out.pivotSpeedMps
+            assertTrue(diff * direction > tank.pivotSpeedMps * 0.6)
+            assertTrue(GroundRolling.trackTurnAcceleration(diff, 0.0, tank.gravity) * direction > 3.0)
+            assertEquals(0.0, GroundRolling.trackTurnAcceleration(diff, diff, tank.gravity))
+            for (speed in listOf(12.5, -6.0)) {
+                val brake = GroundRolling.trackTransitionAcceleration(tank, out, speed, 0.0, direction)
+                assertTrue(brake * speed < 0.0 && abs(brake) > 4.0)
+                assertEquals(0.0, abs(GroundRolling.trackTransitionAcceleration(tank, out, speed, 0.0, 0.0)))
+            }
+        }
+    }
+
+    @Test fun pivotLaunchesInEitherGearWithSteeringHeldOrReleased() {
+        for (gear in listOf(-1.0, 1.0)) for (steer in listOf(0.0, 1.0)) {
+            val controller = GroundDriveController(tank)
+            repeat(100) { controller.step(forward.copy(throttle = 0.0, steer = 1.0)) }
+            val input = forward.copy(throttle = gear, steer = steer)
+            repeat(9) { controller.step(input) }
+            val out = controller.step(input)
+            val push = GroundRolling.trackTransitionAcceleration(tank, out, 0.0, tank.pivotSpeedMps, steer)
+            assertTrue(push * gear > tank.acceleration * 0.6)
+            assertEquals(0.0, GroundRolling.trackTransitionAcceleration(tank, out, 0.0, 0.0, steer))
+            val braking = controller.step(input.copy(brake = true))
+            assertEquals(0.0, GroundRolling.trackTransitionAcceleration(tank, braking, 0.0, tank.pivotSpeedMps, steer))
+        }
+    }
+
     @Test fun `pivot draws power but cannot exceed tire grip or operate without power`() {
         val pivot = forward.copy(throttle = 0.0, steer = -1.0, gripLimitN = 12000.0)
         val out = settle(pivot)

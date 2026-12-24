@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
 import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
@@ -85,6 +86,7 @@ internal interface NativeAssemblyModule {
 
 /** 地面行走模块（轮式/履带共用）：接收驾驶输入、调试驱动并输出部件渲染态。 */
 internal interface GroundDriveModule : NativeAssemblyModule {
+    val contactMotion: GroundContactMotion
     var waterState: GroundWaterState
     val driveOutput: GroundDriveOutput?
     val latestRenderState: VehiclePhysicsRenderState

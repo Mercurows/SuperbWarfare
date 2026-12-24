@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import org.joml.Quaternionf
 
 /** One immutable sample of the hull, running gear and turret joints. */
@@ -16,6 +17,8 @@ internal data class VehicleSnapshot(
     val snapshotSequence: Long = 0L,
     /** Fractional per-body update for drawing geometry on the same clock as the pose. */
     val presentationUpdate: Double = physicsUpdate.toDouble(),
+    /** Server-only running gear audio, captured alongside the corresponding belt phase. */
+    val contactMotion: GroundContactMotion? = null,
 ) {
     val update: Long
         get() = when {

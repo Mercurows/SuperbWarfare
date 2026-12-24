@@ -552,6 +552,7 @@ internal object BeltVisualBuilder {
 
         // Front guide arc, lower spans with road-wheel wraps, rear guide arc.
         pieces.arc(spec.frontGuide, loop.frontGuideTop, spans.first().start)
+        val lowerStart = pieces.length
         // A lifted road wheel is a point on the same run. Only actual wraps split it.
         val run = ArrayList<BeltPoint>()
         for ((index, span) in spans.withIndex()) {
@@ -567,6 +568,7 @@ internal object BeltVisualBuilder {
                 }
             }
         }
+        val lowerEnd = pieces.length
         pieces.arc(spec.rearGuide, spans.last().end, loop.rearGuideTop)
 
         // Upper run: sag under one shared tension parameter, limited per span.
@@ -578,7 +580,8 @@ internal object BeltVisualBuilder {
         }
         val length = pieces.length
         if (!length.isFinite() || length <= 1.0e-4) return null
-        return BeltVisualLoop(TrackedBeltPath.Path(length, pieces.pieces), sags, length / spec.linkCount)
+        val path = TrackedBeltPath.Path(length, pieces.pieces, lowerStart, lowerEnd)
+        return BeltVisualLoop(path, sags, length / spec.linkCount)
     }
 
     /** Sag per span for [extra] metres of slack; zeros when the belt is taut or stretched. */
