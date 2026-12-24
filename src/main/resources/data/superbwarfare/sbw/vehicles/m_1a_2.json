@@ -414,8 +414,7 @@
       "DefaultBarrelDirection": [0, 45],
       "YawBone": "move_lmg_yaw",
       "PitchBone": "move_lmg_pitch",
-      "Parent": "main",
-      "UnmannedLock": false
+      "Parent": "main"
     }
   ],
   "Wheels": [

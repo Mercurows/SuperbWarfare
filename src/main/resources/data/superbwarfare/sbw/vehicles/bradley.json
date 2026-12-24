@@ -434,8 +434,7 @@
       "DefaultBarrelDirection": [0, 180],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port2",
@@ -447,8 +446,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     }
   ],
   "Wheels": [

@@ -535,8 +535,7 @@
       "DefaultBarrelDirection": [0, 90],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port2",
@@ -548,8 +547,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port3",
@@ -561,8 +559,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port4",
@@ -574,8 +571,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port5",
@@ -587,8 +583,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port6",
@@ -600,8 +595,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     },
     {
       "Id": "move_port7",
@@ -613,8 +607,7 @@
       "BarrelPitchRange": [-40, 40],
       "HasTurnSounds": false,
       "CanBurn": false,
-      "Stabilized": false,
-      "UnmannedLock": false
+      "Stabilized": false
     }
   ],
   "Wheels": [
