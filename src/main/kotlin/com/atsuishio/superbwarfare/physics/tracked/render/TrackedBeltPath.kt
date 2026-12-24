@@ -68,7 +68,10 @@ internal object TrackedBeltPath {
         fun at(distance: Double): Sample {
             if (pieces.isEmpty() || length <= 1.0e-6) return Sample(0.0, 0.0, 0.0, 1.0)
             val value = wrap(distance, length)
-            val piece = pieces[pieceIndex(value)]
+            return sample(pieces[pieceIndex(value)], value)
+        }
+
+        private fun sample(piece: Piece, value: Double): Sample {
             val u = value - piece.s0
             return if (piece.arc) {
                 val angle = if (piece.c > 0.0) piece.d + piece.e * u / piece.c else piece.d
@@ -88,6 +91,26 @@ internal object TrackedBeltPath {
                     tangentZ = -piece.c,
                 )
             }
+        }
+
+        /** A rigid shoe spans a chord. Its heading changes gradually as either end enters a bend. */
+        fun plateAt(distance: Double, pitch: Double): Sample {
+            if (pieces.isEmpty() || pitch <= 1e-6 || pitch >= length) return at(distance)
+            val value = wrap(distance, length)
+            val index = pieceIndex(value)
+            val center = sample(pieces[index], value)
+            val half = pitch * 0.5
+            // On a single straight or circular arc the midpoint tangent already matches the chord.
+            if (value - half >= pieces[index].s0 && value + half <= (pieces.getOrNull(index + 1)?.s0 ?: length)) {
+                return center
+            }
+            val start = at(value - half)
+            val end = at(value + half)
+            val dy = end.y - start.y
+            val dz = end.z - start.z
+            val size = hypot(dy, dz)
+            if (size <= 1e-9) return center
+            return Sample(center.y, center.z, dy / size, dz / size)
         }
 
         private fun pieceIndex(value: Double): Int {

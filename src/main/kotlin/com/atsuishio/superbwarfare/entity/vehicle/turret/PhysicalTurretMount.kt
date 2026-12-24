@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.ArticulationRenderState
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 
 /** 主炮塔一次物理回读的关节样本，以及逻辑层使用的角度制角度。 */
@@ -55,24 +56,24 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
     }
 
     /** 客户端直接控制时，用服务端同步的实测角覆盖本地预测显示。 */
-    fun adoptClientSyncedAngles(turret: VehicleTurretRuntime, tag: CompoundTag): Boolean {
+    fun adoptClientSyncedAngles(turret: VehicleTurretRuntime, tag: CompoundTag, pose: ArticulationRenderState? = null): Boolean {
         if (!isPhysicalTurret(turret)) return false
-        val solvedYaw = tag.getFloat("Yaw")
-        val solvedPitch = tag.getFloat("Pitch")
+        val solvedYaw = pose?.turretYawRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Yaw")
+        val solvedPitch = pose?.barrelPitchRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Pitch")
         if (!solvedYaw.isFinite() || !solvedPitch.isFinite()) return false
         turret.syncedYaw = solvedYaw
         turret.syncedPitch = solvedPitch
         turret.yaw = solvedYaw
         turret.pitch = solvedPitch
-        adoptClientSyncedRecoil(turret, tag)
+        adoptClientSyncedRecoil(turret, tag, pose)
         return true
     }
 
     /** 客户端只读服务端实测的滑台行程/速度，不在本地预测物理。 */
-    fun adoptClientSyncedRecoil(turret: VehicleTurretRuntime, tag: CompoundTag): Boolean {
+    fun adoptClientSyncedRecoil(turret: VehicleTurretRuntime, tag: CompoundTag, pose: ArticulationRenderState? = null): Boolean {
         if (!isPhysicalTurret(turret)) return false
-        val recoil = tag.getFloat("Recoil")
-        val recoilVel = tag.getFloat("RecoilVel")
+        val recoil = pose?.barrelRecoilM ?: tag.getFloat("Recoil")
+        val recoilVel = pose?.barrelRecoilVelMps ?: tag.getFloat("RecoilVel")
         if (!recoil.isFinite() || !recoilVel.isFinite()) return false
         turret.barrelRecoilM = recoil
         turret.barrelRecoilVelMps = recoilVel

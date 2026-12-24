@@ -1115,6 +1115,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     open fun tickTurrets() {
         if (turrets.isEmpty()) return
         if (level().isClientSide) {
+            val mounts = VehiclePhysics.clientPose(this)?.render?.mounts
             val states = turretStates
             val local = mc.player
             val seatIndex = if (local == null) -1 else getSeatIndex(local)
@@ -1126,6 +1127,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
             val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
+                val mount = mounts?.get(turret.def.id)
                 val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
                 if (isLocalDirect) {
                     if (freeCam) {
@@ -1151,7 +1153,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     }
                     // 本地直接输入只产生瞄准目标，物理主炮塔的显示角始终取服务端实测回写。
                     if (states.contains(turret.def.id, 10)) {
-                        physicalTurret.adoptClientSyncedAngles(turret, states.getCompound(turret.def.id))
+                        physicalTurret.adoptClientSyncedAngles(turret, states.getCompound(turret.def.id), mount)
                     }
                     // 决策 A3：非自由视角且非无人机时，1P/开镜玩家朝向严格锁死在物理炮管朝向上，受阻时同步卡停绝不可穿墙。
                     if (!freeCam && computed().engineType != EngineType.DRONE &&
@@ -1168,8 +1170,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     turret.worldAimDir = null
                     if (states.contains(turret.def.id, 10)) {
                         val tag = states.getCompound(turret.def.id)
-                        val sy = tag.getFloat("Yaw")
-                        val sp = tag.getFloat("Pitch")
+                        val sy = mount?.turretYawRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Yaw")
+                        val sp = mount?.barrelPitchRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Pitch")
                         if (sy.isFinite() && sp.isFinite()) {
                             turret.syncedYaw = sy
                             turret.syncedPitch = sp
@@ -1183,7 +1185,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                             if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
                             if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
                             clampTurretRuntime(turret)
-                            physicalTurret.adoptClientSyncedRecoil(turret, tag)
+                            physicalTurret.adoptClientSyncedRecoil(turret, tag, mount)
                         }
                     }
                 }
@@ -4017,10 +4019,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         this.prevRoll = this.roll
         this.physicsRotationO = this.physicsRotation?.let { Quaternionf(it) }
 
-        // 原生根位姿。服务端：本 tick 内已完成的 Spark 位姿在任何瞄准/OBB
-        // 处理之前即为权威来源。客户端：BODY_Q* 是服务端每 tick 写入、由原版
-        // 实体跟踪的样本；将它保留为当前物理四元数，使既有的 partialTick
-        // 球面插值继续生效。不存在自定义快照包或客户端刚体。
+        val presented = VehiclePhysics.clientPose(this)?.rigid
         if (VehiclePhysics.isManaged(this)) {
             if (!level().isClientSide) {
                 VehiclePhysics.rootSample(this)?.let { root ->
@@ -4039,6 +4038,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                     }
                     VehiclePhysics.syncClientState(this)
                 }
+            } else if (presented != null) {
+                physicsRotation = Quaternionf(presented.rotation)
             } else if (usesQuaternionBody()) {
                 val q = Quaternionf(
                     entityData.get(BODY_QX),
@@ -5943,9 +5944,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     open fun handleClientSync() {
-        // 原生根载具没有自定义渲染快照时间线：被跟踪的实体位姿即呈现来源。
-        // 此前这里的提前返回会静默丢弃所有原版移动数据包。
-        // Dont replace client values
+        // Keep vanilla targets as a fallback if the physics stream stops.
+        VehiclePhysics.clientPose(this)?.rigid?.let {
+            setPos(it.position.x, it.position.y, it.position.z)
+            return
+        }
         if (!level().isClientSide) {
             serverYaw = yRot
             serverPitch = xRot

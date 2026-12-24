@@ -126,10 +126,11 @@ data class VehiclePhysicsRenderState(
     val engineLoad: Float = 0f,
     /** 地面载具发动机运转强度，范围 0..1，不代表实际转速。 */
     val engineRev: Float = 0f,
+    val mounts: Map<String, ArticulationRenderState> = emptyMap(),
 ) {
     fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce).all(Float::isFinite) &&
         engineLoad in 0f..1f && engineRev in 0f..1f &&
-        wheels.all { it.finite() } &&
+        wheels.all { it.finite() } && mounts.values.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
     /** Interpolates immutable server projections on the client render thread. */
@@ -158,6 +159,7 @@ data class VehiclePhysicsRenderState(
             rightForce = rightForce + (target.rightForce - rightForce) * t,
             wheels = interpolated,
             grounded = if (t < .5f) grounded else target.grounded,
+            mounts = target.mounts.mapValues { (id, pose) -> mounts[id]?.interpolate(pose, t) ?: pose },
             articulation = interpolateArticulation(articulation, target.articulation, t),
             tracked = when {
                 tracked == null -> target.tracked

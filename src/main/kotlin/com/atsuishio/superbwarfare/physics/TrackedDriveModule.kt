@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
+import com.atsuishio.superbwarfare.physics.ground.GroundRampProbe
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
@@ -60,6 +61,7 @@ internal class TrackedDriveModule(
         val body: PhysicsRigidBody,
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
+        var longitudinalScale: Float = 1f,
         var lateralScale: Float = 1f,
     )
 
@@ -100,6 +102,7 @@ internal class TrackedDriveModule(
     override var waterState = GroundWaterState()
 
     private val drive = GroundDriveController(plan.driveConfig)
+    private var rampProbe: GroundRampProbe? = null
     private val contacts = GroundContactBudget(plan.allWheels.size, totalVehicleMassKg * plan.gravity, plan.trackFriction)
     private val odometers = Array(plan.allWheels.size) { HubOdometer() }
     private val frictionAxes = Vector3f(1f, 1f, 1f)
@@ -202,6 +205,9 @@ internal class TrackedDriveModule(
         wakeAll: () -> Unit,
     ): List<Subscription> {
         val activeRigs = rigs
+        rampProbe = GroundRampProbe(physics, activeRigs.map {
+            GroundRampProbe.Wheel(it.body, it.plan.side, it.plan.hubLocal.z, it.plan.contactRadiusM, it.plan.isSprung)
+        }, stepHeightM, hullPlan)
         val subs = ArrayList<Subscription>(activeRigs.size * 3 + 4)
         hullTerrainContact?.let { subs += it.attach(physics, hull, stepSecondsProvider) }
         for (wheel in activeRigs) {
@@ -250,6 +256,7 @@ internal class TrackedDriveModule(
     override fun onDetachedOnPhysicsThread() {
         rigs = emptyList()
         hullTerrainContact = null
+        rampProbe = null
     }
 
     override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean) {
@@ -257,7 +264,7 @@ internal class TrackedDriveModule(
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
         requestedBrake = brake
-        driverSeated = true
+        driverSeated = session.entity?.getActiveDriver() != null
         wakeIfCommanded(session)
     }
 
@@ -507,6 +514,7 @@ internal class TrackedDriveModule(
                 restSagM = visual.restSagM,
                 maxSagM = visual.maxSagM,
                 crestContactMarginM = visual.crestContactMarginM,
+                worldCrestXYZ = rampProbe?.crests(side).orEmpty(),
                 anchorOffsetY = visual.anchorOffsetY,
                 anchorOffsetZ = visual.anchorOffsetZ,
                 supportYZ = visual.supportYZ,
@@ -617,8 +625,13 @@ internal class TrackedDriveModule(
         val powered = enginePowered && (driverSeated || debugDriveActive)
         val steerCmd = if (powered) requestedSteer else 0.0
         val brakeCmd = requestedBrake
-        val parked = !driverSeated && !debugDriveActive && abs(forwardSpeedMps) < PARK_ENGAGE_SPEED_MPS
+        val parked = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
 
+        val ramp = if (hull.isActive) {
+            rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
+        } else null
+        contacts.prepareClimb(requestedThrottle, forward.y,
+            hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)
         val output = drive.step(
             GroundDriveInput(
                 throttle = requestedThrottle,
@@ -626,7 +639,8 @@ internal class TrackedDriveModule(
                 brake = brakeCmd || parked,
                 powered = powered,
                 forwardSpeedMps = forwardSpeedMps,
-                forwardSlopeSin = contacts.slopeSin,
+                forwardSlopeSin = contacts.driveSlope,
+                stepContact = contacts.stepContact,
                 groundedFraction = contacts.groundedFraction,
                 groundSupport = contacts.support,
                 gripLimitN = contacts.gripLimitN,
@@ -635,12 +649,31 @@ internal class TrackedDriveModule(
             )
         )
         driveOutput = output
+        val entering = ramp != null && output.effectiveThrottle != 0.0 &&
+            (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
+        hullTerrainContact?.approachingStairs = entering
+        for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
+        contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
+            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
+        val longitudinal = if (parked) 1.85f else (1.0 + 0.85 * output.climb).toFloat()
 
         val activeDrive = output.driveForceN > 0.0
         val activeBrake = brakeCmd || output.reversingBrake
 
         if (activeDrive || activeBrake) {
             if (!hull.isActive) wakeAll()
+        }
+
+        if (hull.isActive && contacts.support > 0.0) {
+            val horizontal = kotlin.math.hypot(axle.x, axle.z)
+            if (horizontal > 0.5) {
+                val sideX = axle.x / horizontal
+                val sideZ = axle.z / horizontal
+                val slip = hullLinVel.x * sideX + hullLinVel.z * sideZ
+                val force = totalVehicleMassKg * GroundRolling.lateralAcceleration(slip, contacts.support, plan.gravity)
+                if (abs(slip) > 0.02) hull.applyCentralForce(Vector3f(
+                    (sideX * force).toFloat(), 0f, (sideZ * force).toFloat()))
+            }
         }
 
         val turnDiff = output.steering * output.pivotSpeedMps
@@ -661,8 +694,11 @@ internal class TrackedDriveModule(
             val wPlan = wheel.plan
             // Leave longitudinal grip intact. Front/rear stations must slide across the arc when turning.
             val station = (wPlan.hubLocal.z - plan.hull.massCenter.z) / halfContactLength
-            val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0)
-            if (wheel.lateralScale != scale) {
+            val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0, forwardSpeedMps)
+            if (wheel.lateralScale != scale || wheel.longitudinalScale != longitudinal) {
+                wheel.longitudinalScale = longitudinal
+                frictionAxes.y = longitudinal
+                frictionAxes.z = longitudinal
                 wheel.lateralScale = scale
                 frictionAxes.x = scale
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
@@ -673,7 +709,7 @@ internal class TrackedDriveModule(
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
-                    spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * 0.85 * wPlan.contactRadiusM).toFloat())
+                    spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * 1.65 * wPlan.contactRadiusM).toFloat())
                 }
                 activeBrake -> {
                     val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)
@@ -786,7 +822,6 @@ internal class TrackedDriveModule(
         private const val TRACK_CCD_MOTION_THRESHOLD = 0.25f
         private const val TRACK_CCD_SWEPT_SPHERE_RADIUS = 0.12f
         private const val TRACK_WHEEL_SOLVER_ITERATIONS = 40
-        private const val PARK_ENGAGE_SPEED_MPS = 0.25
         private const val ANTI_ROLL_STIFFNESS_SHARE = 0.15
     }
 }

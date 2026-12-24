@@ -31,12 +31,22 @@ internal object GroundRolling {
         return straight.coerceIn(road - lead, road + lead)
     }
 
+    fun parkingBrake(driverSeated: Boolean, debugDriveActive: Boolean) = !driverSeated && !debugDriveActive
+
+    /** Resist translation at the centre of mass without opposing the yaw of a pivot turn. */
+    fun lateralAcceleration(slip: Double, support: Double, gravity: Double): Double {
+        val limit = 0.8 * gravity * support.coerceIn(0.0, 1.0)
+        return (-slip * 7.0).coerceIn(-limit, limit)
+    }
+
     /** End stations have the greatest yaw lever arm and must scrub sideways during skid steering. */
-    fun trackLateralScale(station: Double, steering: Double): Float {
+    fun trackLateralScale(station: Double, steering: Double, speed: Double = 0.0): Float {
         val end = abs(station).coerceAtMost(1.0)
         val scrub = 1.0 - 0.9 * (1.0 - end) * (1.0 - end)
         val turning = (abs(steering) * 3.0).coerceAtMost(1.0)
-        return (1.0 - 0.94 * scrub * turning).toFloat()
+        val moving = ((abs(speed) - 0.5) / 4.5).coerceIn(0.0, 1.0)
+        // Keep end scrub for pivot turns but retain much more side grip at road speed.
+        return (1.0 + 0.4 * moving - (0.94 - 0.12 * moving) * scrub * turning).toFloat()
     }
 }
 

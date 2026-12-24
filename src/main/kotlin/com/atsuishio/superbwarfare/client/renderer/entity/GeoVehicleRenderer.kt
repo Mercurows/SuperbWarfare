@@ -204,7 +204,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
         framePhysics?.let { VehiclePhysics.observeDraw(entity, it) }
         val trackedRender = physicsRender(entity, partialTick).tracked
         if (trackedRender != null) {
-            TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender)
+            TrackedBeltRenderer.draw(instance, poseStack, buffer, texture, packedLight, trackedRender,
+                VehiclePhysics.clientBelts(entity), partialTick)
         }
 
         this.renderEmissive(entity, instance, yaw, partialTick, poseStack, buffer, packedLight)

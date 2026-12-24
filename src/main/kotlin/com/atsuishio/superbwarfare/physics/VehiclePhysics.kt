@@ -39,11 +39,6 @@ object VehiclePhysics {
     private val sessions = ConcurrentHashMap<Entity, VehicleBody>()
 
     /** 仅客户端使用的轮态与仪表遥测缓存（保留前后两帧供渲染器按 partialTick 插值）。 */
-    private data class ClientRenderTrack(
-        val prev: VehiclePhysicsRenderState,
-        val curr: VehiclePhysicsRenderState,
-    )
-
     private val clientRenderTracks = ConcurrentHashMap<Int, ClientRenderTrack>()
     private val clientVelocities = ConcurrentHashMap<Int, Vec3>()
     private val inboundSnapshots = ConcurrentLinkedQueue<VehiclePhysicsStateMessage>()
@@ -1427,7 +1422,7 @@ object VehiclePhysics {
         sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.rotation?.let(::Quaternionf)
 
     fun isGrounded(entity: Entity): Boolean =
-        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.curr?.grounded == true
+        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.latest?.render?.grounded == true
         else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.grounded == true
 
     fun hasGroundDrive(entity: VehicleEntity): Boolean {
@@ -1545,10 +1540,7 @@ object VehiclePhysics {
         return session.ready && !session.closed && session.attachedNative && session.hasPhysicalRecoilSlide
     }
 
-    /**
-     * 当前没有自定义根位姿渲染时间线。调用方回退到原版受跟踪位姿，并叠加由
-     * `BODY_Q*` 承载的根四元数；车轮、动力负载和运转强度经 [renderState] 同步。
-     */
+    /** Entity ticks already apply the buffered pose. No additional render-space transform. */
     internal fun renderSnapshot(entity: Entity, partialTick: Float = 1f): VehicleSnapshot? = null
 
     fun renderState(entity: Entity): VehiclePhysicsRenderState = renderState(entity, 1f)
@@ -1562,48 +1554,25 @@ object VehiclePhysics {
             return sessions[entity]?.renderStateSnapshot() ?: VehiclePhysicsRenderState()
         }
         val track = clientRenderTracks[entity.id] ?: return VehiclePhysicsRenderState()
-        val t = partialTick.coerceIn(0f, 1f)
-        if (t >= 0.999f || track.prev.wheels.size != track.curr.wheels.size) return track.curr
-        val prevByKey = track.prev.wheels.associateBy { it.index to it.side }
-        val blendedWheels = track.curr.wheels.map { currW ->
-            val prevW = prevByKey[currW.index to currW.side] ?: return@map currW
-            currW.copy(
-                suspensionTravel = prevW.suspensionTravel + (currW.suspensionTravel - prevW.suspensionTravel) * t,
-                steeringAngle = prevW.steeringAngle + (currW.steeringAngle - prevW.steeringAngle) * t,
-                spin = prevW.spin + (currW.spin - prevW.spin) * t,
-            )
-        }
-        val blendedTracked = if (track.prev.tracked != null && track.curr.tracked != null) {
-            track.prev.tracked.interpolate(track.curr.tracked, t)
-        } else {
-            track.curr.tracked
-        }
-        return track.curr.copy(
-            leftTravel = track.prev.leftTravel + (track.curr.leftTravel - track.prev.leftTravel) * t,
-            rightTravel = track.prev.rightTravel + (track.curr.rightTravel - track.prev.rightTravel) * t,
-            wheels = blendedWheels,
-            tracked = blendedTracked,
-        )
+        return track.sample(partialTick)
     }
 
     /** 服务端每 tick 向跟踪客户端同步车轮/履带/船舰/空中舵面与仪表态。 */
     internal fun syncClientState(entity: VehicleEntity) {
         if (entity.level().isClientSide) return
         val session = sessions[entity] ?: return
-        if (!session.ready || session.closed || (!session.hasGroundDrive && !session.hasShipDrive && !session.hasAirDrive)) return
-        val render = session.renderStateSnapshot() ?: return
-        val s = session.currentSample
-        val rigid = RigidState(
-            frame = s.frame,
-            sequence = 0L,
-            position = s.position,
-            rotation = Quaternionf(s.rotation),
-            velocity = s.linearVelocity,
-            angularVelocity = s.angularVelocity,
-            grounded = s.grounded,
-        )
-        entity.sendPacketToTrackingThis(VehiclePhysicsStateMessage.of(entity.id, rigid, render))
+        if (!session.ready || session.closed) return
+        val snapshot = session.publishedSnapshot ?: return
+        entity.sendPacketToTrackingThis(VehiclePhysicsStateMessage.of(
+            entity.id, snapshot.rigid, snapshot.render,
+            bodyGeneration = snapshot.bodyGeneration, simulationSeconds = snapshot.simulationSeconds,
+        ))
     }
+
+    internal fun clientBelts(entity: Entity) = clientRenderTracks[entity.id]?.belts
+
+    internal fun clientPose(entity: Entity): VehicleSnapshot? =
+        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.pose() else null
 
     @JvmStatic
     fun interpolatedWorldPosition(entity: Entity, partialTick: Float): Vec3 {
@@ -1640,7 +1609,10 @@ object VehiclePhysics {
     @JvmStatic
     fun shouldSuppressVanillaTeleport(entity: Entity, x: Double, y: Double, z: Double): Boolean = false
 
-    internal fun advancePresentation(level: Level, allowStarvePenalty: Boolean = true) = Unit
+    internal fun advancePresentation() {
+        drainInboundSnapshots()
+        clientRenderTracks.values.forEach { it.advance() }
+    }
 
     internal fun observeDraw(entity: Entity, snapshot: VehicleSnapshot) = Unit
 
@@ -1924,10 +1896,10 @@ object VehiclePhysics {
     ) {
         if (!entity.level().isClientSide) return
         if (render != null) {
-            clientRenderTracks.compute(entity.id) { _, existing ->
-                val prev = existing?.curr ?: render
-                ClientRenderTrack(prev = prev, curr = render)
-            }
+            val snapshot = VehicleSnapshot(value, render, timing, receivedNanos = receivedNanos,
+                worldEpoch = worldEpoch, bodyGeneration = bodyGeneration, physicsUpdate = physicsUpdate,
+                simulationSeconds = simulationSeconds, snapshotSequence = snapshotSequence)
+            clientRenderTracks.getOrPut(entity.id) { ClientRenderTrack(snapshot) }.receive(snapshot)
             val air = render.air
             if (air != null && entity is VehicleEntity) {
                 val model = VehiclePhysicsRegistry.admittedModel(entity)

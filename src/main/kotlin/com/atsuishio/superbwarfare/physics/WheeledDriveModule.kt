@@ -13,6 +13,7 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutYRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
+import com.atsuishio.superbwarfare.physics.ground.GroundRampProbe
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
@@ -60,6 +61,7 @@ internal class WheeledDriveModule(
         val body: PhysicsRigidBody,
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
+        var longitudinalScale: Float = 1f,
     )
 
     @Volatile
@@ -107,6 +109,8 @@ internal class WheeledDriveModule(
 
     // 物理线程独占状态
     private val drive = GroundDriveController(plan.driveConfig)
+    private val halfContactLength = plan.wheels.maxOf { abs(it.hubLocal.z - plan.hull.massCenter.z) }.coerceAtLeast(0.1)
+    private var rampProbe: GroundRampProbe? = null
     private val contacts = GroundContactBudget(plan.wheels.size, totalVehicleMassKg * plan.gravity, plan.wheelFriction)
     private val wheelChairControl: WheelChairControl? = if (plan.wheelChair) WheelChairControl() else null
     private val prevRawSpinRad = FloatArray(plan.wheels.size)
@@ -201,6 +205,9 @@ internal class WheeledDriveModule(
         wakeAll: () -> Unit,
     ): List<Subscription> {
         val activeRigs = rigs
+        rampProbe = GroundRampProbe(physics, activeRigs.map {
+            GroundRampProbe.Wheel(it.body, it.plan.side, it.plan.hubLocal.z, it.plan.radiusM)
+        }, stepHeightM, hullPlan)
         val subs = ArrayList<Subscription>(activeRigs.size * 3 + 4)
         hullTerrainContact?.let { subs += it.attach(physics, hull, stepSecondsProvider) }
         for (wheel in activeRigs) {
@@ -248,6 +255,7 @@ internal class WheeledDriveModule(
     override fun onDetachedOnPhysicsThread() {
         rigs = emptyList()
         hullTerrainContact = null
+        rampProbe = null
     }
 
     /** 接收驾驶员按键状态（服务端线程调用）。 */
@@ -256,7 +264,7 @@ internal class WheeledDriveModule(
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
         requestedBrake = brake
-        driverSeated = true
+        driverSeated = session.entity?.getActiveDriver() != null
         wakeIfCommanded(session)
     }
 
@@ -492,8 +500,13 @@ internal class WheeledDriveModule(
         }
         val steerCmd = if (driverSeated || debugDriveActive) requestedSteer else 0.0
         val brakeCmd = requestedBrake
-        val parked = !driverSeated && !debugDriveActive && abs(forwardSpeedMps) < PARK_ENGAGE_SPEED_MPS
+        val parked = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
 
+        val ramp = if (hull.isActive && requestedThrottle != 0.0) {
+            rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
+        } else null
+        contacts.prepareClimb(requestedThrottle, forward.y,
+            hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)
         val output = drive.step(
             GroundDriveInput(
                 throttle = requestedThrottle,
@@ -501,7 +514,8 @@ internal class WheeledDriveModule(
                 brake = brakeCmd || parked,
                 powered = enginePowered && (driverSeated || debugDriveActive),
                 forwardSpeedMps = forwardSpeedMps,
-                forwardSlopeSin = contacts.slopeSin,
+                forwardSlopeSin = contacts.driveSlope,
+                stepContact = contacts.stepContact,
                 groundedFraction = contacts.groundedFraction,
                 groundSupport = contacts.support,
                 gripLimitN = contacts.gripLimitN,
@@ -510,6 +524,13 @@ internal class WheeledDriveModule(
             )
         )
         driveOutput = output
+        val entering = ramp != null && output.effectiveThrottle != 0.0 &&
+            (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
+        hullTerrainContact?.approachingStairs = entering
+        for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
+        contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
+            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
+        val longitudinal = if (parked) 1.85f else (1.0 + 0.85 * output.climb).toFloat()
 
         val speedAuthority = min(steeringAuthority(abs(forwardSpeedMps)), output.steerAgilityScale)
         val geom = plan.steeringGeometry
@@ -533,6 +554,10 @@ internal class WheeledDriveModule(
 
         for ((i, wheel) in activeRigs.withIndex()) {
             val wPlan = wheel.plan
+            if (wheel.longitudinalScale != longitudinal) {
+                wheel.longitudinalScale = longitudinal
+                wheel.body.setAnisotropicFriction(Vector3f(1.35f, longitudinal, longitudinal), AfMode.basic)
+            }
             if (wPlan.steerable) {
                 val wheelSteer = if (geom != null && abs(leadSteerRad) > 1.0e-5) {
                     geom.wheelAngle(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
@@ -545,7 +570,7 @@ internal class WheeledDriveModule(
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
-                    spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 0.65 * wPlan.radiusM).toFloat())
+                    spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 1.65 * wPlan.radiusM).toFloat())
                 }
                 activeBrake -> {
                     val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)
@@ -706,7 +731,6 @@ internal class WheeledDriveModule(
 
     companion object {
         private const val WHEEL_JOINT_SOLVER_ITERATIONS = 48
-        private const val PARK_ENGAGE_SPEED_MPS = 0.35
         private const val LATERAL_ACCEL_LIMIT_MPS2 = 7.0
         private const val ANTI_ROLL_STIFFNESS_SHARE = 0.20
         private const val MAX_ANTI_ROLL_TORQUE_NM = 18_000.0

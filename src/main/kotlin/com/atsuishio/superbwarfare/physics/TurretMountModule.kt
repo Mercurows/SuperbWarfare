@@ -302,7 +302,7 @@ internal class TurretMountModule(
         prepareServoParams(
             activeRig.yawJoint,
             motorIndex = 1,
-            targetRad = -(plan.initialYawRad - yawFrameOffsetRad),
+            targetRad = TurretStabilizerMath.nativeYawTargetRad(plan.initialYawRad, yawFrameOffsetRad),
             maxTorqueNm = plan.yawMaxTorqueNm,
             maxRateRadPerS = plan.yawMaxRateRadPerS,
         )
@@ -736,7 +736,7 @@ internal class TurretMountModule(
         pitchMotor.set(MotorParam.MaxMotorForce, currentPitchTorqueNm)
         pitchMotor.set(MotorParam.TargetVelocity, currentPitchRateRadPerS)
         // Bullet 旋转伺服目标与刚体右手转角相反；扣除有限偏航关节的参考帧偏置后与初始装配保持同一取负约定。
-        yawMotor.set(MotorParam.ServoTarget, -(targetYawRad - yawFrameOffsetRad))
+        yawMotor.set(MotorParam.ServoTarget, TurretStabilizerMath.nativeYawTargetRad(targetYawRad, yawFrameOffsetRad))
         pitchMotor.set(MotorParam.ServoTarget, -targetPitchRad)
         yawMotor.setMotorEnabled(true)
         yawMotor.setServoEnabled(true)

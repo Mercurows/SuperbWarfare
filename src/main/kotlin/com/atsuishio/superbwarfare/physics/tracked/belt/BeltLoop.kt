@@ -9,6 +9,7 @@ import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.tan
 
 /**
  * Static description of one side's animated belt loop in the belt plane.
@@ -542,6 +543,7 @@ internal class BeltVisualLoop(
 
 internal object BeltVisualBuilder {
     private const val SAG_BISECTION_STEPS = 52
+    private const val MAX_CORNER_INSET_M = 0.05
 
     fun build(loop: BeltTautLoop): BeltVisualLoop? {
         val spec = loop.spec
@@ -550,11 +552,19 @@ internal object BeltVisualBuilder {
 
         // Front guide arc, lower spans with road-wheel wraps, rear guide arc.
         pieces.arc(spec.frontGuide, loop.frontGuideTop, spans.first().start)
+        // A lifted road wheel is a point on the same run. Only actual wraps split it.
+        val run = ArrayList<BeltPoint>()
         for ((index, span) in spans.withIndex()) {
-            for ((from, to) in span.points.zipWithNext()) pieces.line(from, to)
-            if (index < spans.lastIndex && loop.wrapped[index]) {
-                val pulley = loop.pulleys[index + 1]
-                pieces.arc(BeltCircle(pulley.center, pulley.radius), span.end, spans[index + 1].start)
+            if (run.isEmpty()) run.add(span.start)
+            run.addAll(span.crests)
+            run.add(span.end)
+            if (index == spans.lastIndex || loop.wrapped[index]) {
+                pieces.lowerRun(run, spec.pitch)
+                run.clear()
+                if (index < spans.lastIndex) {
+                    val pulley = loop.pulleys[index + 1]
+                    pieces.arc(BeltCircle(pulley.center, pulley.radius), span.end, spans[index + 1].start)
+                }
             }
         }
         pieces.arc(spec.rearGuide, spans.last().end, loop.rearGuideTop)
@@ -615,6 +625,42 @@ internal object BeltVisualBuilder {
     private class PieceList {
         val pieces = ArrayList<TrackedBeltPath.Piece>()
         var length = 0.0
+
+        /** Round inward kinks only on the visible path. Wheel tangents and physical contacts stay fixed. */
+        fun lowerRun(points: List<BeltPoint>, pitch: Double) {
+            var cursor = points.first()
+            for (i in 1 until points.lastIndex) {
+                val corner = points[i]
+                val before = corner - points[i - 1]
+                val after = points[i + 1] - corner
+                val incoming = before.unitOrNull() ?: continue
+                val outgoing = after.unitOrNull() ?: continue
+                val normal = incoming.rightNormal()
+                val bend = atan2(-normal.dot(outgoing), incoming.dot(outgoing))
+                if (bend < 1e-4 || bend >= PI - 1e-4) {
+                    line(cursor, corner)
+                    cursor = corner
+                    continue
+                }
+                // The midpoint cuts inside the vertex by trim * tan(bend / 4).
+                // Adjacent fillets can each consume at most half of their shared straight.
+                val available = min(before.length() * (if (i == 1) 0.95 else 0.5),
+                    after.length() * (if (i == points.lastIndex - 1) 0.95 else 0.5))
+                val trim = min(available, min(1.75 * pitch, MAX_CORNER_INSET_M / tan(bend * 0.25)))
+                val radius = trim / tan(bend * 0.5)
+                val entry = corner - incoming * trim
+                val center = entry - normal * radius
+                line(cursor, entry)
+                // Opposite sweep to the convex wraps around the road wheels.
+                pieces += TrackedBeltPath.Piece(
+                    arc = true, s0 = length, a = -center.z, b = center.y, c = radius,
+                    d = atan2(normal.y, -normal.z), e = -1.0,
+                )
+                length += radius * bend
+                cursor = corner + outgoing * trim
+            }
+            line(cursor, points.last())
+        }
 
         fun line(from: BeltPoint, to: BeltPoint) {
             val size = from.distanceTo(to)

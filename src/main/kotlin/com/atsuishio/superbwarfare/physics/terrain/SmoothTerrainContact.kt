@@ -140,6 +140,26 @@ object SmoothTerrainContactMath {
         normalTowardBody != null && normalTowardBody.y.isFinite() && normalTowardBody.y >= CLIMB_SUPPORT_NORMAL_Y
 
     /**
+     * Limit the incoming normal velocity on the first contact with a stair ramp.
+     * Once the wheel is rising with the slope, use the full surface normal again.
+     * Only applies to verified height-field contacts, never a blocking wall.
+     */
+    internal fun rampEntry(
+        contact: GroundContactDecision, velocity: Vector3f, center: Vector3f, radius: Float,
+    ): GroundContactDecision {
+        if (contact.response != GroundContactResponse.HEIGHT_FIELD) return contact
+        val n = contact.normalTowardBody ?: return contact
+        val closing = -(n.x * velocity.x + n.z * velocity.z)
+        if (n.y <= 0f || !closing.isFinite() || closing <= 0f || !velocity.y.isFinite()) return contact
+        val allowed = (maxOf(0f, velocity.y) + 1.65f) * n.y
+        if (closing <= allowed) return contact
+        val scale = allowed / closing
+        val eased = Vector3f(n.x * scale, n.y, n.z * scale).normalize()
+        val point = if (radius > 0f) center.subtract(eased.mult(radius)) else contact.actionPointWorld
+        return contact.copy(normalTowardBody = eased, actionPointWorld = point, clearImpulses = true)
+    }
+
+    /**
      * 判断抬升垫提供的竖直抬升速度是否足以满足高度场表面的分离约束（对齐 MM `canLiftWheel`）。
      * 迎坡高速时保留高度场坡面法线把部分水平动量转为抬升；低速/浅侵入时交给抬升垫平滑托起。
      */
@@ -532,7 +552,42 @@ class SmoothTerrainContact private constructor(
     private var cachedBottomY = Float.NaN
 
     // 本物理步内累计的接触观测（物理线程独占写）
+    internal var approachingStairs = false
     private var stepGrounded = false
+    // Flat support can coexist with a riser. Keep the latter separately for the drive.
+    private val stepRiser = Vector3f()
+    private val lastRiser = Vector3f()
+
+    internal fun riserAgainst(x: Double, z: Double): Double {
+        val horizontal = kotlin.math.hypot(x, z).coerceAtLeast(0.1)
+        return -(lastRiser.x * x + lastRiser.z * z) / horizontal
+    }
+
+    // Read the raw face before filtering the manifold. A hull corner can be discarded
+    // or a wheel contact turned into a vertical pad before the motor gets a chance to react.
+    private fun observeTerrainFace(level: PhysicsLevel, point: ManifoldPoint, normal: Vector3f, distance: Float) {
+        if (normal.y !in -0.1f..0.82f || distance > 0.025f) return
+        // Do not kick the hull at a seam between two equal-height full blocks.
+        val pos = point.getPositionWorld(Vector3f())
+        val x = floor(pos.x - normal.x * 0.1f).toInt()
+        val z = floor(pos.z - normal.z * 0.1f).toInt()
+        val nearX = floor(pos.x + normal.x * 0.1f).toInt()
+        val nearZ = floor(pos.z + normal.z * 0.1f).toInt()
+        if (x != nearX || z != nearZ) {
+            val y = floor(pos.y).toInt()
+            val far = nearbyColumnTop(level, x, y, z)
+            val near = nearbyColumnTop(level, nearX, y, nearZ)
+            if (far.isFinite() && near.isFinite() && far <= near + 0.05f) return
+        }
+        observeFace(normal, distance)
+    }
+
+    private fun observeFace(normal: Vector3f, distance: Float) {
+        if (stepHeightM <= 0f || distance > 0.025f || normal.y !in -0.1f..0.82f) return
+        val horizontalSq = normal.x * normal.x + normal.z * normal.z
+        if (horizontalSq > maxOf(0.25f, stepRiser.lengthSquared())) stepRiser.set(normal.x, 0f, normal.z)
+    }
+
     private var stepBestNormalY = -1f
     private val stepNormal = Vector3f(0f, 1f, 0f)
 
@@ -592,6 +647,7 @@ class SmoothTerrainContact private constructor(
     fun onPreStep(physicsLevel: PhysicsLevel, body: PhysicsRigidBody) {
         publishStepObservation()
         stepGrounded = false
+        stepRiser.set(0f, 0f, 0f)
         stepBestNormalY = -1f
         stepNormal.set(0f, 1f, 0f)
 
@@ -634,6 +690,7 @@ class SmoothTerrainContact private constructor(
         val pos = event.o1Point.getPositionWorld(Vector3f())
         val blockPos = BlockPos.containing(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
         if (event.o1Point.distance < 0f && terrain.isRemoved(blockPos)) return false
+        observeTerrainFace(physicsLevel, event.o2Point, event.o2Point.getNormalWorld(Vector3f()), event.o1Point.distance)
         if (!climbAssist) {
             val samples = TerrainSamples(physicsLevel)
             val locDp = body.getPhysicsLocationDp(Vec3d())
@@ -696,6 +753,7 @@ class SmoothTerrainContact private constructor(
             }
         }
 
+        observeTerrainFace(physicsLevel, terrainPoint, normal, distance)
         val liftPen = effectiveLiftPenetration(physicsLevel)
         val samples = TerrainSamples(physicsLevel)
         val wall = if (radiusM > 0f && climbAssist && blockPos != null) {
@@ -734,7 +792,10 @@ class SmoothTerrainContact private constructor(
             climbAssist = climbAssist,
         )
 
-        applyDecision(body, event.o2, bodyPoint, terrainPoint, partIsA, normal, decision)
+        val response = if (approachingStairs) {
+            SmoothTerrainContactMath.rampEntry(decision, velocity, center, radiusM)
+        } else decision
+        applyDecision(body, event.o2, bodyPoint, terrainPoint, partIsA, normal, response)
     }
 
     private fun applyDecision(
@@ -751,6 +812,15 @@ class SmoothTerrainContact private constructor(
         }
         if (decision.zeroRestitution) {
             bodyPoint.setCombinedRestitution(0f)
+        }
+        if (decision.response == GroundContactResponse.HEIGHT_FIELD) {
+            decision.normalTowardBody?.let { observeFace(it, decision.distance) }
+        }
+        if (!climbAssist && decision.response == GroundContactResponse.HEIGHT_FIELD &&
+            (decision.normalTowardBody?.y ?: 1f) < 0.995f
+        ) {
+            // Let the belly slide over a climbable crest without acting as a parking brake.
+            bodyPoint.setCombinedFriction(0.08f)
         }
         if (decision.zeroFriction) {
             bodyPoint.setCombinedFriction(0f)
@@ -1060,6 +1130,7 @@ class SmoothTerrainContact private constructor(
     }
 
     private fun publishStepObservation() {
+        lastRiser.set(stepRiser)
         grounded = stepGrounded
         if (stepGrounded) {
             lastGroundNormalX = stepNormal.x

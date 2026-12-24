@@ -2,6 +2,8 @@ package com.atsuishio.superbwarfare.physics.ground
 
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.jme3.bullet.objects.PhysicsRigidBody
+import com.jme3.math.Vector3f
+import kotlin.math.sign
 import com.simsilica.mathd.Vec3d
 import kotlinx.serialization.Serializable
 import org.joml.Vector3d
@@ -27,23 +29,40 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
     private val loads = DoubleArray(count)
     private val motor = BooleanArray(count)
     private val scratch = Vec3d()
+    private val assist = GroundStepAssist()
+    private var terrainSupport = false
+    private var unevenContact = false
     private var loadN = 0.0
     private var weightedSlope = 0.0
     private var totalGrip = 0.0
     private var drivenCount = 0
     private var groundedCount = 0
+    private var minRiser = 0.0
+    private var maxRiser = 0.0
+    private var gripScale = 1.0
+    var stepContact = 0.0
+        private set
+    var driveSlope = 0.0
+        private set
     val support get() = (loadN / weightN).coerceIn(0.0, 1.0)
     val slopeSin get() = if (loadN > 0.0) (weightedSlope / loadN).coerceIn(-1.0, 1.0) else 0.0
     val groundedFraction get() = groundedCount.toDouble() / drivenCount.coerceAtLeast(1)
     // Allow limited free spin when airborne, never redistribute unloaded torque to the hull.
-    val gripLimitN get() = if (loadN <= 0.0 && drivenCount > 0) weightN * 0.025 else totalGrip
+    val gripLimitN get() = if (loadN <= 0.0 && drivenCount > 0) weightN * 0.025 else totalGrip * gripScale
 
     fun clear() {
+        terrainSupport = false
+        unevenContact = false
         loadN = 0.0
         weightedSlope = 0.0
         totalGrip = 0.0
         drivenCount = 0
         groundedCount = 0
+        minRiser = 0.0
+        maxRiser = 0.0
+        gripScale = 1.0
+        stepContact = 0.0
+        driveSlope = 0.0
     }
 
     fun sample(
@@ -51,6 +70,14 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         staticLoadN: Double, suspension: ResolvedCornerSuspension?, travelM: Float, radiusM: Float,
         forward: Vector3d, axle: Vector3d, floatSupport: Double,
     ) {
+        if (contact.grounded) {
+            terrainSupport = true
+            // Opposing contact normals can cancel in the load-weighted slope on broken ground.
+            if (contact.lastGroundNormalY < 0.98f) unevenContact = true
+        }
+        val riser = contact.riserAgainst(forward.x, forward.z)
+        minRiser = min(minRiser, riser)
+        maxRiser = max(maxRiser, riser)
         if (!contact.grounded && !body.isColliding) return record(i, driven, 0.0, 0.0, 0.0, 0.0)
         // Spring compression already reflects flotation. Only rigid stations need a buoyancy estimate.
         val normalLoad = if (suspension == null || suspension.rigid) {
@@ -83,9 +110,47 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         totalGrip += grip[i]
     }
 
+    /** Stair treads can give a vertical support normal even while the chassis is climbing. */
+    fun prepareClimb(throttle: Double, noseY: Double, hullRiser: Double, ramp: RampClearance? = null) {
+        val dir = throttle.sign
+        driveSlope = slopeSin
+        if (dir == 0.0) return
+        val face = if (dir > 0) max(maxRiser, hullRiser) else -min(minRiser, hullRiser)
+        stepContact = ((face - 0.30) / 0.50).coerceIn(0.0, 1.0)
+        if (ramp?.continuous == true) stepContact = max(stepContact, ramp.strength)
+        if (totalGrip <= 0.0 || support < 0.05) return
+        if (noseY * dir > 0.04 && noseY * dir > driveSlope * dir) driveSlope = noseY
+        val uphill = max(stepContact, ((driveSlope * dir - 0.025) / 0.32).coerceIn(0.0, 1.0))
+        gripScale = 1.0 + 1.25 * uphill
+    }
+
+    fun applyTerrainAssist(
+        hull: PhysicsRigidBody, axle: Vector3d, forward: Vector3d, velocity: Vec3d, arm: Double,
+        output: GroundDriveOutput, dt: Double, hullSupported: Boolean, wakeAll: () -> Unit,
+        ramp: RampClearance?, gravity: Double,
+    ) {
+        val horizontal = hypot(forward.x, forward.z).coerceAtLeast(0.1)
+        val x = forward.x / horizontal
+        val z = forward.z / horizontal
+        val omega = hull.getAngularVelocityDp(scratch)
+        val upright = forward.z * axle.x - forward.x * axle.z > 0.25
+        val effort = assist.step(
+            dt, if (upright) output.effectiveThrottle else 0.0, output.targetSpeedMps,
+            stepContact, terrainSupport || hullSupported, forward.y,
+            -(omega.x * axle.x + omega.y * axle.y + omega.z * axle.z),
+            velocity.x * x + velocity.z * z, velocity.y, ramp, unevenContact, output.steering, gravity,
+        ) ?: return
+        if (!hull.isActive) wakeAll()
+        val torque = arm * weightN * effort.pitch
+        if (torque != 0.0) hull.applyTorque(Vector3f((axle.x * torque).toFloat(),
+            (axle.y * torque).toFloat(), (axle.z * torque).toFloat()))
+        hull.applyCentralForce(Vector3f((x * weightN * effort.push).toFloat(),
+            (weightN * effort.lift).toFloat(), (z * weightN * effort.push).toFloat()))
+    }
+
     fun driveN(i: Int, forceN: Double): Double = when {
         !motor[i] -> 0.0
-        totalGrip > 0.0 -> min(forceN / totalGrip, 1.0) * grip[i]
+        totalGrip > 0.0 -> min(forceN / totalGrip, gripScale) * grip[i]
         loadN <= 0.0 && drivenCount > 0 -> min(forceN, gripLimitN) / drivenCount
         else -> 0.0
     }
