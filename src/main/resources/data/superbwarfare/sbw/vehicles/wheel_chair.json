@@ -43,6 +43,13 @@
   "EngineSound": "superbwarfare:wheel_chair_engine",
   "EngineType": "WheelChair",
   "EngineInfo": {
+    "MaxForwardSpeed": 19.0,
+    "MaxReverseSpeed": 10.5,
+    "Acceleration": 8.0,
+    "BrakePower": 11.0,
+    "SteeringResponse": 0.11,
+    "Buoyancy": 0.15,
+    "WadingDepth": 0.4,
     "EngineSoundVolume": 0.25,
     "EngineStartTicks": 0,
     "EngineStartEnergy": 0,
@@ -95,25 +102,6 @@
     "Model": "Wheeled",
     "RigidSuspension": true,
     "CanJump": true,
-    "StepHeightM": 1.05,
-    "Transmission": {
-      "DriveKind": "ElectricDirect",
-      "EnginePowerKw": 3.6,
-      "PeakTorqueNm": 26.0,
-      "IdleRpm": 0.0,
-      "PeakTorqueRpm": 1200.0,
-      "RedlineRpm": 4800.0,
-      "ForwardGears": [1.0],
-      "ReverseGears": [1.0],
-      "Efficiency": 0.93,
-      "TorqueConverterRatio": 1.15,
-      "MaxForwardSpeedMps": 19.0,
-      "MaxReverseSpeedMps": 10.5,
-      "DragAreaM2": 0.35,
-      "RollingResistance": 0.01,
-      "MaxBrakeDecelMps2": 11.0,
-      "SteeringResponseSeconds": 0.11,
-      "LowSpeedAgilityBoost": 1.45
-    }
+    "StepHeightM": 1.05
   }
 }
