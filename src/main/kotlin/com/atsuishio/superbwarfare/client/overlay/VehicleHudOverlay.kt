@@ -6,8 +6,6 @@ import com.atsuishio.superbwarfare.client.animation.AnimationTimer
 import com.atsuishio.superbwarfare.client.applyFontConfig
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Aircraft
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.FpvDrone
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ManualAircraftControls
@@ -18,6 +16,8 @@ import com.atsuishio.superbwarfare.tools.mc
 import com.sighs.apricityui.ApricityUI
 import com.sighs.apricityui.init.Document
 import com.sighs.apricityui.render.Base
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.Util
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.resources.language.I18n
@@ -80,7 +80,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         Document.runWithContext(doc) {
             doc.applyFontConfig()
             doc.update(player, vehicle, compatHeight)
-            VehicleWeaponHud.update(doc, player, vehicle, screenWidth, screenHeight, compatHeight)
+            VehicleWeaponHud.update(doc, player, vehicle, screenWidth, compatHeight)
         }
 
         // 在载具瞄具之后、原版聊天之前绘制，不写深度。
@@ -135,16 +135,22 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         text("count", seats.count { it != null }.toString())
         text("speed", (vehicle.absoluteSpeed * 72).roundToInt().toString())
         val driver = player == vehicle.firstPassenger
-        val gear = (vehicle.engineInfo as? Aircraft)?.hasGear == true
-        val mode = when (vehicle.computed().engineType) {
+        val computed = vehicle.computed()
+        val gearControl = computed.engineType == EngineType.AIRCRAFT &&
+            (computed.engineInfo["HasGear"]?.jsonPrimitive?.booleanOrNull ?: true)
+        val wheeled = (computed.engineType == EngineType.AIRCRAFT ||
+            computed.engineType == EngineType.HELICOPTER ||
+            computed.engineType == EngineType.TOM6) && computed.wheels.isNotEmpty()
+        val gear = gearControl || wheeled
+        val mode = when (computed.engineType) {
             EngineType.HELICOPTER -> "hover"
-            EngineType.FPV_DRONE -> if (vehicle.engineInfo is FpvDrone) "fine" else null
+            EngineType.FPV_DRONE -> "fine"
             else -> null
         }
         visible("gear", gear)
         visible("hover", mode == "hover")
         visible("fine", mode == "fine")
-        if (gear) style("gear", "opacity", (1.0 - 0.65 * vehicle.synchedGearRot).toString())
+        if (gear) style("gear", "opacity", if (gearControl) (1.0 - 0.65 * vehicle.synchedGearRot).toString() else "1")
         if (mode != null) style(mode, "opacity", if (vehicle.hoverMode) "1" else "0.35")
 
         val modifier = ManualAircraftControls.seatModifier(player)
@@ -153,10 +159,10 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         text("switch-label", I18n.get("hud.superbwarfare.vehicle.seat"))
         text("exit-key", ModKeyMappings.DISMOUNT.translatedKeyMessage.string)
         text("exit-label", I18n.get("hud.superbwarfare.vehicle.exit"))
-        visible("action", driver && (gear || mode != null))
-        if (driver && (gear || mode != null)) {
+        visible("action", driver && (gearControl || mode != null))
+        if (driver && (gearControl || mode != null)) {
             text("action-key", ModKeyMappings.MOVE_SPACE.translatedKeyMessage.string)
-            text("action-label", listOfNotNull(if (gear) "gear" else null, mode)
+            text("action-label", listOfNotNull(if (gearControl) "gear" else null, mode)
                 .joinToString(" / ") { I18n.get("hud.superbwarfare.vehicle.$it") })
         }
 

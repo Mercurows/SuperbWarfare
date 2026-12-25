@@ -43,7 +43,7 @@
         .bracket-left { left: 0; }
         .bracket-right { right: 0; }
         #stats { height: 28px; }
-        #hp, #loaded, #reserve { font-size: 17px; }
+        #hp, #loaded, #reserve, #reserve-slash { font-size: 17px; }
         #life, #charge, #count { font-size: 11px; }
         #battery .icon, #cross { width: 9px; height: 9px; }
         #track { height: 6px; background-color: #686868; }
@@ -66,15 +66,25 @@
         /* 300×64 原图等比缩放，外层仅裁剪透明留白和切换动画。 */
         .weapon-art texture, .preview texture { position: absolute; top: 2px; left: -4px; width: 75px; height: 16px; }
         .number { width: 14px; height: 14px; margin-right: 1px; font-size: 10px; }
-        #weapon-stats { height: 25px; }
+        #weapon-stats { height: 28px; }
         #weapon-bars { position: relative; padding-top: 4px; }
         #heat-track { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background-color: #454545; }
         #heat-fill { height: 2px; }
-        #weapon-image { position: relative; width: 82px; height: 20px; min-width: 0; flex-shrink: 1; overflow: hidden; }
-        #main-icon { position: absolute; top: 0; left: -9px; width: 93.75px; height: 20px; }
+        #weapon-image { display: flex; align-items: center; width: 90px; height: 24px; min-width: 0; flex-shrink: 1;
+                        margin-right: 4px; }
+        #ammo-icons { display: flex; align-items: center; flex-shrink: 0; margin-right: 2px; transform: translateY(2px); }
+        .ammo-source { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px;
+                       flex-shrink: 0; margin-right: 2px; }
+        .ammo-source texture { width: 24px; height: 24px; flex-shrink: 0; }
+        .ammo-item { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; flex-shrink: 0; }
+        .ammo-item slot { width: 24px; height: 24px; flex-shrink: 0; background-image: none; }
+        .ammo-item slot > item { left: 4px; top: 4px; }
+        #ammo-name { display: flex; align-items: center; flex: 1 1 0; min-width: 0; height: 20px;
+                     overflow: hidden; white-space: nowrap; }
+        #ammo-name-text { display: block; flex-shrink: 0; line-height: 18px; white-space: nowrap; }
         #weapon-stats .group { height: 20px; flex-shrink: 0; align-items: center; }
-        #loaded, #reserve { display: flex; align-items: center; height: 20px; line-height: 20px; }
-        #reserve { color: #bbb; margin-left: 3px; }
+        #loaded, #reserve, #reserve-slash { display: flex; align-items: center; height: 20px; line-height: 20px; }
+        #reserve, #reserve-slash { color: #bbb; margin-left: 3px; }
         #ammo-track, #ammo-fill { height: 6px; background-color: #686868; }
         #systems { margin-top: 4px; height: 24px; }
         .system, #decoy { box-sizing: border-box; border-bottom: 1px solid white; }
@@ -137,8 +147,16 @@
     <div class="panel" id="weapon-main">
         <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
         <div class="strip" id="weapon-stats">
-            <div id="weapon-image"><texture id="main-icon"></texture></div>
-            <div class="group"><span id="loaded"></span><span id="reserve"></span></div>
+            <div id="weapon-image">
+                <div id="ammo-icons">
+                    <div class="ammo-source" id="ammo-source-0"><div class="ammo-item" id="ammo-item-slot-0"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-0">minecraft:air</item></slot></div><texture id="ammo-texture-0"></texture></div>
+                    <div class="ammo-source" id="ammo-source-1"><div class="ammo-item" id="ammo-item-slot-1"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-1">minecraft:air</item></slot></div><texture id="ammo-texture-1"></texture></div>
+                    <div class="ammo-source" id="ammo-source-2"><div class="ammo-item" id="ammo-item-slot-2"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-2">minecraft:air</item></slot></div><texture id="ammo-texture-2"></texture></div>
+                    <div class="ammo-source" id="ammo-source-3"><div class="ammo-item" id="ammo-item-slot-3"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-3">minecraft:air</item></slot></div><texture id="ammo-texture-3"></texture></div>
+                </div>
+                <div id="ammo-name"><span id="ammo-name-text"></span></div>
+            </div>
+            <div class="group"><span id="loaded"></span><span id="reserve-slash">/</span><span id="reserve"></span></div>
         </div>
         <div id="weapon-bars">
             <div id="heat-track"><div id="heat-fill"></div></div>

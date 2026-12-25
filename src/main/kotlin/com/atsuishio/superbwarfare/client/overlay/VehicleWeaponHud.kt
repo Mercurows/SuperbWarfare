@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.style
 import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.text
 import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.texture
 import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.visible
+import com.atsuishio.superbwarfare.client.overlay.ammo.AmmoHudResources
 import com.atsuishio.superbwarfare.data.gun.AmmoConsumer
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
@@ -12,29 +13,40 @@ import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ManualAircraftControls
 import com.atsuishio.superbwarfare.init.ModKeyMappings
 import com.sighs.apricityui.init.Document
+import com.sighs.apricityui.slot.ItemStackExpressionCompiler
 import kotlinx.serialization.json.JsonPrimitive
 import net.minecraft.Util
 import net.minecraft.client.KeyMapping
 import net.minecraft.client.resources.language.I18n
 import net.minecraft.world.entity.player.Player
+import java.util.regex.Pattern
 import kotlin.math.roundToInt
 
 internal object VehicleWeaponHud {
     private const val INFO = "superbwarfare:textures/overlay/vehicle/info/"
+    private const val AMMO_RESOURCE = "superbwarfare:textures/overlay/ammo_bar/resource/"
+    private const val AMMO_SLOTS = 4
+    private const val NAME_HOLD = 1000L
+    private const val NAME_SPEED = 24.0
     private const val SLOTS = 9
+    private val FORMAT_CODE = Pattern.compile("§.")
     private data class Selection(
         val vehicle: Int, val seat: Int, val slot: Int, val ammo: Int, val icon: String, val preview: String?
     )
     private var selection: Selection? = null
     private var outgoing: Selection? = null
     private var started = 0L
+    private var ammoName = ""
+    private var nameStarted = 0L
 
     fun reset() {
         selection = null
         outgoing = null
+        ammoName = ""
+        nameStarted = 0L
     }
 
-    fun update(doc: Document, player: Player, vehicle: VehicleEntity, width: Int, height: Int, offset: Int) = with(doc) {
+    fun update(doc: Document, player: Player, vehicle: VehicleEntity, width: Int, offset: Int) = with(doc) {
         val seatIndex = vehicle.getSeatIndex(player)
         val seat = vehicle.getSeat(seatIndex)
         val slot = if (seat != null) vehicle.getWeaponIndex(seatIndex) else -1
@@ -79,12 +91,10 @@ internal object VehicleWeaponHud {
         val previous = outgoing
         val replacing = previous?.slot == slot
         val weapons = seat.weapons()
-        var count = 0
         for (i in 0 until SLOTS) {
             val data = if (i == slot) gun else weapons.getOrNull(i)?.let { vehicle.getGunData(it) }
             visible("row-$i", data != null)
             if (data == null) continue
-            count++
             val selected = slot == i
             texture("gun-$i", if (selected) current.icon else data.get(GunProp.ICON).toString())
             val moving = selected && replacing
@@ -119,16 +129,85 @@ internal object VehicleWeaponHud {
         hint("release", if (vehicle.hasSmokeDecoy()) "smoke" else "flare", ManualAircraftControls.decoyKey(), decoy)
         hint("thermal", "thermal", ModKeyMappings.ACTIVE_THERMAL_IMAGING, thermal)
         hint("ammo", "ammo", ModKeyMappings.FIRE_MODE, multiple)
-        val hints = listOf(decoy, thermal, multiple).count { it }
-        val scale = minOf(0.6f, width * 0.30f / 158, (height * 0.50f - offset - 6) / (count * 23 + hints * 15 + 72))
+        val scale = minOf(0.6f, width * 0.30f / 158)
         style("weapons", "bottom", "${6 + offset}px")
         style("weapons", "transform", "scale(${scale.coerceAtLeast(0f)})")
-        // 主面板原地闪换，不移动弹药数字和进度条。
-        texture("main-icon", current.icon)
-        val flash = if (previous == null) 1f else 0.15f + 0.85f * kotlin.math.abs(2f * progress - 1f)
-        style("main-icon", "opacity", flash.toString())
         ammunition(vehicle, gun)
+        ammoSource(gun, player, now)
         systems(vehicle, decoy, thermal)
+    }
+
+    private fun Document.ammoSource(gun: GunData, player: Player, now: Long) {
+        val consumer = gun.selectedAmmoConsumer()
+        val melee = gun.meleeOnly()
+        val resources = if (melee) emptyList() else AmmoHudResources.group(gun, player)
+        var shown = 0
+        for (index in 0 until AMMO_SLOTS) {
+            val icon = resources.getOrNull(index)?.icon
+            val show = !melee && icon != null
+            visible("ammo-source-$index", show)
+            if (!show || icon == null) continue
+            shown++
+            when (icon) {
+                is AmmoHudResources.Icon.Item -> {
+                    if (icon.stack.isEmpty) {
+                        texture("ammo-texture-$index", AMMO_RESOURCE + "empty.png")
+                        visible("ammo-item-slot-$index", false)
+                        visible("ammo-texture-$index", true)
+                    } else {
+                        text("ammo-item-$index", ItemStackExpressionCompiler.serialize(icon.stack))
+                        visible("ammo-item-slot-$index", true)
+                        visible("ammo-texture-$index", false)
+                    }
+                }
+                is AmmoHudResources.Icon.Texture -> {
+                    texture("ammo-texture-$index", icon.location.toString())
+                    visible("ammo-item-slot-$index", false)
+                    visible("ammo-texture-$index", true)
+                }
+            }
+        }
+        visible("ammo-icons", shown > 0)
+        val names = consumer.sources.joinToString(" + ") { source ->
+            val stack = source.stack()
+            val name = if (stack.isEmpty) source.strategy.getDisplayName(source) else stack.hoverName.string
+            FORMAT_CODE.matcher(name).replaceAll("")
+        }
+        val fallback = FORMAT_CODE.matcher(consumer.getDisplayName()).replaceAll("")
+        val name = if (melee) "Melee" else names.ifEmpty { fallback }
+        text("ammo-name-text", name)
+        if (name != ammoName) {
+            ammoName = name
+            nameStarted = now
+        }
+        scrollName(now)
+    }
+
+    private fun Document.scrollName(now: Long) {
+        val viewWidth = getElementById("ammo-name")?.getBoundingClientRect()?.width ?: 0.0
+        val textWidth = getElementById("ammo-name-text")?.getBoundingClientRect()?.width ?: 0.0
+        val travel = textWidth - viewWidth
+        val offset = if (viewWidth > 0.0 && travel > 1.0) nameOffset(now, travel) else 0.0
+        val value = (offset * 100.0).roundToInt() / 100.0
+        style("ammo-name-text", "transform", "translate(${value}px, 0px)")
+    }
+
+    private fun nameOffset(now: Long, travel: Double): Double {
+        val move = (travel / NAME_SPEED * 1000.0).toLong().coerceAtLeast(1L)
+        val cycle = (NAME_HOLD + move) * 2
+        val elapsed = ((now - nameStarted) % cycle + cycle) % cycle
+        val progress = when {
+            elapsed < NAME_HOLD -> 0.0
+            elapsed < NAME_HOLD + move -> smooth((elapsed - NAME_HOLD).toDouble() / move.toDouble())
+            elapsed < NAME_HOLD * 2 + move -> 1.0
+            else -> 1.0 - smooth((elapsed - NAME_HOLD * 2 - move).toDouble() / move.toDouble())
+        }
+        return -travel * progress
+    }
+
+    private fun smooth(t: Double): Double {
+        val x = t.coerceIn(0.0, 1.0)
+        return x * x * (3.0 - 2.0 * x)
     }
 
     private fun Document.hint(id: String, label: String, key: KeyMapping, show: Boolean) {
@@ -151,9 +230,10 @@ internal object VehicleWeaponHud {
         val reserve = !gun.useBackpackAmmo() && !energy && loaded != Int.MAX_VALUE
         text("loaded", if (energy) "${(charge * 100).roundToInt()}%" else amount(loaded))
         visible("reserve", reserve)
+        visible("reserve-slash", reserve)
         if (reserve) {
             val backup = gun.backupAmmoCount.get().takeUnless { it == 0 } ?: gun.countBackupAmmo(vehicle)
-            text("reserve", "/ ${amount(backup)}")
+            text("reserve", amount(backup))
         }
         val heat = gun.heat.get()
         val overheated = gun.overHeat.get()
