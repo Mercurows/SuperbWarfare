@@ -46,6 +46,7 @@ object VehicleCrushUtils {
 
     @JvmStatic
     fun responseForVehicle(vehicle: VehicleEntity, entity: LivingEntity): VehicleCrushResponse.Response? {
+        if (VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) return null
         if (!canBeCrushed(entity) || vehicle.isRemoved || !vehicle.isAlive || vehicle.noPhysics || vehicle.enableAABB()) return null
         if (!vehicle.mass.isFinite() || vehicle.mass <= 0f) return null
         val required = if (entity is Player) 0.6 else 0.5

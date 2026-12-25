@@ -36,6 +36,7 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         fun locksMovement(entity: LivingEntity): Boolean {
             if (entity is Player || entity.level().isClientSide || entity.isPassenger || !entity.isAlive || entity.noPhysics) return false
             val last = supported[entity] ?: return false
+            if (VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) return false
             val level = entity.level()
             val hull = level.getEntity(last.hull) as? VehicleEntity ?: return false
             if (!hull.isAlive || hull.noPhysics || hull.enableAABB()) return false

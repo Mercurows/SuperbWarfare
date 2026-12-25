@@ -311,6 +311,10 @@ object ModTags {
         @JvmField
         val SEEK_BLACKLIST = modEntityTag("seek_blacklist")
 
+        // 不会被载具 OBB 支撑、携带、推挤、碰撞裁剪或碾压的实体类型
+        @JvmField
+        val VEHICLE_OBB_BLACKLIST = modEntityTag("vehicle_obb_blacklist")
+
         @JvmField
         val BIOGAS_GENERATOR_WHITELIST = modEntityTag("biogas_generator_whitelist")
 
