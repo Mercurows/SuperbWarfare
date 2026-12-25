@@ -1561,6 +1561,31 @@
       }
     ]
   },
+  "lav_150_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/lav_150/lav_150_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "lav_150_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/lav_150/lav_150_engine_start"
+      }
+    ]
+  },
+  "lav_150_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/lav_150/lav_150_engine_stop"
+      }
+    ]
+  },
   "lav_ad_fire": {
     "sounds": [
       {
@@ -2511,6 +2536,31 @@
       }
     ]
   },
+  "plz_05_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/plz_05/plz_05_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "plz_05_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/plz_05/plz_05_engine_start"
+      }
+    ]
+  },
+  "plz_05_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/plz_05/plz_05_engine_stop"
+      }
+    ]
+  },
   "plz_05_far": {
     "sounds": [
       "superbwarfare:vehicle/plz_05/plz_05_far"
@@ -2542,6 +2592,31 @@
         "attenuation_distance": 64,
         "name": "superbwarfare:vehicle/prism_tank/prism_tank_engine",
         "stream": true
+      }
+    ]
+  },
+  "prism_tank_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/prism_tank/prism_tank_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "prism_tank_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/prism_tank/prism_tank_engine_start"
+      }
+    ]
+  },
+  "prism_tank_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/prism_tank/prism_tank_engine_stop"
       }
     ]
   },
@@ -3254,6 +3329,31 @@
       }
     ]
   },
+  "sodayo_pick_up_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/sodayo_pick_up/sodayo_pick_up_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "sodayo_pick_up_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/sodayo_pick_up/sodayo_pick_up_engine_start"
+      }
+    ]
+  },
+  "sodayo_pick_up_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/sodayo_pick_up/sodayo_pick_up_engine_stop"
+      }
+    ]
+  },
   "speedboat_engine": {
     "sounds": [
       {
@@ -3581,6 +3681,31 @@
       }
     ]
   },
+  "truck_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/truck/truck_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "truck_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/truck/truck_engine_start"
+      }
+    ]
+  },
+  "truck_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/truck/truck_engine_stop"
+      }
+    ]
+  },
   "truck_horn": {
     "sounds": [
       {
@@ -3775,6 +3900,31 @@
         "attenuation_distance": 64,
         "name": "superbwarfare:vehicle/ztz_99a/ztz_99a_engine",
         "stream": true
+      }
+    ]
+  },
+  "ztz_99a_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/ztz_99a/ztz_99a_engine_idle",
+        "stream": true
+      }
+    ]
+  },
+  "ztz_99a_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/ztz_99a/ztz_99a_engine_start"
+      }
+    ]
+  },
+  "ztz_99a_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 64,
+        "name": "superbwarfare:vehicle/ztz_99a/ztz_99a_engine_stop"
       }
     ]
   },

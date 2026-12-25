@@ -725,6 +725,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "lav_150_cannon_veryfar",
         )
         register("lav_150_engine", "vehicle/lav_150/lav_150_engine") { stream(true).attenuationDistance(64) }
+        register("lav_150_engine_idle", "vehicle/lav_150/lav_150_engine_idle") { stream(true).attenuationDistance(64) }
+        register("lav_150_engine_start", "vehicle/lav_150/lav_150_engine_start") { attenuationDistance(64) }
+        register("lav_150_engine_stop", "vehicle/lav_150/lav_150_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/lav_ad --------------------
         register("lav_ad_fire", "vehicle/lav_ad/lav_ad_fire") { stream(true).attenuationDistance(256) }
@@ -740,6 +743,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/plz_05 --------------------
         group("vehicle/plz_05", "plz_05_reload", "plz_05_fire_1p", "plz_05_fire_3p", "plz_05_far", "plz_05_veryfar")
         register("plz_05_engine", "vehicle/plz_05/plz_05_engine") { stream(true).attenuationDistance(64) }
+        register("plz_05_engine_idle", "vehicle/plz_05/plz_05_engine_idle") { stream(true).attenuationDistance(64) }
+        register("plz_05_engine_start", "vehicle/plz_05/plz_05_engine_start") { attenuationDistance(64) }
+        register("plz_05_engine_stop", "vehicle/plz_05/plz_05_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/prism_tank --------------------
         group(
@@ -747,11 +753,17 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "prism_tank_fire_low_3p",
         )
         register("prism_tank_engine", "vehicle/prism_tank/prism_tank_engine") { stream(true).attenuationDistance(64) }
+        register("prism_tank_engine_idle", "vehicle/prism_tank/prism_tank_engine_idle") { stream(true).attenuationDistance(64) }
+        register("prism_tank_engine_start", "vehicle/prism_tank/prism_tank_engine_start") { attenuationDistance(64) }
+        register("prism_tank_engine_stop", "vehicle/prism_tank/prism_tank_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/sodayo_pick_up --------------------
         register("sodayo_pick_up_engine", "vehicle/sodayo_pick_up/sodayo_pick_up_engine") {
             stream(true).attenuationDistance(48)
         }
+        register("sodayo_pick_up_engine_idle", "vehicle/sodayo_pick_up/sodayo_pick_up_engine_idle") { stream(true).attenuationDistance(64) }
+        register("sodayo_pick_up_engine_start", "vehicle/sodayo_pick_up/sodayo_pick_up_engine_start") { attenuationDistance(64) }
+        register("sodayo_pick_up_engine_stop", "vehicle/sodayo_pick_up/sodayo_pick_up_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/speedboat --------------------
         register("speedboat_engine", "vehicle/speedboat/speedboat_engine") { attenuationDistance(48) }
@@ -772,6 +784,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/truck --------------------
         register("truck_engine", "vehicle/truck/truck_engine") { stream(true).attenuationDistance(64) }
         register("truck_horn", "vehicle/truck/truck_horn") { stream(true).attenuationDistance(128) }
+        register("truck_engine_idle", "vehicle/truck/truck_engine_idle") { stream(true).attenuationDistance(64) }
+        register("truck_engine_start", "vehicle/truck/truck_engine_start") { attenuationDistance(64) }
+        register("truck_engine_stop", "vehicle/truck/truck_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/wheel_chair --------------------
         register("wheel_chair_engine", "vehicle/wheel_chair/wheel_chair_engine") { stream(true) }
@@ -791,6 +806,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "ztz_99a_veryfar",
         )
         register("ztz_99a_engine", "vehicle/ztz_99a/ztz_99a_engine") { stream(true).attenuationDistance(64) }
+        register("ztz_99a_engine_idle", "vehicle/ztz_99a/ztz_99a_engine_idle") { stream(true).attenuationDistance(64) }
+        register("ztz_99a_engine_start", "vehicle/ztz_99a/ztz_99a_engine_start") { attenuationDistance(64) }
+        register("ztz_99a_engine_stop", "vehicle/ztz_99a/ztz_99a_engine_stop") { attenuationDistance(64) }
 
         // -------------------- geiger --------------------
         register("geiger", "geiger/geiger_1", "geiger/geiger_2", "geiger/geiger_3")
