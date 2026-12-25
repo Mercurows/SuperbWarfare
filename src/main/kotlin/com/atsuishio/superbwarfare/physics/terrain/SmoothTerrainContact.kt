@@ -139,6 +139,13 @@ object SmoothTerrainContactMath {
     fun isSupportingTerrainContact(normalTowardBody: Vector3f?): Boolean =
         normalTowardBody != null && normalTowardBody.y.isFinite() && normalTowardBody.y >= CLIMB_SUPPORT_NORMAL_Y
 
+    /** 非静态区块地形（如 Create 运动学装置）的原始接触接地判据。 */
+    fun isRawTerrainGrounded(normalTowardBody: Vector3f, distance: Float): Boolean =
+        normalTowardBody.isFinite() &&
+            normalTowardBody.y >= WHEEL_GROUNDED_NORMAL_Y &&
+            distance.isFinite() &&
+            distance <= WHEEL_SUPPORT_MAX_DISTANCE
+
     /**
      * Limit the incoming normal velocity on the first contact with a stair ramp.
      * Once the wheel is rising with the slope, use the full surface normal again.
@@ -740,15 +747,25 @@ class SmoothTerrainContact private constructor(
         val worldContactPoint = bodyPoint.getPositionWorld(Vector3f())
         val distance = bodyPoint.distance
 
+        val terrainSection = event.o2.owner as? PhysicsChunkSection
+        if (terrainSection == null) {
+            // 非静态区块地形（例如 Create 运动学装置）：保留 Bullet 原始接触流形，
+            // 绝不用静态世界高度场/可爬方块改写或禁用移动平台接触；仅统计朝上接地支撑。
+            if (SmoothTerrainContactMath.isRawTerrainGrounded(normal, distance)) {
+                supportImpulseNs += bodyPoint.appliedImpulse.coerceAtLeast(0f)
+                recordGroundContact(normal)
+            }
+            return
+        }
+
         // 1. 等高平地内部棱归轴：消除方格接缝上的斜法线与高速自转轮的 ω×r 竖直弹跳
         if (resolveInternalEdge(physicsLevel, body, event.o2, bodyPoint, terrainPoint, normal, center, distance, partIsA)) {
             bodyPoint.setNormalWorldOnB(if (partIsA) Vector3f(0f, 1f, 0f) else Vector3f(0f, -1f, 0f))
         }
 
         // 2. 定位命中的地形方块，拦截已逻辑移除的残留方块
-        val terrainSection = event.o2.owner as? PhysicsChunkSection
         val blockPos = resolveContactBlock(terrainSection, worldContactPoint, normal)
-        if (terrainSection != null && blockPos != null) {
+        if (blockPos != null) {
             val snapshot = terrainSection.getBlockSnapshot(blockPos)
             if (snapshot == null) {
                 if (distance < 0f) disableContact(bodyPoint)

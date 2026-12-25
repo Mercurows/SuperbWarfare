@@ -125,6 +125,7 @@ import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.gameevent.GameEvent
+import net.minecraft.world.level.material.PushReaction
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec2
 import net.minecraft.world.phys.Vec3
@@ -3922,6 +3923,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     private fun suppressVanillaBodyCollision(): Boolean = physicsBoundsOnly || VehiclePhysics.isManaged(this)
 
     override fun canCollideWith(other: Entity) = !suppressVanillaBodyCollision() && super.canCollideWith(other)
+
+    // Prevent vanilla/Create contraption colliders from directly calling setPos() against Bullet-owned vehicles.
+    override fun getPistonPushReaction(): PushReaction =
+        if (VehiclePhysics.isManaged(this)) PushReaction.IGNORE else super.getPistonPushReaction()
 
     override fun push(other: Entity) {
         if (!suppressVanillaBodyCollision()) super.push(other)

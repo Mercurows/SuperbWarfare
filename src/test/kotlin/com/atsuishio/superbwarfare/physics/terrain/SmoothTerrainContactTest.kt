@@ -337,4 +337,15 @@ class SmoothTerrainContactTest {
         )
         assertEquals(1.25f, reverseTail, 1e-4f)
     }
+
+    @Test
+    fun `isRawTerrainGrounded accepts upward shallow or penetrating contacts and rejects walls ceilings or wide gaps`() {
+        assertTrue(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, 1f, 0f), -0.01f))
+        assertTrue(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, 1f, 0f), 0.005f))
+        assertFalse(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(1f, 0f, 0f), -0.01f))
+        assertFalse(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, -1f, 0f), -0.01f))
+        assertFalse(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, 1f, 0f), 0.05f))
+        assertFalse(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, Float.NaN, 0f), -0.01f))
+        assertFalse(SmoothTerrainContactMath.isRawTerrainGrounded(Vector3f(0f, 1f, 0f), Float.NaN))
+    }
 }

@@ -290,7 +290,7 @@ dependencies {
     jarJar(sparkCoreNotation) {
         isTransitive = false
         version {
-            strictly("[1.20.1-2.1.1,1.20.2)")
+            strictly("[1.20.1-2.1.2,1.20.2)")
             prefer(sparkCoreVersion)
         }
     }
