@@ -484,7 +484,8 @@ internal class VehicleBody private constructor(
                 joint.turretYawRad, joint.barrelPitchRad, joint.barrelRecoilM, joint.barrelRecoilVelMps,
             )
         }
-        val render = renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame)
+        val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame))
+            .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,
             rigid = RigidState(root.frame, 0L, root.position, Quaternionf(root.rotation),

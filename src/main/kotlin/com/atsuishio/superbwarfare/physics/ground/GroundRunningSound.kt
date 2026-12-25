@@ -130,5 +130,5 @@ internal class GroundRunningSound(tracked: Boolean, info: JsonObject) {
         }
     }
 
-    private companion object { const val LOOP_START = 0.06f }
+    companion object { const val LOOP_START = 0.06f }
 }

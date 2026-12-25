@@ -50,7 +50,9 @@ class GroundDriveControllerTest {
     @Test fun `stair contact boosts only supported powered motion in the requested direction`() {
         val step = forward.copy(stepContact = 1.0)
         assertTrue(settle(step).driveForceN > settle(forward).driveForceN * 1.7)
-        assertEquals(0.0, settle(step.copy(brake = true)).driveForceN)
+        val braking = settle(step.copy(brake = true))
+        assertEquals(1.0, braking.brakeStrength, 1e-9)
+        assertTrue(braking.driveForceN > 0.0)
         assertEquals(0.0, settle(step.copy(powered = false)).driveForceN)
         assertEquals(0.0, settle(step.copy(groundSupport = 0.0)).climb)
         val reverse = forward.copy(throttle = -1.0, forwardSpeedMps = -7.0, forwardSlopeSin = -.707)
@@ -64,7 +66,9 @@ class GroundDriveControllerTest {
             val tilted = flat.copy(forwardSlopeSin = -.707 * direction)
             assertEquals(settle(flat).driveForceN, settle(tilted).driveForceN, 1e-5)
             assertEquals(0.0, settle(tilted.copy(forwardSpeedMps = direction * 3.0)).driveForceN)
-            assertEquals(0.0, settle(tilted.copy(brake = true)).driveForceN)
+            val braking = settle(tilted.copy(brake = true))
+            assertEquals(1.0, braking.brakeStrength, 1e-9)
+            assertEquals(settle(flat).driveForceN, braking.driveForceN, 1e-5)
             assertEquals(0.0, settle(tilted.copy(gripLimitN = 0.0)).driveForceN)
         }
     }
@@ -287,5 +291,47 @@ class GroundDriveControllerTest {
             return drive.step(input).effectiveThrottle
         }
         assertTrue(abs(sample(20) - sample(120)) < 1e-8)
+    }
+
+    @Test fun `space brake ramps linearly to lock without losing throttle`() {
+        val car = GroundDriveConfig(massKg = 2200.0, maxForwardSpeedMps = 30.0, acceleration = 4.0, tracked = false)
+        val dt = BRAKE_RAMP_SECONDS / 100.0
+        val driving = GroundDriveInput(1.0, 0.0, brake = false, powered = true,
+            forwardSpeedMps = 8.0, forwardSlopeSin = 0.0, dt = dt)
+        val controller = GroundDriveController(car)
+        repeat(400) { controller.step(driving) }
+        val before = controller.step(driving)
+        assertEquals(0.0, before.brakeStrength)
+
+        val pressed = driving.copy(brake = true)
+        val first = controller.step(pressed)
+        assertEquals(dt / BRAKE_RAMP_SECONDS, first.brakeStrength, 1e-9)
+        // 同一时刻不按制动的对照组：油门与驱动力必须完全一致。
+        val twin = GroundDriveController(car)
+        repeat(401) { twin.step(driving) }
+        val withoutBrake = twin.step(driving)
+        assertEquals(withoutBrake.effectiveThrottle, first.effectiveThrottle, 1e-9)
+        assertEquals(withoutBrake.driveForceN, first.driveForceN, 1e-6)
+        assertFalse(first.brakeLocked)
+
+        repeat(48) { controller.step(pressed) }
+        val half = controller.step(pressed)
+        assertEquals(0.5, half.brakeStrength, 1e-9)
+        assertFalse(half.brakeLocked)
+
+        repeat(49) { controller.step(pressed) }
+        val full = controller.step(pressed)
+        assertEquals(1.0, full.brakeStrength, 1e-9)
+        assertTrue(full.brakeLocked)
+        assertTrue(full.effectiveThrottle > 0.99)
+        assertTrue(full.driveForceN > 0.0)
+
+        val released = controller.step(driving)
+        assertEquals(0.0, released.brakeStrength)
+        assertFalse(released.brakeLocked)
+
+        val parked = controller.step(driving.copy(parkingBrake = true))
+        assertEquals(0.0, parked.brakeStrength)
+        assertFalse(parked.brakeLocked)
     }
 }
