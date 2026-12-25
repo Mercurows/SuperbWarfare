@@ -43,6 +43,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
     private val motor = BooleanArray(count)
     private val scratch = Vec3d()
     private val assist = GroundStepAssist()
+    private val wallClimbAssist = GroundWallClimbAssist()
     private var terrainSupport = false
     private var unevenContact = false
     private var loadN = 0.0
@@ -54,6 +55,9 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
     private var maxRiser = 0.0
     private var gripScale = 1.0
     var stepContact = 0.0
+        private set
+    /** 0..1：车轮与前方墙体/台阶面的接触强度（含斜角法线），供墙边辅助抬头使用。 */
+    var wallFacing = 0.0
         private set
     var driveSlope = 0.0
         private set
@@ -75,6 +79,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         maxRiser = 0.0
         gripScale = 1.0
         stepContact = 0.0
+        wallFacing = 0.0
         driveSlope = 0.0
     }
 
@@ -87,6 +92,8 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         val riser = contact.riserAgainst(forward.x, forward.z)
         minRiser = min(minRiser, riser)
         maxRiser = max(maxRiser, riser)
+        val facing = contact.pushFaceAgainst(forward.x, forward.z)
+        if (facing > wallFacing) wallFacing = facing
         return if (contact.grounded) {
             -(contact.lastGroundNormalX * forward.x + contact.lastGroundNormalZ * forward.z) /
                 hypot(forward.x, forward.z).coerceAtLeast(1e-6)
@@ -149,25 +156,41 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
     fun applyTerrainAssist(
         hull: PhysicsRigidBody, axle: Vector3d, forward: Vector3d, velocity: Vec3d, arm: Double,
         output: GroundDriveOutput, dt: Double, hullSupported: Boolean, wakeAll: () -> Unit,
-        ramp: RampClearance?, gravity: Double,
+        ramp: RampClearance?, gravity: Double, wallFacing: Double = 0.0, wheelTreadMps: Double = 0.0,
     ) {
         val horizontal = hypot(forward.x, forward.z).coerceAtLeast(0.1)
         val x = forward.x / horizontal
         val z = forward.z / horizontal
         val omega = hull.getAngularVelocityDp(scratch)
         val upright = forward.z * axle.x - forward.x * axle.z > 0.25
+        val throttle = if (upright) output.effectiveThrottle else 0.0
+        val supported = terrainSupport || hullSupported
+        val pitchRate = -(omega.x * axle.x + omega.y * axle.y + omega.z * axle.z)
+        val horizontalSpeed = velocity.x * x + velocity.z * z
         val effort = assist.step(
-            dt, if (upright) output.effectiveThrottle else 0.0, output.targetSpeedMps,
-            stepContact, terrainSupport || hullSupported, forward.y,
-            -(omega.x * axle.x + omega.y * axle.y + omega.z * axle.z),
-            velocity.x * x + velocity.z * z, velocity.y, ramp, unevenContact, output.steering, gravity,
-        ) ?: return
+            dt, throttle, output.targetSpeedMps,
+            stepContact, supported, forward.y, pitchRate,
+            horizontalSpeed, velocity.y, ramp, unevenContact, output.steering, gravity,
+        )
+        // 被阶面/车体先碰到的墙挡住时，按引擎出力与实际轮速再补一份抬头力矩。
+        val wallPitch = wallClimbAssist.step(
+            dt, throttle, horizontalSpeed, forward.y, pitchRate,
+            output.driveForceN, weightN, supported, wallFacing, wheelTreadMps, output.reversingBrake,
+        )
+        if (effort == null && wallPitch == 0.0) return
         if (!hull.isActive) wakeAll()
-        val torque = arm * weightN * effort.pitch
-        if (torque != 0.0) hull.applyTorque(Vector3f((axle.x * torque).toFloat(),
-            (axle.y * torque).toFloat(), (axle.z * torque).toFloat()))
-        hull.applyCentralForce(Vector3f((x * weightN * effort.push).toFloat(),
-            (weightN * effort.lift).toFloat(), (z * weightN * effort.push).toFloat()))
+        if (effort != null) {
+            val torque = arm * weightN * effort.pitch
+            if (torque != 0.0) hull.applyTorque(Vector3f((axle.x * torque).toFloat(),
+                (axle.y * torque).toFloat(), (axle.z * torque).toFloat()))
+            hull.applyCentralForce(Vector3f((x * weightN * effort.push).toFloat(),
+                (weightN * effort.lift).toFloat(), (z * weightN * effort.push).toFloat()))
+        }
+        if (wallPitch != 0.0) {
+            val torque = arm * weightN * wallPitch
+            hull.applyTorque(Vector3f((axle.x * torque).toFloat(),
+                (axle.y * torque).toFloat(), (axle.z * torque).toFloat()))
+        }
     }
 
     fun driveN(i: Int, forceN: Double): Double = when {

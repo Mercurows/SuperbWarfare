@@ -11,7 +11,6 @@ import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.ExplosionParticleRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer;
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat;
-import com.atsuishio.superbwarfare.config.client.ControlConfig;
 import com.atsuishio.superbwarfare.config.client.DisplayConfig;
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType;
@@ -131,15 +130,13 @@ public class GameRendererMixin {
             boolean isAirVehicle = vehicle.getVehicleType() == VehicleType.AIRPLANE
                     || vehicle.getVehicleType() == VehicleType.HELICOPTER;
             boolean firstOrZoom = !mainCamera.isDetached() || ClientEventHandler.zoomVehicle;
-            boolean allow1pRoll = !isAirVehicle || ControlConfig.AIRCRAFT_CAMERA_ROLL_1P.get();
             boolean allow3pRoll = isAirVehicle
                     && mainCamera.isDetached()
                     && !ClientEventHandler.zoomVehicle
                     && vehicle.useAircraftCamera(index)
-                    && ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
                     && !(entity instanceof Player player && ClientEventHandler.isNacelleCam(player));
 
-            if ((firstOrZoom && allow1pRoll) || allow3pRoll) {
+            if (firstOrZoom || allow3pRoll) {
                 Quaternionf physicsQ = vehicle.getPhysicsQuaternion(tickDelta);
                 if (physicsQ != null) {
                     Vector3f look = mainCamera.getLookVector();

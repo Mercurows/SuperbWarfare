@@ -683,8 +683,26 @@ internal class TrackedDriveModule(
             (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
         hullTerrainContact?.approachingStairs = entering
         for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
+        // 实际履带轮转速方向 + 墙体接触：给 GroundWallClimbAssist 用，和传动目标/油门键无关。
+        var treadSum = 0.0
+        var treadCount = 0
+        for (rig in activeRigs) {
+            if (!rig.plan.isSprung) continue
+            val w = rig.body.getAngularVelocityDp(Vec3d())
+            val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.contactRadiusM
+            if (tread.isFinite()) {
+                treadSum += tread
+                treadCount++
+            }
+        }
+        val wheelTreadMps = if (treadCount > 0) treadSum / treadCount else 0.0
+        val wallFacing = maxOf(
+            contacts.wallFacing,
+            hullTerrainContact?.pushFaceAgainst(forward.x, forward.z) ?: 0.0,
+        ).coerceIn(0.0, 1.0)
         contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
-            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
+            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity,
+            wallFacing, wheelTreadMps)
         val longitudinal = if (parked) 1.85f else (1.0 + 0.85 * output.climb).toFloat()
 
         val brakeStrength = output.brakeStrength

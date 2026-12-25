@@ -29,8 +29,6 @@ import net.minecraftforge.event.TickEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
 object ClientMouseHandler {
@@ -259,10 +257,6 @@ object ClientMouseHandler {
                 if (isFirstPerson && engineType == EngineType.TOM6) {
                     // TOM6 在第一人称沿用玩家视线跟踪模式，不经由鼠标位移增量发包
                 } else if (VehiclePhysics.managesAirRender(vehicle)) {
-                    val cameraFollowsRoll = when {
-                        isFirstPerson -> ControlConfig.AIRCRAFT_CAMERA_ROLL_1P.get()
-                        else -> ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
-                    }
                     // The multibody rate controller already smooths angular motion. Send this
                     // tick's displacement so a stationary mouse immediately commands zero rate.
                     val flightSensitivity = manualMouseGain(
@@ -270,20 +264,8 @@ object ClientMouseHandler {
                     )
                     lerpSpeedX = speedX * flightSensitivity
                     lerpSpeedY = speedY * flightSensitivity
-                    if (cameraFollowsRoll || vehicle.isDroneEngine) {
-                        val sendY = if (engineType == EngineType.DRONE) 0.0 else lerpSpeedY
-                        sendPacketToServer(MouseMoveMessage(lerpSpeedX, sendY))
-                    } else {
-                        val rollRad = Math.toRadians(vehicle.getAttitudeRoll(1f).toDouble())
-                        val c = cos(rollRad)
-                        val s = sin(rollRad)
-                        sendPacketToServer(
-                            MouseMoveMessage(
-                                c * lerpSpeedX + s * lerpSpeedY,
-                                -s * lerpSpeedX + c * lerpSpeedY,
-                            )
-                        )
-                    }
+                    val sendY = if (engineType == EngineType.DRONE) 0.0 else lerpSpeedY
+                    sendPacketToServer(MouseMoveMessage(lerpSpeedX, sendY))
                 } else {
                     // 三轴全部本体局部操控：鼠标 X/Y 直接对应本体 yaw/pitch，
                     // 不再按 roll 做欧拉万向混合（既然引擎侧也是局部轴）。

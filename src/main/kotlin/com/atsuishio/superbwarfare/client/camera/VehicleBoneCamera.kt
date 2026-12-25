@@ -1,13 +1,11 @@
 package com.atsuishio.superbwarfare.client.camera
 
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
-import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
-import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotDirection
@@ -257,26 +255,8 @@ object VehicleBoneCamera {
         renderer: GeoVehicleRenderer<*>,
         partialTicks: Float,
         entityYaw: Float,
-        thirdPerson: Boolean,
     ): Matrix4f {
         val rawModelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
-        val rootY = 0f
-
-        val isAir = vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER
-        val isNacelle = mc.player?.let { ClientEventHandler.isNacelleControl(it) } == true
-        if (thirdPerson && isAir && !isNacelle && !ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()) {
-            val bodyQuat = vehicle.getPhysicsQuaternion(partialTicks)
-                ?: Quaternionf().setFromUnnormalized(Matrix3f(rawModelToWorld)).mul(CAMERA_TO_MODEL)
-            val levelBodyQuat = AttitudeIndicators.aircraftCameraTransform(
-                Vec3.ZERO, 0.0, bodyQuat, 0.0, 0.0, followRoll = false
-            ).getNormalizedRotation(Quaternionf())
-            val levelModelQuat = Quaternionf(levelBodyQuat).mul(CAMERA_TO_MODEL)
-            return Matrix4f()
-                .translate(0f, rootY, 0f)
-                .rotate(levelModelQuat)
-                .translate(0f, -rootY, 0f)
-        }
-
         return rawModelToWorld
     }
 
@@ -291,7 +271,7 @@ object VehicleBoneCamera {
         renderer.poseModelForCamera(vehicle, instance, partialTicks, entityYaw)
 
         val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName)) ?: return null
-        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw, thirdPerson = true)
+        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
         val offset = modelToWorld.transformPosition(boneModelPosition)
@@ -414,7 +394,7 @@ object VehicleBoneCamera {
             offset = offset,
             freeYawDeg = if (free) ClientMouseHandler.freeCameraYaw else 0.0,
             freePitchDeg = if (free) ClientMouseHandler.freeCameraPitch else 0.0,
-            followRoll = ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get(),
+            followRoll = true,
         )
         val view = rawView ?: return null
         return clippedView(pivot, view.position, view.orientation)
@@ -462,7 +442,7 @@ object VehicleBoneCamera {
         val boneNames = VehicleCameraUtils.getBoneNames(cameraPos, zoom)
         if (boneNames.isEmpty()) return null
         val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, boneNames) ?: return null
-        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw, thirdPerson = false)
+        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
         val offset = modelToWorld.transformPosition(boneModelPosition)

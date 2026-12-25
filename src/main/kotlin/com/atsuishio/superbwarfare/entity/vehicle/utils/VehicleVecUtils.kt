@@ -425,14 +425,13 @@ object VehicleVecUtils {
     fun getClientVehicleTransform(vehicle: VehicleEntity, partialTicks: Float): Matrix4d {
         if (vehicle.level().isClientSide) {
             VehiclePhysics.renderSnapshot(vehicle, partialTicks)?.let { snapshot ->
-                val followRoll = com.atsuishio.superbwarfare.config.client.ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()
                 return com.atsuishio.superbwarfare.physics.air.AttitudeIndicators.aircraftCameraTransform(
                     position = snapshot.rigid.position,
                     pivotHeight = 0.0,
                     vehicleRotation = snapshot.rigid.rotation,
                     freeYawDeg = ClientMouseHandler.freeCameraYaw,
                     freePitchDeg = ClientMouseHandler.freeCameraPitch,
-                    followRoll = followRoll,
+                    followRoll = true,
                 )
             }
         }

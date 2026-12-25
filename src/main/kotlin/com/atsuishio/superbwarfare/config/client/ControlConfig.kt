@@ -35,20 +35,6 @@ object ControlConfig {
     }
 
     @JvmField
-    val AIRCRAFT_CAMERA_ROLL_1P = buildClientConfig {
-        comment("Follow aircraft roll in first-person cockpit view")
-        comment("第一人称座舱视角默认跟随飞行器滚转")
-        define("aircraft_camera_roll_1p", true)
-    }
-
-    @JvmField
-    val AIRCRAFT_CAMERA_ROLL_3P = buildClientConfig {
-        comment("Follow aircraft roll in third-person aircraft camera instead of keeping the horizon level")
-        comment("第三人称航空视角是否跟随飞行器滚转（关闭时保持地平线水平防眩晕）")
-        define("aircraft_camera_roll_3p", true)
-    }
-
-    @JvmField
     val SEPARATE_VEHICLE_PERSPECTIVE = buildClientConfig {
         comment("Remember separate camera perspectives on foot and in Superb Warfare vehicles")
         comment("分别记忆步行和乘坐本模组载具时的视角")

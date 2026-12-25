@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
-import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
@@ -71,20 +70,13 @@ object VehicleClientUtils {
                     ) {
                         return Vec2(player.getViewYRot(partialTicks), player.getViewXRot(partialTicks))
                     }
-                    val isNacelle = ClientEventHandler.isNacelleControl(player)
                     val freeYaw = ClientMouseHandler.freeCameraYaw
                     val freePitch = ClientMouseHandler.freeCameraPitch
                     val q = vehicle.getPhysicsQuaternion(partialTicks)
                     if (q != null) {
-                        val camBasis = if (isFirstPerson || isNacelle || ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()) {
-                            Quaternionf(q)
-                                .rotateY(Math.toRadians(freeYaw).toFloat())
-                                .rotateX(Math.toRadians(freePitch).toFloat())
-                        } else {
-                            AttitudeIndicators.aircraftCameraTransform(
-                                Vec3.ZERO, 0.0, q, freeYaw, freePitch, followRoll = false
-                            ).getNormalizedRotation(Quaternionf())
-                        }
+                        val camBasis = Quaternionf(q)
+                            .rotateY(Math.toRadians(freeYaw).toFloat())
+                            .rotateX(Math.toRadians(freePitch).toFloat())
                         val dirVec = Vector3f().also { camBasis.transformPositiveZ(it) }
                         val (camYaw, camPitch) = AttitudeIndicators.cameraYawPitchFromDirection(
                             Vec3(dirVec.x.toDouble(), dirVec.y.toDouble(), dirVec.z.toDouble()),

@@ -566,16 +566,27 @@ class SmoothTerrainContact private constructor(
     // Flat support can coexist with a riser. Keep the latter separately for the drive.
     private val stepRiser = Vector3f()
     private val lastRiser = Vector3f()
+    // Sum of horizontal face normals seen this step, including diagonal hull corners that the
+    // strict riser filter drops. Used only as an "is pressing into a wall" signal for wall-climb assist.
+    private val stepPushFace = Vector3f()
+    private val lastPushFace = Vector3f()
 
     internal fun riserAgainst(x: Double, z: Double): Double {
         val horizontal = kotlin.math.hypot(x, z).coerceAtLeast(0.1)
         return -(lastRiser.x * x + lastRiser.z * z) / horizontal
     }
 
+    internal fun pushFaceAgainst(x: Double, z: Double): Double {
+        val horizontal = kotlin.math.hypot(x, z).coerceAtLeast(0.1)
+        return (-(lastPushFace.x * x + lastPushFace.z * z) / horizontal).coerceIn(-1.0, 1.0)
+    }
+
     // Read the raw face before filtering the manifold. A hull corner can be discarded
     // or a wheel contact turned into a vertical pad before the motor gets a chance to react.
     private fun observeTerrainFace(level: PhysicsLevel, point: ManifoldPoint, normal: Vector3f, distance: Float) {
-        if (normal.y !in -0.1f..0.82f || distance > 0.025f) return
+        if (distance > 0.025f || !normal.x.isFinite() || !normal.y.isFinite() || !normal.z.isFinite()) return
+        val horizontalSq = normal.x * normal.x + normal.z * normal.z
+        if (horizontalSq < 0.02f) return
         // Do not kick the hull at a seam between two equal-height full blocks.
         val pos = point.getPositionWorld(Vector3f())
         val x = floor(pos.x - normal.x * 0.1f).toInt()
@@ -588,6 +599,11 @@ class SmoothTerrainContact private constructor(
             val near = nearbyColumnTop(level, nearX, y, nearZ)
             if (far.isFinite() && near.isFinite() && far <= near + 0.05f) return
         }
+        if (normal.y > -0.1f) {
+            stepPushFace.x += normal.x
+            stepPushFace.z += normal.z
+        }
+        if (normal.y !in -0.1f..0.82f) return
         observeFace(normal, distance)
     }
 
@@ -658,6 +674,7 @@ class SmoothTerrainContact private constructor(
         stepGrounded = false
         supportImpulseNs = 0.0
         stepRiser.set(0f, 0f, 0f)
+        stepPushFace.set(0f, 0f, 0f)
         stepBestNormalY = -1f
         stepNormal.set(0f, 1f, 0f)
 
@@ -1152,6 +1169,7 @@ class SmoothTerrainContact private constructor(
 
     private fun publishStepObservation() {
         lastRiser.set(stepRiser)
+        lastPushFace.set(stepPushFace)
         grounded = stepGrounded
         if (stepGrounded) {
             lastGroundNormalX = stepNormal.x
