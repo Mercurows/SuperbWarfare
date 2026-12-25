@@ -2,12 +2,12 @@ package com.atsuishio.superbwarfare.client.particle
 
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.physics.GroundVehicleLayouts
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.tools.SpritePixelHelper
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -32,7 +32,8 @@ import kotlin.math.min
  * - 车辆速度：`VehicleSnapshot.rigid.velocity`。
  *
  * 因此这里没有精确的接触法线/逐轮载荷/`DriveSpin.slipGain`：沙雪/方块碎屑按旧版规则只依赖
- * 位置、地面方块类型与车速，已足够复刻；履带火花沿用旧版输入位 `drift()` 的语义。
+ * 位置、地面方块类型与车速；摩擦烟尘/履带火花则统一读取 `VehiclePhysicsRenderState.skidGain`
+ * （服务端 `GroundContactMotion.skidGain` 的同源投影），与轮胎/履带摩擦音效使用同一滑移条件。
  */
 object ClientGroundDust {
     private const val MAX_DISTANCE_SQR = 128.0 * 128.0
@@ -68,16 +69,17 @@ object ClientGroundDust {
         val pose = VehiclePhysics.clientPose(entity) ?: return
         val rigid = pose.rigid
         val velocity = rigid.velocity
-        if (velocity.horizontalDistanceSqr() <= 0.01) return
         if (!pose.render.grounded && !rigid.grounded) return
 
         val speed = min(velocity.length(), 0.5).toFloat()
         val rotation = rigid.rotation
         val up = rotate(rotation, 0.0, 1.0, 0.0)
-        val forward = rotate(rotation, 0.0, 0.0, 1.0)
-        val forwardSpeed = velocity.dot(forward)
         val render = pose.render
         val tracked = render.tracked
+        // 与 GroundRunningSound 的摩擦层共用 contactMotion.skidGain 与起始阈值。
+        val skidActive = rigid.grounded && render.skidGain >= GroundRunningSound.LOOP_START
+        val moving = velocity.horizontalDistanceSqr() > 0.01
+        if (!moving && !skidActive) return
 
         if (tracked != null) {
             // TrackedWheelRenderPose.x/y/z 已是根坐标系（y 含悬挂行程），且 suspended 即 SUPPORT 负重轮。
@@ -98,7 +100,8 @@ object ClientGroundDust {
                     // visualRadius 比物理 contactRadius 少了履带厚度；findSurface 会向下补搜，
                     // 避免在履带车/雪层上从视觉半径起算时命中空气。
                     val sample = hub.subtract(up.scale(wheel.radius + SAMPLE_INSET))
-                    emitAt(entity, level, sample, velocity, speed, isTracked = true)
+                    emitAt(entity, level, sample, velocity, speed, isTracked = true,
+                        skidActive = skidActive, emitDust = moving)
                 }
             }
             return
@@ -106,20 +109,14 @@ object ClientGroundDust {
 
         // 轮式：复用与服务端同源的静态轮位，避免多同步一份 hubLocal。
         val anchors = wheelAnchors(entity, data) ?: return
-        // 旧 wheelEngine 的手刹黑烟：upInputDown 是制动/手刹键；另外前进中按后退、
-        // 倒车中按前进时新控制器也走反向制动，一并喷烟以避免“踩刹车没烟”的割裂感。
-        val braking = data.engineType == EngineType.WHEEL && (
-            entity.upInputDown ||
-                (forwardSpeed > 0.25 && entity.backInputDown) ||
-                (forwardSpeed < -0.25 && entity.forwardInputDown)
-            )
         for (state in render.wheels) {
             if (!state.grounded) continue
             val anchor = anchors[wheelKey(state.side, state.index)] ?: continue
             val hub = rigid.position.add(rotate(rotation, anchor.hubX, anchor.hubY, anchor.hubZ))
             val center = hub.add(up.scale(state.suspensionTravel.toDouble()))
             val sample = center.subtract(up.scale(anchor.radius + SAMPLE_INSET))
-            emitAt(entity, level, sample, velocity, speed, isTracked = false, brakeSmoke = braking)
+            emitAt(entity, level, sample, velocity, speed, isTracked = false,
+                skidActive = skidActive, emitDust = moving)
         }
     }
 
@@ -180,12 +177,14 @@ object ClientGroundDust {
         velocity: Vec3,
         speed: Float,
         isTracked: Boolean,
-        brakeSmoke: Boolean = false,
+        skidActive: Boolean,
+        emitDust: Boolean,
     ) {
         val (state, point) = findSurface(level, sample) ?: return
 
-        if (brakeSmoke) {
-            // 旧 wheelEngine 的纯手刹胎烟：黑色 CustomCloud, life 200, size 1.5, gravity 0, 无初速度。
+        if (skidActive && !isTracked) {
+            // 摩擦胎烟仅属于轮式橡胶轮胎；履带打滑只保留下方的金属摩擦火花。
+            // 与 GroundRunningSound 共用 skidGain 条件；参数沿用旧 wheelEngine。
             val option = CustomCloudOption(0x000000, 200, 1.5f, 0f, cooldown = false, light = false)
             level.addParticle(
                 option,
@@ -198,40 +197,41 @@ object ClientGroundDust {
             )
         }
 
-        if (state.`is`(BlockTags.SAND) || state.`is`(BlockTags.SNOW)) {
-            val model = Minecraft.getInstance().modelManager.blockModelShaper.getBlockModel(state)
-            val color = SpritePixelHelper.getRandomPixelRGB(model.particleIcon, 0)
-            val cloud = CustomCloudOption(
-                color,
-                70,
-                1f + 7f * speed + Math.random().toFloat() * 2,
-                Math.random().toFloat() * -0.12f,
-                cooldown = false,
-                light = false,
-            )
-            entity.addRandomParticle(
-                cloud,
-                point.add(0.0, 0.2, 0.0).subtract(velocity.scale(0.05)),
-                speed,
-                level,
-                1,
-                velocity.scale(0.05),
-            )
-            return
+        val sandOrSnow = state.`is`(BlockTags.SAND) || state.`is`(BlockTags.SNOW)
+        if (emitDust) {
+            if (sandOrSnow) {
+                val model = Minecraft.getInstance().modelManager.blockModelShaper.getBlockModel(state)
+                val color = SpritePixelHelper.getRandomPixelRGB(model.particleIcon, 0)
+                val cloud = CustomCloudOption(
+                    color,
+                    70,
+                    0.2f + 10f * speed + Math.random().toFloat() * 2,
+                    Math.random().toFloat() * -0.12f,
+                    cooldown = false,
+                    light = false,
+                )
+                entity.addRandomParticle(
+                    cloud,
+                    point.add(0.0, 0.2, 0.0).subtract(velocity.scale(0.05)),
+                    speed,
+                    level,
+                    1,
+                    velocity.scale(0.05),
+                )
+            } else {
+                entity.addRandomParticle(
+                    BlockParticleOption(ParticleTypes.BLOCK, state),
+                    point.add(0.0, 0.1, 0.0),
+                    0.2f,
+                    level,
+                    0f,
+                    1,
+                )
+            }
         }
 
-        entity.addRandomParticle(
-            BlockParticleOption(ParticleTypes.BLOCK, state),
-            point.add(0.0, 0.1, 0.0),
-            0.2f,
-            level,
-            0f,
-            1,
-        )
-
-        // 旧版语义：履带车 + 手刹/漂移键 + 水平移动 + 可镐采方块 → 火花。
-        if (isTracked && entity.upInputDown && (entity.leftInputDown || entity.rightInputDown) &&
-            velocity.horizontalDistanceSqr() > 0.0004 &&
+        // 履带滑移火花也由 skidGain 驱动，不再读取制动键。
+        if (isTracked && skidActive && !sandOrSnow &&
             state.`is`(BlockTags.MINEABLE_WITH_PICKAXE)
         ) {
             entity.addRandomParticle(

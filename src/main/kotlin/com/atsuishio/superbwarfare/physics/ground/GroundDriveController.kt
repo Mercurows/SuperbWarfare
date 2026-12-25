@@ -6,6 +6,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sign
 
+/** 驾驶员按住制动键后，从 0 线性升到 1（完全抱死）所需的秒数。 */
+internal const val BRAKE_RAMP_SECONDS = 0.25
+
 /** 水模块发布的上一物理步采样。水速相对水流，阻力只用于前馈，不重复施加。 */
 data class GroundWaterState(
     val immersion: Double = 0.0,
@@ -19,6 +22,7 @@ data class GroundWaterState(
 data class GroundDriveInput(
     val throttle: Double,
     val steer: Double,
+    /** 驾驶员制动键按住。由控制器按时间积分为 [GroundDriveOutput.brakeStrength]。 */
     val brake: Boolean,
     val powered: Boolean,
     val forwardSpeedMps: Double,
@@ -29,6 +33,8 @@ data class GroundDriveInput(
     val groundSupport: Double = groundedFraction,
     val gripLimitN: Double = Double.POSITIVE_INFINITY,
     val stepContact: Double = 0.0,
+    /** 无人驾驶驻车制动：立即生效，不参与渐进刹车。 */
+    val parkingBrake: Boolean = false,
 )
 
 /** driveForceN 是所有地面电机共享的非负力预算，方向由目标速度决定；waterForceN 带符号。 */
@@ -49,7 +55,11 @@ data class GroundDriveOutput(
     val waterForceN: Double,
     val waterSteer: Double,
     val climb: Double = 0.0,
-)
+    /** 0..1 渐进式行车制动强度；达到 1 时车轮完全抱死。 */
+    val brakeStrength: Double = 0.0,
+) {
+    val brakeLocked: Boolean get() = brakeStrength >= 1.0 - 1.0e-6
+}
 
 /** 轮式、履带和水上推进共用一个轮边功率包络。只输出力和执行器目标，不改刚体速度。 */
 class GroundDriveController(private val config: GroundDriveConfig) {
@@ -62,6 +72,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
     private var directionChangeTime = 0.0
     private var steer = 0.0
     private var slope = 0.0
+    private var brakeStrength = 0.0
     private var rev = 0.0
     private var flooding = 0.0
     private var flooded = false
@@ -71,6 +82,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         directionChangeTime = 0.0
         steer = 0.0
         slope = 0.0
+        brakeStrength = 0.0
         rev = 0.0
         flooding = 0.0
         flooded = false
@@ -87,6 +99,9 @@ class GroundDriveController(private val config: GroundDriveConfig) {
 
     fun step(input: GroundDriveInput): GroundDriveOutput {
         val dt = input.dt.coerceIn(0.0, 0.1)
+        // 只在驾驶员按住制动键时渐进；松开即完全释放。驻车制动不经过此坡道。
+        brakeStrength = if (input.brake) min(1.0, brakeStrength + dt / BRAKE_RAMP_SECONDS) else 0.0
+        val braking = input.brake || input.parkingBrake
         val water = input.water
         updateFlooding(water.depthM, dt)
         val running = input.powered && !flooded
@@ -97,7 +112,9 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val groundShare = 1.0 - afloat
         val waterShare = afloat * water.propulsionScale.coerceIn(0.0, 1.0)
         val speed = input.forwardSpeedMps
-        val request = if (running && !input.brake) input.throttle.coerceIn(-1.0, 1.0) else 0.0
+        // 驾驶员制动不再清零油门：刹车力矩与发动机驱动力在车轮端并存，按住空格不应丢失油门功率。
+        // 无人驻车仍保持原有语义（油门归零，由模块直接执行驻车）。
+        val request = if (running && !input.parkingBrake) input.throttle.coerceIn(-1.0, 1.0) else 0.0
         // 水上反向靠反推；岸上先制动。已在爬坡时不因短暂后溜切断正向牵引。
         val shiftSpeed = if (config.tracked) 0.45 else 0.15
         val reversing = request != 0.0 && request * throttle <= 0.0 &&
@@ -136,7 +153,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         // Keep the pivot limit through launch, even with throttle. Blend back to
         // the original road-speed steering curve between 12.6 and 27 km/h.
         val pivotScale = 0.70 + 0.30 * smooth(3.5, 7.5, abs(speed))
-        val pivot = if (config.tracked && !input.brake && !reversing && running)
+        val pivot = if (config.tracked && !braking && !reversing && running)
             config.pivotSpeedMps * pivotScale * (1.0 - 0.18 * smooth(2.5, 12.5, abs(speed))) else 0.0
         val turn = if (pivot > 0.0) abs(steer) else 0.0
         // Supply the work against gravity separately from the flat-road acceleration budget.
@@ -170,13 +187,13 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val waterCap = powerW / max(0.5, abs(waterSpeed))
         val assist = max(0.0, drag) * demand * smooth(-0.2, 0.0, waterDemand)
         val propulsion = when {
-            input.brake && support < 0.05 -> -waterSpeed.sign * mass * min(abs(waterSpeed), config.waterAcceleration)
+            braking && support < 0.05 -> -waterSpeed.sign * mass * min(abs(waterSpeed), config.waterAcceleration)
             reversing -> 0.0
             else -> dir * max(0.0, mass * waterAccel + assist)
         }
         // Use actual hull motion, so throttle against a bank or a current alone cannot turn a parked car.
         val yaw = when {
-            input.brake || !running || reversing -> 0.0
+            braking || !running || reversing -> 0.0
             config.tracked -> steer * if (request == 0.0) 0.70 + 0.30 * smooth(0.10, 0.75, abs(speed)) else 1.0
             else -> steer * smooth(0.10, 1.0, abs(speed))
         }
@@ -206,6 +223,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
             engineBrakeForceN = mass * retard * groundShare, steerAgilityScale = 1.0 - 0.4 * speedRatio,
             engineLoad = load, engineRev = rev, flooding = flooding, flooded = flooded,
             waterForceN = waterForce, waterSteer = waterSteer,
+            brakeStrength = brakeStrength,
         )
     }
 

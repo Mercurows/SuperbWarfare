@@ -665,7 +665,8 @@ internal class TrackedDriveModule(
             GroundDriveInput(
                 throttle = requestedThrottle,
                 steer = steerCmd,
-                brake = brakeCmd || parked,
+                brake = brakeCmd,
+                parkingBrake = parked,
                 powered = powered,
                 forwardSpeedMps = forwardSpeedMps,
                 forwardSlopeSin = contacts.driveSlope,
@@ -686,9 +687,12 @@ internal class TrackedDriveModule(
             dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
         val longitudinal = if (parked) 1.85f else (1.0 + 0.85 * output.climb).toFloat()
 
+        val brakeStrength = output.brakeStrength
+        val fullBrake = output.brakeLocked && !parked
         val activeDrive = output.driveForceN > 0.0
-        val activeBrake = brakeCmd || output.reversingBrake
+        val activeBrake = brakeStrength > 0.0 || output.reversingBrake
         handbrake.update(dtD, brakeCmd, if (parked) 0.0 else requestedSteer, forwardSpeedMps, contacts.support > 0.0)
+        val handbrakeTurn = brakeCmd && handbrake.steeringEngaged
         braking = activeBrake
 
         if (activeDrive || activeBrake) {
@@ -766,7 +770,7 @@ internal class TrackedDriveModule(
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             val spinMotor = wheel.joint.getRotationMotor(0)
-            if (brakeCmd) {
+            if (fullBrake || handbrakeTurn) {
                 if (handbrake.locked(wPlan.side)) {
                     spinMotor.lockWheel()
                 } else {
@@ -782,10 +786,24 @@ internal class TrackedDriveModule(
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
                     spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * 1.65 * wPlan.contactRadiusM).toFloat())
                 }
-                activeBrake -> {
+                output.reversingBrake -> {
                     val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
                     spinMotor.set(MotorParam.MaxMotorForce, (brakeForce * wPlan.contactRadiusM).toFloat())
+                }
+                brakeStrength > 0.0 -> {
+                    // 渐进刹车尚未抱死：刹车与履带牵引在轮端取净值，油门功率不因空格归零。
+                    val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2 * brakeStrength)
+                    val driveForce = if (activeDrive) contacts.driveN(i, output.driveForceN) else 0.0
+                    val netDriveForce = driveForce - brakeForce
+                    if (netDriveForce > 0.0) {
+                        val omega = sideTargetMps / wPlan.contactRadiusM.toDouble()
+                        spinMotor.set(MotorParam.TargetVelocity, (-omega).toFloat())
+                        spinMotor.set(MotorParam.MaxMotorForce, (netDriveForce * wPlan.contactRadiusM).toFloat())
+                    } else {
+                        spinMotor.set(MotorParam.TargetVelocity, 0f)
+                        spinMotor.set(MotorParam.MaxMotorForce, (-netDriveForce * wPlan.contactRadiusM).toFloat())
+                    }
                 }
                 activeDrive -> {
                     val omega = sideTargetMps / wPlan.contactRadiusM.toDouble()

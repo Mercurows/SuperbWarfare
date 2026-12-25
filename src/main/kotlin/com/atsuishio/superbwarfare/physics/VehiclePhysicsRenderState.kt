@@ -127,9 +127,14 @@ data class VehiclePhysicsRenderState(
     /** 地面载具发动机运转强度，范围 0..1，不代表实际转速。 */
     val engineRev: Float = 0f,
     val mounts: Map<String, ArticulationRenderState> = emptyMap(),
+    /**
+     * 与 `GroundContactMotion.skidGain` 同源的 0..1 摩擦滑移强度。
+     * 服务端摩擦音效与客户端地面粒子共用它作为播放条件。
+     */
+    val skidGain: Float = 0f,
 ) {
     fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce).all(Float::isFinite) &&
-        engineLoad in 0f..1f && engineRev in 0f..1f &&
+        engineLoad in 0f..1f && engineRev in 0f..1f && skidGain in 0f..1f &&
         wheels.all { it.finite() } && mounts.values.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
@@ -173,6 +178,7 @@ data class VehiclePhysicsRenderState(
             },
             engineLoad = engineLoad + (target.engineLoad - engineLoad) * t,
             engineRev = engineRev + (target.engineRev - engineRev) * t,
+            skidGain = skidGain + (target.skidGain - skidGain) * t,
         )
     }
 

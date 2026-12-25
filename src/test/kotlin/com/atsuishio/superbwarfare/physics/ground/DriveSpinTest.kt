@@ -54,7 +54,8 @@ class DriveSpinTest {
     @Test fun prolongedStallSpinsMoreAtHigherRevAndStopsUnderBraking() {
         val spin = DriveSpin()
         val out = drive(input)
-        fun step(cmd: GroundDriveOutput) = spin.advance(.01, true, 0.0, .15, cmd) / .01
+        fun step(cmd: GroundDriveOutput, locked: Boolean = false) =
+            spin.advance(.01, true, 0.0, .15, cmd, locked = locked) / .01
         repeat(20) { assertEquals(0.0, step(out)) }
         repeat(70) { step(out) }
         val stalled = step(out)
@@ -63,8 +64,9 @@ class DriveSpinTest {
         repeat(30) { step(high) }
         assertTrue(step(high) > stalled)
         val braking = drive(input.copy(brake = true))
-        repeat(80) { step(braking) }
-        assertEquals(0.0, step(braking), .001)
+        assertTrue(braking.brakeLocked)
+        repeat(80) { step(braking, locked = braking.brakeLocked) }
+        assertEquals(0.0, step(braking, locked = braking.brakeLocked), .001)
     }
 
     @Test fun airbornePivotAndLandingKeepSeparateBeltPhases() {

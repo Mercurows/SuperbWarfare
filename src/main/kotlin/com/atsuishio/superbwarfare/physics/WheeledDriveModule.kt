@@ -562,7 +562,8 @@ internal class WheeledDriveModule(
             GroundDriveInput(
                 throttle = requestedThrottle,
                 steer = steerCmd,
-                brake = brakeCmd || parked,
+                brake = brakeCmd,
+                parkingBrake = parked,
                 powered = enginePowered && (driverSeated || debugDriveActive),
                 forwardSpeedMps = forwardSpeedMps,
                 forwardSlopeSin = contacts.driveSlope,
@@ -579,6 +580,8 @@ internal class WheeledDriveModule(
             (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
         hullTerrainContact?.approachingStairs = entering
         for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
+        val brakeStrength = output.brakeStrength
+        val fullBrake = output.brakeLocked && !parked
         contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
             dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
         val speedAuthority = min(steeringAuthority(abs(forwardSpeedMps)), output.steerAgilityScale)
@@ -604,8 +607,8 @@ internal class WheeledDriveModule(
         ) else 1.0
 
         val activeDrive = output.driveForceN > 0.0
-        val activeBrake = brakeCmd || output.reversingBrake
-        wheelsLocked = brakeCmd
+        val activeBrake = brakeStrength > 0.0 || output.reversingBrake
+        wheelsLocked = fullBrake
         val target = GroundRolling.motorTarget(forwardSpeedMps, output.targetSpeedMps, dtD, plan.driveConfig.acceleration)
 
         if (activeDrive || activeBrake || abs(leadSteerRad) > 0.01) {
@@ -660,6 +663,29 @@ internal class WheeledDriveModule(
                     val rolling = GroundRolling.motorTarget(rollingSpeedMps[i], 0.0, dtD, output.brakeDecelMps2)
                     spinMotor.set(MotorParam.TargetVelocity, (-rolling / wPlan.radiusM).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, (brakeForce * wPlan.radiusM).toFloat())
+                }
+                brakeStrength > 0.0 -> {
+                    // 渐进刹车尚未抱死：刹车力矩与发动机驱动力在轮端取净值。
+                    val brakeForce = contacts.brakeN(
+                        i,
+                        totalVehicleMassKg * output.brakeDecelMps2 * brakeStrength * longitudinalShare,
+                    )
+                    val driveForce = if (activeDrive && wPlan.driven) {
+                        contacts.driveN(i, output.driveForceN * longitudinalShare)
+                    } else 0.0
+                    val netDriveForce = driveForce - brakeForce
+                    if (netDriveForce > 0.0) {
+                        val diffScale = if (geom != null && abs(leadSteerRad) > 1.0e-4) {
+                            geom.speedFactor(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
+                                .coerceIn(0.65, 1.35)
+                        } else 1.0
+                        val wheelOmegaRadPerS = target * diffScale / wPlan.radiusM
+                        spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
+                        spinMotor.set(MotorParam.MaxMotorForce, (netDriveForce * wPlan.radiusM).toFloat())
+                    } else {
+                        spinMotor.set(MotorParam.TargetVelocity, 0f)
+                        spinMotor.set(MotorParam.MaxMotorForce, (-netDriveForce * wPlan.radiusM).toFloat())
+                    }
                 }
                 activeDrive && wPlan.driven -> {
                     val diffScale = if (geom != null && abs(leadSteerRad) > 1.0e-4) {
