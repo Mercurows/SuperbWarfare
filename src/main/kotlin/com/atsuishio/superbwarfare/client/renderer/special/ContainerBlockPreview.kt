@@ -1,15 +1,14 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.block.ContainerBlock
+import com.atsuishio.superbwarfare.block.ContainerSpace
 import com.atsuishio.superbwarfare.block.entity.ContainerBlockEntity
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.Minecraft
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.ClipContext
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.client.event.RenderLevelStageEvent
@@ -47,39 +46,27 @@ object ContainerBlockPreview {
         val entityType = blockEntity.entityType ?: return
         val entityTag = blockEntity.entityTag
 
-        val entity: Entity? = entityType.create(level)
-        if (entity != null && entityTag != null) {
-            entity.load(entityTag)
-        }
-
-        var w = (entityType.dimensions.width / 2 + 1).toInt()
-        var h = (entityType.dimensions.height + 1).toInt()
-        if (entity != null) {
-            w = (entity.type.dimensions.width / 2 + 1).toInt()
-            h = (entity.type.dimensions.height + 1).toInt()
-        }
-        if (w == 0 || h == 0) return
+        // 安全空间 = 载具真正部署后的动态包围盒向外取整，方向取集装箱实际朝向。
+        val space = ContainerSpace.compute(level, blockEntity.blockPos, entityType, entityTag, blockEntity.blockState.getValue(ContainerBlock.FACING))
+            ?: return
 
         val poseStack = event.poseStack
         poseStack.pushPose()
         val pos = blockEntity.blockPos
         val view = mc.gameRenderer.mainCamera.position
-        poseStack.translate(pos.x - view.x, pos.y - view.y + 1, pos.z - view.z)
+        // 相机相对坐标：顶点直接用世界坐标即可。
+        poseStack.translate(-view.x, -view.y, -view.z)
 
-        // 什么b位置
-        val aabb = AABB(pos)
-            .inflate(w.toDouble(), 0.0, w.toDouble())
-            .expandTowards(0.0, (h - 1).toDouble(), 0.0)
-            .move(0.0, -1.0, 0.0)
+        // 预览框与空间检查用的是同一组方块：从最小方块到最大方块的外边界。
+        val aabb = space.blockBounds
+        val startX = aabb.minX.toFloat() - 0.001f
+        val startY = aabb.minY.toFloat() - 0.001f
+        val startZ = aabb.minZ.toFloat() - 0.001f
+        val endX = aabb.maxX.toFloat() + 0.001f
+        val endY = aabb.maxY.toFloat() + 0.001f
+        val endZ = aabb.maxZ.toFloat() + 0.001f
 
-        val startX = aabb.minX.toFloat() - 0.001f - pos.x
-        val startY = aabb.minY.toFloat() - 0.001f - pos.y
-        val startZ = aabb.minZ.toFloat() - 0.001f - pos.z
-        val endX = aabb.maxX.toFloat() + 0.001f - pos.x
-        val endY = aabb.maxY.toFloat() + 0.001f - pos.y
-        val endZ = aabb.maxZ.toFloat() + 0.001f - pos.z
-
-        val hasEnoughSpace = ContainerBlock.canOpen(level, pos, entityType, entityTag)
+        val hasEnoughSpace = ContainerSpace.hasEnoughSpace(level, pos, space)
 
         val red = if (hasEnoughSpace) 0 else 1
         val green = 1 - red

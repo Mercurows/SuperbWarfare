@@ -36,7 +36,6 @@ import net.minecraft.world.level.block.state.properties.DirectionProperty
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.shapes.VoxelShape
-import kotlin.math.ceil
 
 @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
 open class ContainerBlock :
@@ -151,26 +150,15 @@ open class ContainerBlock :
 
             val entityType = EntityType.byString(type).orElse(null)
             if (entityType != null && level is Level) {
-                var w: Float
-                var h: Int
-
                 entity = entityType.create(level)
-                // N * N * N
-                if (tag.contains("Entity") && entity != null) {
-                    entity.load(tag.getCompound("Entity"))
-                    w = ceil((entity.type.dimensions.width / 2).toDouble()).toFloat()
-                    h = (entity.type.dimensions.height + 1).toInt()
-                } else {
-                    w = ceil((entityType.dimensions.width / 2).toDouble()).toFloat()
-                    h = (entityType.dimensions.height + 1).toInt()
+                val entityTag = if (tag.contains("Entity")) tag.getCompound("Entity") else null
+                if (entity != null && entityTag != null) {
+                    entity.load(entityTag)
                 }
-                if (w != 0f && h != 0) {
-                    w *= 2f
-                    if (w.toInt() % 2 == 0) w++
-                    tooltip.add(
-                        Component.literal(w.toInt().toString() + " x " + w.toInt() + " x " + h)
-                            .withStyle(ChatFormatting.YELLOW)
-                    )
+
+                // 物品栏里没有具体朝向，取默认朝向即可：显示的是“长 x 宽 x 高”，四个水平朝向结果一致。
+                ContainerSpace.compute(level, BlockPos.ZERO, entityType, entityTag, Direction.NORTH)?.let {
+                    tooltip.add(Component.literal(it.displaySize).withStyle(ChatFormatting.YELLOW))
                 }
             }
 
@@ -221,37 +209,11 @@ open class ContainerBlock :
         fun canOpen(pLevel: Level, pPos: BlockPos, entityType: EntityType<*>?, tag: CompoundTag?): Boolean {
             if (entityType == null) return false
 
-            val entity: Entity? = entityType.create(pLevel)
-            if (entity != null && tag != null) {
-                entity.load(tag)
-            }
-
-            var flag = true
-
-            var w = (entityType.dimensions.width / 2 + 1).toInt()
-            var h = (entityType.dimensions.height + 1).toInt()
-
-            if (entity != null) {
-                w = (entity.type.dimensions.width / 2 + 1).toInt()
-                h = (entity.type.dimensions.height + 1).toInt()
-            }
-
-            for (i in -w..<w + 1) {
-                for (j in 0..<h) {
-                    for (k in -w..<w + 1) {
-                        if (i == 0 && j == 0 && k == 0) {
-                            continue
-                        }
-
-                        val state = pLevel.getBlockState(pPos.offset(i, j, k))
-                        if (state.canOcclude() && !state.`is`(Blocks.SNOW)) {
-                            flag = false
-                        }
-                    }
-                }
-            }
-
-            return flag
+            // 实际开箱朝向由集装箱方块的 FACING 决定，动态包围盒也依赖它（尤其 90° 旋转会交换 X/Z）。
+            val state = pLevel.getBlockState(pPos)
+            val facing = if (state.hasProperty(FACING)) state.getValue(FACING) else Direction.NORTH
+            val space = ContainerSpace.compute(pLevel, pPos, entityType, tag, facing) ?: return false
+            return ContainerSpace.hasEnoughSpace(pLevel, pPos, space)
         }
 
         @JvmStatic
@@ -265,4 +227,3 @@ open class ContainerBlock :
         }
     }
 }
-

@@ -32,7 +32,7 @@ object MortarInfoOverlay : CommonOverlay("mortar_info") {
         if (!mortar.showMortarInfoOverlay()) return
 
         val shootVec = mortar.getShootVec("Main", mc.partialTick)
-        val xRot = -VehicleVecUtils.getXRotFromVector(shootVec)
+        val xRot = VehicleVecUtils.getXRotFromVector(shootVec)
         val yRot = -VehicleVecUtils.getYRotFromVector(shootVec)
 
         PITCH.component =
@@ -45,7 +45,7 @@ object MortarInfoOverlay : CommonOverlay("mortar_info") {
                 xRot,
                 mortar.getProjectileVelocity("Main").toDouble(),
                 mortar.getProjectileGravity("Main").toDouble()
-            ).toInt().toDouble(), "m"
+            ).toInt().coerceAtLeast(0).toDouble(), "m"
         )
     }
 }
