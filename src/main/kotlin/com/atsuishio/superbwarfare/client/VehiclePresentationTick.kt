@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.client
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.client.particle.ClientGroundDust
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import net.minecraft.client.Minecraft
 import net.neoforged.api.distmarker.Dist
@@ -14,6 +15,9 @@ object VehiclePresentationTick {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     fun advance(event: ClientTickEvent.Pre) {
         val minecraft = Minecraft.getInstance()
-        if (minecraft.level != null && !minecraft.isPaused) VehiclePhysics.advancePresentation()
+        if (minecraft.level != null && !minecraft.isPaused) {
+            VehiclePhysics.advancePresentation()
+            ClientGroundDust.tick(minecraft)
+        }
     }
 }
