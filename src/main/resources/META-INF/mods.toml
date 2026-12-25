@@ -41,7 +41,7 @@ side = "BOTH"
 [[dependencies.superbwarfare]]
 modId = "spark_core"
 mandatory = true
-versionRange = "[1.20.1-1.1.5,)"
+versionRange = "[1.20.1-2.1.1,)"
 ordering = "AFTER"
 side = "BOTH"
 
