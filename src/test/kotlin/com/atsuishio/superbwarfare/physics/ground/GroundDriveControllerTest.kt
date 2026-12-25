@@ -113,6 +113,85 @@ class GroundDriveControllerTest {
         assertTrue(climbing.driveForceN > settle(forward).driveForceN)
     }
 
+    @Test fun wheelDirectionChangesRampBrakingAndKeepTyresRollingUntilNearlyStopped() {
+        val car = GroundDriveConfig(massKg = 2200.0, brakePower = 9.0)
+        for (direction in listOf(-1.0, 1.0)) for (hz in listOf(30, 60, 100)) {
+            val controller = GroundDriveController(car)
+            val initial = forward.copy(throttle = direction, forwardSpeedMps = 8.0 * direction, dt = 1.0 / hz)
+            repeat(hz) { controller.step(initial) }
+            var speed = initial.forwardSpeedMps
+            var steps = 0
+            while (abs(speed) > .15 && steps < hz * 4) {
+                val out = controller.step(initial.copy(throttle = -direction, forwardSpeedMps = speed))
+                assertTrue(out.reversingBrake)
+                assertEquals(0.0, out.driveForceN)
+                assertTrue(out.brakeDecelMps2 in 0.0..4.2)
+                if (steps == 0) assertTrue(out.brakeDecelMps2 < 1.2)
+                if (abs(speed) > 1.0) {
+                    val tread = GroundRolling.motorTarget(speed, 0.0, initial.dt, out.brakeDecelMps2)
+                    assertTrue(tread * direction in abs(speed) * .65..abs(speed))
+                }
+                speed -= direction * out.brakeDecelMps2 * initial.dt
+                steps++
+            }
+            assertTrue(abs(speed) <= .15)
+            val shifted = controller.step(initial.copy(throttle = -direction, forwardSpeedMps = speed))
+            assertFalse(shifted.reversingBrake)
+            assertTrue(shifted.targetSpeedMps * direction < 0.0)
+            assertTrue(shifted.driveForceN > 0.0)
+        }
+    }
+
+    @Test fun lowSpeedLaunchNeverExceedsNeutralPivotDifferential() {
+        for (direction in listOf(-1.0, 1.0)) {
+            val turn = forward.copy(throttle = 0.0, steer = direction)
+            val spec = tank.copy(pivotSpeedMps = 3.5, acceleration = 8.7)
+            val controller = GroundDriveController(spec)
+            val coasting = GroundDriveController(spec)
+            repeat(300) { controller.step(turn) }
+            val pivot = controller.step(turn).pivotSpeedMps
+            assertEquals(.70 * spec.pivotSpeedMps, pivot, 1e-8)
+            for (i in 0..120) {
+                val speed = i * direction / 36.0
+                val moving = turn.copy(throttle = direction, forwardSpeedMps = speed)
+                val out = controller.step(moving)
+                assertTrue(abs(out.steering * out.pivotSpeedMps) <= pivot)
+                assertEquals(out.pivotSpeedMps, coasting.step(moving.copy(throttle = 0.0)).pivotSpeedMps)
+            }
+            assertEquals(.82 * spec.pivotSpeedMps, settle(turn.copy(forwardSpeedMps = 15 * direction), spec).pivotSpeedMps, 1e-8)
+            val afloat = floating.copy(throttle = 0.0, steer = direction)
+            assertEquals(.70 * direction, settle(afloat, amphibian).waterSteer, 1e-8)
+        }
+    }
+
+    @Test fun releasingSteeringQuicklyRemovesDifferentialAndOpposesResidualYaw() {
+        for (direction in listOf(-1.0, 1.0)) for (throttle in listOf(0.0, 1.0)) {
+            val controller = GroundDriveController(tank)
+            val input = forward.copy(throttle = throttle)
+            repeat(100) { controller.step(input.copy(steer = direction)) }
+            repeat(10) { controller.step(input) }
+            assertTrue(abs(controller.step(input).steering) < .05)
+            repeat(20) { controller.step(input) }
+            assertEquals(0.0, controller.step(input).steering)
+            val brake = GroundRolling.trackTurnAcceleration(0.0, direction, tank.gravity)
+            assertTrue(brake * direction < -6.0)
+            assertTrue(GroundRolling.trackTurnAcceleration(direction, 1.2 * direction, tank.gravity) * direction < 0.0)
+        }
+    }
+
+    @Test fun wheeledWaterSteeringRequiresActualLongitudinalMotion() {
+        val car = amphibian.copy(tracked = false)
+        val turn = floating.copy(steer = 1.0, throttle = 0.0)
+        assertEquals(0.0, settle(turn, car).waterSteer)
+        assertEquals(0.0, settle(turn.copy(water = turn.water.copy(forwardSpeedMps = 2.0)), car).waterSteer)
+        assertEquals(settle(floating, car).waterForceN, settle(floating.copy(steer = 1.0), car).waterForceN)
+        for (direction in listOf(-1.0, 1.0)) {
+            assertEquals(0.0, settle(turn.copy(throttle = direction), car).waterSteer)
+            assertTrue(settle(turn.copy(forwardSpeedMps = direction * .5), car).waterSteer in .01.. .99)
+            assertEquals(1.0, settle(turn.copy(forwardSpeedMps = direction * 2.0), car).waterSteer, 1e-8)
+        }
+    }
+
     @Test fun movingTracksBrakeAndTurnTogetherAboveTenKmh() {
         for (direction in listOf(-1.0, 1.0)) {
             val controller = GroundDriveController(tank)

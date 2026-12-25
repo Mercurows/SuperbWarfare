@@ -554,6 +554,8 @@ class SmoothTerrainContact private constructor(
     // 本物理步内累计的接触观测（物理线程独占写）
     internal var approachingStairs = false
     private var stepGrounded = false
+    internal var supportImpulseNs = 0.0
+        private set
     // Flat support can coexist with a riser. Keep the latter separately for the drive.
     private val stepRiser = Vector3f()
     private val lastRiser = Vector3f()
@@ -647,6 +649,7 @@ class SmoothTerrainContact private constructor(
     fun onPreStep(physicsLevel: PhysicsLevel, body: PhysicsRigidBody) {
         publishStepObservation()
         stepGrounded = false
+        supportImpulseNs = 0.0
         stepRiser.set(0f, 0f, 0f)
         stepBestNormalY = -1f
         stepNormal.set(0f, 1f, 0f)
@@ -864,6 +867,7 @@ class SmoothTerrainContact private constructor(
             GroundContactResponse.SUPPORT, GroundContactResponse.ORIGINAL -> Unit
         }
         if (decision.grounded) {
+            supportImpulseNs += bodyPoint.appliedImpulse.coerceAtLeast(0f)
             recordGroundContact(targetNormal ?: currentNormal)
         }
     }

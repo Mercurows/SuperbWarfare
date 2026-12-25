@@ -59,6 +59,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
     private val stallForce = weight * config.traction * (if (config.tracked) 0.85 else 0.95)
     private val response = (0.06 + 0.24 * mass / (mass + 12000.0))
     private var throttle = 0.0
+    private var directionChangeTime = 0.0
     private var steer = 0.0
     private var slope = 0.0
     private var rev = 0.0
@@ -67,6 +68,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
 
     fun reset() {
         throttle = 0.0
+        directionChangeTime = 0.0
         steer = 0.0
         slope = 0.0
         rev = 0.0
@@ -97,26 +99,45 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val speed = input.forwardSpeedMps
         val request = if (running && !input.brake) input.throttle.coerceIn(-1.0, 1.0) else 0.0
         // 水上反向靠反推；岸上先制动。已在爬坡时不因短暂后溜切断正向牵引。
+        val shiftSpeed = if (config.tracked) 0.45 else 0.15
         val reversing = request != 0.0 && request * throttle <= 0.0 &&
-            speed * request.sign < -0.45 && support > 0.05
+            speed * request.sign < -shiftSpeed && support > 0.05
+        directionChangeTime = if (reversing && !config.tracked) min(0.25, directionChangeTime + dt) else 0.0
         if (request == 0.0 || reversing || request * throttle < 0.0) throttle = 0.0
         val turningOnTracks = config.tracked && support > 0.05 && (abs(steer) > 0.1 || abs(input.steer) > 0.1)
         val throttleTime = if (turningOnTracks && abs(speed) < config.pivotSpeedMps) min(response, 0.085) else response
         if (!reversing) throttle += (request - throttle) * (1.0 - exp(-dt / throttleTime))
         // 制动和熄火时仍允许转动车轮，但不允许水推或履带差速输出动力。
         val steerTarget = input.steer.coerceIn(-1.0, 1.0)
-        val steerTime = config.steeringResponseSeconds * if (config.tracked && support > 0.05) 0.55 else 1.0
+        val steerTime = when {
+            !config.tracked || support <= 0.05 -> config.steeringResponseSeconds
+            steerTarget == 0.0 -> min(0.035, config.steeringResponseSeconds * 0.25)
+            else -> config.steeringResponseSeconds * 0.55
+        }
         steer += (steerTarget - steer) * (1.0 - exp(-dt / steerTime))
         if (steerTarget == 0.0 && abs(steer) < 0.001) steer = 0.0
         slope += (input.forwardSlopeSin.coerceIn(-1.0, 1.0) - slope) * (1.0 - exp(-dt / 0.1))
+
+        // Ease into a rolling stop before engaging the opposite gear. Only compensate
+        // for downhill gravity when it would otherwise keep the vehicle moving.
+        val brakeDecel = if (reversing && !config.tracked) {
+            val ramp = 0.20 + 0.80 * smooth(0.0, 0.25, directionChangeTime)
+            val comfort = min(config.brakePower * 0.55, 4.2)
+            val slowdown = min(comfort, 1.0 + 2.5 * abs(speed))
+            val downhill = max(0.0, -config.gravity * slope * speed.sign)
+            min(config.brakePower, downhill + slowdown * ramp)
+        } else config.brakePower
 
         val dir = throttle.sign
         val demand = abs(throttle)
         val speedLimit = if (dir < 0 || (dir == 0.0 && speed < 0.0)) config.maxReverseSpeedMps else config.maxForwardSpeedMps
         val target = speedLimit * throttle
         val speedRatio = (abs(speed) / speedLimit).coerceIn(0.0, 1.0)
+        // Keep the pivot limit through launch, even with throttle. Blend back to
+        // the original road-speed steering curve between 12.6 and 27 km/h.
+        val pivotScale = 0.70 + 0.30 * smooth(3.5, 7.5, abs(speed))
         val pivot = if (config.tracked && !input.brake && !reversing && running)
-            config.pivotSpeedMps * (1.0 - 0.18 * smooth(2.5, 12.5, abs(speed))) else 0.0
+            config.pivotSpeedMps * pivotScale * (1.0 - 0.18 * smooth(2.5, 12.5, abs(speed))) else 0.0
         val turn = if (pivot > 0.0) abs(steer) else 0.0
         // Supply the work against gravity separately from the flat-road acceleration budget.
         // Respond immediately on entry and release quickly when cresting a stair.
@@ -153,7 +174,12 @@ class GroundDriveController(private val config: GroundDriveConfig) {
             reversing -> 0.0
             else -> dir * max(0.0, mass * waterAccel + assist)
         }
-        val yaw = if (input.brake || !running || reversing) 0.0 else steer
+        // Use actual hull motion, so throttle against a bank or a current alone cannot turn a parked car.
+        val yaw = when {
+            input.brake || !running || reversing -> 0.0
+            config.tracked -> steer * if (request == 0.0) 0.70 + 0.30 * smooth(0.10, 0.75, abs(speed)) else 1.0
+            else -> steer * smooth(0.10, 1.0, abs(speed))
+        }
         val waterForce = propulsion.coerceIn(-waterCap, waterCap) * waterShare * health * (1.0 - 0.25 * abs(yaw))
         val waterSteer = yaw * waterShare * health
         val groundLoad = groundForce / groundCap
@@ -176,7 +202,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         }
         return GroundDriveOutput(
             climb = climb, targetSpeedMps = target, driveForceN = groundForce, pivotSpeedMps = pivot,
-            brakeDecelMps2 = config.brakePower, effectiveThrottle = throttle, steering = steer, reversingBrake = reversing,
+            brakeDecelMps2 = brakeDecel, effectiveThrottle = throttle, steering = steer, reversingBrake = reversing,
             engineBrakeForceN = mass * retard * groundShare, steerAgilityScale = 1.0 - 0.4 * speedRatio,
             engineLoad = load, engineRev = rev, flooding = flooding, flooded = flooded,
             waterForceN = waterForce, waterSteer = waterSteer,

@@ -19,8 +19,15 @@ internal class DriveSpin {
         private set
 
     fun advance(dt: Double, grounded: Boolean, roadDistance: Double, axleSpeed: Double,
-                drive: GroundDriveOutput?, differential: Double = 0.0): Double {
+                drive: GroundDriveOutput?, differential: Double = 0.0, locked: Boolean = false): Double {
         slipGain = 0f
+        if (locked) {
+            stalledSeconds = 0.0
+            airborneSeconds = 0.0
+            slip = 0.0
+            speed = 0.0
+            return 0.0
+        }
         if (dt <= 0.0 || !dt.isFinite()) return 0.0
         val road = if (grounded) roadDistance / dt else 0.0
         val axle = if (axleSpeed.isFinite()) axleSpeed else road

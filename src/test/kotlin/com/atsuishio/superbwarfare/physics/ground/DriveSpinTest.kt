@@ -6,6 +6,18 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class DriveSpinTest {
+    @Test fun lockStopsTravelAndClearsStoredSlipBeforeRelease() {
+        val spin = DriveSpin()
+        val out = drive(input)
+        repeat(100) { spin.advance(.01, true, .0, .1, out) }
+        assertTrue(spin.slipGain > 0f)
+        for (contact in listOf(true, false)) {
+            assertEquals(0.0, spin.advance(.01, contact, .1, 10.0, out, 2.0, locked = true))
+            assertEquals(0f, spin.slipGain)
+        }
+        assertEquals(.1, spin.advance(.01, true, .1, 10.0, out), 1e-9)
+    }
+
     private val config = GroundDriveConfig(massKg = 25000.0, tracked = true)
     private val input = GroundDriveInput(1.0, 0.0, false, true, 0.0, 0.0, dt = .01)
 

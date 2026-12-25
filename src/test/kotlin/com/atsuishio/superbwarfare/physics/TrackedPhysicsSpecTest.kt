@@ -140,7 +140,9 @@ class TrackedPhysicsSpecTest {
             val amphibious = spec.id in setOf("superbwarfare:bmp_2", "superbwarfare:bradley")
             assertEquals(amphibious, p.driveConfig.buoyancy > 1.0)
             assertEquals(amphibious, p.driveConfig.wadingDepth == -1.0)
-            assertEquals(if (amphibious) 6.97 else 0.0, p.driveConfig.maxWaterSpeed, 1e-6)
+            assertEquals(amphibious, p.driveConfig.maxWaterSpeed > 0.0)
+            assertEquals(if (amphibious) engine.get("MaxWaterSpeed").asDouble else 0.0,
+                p.driveConfig.maxWaterSpeed, 1e-6)
 
             assertEquals(spec.totalWheels, p.allWheels.size, "${spec.id} total wheels")
             assertEquals(1 + spec.totalWheels, p.bodyCount, "${spec.id} drive+hull bodyCount")

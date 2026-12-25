@@ -272,12 +272,18 @@ object BeltLoopSolver {
         wrapped[anchors.lastIndex] = true
         var pulleys = pulleysFor(spec, anchors, wrapped, wrapRadius)
         var spans = solveSpans(pulleys, obstacles)
-        for (pass in 0 until WRAP_PASSES) {
+        // A crest can enter or leave a span when its end changes from a point to
+        // a pulley. After the normal passes, only remove invalid wraps. Re-solving
+        // the tangents can expose a bad wrap on a neighbour, so check again until
+        // stable. Each cleanup pass removes at least one wheel or terminates.
+        var pass = 0
+        while (true) {
             var changed = false
             for (index in anchors.indices) {
-                val incoming = spans[index].lastDirection()
-                val outgoing = spans[index + 1].firstDirection()
                 if (!wrapped[index]) {
+                    if (pass >= WRAP_PASSES) continue
+                    val incoming = spans[index].lastDirection()
+                    val outgoing = spans[index + 1].firstDirection()
                     // A right turn in the clockwise loop is a bend around the wheel.
                     if (incoming.rightNormal().dot(outgoing) > WRAP_EPSILON) {
                         wrapped[index] = true
@@ -292,6 +298,7 @@ object BeltLoopSolver {
                 }
             }
             if (!changed) break
+            pass++
             pulleys = pulleysFor(spec, anchors, wrapped, wrapRadius)
             spans = solveSpans(pulleys, obstacles)
         }

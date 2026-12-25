@@ -8,6 +8,35 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 class GroundRunningSoundTest {
+    @Test fun gearChangeSuppressesLongitudinalNoiseButKeepsSkidsAndWheelLockAudible() {
+        val gate = TyreSkidGate()
+        fun step(lateral: Double, locked: Boolean) =
+            gate.update(.01, true, 1.0, .08, .03, lateral, locked, reversing = true)
+        repeat(100) { assertEquals(0f, step(0.0, false)) }
+        repeat(20) { step(.04, false) }
+        assertTrue(step(.04, false) > 0f)
+        assertEquals(0f, step(0.0, false))
+        repeat(10) { step(0.0, true) }
+        assertTrue(step(0.0, true) > 0f)
+    }
+
+    @Test fun tyresNeedLoadAndSustainedRelativeTravel() {
+        for (hz in listOf(30, 60, 100, 120)) {
+            val dt = 1.0 / hz
+            val gate = TyreSkidGate()
+            repeat(hz) { assertEquals(0f, gate.update(dt, true, 1.0, 20 * dt, 19 * dt, dt, false)) }
+            repeat(hz) { assertEquals(0f, gate.update(dt, true, .3, 10 * dt, 0.0, 0.0, true)) }
+            repeat(hz) { assertEquals(0f, gate.update(dt, false, 1.0, 0.0, 15 * dt, 0.0, false)) }
+            assertEquals(0f, gate.update(dt, true, 3.0, .8, .1, .2, false))
+            assertEquals(0f, gate.update(dt, true, 1.0, .2, .2, 0.0, false))
+            repeat(hz / 4) { gate.update(dt, true, 1.0, 0.0, .0, 3 * dt, false) }
+            assertTrue(gate.update(dt, true, 1.0, 0.0, .0, 3 * dt, false) > 0f)
+            assertEquals(0f, gate.update(dt, false, 1.0, .3, .0, .0, false))
+            repeat(hz / 10) { gate.update(dt, true, 1.0, 10 * dt, 0.0, 0.0, true) }
+            assertTrue(gate.update(dt, true, 1.0, 10 * dt, 0.0, 0.0, true) > 0f)
+        }
+    }
+
     @Test fun beltNoiseRejectsJitterAndKeepsSlowMovementAudible() {
         val gate = BeltSoundGate()
         assertFalse(gate.update(.09))
