@@ -17,6 +17,36 @@ class BeltVisualSmoothingTest {
     private fun solve(vararg crests: BeltPoint) = BeltLoopSolver.taut(spec, DoubleArray(2),
         BeltObstacles(listOf(emptyList(), crests.toList(), emptyList())))
 
+    @Test fun raisedEndWheelAtStepNeverAddsAFullRevolution() {
+        val three = BeltLoopSpec(spec.frontGuide, spec.rearGuide,
+            listOf(spec.anchors.first(), BeltPoint(0.0, 0.0), spec.anchors.last()),
+            spec.anchorWrapRadius, emptyList(), 48, 0.0, 0.0)
+        // At 14 cm lift the old final pass left a 358 degree arc on the first wheel.
+        for (front in listOf(true, false)) {
+            val crest = BeltPoint(.58, if (front) .40 else -.40)
+            val obstacles = BeltObstacles(List(three.spanCount) {
+                if (it == (if (front) 1 else 2)) listOf(crest) else emptyList()
+            })
+            for (cm in 0..40) {
+                val droops = DoubleArray(3)
+                droops[if (front) 0 else 2] = -cm * .01
+                val loop = BeltLoopSolver.taut(three, droops, obstacles)
+                for (i in loop.wrapped.indices) {
+                    val entry = loop.spans[i].end
+                    val exit = loop.spans[i + 1].start
+                    if (loop.wrapped[i]) {
+                        val pulley = loop.pulleys[i + 1]
+                        val arc = BeltLoopSolver.clockwiseSweep(BeltCircle(pulley.center, pulley.radius), entry, exit)
+                        assertTrue(arc <= Math.PI, "front=$front lift=$cm wheel=$i arc=$arc")
+                    } else assertEquals(entry, exit)
+                }
+                val path = BeltVisualBuilder.build(loop)!!.path
+                assertTrue(path.length <= loop.length + 1e-8)
+                assertTrue(loop.length < three.restTautLength + 1.0)
+            }
+        }
+    }
+
     @Test fun stairEdgeSpreadsHeadingChangeAcrossSeveralShoes() {
         val loop = BeltVisualBuilder.build(solve(BeltPoint(.26, .04), BeltPoint(.26, -.04)))!!
         val path = loop.path

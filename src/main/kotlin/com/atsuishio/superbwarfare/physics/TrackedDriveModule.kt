@@ -19,12 +19,14 @@ import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
 import com.atsuishio.superbwarfare.physics.ground.GroundRolling
 import com.atsuishio.superbwarfare.physics.ground.DriveSpin
+import com.atsuishio.superbwarfare.physics.ground.lockWheel
 import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.HubOdometer
 import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRenderData
+import com.atsuishio.superbwarfare.physics.tracked.TrackHandbrake
 import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedSideRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedWheelRenderPose
@@ -105,6 +107,7 @@ internal class TrackedDriveModule(
     override var waterState = GroundWaterState()
     override var contactMotion = GroundContactMotion.REST
         private set
+    private val handbrake = TrackHandbrake()
     private var braking = false
 
     private val drive = GroundDriveController(plan.driveConfig)
@@ -402,9 +405,9 @@ internal class TrackedDriveModule(
         val leftRoad = leftDistance / leftGrip.contacts.coerceAtLeast(1)
         val rightRoad = rightDistance / rightGrip.contacts.coerceAtLeast(1)
         val dl = leftSpin.advance(stepDt, leftGrip.contacts > 0, leftRoad,
-            freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential)
+            freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential, handbrake.locked(WheelSide.LEFT))
         val dr = rightSpin.advance(stepDt, rightGrip.contacts > 0, rightRoad,
-            freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential)
+            freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential, handbrake.locked(WheelSide.RIGHT))
         val velocity = hull.getLinearVelocityDp(Vec3d())
         val lateral = abs(velocity.x * hullRight.x + velocity.y * hullRight.y + velocity.z * hullRight.z)
         val rolling = if (stepDt > 0.0) (abs(leftRoad) + abs(rightRoad)) * 0.5 / stepDt else 0.0
@@ -685,6 +688,7 @@ internal class TrackedDriveModule(
 
         val activeDrive = output.driveForceN > 0.0
         val activeBrake = brakeCmd || output.reversingBrake
+        handbrake.update(dtD, brakeCmd, if (parked) 0.0 else requestedSteer, forwardSpeedMps, contacts.support > 0.0)
         braking = activeBrake
 
         if (activeDrive || activeBrake) {
@@ -697,7 +701,8 @@ internal class TrackedDriveModule(
                 val sideX = axle.x / horizontal
                 val sideZ = axle.z / horizontal
                 val slip = hullLinVel.x * sideX + hullLinVel.z * sideZ
-                val force = totalVehicleMassKg * GroundRolling.lateralAcceleration(slip, contacts.support, plan.gravity)
+                val force = totalVehicleMassKg * GroundRolling.lateralAcceleration(slip, contacts.support, plan.gravity) *
+                    handbrake.lateralDamping()
                 if (abs(slip) > 0.02) hull.applyCentralForce(Vector3f(
                     (sideX * force).toFloat(), 0f, (sideZ * force).toFloat()))
             }
@@ -710,7 +715,13 @@ internal class TrackedDriveModule(
             val yawSpeed = (omega.x * up.x + omega.y * up.y + omega.z * up.z) * halfTrackWidth
             val push = GroundRolling.trackTransitionAcceleration(plan.driveConfig, output, forwardSpeedMps,
                 yawSpeed, steerCmd)
-            val turn = GroundRolling.trackTurnAcceleration(turnDiff, yawSpeed, plan.gravity)
+            // Only damp during the steering release tail. Driving straight must
+            // not cancel yaw caused by a collision or by the terrain.
+            val turn = when {
+                output.steering == 0.0 -> 0.0
+                steerCmd == 0.0 -> GroundRolling.trackTurnAcceleration(0.0, yawSpeed, plan.gravity)
+                else -> GroundRolling.trackTurnAcceleration(turnDiff, yawSpeed, plan.gravity)
+            }
             // Bound both assists together by available contact load. Never overwrite chassis velocities.
             val limit = min(contacts.gripLimitN, totalVehicleMassKg * plan.gravity * contacts.support * 0.8)
             val scale = min(totalVehicleMassKg.toDouble(), limit / max(0.001, abs(push) + abs(turn)))
@@ -742,7 +753,8 @@ internal class TrackedDriveModule(
             val wPlan = wheel.plan
             // Keep lateral scrub independent of the longitudinal boost at isolated contacts.
             val station = (wPlan.hubLocal.z - plan.hull.massCenter.z) / halfContactLength
-            val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0, forwardSpeedMps)
+            val scale = GroundRolling.trackLateralScale(station, if (activeDrive) output.steering else 0.0, forwardSpeedMps) *
+                handbrake.lateralGrip(station)
             val grip = gripFor(wPlan.side)
             val along = if (beltContacts[i]) longitudinal * grip.longitudinalScale else longitudinal
             if (wheel.lateralScale != scale || wheel.longitudinalScale != along) {
@@ -754,6 +766,15 @@ internal class TrackedDriveModule(
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             val spinMotor = wheel.joint.getRotationMotor(0)
+            if (brakeCmd) {
+                if (handbrake.locked(wPlan.side)) {
+                    spinMotor.lockWheel()
+                } else {
+                    // Clear the previous lock and let the outside belt coast.
+                    spinMotor.set(MotorParam.MaxMotorForce, 0f)
+                }
+                continue
+            }
             val effectiveLoadN = if (beltContacts[i]) grip.loadAt(true) else supportLoadN
             val sideTargetMps = if (wPlan.side == WheelSide.LEFT) leftTargetMps else rightTargetMps
             when {

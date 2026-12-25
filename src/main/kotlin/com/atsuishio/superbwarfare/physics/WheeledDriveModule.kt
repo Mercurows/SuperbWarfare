@@ -19,12 +19,15 @@ import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
 import com.atsuishio.superbwarfare.physics.ground.GroundRolling
 import com.atsuishio.superbwarfare.physics.ground.DriveSpin
+import com.atsuishio.superbwarfare.physics.ground.TyreSkidGate
+import com.atsuishio.superbwarfare.physics.ground.lockWheel
 import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
 import com.atsuishio.superbwarfare.physics.ground.HubOdometer
 import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.atsuishio.superbwarfare.physics.wheeled.WheelChairControl
+import com.atsuishio.superbwarfare.physics.wheeled.HandbrakeDrift
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.corneringSteerLimit
 import com.atsuishio.superbwarfare.physics.wheeled.steeringAuthority
@@ -64,6 +67,7 @@ internal class WheeledDriveModule(
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
         var longitudinalScale: Float = 1f,
+        var lateralScale: Float = 1.35f,
     )
 
     @Volatile
@@ -88,7 +92,7 @@ internal class WheeledDriveModule(
     override var waterState = GroundWaterState()
     override var contactMotion = GroundContactMotion.REST
         private set
-    private var braking = false
+    private var wheelsLocked = false
 
     // 驾驶员与诊断输入（游戏线程写、物理线程读；全标量 volatile，无锁交换）
     @Volatile
@@ -114,6 +118,8 @@ internal class WheeledDriveModule(
 
     // 物理线程独占状态
     private val drive = GroundDriveController(plan.driveConfig)
+    private val drift = HandbrakeDrift()
+    private val frictionAxes = Vector3f()
     private val halfContactLength = plan.wheels.maxOf { abs(it.hubLocal.z - plan.hull.massCenter.z) }.coerceAtLeast(0.1)
     private var rampProbe: GroundRampProbe? = null
     private val contacts = GroundContactBudget(plan.wheels.size, totalVehicleMassKg * plan.gravity, plan.wheelFriction)
@@ -121,6 +127,8 @@ internal class WheeledDriveModule(
     private val prevRawSpinRad = FloatArray(plan.wheels.size)
     private val accumulatedSpinRad = DoubleArray(plan.wheels.size)
     private val odometers = Array(plan.wheels.size) { HubOdometer() }
+    private val rollingSpeedMps = DoubleArray(plan.wheels.size)
+    private val skidGates = Array(plan.wheels.size) { TyreSkidGate() }
     private val driveSpins = Array(plan.wheels.size) { if (plan.wheels[it].driven) DriveSpin() else null }
     private var stepDt = 0.0
     private val spinInitialized = BooleanArray(plan.wheels.size)
@@ -333,7 +341,6 @@ internal class WheeledDriveModule(
 
         val wheelStates = ArrayList<WheelRenderState>(activeRigs.size)
         var rolling = 0.0
-        var lateral = 0.0
         var groundSlip = 0f
         var contactCount = 0
         for (i in activeRigs.indices) {
@@ -363,6 +370,7 @@ internal class WheeledDriveModule(
 
             val wheelGrounded = rig.terrainContact.grounded || rig.body.isColliding || !rig.body.isActive
             val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, left, steerRad.toDouble())
+            rollingSpeedMps[i] = if (stepDt > 0.0) travel / stepDt else 0.0
             val rawSpin = rotationAboutSteeredXRad(hullRotDp, wheelRotDp, steerRad)
             val axleDelta = if (rawSpin.isFinite() && spinInitialized[i]) {
                 var delta = rawSpin - prevRawSpinRad[i]
@@ -371,18 +379,33 @@ internal class WheeledDriveModule(
             } else 0.0
             val radius = rig.plan.radiusM.toDouble()
             val spin = driveSpins[i]
-            accumulatedSpinRad[i] += when {
+            val rotation = when {
                 spin != null && stepDt > 0.0 -> spin.advance(stepDt, wheelGrounded, travel,
-                    axleDelta * radius / stepDt, driveOutput) / radius
+                    axleDelta * radius / stepDt, driveOutput, locked = wheelsLocked) / radius
+                wheelsLocked -> 0.0
                 wheelGrounded -> travel / radius
                 else -> axleDelta
             }
+            accumulatedSpinRad[i] += rotation
+            val suspension = rig.plan.suspension
+            val normalLoad = if (suspension.rigid) {
+                rig.terrainContact.supportImpulseNs / stepDt.coerceAtLeast(1e-6)
+            } else (travelM - suspension.restPositionM) * suspension.stiffnessNPerM
+            // Use physical tyre travel for rolling/braking, including passive wheels.
+            // Powered wheelspin also includes the drivetrain slip visible to clients.
+            val tread = when {
+                wheelsLocked -> 0.0
+                spin != null && spin.slipGain > 0f -> rotation * radius
+                else -> axleDelta * radius
+            }
+            val skid = skidGates[i].update(stepDt, rig.terrainContact.grounded,
+                normalLoad / rig.plan.staticLoadN, travel, tread, odometers[i].lateralDistance, wheelsLocked,
+                reversing = driveOutput?.reversingBrake == true)
+            groundSlip = maxOf(groundSlip, skid)
             spinInitialized[i] = rawSpin.isFinite()
             prevRawSpinRad[i] = rawSpin
             if (wheelGrounded) {
                 rolling += abs(travel)
-                lateral += abs(odometers[i].lateralDistance)
-                groundSlip = maxOf(groundSlip, spin?.slipGain ?: 0f)
                 contactCount++
             }
             wheelStates += WheelRenderState(
@@ -399,7 +422,7 @@ internal class WheeledDriveModule(
         val anyWheelGrounded = contactCount > 0
         val divisor = contactCount * stepDt
         contactMotion = if (divisor > 0.0) GroundContactMotion(
-            rolling / divisor, lateral / divisor, braking, waterState.immersion, groundSlip,
+            rolling / divisor, 0.0, false, waterState.immersion, groundSlip,
         ) else GroundContactMotion(0.0, 0.0, false, waterState.immersion)
         val grounded = anyWheelGrounded || hull.isColliding || !hull.isActive
         wheelChairControl?.afterSolve(anyWheelGrounded)
@@ -558,10 +581,18 @@ internal class WheeledDriveModule(
         for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
         contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
             dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
-        val longitudinal = if (parked) 1.85f else (1.0 + 0.85 * output.climb).toFloat()
-
         val speedAuthority = min(steeringAuthority(abs(forwardSpeedMps)), output.steerAgilityScale)
         val geom = plan.steeringGeometry
+        val handbrake = brakeCmd && !parked && !plan.wheelChair && geom != null
+        val upright = forward.z * axle.x - forward.x * axle.z
+        val support = if (upright > 0.65) contacts.support else 0.0
+        val steer = if (steerCmd == 0.0) 0.0 else output.steering
+        drift.update(dtD, handbrake, forwardSpeedMps, steer, support)
+        val longitudinal = when {
+            parked -> 1.85f
+            handbrake -> drift.brakingScale()
+            else -> (1.0 + 0.85 * output.climb).toFloat()
+        }
         val maxSteerRad = plan.maxSteerRad.toDouble()
         val latLimit = if (geom != null && abs(forwardSpeedMps) > 2.5) {
             corneringSteerLimit(abs(forwardSpeedMps), geom.baseM, LATERAL_ACCEL_LIMIT_MPS2)
@@ -574,18 +605,36 @@ internal class WheeledDriveModule(
 
         val activeDrive = output.driveForceN > 0.0
         val activeBrake = brakeCmd || output.reversingBrake
-        braking = activeBrake
+        wheelsLocked = brakeCmd
         val target = GroundRolling.motorTarget(forwardSpeedMps, output.targetSpeedMps, dtD, plan.driveConfig.acceleration)
 
         if (activeDrive || activeBrake || abs(leadSteerRad) > 0.01) {
             if (!hull.isActive) wakeAll()
         }
 
+        if (handbrake && support > 0.1 && abs(forwardSpeedMps) > 3.0) {
+            val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
+            val omega = hull.getAngularVelocityDp(Vec3d())
+            val yawRate = omega.x * up.x + omega.y * up.y + omega.z * up.z
+            val lateral = hullLinVel.x * axle.x + hullLinVel.y * axle.y + hullLinVel.z * axle.z
+            val acceleration = drift.yawAcceleration(forwardSpeedMps, lateral, steer, yawRate)
+            val inverseInertia = hull.getInverseInertiaLocal(Vector3f()).y
+            if (acceleration != 0.0 && inverseInertia > 0f) {
+                val limit = totalVehicleMassKg * plan.gravity * halfContactLength * support * .45
+                val torque = (acceleration / inverseInertia).coerceIn(-limit, limit)
+                hull.applyTorque(Vector3f((up.x * torque).toFloat(), (up.y * torque).toFloat(),
+                    (up.z * torque).toFloat()))
+            }
+        }
+
         for ((i, wheel) in activeRigs.withIndex()) {
             val wPlan = wheel.plan
-            if (wheel.longitudinalScale != longitudinal) {
+            val lateral = if (parked) 1.35f else drift.lateralScale(wPlan.steerable)
+            if (wheel.longitudinalScale != longitudinal || wheel.lateralScale != lateral) {
                 wheel.longitudinalScale = longitudinal
-                wheel.body.setAnisotropicFriction(Vector3f(1.35f, longitudinal, longitudinal), AfMode.basic)
+                wheel.lateralScale = lateral
+                frictionAxes.set(lateral, longitudinal, longitudinal)
+                wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             if (wPlan.steerable) {
                 val wheelSteer = if (geom != null && abs(leadSteerRad) > 1.0e-5) {
@@ -596,14 +645,20 @@ internal class WheeledDriveModule(
             }
 
             val spinMotor = wheel.joint.getRotationMotor(0)
+            if (wheelsLocked) {
+                spinMotor.lockWheel()
+                continue
+            }
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
                     spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 1.65 * wPlan.radiusM).toFloat())
                 }
-                activeBrake -> {
-                    val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)
-                    spinMotor.set(MotorParam.TargetVelocity, 0f)
+                output.reversingBrake -> {
+                    // Follow each wheel's own arc through a turn, leaving grip for steering.
+                    val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2 * longitudinalShare)
+                    val rolling = GroundRolling.motorTarget(rollingSpeedMps[i], 0.0, dtD, output.brakeDecelMps2)
+                    spinMotor.set(MotorParam.TargetVelocity, (-rolling / wPlan.radiusM).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, (brakeForce * wPlan.radiusM).toFloat())
                 }
                 activeDrive && wPlan.driven -> {

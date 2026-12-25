@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.physics.ground
 
+import com.jme3.bullet.joints.motors.MotorParam
+import com.jme3.bullet.joints.motors.RotationMotor
 import org.joml.Vector3d
 import kotlin.math.abs
 import kotlin.math.cos
@@ -7,6 +9,13 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
+
+/** Zero relative roll velocity without the angle discontinuity of a fixed limit at ±π.
+ * The solver supplies only the required impulse. Normal drive reinstates the torque cap on release. */
+internal fun RotationMotor.lockWheel() {
+    set(MotorParam.TargetVelocity, 0f)
+    set(MotorParam.MaxMotorForce, 1e9f)
+}
 
 /** Targets constrain surface slip, not chassis speed. The motor's force budget still determines acceleration. */
 internal object GroundRolling {
@@ -52,9 +61,14 @@ internal object GroundRolling {
 
     /** Convert yaw error to an equivalent acceleration at the track centreline. */
     fun trackTurnAcceleration(target: Double, measured: Double, gravity: Double): Double {
+        // When the hull is already turning faster than requested, brake the
+        // excess yaw instead of waiting for lateral scrub to dissipate it.
+        if (target == 0.0 || (target * measured > 0.0 && abs(measured) > abs(target))) {
+            val brake = 0.8 * gravity
+            return ((target - measured) * 12.0).coerceIn(-brake, brake)
+        }
         val limit = min(0.55 * gravity, abs(target) * 4.0)
-        val correction = ((target - measured) * 4.0).coerceIn(-limit, limit)
-        return if (correction * target > 0.0) correction else 0.0
+        return ((target - measured) * 4.0).coerceIn(-limit, limit)
     }
 
     /** Resist translation at the centre of mass without opposing the yaw of a pivot turn. */

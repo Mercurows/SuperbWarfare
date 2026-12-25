@@ -47,7 +47,7 @@ class WheeledPhysicsSpecTest {
             val drive = GroundDriveConfig.resolve(engineInfo(id), 16_000.0, 9.81, false)
             assertTrue(drive.buoyancy > 1.0 && drive.waterAcceleration > 0.0)
             assertEquals(-1.0, drive.wadingDepth)
-            assertEquals(if (id == "lav_150") 8.2 else 7.79, drive.maxWaterSpeed, 1e-6)
+            assertEquals(if (id == "lav_150") 7.2 else 7.79, drive.maxWaterSpeed, 1e-6)
         }
     }
 

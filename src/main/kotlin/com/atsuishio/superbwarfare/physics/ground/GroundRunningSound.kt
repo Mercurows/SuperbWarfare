@@ -9,8 +9,31 @@ import kotlinx.serialization.json.JsonObject
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.tags.FluidTags
 import kotlin.math.abs
-import kotlin.math.max
+import kotlin.math.hypot
 import kotlin.math.sqrt
+
+/** Per tyre: require sustained, loaded sliding. A single landing impulse cannot start the loop. */
+internal class TyreSkidGate {
+    private var duration = 0.0
+    private var distance = 0.0
+
+    fun update(dt: Double, grounded: Boolean, loadRatio: Double, road: Double, tread: Double,
+               lateral: Double, locked: Boolean, reversing: Boolean = false): Float {
+        // Rolling direction changes can bias axle speed, but real sideways skids remain audible.
+        val slide = if (reversing && !locked) abs(lateral) else hypot(road - tread, lateral)
+        val minTravel = if (locked) 0.9 * dt else maxOf(1.6 * dt, abs(road) * 0.15)
+        if (!grounded || !loadRatio.isFinite() || loadRatio < 0.45 || dt <= 0.0 ||
+            !slide.isFinite() || slide < minTravel) {
+            duration = 0.0
+            distance = 0.0
+            return 0f
+        }
+        duration += dt
+        distance += slide
+        if (duration < (if (locked) 0.045 else 0.10) || distance < 0.22) return 0f
+        return ((slide / dt - 0.8) / 6.0).coerceIn(0.0, 1.0).toFloat()
+    }
+}
 
 /** Positive contact speeds in m/s. Published by the solver, consumed once per server tick. */
 internal class GroundContactMotion(
