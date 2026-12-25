@@ -99,6 +99,35 @@ class ModEntityTypeTagProvider(
             .addOptional(Mod.rl("create", "super_glue"))
             .addOptional(Mod.rl("zombiekit", "flares"))
 
+        // 载具 OBB 不能支撑/携带/推挤这些实体。
+        // 原版技术性实体：没有正常物理运动能力，或附属于方块/世界状态，被 OBB 顶起后只会被错误地搬走。
+        this.tag(ModTags.EntityTypes.VEHICLE_OBB_BLACKLIST).add(
+            EntityType.AREA_EFFECT_CLOUD,
+            EntityType.FALLING_BLOCK,
+            EntityType.END_CRYSTAL,
+            EntityType.EVOKER_FANGS,
+            EntityType.EYE_OF_ENDER,
+            EntityType.LIGHTNING_BOLT,
+            EntityType.ITEM_FRAME,
+            EntityType.GLOW_ITEM_FRAME,
+            EntityType.PAINTING,
+            EntityType.LEASH_KNOT,
+            EntityType.ITEM_DISPLAY,
+            EntityType.BLOCK_DISPLAY,
+            EntityType.TEXT_DISPLAY,
+            EntityType.MARKER,
+            EntityType.INTERACTION
+        )
+            // 机械动力：各类动态结构（旋转/平移/龙门/列车）以及 seat、超级胶水等附属技术实体。
+            // 使用 addOptional，未安装机械动力时不会强制要求这些实体类型存在。
+            .addOptional(Mod.rl("create", "contraption"))
+            .addOptional(Mod.rl("create", "stationary_contraption"))
+            .addOptional(Mod.rl("create", "gantry_contraption"))
+            .addOptional(Mod.rl("create", "carriage_contraption"))
+            .addOptional(Mod.rl("create", "super_glue"))
+            .addOptional(Mod.rl("create", "seat"))
+            .addOptional(Mod.rl("create", "crafting_blueprint"))
+
         this.tag(ModTags.EntityTypes.BIOGAS_GENERATOR_WHITELIST).add(
             EntityType.PLAYER,
             EntityType.VILLAGER,

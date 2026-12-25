@@ -6,10 +6,12 @@ import com.atsuishio.superbwarfare.entity.projectile.FlareDecoyEntity
 import com.atsuishio.superbwarfare.entity.projectile.SmokeDecoyEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleDeckSpace.Obstacle
+import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.decoration.HangingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.phys.AABB
@@ -48,10 +50,19 @@ object VehicleEntityCollisionUtils {
         return found
     }
 
-    fun participates(entity: Entity): Boolean = !entity.noPhysics && !entity.isPassenger && !entity.isSpectator &&
+    /**
+     * 载具 OBB 黑名单中的实体完全不受载具 OBB 影响：
+     * 不被支撑/携带、不被 OBB 裁剪移动，也不参与 OBB 碾压。
+     */
+    @JvmStatic
+    fun ignoresVehicleObb(entity: Entity): Boolean =
+        entity.type.`is`(ModTags.EntityTypes.VEHICLE_OBB_BLACKLIST)
+
+    fun participates(entity: Entity): Boolean = !ignoresVehicleObb(entity) &&
+        !entity.noPhysics && !entity.isPassenger && !entity.isSpectator &&
         entity.isAlive && entity !is Projectile && entity !is VehicleEntity && entity !is C4Entity &&
         entity !is SmokeDecoyEntity && entity !is FlareDecoyEntity && entity !is CatapultShuttleEntity &&
-        !VehiclePhysics.isManaged(entity)
+        !VehiclePhysics.isManaged(entity) && entity !is HangingEntity
 
     private fun solid(vehicle: VehicleEntity) = vehicle.isAlive && !vehicle.isRemoved && !vehicle.noPhysics && !vehicle.enableAABB()
     private fun AABB.mid() = Vector3d((minX + maxX) * .5, (minY + maxY) * .5, (minZ + maxZ) * .5)
@@ -66,7 +77,8 @@ object VehicleEntityCollisionUtils {
         }
     }
 
-    fun supports(vehicle: VehicleEntity, entity: Entity, tolerance: Double) = supports(vehicle, entity.boundingBox, tolerance)
+    fun supports(vehicle: VehicleEntity, entity: Entity, tolerance: Double) =
+        !ignoresVehicleObb(entity) && supports(vehicle, entity.boundingBox, tolerance)
 
     internal fun carryOffset(vehicle: VehicleEntity, box: AABB, margin: Double): Vec3? {
         val parts = ArrayList<Obstacle>()
@@ -97,7 +109,7 @@ object VehicleEntityCollisionUtils {
     @JvmStatic
     fun blocksPlayerPose(player: Player, poseBox: AABB): Boolean {
         // Only prevent standing up into a roof. Never force a smaller pose to resolve penetration.
-        if (poseBox.ysize <= player.boundingBox.ysize + EPS) return false
+        if (ignoresVehicleObb(player) || poseBox.ysize <= player.boundingBox.ysize + EPS) return false
         val headroom = poseBox.setMinY(player.boundingBox.maxY).deflate(1e-4)
         return nearby(player, headroom).any { solid(it) && VehicleObbSpace.intersectsPoseBlocker(it.getOBBs(), headroom) }
     }

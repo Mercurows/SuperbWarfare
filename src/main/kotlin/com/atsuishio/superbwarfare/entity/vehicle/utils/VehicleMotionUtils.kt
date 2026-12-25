@@ -253,6 +253,9 @@ object VehicleMotionUtils {
         val entities = ArrayList<Entity>(candidates.size)
         for (entity in candidates) {
             if (!entity.isAlive) continue
+            // OBB 黑名单里的实体完全无视载具 OBB：既不被顶起/支撑，也不受 OBB 撞击与推挤。
+            // AABB 载具仍走原有包围盒碰撞逻辑，不受此名单影响。
+            if (!vehicle.enableAABB() && VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) continue
 
             val type = ForgeRegistries.ENTITY_TYPES.getKey(entity.type)
             val inWhitelist = VehicleConfig.COLLISION_ENTITY_WHITELIST.get().contains(type.toString())
