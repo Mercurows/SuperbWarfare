@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
+import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.tools.OBB
@@ -8,7 +9,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier
 import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.AABB
-import com.atsuishio.superbwarfare.Mod.Companion.loc
 
 /** Shared geometry/response for damage, movement attributes and authoritative packet pinning. */
 object VehicleCrushUtils {
@@ -46,6 +46,7 @@ object VehicleCrushUtils {
 
     @JvmStatic
     fun responseForVehicle(vehicle: VehicleEntity, entity: LivingEntity): VehicleCrushResponse.Response? {
+        if (VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) return null
         if (!canBeCrushed(entity) || vehicle.isRemoved || !vehicle.isAlive || vehicle.noPhysics || vehicle.enableAABB()) return null
         if (!vehicle.mass.isFinite() || vehicle.mass <= 0f) return null
         val required = if (entity is Player) 0.6 else 0.5

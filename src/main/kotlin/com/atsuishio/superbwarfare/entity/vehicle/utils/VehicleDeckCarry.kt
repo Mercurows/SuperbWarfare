@@ -11,7 +11,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
 import org.joml.Vector3d
-import java.util.WeakHashMap
+import java.util.*
 import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.sqrt
@@ -36,6 +36,7 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         fun locksMovement(entity: LivingEntity): Boolean {
             if (entity is Player || entity.level().isClientSide || entity.isPassenger || !entity.isAlive || entity.noPhysics) return false
             val last = supported[entity] ?: return false
+            if (VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) return false
             val level = entity.level()
             val hull = level.getEntity(last.hull) as? VehicleEntity ?: return false
             if (!hull.isAlive || hull.noPhysics || hull.enableAABB()) return false

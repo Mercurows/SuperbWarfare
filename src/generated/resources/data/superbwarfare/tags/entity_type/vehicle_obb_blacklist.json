@@ -1,0 +1,47 @@
+{
+  "values": [
+    "minecraft:area_effect_cloud",
+    "minecraft:falling_block",
+    "minecraft:end_crystal",
+    "minecraft:evoker_fangs",
+    "minecraft:eye_of_ender",
+    "minecraft:lightning_bolt",
+    "minecraft:item_frame",
+    "minecraft:glow_item_frame",
+    "minecraft:painting",
+    "minecraft:leash_knot",
+    "minecraft:item_display",
+    "minecraft:block_display",
+    "minecraft:text_display",
+    "minecraft:marker",
+    "minecraft:interaction",
+    {
+      "id": "create:contraption",
+      "required": false
+    },
+    {
+      "id": "create:stationary_contraption",
+      "required": false
+    },
+    {
+      "id": "create:gantry_contraption",
+      "required": false
+    },
+    {
+      "id": "create:carriage_contraption",
+      "required": false
+    },
+    {
+      "id": "create:super_glue",
+      "required": false
+    },
+    {
+      "id": "create:seat",
+      "required": false
+    },
+    {
+      "id": "create:crafting_blueprint",
+      "required": false
+    }
+  ]
+}

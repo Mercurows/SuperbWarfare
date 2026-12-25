@@ -11,9 +11,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "superbwarfare:vehicle_smoke_ammo"
-            ]
+            "items": "superbwarfare:vehicle_smoke_ammo"
           }
         ]
       },
@@ -22,14 +20,13 @@
   },
   "requirements": [
     [
-      "has_vehicle_smoke_ammo",
-      "has_the_recipe"
+      "has_the_recipe",
+      "has_vehicle_smoke_ammo"
     ]
   ],
   "rewards": {
     "recipes": [
       "superbwarfare:m18_smoke_grenade_transform"
     ]
-  },
-  "sends_telemetry_event": false
+  }
 }

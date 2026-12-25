@@ -5,9 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": [
-              "superbwarfare:smoke_gun_grenade"
-            ]
+            "items": "superbwarfare:smoke_gun_grenade"
           }
         ]
       },
@@ -22,14 +20,13 @@
   },
   "requirements": [
     [
-      "has_smoke_gun_grenade",
-      "has_the_recipe"
+      "has_the_recipe",
+      "has_smoke_gun_grenade"
     ]
   ],
   "rewards": {
     "recipes": [
       "superbwarfare:vehicle_smoke_ammo_transform"
     ]
-  },
-  "sends_telemetry_event": false
+  }
 }
