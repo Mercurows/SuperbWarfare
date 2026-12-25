@@ -23,6 +23,7 @@ internal class GroundEngine {
     var running = false
         private set
     private val meter = GroundEnergyMeter()
+    private val startup = EngineStartupClock()
     private var audio: GroundEngineAudio? = null
     private var pushKeys: ChairPushKeys? = null
 
@@ -33,28 +34,32 @@ internal class GroundEngine {
         val info = data.engineInfo
         if (chair != null) tickWheelChair(vehicle, info, storage, chair)
         if (storage && vehicle.energy <= 0) return stopMotor()
+        val coldStart = !running && !startup.active
+        val startTicks = (info.number("EngineStartTicks", 38.0) - 10).toInt().coerceAtLeast(0)
         val load = if (running) drive?.engineLoad ?: 0.0 else 0.0
         val rev = if (running) drive?.engineRev ?: 0.0 else 0.0
         if (storage) {
             val full = info.number("EnergyCostRate", 64.0)
             val idle = info.number("IdleEnergyCostRate", full * 0.08).coerceAtMost(full)
-            val ignition = if (running) 0.0 else info.number("EngineStartEnergy", full * 2.0)
+            val ignition = if (coldStart) info.number("EngineStartEnergy", full * 2.0) else 0.0
             // A trickle charger must be able to accumulate enough energy to restart.
-            if (!running && vehicle.energy <= ignition + idle) return
+            if (coldStart && vehicle.energy <= ignition + idle) return
             val cost = meter.charge(full, idle, ignition, load, rev)
             if (cost > 0) vehicle.consumeEnergy(cost)
             if (vehicle.energy <= 0) return stopMotor()
         }
-        if (!running) {
-            running = true
+        if (coldStart) {
+            startup.begin(startTicks)
             audio?.cancel()
             audio = null
             val sound = data.engineSound
             val volume = info.number("EngineSoundVolume", 1.0).toFloat()
             if (sound.location != SoundEvents.EMPTY.location && volume > 0f) {
-                audio = GroundEngineAudio(vehicle, info, sound, volume)
+                audio = GroundEngineAudio(vehicle, info, sound, volume, startTicks)
             }
         }
+        // 启动计时结束前 running 保持 false，地面模块因此不会向驱动控制器给油门。
+        if (startup.tick()) running = true
         audio?.update(load.toFloat(), rev.toFloat())
     }
 
@@ -89,8 +94,9 @@ internal class GroundEngine {
     }
 
     private fun stopMotor() {
-        if (!running) return
+        if (!running && !startup.active) return
         running = false
+        startup.cancel()
         audio?.shutdown()
     }
 
@@ -144,6 +150,7 @@ private fun JsonObject.number(key: String, default: Double) =
 /** Transitions are one-shots. Only the two continuous layers are mixed while driving. */
 private class GroundEngineAudio(
     private val vehicle: VehicleEntity, info: JsonObject, private val loadSound: SoundEvent, private val gain: Float,
+    private val startTicks: Int,
 ) {
     private fun JsonObject.clip(key: String, suffix: String): SoundEvent {
         val id = (get(key) as? JsonPrimitive)?.content?.let { ResourceLocation.tryParse(it) }
@@ -163,7 +170,6 @@ private class GroundEngineAudio(
 
     private val idleSound = info.clip("EngineIdleSound", "idle")
     private val stopSound = info.clip("EngineStopSound", "stop")
-    private val startTicks = info.number("EngineStartTicks", 38.0).toInt()
     private var transition = oneShot(info.clip("EngineStartSound", "start"), start)
     private var idle: SoundHandle? = null
     private var drive: SoundHandle? = null

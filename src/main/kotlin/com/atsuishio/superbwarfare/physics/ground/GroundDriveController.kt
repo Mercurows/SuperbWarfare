@@ -7,7 +7,7 @@ import kotlin.math.min
 import kotlin.math.sign
 
 /** 驾驶员按住制动键后，从 0 线性升到 1（完全抱死）所需的秒数。 */
-internal const val BRAKE_RAMP_SECONDS = 0.25
+internal const val BRAKE_RAMP_SECONDS = 0.1
 
 /** 水模块发布的上一物理步采样。水速相对水流，阻力只用于前馈，不重复施加。 */
 data class GroundWaterState(

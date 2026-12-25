@@ -220,14 +220,19 @@
   "EngineInfo": {
     "MaxForwardSpeed": 20,
     "MaxReverseSpeed": 12.5,
-    "Acceleration": 8.9,
+    "Acceleration": 5.9,
     "BrakePower": 12.0,
-    "SteeringResponse": 0.18,
-    "Traction": 1.1,
+    "SteeringResponse": 0.15,
+    "Traction": 1.5,
     "Buoyancy": 2.1,
     "WadingDepth": -1,
     "MaxWaterSpeed": 7.2,
-    "EnergyCostRate": 64
+    "EnergyCostRate": 64,
+    "EngineStartSound": "superbwarfare:lav_150_engine_start",
+    "EngineIdleSound": "superbwarfare:lav_150_engine_idle",
+    "EngineStopSound": "superbwarfare:lav_150_engine_stop",
+    "EngineStartTicks": 55,
+    "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,
   "Mass": 13.6,

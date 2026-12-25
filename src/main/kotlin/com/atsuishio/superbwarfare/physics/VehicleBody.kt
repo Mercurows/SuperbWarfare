@@ -20,6 +20,7 @@ import com.jme3.bullet.objects.PhysicsRigidBody
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 单个载具的服务端专属原生 Spark 多体装配会话（基座 + 可组合子系统模块）。
@@ -302,7 +303,6 @@ internal class VehicleBody private constructor(
                     disposeNativeAssembly(built, physics, subscriptions.toList(), attempt = 0, announce = false)
                     synchronized(lifecycleLock) {
                         disposalSubscriptions = emptyList()
-                        nativeAssembly = null
                         attached = false
                         ready = false
                         status = if (closed) "closed" else "attach-failed"
@@ -328,9 +328,12 @@ internal class VehicleBody private constructor(
             entity?.groundRunningSound?.stop()
             entity?.groundRunningSound = null
             assembly = nativeAssembly ?: return
-            nativeAssembly = null
             physics = ownedLevel?.physicsLevelOrNull
         }
+        // 不能在这里就丢掉 nativeAssembly：从这一刻到物理线程真正摘除关节/刚体之间，
+        // 它是这些 Java 刚体的长生命周期强引用。Bullet 只持有弱全局引用，若此时被 GC，
+        // 清理器会在物理线程步进期间并发释放原生对象（弱引用槽位复用后甚至会被解析成别的对象）。
+        // nativeAssembly 由 disposeNativeAssembly 在成功摘除后清空。
         if (physics == null || physics.isTaskOfficeClosed) {
             disposalSubscriptions = emptyList()
             attached = false
@@ -406,7 +409,12 @@ internal class VehicleBody private constructor(
     ): NativeAssemblySet {
         // 直接使用载具实体自身作为 SparkCore PhysicsHost，省去中间代理并让射线/碰撞回调直接拿到实体身份。
         val host: PhysicsHost = requireNotNull(entity) { "native assembly requires a VehicleEntity host" }
-        val tag = vehicleId.substringAfter(':').replace(Regex("[^a-zA-Z0-9_]"), "_")
+        val baseTag = vehicleId.substringAfter(':').replace(Regex("[^a-zA-Z0-9_]"), "_")
+        // SparkCore 的 PhysicsHost.allPhysicsBodies 以 name 为键，owner=null 时按 name 删除。
+        // 卸载/重载会给同一辆车重建整套刚体；若新旧两代沿用同一个 name，旧装配在物理线程
+        // 延迟执行 owner=null 时会把新装配的登记项从 host 表里删掉。给每一代装配一个唯一 tag，
+        // 保证新旧刚体在 host 表中互不覆盖。
+        val tag = "${baseTag}_e${entity?.id ?: 0}_${ASSEMBLY_SEQUENCE.incrementAndGet()}"
         val hull = NativeBodyBuilder.buildCompoundBoxBody(
             name = "sbw_${tag}_hull",
             part = hullPlan,
@@ -516,6 +524,7 @@ internal class VehicleBody private constructor(
             }
             for (module in modules) module.onDetachedOnPhysicsThread()
             attached = false
+            if (nativeAssembly === assembly) nativeAssembly = null
             if (announce) {
                 Mod.LOGGER.info(
                     "[SBW physics] detached native assembly: type={}, entityId={}",
@@ -552,6 +561,9 @@ internal class VehicleBody private constructor(
     }
 
     companion object {
+        /** 装配代次：同一辆载具每次卸载重载/重建都会得到新的刚体名。 */
+        private val ASSEMBLY_SEQUENCE = AtomicLong()
+
         private const val TERRAIN_HOLD_PHYSICS_STEPS = 1200
         private const val TERRAIN_RESCHEDULE_TICKS = 40L
         private const val MAX_DETACH_RETRIES = 3
