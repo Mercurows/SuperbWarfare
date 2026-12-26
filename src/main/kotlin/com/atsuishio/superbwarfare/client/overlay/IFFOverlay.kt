@@ -64,6 +64,19 @@ object IFFOverlay : CommonOverlay("iff") {
 
         val poseStack = guiGraphics.pose()
         poseStack.pushPose()
+        try {
+            renderMarkers(level, bucket)
+        } finally {
+            RenderSystem.depthMask(true)
+            RenderSystem.defaultBlendFunc()
+            RenderSystem.enableDepthTest()
+            RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
+            poseStack.popPose()
+        }
+    }
+
+    private fun RenderContext.renderMarkers(level: net.minecraft.world.level.Level, bucket: Long) {
+        val poseStack = guiGraphics.pose()
 
         CuriosApi.getCuriosInventory(player)
             .flatMap { c -> c.findFirstCurio(ModItems.IFF.get()) }

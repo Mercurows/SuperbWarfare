@@ -6536,6 +6536,11 @@
 					]
 				},
 				{
+					"name": "seat_1",
+					"parent": "turret",
+					"pivot": [5.76, 28.0048, -8.96]
+				},
+				{
 					"name": "body_left_dogTag_8x8",
 					"parent": "base",
 					"pivot": [18.80954, 32.93211, 18.12982],
@@ -6566,29 +6571,29 @@
 					]
 				},
 				{
-					"name": "seat_1",
-					"parent": "turret",
-					"pivot": [5.76, 28.0048, -8.96]
-				},
-				{
 					"name": "seat_2",
-					"parent": "root",
+					"parent": "base",
 					"pivot": [0, 16, 0]
 				},
 				{
 					"name": "seat_3",
-					"parent": "root",
+					"parent": "base",
 					"pivot": [0, 16, 0]
 				},
 				{
 					"name": "seat_4",
-					"parent": "root",
+					"parent": "base",
 					"pivot": [0, 16, 0]
 				},
 				{
 					"name": "seat_5",
-					"parent": "root",
+					"parent": "base",
 					"pivot": [0, 16, 0]
+				},
+				{
+					"name": "dismount_pos",
+					"parent": "root",
+					"pivot": [40, 8, 6]
 				}
 			]
 		}
