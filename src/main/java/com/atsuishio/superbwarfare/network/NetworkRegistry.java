@@ -13,8 +13,12 @@ import java.util.function.Supplier;
 
 public class NetworkRegistry {
 
-    // v2: VehiclePhysicsStateMessage now carries normalized engine load and rev.
-    private static final String PROTOCOL_VERSION = "2";
+    // 永远不要动这个
+    // 永远不要动这个
+    // 永远不要动这个
+    // 永远不要动这个
+    // 永远不要动这个
+    private static final String PROTOCOL_VERSION = "1";
     public static final SimpleChannel PACKET_HANDLER = net.minecraftforge.network.NetworkRegistry.newSimpleChannel(Mod.loc(Mod.MODID), () -> PROTOCOL_VERSION, PROTOCOL_VERSION::equals, PROTOCOL_VERSION::equals);
 
     public static int messageID = 0;

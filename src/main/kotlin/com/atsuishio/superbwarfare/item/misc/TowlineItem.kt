@@ -5,9 +5,11 @@ import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.RegistryName
 import com.atsuishio.superbwarfare.item.IVehicleInteract
-import com.atsuishio.superbwarfare.tools.EntityFindUtil
+import com.atsuishio.superbwarfare.physics.towing.TowAnchor
+import com.atsuishio.superbwarfare.physics.towing.TowRegistry
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.InteractionResult
@@ -22,6 +24,7 @@ import net.minecraftforge.entity.PartEntity
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
+import java.util.*
 
 @RegistryName("towline")
 open class TowlineItem : Item(Properties().stacksTo(1)), IVehicleInteract {
@@ -48,277 +51,103 @@ open class TowlineItem : Item(Properties().stacksTo(1)), IVehicleInteract {
     }
 
     override fun onInteractVehicle(
-        vehicle: VehicleEntity,
-        stack: ItemStack,
-        player: Player,
-        hand: InteractionHand
-    ): InteractionResult? {
-        if (player.level().isClientSide) return InteractionResult.SUCCESS
+        vehicle: VehicleEntity, stack: ItemStack, player: Player, hand: InteractionHand
+    ) = interact(stack, player, vehicle)
 
-        val tag = stack.getOrCreateTag()
-        val existingTarget = tag.getString(TAG_TOW_TARGET)
-
-        // Shift+right-click: clear towing / clear stored target
-        if (player.isShiftKeyDown) {
-            val towedBy = vehicle.towedByUUID
-            val towing = vehicle.towingUUID
-
-            if (towedBy.isNotBlank() || towing.isNotBlank()) {
-                vehicle.clearTowingInfo()
-
-                player.displayClientMessage(
-                    Component.translatable("tips.superbwarfare.towline.unlinked")
-                        .withStyle(ChatFormatting.YELLOW),
-                    true
-                )
-                player.playSound(SoundEvents.CHAIN_BREAK, 1.0f, 1.0f)
-            }
-
-            // Also clear stored target if present
-            if (existingTarget.isNotBlank()) {
-                clearTowTargetTag(stack)
-                player.displayClientMessage(
-                    Component.translatable("tips.superbwarfare.towline.selection_cleared")
-                        .withStyle(ChatFormatting.GRAY),
-                    true
-                )
-            }
-
-            return InteractionResult.SUCCESS
-        }
-
-        if (existingTarget.isBlank()) {
-            // First click: select the towing vehicle
-            tag.putString(TAG_TOW_TARGET, vehicle.stringUUID)
-            player.displayClientMessage(
-                Component.translatable(
-                    "tips.superbwarfare.towline.select_towing",
-                    vehicle.displayName
-                ).withStyle(ChatFormatting.GREEN),
-                true
-            )
-            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1.0f, 1.0f)
-            return InteractionResult.SUCCESS
-        }
-
-        // Second click: link the stored vehicle with this vehicle
-        return linkTowTarget(stack, player, vehicle, existingTarget)
-    }
-
-    /**
-     * Handle right-click on a living entity as the towed target.
-     * Only works when a towing vehicle has already been selected (first click on a vehicle).
-     */
     override fun interactLivingEntity(
-        stack: ItemStack,
-        player: Player,
-        interactionTarget: LivingEntity,
-        hand: InteractionHand
-    ): InteractionResult {
-        if (player.level().isClientSide) return InteractionResult.SUCCESS
+        stack: ItemStack, player: Player, interactionTarget: LivingEntity, hand: InteractionHand
+    ) = interact(stack, player, interactionTarget)
 
-        val tag = stack.getOrCreateTag()
-        val existingTarget = tag.getString(TAG_TOW_TARGET)
+    private fun interact(stack: ItemStack, player: Player, target: Entity): InteractionResult {
+        val level = player.level() as? ServerLevel ?: return InteractionResult.SUCCESS
+        val registry = TowRegistry.get(level)
+        val tag = stack.orCreateTag
+        val selected = tag.getString(TAG_TOW_TARGET)
+        val previous = selections.remove(player)
+        clear(stack)
 
-        // First click must be on a vehicle; ignore if no vehicle stored yet
-        if (existingTarget.isBlank()) return InteractionResult.PASS
-
-        // Exclude creative and spectator players from being towed
-        if (interactionTarget is Player && (interactionTarget.isCreative || interactionTarget.isSpectator)) {
-            return InteractionResult.PASS
+        fun result(key: String, vararg args: Any, success: Boolean = false): InteractionResult {
+            player.displayClientMessage(Component.translatable("tips.superbwarfare.towline.$key", *args)
+                .withStyle(if (success) ChatFormatting.GREEN else ChatFormatting.RED), true)
+            return if (success) InteractionResult.SUCCESS else InteractionResult.FAIL
         }
 
-        // Shift+right-click on living entity: clear towing relationship / stored target
+        if (!target.isAlive || target.level() !== level || player.isSpectator ||
+            target is VehicleEntity && target.locked) return result("target_lost")
+        val anchor = TowAnchor.select(player, target) ?: return result("target_lost")
         if (player.isShiftKeyDown) {
-            // First check if this entity is being towed by a vehicle
-            val towedByUUID = interactionTarget.persistentData.getString(TOWED_BY_TAG_KEY)
-            if (towedByUUID.isNotBlank()) {
-                val towingVehicle = EntityFindUtil.findEntity(interactionTarget.level(), towedByUUID) as? VehicleEntity
-                towingVehicle?.clearTowingInfo()
-                interactionTarget.persistentData.remove(TOWED_BY_TAG_KEY)
-
-                player.displayClientMessage(
-                    Component.translatable("tips.superbwarfare.towline.unlinked")
-                        .withStyle(ChatFormatting.YELLOW),
-                    true
-                )
-                player.playSound(SoundEvents.CHAIN_BREAK, 1.0f, 1.0f)
-                return InteractionResult.SUCCESS
-            }
-
-            // Also clear stored target if present
-            if (existingTarget.isNotBlank()) {
-                clearTowTargetTag(stack)
-                player.displayClientMessage(
-                    Component.translatable("tips.superbwarfare.towline.selection_cleared")
-                        .withStyle(ChatFormatting.GRAY),
-                    true
-                )
-            }
-            return InteractionResult.SUCCESS
+            if (!registry.busy(target.uuid)) return result("selection_cleared", success = true)
+            registry.clear(level, target.uuid)
+            player.playSound(SoundEvents.CHAIN_BREAK, 1f, 1f)
+            return result("unlinked", success = true)
         }
 
-        return linkTowTarget(stack, player, interactionTarget, existingTarget)
+        val dimension = level.dimension().location().toString()
+        if (selected.isBlank()) {
+            if (target !is VehicleEntity) return InteractionResult.PASS
+            if (target.towedByUUID.isNotBlank() || registry.incoming(target.uuid)) return result("already_linked")
+            selections[player] = Selection(target.uuid, dimension, anchor)
+            stack.orCreateTag.apply {
+                putString(TAG_TOW_TARGET, target.stringUUID)
+                putString("TowDimension", dimension)
+                put("TowAnchor", anchor.save())
+                putInt("TowEntityId", target.id)
+            }
+            player.playSound(SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, 1f, 1f)
+            return result("select_towing", target.displayName, success = true)
+        }
+        // 物品 NBT 仅供预览，实际挂点以服务端首次命中为准
+        if (previous == null || previous.dimension != dimension || selected != previous.id.toString())
+            return result("target_lost")
+        val first = level.getEntity(previous.id) as? VehicleEntity ?: return result("target_lost")
+        if (first === target) return result("same_entity")
+        if (!first.isAlive || first.locked || target is Player && (target.isCreative || target.isSpectator) ||
+            VehicleConfig.inConfigList(target.type, VehicleConfig.TOW_BLACK_LIST.get())) return result("target_lost")
+        if (first.towedByUUID.isNotBlank() || registry.incoming(first.uuid) || registry.busy(target.uuid) ||
+            target is VehicleEntity && target.towedByUUID.isNotBlank() ||
+            target.persistentData.contains(CatapultShuttleEntity.TOWED_BY_SHUTTLE_TAG_KEY)) return result("already_linked")
+        val d = previous.anchor.world(first).distanceTo(anchor.world(target))
+        val max = VehicleConfig.TOW_MAX_DISTANCE.get()
+        val limit = VehicleConfig.TOW_BREAK_DISTANCE.get().takeIf { it > 0 }?.coerceAtMost(max) ?: max
+        if (!d.isFinite() || d > limit) return result("too_far", String.format("%.1f", d), limit)
+        registry.connect(level, first, target, previous.anchor, anchor, TowAnchor.length(d))
+        player.playSound(SoundEvents.CHAIN_PLACE, 1f, 1f)
+        return result("linked", first.displayName, target.displayName, success = true)
     }
 
-    /**
-     * Link the stored towing vehicle with the given target entity as the towed entity.
-     */
-    fun linkTowTarget(
-        stack: ItemStack,
-        player: Player,
-        targetEntity: Entity,
-        existingTarget: String
-    ): InteractionResult {
-        val firstVehicle = EntityFindUtil.findEntity(targetEntity.level(), existingTarget) as? VehicleEntity
-
-        if (firstVehicle == null) {
-            clearTowTargetTag(stack)
-            player.displayClientMessage(
-                Component.translatable("tips.superbwarfare.towline.target_lost")
-                    .withStyle(ChatFormatting.RED),
-                true
-            )
-            return InteractionResult.FAIL
-        }
-
-        if (firstVehicle === targetEntity) {
-            clearTowTargetTag(stack)
-            player.displayClientMessage(
-                Component.translatable("tips.superbwarfare.towline.same_entity")
-                    .withStyle(ChatFormatting.RED),
-                true
-            )
-            return InteractionResult.FAIL
-        }
-
-        // Check if the towing vehicle is being towed (can't tow while being towed)
-        if (firstVehicle.towedByUUID.isNotBlank()) {
-            player.displayClientMessage(
-                Component.translatable("tips.superbwarfare.towline.already_linked")
-                    .withStyle(ChatFormatting.RED),
-                true
-            )
-            clearTowTargetTag(stack)
-            return InteractionResult.FAIL
-        }
-
-        // If the target is a vehicle, check if it's already being towed
-        if (targetEntity is VehicleEntity) {
-            if (targetEntity.towedByUUID.isNotBlank()) {
-                player.displayClientMessage(
-                    Component.translatable("tips.superbwarfare.towline.already_linked")
-                        .withStyle(ChatFormatting.RED),
-                    true
-                )
-                clearTowTargetTag(stack)
-                return InteractionResult.FAIL
-            }
-        }
-
-        // Distance check
-        val dist = targetEntity.distanceTo(firstVehicle)
-        val maxDist = VehicleConfig.TOW_MAX_DISTANCE.get().toDouble()
-        if (dist > maxDist) {
-            player.displayClientMessage(
-                Component.translatable(
-                    "tips.superbwarfare.towline.too_far",
-                    String.format("%.1f", dist),
-                    maxDist.toInt()
-                ).withStyle(ChatFormatting.RED),
-                true
-            )
-            clearTowTargetTag(stack)
-            return InteractionResult.FAIL
-        }
-
-        // Link: firstVehicle tows targetEntity
-        val currentList = firstVehicle.towingUUIDs
-        currentList.add(targetEntity.stringUUID)
-        firstVehicle.towingUUIDs = currentList
-        if (targetEntity is VehicleEntity) {
-            targetEntity.towedByUUID = firstVehicle.stringUUID
-        } else {
-            // For non-vehicle entities, store the towing vehicle's UUID in persistent data
-            targetEntity.persistentData.putString(TOWED_BY_TAG_KEY, firstVehicle.stringUUID)
-        }
-        clearTowTargetTag(stack)
-
-        player.displayClientMessage(
-            Component.translatable(
-                "tips.superbwarfare.towline.linked",
-                firstVehicle.displayName,
-                targetEntity.displayName
-            ).withStyle(ChatFormatting.GREEN),
-            true
-        )
-        player.playSound(SoundEvents.CHAIN_PLACE, 1.0f, 1.0f)
-
-        return InteractionResult.SUCCESS
+    override fun inventoryTick(stack: ItemStack, level: Level, entity: Entity, slotId: Int, isSelected: Boolean) {
+        if (level.isClientSide || entity !is Player || stack.tag?.contains(TAG_TOW_TARGET) != true) return
+        val selection = selections[entity]
+        if (selection == null || selection.dimension != level.dimension().location().toString() ||
+            selection.id.toString() != stack.tag?.getString(TAG_TOW_TARGET)) clear(stack)
     }
 
-    private fun clearTowTargetTag(stack: ItemStack) {
+    private fun clear(stack: ItemStack) {
         val tag = stack.tag ?: return
         tag.remove(TAG_TOW_TARGET)
-        if (tag.isEmpty) {
-            stack.tag = null
-        }
+        tag.remove("TowDimension")
+        tag.remove("TowAnchor")
+        tag.remove("TowEntityId")
+        if (tag.isEmpty) stack.tag = null
     }
+
+    private data class Selection(val id: UUID, val dimension: String, val anchor: TowAnchor)
 
     @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE)
     companion object {
         const val TAG_TOW_TARGET = "TowTarget"
-        const val TOWED_BY_TAG_KEY = "TowedByUUID"
+        private val selections = WeakHashMap<Player, Selection>()
 
         @SubscribeEvent
         fun onEntityInteract(event: PlayerInteractEvent.EntityInteract) {
-            val player = event.entity
-            val stack = event.itemStack
-            val originalTarget = event.target
-            val target = if (originalTarget is PartEntity<*>) originalTarget.parent else originalTarget
-
-            val item = stack.item as? TowlineItem ?: return
-            if (target is VehicleEntity) return // Let onInteractVehicle handle
-            if (target is LivingEntity) {
-                event.isCanceled = true
-                event.cancellationResult = if (player.level().isClientSide) InteractionResult.CONSUME
-                else item.interactLivingEntity(stack, player, target, event.hand)
-                return
-            }
-            if (player.level().isClientSide) return
-            if (target is Display
-                || target is HangingEntity
-                || target is AreaEffectCloud
-                || target is LightningBolt
-                || target is CatapultShuttleEntity
-            ) return
-            if (VehicleConfig.inConfigList(target.type, VehicleConfig.TOW_BLACK_LIST.get())) return
-
-            // Shift+right-click on non-vehicle, non-living entity: clear towing relationship
-            if (player.isShiftKeyDown) {
-                val towedByUUID = target.persistentData.getString(TOWED_BY_TAG_KEY)
-                if (towedByUUID.isNotBlank()) {
-                    val towingVehicle = EntityFindUtil.findEntity(target.level(), towedByUUID) as? VehicleEntity
-                    towingVehicle?.clearTowingInfo()
-                    target.persistentData.remove(TOWED_BY_TAG_KEY)
-
-                    event.isCanceled = true
-                    player.displayClientMessage(
-                        Component.translatable("tips.superbwarfare.towline.unlinked")
-                            .withStyle(ChatFormatting.YELLOW),
-                        true
-                    )
-                    player.playSound(SoundEvents.CHAIN_BREAK, 1.0f, 1.0f)
-                }
-                return
-            }
-
-            val tag = stack.getOrCreateTag()
-            val existingTarget = tag.getString(TAG_TOW_TARGET)
-            if (existingTarget.isBlank()) return
-
-            item.linkTowTarget(stack, player, target, existingTarget)
+            val item = event.itemStack.item as? TowlineItem ?: return
+            val raw = event.target
+            val target = if (raw is PartEntity<*>) raw.parent else raw
+            if (target is VehicleEntity || target is Display || target is HangingEntity ||
+                target is AreaEffectCloud || target is LightningBolt || target is CatapultShuttleEntity) return
+            if (!event.entity.isShiftKeyDown && event.itemStack.tag?.contains(TAG_TOW_TARGET) != true) return
             event.isCanceled = true
+            event.cancellationResult = item.interact(event.itemStack, event.entity, target)
         }
     }
 }

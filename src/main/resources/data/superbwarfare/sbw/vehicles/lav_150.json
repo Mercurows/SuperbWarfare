@@ -1,6 +1,12 @@
 {
   "MaxHealth": 270,
   "MaxEnergy": 5000000,
+  "TowPoints": [
+    { "Id": "front_left", "Position": [0.95, 1.66, 3.10], "Radius": 0.4 },
+    { "Id": "front_right", "Position": [-0.95, 1.66, 3.10], "Radius": 0.4 },
+    { "Id": "rear_left", "Position": [0.95, 1.0, -2.8125], "Radius": 0.4 },
+    { "Id": "rear_right", "Position": [-0.95, 1.0, -2.8125], "Radius": 0.4 }
+  ],
   "OBB": [
     {
       "Bone": "obb_wheel_rb",

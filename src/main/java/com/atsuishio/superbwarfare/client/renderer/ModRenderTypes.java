@@ -293,7 +293,12 @@ public class ModRenderTypes extends RenderType {
         return MUZZLE_SURFACE_LIGHT.apply(new MuzzleSurface(texture, mode));
     }
 
-    public static final Function<ResourceLocation, RenderType> TOW_CHAIN = Util.memoize((location) -> {
+    public static final Function<ResourceLocation, RenderType> TOW_CHAIN = Util.memoize(location ->
+            towType(location, VertexFormat.Mode.TRIANGLE_STRIP));
+    public static final Function<ResourceLocation, RenderType> TOW_RIBBON = Util.memoize(location ->
+            towType(location, VertexFormat.Mode.QUADS));
+
+    private static RenderType towType(ResourceLocation location, VertexFormat.Mode mode) {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(RenderStateShard.POSITION_COLOR_TEX_SHADER)
                 .setTextureState(new RenderStateShard.TextureStateShard(location, false, false))
@@ -303,8 +308,8 @@ public class ModRenderTypes extends RenderType {
                 .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
                 .createCompositeState(false);
         return RenderType.create("tow_chain", DefaultVertexFormat.POSITION_COLOR_TEX,
-                VertexFormat.Mode.TRIANGLE_STRIP, 256, false, true, state);
-    });
+                mode, 4096, false, mode == VertexFormat.Mode.TRIANGLE_STRIP, state);
+    }
 
     public static final RenderType BLOCK_OVERLAY = create("block_overlay",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, false,

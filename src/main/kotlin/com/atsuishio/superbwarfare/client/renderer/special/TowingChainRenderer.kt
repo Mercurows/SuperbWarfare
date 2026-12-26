@@ -4,7 +4,7 @@ import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.network.message.receive.TowLinkMessage
 import com.atsuishio.superbwarfare.tools.clientLevel
 import com.atsuishio.superbwarfare.tools.mc
 import com.mojang.blaze3d.vertex.VertexConsumer
@@ -15,6 +15,9 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.client.event.RenderLevelStageEvent
+import net.minecraftforge.event.entity.EntityJoinLevelEvent
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent
+import net.minecraftforge.event.level.LevelEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import org.joml.Matrix4f
@@ -22,13 +25,37 @@ import org.joml.Matrix4f
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
 object TowingChainRenderer {
 
-    // Length of each chain link in blocks
     private const val LINK_LENGTH = 0.5f
 
-    // Chain ribbon half-width in blocks (total visible width = 2 * HALF_WIDTH)
     private const val HALF_WIDTH = 0.25f
 
-    private val CHAIN_TEXTURE = loc("textures/item/towline_chain.png")
+    private val shuttles = mutableSetOf<CatapultShuttleEntity>()
+
+    internal fun receive(message: TowLinkMessage) = ClientTowManager.receive(message)
+
+    @SubscribeEvent
+    fun clientTick(event: net.minecraftforge.event.TickEvent.ClientTickEvent) = ClientTowManager.tick(event)
+
+    @SubscribeEvent
+    fun join(event: EntityJoinLevelEvent) {
+        val shuttle = event.entity as? CatapultShuttleEntity ?: return
+        if (event.level.isClientSide) shuttles.add(shuttle)
+    }
+
+    @SubscribeEvent
+    fun leave(event: EntityLeaveLevelEvent) {
+        if (!event.level.isClientSide) return
+        (event.entity as? CatapultShuttleEntity)?.let(shuttles::remove)
+        ClientTowManager.leave(event.entity)
+    }
+
+    @SubscribeEvent
+    fun unload(event: LevelEvent.Unload) {
+        if (!event.level.isClientSide) return
+        shuttles.clear()
+        ClientTowManager.clear()
+    }
+
     private val TOW_BAR_CHAIN_TEXTURE = loc("textures/item/towline_bar.png")
 
     private fun getCenterPosition(entity: Entity, partialTick: Float): Vec3 {
@@ -68,9 +95,10 @@ object TowingChainRenderer {
         val bufferSource = mc.renderBuffers().bufferSource()
         val partialTick = event.partialTick
 
+        ClientTowManager.render(level, event, bufferSource)
+        if (shuttles.isEmpty()) return
         poseStack.pushPose()
 
-        // Camera-relative transform
         val camX = camera.position.x
         val camY = camera.position.y
         val camZ = camera.position.z
@@ -78,26 +106,7 @@ object TowingChainRenderer {
 
         val pose = poseStack.last().pose()
 
-        val vehicles = mutableListOf<VehicleEntity>()
-        val shuttles = mutableListOf<CatapultShuttleEntity>()
-        level.entitiesForRendering().forEach {
-            if (it is VehicleEntity && it.towingUUIDs.isNotEmpty()) {
-                vehicles.add(it)
-            }
-            if (it is CatapultShuttleEntity && it.towingUUID.isNotBlank()) {
-                shuttles.add(it)
-            }
-        }
-
-        // --- Vehicle towing chains ---
-        val vehicleRenderType = ModRenderTypes.TOW_CHAIN.apply(CHAIN_TEXTURE)
-        for (vehicle in vehicles) {
-            for (towed in vehicle.towingEntities) {
-                renderTowChain(pose, partialTick, bufferSource, vehicle, towed, vehicleRenderType)
-            }
-        }
-
-        // --- Catapult shuttle towing chains ---
+        // 弹射杆仍沿直线渲染
         val shuttleRenderType = ModRenderTypes.TOW_CHAIN.apply(TOW_BAR_CHAIN_TEXTURE)
         for (shuttle in shuttles) {
             val towed = shuttle.towingEntity ?: continue
@@ -108,10 +117,7 @@ object TowingChainRenderer {
         bufferSource.endBatch()
     }
 
-    /**
-     * Render a chain ribbon between [from] and [to].
-     * @param ribbon 0 = XZ-plane ribbon, 1 = perpendicular ribbon (forming X cross-section)
-     */
+    /** 两条正交的贴图带组成十字截面 */
     private fun renderChain(
         consumer: VertexConsumer,
         pose: Matrix4f,
@@ -126,16 +132,13 @@ object TowingChainRenderer {
         val dist = Mth.sqrt(dx * dx + dy * dy + dz * dz)
         val horizontalDist = Mth.sqrt(dx * dx + dz * dz)
 
-        // One segment per chain link, each link renders one full texture tile
         val segments = (dist / LINK_LENGTH).toInt().coerceAtLeast(1)
 
-        // Normalized chain direction
         val invDist = if (dist > 0.001f) 1f / dist else 1f
         val dirX = dx * invDist
         val dirY = dy * invDist
         val dirZ = dz * invDist
 
-        // First perpendicular: in XZ plane
         val perp1X: Float
         val perp1Z: Float
         if (horizontalDist > 0.001f) {
@@ -146,7 +149,6 @@ object TowingChainRenderer {
             perp1Z = 0f
         }
 
-        // Second perpendicular: cross(dir, perp1), 90° from perp1
         val perp2X = dirY * perp1Z
         val perp2Y = dirZ * perp1X - dirX * perp1Z
         val perp2Z = -dirY * perp1X
@@ -162,7 +164,6 @@ object TowingChainRenderer {
 
             when (ribbon) {
                 0 -> {
-                    // Ribbon 0: width in XZ perpendicular direction
                     consumer.vertex(pose, px + perp1X * HALF_WIDTH, py, pz + perp1Z * HALF_WIDTH)
                         .color(255, 255, 255, 255)
                         .uv(u, 1.0f)
@@ -175,7 +176,6 @@ object TowingChainRenderer {
                 }
 
                 1 -> {
-                    // Ribbon 1: width in perp2 direction (cross(dir, perp1)), forming X cross-section
                     consumer.vertex(pose, px + perp2X * HALF_WIDTH, py + perp2Y * HALF_WIDTH, pz + perp2Z * HALF_WIDTH)
                         .color(255, 255, 255, 255)
                         .uv(u, 1.0f)

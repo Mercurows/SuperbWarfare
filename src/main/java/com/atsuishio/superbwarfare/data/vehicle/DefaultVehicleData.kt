@@ -139,6 +139,16 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("Mass")
     var mass: Float = 1f
 
+    @SerialName("TowPoints")
+    var towPoints: List<TowPoint> = emptyList()
+
+    @Serializable
+    data class TowPoint(
+        @SerialName("Id") val id: String = "",
+        @SerialName("Position") val position: List<Double> = emptyList(),
+        @SerialName("Radius") val radius: Double = 0.45
+    )
+
     @SerialName("TowForceFactor")
     var towForceFactor: Float = 1f
 

@@ -44,6 +44,7 @@ internal class TrackedDriveModule(
     private val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
 ) : GroundDriveModule {
+    @Volatile override var underTow = false
 
     private data class TrackWheelRig(
         val plan: NativeTrackedWheelPlan,
@@ -638,7 +639,9 @@ internal class TrackedDriveModule(
         val powered = enginePowered && (driverSeated || debugDriveActive)
         val steerCmd = if (powered) requestedSteer else 0.0
         val brakeCmd = requestedBrake
-        val parked = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
+        val unattended = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
+        val freeRoll = unattended && underTow
+        val parked = unattended && !freeRoll
 
         val ramp = if (hull.isActive) {
             rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
@@ -773,6 +776,11 @@ internal class TrackedDriveModule(
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             val spinMotor = wheel.joint.getRotationMotor(0)
+            if (freeRoll) {
+                spinMotor.set(MotorParam.TargetVelocity, 0f)
+                spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 0.02 * wPlan.contactRadiusM).toFloat())
+                continue
+            }
             if (fullBrake || handbrakeTurn) {
                 if (handbrake.locked(wPlan.side)) {
                     spinMotor.lockWheel()

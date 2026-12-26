@@ -4,28 +4,24 @@ import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.CRUSH_DAMAGE_PER_MASS
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.isSearchBoxProvablyAirborne
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.tools.*
+import com.atsuishio.superbwarfare.tools.OBB
+import com.atsuishio.superbwarfare.tools.angleTo
+import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.core.particles.BlockParticleOption
-import net.minecraft.core.particles.ParticleTypes
-import net.minecraft.tags.BlockTags
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.vehicle.Boat
 import net.minecraft.world.entity.vehicle.Minecart
-import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.registries.ForgeRegistries
 import org.joml.Math
@@ -551,131 +547,6 @@ object VehicleMotionUtils {
         if (!level.hasChunk(chunkX, chunkZ)) return Double.MAX_VALUE
         val groundY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, vehicle.blockX, vehicle.blockZ).toDouble()
         return max(0.0, vehicle.y - groundY)
-    }
-
-    @JvmStatic
-    fun towedTick(vehicle: VehicleEntity) {
-        if (vehicle.towedByUUID.isBlank()) return
-
-        val tower = vehicle.towedByEntity
-
-        if (tower == null) {
-            vehicle.clearTowingInfo()
-            return
-        }
-
-        val dist = vehicle.distanceTo(tower)
-        val longestSide = calculateLongestSide(vehicle)
-        val towerLongestSide = calculateLongestSide(tower)
-
-        val minDist = max(
-            VehicleConfig.TOW_PULL_DISTANCE.get().toDouble(),
-            longestSide + towerLongestSide + 4.0
-        )
-        val maxDist = VehicleConfig.TOW_BREAK_DISTANCE.get().toDouble()
-
-        if (dist > maxDist && maxDist > 0) {
-            vehicle.clearTowingInfo()
-            return
-        }
-
-        if (dist <= minDist) return
-
-        val overshoot = dist - minDist
-        val dir = vehicle.position().subtract(tower.position()).normalize()
-        // 使用双方的相对速度，使阻尼更准确
-        val relVelAlong = vehicle.deltaMovement.subtract(tower.deltaMovement).dot(dir)
-
-        val k = 0.2  // 钢索刚性
-        val d = 0.01 // 阻尼
-        val ropeForce = -k * overshoot - d * relVelAlong
-
-        val towerFactor = tower.computed().towForceFactor.toDouble().coerceAtLeast(0.0)
-        val towedMass = vehicle.mass.toDouble().coerceAtLeast(0.01)
-        val towerMass = tower.mass.toDouble().coerceAtLeast(0.01)
-
-        val towForce = towerMass * towerFactor * ropeForce / 6.0
-
-        val maxDeltaV = max(2.0, tower.deltaMovement.length())
-        val towedScalar = (towForce / towedMass).coerceIn(-maxDeltaV, maxDeltaV)
-        val towerScalar = (-ropeForce / towerMass).coerceIn(-maxDeltaV, maxDeltaV)
-
-        var towerDir = dir.scale(towedScalar)
-
-        vehicle.deltaMovement = vehicle.deltaMovement.add(towerDir)
-        tower.deltaMovement = tower.deltaMovement.add(dir.scale(towerScalar))
-
-        if (!vehicle.computed().forwardTowed) towerDir = towerDir.scale(-1.0)
-
-        val diffY = Mth.wrapDegrees(
-            -VehicleVecUtils.getYRotFromVector(towerDir) + VehicleVecUtils.getYRotFromVector(
-                vehicle.getViewVector(1f)
-            )
-        ).toFloat()
-        vehicle.yRot += 0.05f * diffY
-    }
-
-    @JvmStatic
-    fun towingTick(vehicle: VehicleEntity) {
-        if (!vehicle.isTowingAny()) return
-
-        val maxDist = VehicleConfig.TOW_BREAK_DISTANCE.get().toDouble()
-        val thisLongestSide = calculateLongestSide(vehicle)
-
-        for (uuid in vehicle.towingUUIDs.toList()) {
-            val towed = EntityFindUtil.findEntity(vehicle.level(), uuid)
-            if (towed == null) {
-                val filtered = vehicle.towingUUIDs.filter { it != uuid }
-                vehicle.towingUUIDs = filtered.toMutableList()
-                continue
-            }
-            // 载具对载具的牵引由被牵引载具的towedTick处理
-            if (towed is VehicleEntity) continue
-
-            val dist = vehicle.distanceTo(towed)
-            val bb = towed.boundingBox
-            val longestSide = maxOf(bb.xsize, bb.ysize, bb.zsize)
-
-            val minDist = max(
-                VehicleConfig.TOW_PULL_DISTANCE.get().toDouble(),
-                longestSide + thisLongestSide + 1.0
-            )
-
-            if (dist > maxDist && maxDist > 0) {
-                val filtered = vehicle.towingUUIDs.filter { it != uuid }
-                vehicle.towingUUIDs = filtered.toMutableList()
-                towed.persistentData.remove("TowedByUUID")
-                continue
-            }
-
-            if (dist <= minDist) continue
-
-            val overshoot = dist - minDist
-            val dir = vehicle.position().subtract(towed.position()).reverse().normalize()
-            val relVelAlong = towed.deltaMovement.subtract(vehicle.deltaMovement).dot(dir)
-
-            val k = 0.2  // 钢索刚性
-            val d = 0.01 // 阻尼
-            val ropeForce = -k * overshoot - d * relVelAlong
-
-            val maxDeltaV = max(2.0, vehicle.deltaMovement.length())
-            val pullForce = dir.scale((ropeForce / 6.0).coerceIn(-maxDeltaV, maxDeltaV))
-
-            towed.fallDistance = 0f
-            val diffY = Mth.wrapDegrees(
-                -VehicleVecUtils.getYRotFromVector(pullForce) + VehicleVecUtils.getYRotFromVector(
-                    towed.getViewVector(1f)
-                )
-            ).toFloat()
-
-            if (towed is Player && towed.level().isClientSide) {
-                towed.deltaMovement = towed.deltaMovement.add(pullForce)
-                towed.yRot += 0.05f * diffY
-            } else {
-                towed.deltaMovement = towed.deltaMovement.add(pullForce)
-                towed.yRot += 0.05f * diffY
-            }
-        }
     }
 
     @JvmStatic

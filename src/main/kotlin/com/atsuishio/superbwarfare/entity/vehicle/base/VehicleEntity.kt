@@ -29,7 +29,6 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.*
 import com.atsuishio.superbwarfare.entity.IBvrSyncableEntity
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.getValue
-import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
@@ -70,6 +69,7 @@ import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
+import com.atsuishio.superbwarfare.physics.towing.TowRegistry
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
@@ -1798,7 +1798,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 }
             }
         }
-        this.clearTowingInfo()
+        if (reason.shouldDestroy() || reason == RemovalReason.CHANGED_DIMENSION) clearTowingInfo()
         vehicleDataStrong = null  // Release strong ref, allow GC
         super.remove(reason)
     }
@@ -1812,26 +1812,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         reason != RemovalReason.DISCARDED && reason != RemovalReason.UNLOADED_WITH_PLAYER
 
     open fun clearTowingInfo() {
-        if (!this.level().isClientSide) {
-            // 清除所有被牵引实体
-            for (uuid in towingUUIDs.toList()) {
-                val towed = EntityFindUtil.findEntity(level(), uuid)
-                if (towed is VehicleEntity) {
-                    towed.towedByUUID = ""
-                } else {
-                    towed?.persistentData?.remove("TowedByUUID")
-                    towed?.persistentData?.remove(CatapultShuttleEntity.TOWED_BY_SHUTTLE_TAG_KEY)
-                }
-            }
-            towingUUIDs = mutableListOf()
-
-            // 清除牵引我方载具的实体
-            towedByEntity?.let { tower ->
-                val filtered = tower.towingUUIDs.filter { it != this.stringUUID }
-                tower.towingUUIDs = filtered.toMutableList()
-            }
-            towedByUUID = ""
-        }
+        val server = level() as? ServerLevel ?: return
+        TowRegistry.get(server).clear(server, uuid)
     }
 
     override fun openCustomInventoryScreen(player: Player) {
@@ -3504,14 +3486,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         compound.putFloat("LoiterR", lp.w())
         compound.putBoolean("LoiterActive", loiterActive)
 
-        val towingListTag = ListTag()
-        for (uuid in towingUUIDs) {
-            towingListTag.add(StringTag.valueOf(uuid))
+        // 普通锁链由维度存档管理，弹射杆仍用旧字段
+        if (!ordinaryTow) {
+            compound.putString("TowedByUUID", towedByUUID)
         }
-        compound.put("TowingUUIDs", towingListTag)
-        // 向后兼容：同时保存第一个UUID到旧字段
-        compound.putString("TowingUUID", towingUUID)
-        compound.putString("TowedByUUID", towedByUUID)
     }
 
     /**
@@ -4318,8 +4296,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
 
         VehiclePhysics.control(this) { this.travel() }
-        this.towedTick()
-        this.towingTick()
+
         vehicleRadar()
 
         // Fixed-wing loiter runs inside aircraftEngine, before aerodynamic forces, not afterwards.
@@ -4555,14 +4532,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             creativeAmmoBoxCacheTick = tickCount
         }
         return cachedCreativeAmmoBox
-    }
-
-    open fun towedTick() {
-        VehicleMotionUtils.towedTick(this)
-    }
-
-    open fun towingTick() {
-        VehicleMotionUtils.towingTick(this)
     }
 
     /**
@@ -6567,6 +6536,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             }
         }
 
+    internal var ordinaryTow = false
     open var towedByUUID by TOWED_BY_UUID
 
     /** 所有被牵引实体列表 */
