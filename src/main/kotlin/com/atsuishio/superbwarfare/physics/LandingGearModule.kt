@@ -57,7 +57,7 @@ internal class LandingGearModule(
     private var brakeCmd: Boolean = false
 
     @Volatile
-    private var parkingBrakeActive: Boolean = true
+    private var parkingBrakeRequested: Boolean = true
 
     // 物理线程维护、供 AirFlightModule 读取的起落架实时状态
     @Volatile
@@ -106,7 +106,7 @@ internal class LandingGearModule(
         gearUpCommanded = if (plan.airSpec.hasGear) gearUp else false
         steerRightCmd = if (steerRight.isFinite()) steerRight.coerceIn(-1.0, 1.0) else 0.0
         brakeCmd = brake
-        parkingBrakeActive = parkingBrake
+        parkingBrakeRequested = parkingBrake
     }
 
     override fun constructOnServerThread(
@@ -218,7 +218,7 @@ internal class LandingGearModule(
         gearUpCommanded = false
         steerRightCmd = 0.0
         brakeCmd = false
-        parkingBrakeActive = true
+        parkingBrakeRequested = true
     }
 
     override fun onDetachedOnPhysicsThread() {
@@ -274,10 +274,11 @@ internal class LandingGearModule(
             }
         }
 
-        if (!hull.isActive && parkingBrakeActive) return
-
         MovingPlatformCompat.relativeLinear(hull, tmpVel)
         val speedMps = tmpVel.length().toDouble()
+        // Use the same support-relative speed for both the steering lock and wheel brakes.
+        val parkingBrakeActive = parkingBrakeRequested && anyWheelGrounded && speedMps < 0.5
+        if (!hull.isActive && parkingBrakeActive) return
         // 高速滑跑自动衰减前/尾轮转向角，保证跑道加速方向稳定不甩尾。
         val speedSteerScale = (1.0 / (1.0 + speedMps * 0.085)).coerceIn(0.18, 1.0)
         val baseSteerRad = (steerRightCmd * MAX_GROUND_STEER_RAD * speedSteerScale).toFloat()
