@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.entity.MountDisplayAnchors
 import com.atsuishio.superbwarfare.client.renderer.entity.MountDisplayRenderer
 import com.atsuishio.superbwarfare.entity.projectile.BasicGeoProjectileEntity
+import com.atsuishio.superbwarfare.entity.projectile.BounceProjectile
 import com.atsuishio.superbwarfare.entity.projectile.FastThrowableProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.BedrockModelRenderTypes
@@ -26,6 +27,8 @@ import net.minecraft.world.entity.EntityType
 
 open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, private val modelScale: Float = 1f) :
     EntityRenderer<T>(manager), MountDisplayRenderer where T : Entity, T : BasicGeoProjectileEntity {
+    private var bouncePose: BounceModelPose? = null
+
     override fun getTextureLocation(entity: T): ResourceLocation {
         val id = EntityType.getKey(entity.type)
         return Mod.rl(id.namespace, "textures/bedrock/projectile/${id.path}.png")
@@ -101,22 +104,28 @@ open class BasicProjectileRenderer<T>(manager: EntityRendererProvider.Context, p
 
         poseStack.pushPose()
 
-        val lookYawDeg = VehicleVecUtils.getYRotFromVector(entity.lookAngle).toFloat()
-        val lookPitchDeg = -VehicleVecUtils.getXRotFromVector(entity.lookAngle).toFloat() + 180f
-
-        val mountYawDeg = if (mountDisplay) 180f else 0f
         val hasMountAnchor = mountDisplay && anchorBone != null && instance.getBone(anchorBone) != null
+        if (entity is BounceProjectile && existsInWorld && !mountDisplay) {
+            val model = instance.baseModel()
+            val pose = bouncePose?.takeIf { it.model === model } ?: BounceModelPose(model).also { bouncePose = it }
+            pose.apply(poseStack, entity, partialTick, modelScale)
+        } else {
+            val lookYawDeg = VehicleVecUtils.getYRotFromVector(entity.lookAngle).toFloat()
+            val lookPitchDeg = -VehicleVecUtils.getXRotFromVector(entity.lookAngle).toFloat() + 180f
 
-        // 有挂载定位骨骼时，定位矩阵自己会把模型中心移到挂载点，不再额外做 bbHeight/2 居中
-        if (!hasMountAnchor) {
-            poseStack.translate(0f, entity.bbHeight / 2, 0f)
+            val mountYawDeg = if (mountDisplay) 180f else 0f
+
+            // 有挂载定位骨骼时，定位矩阵自己会把模型中心移到挂载点，不再额外做 bbHeight/2 居中
+            if (!hasMountAnchor) {
+                poseStack.translate(0f, entity.bbHeight / 2, 0f)
+            }
+            poseStack.scale(modelScale, modelScale, modelScale)
+
+            // 十分鬼畜而神秘的写法，直接用yaw的话会导致弹体在+-180°偏航时抽搐，遂采用这种脱裤子放屁的写法
+            poseStack.mulPose(Axis.YP.rotationDegrees(lookYawDeg + mountYawDeg))
+            poseStack.mulPose(Axis.XP.rotationDegrees(lookPitchDeg))
+            poseStack.mulPose(Axis.ZP.rotationDegrees(180f))
         }
-        poseStack.scale(modelScale, modelScale, modelScale)
-
-        // 十分鬼畜而神秘的写法，直接用yaw的话会导致弹体在+-180°偏航时抽搐，遂采用这种脱裤子放屁的写法
-        poseStack.mulPose(Axis.YP.rotationDegrees(lookYawDeg + mountYawDeg))
-        poseStack.mulPose(Axis.XP.rotationDegrees(lookPitchDeg))
-        poseStack.mulPose(Axis.ZP.rotationDegrees(180f))
 
         // 把 mounted_pos 骨骼的“位置 + 角度”一起吸收进模型变换：
         // 最终挂载模型以该骨骼的局部坐标系为原点/朝向，所以骨骼的旋转会直接带动挂载物旋转。
