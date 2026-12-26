@@ -2,7 +2,7 @@ package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
-import com.atsuishio.superbwarfare.compat.sable.SableCompatHandler
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
@@ -154,17 +154,12 @@ object GunMuzzleLightHandler {
         val viewDirection = if (firstPerson) Vec3(camera.lookVector).normalize()
             else light.holder.getViewVector(mc.timer.getGameTimeDeltaPartialTick(true)).normalize()
 
-        // Sable 适配
-        val sableFrame = if (SableCompatHandler.hasMod()) {
-            SableCompatHandler.muzzleLightFrame(light.holder, eye, position, viewDirection)
-        } else {
-            null
-        }
-        val clipEye = sableFrame?.eye ?: eye
-        val clipMuzzle = sableFrame?.muzzle ?: position
-        val clipDirection = sableFrame?.direction ?: viewDirection
-        if (sableFrame != null) {
-            light.direction = SableCompatHandler.muzzleLightDirectionToWorld(light.holder, clipDirection) ?: clipDirection
+        val platformFrame = MovingPlatformCompat.muzzleLightFrame(light.holder, eye, position, viewDirection)
+        val clipEye = platformFrame?.eye ?: eye
+        val clipMuzzle = platformFrame?.muzzle ?: position
+        val clipDirection = platformFrame?.direction ?: viewDirection
+        if (platformFrame != null) {
+            light.direction = MovingPlatformCompat.muzzleLightDirectionToWorld(light.holder, clipDirection) ?: clipDirection
         }
 
         val muzzleOffset = clipMuzzle.subtract(clipEye)
@@ -189,8 +184,8 @@ object GunMuzzleLightHandler {
         }
         light.blocked = point == null
         if (point != null) {
-            light.position = if (sableFrame != null) {
-                SableCompatHandler.muzzleLightPointToWorld(light.holder, point) ?: point
+            light.position = if (platformFrame != null) {
+                MovingPlatformCompat.muzzleLightPointToWorld(light.holder, point) ?: point
             } else {
                 point
             }

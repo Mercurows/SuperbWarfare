@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.compat.sable
 
+import com.atsuishio.superbwarfare.compat.aeronautics.rigid
 import com.atsuishio.superbwarfare.compat.sable.SableCompatHandler.MuzzleLightFrame
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection
 import com.atsuishio.superbwarfare.tools.CustomExplosion
@@ -12,6 +13,7 @@ import net.minecraft.core.Position
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.ClipContext.Block
 import net.minecraft.world.level.ClipContext.Fluid
@@ -21,13 +23,12 @@ import net.minecraft.world.level.block.SoundType
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
-import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import org.joml.Vector3d
 import java.util.function.Predicate
 
-internal object SableQueries {
+object SableQueries {
 
     /** 枪口到持枪者眼睛的合理上限。 */
     private const val MAX_MUZZLE_DISTANCE = 32.0
@@ -107,116 +108,45 @@ internal object SableQueries {
         }
     }
 
-    /**
-     * 带Sable物理结构支持的射线方块碰撞检测。
-     * 当安装Sable mod后，投射物能够正确判定物理体（SubLevel等）上面的方块碰撞。
-     *
-     * 工作原理：
-     * 1. 先执行原版世界的射线检测（rayTraceBlocks）
-     * 2. 查找射线路径上与Sable物理结构相交的SubLevel
-     * 3. 将射线变换到SubLevel的局部空间，在其内部执行射线检测
-     * 4. 将命中结果变换回世界空间，与原版结果比较取最近者
-     *
-     * @param world 主世界Level
-     * @param context 射线上下文（包含起点、终点、碰撞模式、流体模式等）
-     * @param ignorePredicate 忽略的方块状态判定，与IAdvancedHitDetection.rayTraceBlocks的语义一致
-     * @return 最近的方块命中结果（包含Sable物理结构上的方块），若无命中则返回HitResult.miss
-     */
     @JvmStatic
-    fun rayTraceBlocksWithSable(
-        world: Level,
-        context: ClipContext,
-        ignorePredicate: Predicate<BlockState>
-    ): BlockHitResult {
-        // 1. 先执行原版世界的射线检测
-        val vanillaResult = IAdvancedHitDetection.rayTraceBlocks(world, context, ignorePredicate)
+    fun owner(level: Level, pos: BlockPos): SubLevel? {
+        val ship = SableCompanion.INSTANCE.getContaining(level, pos) as? SubLevel ?: return null
+        return ship.takeIf { it.level === level && !it.isRemoved && it.logicalPose().rigid() }
+    }
 
-        val startVec = context.from
-        val endVec = context.to
-        var closestResult = vanillaResult
-        var closestDistSqr = if (vanillaResult.type == HitResult.Type.MISS)
-            Double.MAX_VALUE
-        else
-            startVec.distanceToSqr(vanillaResult.location)
+    @JvmStatic
+    fun pose(level: Level, anchor: Vec3) = owner(level, BlockPos.containing(anchor))?.logicalPose()
 
-        // 2. 查找射线路径上与Sable物理结构相交的SubLevel
-        try {
-            val rayBox = AABB(
-                minOf(startVec.x, endVec.x), minOf(startVec.y, endVec.y), minOf(startVec.z, endVec.z),
-                maxOf(startVec.x, endVec.x), maxOf(startVec.y, endVec.y), maxOf(startVec.z, endVec.z)
-            )
-            val searchBounds = BoundingBox3d(
-                rayBox.minX, rayBox.minY, rayBox.minZ,
-                rayBox.maxX, rayBox.maxY, rayBox.maxZ
-            )
-            val subLevels = SableCompanion.INSTANCE.getAllIntersecting(world, searchBounds)
-
-            for (subLevelAccess in subLevels) {
-                val subLevel = subLevelAccess as? SubLevel ?: continue
-                val subLevelWorld = subLevel.level ?: continue
-                val pose = subLevelAccess.logicalPose()
-
-                // 将射线端点变换到SubLevel的局部空间
-                val localStartJOML = pose.transformPositionInverse(
-                    Vector3d(startVec.x, startVec.y, startVec.z)
-                )
-                val localEndJOML = pose.transformPositionInverse(
-                    Vector3d(endVec.x, endVec.y, endVec.z)
-                )
-                val localStart = Vec3(localStartJOML.x, localStartJOML.y, localStartJOML.z)
-                val localEnd = Vec3(localEndJOML.x, localEndJOML.y, localEndJOML.z)
-
-                // 在SubLevel的局部空间内进行射线检测
-                // 传入null作为entity：投射物实体不在SubLevel的World中，但碰撞形状检测不依赖具体实体
-                val localContext = ClipContext(
-                    localStart, localEnd, Block.COLLIDER, Fluid.NONE, CollisionContext.empty()
-                )
-                val localResult = IAdvancedHitDetection.rayTraceBlocks(
-                    subLevelWorld, localContext, ignorePredicate
-                )
-
-                if (localResult.type != HitResult.Type.MISS) {
-                    // 将命中点变换回世界空间
-                    val localHit = localResult.location
-                    val worldHitJOML = pose.transformPosition(
-                        Vector3d(localHit.x, localHit.y, localHit.z)
-                    )
-                    val worldHit = Vec3(worldHitJOML.x, worldHitJOML.y, worldHitJOML.z)
-                    val distSqr = startVec.distanceToSqr(worldHit)
-
-                    if (distSqr < closestDistSqr) {
-                        closestDistSqr = distSqr
-
-                        // 变换面法线方向到世界空间（仅旋转，去除平移分量）
-                        val origin = pose.transformPosition(Vector3d(0.0, 0.0, 0.0))
-                        val localDir = Vector3d(
-                            localResult.direction.stepX.toDouble(),
-                            localResult.direction.stepY.toDouble(),
-                            localResult.direction.stepZ.toDouble()
-                        )
-                        val worldDirJOML = pose.transformPosition(localDir)
-                        val worldDir = Vector3d(
-                            worldDirJOML.x - origin.x,
-                            worldDirJOML.y - origin.y,
-                            worldDirJOML.z - origin.z
-                        )
-                        val worldDirection = Direction.getNearest(worldDir.x, worldDir.y, worldDir.z)
-
-                        // 构造世界空间中的BlockHitResult
-                        // BlockPos使用世界坐标近似，用于后续粒子/音效等处理
-                        closestResult = BlockHitResult(
-                            worldHit,
-                            worldDirection,
-                            BlockPos.containing(worldHit),
-                            localResult.isInside
-                        )
-                    }
-                }
-            }
-        } catch (_: Exception) {
+    @JvmStatic
+    fun rayTracePlatforms(world: Level, from: Vec3, to: Vec3, ignore: Predicate<BlockState>): BlockHitResult? {
+        val ray = AABB(from, to).inflate(1e-6)
+        val bounds = BoundingBox3d(ray.minX, ray.minY, ray.minZ, ray.maxX, ray.maxY, ray.maxZ)
+        var nearest: BlockHitResult? = null
+        var distance = Double.POSITIVE_INFINITY
+        for (candidate in SableCompanion.INSTANCE.getAllIntersecting(world, bounds)) {
+            val ship = candidate as? SubLevel ?: continue
+            if (ship.isRemoved || ship.level !== world) continue
+            val pose = ship.logicalPose()
+            if (!pose.rigid()) continue
+            val context = ClipContext(pose.transformPositionInverse(from), pose.transformPositionInverse(to),
+                Block.COLLIDER, Fluid.NONE, CollisionContext.empty())
+            val plot = ship.plot
+            val hit = IAdvancedHitDetection.performRayTrace<BlockHitResult?>(context, { rayContext, pos ->
+                val chunkPos = ChunkPos(pos)
+                val chunk = plot.getChunk(plot.toLocal(chunkPos)) ?: return@performRayTrace null
+                val state = chunk.getBlockState(pos)
+                if (state.isAir || ignore.test(state)) return@performRayTrace null
+                val shape = rayContext.getBlockShape(state, world, pos)
+                world.clipWithInteractionOverride(rayContext.from, rayContext.to, pos.immutable(), shape, state)
+            }, { null }) ?: continue
+            val point = pose.transformPosition(hit.location)
+            val d = from.distanceToSqr(point)
+            if (d >= distance) continue
+            val normal = pose.transformNormal(Vec3.atLowerCornerOf(hit.direction.normal))
+            nearest = BlockHitResult(point, Direction.getNearest(normal.x, normal.y, normal.z), hit.blockPos, hit.isInside)
+            distance = d
         }
-
-        return closestResult
+        return nearest
     }
 
     /**

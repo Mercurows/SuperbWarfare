@@ -17,6 +17,9 @@ import java.util.concurrent.ConcurrentHashMap
 
 private const val DECK_GROUP = 1 shl 5
 
+internal fun acceptsDeckPair(sameBody: Boolean, ready: Boolean, mask: Int) =
+    sameBody && ready && mask and DECK_GROUP != 0
+
 private fun shape(section: CollisionSection): CompoundCollisionShape {
     val compound = CompoundCollisionShape(section.boxes.size)
     for (box in section.boxes) {
@@ -60,7 +63,7 @@ internal class DeckBody(val manager: PlatformWorld, val section: CollisionSectio
 }
 
 /** One server producer, one physics consumer. Only immutable snapshots cross the volatile handoff. */
-internal class PlatformWorld(val physics: PhysicsLevel, private val source: PlatformSource) {
+internal class PlatformWorld(val physics: PhysicsLevel, val source: PlatformSource) {
     private val assemblies = ConcurrentHashMap<VehicleBody, PlatformAssembly>()
 
     private data class Preparation(val bounds: AABB, val tick: Long)
@@ -97,12 +100,30 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
 
     @Volatile
     private var disabled = false
+    fun frame(key: PlatformKey): PlatformFrame? = pending?.frames?.get(key)
+
+    /** Server callback. The next Spark Pre drops the removed generation before solving. */
+    fun invalidate(key: PlatformKey) {
+        val snapshot = pending ?: return
+        if (key !in snapshot.frames) return
+        val frames = snapshot.frames - key
+        reactions.retain(frames.keys)
+        pending = snapshot.copy(frames = frames, sections = snapshot.sections.filterNot { it.region.key == key },
+            complete = false)
+        installedTick = Long.MIN_VALUE
+    }
+
     private var current: PlatformSnapshot? = null
     private var elapsed = 0.0
     private var solved = false
     private var hadContacts = false
     private val diagnostics = java.lang.Boolean.getBoolean("sbw.platform.diagnostics")
     private var steps = 0
+    private var timeouts = 0L
+    private var createdCount = 0L
+    private var removedCount = 0L
+    private var updateNanos = 0L
+    private var contactNanos = 0L
     private val world get() = physics.world
     val empty get() = assemblies.isEmpty() && preparing.isEmpty()
 
@@ -111,7 +132,17 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     fun prepare(session: VehicleBody, bounds: AABB, tick: Long): Boolean {
         if (disabled) return true
         val request = preparing.computeIfAbsent(session) { Preparation(bounds, tick) }
-        return installedTick >= request.tick || tick - request.tick >= 10
+        if (installedTick >= request.tick) return true
+        if (diagnostics && tick - request.tick == 10L) {
+            LogUtils.getLogger().warn("Platform preparation timeouts={} vehicle={}", ++timeouts, session.vehicleId)
+        }
+        return tick - request.tick >= 10
+    }
+
+    fun stop() {
+        disabled = true
+        reactions.retain(emptySet())
+        pending = null
     }
 
     fun close() {
@@ -132,7 +163,11 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     }
 
     fun detach(session: VehicleBody) {
-        val assembly = assemblies.remove(session) ?: return
+        preparing.remove(session)
+        val assembly = assemblies.remove(session) ?: run {
+            if (empty && proxies.isNotEmpty()) clearProxies()
+            return
+        }
         for (part in assembly.parts) {
             bodies.remove(part.body.nativeId())
             MovingPlatformCompat.unregister(part)
@@ -145,12 +180,13 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
 
     fun accepts(other: PhysicsCollisionObject): Boolean {
         val part = bodies[other.nativeId()] ?: return false
-        return part.body === other && part.assembly.session.ready && other.collideWithGroups and DECK_GROUP != 0
+        return !disabled && acceptsDeckPair(part.body === other, part.assembly.session.ready, other.collideWithGroups)
     }
 
     fun dirty(pos: net.minecraft.core.BlockPos) = source.dirty(pos)
 
     fun collect(tick: Long) {
+        preparing.keys.removeIf { it.closed || it.failed || it.ready }
         if (disabled || empty) return
         val sweeps = ArrayList<AABB>()
         for (request in preparing.values) sweeps.add(request.bounds)
@@ -165,6 +201,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
         }
         try {
             val snapshot = source.collect(tick, sweeps)
+            if (disabled) return
             reactions.retain(snapshot.frames.keys)
             pending = snapshot
         } catch (e: Exception) {
@@ -180,6 +217,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     private fun clearProxies() {
         reactions.clear()
         for (proxy in proxies.values) if (proxy.isInWorld) world.detachBody(proxy)
+        removedCount += proxies.size
         proxies.clear()
         terrain.clear()
         poses = emptyMap()
@@ -205,7 +243,9 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             return
         }
         try {
+            val start = if (diagnostics) System.nanoTime() else 0L
             update(1.0 / physics.tps.coerceAtLeast(20))
+            if (diagnostics) updateNanos = System.nanoTime() - start
         } catch (e: Exception) {
             disable(e)
             clearProxies()
@@ -227,6 +267,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
                 val stale = wanted[region] !== body.section || region.key !in previous
                 if (stale) {
                     world.detachBody(body)
+                    removedCount++
                     changed = true
                 }
                 stale
@@ -255,6 +296,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
                 val proxy = DeckBody(this, section, frame)
                 proxies[section.region] = proxy
                 world.attachBody(proxy)
+                createdCount++
                 created++
                 changed = true
             } else {
@@ -273,7 +315,10 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             for ((region, body) in proxies) terrain.getOrPut(region.key) { PlatformTerrain(region.key) }
                 .add(body.section)
         }
-        if (changed) for (assembly in assemblies.values) assembly.wake()
+        if (changed) for (assembly in assemblies.values) {
+            if (removed) assembly.clear()
+            assembly.wake()
+        }
         if (proxies.isNotEmpty()) for (part in bodies.values) {
             val mask = part.body.collideWithGroups
             if (mask != 0 && mask and DECK_GROUP == 0) part.body.addCollideWithGroup(DECK_GROUP)
@@ -288,6 +333,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
         for (assembly in assemblies.values) assembly.clear()
         hadContacts = proxies.isNotEmpty()
         if (!hadContacts) return
+        val start = if (diagnostics) System.nanoTime() else 0L
         for (id in world.listManifoldIds()) {
             val a = PersistentManifolds.getBodyAId(id)
             val b = PersistentManifolds.getBodyBId(id)
@@ -297,7 +343,10 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             reader.read(id, part, other, isA)
         }
         reactions.publish()
+        if (diagnostics) contactNanos = System.nanoTime() - start
         if (diagnostics && ++steps % physics.tps.coerceAtLeast(20) == 0) {
+            LogUtils.getLogger().info("Platform {} hz={} age={} created={} removed={} updateNs={} contactsNs={}",
+                poses.keys.firstOrNull()?.dimension, physics.tps, elapsed, createdCount, removedCount, updateNanos, contactNanos)
             for (assembly in assemblies.values) {
                 LogUtils.getLogger().info(
                     "Platform {} sections={} supported={} impulse={} surfaceVelocity={}",

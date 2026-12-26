@@ -8,13 +8,13 @@ import org.joml.Quaterniondc
 import org.joml.Vector3d
 import kotlin.math.abs
 
-internal data class PlatformKey(val dimension: String, val id: Long, val generation: Long)
-internal data class Region(val key: PlatformKey, val x: Int, val y: Int, val z: Int) {
+data class PlatformKey(val dimension: String, val id: Long, val generation: Long)
+data class Region(val key: PlatformKey, val x: Int, val y: Int, val z: Int) {
     val center = Vec3(x * 16.0 + 8, y * 16.0 + 8, z * 16.0 + 8)
 }
-internal data class CollisionSection(val region: Region, val revision: Long, val boxes: List<AABB>)
+data class CollisionSection(val region: Region, val revision: Long, val boxes: List<AABB>)
 
-internal class Rotation(q: Quaterniondc) {
+class Rotation(q: Quaterniondc) {
     private val value = Quaterniond(q).normalize()
     fun copy() = Quaterniond(value)
     fun rotate(v: Vec3): Vec3 = value.transform(Vector3d(v.x, v.y, v.z)).mc()
@@ -27,7 +27,7 @@ internal class Rotation(q: Quaterniondc) {
 private fun Vector3d.mc() = Vec3(x, y, z)
 
 /** Immutable, in blocks and simulation seconds. Velocity is measured at worldPivot. */
-internal data class PlatformFrame(
+data class PlatformFrame @JvmOverloads constructor(
     val key: PlatformKey, val sequence: Long, val seconds: Double, val paused: Boolean,
     val localPivot: Vec3, val worldPivot: Vec3, val rotation: Rotation,
     val velocity: Vec3, val omega: Vec3, val revision: Long, val scale: Double = 1.0,
@@ -37,6 +37,8 @@ internal data class PlatformFrame(
     fun local(world: Vec3) = localPivot.add(rotation.inverse(world.subtract(worldPivot)))
 
     fun continuousFrom(old: PlatformFrame): Boolean {
+        if (paused || old.paused) return paused && old.paused && key == old.key &&
+            worldPivot == old.worldPivot && localPivot == old.localPivot && rotation.dot(old.rotation) > 1 - 1e-12
         val dt = seconds - old.seconds
         return key == old.key && dt in 0.000001..0.15 && rotation.dot(old.rotation) > 0.85 &&
             old.world(localPivot).add(old.motion.velocityAt(old.world(localPivot)).scale(dt))
@@ -59,12 +61,12 @@ internal data class PlatformFrame(
     }
 }
 
-internal data class PlatformSnapshot(
+data class PlatformSnapshot(
     val frames: Map<PlatformKey, PlatformFrame>, val sections: List<CollisionSection>,
     val complete: Boolean, val tick: Long,
 )
 
-internal interface PlatformSource {
+interface PlatformSource {
     fun collect(sequence: Long, sweeps: Collection<AABB>): PlatformSnapshot
     fun dirty(pos: net.minecraft.core.BlockPos)
 }

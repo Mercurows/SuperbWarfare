@@ -7,7 +7,7 @@ import com.simsilica.mathd.Vec3d
 import net.minecraft.world.phys.Vec3
 
 /** Rigid surface motion about the supporting body's centre of mass. */
-internal class DeckMotion(val center: Vec3, val velocity: Vec3, val omega: Vec3) {
+class DeckMotion(val center: Vec3, val velocity: Vec3, val omega: Vec3) {
     fun velocityAt(point: Vec3): Vec3 = velocity.add(omega.cross(point.subtract(center)))
 
     companion object {

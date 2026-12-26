@@ -2,9 +2,11 @@ package com.atsuishio.superbwarfare.compat.movingplatform
 
 import cn.solarmoon.spark_core.physics.body.PhysicsBodyEvent
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import com.atsuishio.superbwarfare.compat.aeronautics.AeronauticsCompat
 import com.atsuishio.superbwarfare.physics.VehicleBody
 import com.atsuishio.superbwarfare.physics.terrain.GroundContactDecision
 import com.atsuishio.superbwarfare.physics.terrain.SupportBottomQuery
+import com.atsuishio.superbwarfare.tools.CustomExplosion
 import com.atsuishio.superbwarfare.tools.OBB
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
@@ -12,6 +14,7 @@ import com.simsilica.mathd.Vec3d
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.level.ExplosionDamageCalculator
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
@@ -24,10 +27,13 @@ import java.util.function.Predicate
  * Positions include translation, directions do not. Unmanaged inputs pass through unchanged.
  */
 object MovingPlatformCompat {
-    // No platform provider on NeoForge yet. Keep vanilla coordinates and rigid-body velocities.
-    private val runtime: PlatformRuntime? = null
+    @Volatile
+    private var runtime: PlatformRuntime? = null
 
-    internal fun initialize() = Unit
+    @Synchronized
+    internal fun initialize() {
+        if (runtime == null) runtime = AeronauticsCompat.initialize()
+    }
 
     internal fun terrainReady(level: ServerLevel, physics: PhysicsLevel, session: VehicleBody, radius: Double): Boolean =
         runtime?.terrainReady(level, physics, session, radius) ?: true
@@ -105,35 +111,69 @@ object MovingPlatformCompat {
         return delta.x * forward.x + delta.y * forward.y + delta.z * forward.z
     }
 
-    fun toWorldSpace(level: Level, pos: Vec3): Vec3 = pos
+    @JvmStatic
+    fun toWorldSpace(level: Level, pos: Vec3): Vec3 = AeronauticsCompat.toWorldPos(level, pos, pos)
 
-    internal fun renderBlockBounds(level: Level, pos: BlockPos, bounds: AABB): OBB? = null
+    internal fun renderBlockBounds(level: Level, pos: BlockPos, bounds: AABB): OBB? =
+        AeronauticsCompat.renderBlockBounds(level, pos, bounds)
 
-    fun toWorldSpace(entity: Entity): Vec3 = entity.position()
+    @JvmStatic
+    fun toWorldSpace(entity: Entity): Vec3 = toWorldPos(entity.position(), entity)
 
     /** Transform an interpolated point using the entity's platform. */
-    fun toWorldPos(pos: Vec3, entity: Entity): Vec3 = pos
+    @JvmStatic
+    fun toWorldPos(pos: Vec3, entity: Entity): Vec3 =
+        AeronauticsCompat.toWorldPos(entity.level(), entity.position(), pos)
 
+    @JvmStatic
     fun toWorldDirection(level: Level, pos: Vec3, direction: Vec3): Vec3 =
-        direction
+        AeronauticsCompat.toWorldDirection(level, pos, direction)
 
-    fun toWorldDirection(entity: Entity, direction: Vec3): Vec3 = direction
+    @JvmStatic
+    fun toWorldDirection(entity: Entity, direction: Vec3): Vec3 =
+        toWorldDirection(entity.level(), entity.position(), direction)
 
     /** Degrees, or null if no platform owns the position or entity. */
-    fun platformYaw(level: Level, pos: Vec3): Double? = null
+    @JvmStatic
+    fun platformYaw(level: Level, pos: Vec3): Double? = AeronauticsCompat.platformYaw(level, pos)
 
-    fun platformYaw(entity: Entity): Float? = null
+    @JvmStatic
+    fun platformYaw(entity: Entity): Float? = platformYaw(entity.level(), entity.position())?.toFloat()
 
     /** Nearest platform block hit in world coordinates. Vanilla hit selection stays with the caller. */
+    @JvmStatic
     fun rayTraceBlocks(
         level: Level, from: Vec3, to: Vec3, ignore: Predicate<BlockState>
-    ): Pair<Vec3, BlockPos>? = null
+    ): Pair<Vec3, BlockPos>? = AeronauticsCompat.rayTraceBlocks(level, from, to, ignore)?.let { it.location to it.blockPos }
+
+    class MuzzleLightFrame(val eye: Vec3, val muzzle: Vec3, val direction: Vec3)
+
+    @JvmStatic
+    fun muzzleLightFrame(holder: Entity, eye: Vec3, muzzle: Vec3, direction: Vec3): MuzzleLightFrame? =
+        AeronauticsCompat.muzzleLightFrame(holder, eye, muzzle, direction)
+
+    @JvmStatic
+    fun muzzleLightPointToWorld(holder: Entity, point: Vec3): Vec3? =
+        AeronauticsCompat.muzzleLightPointToWorld(holder, point)
+
+    @JvmStatic
+    fun muzzleLightDirectionToWorld(holder: Entity, direction: Vec3): Vec3? =
+        AeronauticsCompat.muzzleLightDirectionToWorld(holder, direction)
+
+    @JvmStatic
+    fun queueExplosion(
+        level: ServerLevel, center: Vec3, radius: Float, damage: Float, explosion: CustomExplosion,
+        damageCalculator: ExplosionDamageCalculator, blockDestructionRadius: Float?, spherical: Boolean, dropBlocks: Boolean
+    ) = AeronauticsCompat.queueExplosion(
+        level, center, radius, damage, explosion, damageCalculator, blockDestructionRadius, spherical, dropBlocks
+    )
 
     fun interface BlockTransformCache {
         /** Null leaves the original world block in use. */
         fun toLocalBlock(worldPos: BlockPos): BlockPos?
     }
 
+    @JvmStatic
     fun blockTransforms(level: Level, bounds: AABB): BlockTransformCache =
         BlockTransformCache { null }
 }

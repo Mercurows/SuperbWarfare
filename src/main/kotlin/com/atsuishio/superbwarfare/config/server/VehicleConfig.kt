@@ -16,6 +16,20 @@ object VehicleConfig {
     }
 
     @JvmField
+    val SABLE_PLATFORMS = buildServerConfig {
+        comment("Enable experimental Sable vehicle deck collisions")
+        comment("启用实验性的 Sable 载具甲板碰撞")
+        define("sable_platforms", true)
+    }
+
+    @JvmField
+    val SABLE_REACTIONS = buildServerConfig {
+        comment("Allow vehicle impulses on calibrated Sable backends")
+        comment("允许向已标定的 Sable 后端写入载具反冲量")
+        define("sable_reactions", false)
+    }
+
+    @JvmField
     val COLLISION_DESTROY_SOFT_BLOCKS = buildServerConfig {
         push("collision")
 

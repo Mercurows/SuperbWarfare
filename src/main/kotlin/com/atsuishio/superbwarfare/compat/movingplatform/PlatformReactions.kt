@@ -2,13 +2,13 @@ package com.atsuishio.superbwarfare.compat.movingplatform
 
 import net.minecraft.world.phys.Vec3
 
-internal data class ShipImpulse(val linear: Vec3, val angular: Vec3) {
+data class ShipImpulse(val linear: Vec3, val angular: Vec3) {
     operator fun plus(other: ShipImpulse) = ShipImpulse(linear.add(other.linear), angular.add(other.angular))
     val finite get() = linear.lengthSqr().isFinite() && angular.lengthSqr().isFinite()
 }
 
-/** Spark owns the current substep. VS consumes complete substeps once, at its own tick rate. */
-internal class PlatformReactions {
+/** Spark owns the current substep. The platform consumes complete substeps once, at its own tick rate. */
+class PlatformReactions {
     private val step = HashMap<PlatformKey, ShipImpulse>()
     private val pending = HashMap<PlatformKey, ShipImpulse>()
     private var active = emptySet<PlatformKey>()
@@ -33,7 +33,7 @@ internal class PlatformReactions {
     fun retain(keys: Set<PlatformKey>) {
         active = keys
         pending.keys.retainAll(keys)
-        // Don't replay a backlog after the VS simulation has been paused.
+        // Don't replay a backlog after the platform simulation has been paused.
         if (pending.isEmpty()) age = 0
         else if (++age > 4) {
             pending.clear()

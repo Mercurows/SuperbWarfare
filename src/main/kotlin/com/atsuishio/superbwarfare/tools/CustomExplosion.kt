@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.tools
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.compat.sable.SableCompatHandler
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.OBBEntity
@@ -47,7 +46,6 @@ import net.minecraft.world.level.gameevent.GameEvent
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-import net.minecraft.world.phys.shapes.CollisionContext
 import net.neoforged.neoforge.event.EventHooks
 import org.joml.Vector3d
 import java.util.*
@@ -342,16 +340,10 @@ open class CustomExplosion @JvmOverloads constructor(
         }
         // Even the innermost shell is deferred: visuals and damage do not wait for a volume scan.
         Mod.queueServerWork(1, task)
-        if (SableCompatHandler.hasMod()) {
-            Mod.queueServerWork(1) {
-                if (!serverLevel.server.isStopped) {
-                    SableCompatHandler.processExplosionOnSubLevels(
-                        level, Vec3(x, y, z), radius, damage, this, damageCalculator,
-                        blockDestructionRadius, sphericalBlockDestruction, dropBlocks
-                    )
-                }
-            }
-        }
+        MovingPlatformCompat.queueExplosion(
+            serverLevel, Vec3(x, y, z), radius, damage, this, damageCalculator,
+            blockDestructionRadius, sphericalBlockDestruction, dropBlocks
+        )
     }
 
     /** 范围内的实体伤害与冲击波；与是否破坏方块无关。 */

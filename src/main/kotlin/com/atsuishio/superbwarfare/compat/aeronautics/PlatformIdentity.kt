@@ -1,11 +1,11 @@
 package com.atsuishio.superbwarfare.compat.aeronautics
 
 import com.atsuishio.superbwarfare.compat.movingplatform.PlatformKey
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.atomic.AtomicLong
 
 /** Server-owned. A replacement or discontinuity gets a fresh key even with the same UUID. */
-internal class PlatformIdentity(private val dimension: String) {
+class PlatformIdentity(private val dimension: String) {
     private class Life(val instance: Any, val key: PlatformKey)
     private val lives = HashMap<UUID, Life>()
     private val owners = HashMap<PlatformKey, UUID>()

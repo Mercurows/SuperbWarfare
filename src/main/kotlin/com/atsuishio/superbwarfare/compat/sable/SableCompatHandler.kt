@@ -1,9 +1,9 @@
 package com.atsuishio.superbwarfare.compat.sable
 
 import com.atsuishio.superbwarfare.compat.CompatHolder
+import com.atsuishio.superbwarfare.compat.aeronautics.AeronauticsCompat
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection
 import com.atsuishio.superbwarfare.tools.CustomExplosion
-import net.minecraft.core.BlockPos
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.ExplosionDamageCalculator
@@ -11,6 +11,7 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.neoforged.fml.ModList
 import java.util.function.Predicate
@@ -52,8 +53,10 @@ object SableCompatHandler {
         context: ClipContext,
         ignorePredicate: Predicate<BlockState>
     ): BlockHitResult {
-        if (!hasMod()) return IAdvancedHitDetection.rayTraceBlocks(world, context, ignorePredicate)
-        return SableQueries.rayTraceBlocksWithSable(world, context, ignorePredicate)
+        val vanilla = IAdvancedHitDetection.rayTraceVanillaBlocks(world, context, ignorePredicate)
+        val hit = AeronauticsCompat.rayTraceBlocks(world, context.from, context.to, ignorePredicate) ?: return vanilla
+        return if (vanilla.type == HitResult.Type.MISS ||
+            context.from.distanceToSqr(hit.location) < context.from.distanceToSqr(vanilla.location)) hit else vanilla
     }
 
     @JvmStatic
