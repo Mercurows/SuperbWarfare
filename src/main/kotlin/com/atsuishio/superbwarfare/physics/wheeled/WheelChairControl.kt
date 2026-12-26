@@ -59,11 +59,4 @@ internal class WheelChairControl {
         val world = left.scale(ax * inertiaX).add(forward.scale(az * inertiaZ))
         return Vector3f(world.x.toFloat(), world.y.toFloat(), world.z.toFloat())
     }
-
-    // Right steer is negative yaw. Keep the same world turn direction in reverse.
-    fun gazeYawRate(steering: Double, speed: Double, airborne: Boolean): Double {
-        val rate = -steering * (3.1 / (1.0 + 0.075 * speed))
-        return if (airborne) rate * 0.85 else rate
-    }
-
 }

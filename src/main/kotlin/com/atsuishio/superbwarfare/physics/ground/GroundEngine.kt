@@ -100,16 +100,8 @@ internal class GroundEngine {
         audio?.shutdown()
     }
 
-    companion object {
-        fun manualChair(vehicle: VehicleEntity, driver: Boolean, energy: Boolean) =
-            driver && !energy && operable(vehicle)
-
-        private fun operable(vehicle: VehicleEntity) =
-            !vehicle.isWreck && vehicle.health > 0f && !vehicle.mainEngineDamaged
-
-        fun canRun(vehicle: VehicleEntity, driver: Boolean, energy: Boolean) =
-            driver && energy && operable(vehicle) && (vehicle.level().isClientSide || vehicle.groundEngine?.running == true)
-    }
+    private fun operable(vehicle: VehicleEntity) =
+        !vehicle.isWreck && vehicle.health > 0f && !vehicle.mainEngineDamaged
 }
 
 internal class ChairPushKeys {
