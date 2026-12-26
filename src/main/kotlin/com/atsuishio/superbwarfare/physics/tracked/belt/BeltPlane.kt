@@ -1,11 +1,6 @@
 package com.atsuishio.superbwarfare.physics.tracked.belt
 
-import kotlin.math.acos
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.hypot
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * Point or vector in one side's belt plane, metres.
@@ -158,5 +153,3 @@ object TautString {
     private fun turn(a: Projected, b: Projected, c: Projected): Double =
         (b.x - a.x) * (c.w - a.w) - (b.w - a.w) * (c.x - a.x)
 }
-
-internal fun sqrtNonNegative(value: Double): Double = if (value <= 0.0) 0.0 else sqrt(value)

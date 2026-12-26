@@ -31,47 +31,6 @@ data class ShipPhysicsSpec(
     val bodyLocalCenter: Vec3,
 )
 
-/**
- * 主线程每 tick 向船舰 60 Hz 物理线程传递的输入与水面高度快照（预分配复用，0 线程竞争）。
- */
-internal class ShipControlInput {
-    var hasPilot: Boolean = false
-    var engineActive: Boolean = false
-    var throttleInput: Double = 0.0
-    var steerInput: Double = 0.0
-    var sprintInput: Boolean = false
-    var mainEngineDamaged: Boolean = false
-    var wrecked: Boolean = false
-    /** 对应 [ShipPhysicsSpec.buoyancyPointsLocal] 每个点处的水面绝对高度 Y（无水为 NaN）。 */
-    val waterSurfaceY: DoubleArray = DoubleArray(BUOYANCY_POINT_COUNT) { Double.NaN }
-
-    fun setFrom(src: ShipControlInput) {
-        hasPilot = src.hasPilot
-        engineActive = src.engineActive
-        throttleInput = src.throttleInput
-        steerInput = src.steerInput
-        sprintInput = src.sprintInput
-        mainEngineDamaged = src.mainEngineDamaged
-        wrecked = src.wrecked
-        System.arraycopy(src.waterSurfaceY, 0, waterSurfaceY, 0, BUOYANCY_POINT_COUNT)
-    }
-
-    fun clear() {
-        hasPilot = false
-        engineActive = false
-        throttleInput = 0.0
-        steerInput = 0.0
-        sprintInput = false
-        mainEngineDamaged = false
-        wrecked = false
-        waterSurfaceY.fill(Double.NaN)
-    }
-
-    companion object {
-        const val BUOYANCY_POINT_COUNT = 5
-    }
-}
-
 /** 船舰物理规范解析器：直接由上游 `EngineInfo` 与船体 OBB 几何自动推导 5 点浮筒布局与水动力参数。 */
 object ShipPhysicsSpecResolver {
     @JvmOverloads

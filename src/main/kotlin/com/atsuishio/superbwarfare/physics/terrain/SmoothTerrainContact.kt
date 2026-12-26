@@ -497,7 +497,6 @@ object SmoothTerrainContactMath {
     }
 
     private fun Vector3f.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite()
-    private fun Vec3d.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite()
     private fun Quatd.isFinite(): Boolean = x.isFinite() && y.isFinite() && z.isFinite() && w.isFinite()
 }
 

@@ -7,7 +7,6 @@ import org.joml.Quaternionf
 
 internal fun Vec3.bullet() = Vector3f(x.toFloat(), y.toFloat(), z.toFloat())
 internal fun Vector3f.minecraft() = Vec3(x.toDouble(), y.toDouble(), z.toDouble())
-internal fun Quaternionf.bullet() = Quaternion(x, y, z, w)
 internal fun Quaternion.joml() = Quaternionf(x, y, z, w)
 internal fun Quaternionf.rotate(v: Vec3): Vec3 {
     val out = transform(org.joml.Vector3f(v.x.toFloat(), v.y.toFloat(), v.z.toFloat()))

@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.physics.air
 import com.atsuishio.superbwarfare.physics.AirRenderState
 import org.joml.Quaternionf
 import org.joml.Vector3f
-import kotlin.math.abs
 
 /**
  * 飞控每步输入命令快照（纯值对象复用实例，不引用实体或 Minecraft 对象）。
@@ -40,41 +39,6 @@ internal data class AirControlInput(
     var loiterYawRateRadPerS: Double = 0.0,
     var loiterSpeedRatio: Double = 1.0,
 ) {
-    fun wheelSteering(): Double = if (manualFlightLayout || abs(rollStick) <= 0.001) yawStick else rollStick
-
-    fun setFrom(src: AirControlInput) {
-        engineActive = src.engineActive
-        hasPilot = src.hasPilot
-        hasAnyPassenger = src.hasAnyPassenger
-        airshipGroundClearanceM = src.airshipGroundClearanceM
-        powerNormalized = src.powerNormalized
-        throttleDeltaCommand = src.throttleDeltaCommand
-        collectiveInput = src.collectiveInput
-        pitchStick = src.pitchStick
-        yawStick = src.yawStick
-        rollStick = src.rollStick
-        moveForwardInput = src.moveForwardInput
-        moveStrafeInput = src.moveStrafeInput
-        verticalInput = src.verticalInput
-        sprintMultiplier = src.sprintMultiplier
-        brakeInput = src.brakeInput
-        airbrakeInput = src.airbrakeInput
-        sprintInput = src.sprintInput
-        hoverEngaged = src.hoverEngaged
-        gearUpCommanded = src.gearUpCommanded
-        manualFlightLayout = src.manualFlightLayout
-        followTargetYawDeg = src.followTargetYawDeg
-        followTargetPitchDeg = src.followTargetPitchDeg
-        mainEngineDamaged = src.mainEngineDamaged
-        subEngineDamaged = src.subEngineDamaged
-        wreckedOrCritical = src.wreckedOrCritical
-        loiterActive = src.loiterActive
-        loiterRollTargetDeg = src.loiterRollTargetDeg
-        loiterPitchTargetDeg = src.loiterPitchTargetDeg
-        loiterYawRateRadPerS = src.loiterYawRateRadPerS
-        loiterSpeedRatio = src.loiterSpeedRatio
-    }
-
     fun clear() {
         engineActive = false
         hasPilot = false
@@ -192,39 +156,4 @@ internal class AirWrenchOutput {
 internal interface AirFlightDynamics {
     fun reset()
     fun step(ctx: AirStepContext, out: AirWrenchOutput)
-}
-
-/**
- * 仅提供被动空气阻尼与速度/迎角遥测的基础空转模型，用于装配阶段的纯地面/落地验证。
- */
-internal class PassiveAirFlightDynamics(
-    private val spec: AirPhysicsSpec,
-) : AirFlightDynamics {
-    private val localForce = Vector3f()
-    private val localTorque = Vector3f()
-
-    override fun reset() {}
-
-    override fun step(ctx: AirStepContext, out: AirWrenchOutput) {
-        out.resetWrench()
-        val vx = ctx.localVelocity.x.toDouble()
-        val vy = ctx.localVelocity.y.toDouble()
-        val vz = ctx.localVelocity.z.toDouble()
-        val speed = Math.sqrt(vx * vx + vy * vy + vz * vz)
-        val drag = spec.aero.fuselageDragCoeff
-        localForce.set(
-            (-0.5 * 1.225 * drag.x * vx * Math.abs(vx)).toFloat(),
-            (-0.5 * 1.225 * drag.y * vy * Math.abs(vy)).toFloat(),
-            (-0.5 * 1.225 * drag.z * vz * Math.abs(vz)).toFloat(),
-        )
-        localTorque.set(
-            (-ctx.localAngularVelocity.x * ctx.inertiaLocal.x * 0.8f),
-            (-ctx.localAngularVelocity.y * ctx.inertiaLocal.y * 0.8f),
-            (-ctx.localAngularVelocity.z * ctx.inertiaLocal.z * 0.8f),
-        )
-        ctx.worldRotation.transform(localForce, out.forceWorld)
-        ctx.worldRotation.transform(localTorque, out.torqueWorld)
-        out.airspeedMps = speed.toFloat()
-        out.aoaDeg = if (speed > 1.0) Math.toDegrees(Math.atan2(-vy, Math.max(0.2, vz))).toFloat() else 0f
-    }
 }
