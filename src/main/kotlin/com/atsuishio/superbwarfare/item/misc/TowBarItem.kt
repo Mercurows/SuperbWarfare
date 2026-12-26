@@ -212,7 +212,7 @@ open class TowBarItem : Item(Properties().stacksTo(1)), IVehicleInteract {
 
         // If the target is a vehicle, check if it's already being towed
         if (targetEntity is VehicleEntity) {
-            if (targetEntity.towedByUUID.isNotBlank()) {
+            if (targetEntity.towedByUUID.isNotBlank() || targetEntity.isTowingAny()) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.tow_bar.already_linked")
                         .withStyle(ChatFormatting.RED),
@@ -224,7 +224,7 @@ open class TowBarItem : Item(Properties().stacksTo(1)), IVehicleInteract {
         } else {
             // Check if target entity is already being towed
             val towedBy = targetEntity.persistentData.getString(CatapultShuttleEntity.TOWED_BY_SHUTTLE_TAG_KEY)
-            if (towedBy.isNotBlank()) {
+            if (towedBy.isNotBlank() || targetEntity.persistentData.contains("TowedByUUID")) {
                 player.displayClientMessage(
                     Component.translatable("tips.superbwarfare.tow_bar.already_linked")
                         .withStyle(ChatFormatting.RED),

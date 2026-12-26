@@ -295,7 +295,12 @@ public class ModRenderTypes extends RenderType {
         return MUZZLE_SURFACE_LIGHT.apply(new MuzzleSurface(texture, mode));
     }
 
-    public static final Function<ResourceLocation, RenderType> TOW_CHAIN = Util.memoize((location) -> {
+    public static final Function<ResourceLocation, RenderType> TOW_CHAIN = Util.memoize(location ->
+            towType(location, VertexFormat.Mode.TRIANGLE_STRIP));
+    public static final Function<ResourceLocation, RenderType> TOW_RIBBON = Util.memoize(location ->
+            towType(location, VertexFormat.Mode.QUADS));
+
+    private static RenderType towType(ResourceLocation location, VertexFormat.Mode mode) {
         RenderType.CompositeState state = RenderType.CompositeState.builder()
                 .setShaderState(new RenderStateShard.ShaderStateShard(GameRenderer::getPositionTexColorShader))
                 .setTextureState(new RenderStateShard.TextureStateShard(location, false, false))

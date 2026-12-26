@@ -45,6 +45,7 @@ internal class WheeledDriveModule(
     val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
 ) : GroundDriveModule {
+    @Volatile override var underTow = false
 
     private data class WheelRig(
         val plan: NativeWheelPlan,
@@ -536,7 +537,9 @@ internal class WheeledDriveModule(
         }
         val steerCmd = if (driverSeated || debugDriveActive) requestedSteer else 0.0
         val brakeCmd = requestedBrake
-        val parked = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
+        val unattended = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
+        val freeRoll = unattended && underTow
+        val parked = unattended && !freeRoll
 
         val ramp = if (hull.isActive && requestedThrottle != 0.0) {
             rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
@@ -652,6 +655,11 @@ internal class WheeledDriveModule(
             }
 
             val spinMotor = wheel.joint.getRotationMotor(0)
+            if (freeRoll) {
+                spinMotor.set(MotorParam.TargetVelocity, 0f)
+                spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 0.012 * wPlan.radiusM).toFloat())
+                continue
+            }
             if (wheelsLocked) {
                 spinMotor.lockWheel()
                 continue

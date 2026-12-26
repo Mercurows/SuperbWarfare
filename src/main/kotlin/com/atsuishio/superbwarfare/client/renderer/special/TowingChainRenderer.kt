@@ -25,13 +25,37 @@ import org.joml.Matrix4f
 @EventBusSubscriber(value = [Dist.CLIENT])
 object TowingChainRenderer {
 
-    // Length of each chain link in blocks
     private const val LINK_LENGTH = 0.5f
 
-    // Chain ribbon half-width in blocks (total visible width = 2 * HALF_WIDTH)
     private const val HALF_WIDTH = 0.25f
 
-    private val CHAIN_TEXTURE = loc("textures/item/towline_chain.png")
+    private val shuttles = mutableSetOf<CatapultShuttleEntity>()
+
+    internal fun receive(message: TowLinkMessage) = ClientTowManager.receive(message)
+
+    @SubscribeEvent
+    fun clientTick(event: net.minecraftforge.event.TickEvent.ClientTickEvent) = ClientTowManager.tick(event)
+
+    @SubscribeEvent
+    fun join(event: EntityJoinLevelEvent) {
+        val shuttle = event.entity as? CatapultShuttleEntity ?: return
+        if (event.level.isClientSide) shuttles.add(shuttle)
+    }
+
+    @SubscribeEvent
+    fun leave(event: EntityLeaveLevelEvent) {
+        if (!event.level.isClientSide) return
+        (event.entity as? CatapultShuttleEntity)?.let(shuttles::remove)
+        ClientTowManager.leave(event.entity)
+    }
+
+    @SubscribeEvent
+    fun unload(event: LevelEvent.Unload) {
+        if (!event.level.isClientSide) return
+        shuttles.clear()
+        ClientTowManager.clear()
+    }
+
     private val TOW_BAR_CHAIN_TEXTURE = loc("textures/item/towline_bar.png")
 
     private fun getCenterPosition(entity: Entity, partialTick: Float): Vec3 {
@@ -71,9 +95,10 @@ object TowingChainRenderer {
         val bufferSource = mc.renderBuffers().bufferSource()
         val partialTick = event.partialTick
 
+        ClientTowManager.render(level, event, bufferSource)
+        if (shuttles.isEmpty()) return
         poseStack.pushPose()
 
-        // Camera-relative transform
         val camX = camera.position.x
         val camY = camera.position.y
         val camZ = camera.position.z
@@ -116,10 +141,7 @@ object TowingChainRenderer {
         bufferSource.endBatch()
     }
 
-    /**
-     * Render a chain ribbon between [from] and [to].
-     * @param ribbon 0 = XZ-plane ribbon, 1 = perpendicular ribbon (forming X cross-section)
-     */
+    /** 两条正交的贴图带组成十字截面 */
     private fun renderChain(
         consumer: VertexConsumer,
         pose: Matrix4f,
@@ -134,16 +156,13 @@ object TowingChainRenderer {
         val dist = Mth.sqrt(dx * dx + dy * dy + dz * dz)
         val horizontalDist = Mth.sqrt(dx * dx + dz * dz)
 
-        // One segment per chain link, each link renders one full texture tile
         val segments = (dist / LINK_LENGTH).toInt().coerceAtLeast(1)
 
-        // Normalized chain direction
         val invDist = if (dist > 0.001f) 1f / dist else 1f
         val dirX = dx * invDist
         val dirY = dy * invDist
         val dirZ = dz * invDist
 
-        // First perpendicular: in XZ plane
         val perp1X: Float
         val perp1Z: Float
         if (horizontalDist > 0.001f) {
@@ -154,7 +173,6 @@ object TowingChainRenderer {
             perp1Z = 0f
         }
 
-        // Second perpendicular: cross(dir, perp1), 90° from perp1
         val perp2X = dirY * perp1Z
         val perp2Y = dirZ * perp1X - dirX * perp1Z
         val perp2Z = -dirY * perp1X

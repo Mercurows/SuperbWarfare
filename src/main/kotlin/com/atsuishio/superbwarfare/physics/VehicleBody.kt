@@ -16,6 +16,7 @@ import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
+import com.atsuishio.superbwarfare.physics.towing.TowHull
 import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
 import net.minecraft.server.level.ServerLevel
@@ -129,14 +130,28 @@ internal class VehicleBody private constructor(
     val attachedNative: Boolean get() = attached
     val currentStatus: String get() = status
     val currentSample: NativeRootSample get() = sample
-    val localCenter = hullPlan?.massCenter?.let { Vec3(it.x, it.y, it.z) } ?: Vec3.ZERO
-    @Volatile var grip: VehicleGrip? = null
-    fun clipHull(start: Vec3, end: Vec3): Vec3? {
+    val localCenter: Vec3 = hullPlan?.massCenter?.let { Vec3(it.x, it.y, it.z) } ?: Vec3.ZERO
+
+    @Volatile
+    var grip: VehicleGrip? = null
+
+    @Volatile
+    var towHull: TowHull? = null
+        private set
+
+    fun clipHull(start: Vec3, end: Vec3, pose: NativeRootSample = currentSample): Vec3? {
         val plan = hullPlan ?: return null
-        val pose = currentSample
         val center = pose.position.add(pose.rotation.rotate(localCenter))
         if (start.distanceTo(center) > start.distanceTo(end) + plan.boundingRadius) return null
         return plan.clipHull(pose, start, end)
+    }
+
+    // 旧存档没有挂点，穿过最大车体盒取表面交点，避开复合碰撞箱的空隙
+    fun towRayCenter(): Vec3? {
+        val box = hullPlan?.boxes?.maxByOrNull { it.halfExtents.lengthSquared() } ?: return null
+        val pose = currentSample
+        val c = box.center
+        return pose.position.add(pose.rotation.rotate(Vec3(c.x, c.y, c.z)))
     }
 
     val hullBoxCount: Int get() = hullPlan?.boxes?.size ?: 0
@@ -281,6 +296,10 @@ internal class VehicleBody private constructor(
                 }
                 synchronized(lifecycleLock) {
                     if (!closed) {
+                        towHull = TowHull(built.hull, world, localCenter, wakeAll) { active ->
+                            groundModule?.underTow = active
+                        }
+
                         attached = true
                         disposalSubscriptions = subscriptions.toList()
                         sample = attachSample
@@ -329,6 +348,7 @@ internal class VehicleBody private constructor(
         synchronized(lifecycleLock) {
             if (closed) return
             closed = true
+            towHull?.live = false
             ready = false
             status = "closed"
             for (module in modules) module.onCloseOnServerThread(entity)
@@ -465,8 +485,10 @@ internal class VehicleBody private constructor(
         val sound = vehicle.groundRunningSound ?: GroundRunningSound(
             groundModule is TrackedDriveModule, vehicle.computed().engineInfo,
         ).also { vehicle.groundRunningSound = it }
-        sound.tick(vehicle, motion, snapshot.rigid.grounded, snapshot.rigid.velocity.horizontalDistance(),
-            amphibiousModule != null, snapshot.render.tracked)
+        sound.tick(
+            vehicle, motion, snapshot.rigid.grounded, snapshot.rigid.velocity.horizontalDistance(),
+            amphibiousModule != null, snapshot.render.tracked
+        )
     }
 
     private fun capture(
@@ -484,8 +506,10 @@ internal class VehicleBody private constructor(
                 anyModuleGrounded = true
             }
         }
-        val grounded = anyModuleGrounded || MovingPlatformCompat.grounded(assembly.hull,
-            assembly.hull.isColliding || !assembly.hull.isActive)
+        val grounded = anyModuleGrounded || MovingPlatformCompat.grounded(
+            assembly.hull,
+            assembly.hull.isColliding || !assembly.hull.isActive
+        )
         sample = NativeBodyBuilder.sampleHullRoot(
             hull = assembly.hull,
             hullPlan = hullPlan,
@@ -505,8 +529,10 @@ internal class VehicleBody private constructor(
             .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,
-            rigid = RigidState(root.frame, 0L, root.position, Quaternionf(root.rotation),
-                root.linearVelocity, root.angularVelocity, root.grounded),
+            rigid = RigidState(
+                root.frame, 0L, root.position, Quaternionf(root.rotation),
+                root.linearVelocity, root.angularVelocity, root.grounded
+            ),
             render = if (mounts.isEmpty()) render else render.copy(mounts = mounts),
             bodyGeneration = generation,
             simulationSeconds = simulationSeconds,
@@ -524,6 +550,9 @@ internal class VehicleBody private constructor(
         if (disposalSubscriptions === subscriptions) disposalSubscriptions = emptyList()
         try {
             val world = physics.world
+            towHull?.live = false
+            towHull = null
+
             MovingPlatformCompat.detach(ownedLevel, this)
             for (joint in assembly.detachOrderJoints) {
                 if (world.contains(joint)) world.removeJoint(joint)

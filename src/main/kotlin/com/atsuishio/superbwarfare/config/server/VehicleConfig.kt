@@ -141,8 +141,8 @@ object VehicleConfig {
 
     @JvmField
     val TOW_PULL_DISTANCE = buildServerConfig {
-        comment("Minimum distance before a towing vehicle starts pulling the towed vehicle")
-        comment("牵引载具开始拉动被牵引载具的最小距离（格）")
+        comment("Default towline length between anchors (blocks)")
+        comment("两挂点间的默认放链长度（格）")
         defineInRange("tow_pull_distance", 10, 5, 512)
     }
 
@@ -151,6 +151,27 @@ object VehicleConfig {
         comment("Maximum distance that towline breaks when a vehicle is pulling the towed vehicle. Set to 0 to make it unbreakable")
         comment("拖绳会断裂的最大距离（格），设置成0则不会断裂")
         defineInRange("tow_break_distance", 0, 0, Int.MAX_VALUE)
+    }
+
+    @JvmField
+    val TOW_PLAYER_KG = buildServerConfig {
+        comment("Effective mass used when towing a player (kg)")
+        comment("牵引玩家时用于计算牵引力的等效质量（千克）")
+        defineInRange("tow_player_kg", 80.0, 1.0, 10000.0)
+    }
+
+    @JvmField
+    val TOW_LIVING_KG = buildServerConfig {
+        comment("Effective mass used when towing a living entity other than a player or vehicle (kg)")
+        comment("牵引生物时用于计算牵引力的等效质量（千克），不包括玩家和载具")
+        defineInRange("tow_living_kg", 100.0, 1.0, 10000.0)
+    }
+
+    @JvmField
+    val TOW_ENTITY_KG = buildServerConfig {
+        comment("Effective mass used when towing a non-living entity other than a vehicle (kg)")
+        comment("牵引非生物实体时用于计算牵引力的等效质量（千克），不包括载具")
+        defineInRange("tow_entity_kg", 20.0, 0.1, 10000.0)
     }
 
     @JvmField
