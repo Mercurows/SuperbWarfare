@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.sound.AudioFrame
 import com.atsuishio.superbwarfare.sound.AudioSettings
 import com.atsuishio.superbwarfare.sound.PropagationQueue
 import com.atsuishio.superbwarfare.sound.SpatialAcoustics
+import com.atsuishio.superbwarfare.sound.SpatialAudio
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.CameraType
 import net.minecraft.client.multiplayer.ClientLevel
@@ -29,6 +30,11 @@ import org.lwjgl.openal.AL10
 @Mod.EventBusSubscriber(value = [Dist.CLIENT], bus = Mod.EventBusSubscriber.Bus.FORGE)
 internal object SpatialAudioClient {
     private const val SOUND_SPEED = SpatialAcoustics.SPEED
+
+    fun install() = SpatialAudio.installClient({ mc.player }, ::receive) { event ->
+        val sound = mc.soundManager.getSoundEvent(event.location)?.getSound(RandomSource.create())
+        sound?.attenuationDistance?.takeIf { it > 0 }?.toFloat() ?: event.getRange(1f)
+    }
 
     // Forge fires both static and streaming source events on the audio thread.
     @SubscribeEvent

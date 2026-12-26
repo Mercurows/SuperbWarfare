@@ -240,6 +240,10 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("HornSound")
     var hornSound: SerializedSoundEvent = SoundEvents.EMPTY
 
+    /** Optional loop while the vehicle dives. */
+    @SerialName("DiveSound")
+    var diveSound: SerializedSoundEvent = SoundEvents.EMPTY
+
     @SerialName("HasLowHealthWarning")
     var hasLowHealthWarning: Boolean = true
 

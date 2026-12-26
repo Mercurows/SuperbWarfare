@@ -73,6 +73,7 @@ import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
+import com.atsuishio.superbwarfare.sound.SpatialSound
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.tools.OBB.Part.*
 import com.atsuishio.superbwarfare.tools.VectorTool.lerpGetEntityBoundingBoxCenter
@@ -80,8 +81,6 @@ import com.atsuishio.superbwarfare.world.saveddata.TDMSavedData
 import com.google.common.collect.ImmutableList
 import com.jme3.bullet.collision.PhysicsCollisionObject
 import com.mojang.math.Axis
-import kotlinx.serialization.json.floatOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.ChatFormatting
 import net.minecraft.client.CameraType
 import net.minecraft.core.BlockPos
@@ -143,7 +142,6 @@ import net.minecraftforge.registries.ForgeRegistries
 import org.joml.*
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
-import java.util.function.BiConsumer
 import java.util.function.Consumer
 import java.util.function.Function
 import javax.annotation.ParametersAreNonnullByDefault
@@ -1412,15 +1410,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     open var collisionCoolDown = 0
 
-    private var wasEngineRunning = false
     internal var groundEngine: GroundEngine? = null
     internal var helicopterEngine: HelicopterEngine? = null
     internal var groundRunningSound: GroundRunningSound? = null
-    private var wasHornWorking = false
-    private var wasStuka = false
-
-    //    private var wasInCarMusicPlaying = false;
-    private val weaponFiringState: MutableMap<String, Boolean> = mutableMapOf()
+    private val firingSounds = mutableSetOf<String>()
 
     open var targetSpeed = 0.0
 
@@ -3559,7 +3552,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         // Combat & Visual state
         tag.putFloat("Health", health)
         tag.putBoolean("IsWreck", isWreck)
-        tag.putBoolean("EngineRunning", engineRunning())
 
         // 同步武器可用射击次数：超视距假实体没有同步的 GUN_DATA_MAP，
         // 战术地图聚合远程打击武器时需要备弹数据，这里用轻量的
@@ -4130,35 +4122,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
 
         if (this.level().isClientSide) {
-            if (!this.wasEngineRunning && this.engineRunning()) {
-                playEngineSound.accept(this)
-                playSwimSound.accept(this)
-            }
-
-            if (!this.wasHornWorking && this.hornWorking()) {
-                playHornSound.accept(this)
-            }
-
-            if (!this.wasStuka && this.stuka() && engineInfo is Aircraft && (engineInfo as Aircraft).hasStukaSound) {
-                playStukaSound.accept(this)
-            }
-
-            //            if (!this.wasInCarMusicPlaying && this.inCarMusicPlaying()) {
-//                playInCarMusic.accept(this);
-//            }
-            if (playFireSound != null) {
-                for ((weaponName, gunData) in gunDataMap) {
-                    if (gunData.get(GunProp.SOUND_INFO).fireSoundInstances == null) continue
-                    val firing = gunData.shootTimer.get() > 0
-                    val was = weaponFiringState.getOrDefault(weaponName, false)
-                    if (!was && firing) {
-                        playFireSound!!.accept(this, weaponName)
-                    }
-                    weaponFiringState[weaponName] = firing
-                }
-            }
-
+            updateLoopSounds()
         } else {
+            updateDiveSound()
+
             // Server side: tick all gun data with cached environment rate.
             // Computing fluid state (isInLava, isInWaterOrRain) is expensive for
             // large vehicles — dozens of block lookups per call. By computing
@@ -4192,11 +4159,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             syncGunDataMapIfChanged(map)
         }
 
-        this.wasEngineRunning = this.engineRunning()
-        this.wasHornWorking = this.hornWorking()
-        this.wasStuka = this.stuka()
-
-        //        this.wasInCarMusicPlaying = this.inCarMusicPlaying();
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
         for (turret in turrets) {
@@ -4864,14 +4826,40 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
     }
 
-    open val shootSoundInstance: SoundEvent?
-        get() {
-            for (gunData in gunDataMap.values) {
-                val instance = gunData.get(GunProp.SOUND_INFO).fireSoundInstances
-                if (instance != null) return instance
-            }
-            return SoundEvents.EMPTY
+    private fun updateDiveSound() {
+        val sound = computed().diveSound
+        if (sound.location == SoundEvents.EMPTY.location || onGround() || deltaMovement.y >= -0.4) {
+            SpatialSound.stopLoop(this, "dive")
+            return
         }
+
+        val pitch = getAttitudePitch(1f)
+        val angle = (minOf(pitch, 180f - pitch) - 5f).coerceAtLeast(0f) / 85f
+        val volume = ((-deltaMovement.y - 0.4) * angle * 0.2).coerceIn(0.0, 5.0).toFloat()
+        SpatialSound.loopWhile(this, "dive", sound, volume > 0f, range = 1024, volume = volume * 3f)
+    }
+
+    private fun updateLoopSounds() {
+        // The old three-tick ramp peaked at three times the base volume.
+        val gain = 3f * ((mc.player?.tickCount ?: 0) * 0.01f).coerceIn(0f, 1f)
+        SpatialSound.loopWhile(this, "horn", hornSound, hornWorking(),
+            category = SoundSource.PLAYERS, volume = hornVolume.coerceAtLeast(0f) * 3f)
+
+        val weapons = gunDataMap
+        firingSounds.removeIf { name ->
+            val stopped = name !in weapons || !isWeaponFiring(name) || getShootSoundInstance(name) == SoundEvents.EMPTY
+            if (stopped) SpatialSound.stopLoop(this, "fire:$name")
+            stopped
+        }
+        for (name in weapons.keys) {
+            if (!isWeaponFiring(name)) continue
+            val sound = getShootSoundInstance(name)
+            if (sound == SoundEvents.EMPTY) continue
+            firingSounds.add(name)
+            SpatialSound.loopWhile(this, "fire:$name", sound, true,
+                volume = weaponShootingVolume(name) * gain, pitch = weaponShootingPitch(name).coerceAtLeast(0.01f))
+        }
+    }
 
     open fun getShootSoundInstance(weaponName: String): SoundEvent {
         val gunData = getGunData(weaponName) ?: return SoundEvents.EMPTY
@@ -4892,40 +4880,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun weaponShootingPitch(weaponName: String): Float {
         val gunData = getGunData(weaponName) ?: return 1f
         return (0.98f + gunData.shootTimer.get() * 0.01f - (if (gunData.heat.get() > 80) (gunData.heat.get() - 80) * 0.01 else 0.0)).toFloat()
-    }
-
-    open val isFiring: Boolean
-        get() {
-            for (seatIndex in computed().seats().indices) {
-                val gunData = getGunData(seatIndex) ?: continue
-                val instance = gunData.get(GunProp.SOUND_INFO).fireSoundInstances
-                if (instance != null && gunData.shootTimer.get() > 0) {
-                    return true
-                }
-            }
-            return false
-        }
-
-    open fun shootingVolume(): Float {
-        for (seatIndex in computed().seats().indices) {
-            val gunData = getGunData(seatIndex) ?: continue
-            val instance = gunData.get(GunProp.SOUND_INFO).fireSoundInstances
-            if (instance != null) {
-                return gunData.shootTimer.get() * 0.25f
-            }
-        }
-        return 0f
-    }
-
-    open fun shootingPitch(): Float {
-        for (seatIndex in computed().seats().indices) {
-            val gunData = getGunData(seatIndex) ?: continue
-            val instance = gunData.get(GunProp.SOUND_INFO).fireSoundInstances
-            if (instance != null) {
-                return (0.98f + gunData.shootTimer.get() * 0.01f - (if (gunData.heat.get() > 80) (gunData.heat.get() - 80) * 0.01 else 0.0)).toFloat()
-            }
-        }
-        return 1f
     }
 
     protected fun updateBackupAmmoCount() {
@@ -5723,30 +5677,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
     }
 
-    open fun getEngineSoundVolume(): Float {
-        val computed = computed()
-
-        val engineType = computed.engineType
-        if (engineType == EngineType.EMPTY || engineType == EngineType.FIXED || usesPhysicsAudio()) return 0f
-
-        // Fallback to computed engineInfo JSON when runtime engineInfo is not yet initialized (e.g. phantom entities)
-        val engineSoundVolume = this.engineInfo?.engineSoundVolume
-            ?: computed.engineInfo["EngineSoundVolume"]?.jsonPrimitive?.floatOrNull
-            ?: 0.4f
-
-        return when (engineType) {
-            EngineType.DRONE, EngineType.FPV_DRONE -> synchedPropellerRot * engineSoundVolume
-            EngineType.TOM6 -> deltaMovement.length().toFloat()
-            EngineType.AIRSHIP -> Mth.clamp(
-                Mth.abs(power) * engineSoundVolume + engineSoundVolume,
-                engineSoundVolume,
-                1.5f
-            )
-
-            else -> Mth.abs(power) * engineSoundVolume
-        }
-    }
-
     open fun getVehicleTransform(ticks: Float): Matrix4d {
         return this.getVehicleYOffsetTransform(ticks)
     }
@@ -6530,8 +6460,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         Mth.sin(yRot * (Math.PI.toFloat() / 180))
     ).normalize()
 
-    open fun getEngineSound(): SoundEvent? = this.computed().engineSound
-
     open fun getAcceleration() = absoluteSpeed - absoluteSpeedO
 
     open fun hasDecoy() = computed().hasDecoy
@@ -6541,13 +6469,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     private fun usesGroundAudio() = computed().engineType.usesGroundMotor
 
     private fun usesPhysicsAudio() = usesGroundAudio() || computed().engineType == EngineType.HELICOPTER
-
-    open fun engineRunning(): Boolean = when {
-        usesPhysicsAudio() -> false
-        computed().engineType == EngineType.TOM6 -> firstPassenger != null && deltaMovement.lengthSqr() > 0
-        vehicleType == VehicleType.AIRSHIP -> health > 0
-        else -> Math.abs(power) > 0
-    }
 
     /**
      * 撬棍shift+右键收回载具时返还的物品
@@ -6684,33 +6605,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open val hornSound: SoundEvent
         get() = this.computed().hornSound
 
-    // TODO 以更好的方式播放车载音乐，现在是读取副手的唱片
-
-    //    @NotNull
-    //    public SoundEvent getInCarMusicSound() {
-    //        var passenger = this.getFirstPassenger();
-    //        if (passenger instanceof Player player) {
-    //            var stack = player.getOffhandItem();
-    //
-    //            var playableData = stack.get(DataComponents.JUKEBOX_PLAYABLE);
-    //            if (playableData == null) return SoundEvents.EMPTY;
-    //
-    //            return playableData.song().unwrap(this.level().registryAccess())
-    //                    .map(h -> h.value().soundEvent().value())
-    //                    .orElse(SoundEvents.EMPTY);
-    //        }
-    //        return SoundEvents.EMPTY;
-    //    }
     open fun horn() {
         hornVolume += 0.7f
     }
 
     open fun hornWorking() = Math.abs(this.hornVolume) > 0.05
-
-    open fun stuka(): Boolean {
-        val pitch = getAttitudePitch(1f)
-        return pitch > 5f && pitch < 175f && deltaMovement.y < -0.4 && !onGround()
-    }
 
     open val vehicleType: VehicleType?
         get() = computed().type
@@ -6962,21 +6861,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val HORN_VOLUME: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
-
-        @JvmField
-        var playEngineSound: Consumer<VehicleEntity?> = Consumer { }
-
-        @JvmField
-        var playSwimSound: Consumer<VehicleEntity?> = Consumer { }
-
-        @JvmField
-        var playHornSound: Consumer<VehicleEntity?> = Consumer { }
-
-        @JvmField
-        var playStukaSound: Consumer<VehicleEntity?> = Consumer { }
-
-        @JvmField
-        var playFireSound: BiConsumer<VehicleEntity, String>? = BiConsumer { _, _ -> }
 
         @JvmField
         val SERVER_YAW: EntityDataAccessor<Float> =

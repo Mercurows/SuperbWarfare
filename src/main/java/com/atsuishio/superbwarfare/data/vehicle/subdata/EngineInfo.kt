@@ -123,9 +123,6 @@ abstract class EngineInfo {
         @SerialName("HasGear")
         var hasGear: Boolean = true
 
-        @SerialName("HasStukaSound")
-        var hasStukaSound: Boolean = false
-
         @SerialName("Resistance")
         var resistance: Float = 1f
 

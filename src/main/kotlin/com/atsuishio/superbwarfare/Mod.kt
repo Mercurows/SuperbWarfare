@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.client.MouseMovementHandler
 import com.atsuishio.superbwarfare.client.PoseTool
 import com.atsuishio.superbwarfare.client.renderer.ModParticleRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensShader
+import com.atsuishio.superbwarfare.client.sound.SpatialAudioClient
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
@@ -143,7 +144,7 @@ class Mod {
         AcceleratedRenderingCompat.init()
         event.enqueueWork { ModScreens.register() }
         event.enqueueWork { com.atsuishio.superbwarfare.compat.controllable.ControllableCompatHolder.registerClientBindings() }
-        event.enqueueWork { ModSoundInstances.init() }
+        event.enqueueWork { SpatialAudioClient.install() }
     }
 
     private fun onRegisterBuiltInResourcePacks(event: AddPackFindersEvent) {

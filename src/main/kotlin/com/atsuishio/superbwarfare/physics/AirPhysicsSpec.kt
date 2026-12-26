@@ -225,7 +225,6 @@ internal data class NativeAirPlan(
                     resistance = num("Resistance", 1.0),
                     clampPitchDeg = num("ClampPitch", defaultClamp),
                     clampRollDeg = num("ClampRoll", defaultClamp),
-                    hasStukaSound = obj["HasStukaSound"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: false,
                     maxBackwardSpeedRate = abs(num("MaxBackwardSpeedRate", 0.6)),
                     maxUpSpeedRate = num("MaxUpSpeedRate", 0.5),
                     maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),

@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client
 
-import com.atsuishio.superbwarfare.client.sound.VehicleSoundInstance
 import com.atsuishio.superbwarfare.config.server.SyncConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -8,8 +7,6 @@ import com.atsuishio.superbwarfare.network.message.receive.BeyondVisualEntitySyn
 import com.atsuishio.superbwarfare.network.message.receive.PlayerInfoSyncMessage.SyncedPlayerInfo
 import com.atsuishio.superbwarfare.network.message.receive.RadarSyncMessage
 import com.atsuishio.superbwarfare.tools.mc
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.Entity
@@ -114,20 +111,6 @@ object ClientSyncedEntityHandler {
             }
             pool.values.removeIf { it.isEmpty() }
         }
-        // 清理假实体引擎音效：移除已不在 SYNCED_WORLD_RENDER 中的实体的音效
-        val activeIds = SYNCED_WORLD_RENDER.keys.map { it.id }.toSet()
-        phantomEngineSounds.entries.removeIf { (id, sound) ->
-            if (id !in activeIds) {
-                mc.soundManager.stop(sound)
-                true
-            } else false
-        }
-        phantomStukaSounds.entries.removeIf { (id, sound) ->
-            if (id !in activeIds) {
-                mc.soundManager.stop(sound)
-                true
-            } else false
-        }
     }
 
     /**
@@ -178,14 +161,8 @@ object ClientSyncedEntityHandler {
             val key = SyncedKey(dim, syncedEntity.id)
             if (syncedEntity.removed) {
                 SYNCED_WORLD_RENDER.remove(key)
-                phantomEngineSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                phantomStukaSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
                 continue
             }
-
-            // 若真实实体已被服务端通过原版路径同步到客户端，
-            // 假实体本身保留在 SYNCED_WORLD_RENDER 中（供 IFF / 战术地图使用），仅停止假实体引擎音效
-            val realEntityExists = level.getEntity(syncedEntity.id) != null
 
             val existedEntry = SYNCED_WORLD_RENDER[key]
             val vel = if (existedEntry != null) {
@@ -242,53 +219,6 @@ object ClientSyncedEntityHandler {
                 entity, time, syncedEntity.targetPos, syncedEntity.heightAboveGround, vel,
                 shouldWorldRender = true
             )
-
-            // 为超视距载具假实体管理引擎音效和斯图卡音效
-            // 若真实实体已存在，只停止残留的假实体音效（真实实体会通过 baseTick 自行创建音效）
-            if (entity is VehicleEntity) {
-                if (realEntityExists) {
-                    phantomEngineSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                    phantomStukaSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                } else {
-                    managePhantomEngineSound(entity, syncedEntity.id)
-                    managePhantomStukaSound(entity, syncedEntity.id)
-                }
-            }
-        }
-    }
-
-    /** 为超视距载具假实体创建或移除引擎音效 */
-    private fun managePhantomEngineSound(vehicle: VehicleEntity, id: Int) {
-        val existingSound = phantomEngineSounds[id]
-        val shouldPlay = vehicle.engineRunning()
-
-        if (shouldPlay && existingSound == null) {
-            val sound = VehicleSoundInstance.EngineSound(vehicle)
-            phantomEngineSounds[id] = sound
-            mc.soundManager.play(sound)
-        } else if (!shouldPlay && existingSound != null) {
-            mc.soundManager.stop(existingSound)
-            phantomEngineSounds.remove(id)
-        }
-    }
-
-    /** 为超视距载具假实体创建或移除斯图卡尖啸音效 */
-    private fun managePhantomStukaSound(vehicle: VehicleEntity, id: Int) {
-        val hasStukaConfig = vehicle.computed().engineInfo["HasStukaSound"]?.jsonPrimitive?.booleanOrNull ?: false
-        if (!hasStukaConfig) {
-            phantomStukaSounds.remove(id)?.let { mc.soundManager.stop(it) }
-            return
-        }
-        val existingSound = phantomStukaSounds[id]
-        val shouldPlay = vehicle.engineRunning() && vehicle.stuka()
-
-        if (shouldPlay && existingSound == null) {
-            val sound = VehicleSoundInstance.StukaSound(vehicle)
-            phantomStukaSounds[id] = sound
-            mc.soundManager.play(sound)
-        } else if (!shouldPlay && existingSound != null) {
-            mc.soundManager.stop(existingSound)
-            phantomStukaSounds.remove(id)
         }
     }
 
@@ -344,12 +274,6 @@ object ClientSyncedEntityHandler {
 
     @JvmField
     val SYNCED_RADARS = ConcurrentHashMap<SyncedKey, SyncedRadar>()
-
-    /** 超视距假实体的引擎音效实例，key 为 entityId */
-    private val phantomEngineSounds = ConcurrentHashMap<Int, VehicleSoundInstance>()
-
-    /** 超视距假实体的斯图卡尖啸音效实例，key 为 entityId */
-    private val phantomStukaSounds = ConcurrentHashMap<Int, VehicleSoundInstance>()
 
     @JvmStatic
     fun syncRadars(dim: ResourceLocation, radars: List<RadarSyncMessage.SyncedRadar>) {

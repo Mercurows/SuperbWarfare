@@ -11,6 +11,7 @@ import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.resource.model.EntityModelReloadListener
+import com.atsuishio.superbwarfare.sound.SpatialSound
 import com.atsuishio.superbwarfare.tools.angleTo
 import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.NonNullList
@@ -20,6 +21,7 @@ import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundEvent
+import net.minecraft.sounds.SoundSource
 import net.minecraft.util.Mth
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.damagesource.DamageTypes
@@ -40,7 +42,6 @@ import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.ForgeMod
 import net.minecraftforge.network.NetworkHooks
 import java.util.*
-import java.util.function.Consumer
 
 open class SteelCoilEntity(type: EntityType<SteelCoilEntity>, level: Level) : PathfinderMob(type, level), NeutralMob {
     open val modelInstance = EntityModelReloadListener.getModel(MODEL)?.createInstance()
@@ -52,7 +53,6 @@ open class SteelCoilEntity(type: EntityType<SteelCoilEntity>, level: Level) : Pa
     private var remainingPersistentAngerTime = 0
     private var persistentAngerTarget: UUID? = null
 
-    private var wasMoving = false
     private var horizontalTravelSqr = 0.0
 
     override fun addAdditionalSaveData(pCompound: CompoundTag) {
@@ -140,9 +140,11 @@ open class SteelCoilEntity(type: EntityType<SteelCoilEntity>, level: Level) : Pa
         val dx = x - previousX
         val dz = z - previousZ
         updateRollingAnimation(dx, dz)
-        val moving = moving()
-        if (level().isClientSide && moving && !wasMoving) playMoveSound.accept(this)
-        wasMoving = moving
+        if (level().isClientSide) {
+            val speed = deltaMovement.horizontalDistance().toFloat().coerceAtMost(0.3f)
+            SpatialSound.loopWhile(this, "roll", ModSounds.STEEL_COIL_MOVE.get(), moving(),
+                category = SoundSource.NEUTRAL, volume = speed * 0.3f * 1.4f * 3f)
+        }
     }
 
     private fun updateRollingAnimation(dx: Double, dz: Double) {
@@ -231,8 +233,6 @@ open class SteelCoilEntity(type: EntityType<SteelCoilEntity>, level: Level) : Pa
             .multiply(0.25f, ModTags.DamageTypes.PROJECTILE)
             .multiply(0.5f, DamageTypes.PLAYER_ATTACK)
             .multiply(2f, ModDamageTypes.REPAIR_TOOL)
-
-        var playMoveSound: Consumer<SteelCoilEntity> = Consumer { }
     }
 
     @Suppress("DEPRECATION")

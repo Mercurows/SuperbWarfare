@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import com.atsuishio.superbwarfare.tools.sendPacketTo
 import kotlinx.serialization.Serializable
+import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
@@ -79,7 +80,13 @@ internal object SpatialAudio {
     private var localPlayer: () -> Player? = { null }
     private var sink: (SpatialAudioMessage) -> Unit = {}
 
-    fun installClient(player: () -> Player?, receiver: (SpatialAudioMessage) -> Unit) {
+    private var clientRange: (SoundEvent) -> Float = { it.getRange(1f) }
+
+    fun loopRange(entity: Entity, sound: SoundEvent) =
+        if (entity.level().isClientSide) clientRange(sound) else sound.getRange(1f)
+
+    fun installClient(player: () -> Player?, receiver: (SpatialAudioMessage) -> Unit, range: (SoundEvent) -> Float) {
+        clientRange = range
         localPlayer = player
         sink = receiver
     }

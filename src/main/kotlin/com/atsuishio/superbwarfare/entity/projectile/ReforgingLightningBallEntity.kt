@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.network.message.receive.ReforgingLightningArcMessage
+import com.atsuishio.superbwarfare.sound.SpatialSound
 import com.atsuishio.superbwarfare.tools.*
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.nbt.CompoundTag
@@ -23,7 +24,6 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.entity.PartEntity
 import net.minecraftforge.network.NetworkHooks
-import java.util.function.Consumer
 
 open class ReforgingLightningBallEntity(type: EntityType<out ReforgingLightningBallEntity>, level: Level) :
     PerkAwareProjectile(type, level), BasicGeoProjectileEntity {
@@ -104,7 +104,9 @@ open class ReforgingLightningBallEntity(type: EntityType<out ReforgingLightningB
         setPos(previousPosition.add(deltaMovement))
 
         if (level().isClientSide) {
-            if (tickCount == 1) playFlySound.accept(this)
+            if (tickCount == 1) {
+                SpatialSound.loopWhile(this, "fly", ModSounds.LIGHTNING_BALL_FLY.get(), true)
+            }
             lightningArcs.removeAll { --it.ticks <= 0 }
         } else {
             contactDamage(previousPosition, position())
@@ -237,8 +239,6 @@ open class ReforgingLightningBallEntity(type: EntityType<out ReforgingLightningB
 
     companion object {
         private const val MAX_VISIBLE_ARCS = 16
-
-        var playFlySound: Consumer<ReforgingLightningBallEntity> = Consumer { }
 
         private fun touchesTarget(
             bounds: AABB,
