@@ -4,6 +4,7 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
@@ -11,26 +12,10 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutSteeredXRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutYRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
-import com.atsuishio.superbwarfare.physics.ground.GroundEngine
-import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
-import com.atsuishio.superbwarfare.physics.ground.GroundRampProbe
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
-import com.atsuishio.superbwarfare.physics.ground.GroundRolling
-import com.atsuishio.superbwarfare.physics.ground.DriveSpin
-import com.atsuishio.superbwarfare.physics.ground.TyreSkidGate
-import com.atsuishio.superbwarfare.physics.ground.lockWheel
-import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
-import com.atsuishio.superbwarfare.physics.ground.HubOdometer
-import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
+import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
-import com.atsuishio.superbwarfare.physics.wheeled.WheelChairControl
-import com.atsuishio.superbwarfare.physics.wheeled.HandbrakeDrift
-import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
-import com.atsuishio.superbwarfare.physics.wheeled.corneringSteerLimit
-import com.atsuishio.superbwarfare.physics.wheeled.steeringAuthority
+import com.atsuishio.superbwarfare.physics.wheeled.*
 import com.jme3.bullet.RotationOrder
 import com.jme3.bullet.collision.AfMode
 import com.jme3.bullet.joints.New6Dof
@@ -368,8 +353,8 @@ internal class WheeledDriveModule(
                 rotationAboutYRad(hullRotDp, wheelRotDp).takeIf { it.isFinite() } ?: 0f
             } else 0f
 
-            val wheelGrounded = rig.terrainContact.grounded || rig.body.isColliding || !rig.body.isActive
-            val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, left, steerRad.toDouble())
+            val wheelGrounded = MovingPlatformCompat.grounded(rig.body, rig.terrainContact.grounded || rig.body.isColliding || !rig.body.isActive)
+            val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, left, steerRad.toDouble(), MovingPlatformCompat.support(rig.body))
             rollingSpeedMps[i] = if (stepDt > 0.0) travel / stepDt else 0.0
             val rawSpin = rotationAboutSteeredXRad(hullRotDp, wheelRotDp, steerRad)
             val axleDelta = if (rawSpin.isFinite() && spinInitialized[i]) {
@@ -389,7 +374,7 @@ internal class WheeledDriveModule(
             accumulatedSpinRad[i] += rotation
             val suspension = rig.plan.suspension
             val normalLoad = if (suspension.rigid) {
-                rig.terrainContact.supportImpulseNs / stepDt.coerceAtLeast(1e-6)
+                (MovingPlatformCompat.support(rig.body)?.takeIf { it.platformContact }?.sum?.impulseNs ?: rig.terrainContact.supportImpulseNs) / stepDt.coerceAtLeast(1e-6)
             } else (travelM - suspension.restPositionM) * suspension.stiffnessNPerM
             // Use physical tyre travel for rolling/braking, including passive wheels.
             // Powered wheelspin also includes the drivetrain slip visible to clients.
@@ -398,7 +383,7 @@ internal class WheeledDriveModule(
                 spin != null && spin.slipGain > 0f -> rotation * radius
                 else -> axleDelta * radius
             }
-            val skid = skidGates[i].update(stepDt, rig.terrainContact.grounded,
+            val skid = skidGates[i].update(stepDt, MovingPlatformCompat.grounded(rig.body, rig.terrainContact.grounded),
                 normalLoad / rig.plan.staticLoadN, travel, tread, odometers[i].lateralDistance, wheelsLocked,
                 reversing = driveOutput?.reversingBrake == true)
             groundSlip = maxOf(groundSlip, skid)
@@ -424,7 +409,7 @@ internal class WheeledDriveModule(
         contactMotion = if (divisor > 0.0) GroundContactMotion(
             rolling / divisor, 0.0, false, waterState.immersion, groundSlip,
         ) else GroundContactMotion(0.0, 0.0, false, waterState.immersion)
-        val grounded = anyWheelGrounded || hull.isColliding || !hull.isActive
+        val grounded = anyWheelGrounded || MovingPlatformCompat.grounded(hull, hull.isColliding || !hull.isActive)
         wheelChairControl?.afterSolve(anyWheelGrounded)
         val output = driveOutput
         val leftTravel = wheelStates.filter { it.side == WheelSide.LEFT }.map { it.suspensionTravel }.average()
@@ -539,7 +524,7 @@ internal class WheeledDriveModule(
     ) {
         val dtD = dt.toDouble().coerceIn(1.0 / 240.0, 1.0 / 15.0)
         val hullRot = hull.getPhysicsRotationDp(Quatd()).toJoml()
-        val hullLinVel = hull.getLinearVelocityDp(Vec3d())
+        val hullLinVel = MovingPlatformCompat.relativeLinear(hull, Vec3d())
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
@@ -576,6 +561,7 @@ internal class WheeledDriveModule(
             )
         )
         driveOutput = output
+        MovingPlatformCompat.drive(hull, forward, output.effectiveThrottle, contacts.support > 0.0)
         val entering = ramp != null && output.effectiveThrottle != 0.0 &&
             (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
         hullTerrainContact?.approachingStairs = entering
@@ -587,7 +573,7 @@ internal class WheeledDriveModule(
         var treadCount = 0
         for (rig in activeRigs) {
             if (!rig.plan.driven) continue
-            val w = rig.body.getAngularVelocityDp(Vec3d())
+            val w = MovingPlatformCompat.relativeAngular(rig.body, Vec3d())
             val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.radiusM
             if (tread.isFinite()) {
                 treadSum += tread
@@ -635,7 +621,7 @@ internal class WheeledDriveModule(
 
         if (handbrake && support > 0.1 && abs(forwardSpeedMps) > 3.0) {
             val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
-            val omega = hull.getAngularVelocityDp(Vec3d())
+            val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
             val yawRate = omega.x * up.x + omega.y * up.y + omega.z * up.z
             val lateral = hullLinVel.x * axle.x + hullLinVel.y * axle.y + hullLinVel.z * axle.z
             val acceleration = drift.yawAcceleration(forwardSpeedMps, lateral, steer, yawRate)
@@ -697,7 +683,7 @@ internal class WheeledDriveModule(
                             geom.speedFactor(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
                                 .coerceIn(0.65, 1.35)
                         } else 1.0
-                        val wheelOmegaRadPerS = target * diffScale / wPlan.radiusM
+                        val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, forward)) / wPlan.radiusM
                         spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
                         spinMotor.set(MotorParam.MaxMotorForce, (netDriveForce * wPlan.radiusM).toFloat())
                     } else {
@@ -710,7 +696,7 @@ internal class WheeledDriveModule(
                         geom.speedFactor(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
                             .coerceIn(0.65, 1.35)
                     } else 1.0
-                    val wheelOmegaRadPerS = target * diffScale / wPlan.radiusM
+                    val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, forward)) / wPlan.radiusM
                     val safeTorque = contacts.driveN(i, output.driveForceN * longitudinalShare) * wPlan.radiusM
                     spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, safeTorque.toFloat())
@@ -753,7 +739,7 @@ internal class WheeledDriveModule(
         if (!driverSeated && !debugDriveActive && anyGrounded && up.y > 0.96) return
         val leftV = rotateVector(hullRot, 1.0, 0.0, 0.0)
         val fwdV = rotateVector(hullRot, 0.0, 0.0, 1.0)
-        val omega = hull.getAngularVelocityDp(Vec3d())
+        val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
         val invI = hull.getInverseInertiaLocal(Vector3f())
         val maxInertiaClamp = maxOf(500.0, totalVehicleMassKg.toDouble())
         val ix = if (invI.x > 1.0e-5f) (1.0 / invI.x).coerceIn(0.5, maxInertiaClamp) else totalVehicleMassKg * 0.12

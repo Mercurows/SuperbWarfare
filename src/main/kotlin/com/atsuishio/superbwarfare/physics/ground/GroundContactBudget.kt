@@ -1,16 +1,13 @@
 package com.atsuishio.superbwarfare.physics.ground
 
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
-import kotlin.math.sign
 import com.simsilica.mathd.Vec3d
 import kotlinx.serialization.Serializable
 import org.joml.Vector3d
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.*
 
 @Serializable
 enum class WheelDrive {
@@ -111,7 +108,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         forward: Vector3d, axle: Vector3d, floatSupport: Double,
     ) {
         val slope = observeTerrain(contact, forward)
-        if (!contact.grounded && !body.isColliding) return record(i, driven, 0.0, 0.0, 0.0, 0.0)
+        if (!MovingPlatformCompat.grounded(body, contact.grounded || body.isColliding)) return record(i, driven, 0.0, 0.0, 0.0, 0.0)
         // Spring compression already reflects flotation. Only rigid stations need a buoyancy estimate.
         val normalLoad = if (suspension == null || suspension.rigid) {
             staticLoadN * (1.0 - floatSupport).coerceIn(0.0, 1.0)
@@ -119,9 +116,9 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
             ((travelM - suspension.restPositionM) * suspension.stiffnessNPerM).coerceIn(0.0, suspension.maxForceN)
         }
         // The hub velocity includes yaw: turning and counter-rotating tracks must not appear to slip.
-        val v = body.getLinearVelocityDp(scratch)
+        val v = MovingPlatformCompat.relativeLinear(body, scratch)
         val road = v.x * forward.x + v.y * forward.y + v.z * forward.z
-        val w = body.getAngularVelocityDp(scratch)
+        val w = MovingPlatformCompat.relativeAngular(body, scratch)
         val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * radiusM
         record(i, driven, normalLoad, slope, road, tread)
     }
@@ -161,7 +158,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         val horizontal = hypot(forward.x, forward.z).coerceAtLeast(0.1)
         val x = forward.x / horizontal
         val z = forward.z / horizontal
-        val omega = hull.getAngularVelocityDp(scratch)
+        val omega = MovingPlatformCompat.relativeAngular(hull, scratch)
         val upright = forward.z * axle.x - forward.x * axle.z > 0.25
         val throttle = if (upright) output.effectiveThrottle else 0.0
         val supported = terrainSupport || hullSupported

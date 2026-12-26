@@ -4,32 +4,17 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
-import com.atsuishio.superbwarfare.physics.ground.GroundEngine
-import com.atsuishio.superbwarfare.physics.ground.GroundContactBudget
-import com.atsuishio.superbwarfare.physics.ground.TrackGrip
-import com.atsuishio.superbwarfare.physics.ground.GroundRampProbe
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveController
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveInput
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveOutput
-import com.atsuishio.superbwarfare.physics.ground.GroundRolling
-import com.atsuishio.superbwarfare.physics.ground.DriveSpin
-import com.atsuishio.superbwarfare.physics.ground.lockWheel
-import com.atsuishio.superbwarfare.physics.ground.GroundContactMotion
-import com.atsuishio.superbwarfare.physics.ground.HubOdometer
-import com.atsuishio.superbwarfare.physics.ground.GroundWaterState
+import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
-import com.atsuishio.superbwarfare.physics.tracked.AnimatedBeltRenderData
-import com.atsuishio.superbwarfare.physics.tracked.TrackHandbrake
-import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
-import com.atsuishio.superbwarfare.physics.tracked.TrackedSideRenderState
-import com.atsuishio.superbwarfare.physics.tracked.TrackedWheelRenderPose
+import com.atsuishio.superbwarfare.physics.tracked.*
 import com.jme3.bullet.RotationOrder
 import com.jme3.bullet.collision.AfMode
 import com.jme3.bullet.joints.New6Dof
@@ -44,7 +29,6 @@ import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Quaternionf
 import org.joml.Vector3d
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -365,11 +349,11 @@ internal class TrackedDriveModule(
 
             // A sleeping wheel alone is not a contact. Ignore a bare wall face,
             // but keep support on a ledge even when the wheel also hits a riser.
-            val touching = rig.terrainContact.grounded || (rig.body.isColliding &&
-                abs(rig.terrainContact.riserAgainst(forward.x, forward.z)) < 0.55)
+            val touching = MovingPlatformCompat.grounded(rig.body, rig.terrainContact.grounded || (rig.body.isColliding &&
+                abs(rig.terrainContact.riserAgainst(forward.x, forward.z)) < 0.55))
             beltContacts[i] = touching
             if (touching) gripFor(rig.plan.side).touch()
-            val grounded = touching || (rig.plan.isSprung && !rig.body.isActive)
+            val grounded = MovingPlatformCompat.grounded(rig.body, touching || (rig.plan.isSprung && !rig.body.isActive))
             wheelGroundedCache[i] = grounded
             if (grounded) anyGrounded = true
 
@@ -378,7 +362,7 @@ internal class TrackedDriveModule(
             // 前进 +Z 滚动时车轮绕 +X 轴角速度为正（Bullet 电机目标为负），故取 +relOmega * R 得正向履带线速度。
             val relOmegaX = wAngX - hullAngX
             val linearMps = relOmegaX * rig.plan.contactRadiusM.toDouble()
-            val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, hullRight, 0.0)
+            val travel = odometers[i].advance(wheelLoc.x, wheelLoc.y, wheelLoc.z, forward, hullRight, 0.0, MovingPlatformCompat.support(rig.body))
             if (touching) {
                 if (rig.plan.side == WheelSide.LEFT) {
                     leftDistance += travel
@@ -408,7 +392,7 @@ internal class TrackedDriveModule(
             freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential, handbrake.locked(WheelSide.LEFT))
         val dr = rightSpin.advance(stepDt, rightGrip.contacts > 0, rightRoad,
             freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential, handbrake.locked(WheelSide.RIGHT))
-        val velocity = hull.getLinearVelocityDp(Vec3d())
+        val velocity = MovingPlatformCompat.relativeLinear(hull, Vec3d())
         val lateral = abs(velocity.x * hullRight.x + velocity.y * hullRight.y + velocity.z * hullRight.z)
         val rolling = if (stepDt > 0.0) (abs(leftRoad) + abs(rightRoad)) * 0.5 / stepDt else 0.0
         contactMotion = GroundContactMotion(rolling, lateral, braking, waterState.immersion,
@@ -643,7 +627,7 @@ internal class TrackedDriveModule(
     ) {
         val dtD = dt.toDouble().coerceIn(1.0 / 240.0, 1.0 / 15.0)
         val hullRot = hull.getPhysicsRotationDp(Quatd()).toJoml()
-        val hullLinVel = hull.getLinearVelocityDp(Vec3d())
+        val hullLinVel = MovingPlatformCompat.relativeLinear(hull, Vec3d())
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
@@ -679,6 +663,7 @@ internal class TrackedDriveModule(
             )
         )
         driveOutput = output
+        MovingPlatformCompat.drive(hull, forward, output.effectiveThrottle, contacts.support > 0.0)
         val entering = ramp != null && output.effectiveThrottle != 0.0 &&
             (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
         hullTerrainContact?.approachingStairs = entering
@@ -688,7 +673,7 @@ internal class TrackedDriveModule(
         var treadCount = 0
         for (rig in activeRigs) {
             if (!rig.plan.isSprung) continue
-            val w = rig.body.getAngularVelocityDp(Vec3d())
+            val w = MovingPlatformCompat.relativeAngular(rig.body, Vec3d())
             val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.contactRadiusM
             if (tread.isFinite()) {
                 treadSum += tread
@@ -733,7 +718,7 @@ internal class TrackedDriveModule(
         val turnDiff = output.steering * output.pivotSpeedMps
         if (activeDrive && !activeBrake && !parked && contacts.support > 0.0 && output.pivotSpeedMps > 0.0) {
             val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
-            val omega = hull.getAngularVelocityDp(Vec3d())
+            val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
             val yawSpeed = (omega.x * up.x + omega.y * up.y + omega.z * up.z) * halfTrackWidth
             val push = GroundRolling.trackTransitionAcceleration(plan.driveConfig, output, forwardSpeedMps,
                 yawSpeed, steerCmd)
@@ -798,7 +783,8 @@ internal class TrackedDriveModule(
                 continue
             }
             val effectiveLoadN = if (beltContacts[i]) grip.loadAt(true) else supportLoadN
-            val sideTargetMps = if (wPlan.side == WheelSide.LEFT) leftTargetMps else rightTargetMps
+            val sideTargetMps = (if (wPlan.side == WheelSide.LEFT) leftTargetMps else rightTargetMps) +
+                MovingPlatformCompat.rollingOffset(wheel.body, forward)
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)

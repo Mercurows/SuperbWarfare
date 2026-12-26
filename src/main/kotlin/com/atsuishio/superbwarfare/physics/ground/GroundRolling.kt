@@ -1,14 +1,11 @@
 package com.atsuishio.superbwarfare.physics.ground
 
+import com.atsuishio.superbwarfare.compat.movingplatform.BodySupport
 import com.jme3.bullet.joints.motors.MotorParam
 import com.jme3.bullet.joints.motors.RotationMotor
+import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
-import kotlin.math.tan
+import kotlin.math.*
 
 /** Zero relative roll velocity without the angle discontinuity of a fixed limit at ±π.
  * The solver supplies only the required impulse. Normal drive reinstates the torque cap on release. */
@@ -96,7 +93,13 @@ internal class HubOdometer {
     private val tangent = Vector3d()
     private var ready = false
 
-    fun advance(x: Double, y: Double, z: Double, forward: Vector3d, left: Vector3d, steer: Double): Double {
+    fun advance(x: Double, y: Double, z: Double, forward: Vector3d, left: Vector3d, steer: Double,
+                support: BodySupport? = null): Double {
+        if (support?.changedSurface == true) ready = false
+        if (ready && support?.onDeck == true) {
+            val shifted = support.transport(Vec3(previous.x, previous.y, previous.z))
+            if (shifted == null) ready = false else previous.set(shifted.x, shifted.y, shifted.z)
+        }
         val c = cos(steer)
         val s = sin(steer)
         val tx = forward.x * c + left.x * s

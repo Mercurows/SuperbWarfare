@@ -8,6 +8,7 @@ import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4dc
+import org.joml.Vector3dc
 import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
 import java.lang.invoke.MethodType
@@ -70,6 +71,25 @@ internal class VSBindings(
     private val dimension = getter("getChunkClaimDimension") { String::class.java }
     private val forward = getter("getShipToWorld") { Matrix4dc::class.java }
     private val inverse = getter("getWorldToShip") { Matrix4dc::class.java }
+    private val id = getter("getId") { java.lang.Long.TYPE }
+    private val velocity = getter("getVelocity") { Vector3dc::class.java }
+    private val omega = getter("getAngularVelocity") { Vector3dc::class.java }
+    private val transform = getter("getTransform") { type("org.valkyrienskies.core.api.ships.properties.ShipTransform") }
+    private val pivot = bind("getPositionInShip") {
+        lookup.findVirtual(type("org.valkyrienskies.core.api.ships.properties.ShipTransform"),
+            "getPositionInShip", MethodType.methodType(Vector3dc::class.java))
+    }
+
+    val supportsPlatforms get() = listOf(managing, intersecting, id, velocity, omega, transform, pivot,
+        forward, inverse).all { it?.handle != null }
+
+    fun id(ship: Any) = id?.call { it.invoke(ship) as Long }
+    fun velocity(ship: Any) = velocity?.call { it.invoke(ship) as Vector3dc }
+    fun omega(ship: Any) = omega?.call { it.invoke(ship) as Vector3dc }
+    fun pivot(ship: Any): Vector3dc? {
+        val pose = transform?.call { it.invoke(ship) } ?: return null
+        return pivot?.call { it.invoke(pose) as Vector3dc }
+    }
     private val bounds = getter("getWorldAABB") { type("org.joml.primitives.AABBdc") }
     private val contains = bind("AABBdc.containsPoint") {
         lookup.findVirtual(type("org.joml.primitives.AABBdc"), "containsPoint",

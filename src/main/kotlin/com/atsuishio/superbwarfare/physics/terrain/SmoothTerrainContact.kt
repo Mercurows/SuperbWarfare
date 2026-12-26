@@ -1,12 +1,6 @@
 package com.atsuishio.superbwarfare.physics.terrain
 
-import cn.solarmoon.spark_core.physics.body.CollisionGroups
-import cn.solarmoon.spark_core.physics.body.ManifoldPoint
-import cn.solarmoon.spark_core.physics.body.PhysicsBodyEvent
-import cn.solarmoon.spark_core.physics.body.onCollidePre
-import cn.solarmoon.spark_core.physics.body.onCollideProcessed
-import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
-import cn.solarmoon.spark_core.physics.body.owner
+import cn.solarmoon.spark_core.physics.body.*
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.physics.terrain.PhysicsChunkSection
 import cn.solarmoon.spark_core.physics.terrain.climb.ClimbRange
@@ -14,6 +8,10 @@ import cn.solarmoon.spark_core.physics.terrain.climb.ClimbWall
 import cn.solarmoon.spark_core.physics.terrain.climb.LocalHeightField
 import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forHull
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forWheel
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath.MAX_EXTRAPOLATED_LIFT_M
 import com.jme3.bullet.collision.PhysicsCollisionObject
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
@@ -22,12 +20,7 @@ import com.simsilica.mathd.Vec3d
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.EmptyBlockGetter
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.floor
-import kotlin.math.min
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * 写回单条 Bullet 接触点所需的完整世界坐标与局部坐标结果。
@@ -712,7 +705,7 @@ class SmoothTerrainContact private constructor(
         body: PhysicsRigidBody,
         event: PhysicsBodyEvent.Collide.Pre,
     ): Boolean {
-        if (!isTerrainObject(event.o2)) return true
+        if (MovingPlatformCompat.isProxy(event.o2) || !isTerrainObject(event.o2)) return true
         val terrain = event.o2.owner as? PhysicsChunkSection ?: return true
         val pos = event.o1Point.getPositionWorld(Vector3f())
         val blockPos = BlockPos.containing(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
@@ -742,6 +735,20 @@ class SmoothTerrainContact private constructor(
         event: PhysicsBodyEvent.Collide.Processed,
         stepSeconds: Float,
     ) {
+        if (MovingPlatformCompat.isProxy(event.o2)) {
+            val n = event.o2Point.getNormalWorld(Vector3f())
+            val step = MovingPlatformCompat.stepContact(body, event, n, radiusM, stepHeightM,
+                supportBottomQuery, effectiveLiftPenetration(physicsLevel))
+            if (step != null) {
+                observeFace(n, event.o1Point.distance)
+                applyDecision(body, event.o2, event.o1Point, event.o2Point, event.o1Point.index == 0, n, step)
+                return
+            }
+            if (n.y >= 0.5f && event.o1Point.distance <= SmoothTerrainContactMath.WHEEL_SUPPORT_MAX_DISTANCE) {
+                recordGroundContact(n)
+            }
+            return
+        }
         if (!isTerrainObject(event.o2)) return
         val locDp = body.getPhysicsLocationDp(Vec3d())
         if (!locDp.x.isFinite() || !locDp.y.isFinite() || !locDp.z.isFinite()) return

@@ -23,7 +23,8 @@ import kotlin.math.hypot
 
 object ValkyrienSkiesCompat {
     @Volatile
-    private var api: VSBindings? = null
+    internal var api: VSBindings? = null
+        private set
 
     internal fun initialize() {
         if (hasMod() && api == null) api = VSBindings()
