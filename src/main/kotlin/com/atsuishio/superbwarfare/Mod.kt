@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.client.renderer.ModParticleRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensShader
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.compat.tacz.TACZGunEventHandler
 import com.atsuishio.superbwarfare.config.CLIENT_CONFIG
 import com.atsuishio.superbwarfare.config.COMMON_CONFIG
@@ -129,6 +130,7 @@ class Mod {
         NetworkRegistry.register()
         ModSyncedCapabilities.register()
         MOD_BUS.post(RegisterContainersEvent())
+        event.enqueueWork { MovingPlatformCompat.initialize() }
         event.enqueueWork { ModLoader.get().postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }
         event.enqueueWork { TurretTargetConditionRegistry.bootstrap() }

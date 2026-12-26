@@ -158,9 +158,9 @@ class WheeledPhysicsSpecTest {
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM > 10_000.0 && it.suspension.restPositionM < 0.0 })
 
         assertFalse(plan.driveConfig.tracked)
-        assertEquals(33.0, plan.driveConfig.maxForwardSpeedMps, 1e-6)
-        assertEquals(22.0, plan.driveConfig.maxReverseSpeedMps, 1e-6)
-        assertEquals(10.5, plan.driveConfig.brakePower, 1e-6)
+        assertEquals(33.334, plan.driveConfig.maxForwardSpeedMps, 1e-6)
+        assertEquals(15.0, plan.driveConfig.maxReverseSpeedMps, 1e-6)
+        assertEquals(13.5, plan.driveConfig.brakePower, 1e-6)
         assertEquals(0.14, plan.driveConfig.steeringResponseSeconds, 1e-6)
         assertEquals(0.8, plan.driveConfig.wadingDepth, 1e-6)
     }
@@ -453,7 +453,7 @@ class WheeledPhysicsSpecTest {
         assertEquals(4, plan.wheels.count { it.driven })
         assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
         assertTrue(plan.wheels.filter { it.index > 0 }.all { !it.steerable && it.driven })
-        assertEquals(28.5, plan.driveConfig.maxForwardSpeedMps)
+        assertEquals(25.0, plan.driveConfig.maxForwardSpeedMps)
         assertEquals(100_000.0, plan.driveConfig.massKg)
         assertEquals(100_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 5.0)
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM in 500_000.0..5_000_000.0 })

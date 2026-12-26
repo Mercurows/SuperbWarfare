@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.item.misc
 
 import com.atsuishio.superbwarfare.block.AircraftCatapultBlock
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.init.ModBlocks
 import com.atsuishio.superbwarfare.init.RegistryName
@@ -22,7 +21,6 @@ import net.minecraft.world.level.block.LiquidBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.gameevent.GameEvent
 import net.minecraft.world.phys.HitResult
-import net.minecraft.world.phys.Vec3
 import kotlin.math.atan2
 
 @RegistryName("catapult_shuttle")
@@ -118,12 +116,6 @@ open class CatapultShuttleItem : AbstractDeployerItem(Properties().rarity(Rarity
         val stepX = facing.stepX.toDouble()
         val stepZ = facing.stepZ.toDouble()
 
-        return if (ValkyrienSkiesCompat.hasMod()) {
-            // Shipyard entity 使用船舶局部 yaw
-            Math.toDegrees(atan2(stepX, stepZ)).toFloat()
-        } else {
-            val localDir = Vec3(stepX, 0.0, stepZ)
-            Math.toDegrees(atan2(localDir.x, localDir.z)).toFloat()
-        }
+        return Math.toDegrees(atan2(stepX, stepZ)).toFloat()
     }
 }

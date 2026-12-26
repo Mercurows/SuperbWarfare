@@ -1,6 +1,6 @@
 package com.atsuishio.superbwarfare.block
 
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -140,7 +140,7 @@ open class AircraftCatapultBlock :
         val direction = state.getValue(FACING)
         val rate = power / 50f
         val localDir = Vec3(direction.stepX.toDouble(), 0.0, direction.stepZ.toDouble())
-        val worldDir = ValkyrienSkiesCompat.toWorldDirection(pLevel, Vec3.atCenterOf(pPos), localDir)
+        val worldDir = MovingPlatformCompat.toWorldDirection(pLevel, Vec3.atCenterOf(pPos), localDir)
         val moveDir = if (state.getValue(REVERSED)) worldDir.scale(-1.0) else worldDir
         if (pEntity.deltaMovement.dot(moveDir) < 0.6 * power) {
             pEntity.addDeltaMovement(Vec3(moveDir.x * rate, moveDir.y * rate, moveDir.z * rate))
@@ -152,13 +152,7 @@ open class AircraftCatapultBlock :
         val stepX = facing.stepX.toDouble()
         val stepZ = facing.stepZ.toDouble()
 
-        return if (ValkyrienSkiesCompat.hasMod()) {
-            // Shipyard entity 使用船舶局部 yaw
-            Math.toDegrees(atan2(stepX, stepZ)).toFloat()
-        } else {
-            val localDir = Vec3(stepX, 0.0, stepZ)
-            Math.toDegrees(atan2(localDir.x, localDir.z)).toFloat()
-        }
+        return Math.toDegrees(atan2(stepX, stepZ)).toFloat()
     }
 
     companion object {

@@ -2,7 +2,7 @@ package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.tools.clientLevel
@@ -38,7 +38,7 @@ object TowingChainRenderer {
         val y = Mth.lerp(partialTick.toDouble(), entity.yo, entity.y) + height
         val z = Mth.lerp(partialTick.toDouble(), entity.zo, entity.z)
         val localPos = Vec3(x, y, z)
-        return if (ValkyrienSkiesCompat.hasMod()) ValkyrienSkiesCompat.toWorldPos(localPos, entity) else localPos
+        return MovingPlatformCompat.toWorldPos(localPos, entity)
     }
 
     private fun renderTowChain(

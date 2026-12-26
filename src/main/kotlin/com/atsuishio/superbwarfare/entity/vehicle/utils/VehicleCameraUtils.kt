@@ -3,7 +3,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.entity.GunMountPose
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
@@ -233,7 +233,7 @@ object VehicleCameraUtils {
 
     private fun getShipYaw(vehicle: VehicleEntity): Float {
         return vehicle.vehicle?.let {
-            if (!ValkyrienSkiesCompat.hasMod()) null else ValkyrienSkiesCompat.getShipYaw(it)
+            MovingPlatformCompat.platformYaw(it)
         } ?: 0f
     }
 

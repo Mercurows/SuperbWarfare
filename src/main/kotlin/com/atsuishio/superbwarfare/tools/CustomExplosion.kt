@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.tools
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
@@ -247,8 +247,8 @@ open class CustomExplosion(
         )
         val aabb = AABB(x - reach, y - verticalReach, z - reach, x + reach, y + verticalReach, z + reach)
         // Resolve physics-body transforms on the worker's first tick, not on the detonation call stack.
-        val ships by lazy {
-            if (ValkyrienSkiesCompat.hasMod()) ValkyrienSkiesCompat.ShipTransformCache.create(level, aabb) else null
+        val platformBlocks by lazy {
+            MovingPlatformCompat.blockTransforms(level, aabb)
         }
         val random = level.random
         val startTick = level.gameTime
@@ -303,7 +303,7 @@ open class CustomExplosion(
                     if (blockDistanceSquared >= effectiveRadius * effectiveRadius) return@visit
                     val worldPos = BlockPos(sample.x, sample.y, sample.z)
                     if (!level.isInWorldBounds(worldPos)) return@visit
-                    val actualPos = ships?.toShipSpace(worldPos) ?: worldPos
+                    val actualPos = platformBlocks.toLocalBlock(worldPos) ?: worldPos
                     if (level.isOutsideBuildHeight(actualPos)) return@visit
                     // An explosion must not synchronously generate/load every chunk in a huge radius.
                     val cx = actualPos.x shr 4

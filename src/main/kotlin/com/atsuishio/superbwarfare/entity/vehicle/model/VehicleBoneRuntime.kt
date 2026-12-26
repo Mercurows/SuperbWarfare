@@ -1,23 +1,24 @@
 package com.atsuishio.superbwarfare.entity.vehicle.model
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.tools.camelToSnake
 import com.atsuishio.superbwarfare.client.model.entity.ClientVehicleSkeletonResources
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.ServerVehicleModelResources
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
+import com.atsuishio.superbwarfare.tools.camelToSnake
+import net.minecraft.util.Mth
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.phys.Vec3
-import net.minecraft.util.Mth
 import org.joml.Matrix3d
 import org.joml.Matrix4d
 import org.joml.Quaterniond
 import org.joml.Quaternionf
 import org.joml.Vector3d
+import java.lang.Math
 
 /** Per-entity gameplay skeleton. Neither a renderer nor a client-supplied muzzle transform is trusted. */
 class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
@@ -108,7 +109,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private fun pose(partialTick: Float): VehicleSkeleton? {
         val model = ensureLoaded() ?: return null
         val shipYaw = vehicle.vehicle?.let {
-            if (ValkyrienSkiesCompat.hasMod()) ValkyrienSkiesCompat.getShipYaw(it) else null
+            MovingPlatformCompat.platformYaw(it)
         } ?: 0f
         val sig = currentPoseSignature(partialTick) * 31L + java.lang.Float.floatToRawIntBits(shipYaw).toLong()
         val dynamicTimeDependent = hasDynamicChassisMotion()

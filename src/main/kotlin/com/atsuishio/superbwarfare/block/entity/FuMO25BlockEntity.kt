@@ -2,7 +2,7 @@ package com.atsuishio.superbwarfare.block.entity
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.block.FuMO25Block
-import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.init.ModBlockEntities
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.inventory.menu.FuMO25Menu
@@ -342,12 +342,10 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
         ) {
 
             val range = if (blockEntity.type == FuncType.WIDER) 2048 else 1024
-            val radarPos = if (!ValkyrienSkiesCompat.hasMod()) Vec3(pos.x + 0.5, pos.y + 2.5, pos.z + 0.5)
-            else ValkyrienSkiesCompat.toWorldSpace(
+            val radarPos = MovingPlatformCompat.toWorldSpace(
                 level, Vec3(pos.x + 0.5, pos.y + 2.5, pos.z + 0.5)
             )
-            val shipYaw = if (!ValkyrienSkiesCompat.hasMod()) 0.0
-            else ValkyrienSkiesCompat.getShipYaw(level, Vec3.atCenterOf(pos)) ?: 0.0
+            val shipYaw = MovingPlatformCompat.platformYaw(level, Vec3.atCenterOf(pos)) ?: 0.0
 
             val scanYaw = blockEntity.facingYaw + blockEntity.tick + shipYaw
             val sourceId = "block_${pos.x}_${pos.y}_${pos.z}"

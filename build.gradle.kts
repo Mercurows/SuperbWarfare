@@ -129,6 +129,14 @@ sourceSets.main.get().resources {
     exclude(".cache/**")
 }
 
+// Preserve the original local play setup without adding VS to normal builds or tests.
+val playRun = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("runClient", "runServer", "prepareClientRun", "prepareServerRun")
+}
+val devVS = providers.gradleProperty("devVS").orNull?.toBoolean() ?: playRun
+val devEureka = providers.gradleProperty("devEureka").orNull?.toBoolean()
+    ?: (playRun && !providers.gradleProperty("devVS").isPresent)
+
 repositories {
     val sparkCoreRepository = providers.gradleProperty("sparkCoreRepository").orNull
     if (sparkCoreRepository != null) {
@@ -210,7 +218,7 @@ repositories {
         name = "Kotlin for Forge"
         url = uri("https://thedarkcolour.github.io/KotlinForForge/")
     }
-    maven {
+    if (devVS || devEureka) maven {
         name = "Valkyrien Skies"
         url = uri("https://maven.valkyrienskies.org")
         content {
@@ -395,12 +403,11 @@ dependencies {
     modImplementation("curse.maven:selene-499980:6249659")
     modImplementation("curse.maven:create-power-loader-936020:6549987")
 
-    // vs（与 valkyrien-skies-258371:7906689 内嵌的 api-1.1.0+cf208d8b56.jar 保持一致）
-    compileOnly("org.valkyrienskies.core:api:1.1.0+cf208d8b56") {
-        exclude("org.joml", "joml")
+    // Optional development runs only. Eureka also requires VS.
+    if (devVS || devEureka) {
+        modRuntimeOnly("curse.maven:valkyrien-skies-258371:7906689")
+        if (devEureka) modRuntimeOnly("curse.maven:eureka-ships-654384:7979379")
     }
-    modImplementation("curse.maven:valkyrien-skies-258371:7906689")
-    modImplementation("curse.maven:eureka-ships-654384:7979379")
 }
 
 mixin {

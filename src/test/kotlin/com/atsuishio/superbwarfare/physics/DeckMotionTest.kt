@@ -11,6 +11,20 @@ class DeckMotionTest {
     private val up = Vec3(0.0, 1.0, 0.0)
     private val deck = DeckMotion(center, Vec3(8.0, 0.5, 3.0), up.scale(0.25))
 
+    @Test fun movingPlatformAcceptanceVectors() {
+        val forward = Vec3(0.0, 0.0, 1.0)
+        val translating = DeckMotion(center, forward.scale(20.0), Vec3.ZERO)
+        assertEquals(5.0, forward.scale(25.0).subtract(translating.velocityAt(center)).dot(forward))
+
+        val rotating = DeckMotion(center, Vec3.ZERO, up)
+        assertEquals(Vec3(0.0, 0.0, -10.0), rotating.velocityAt(center.add(10.0, 0.0, 0.0)))
+
+        val mixed = ContactSum()
+        mixed.add(up, 3.0, center, null)
+        mixed.add(up, 1.0, center, DeckMotion(center, forward.scale(10.0), Vec3.ZERO))
+        assertEquals(2.5, mixed.weightedVelocity(center).dot(forward) / mixed.impulseNs)
+    }
+
     @Test fun parkedAxlesFollowYawAndDrivingAddsRelativeSpeed() {
         val pending = ContactSum()
         val contact = ContactSum()
