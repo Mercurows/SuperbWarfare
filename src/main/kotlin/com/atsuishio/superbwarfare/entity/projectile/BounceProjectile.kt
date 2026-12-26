@@ -9,15 +9,45 @@ import net.minecraft.world.entity.MoverType
 import net.minecraft.world.entity.projectile.ThrowableItemProjectile
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
+import kotlin.math.round
 
 abstract class BounceProjectile : FastThrowableProjectile {
     constructor(type: EntityType<out ThrowableItemProjectile>, level: Level) : super(type, level)
     constructor(type: EntityType<out ThrowableItemProjectile>, x: Double, y: Double, z: Double, level: Level) : super(type, x, y, z, level)
     constructor(type: EntityType<out ThrowableItemProjectile>, shooter: Entity?, level: Level) : super(type, shooter, level)
 
-    override fun projectileMove(level: Level) {
-        // 客户端位置由 ClientMotionSyncMessage 每 tick 同步，不再自行推算
+    // 仅用于客户端模型，不能改变弹道、命中检测或同步的朝向。
+    var tumble = 0f
+        private set
+    var previousTumble = 0f
+        private set
+    var groundBlend = 0f
+        private set
+    var previousGroundBlend = 0f
+        private set
 
+    protected open fun isRestingOnGround() = onGround()
+
+    override fun tick() {
+        super.tick()
+        if (!level().isClientSide) return
+
+        previousTumble = tumble
+        previousGroundBlend = groundBlend
+        val grounded = isRestingOnGround()
+        groundBlend = if (grounded) 1f else 0f
+        val speed = deltaMovement.length().toFloat()
+        if (grounded && speed < STOP_SPEED) {
+            // 就近倒向两侧之一，限制每 tick 的回正角度，停稳后不再抖动。
+            val target = round(tumble / 180f) * 180f
+            tumble += (target - tumble).coerceIn(-22f, 22f)
+        } else {
+            val spin = if (grounded) speed * 90f else 7f + speed * 18f
+            tumble += spin.coerceAtMost(48f)
+        }
+    }
+
+    override fun projectileMove(level: Level) {
         val vec = this.deltaMovement
 
         // 更新朝向（在 deltaMovement 可能被 onHit/反弹 修改之后）

@@ -67,6 +67,8 @@ open class DecoyGrenadeEntity(type: EntityType<out DecoyGrenadeEntity>, level: L
         if (!settled) bounce(result.direction)
     }
 
+    override fun isRestingOnGround() = settled || super.isRestingOnGround()
+
     override fun projectileMove(level: Level) {
         if (settled) {
             deltaMovement = Vec3.ZERO
