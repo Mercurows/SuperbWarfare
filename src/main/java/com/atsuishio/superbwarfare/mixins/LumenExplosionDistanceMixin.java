@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.mixins;
 
-import com.atsuishio.superbwarfare.config.client.DisplayConfig;
 import com.kltyton.lumenfx.client.render.EffectMesh;
 import com.kltyton.lumenfx.client.simulation.budget.LumenDynamicLodPolicy.LodDistances;
 import com.kltyton.lumenfx.client.simulation.budget.LumenDynamicLodPolicy.Tier;
@@ -14,14 +13,14 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * LumenFX's frame extractor drops every standard effect mesh beyond its pressure-scaled far LOD
- * distance (128 blocks at most). Keep the LumenFX tiers for nearby meshes, but apply our client
- * setting to the shared LARGE/HUGE explosion material instead.
+ * distance (128 blocks at most). Keep nearby LOD tiers and match the explosion packet range
+ * for the shared LARGE/HUGE material.
  */
 @Pseudo
 @Mixin(targets = "com.kltyton.lumenfx.client.render.frame.VfxFrameExtractor", remap = false)
 abstract class LumenExplosionDistanceMixin {
     private static final ResourceLocation SUPERB_WARFARE_EXPLOSION_SHADER =
-            new ResourceLocation("superbwarfare", "effects/lumen_explosion");
+            new ResourceLocation("superbwarfare", "effects/classic_explosion");
 
     /*
      * VfxFrameExtractor feeds this value both to evaluateLod() and to its overdraw estimate.
@@ -44,7 +43,7 @@ abstract class LumenExplosionDistanceMixin {
 
         // 32^2 is within the smallest far LOD distance LumenFX can produce (128 * 0.25).
         // It keeps the mesh visible without inflating the overdraw estimate (which stays at its
-        // 0.01 floor for 176 instances).
+        // 0.01 floor for a full burst).
         return 1024.0;
     }
 }

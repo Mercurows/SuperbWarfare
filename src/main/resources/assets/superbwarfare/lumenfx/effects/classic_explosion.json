@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "materials": {
+    "particles": {
+      "vertex_material": "superbwarfare:effects/classic_explosion",
+      "fragment_shader": "superbwarfare:effects/classic_explosion",
+      "textures": {
+        "ParticleSheet": "superbwarfare:textures/vfx/classic_particles.png",
+        "FrameBounds": "superbwarfare:textures/vfx/classic_frames.png"
+      },
+      "parameters": [0, 1, 16777215, 16777215],
+      "maximum_vertex_displacement": 128,
+      "previous_clock": false,
+      "depth_projection": true,
+      "scene_depth": true,
+      "blend": "premultiplied",
+      "depth_test": true,
+      "depth_write": false,
+      "cull": false
+    }
+  },
+  "emitters": [
+    {
+      "name": "classic_particles",
+      "renderer": "sprite",
+      "material": "particles",
+      "local_space": true,
+      "duration": 7,
+      "loop": false,
+      "max_particles": 345,
+      "rate": 0,
+      "bursts": [{ "time": 0, "count": 345 }],
+      "lifetime": 7,
+      "width": 1,
+      "height": 1,
+      "color": [1, 1, 1, 1]
+    }
+  ]
+}

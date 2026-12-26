@@ -34,12 +34,9 @@ data class ExplosionParticleMessage(
         val level = player.level()
         val pos = Vec3(x, y, z)
 
-        // LumenFX emits its own moving light from the fireball animation clock.
-        if (type != ParticleTool.ParticleType.LARGE && type != ParticleTool.ParticleType.HUGE) {
-            val flashScale = 0.75f + ThreadLocalRandom.current().nextFloat() * 0.50f
-            val flashRadius = (type.baseFlashRadius * flashScale).coerceAtLeast(1.5f)
-            ProjectileLightHelper.emitExplosionFlashDirect(level, pos, flashRadius)
-        }
+        val flashScale = 0.75f + ThreadLocalRandom.current().nextFloat() * 0.50f
+        val flashRadius = (type.baseFlashRadius * flashScale).coerceAtLeast(1.5f)
+        ProjectileLightHelper.emitExplosionFlashDirect(level, pos, flashRadius)
         ParticleTool.spawnExplosionParticlesClient(type, level, pos)
     }
 

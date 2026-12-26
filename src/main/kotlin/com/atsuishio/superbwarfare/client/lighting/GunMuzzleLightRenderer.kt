@@ -69,7 +69,7 @@ object GunMuzzleLightRenderer {
         val worldView = Matrix4f(view)
         val state = if (shaderPack) ShaderCompat.getPostProcessWorldState() else null
         val worldProjection = state?.first ?: Matrix4f(projection)
-        // Update burst illumination before collecting lights, even when lighting is disabled.
+        // Explosion sprites still render when dynamic lighting is disabled.
         LumenExplosionFx.prepare(worldView, worldProjection)
         if (!DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() || ScopeThermalRenderer.isFullScreenActive() ||
             main.width <= 0 || main.height <= 0 || (shaderPack && (state == null || !GL11.glIsTexture(state.second)))) {

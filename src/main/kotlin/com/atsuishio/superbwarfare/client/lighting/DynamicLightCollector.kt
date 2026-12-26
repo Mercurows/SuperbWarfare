@@ -1,8 +1,6 @@
 package com.atsuishio.superbwarfare.client.lighting
 
-import com.atsuishio.superbwarfare.client.renderer.special.LumenExplosionFx
 import net.minecraft.client.Minecraft
-import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import org.joml.FrustumIntersection
 import org.joml.Matrix4f
@@ -30,7 +28,6 @@ internal object DynamicLightCollector {
         val distance = mc.options.renderDistance().get() * 16.0
         val draws = ArrayList<LightDraw>()
         val frustum = FrustumIntersection(Matrix4f(projection).mul(view))
-        val fireLights = LumenExplosionFx.fireLights
 
         fun submit(light: GunMuzzleLightHandler.Light) {
             val strength = light.intensity(time)
@@ -50,12 +47,7 @@ internal object DynamicLightCollector {
         }
         for (light in FlashlightHandler.visibleLights()) submit(light)
         for (light in GunMuzzleLightHandler.visibleLights()) submit(light)
-        for (light in WorldLightHandler.visibleLights()) {
-            // Projectile removal can also emit a one-shot flash at the same block.
-            if (light.sourceKey is BlockPos && light.sourceKey in fireLights) continue
-            submit(light)
-        }
-        for (light in fireLights.values) submit(light)
+        for (light in WorldLightHandler.visibleLights()) submit(light)
         if (draws.size > MAX_SINGLE_PASS_LIGHTS) {
             // 百车同时开火/爆炸时按视觉权重截取单 Pass 最显著的 64 盏光源，杜绝多批次全屏 Overdraw 掉帧
             draws.sortByDescending { d ->
