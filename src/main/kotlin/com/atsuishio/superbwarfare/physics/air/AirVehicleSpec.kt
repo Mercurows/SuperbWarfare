@@ -104,7 +104,6 @@ data class AirCraftAeroSpec(
     val liftSpeedMul: Double,
     val speedRate: Double,
     val resistanceMul: Double,
-    val hasStukaSound: Boolean,
     val fuselageDragCoeff: Vec3,
     val weathervaneYawGain: Double,
     val angularDampingPerS: Vec3,

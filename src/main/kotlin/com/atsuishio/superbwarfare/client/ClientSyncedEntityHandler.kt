@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client
 
-import com.atsuishio.superbwarfare.client.sound.VehicleSoundInstance
 import com.atsuishio.superbwarfare.config.server.SyncConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -114,20 +113,6 @@ object ClientSyncedEntityHandler {
             }
             pool.values.removeIf { it.isEmpty() }
         }
-        // 清理假实体引擎音效：移除已不在 SYNCED_WORLD_RENDER 中的实体的音效
-        val activeIds = SYNCED_WORLD_RENDER.keys.map { it.id }.toSet()
-        phantomEngineSounds.entries.removeIf { (id, sound) ->
-            if (id !in activeIds) {
-                mc.soundManager.stop(sound)
-                true
-            } else false
-        }
-        phantomStukaSounds.entries.removeIf { (id, sound) ->
-            if (id !in activeIds) {
-                mc.soundManager.stop(sound)
-                true
-            } else false
-        }
     }
 
     /**
@@ -178,14 +163,8 @@ object ClientSyncedEntityHandler {
             val key = SyncedKey(dim, syncedEntity.id)
             if (syncedEntity.removed) {
                 SYNCED_WORLD_RENDER.remove(key)
-                phantomEngineSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                phantomStukaSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
                 continue
             }
-
-            // 若真实实体已被服务端通过原版路径同步到客户端，
-            // 假实体本身保留在 SYNCED_WORLD_RENDER 中（供 IFF / 战术地图使用），仅停止假实体引擎音效
-            val realEntityExists = level.getEntity(syncedEntity.id) != null
 
             val existedEntry = SYNCED_WORLD_RENDER[key]
             val vel = if (existedEntry != null) {
@@ -343,12 +322,6 @@ object ClientSyncedEntityHandler {
 
     @JvmField
     val SYNCED_RADARS = ConcurrentHashMap<SyncedKey, SyncedRadar>()
-
-    /** 超视距假实体的引擎音效实例，key 为 entityId */
-    private val phantomEngineSounds = ConcurrentHashMap<Int, VehicleSoundInstance>()
-
-    /** 超视距假实体的斯图卡尖啸音效实例，key 为 entityId */
-    private val phantomStukaSounds = ConcurrentHashMap<Int, VehicleSoundInstance>()
 
     @JvmStatic
     fun syncRadars(dim: ResourceLocation, radars: List<RadarSyncMessage.SyncedRadar>) {

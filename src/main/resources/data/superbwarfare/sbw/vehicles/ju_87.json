@@ -286,11 +286,11 @@
     "SpeedRate": 0.7,
     "Resistance": 1.2,
     "HasGear": false,
-    "HasStukaSound": true,
     "EngineStartSound": "superbwarfare:kv_16_engine_start",
     "EngineSoundVolume": 0.8
   },
   "EngineSound": "superbwarfare:ju_87_engine",
+  "DiveSound": "superbwarfare:stuka",
   "Turrets": [
     {
       "Id": "main",

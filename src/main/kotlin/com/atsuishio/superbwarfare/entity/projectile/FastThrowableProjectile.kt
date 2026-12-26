@@ -17,6 +17,7 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.item.weapon.BeastItem.Companion.beastKill
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
 import com.atsuishio.superbwarfare.network.message.receive.MissileTrailParticleMessage
+import com.atsuishio.superbwarfare.sound.SpatialSound
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.tools.VectorTool.isInLiquid
 import com.atsuishio.superbwarfare.world.phys.ExtendedEntityRayTraceResult
@@ -167,8 +168,6 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
     override fun setSafeTicks(value: Int) {
         safeTicksValue = value
     }
-
-    private var isFastMoving = false
 
     var exploded: Boolean = false
 
@@ -382,11 +381,12 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
             this.discard()
         }
 
-        if (!this.isFastMoving && this.isFastMoving() && this.level().isClientSide) {
-            playFlySound.accept(this)
-            playNearFlySound.accept(this)
+        if (level().isClientSide) {
+            val sound = getSound()
+            val flying = sound != SoundEvents.EMPTY && isFastMoving()
+            val volume = if (flying) (getVolume() * 0.1 * deltaMovement.length()).coerceIn(0.0, 1.5) else 0.0
+            SpatialSound.loopWhile(this, "fly", sound, flying, volume = volume.toFloat() * 3f)
         }
-        this.isFastMoving = this.isFastMoving()
 
         updateManualTickRegistration()
 
@@ -1044,9 +1044,6 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
 
         /** 分裂次数上限：产物是按个数成倍增长的，层级太深会瞬间堆出成百上千个实体 */
         private const val MAX_SPLIT_COUNT = 3
-
-        var playFlySound: Consumer<FastThrowableProjectile> = Consumer { }
-        var playNearFlySound: Consumer<FastThrowableProjectile> = Consumer { }
 
         // ─────────────────────────────────────────────────────────────
         //  手动 tick 注册表（服务端）

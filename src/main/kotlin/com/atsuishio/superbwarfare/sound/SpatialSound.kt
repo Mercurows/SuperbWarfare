@@ -74,18 +74,23 @@ class SpatialSound private constructor(
         @JvmStatic fun at(level: Level, pos: Vec3, sound: Holder<SoundEvent>) = at(level, pos, sound.value())
         @JvmStatic fun at(level: Level, x: Double, y: Double, z: Double, sound: SoundEvent) = at(level, Vec3(x, y, z), sound)
 
+        fun stopLoop(entity: Entity, slot: String) {
+            SpatialAudio.slot(entity, slot)?.stopped = true
+        }
+
         /** Safe to call every tick. A slot belongs to one entity, not to the sound resource. */
         @JvmStatic @JvmOverloads
-        fun loopWhile(entity: Entity, slot: String, sound: SoundEvent, active: Boolean, range: Number,
-                      category: SoundSource = SoundSource.AMBIENT, volume: Float = 1f) {
+        fun loopWhile(entity: Entity, slot: String, sound: SoundEvent, active: Boolean, range: Number? = null,
+                      category: SoundSource = SoundSource.AMBIENT, volume: Float = 1f, pitch: Float = 1f) {
             val current = SpatialAudio.slot(entity, slot)
             if (active && current != null && !current.stopped && current.settings.sound == sound.location &&
-                current.settings.category == category && current.settings.range == range.toFloat().coerceAtMost(4096f)) {
-                current.updateMix(volume)
+                current.settings.category == category && (range == null || current.settings.range == range.toFloat().coerceAtMost(4096f))) {
+                current.updateMix(volume, pitch)
                 return
             }
             current?.stopped = true
-            if (active) follow(entity, sound).range(range).volume(volume).source(category).loop().start(slot)
+            if (active) follow(entity, sound).range(range ?: SpatialAudio.loopRange(entity, sound))
+                .volume(volume).pitch(pitch).source(category).loop().start(slot)
         }
     }
 }

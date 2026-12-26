@@ -53,7 +53,6 @@ data class AirResolverSource(
     val resistance: Double = 1.0,
     val clampPitchDeg: Double = 514.0,
     val clampRollDeg: Double = 514.0,
-    val hasStukaSound: Boolean = false,
     val maxBackwardSpeedRate: Double = 0.6,
     val maxUpSpeedRate: Double = 0.5,
     val maxDownSpeedRate: Double = 0.5,
@@ -128,7 +127,6 @@ object AirVehicleSpecResolver {
                 resistance = num("Resistance", 1.0),
                 clampPitchDeg = num("ClampPitch", defaultClamp),
                 clampRollDeg = num("ClampRoll", defaultClamp),
-                hasStukaSound = bool("HasStukaSound", false),
                 maxBackwardSpeedRate = num("MaxBackwardSpeedRate", 0.6),
                 maxUpSpeedRate = num("MaxUpSpeedRate", 0.5),
                 maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
@@ -787,7 +785,6 @@ object AirVehicleSpecResolver {
             liftSpeedMul = liftSpeedMul,
             speedRate = speedRate,
             resistanceMul = resistanceMul,
-            hasStukaSound = source.hasStukaSound,
             fuselageDragCoeff = dragArea,
             weathervaneYawGain = if (kind == AirCraftKind.HELICOPTER) 0.42 else 0.78,
             angularDampingPerS = if (kind == AirCraftKind.HELICOPTER) {
