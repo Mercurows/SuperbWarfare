@@ -25,6 +25,7 @@ internal class VSPlatformSource(private val level: ServerLevel, private val vs: 
     private var generation = 0L
     private var revision = 0L
     private var warnedScale = false
+    private val diagnostics = java.lang.Boolean.getBoolean("sbw.platform.diagnostics")
 
     private fun Vector3dc.mc() = Vec3(x(), y(), z())
 
@@ -43,6 +44,12 @@ internal class VSPlatformSource(private val level: ServerLevel, private val vs: 
         val omega = vs.omega(ship) ?: return null
         val q = transform.getNormalizedRotation(Quaterniond())
         if (!center.isFinite || !velocity.isFinite || !omega.isFinite || !q.isFinite) return null
+        // Sample the authoritative heading before proxy interpolation or client camera motion.
+        if (diagnostics) {
+            val forward = q.transform(Vector3d(0.0, 0.0, 1.0))
+            LogUtils.getLogger().info("VS ship={} tick={} headingDeg={} omegaY={}", id, sequence,
+                Math.toDegrees(kotlin.math.atan2(forward.x, forward.z)), omega.y())
+        }
         val life = lives[id]?.takeIf { it.ship.get() === ship } ?: Life(WeakReference(ship),
             PlatformKey(dimension, id, ++generation)).also { lives[id] = it }
         return PlatformFrame(life.key, sequence, sequence * 0.05, false, pivot.mc(), center.mc(),

@@ -4,6 +4,7 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.DataLoader
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
@@ -11,17 +12,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
-import com.atsuishio.superbwarfare.physics.air.AirControlInput
-import com.atsuishio.superbwarfare.physics.air.AirCraftKind
-import com.atsuishio.superbwarfare.physics.air.AirFlightDynamics
-import com.atsuishio.superbwarfare.physics.air.AirStepContext
-import com.atsuishio.superbwarfare.physics.air.AirWrenchOutput
-import com.atsuishio.superbwarfare.physics.air.AirshipDynamics
-import com.atsuishio.superbwarfare.physics.air.DroneDynamics
-import com.atsuishio.superbwarfare.physics.air.FixedWingDynamics
-import com.atsuishio.superbwarfare.physics.air.FlightControlScheme
-import com.atsuishio.superbwarfare.physics.air.HelicopterDynamics
-import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
+import com.atsuishio.superbwarfare.physics.air.*
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
@@ -178,6 +169,7 @@ internal class AirFlightModule(
     private val tmpInvQuat = Quaternionf()
     private val tmpVel = Vector3f()
     private val tmpAngVel = Vector3f()
+    private val tmpGearAngular = Vec3d()
     private val tmpGravity = Vector3f()
     private val tmpInvInertia = Vector3f()
     private val tmpJmeForce = Vector3f()
@@ -395,7 +387,7 @@ internal class AirFlightModule(
                     gearUp = gearUpCommanded,
                     steerRight = if (manualFlightLayout) requestedYawStick else requestedStrafeRight + requestedYawStick * 0.5,
                     brake = requestedBrake || (grounded && fpvThrottleDownHeld && requestedPowerNorm <= 0.05),
-                    parkingBrake = grounded && !engineActive && latestAirspeedMps < 0.5f,
+                    parkingBrake = grounded && !engineActive,
                 )
             }
             else -> {
@@ -855,7 +847,15 @@ internal class AirFlightModule(
         stepContext.worldVelocity.set(tmpVel.x, tmpVel.y, tmpVel.z)
         stepContext.worldAngularVelocity.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z)
         stepContext.localVelocity.set(tmpVel.x, tmpVel.y, tmpVel.z).rotate(tmpInvQuat)
-        stepContext.localAngularVelocity.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z).rotate(tmpInvQuat)
+        // Grounded fixed-wing rate control follows the supporting surface. Keep airspeed
+        // and world angular velocity intact for aerodynamics and flight telemetry.
+        if (kind == AirCraftKind.FIXED_WING && gearGrounded) {
+            val rate = MovingPlatformCompat.relativeAngular(hull, tmpGearAngular)
+            stepContext.localAngularVelocity.set(rate.x.toFloat(), rate.y.toFloat(), rate.z.toFloat())
+        } else {
+            stepContext.localAngularVelocity.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z)
+        }
+        stepContext.localAngularVelocity.rotate(tmpInvQuat)
         stepContext.grounded = groundedNow
         stepContext.weightOnWheelsRatio = landingGear?.weightOnWheelsRatio ?: if (groundedNow) 1.0 else 0.0
         stepContext.gearDeploy = landingGear?.gearDeploy ?: 1.0
