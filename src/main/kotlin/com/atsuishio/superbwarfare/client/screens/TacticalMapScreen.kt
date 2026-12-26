@@ -308,21 +308,6 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
         if (::contextMenu.isInitialized) contextMenu.editBoxTick()
 
         val player = localPlayer ?: return
-        val level = player.level()
-
-        // 从磁盘加载待处理的区块，按距离玩家最近优先
-        TacticalMapCache.processPendingChunks(viewBlockX, viewBlockZ, 512)
-
-        TacticalMapCache.processChunkUpdates(level, viewBlockX, viewBlockZ)
-
-        // Periodic rescan: re-sample nearby chunks to catch block changes
-        TacticalMapCache.periodicRescan(level, viewBlockX, viewBlockZ)
-
-        // Upload dirty tile textures every tick so center-out loading is visible
-        TacticalMapCache.uploadDirtyTextures()
-
-        // Async disk flush (batched every 5s, avoids per-chunk read-modify-write)
-        TacticalMapCache.flushPendingDiskWritesIfNeeded()
 
         if (!markersLoaded) {
             loadMarkers()
@@ -833,7 +818,7 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
                 radius.coerceAtLeast(lodSize), factor
             )
             for (lodTile in lodTiles) {
-                val texLoc = TacticalMapCache.getLodTileTexture(lodTile.factor, lodTile.rx, lodTile.rz)
+                val texLoc = TacticalMapCache.getLodTileTexture(lodTile.factor, lodTile.rx, lodTile.rz) ?: continue
 
                 val wx = lodTile.rx * lodSize
                 val wz = lodTile.rz * lodSize
