@@ -1,5 +1,4 @@
 {
-  "HideForTurretControllerWhileZooming": true,
   "Animation": "superbwarfare:animations/bedrock/vehicle/lav_150.animation.json",
   "Models": [
     {
