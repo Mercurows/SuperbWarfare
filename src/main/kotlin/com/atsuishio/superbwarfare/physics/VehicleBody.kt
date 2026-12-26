@@ -12,6 +12,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.PPhase
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
@@ -99,6 +100,7 @@ internal class VehicleBody private constructor(
 
     @Volatile
     private var disposalSubscriptions: List<Subscription> = emptyList()
+    private var assemblyRadius = 0.0
 
     /** 串行化游戏线程关闭操作与物理线程挂接发布。 */
     private val lifecycleLock = Any()
@@ -182,6 +184,8 @@ internal class VehicleBody private constructor(
                 for (m in modules) addAll(m.extraTerrainBoxes())
             }
             val allSpheres = modules.flatMap { it.extraTerrainSpheres() }
+            assemblyRadius = maxOf(allBoxes.maxOfOrNull { it.center.length() + it.halfExtents.length() } ?: 0.0,
+                allSpheres.maxOfOrNull { it.centerLocal.length() + it.radiusM } ?: 0.0)
             val padXZ = modules.maxOfOrNull { it.terrainPadXZ() } ?: 0.5
             val padY = modules.maxOfOrNull { it.terrainPadY() } ?: 1.0
             val builtProbes = NativeBodyBuilder.buildTerrainProbes(
@@ -272,6 +276,9 @@ internal class VehicleBody private constructor(
                     frame = 0L,
                     fallback = sample,
                 )
+                if (groundModule != null || landingGearModule != null) {
+                    MovingPlatformCompat.attach(level, physics, this, built.attachOrderBodies, assemblyRadius)
+                }
                 synchronized(lifecycleLock) {
                     if (!closed) {
                         attached = true
@@ -470,13 +477,15 @@ internal class VehicleBody private constructor(
         stepSeconds: Float,
     ) {
         if (closed) return
+        MovingPlatformCompat.afterSolve(assembly.hull)
         var anyModuleGrounded = false
         for (module in modules) {
             if (module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)) {
                 anyModuleGrounded = true
             }
         }
-        val grounded = anyModuleGrounded || assembly.hull.isColliding || !assembly.hull.isActive
+        val grounded = anyModuleGrounded || MovingPlatformCompat.grounded(assembly.hull,
+            assembly.hull.isColliding || !assembly.hull.isActive)
         sample = NativeBodyBuilder.sampleHullRoot(
             hull = assembly.hull,
             hullPlan = hullPlan,
@@ -515,6 +524,7 @@ internal class VehicleBody private constructor(
         if (disposalSubscriptions === subscriptions) disposalSubscriptions = emptyList()
         try {
             val world = physics.world
+            MovingPlatformCompat.detach(ownedLevel, this)
             for (joint in assembly.detachOrderJoints) {
                 if (world.contains(joint)) world.removeJoint(joint)
             }

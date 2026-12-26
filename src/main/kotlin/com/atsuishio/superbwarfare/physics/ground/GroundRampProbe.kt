@@ -2,17 +2,14 @@ package com.atsuishio.superbwarfare.physics.ground
 
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.physics.NativeHullPlan
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.simsilica.mathd.Vec3d
 import net.minecraft.core.BlockPos
 import org.joml.Vector3d
-import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
+import kotlin.math.*
 
 /** Vertical clearance missing at the leading and trailing contact patches, in metres. */
 internal data class RampClearance(val leading: Double, val trailing: Double, val continuous: Boolean) {
@@ -72,9 +69,13 @@ internal class GroundRampProbe(
             a.body.getPhysicsLocationDp(start)
             b.body.getPhysicsLocationDp(end)
             val path = RampPath(start.x, start.y - a.radius, start.z, end.x, end.y - b.radius, end.z)
-            val result = path.scan(reach, speed, stepHeight.toDouble()) { x, y, z ->
+            val terrain = { x: Int, y: Int, z: Int ->
                 samples.applyAsDouble(block.set(x, y, z))
             }
+            val ground = path.scan(reach, speed, stepHeight.toDouble(), terrain)
+            val moving = MovingPlatformCompat.ramp(a.body, start, end, a.radius, b.radius,
+                reach, speed, stepHeight.toDouble(), terrain, path.crests)
+            val result = moving ?: ground
             lane.crests = path.crests
             if (result != null) {
                 best = if (best == null) result else RampClearance(max(best.leading, result.leading),

@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.air.GearWheelRole
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact
@@ -75,7 +76,7 @@ internal class LandingGearModule(
     var latestCompressions: List<Float> = List(plan.gearWheels.size) { 0f }
         private set
 
-    private val tmpVel = Vector3f()
+    private val tmpVel = Vec3d()
     private val tmpHullPos = Vec3d()
     private val tmpWheelPos = Vec3d()
     private val tmpHullRot = com.jme3.math.Quaternion()
@@ -194,7 +195,7 @@ internal class LandingGearModule(
         var groundedCount = 0
         val compressions = ArrayList<Float>(activeRigs.size)
         for (rig in activeRigs) {
-            val wheelGrounded = rig.collisionEnabled && (
+            val wheelGrounded = rig.collisionEnabled && MovingPlatformCompat.grounded(rig.body,
                 rig.terrainContact.grounded || rig.body.isColliding || (!rig.body.isActive && gearDeploy >= 0.5)
                 )
             if (wheelGrounded) groundedCount++
@@ -275,7 +276,7 @@ internal class LandingGearModule(
 
         if (!hull.isActive && parkingBrakeActive) return
 
-        hull.getLinearVelocity(tmpVel)
+        MovingPlatformCompat.relativeLinear(hull, tmpVel)
         val speedMps = tmpVel.length().toDouble()
         // 高速滑跑自动衰减前/尾轮转向角，保证跑道加速方向稳定不甩尾。
         val speedSteerScale = (1.0 / (1.0 + speedMps * 0.085)).coerceIn(0.18, 1.0)
