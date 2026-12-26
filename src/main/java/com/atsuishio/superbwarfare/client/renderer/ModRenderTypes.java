@@ -16,6 +16,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.event.RegisterShadersEvent;
 
 import java.io.IOException;
+import java.util.OptionalDouble;
 import java.util.function.Function;
 
 public class ModRenderTypes extends RenderType {
@@ -310,6 +311,15 @@ public class ModRenderTypes extends RenderType {
         return RenderType.create("tow_chain", DefaultVertexFormat.POSITION_COLOR_TEX,
                 mode, 4096, false, mode == VertexFormat.Mode.TRIANGLE_STRIP, state);
     }
+
+    public static final RenderType CONTAINER_OUTLINE = create("container_outline",
+            DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536, false, false,
+            CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LINES_SHADER)
+                    .setLineState(new LineStateShard(OptionalDouble.of(7.0)))
+                    .setCullState(NO_CULL)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
 
     public static final RenderType BLOCK_OVERLAY = create("block_overlay",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 256, false, false,

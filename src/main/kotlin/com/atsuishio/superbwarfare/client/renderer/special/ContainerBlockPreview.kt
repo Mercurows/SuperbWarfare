@@ -7,7 +7,9 @@ import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
-import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.LevelRenderer
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import net.minecraftforge.api.distmarker.Dist
@@ -40,78 +42,30 @@ object ContainerBlockPreview {
 
         // 获取集装箱
         val blockEntity = level.getBlockEntity(result.blockPos)
-        if (blockEntity !is ContainerBlockEntity) return
+        if (blockEntity !is ContainerBlockEntity || blockEntity.blockState.getValue(ContainerBlock.OPENED)) return
 
         // 获取实体信息
         val entityType = blockEntity.entityType ?: return
         val entityTag = blockEntity.entityTag
 
-        // 安全空间 = 载具真正部署后的动态包围盒向外取整，方向取集装箱实际朝向。
+        // 安全空间 = 载具真正部署后的动态包围盒向外取整，方向取集装箱实际朝向
         val space = ContainerSpace.compute(level, blockEntity.blockPos, entityType, entityTag, blockEntity.blockState.getValue(ContainerBlock.FACING))
             ?: return
 
-        val poseStack = event.poseStack
-        poseStack.pushPose()
-        val pos = blockEntity.blockPos
-        val view = mc.gameRenderer.mainCamera.position
-        // 相机相对坐标：顶点直接用世界坐标即可。
-        poseStack.translate(-view.x, -view.y, -view.z)
+        val bounds = space.blockBounds
+        val canOpen = ContainerSpace.hasEnoughSpace(level, blockEntity.blockPos, space)
+        val occupied = canOpen && level.getEntitiesOfClass(LivingEntity::class.java, bounds) {
+            it.isAlive && !it.isSpectator && it !is ArmorStand
+        }.isNotEmpty()
 
-        // 预览框与空间检查用的是同一组方块：从最小方块到最大方块的外边界。
-        val aabb = space.blockBounds
-        val startX = aabb.minX.toFloat() - 0.001f
-        val startY = aabb.minY.toFloat() - 0.001f
-        val startZ = aabb.minZ.toFloat() - 0.001f
-        val endX = aabb.maxX.toFloat() + 0.001f
-        val endY = aabb.maxY.toFloat() + 0.001f
-        val endZ = aabb.maxZ.toFloat() + 0.001f
+        val red = if (!canOpen || occupied) 1f else 0f
+        val green = if (canOpen) 1f else 0f
 
-        val hasEnoughSpace = ContainerSpace.hasEnoughSpace(level, pos, space)
-
-        val red = if (hasEnoughSpace) 0 else 1
-        val green = 1 - red
-        val blue = 0.0f
-        val alpha = 0.2f
-
-        val builder = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(ModRenderTypes.BLOCK_OVERLAY)
-        val m4f = poseStack.last().pose()
-
-        // east
-        builder.vertex(m4f, startX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        // west
-        builder.vertex(m4f, startX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        // south
-        builder.vertex(m4f, endX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        // north
-        builder.vertex(m4f, startX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        // top
-        builder.vertex(m4f, startX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, endY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        // bottom
-        builder.vertex(m4f, startX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, startY, startZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, endX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-        builder.vertex(m4f, startX, startY, endZ).color(red.toFloat(), green.toFloat(), blue, alpha).endVertex()
-
-        poseStack.popPose()
+        val camera = event.camera.position
+        val outline = bounds.inflate(0.002).move(-camera.x, -camera.y, -camera.z)
+        val buffers = mc.renderBuffers().bufferSource()
+        val lines = ModRenderTypes.CONTAINER_OUTLINE
+        LevelRenderer.renderLineBox(event.poseStack, buffers.getBuffer(lines), outline, red, green, 0f, 1f)
+        buffers.endBatch(lines)
     }
 }
