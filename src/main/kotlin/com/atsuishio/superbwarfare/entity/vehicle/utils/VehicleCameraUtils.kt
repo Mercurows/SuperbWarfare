@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.entity.GunMountPose
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
@@ -231,7 +232,9 @@ object VehicleCameraUtils {
     }
 
     private fun getShipYaw(vehicle: VehicleEntity): Float {
-        return 0f
+        return vehicle.vehicle?.let {
+            MovingPlatformCompat.platformYaw(it)
+        } ?: 0f
     }
 
     internal fun resolveBoneAnchor(instance: VehicleModelInstance, boneNames: List<String>): BoneAnchor? {

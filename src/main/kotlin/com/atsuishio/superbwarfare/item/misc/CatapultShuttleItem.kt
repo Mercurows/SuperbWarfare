@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.LiquidBlock
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.level.gameevent.GameEvent
 import net.minecraft.world.phys.HitResult
-import net.minecraft.world.phys.Vec3
 import kotlin.math.atan2
 
 @RegistryName("catapult_shuttle")
@@ -110,7 +109,9 @@ open class CatapultShuttleItem : AbstractDeployerItem(Properties().rarity(Rarity
 
     private fun getWorldYRot(level: Level, pos: BlockPos, blockstate: BlockState): Float {
         val facing = blockstate.getValue(AircraftCatapultBlock.FACING)
-        val localDir = Vec3(facing.stepX.toDouble(), 0.0, facing.stepZ.toDouble())
-        return Math.toDegrees(atan2(localDir.x, localDir.z)).toFloat()
+        val stepX = facing.stepX.toDouble()
+        val stepZ = facing.stepZ.toDouble()
+
+        return Math.toDegrees(atan2(stepX, stepZ)).toFloat()
     }
 }

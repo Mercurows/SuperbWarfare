@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.projectile
 
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.living.DPSGeneratorEntity
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
@@ -336,6 +337,33 @@ interface IAdvancedHitDetection {
             // 1. Vanilla ray trace against world blocks
             val vanillaHit = rayTraceVanillaBlocks(world, context, ignorePredicate)
 
+            // 2. Check for moving platform block hits (closer hit wins)
+            val shipHit = MovingPlatformCompat.rayTraceBlocks(
+                world, context.from, context.to, ignorePredicate
+            )
+
+            if (shipHit != null) {
+                val (shipHitPos, _) = shipHit
+                val shipDistSqr = context.from.distanceToSqr(shipHitPos)
+                val vanillaDistSqr = if (vanillaHit.type != HitResult.Type.MISS)
+                    context.from.distanceToSqr(vanillaHit.location)
+                else
+                    Double.MAX_VALUE
+
+                if (shipDistSqr < vanillaDistSqr) {
+                    val dir = context.from.subtract(shipHitPos)
+                    // 使用投射物当前坐标作为 blockPos，避免船舶投影坐标（可能处于极远的区块分配位置）
+                    // 导致爆炸/方块破坏发生在错误的世界坐标
+                    val projectileBlockPos = BlockPos.containing(context.from)
+                    return BlockHitResult(
+                        shipHitPos,
+                        Direction.getNearest(dir.x, dir.y, dir.z),
+                        projectileBlockPos,
+                        false
+                    )
+                }
+            }
+
             return vanillaHit
         }
 
@@ -372,7 +400,7 @@ interface IAdvancedHitDetection {
                 }
             )
 
-            val shipHit = null
+            val shipHit = MovingPlatformCompat.rayTraceBlocks(world, context.from, context.to, ignorePredicate)
 
             return Pair(
                 applyShipHit(context, vanillaResult.first, shipHit),

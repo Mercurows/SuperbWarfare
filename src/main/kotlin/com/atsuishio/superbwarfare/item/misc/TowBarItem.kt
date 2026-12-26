@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.item.misc
 
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -234,10 +235,11 @@ open class TowBarItem : Item(Properties().stacksTo(1)), IVehicleInteract {
             }
         }
 
-        val shuttleWorldPos = shuttle.position()
+        // Distance check — use world-space shuttle position on moving platforms
+        val shuttleWorldPos = MovingPlatformCompat.toWorldSpace(shuttle)
 
         // Don't allow connecting if target is in front of the shuttle
-        val worldLookAngle = shuttle.lookAngle
+        val worldLookAngle = MovingPlatformCompat.toWorldDirection(shuttle, shuttle.lookAngle)
         if (shuttleWorldPos.vectorTo(targetEntity.position()).dot(worldLookAngle) > 0) {
             player.displayClientMessage(
                 Component.translatable("tips.superbwarfare.tow_bar.target_in_front")

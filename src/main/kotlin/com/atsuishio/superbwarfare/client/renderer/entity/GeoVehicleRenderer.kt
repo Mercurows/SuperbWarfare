@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.client.model.entity.VehicleModelBoneGroups
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.renderer.TextureBrightnessHandler
 import com.atsuishio.superbwarfare.client.vehicle.VehicleBoneSyncClient
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.SeatInfo
@@ -555,7 +556,9 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             boneGroups.rightWheelsTurn.forEach { applyWheel(it, WheelSide.RIGHT, rightSuspensionOffset, rightWheelRot, true) }
         }
 
-        val shipYaw = 0f
+        val shipYaw = entity.vehicle?.let {
+            MovingPlatformCompat.platformYaw(it)
+        } ?: 0f
 
         // 当前本地玩家按模式（第一人称 / 瞄准）分别取需要隐藏的炮塔；同时满足时取并集
         val hiddenTurretIds = run {

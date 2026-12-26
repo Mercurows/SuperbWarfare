@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.clothconfig.ClothConfigHelper
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.compat.tacz.TACZGunEventHandler
 import com.atsuishio.superbwarfare.config.CLIENT_CONFIG
 import com.atsuishio.superbwarfare.config.COMMON_CONFIG
@@ -132,6 +133,7 @@ class Mod(bus: IEventBus, container: ModContainer) {
     }
 
     private fun onCommonSetup(bus: IEventBus, event: FMLCommonSetupEvent) {
+        event.enqueueWork { MovingPlatformCompat.initialize() }
         bus.post(RegisterContainersEvent())
         event.enqueueWork { ModLoader.postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }

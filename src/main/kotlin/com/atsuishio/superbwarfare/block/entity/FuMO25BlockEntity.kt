@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.block.entity
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.block.FuMO25Block
 import com.atsuishio.superbwarfare.config.server.SyncConfig
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.init.ModBlockEntities
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.inventory.menu.FuMO25Menu
@@ -341,7 +342,10 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
         ) {
 
             val range = if (blockEntity.type == FuncType.WIDER) 2048 else 1024
-            val radarPos = Vec3(pos.x + 0.5, pos.y + 2.5, pos.z + 0.5)
+            val radarPos = MovingPlatformCompat.toWorldSpace(
+                level, Vec3(pos.x + 0.5, pos.y + 2.5, pos.z + 0.5)
+            )
+            val shipYaw = MovingPlatformCompat.platformYaw(level, Vec3.atCenterOf(pos)) ?: 0.0
 
             val scanYaw = blockEntity.facingYaw.toDouble() + blockEntity.tick
             val sourceId = "block_${pos.x}_${pos.y}_${pos.z}"

@@ -23,6 +23,14 @@ tasks.named<Wrapper>("wrapper") {
 version = "${project.property("mod_version")}-mc${project.property("minecraft_version")}"
 group = "com.atsuishio.superbwarfare"
 
+// Preserve the original local play setup without adding VS to normal builds or tests.
+val playRun = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("runClient", "runServer", "prepareClientRun", "prepareServerRun")
+}
+val devVS = providers.gradleProperty("devVS").orNull?.toBoolean() ?: playRun
+val devEureka = providers.gradleProperty("devEureka").orNull?.toBoolean()
+    ?: (playRun && !providers.gradleProperty("devVS").isPresent)
+
 repositories {
     mavenLocal()
     mavenCentral()

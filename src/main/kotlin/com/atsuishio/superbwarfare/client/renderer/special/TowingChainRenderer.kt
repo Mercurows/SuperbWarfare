@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
@@ -39,7 +40,8 @@ object TowingChainRenderer {
         val x = Mth.lerp(partialTick.toDouble(), entity.xo, entity.x)
         val y = Mth.lerp(partialTick.toDouble(), entity.yo, entity.y) + height
         val z = Mth.lerp(partialTick.toDouble(), entity.zo, entity.z)
-        return Vec3(x, y, z)
+        val localPos = Vec3(x, y, z)
+        return MovingPlatformCompat.toWorldPos(localPos, entity)
     }
 
     fun renderTowChain(

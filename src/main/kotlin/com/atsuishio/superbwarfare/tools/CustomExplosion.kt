@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.tools
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.compat.sable.SableCompatHandler
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
@@ -245,6 +246,11 @@ open class CustomExplosion @JvmOverloads constructor(
             maxOf(level.minBuildHeight, ceil(y - verticalReach - 0.5 - 1e-9).toInt()),
             minOf(level.maxBuildHeight - 1, floor(y + verticalReach - 0.5 + 1e-9).toInt())
         )
+        val aabb = AABB(x - reach, y - verticalReach, z - reach, x + reach, y + verticalReach, z + reach)
+        // Resolve physics-body transforms on the worker's first tick, not on the detonation call stack.
+        val platformBlocks by lazy {
+            MovingPlatformCompat.blockTransforms(level, aabb)
+        }
         val random = level.random
         val startTick = level.gameTime
         val travelTicks = blockDestructionDurationTicks ?: ceil(reach).toInt().coerceAtLeast(1)
@@ -296,8 +302,10 @@ open class CustomExplosion @JvmOverloads constructor(
                         legacy * 1.2
                     }
                     if (blockDistanceSquared >= effectiveRadius * effectiveRadius) return@visit
-                    val actualPos = BlockPos(sample.x, sample.y, sample.z)
-                    if (!level.isInWorldBounds(actualPos)) return@visit
+                    val worldPos = BlockPos(sample.x, sample.y, sample.z)
+                    if (!level.isInWorldBounds(worldPos)) return@visit
+                    val actualPos = platformBlocks.toLocalBlock(worldPos) ?: worldPos
+                    if (level.isOutsideBuildHeight(actualPos)) return@visit
                     // An explosion must not synchronously generate/load every chunk in a huge radius.
                     val cx = actualPos.x shr 4
                     val cz = actualPos.z shr 4
