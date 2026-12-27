@@ -276,20 +276,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
     private val armAnchorFadeFrom = EnumMap<HumanoidArm, Matrix4f>(HumanoidArm::class.java)
     private val armAnchorShown = EnumMap<HumanoidArm, Matrix4f>(HumanoidArm::class.java)
 
-    /**
-     * 本帧的 hip 位形基准（`idle_view`，或部署副武器时它在副武器上的替代）。
-     *
-     * `null` = 照旧用模型自己的 `idle_view`（没装副武器、副武器没有这支骨骼、或者不是第一人称）。
-     * ⚠ 只有 [updateSubWeaponIdleView] 会写它、每帧只写一次；消费者（[computeViewTransform] /
-     * [computeEditFocusOffset]）只读不推进 —— 那两个函数每帧被调两次，写进去淡入会走成两倍速。
-     */
     private var idleViewAnchor: Matrix4f? = null
-
-    /**
-     * 每只手的副武器 `idle_view` 淡入淡出状态（[updateSubWeaponIdleView]），与手臂锚点同形同速。
-     *
-     * ⚠ 按 [InteractionHand] 分开存：同一把枪两手各拿一支时命中的是同一个渲染器实例，一帧会跑两遍。
-     */
     private val idleViewFades = mutableMapOf<InteractionHand, IdleViewFade>()
 
     /** [idleViewFades] 的一份：来源标识、进度，以及"上一帧真正画出去的那个基准"。 */
@@ -329,7 +316,10 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         partialTick: Float
     ) {
         handledScopeAttachment = null
-        if (StaticGunRenderer.tryRender(stack, transformType, poseStack, bufferSource, packedLight, packedOverlay)) return
+        if (StaticGunRenderer.tryRender(
+                stack, transformType, poseStack, bufferSource, packedLight, packedOverlay
+            )
+        ) return
         scopedBeamTailBone = null
         if (transformType.firstPerson()) {
             lastBoneTransforms[handForContext(transformType)]?.clear()
@@ -440,12 +430,19 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         val muzzleFlashScale = resolveMuzzleAttachmentMuzzleFlashScale(stack)
         val firstPersonHand = if (transformType.firstPerson()) handForContext(transformType) else null
         val deployedFirstPerson = firstPersonHand != null && ActiveGun.isDeployed(from(stack), true)
-        val firstPersonAnimation = firstPersonHand?.let { FirstPersonRenderHandler.getActiveAnimationInstance(it) as? GeoGunAnimationInstance }
+        val firstPersonAnimation =
+            firstPersonHand?.let { FirstPersonRenderHandler.getActiveAnimationInstance(it) as? GeoGunAnimationInstance }
         val subWeaponFire = firstPersonHand != null && (deployedFirstPerson ||
                 ClientEventHandler.subWeaponFireRotTimer > 0.0 || firstPersonAnimation?.isSubWeaponFire() == true)
         val subWeaponFlare = if (subWeaponFire) resolveSubWeaponFlareTransform(stack, model) else null
         val firstPersonAnchor = if (firstPersonHand != null) {
-            MuzzleFlashRenderer.resolveFlareTransform(model, stack, attachmentMuzzleTransform, subWeaponFlare, deployedFirstPerson)
+            MuzzleFlashRenderer.resolveFlareTransform(
+                model,
+                stack,
+                attachmentMuzzleTransform,
+                subWeaponFlare,
+                deployedFirstPerson
+            )
         } else null
 
         val canStencil = transformType.firstPerson()
@@ -465,9 +462,14 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             AcceleratedRenderingCompat.beginVanillaAcceleration()
         }
         try {
-            val finishModelLight = if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == InteractionHand.MAIN_HAND) {
-                GunMuzzleLightHandler.beginFirstPersonModelLight(poseStack.last().pose(), firstPersonAnchor, bufferSource)
-            } else null
+            val finishModelLight =
+                if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == InteractionHand.MAIN_HAND) {
+                    GunMuzzleLightHandler.beginFirstPersonModelLight(
+                        poseStack.last().pose(),
+                        firstPersonAnchor,
+                        bufferSource
+                    )
+                } else null
             if (stencilScope != null) {
                 handledScopeAttachment = stencilScope.attachmentId
                 poseStack.pushPose()
@@ -566,7 +568,14 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             if (firstPersonHand == InteractionHand.MAIN_HAND && localFirstPersonHand == firstPersonHand
                 && !ShaderCompat.isRenderingShadowPass()
             ) {
-                BladeTrailRenderer.render(resource.bladeTrail, firstPersonAnimation, stack, model, poseStack, bufferSource)
+                BladeTrailRenderer.render(
+                    resource.bladeTrail,
+                    firstPersonAnimation,
+                    stack,
+                    model,
+                    poseStack,
+                    bufferSource
+                )
             }
 
             // 改装界面：把各槽位挂点骨骼投影成屏幕坐标，供界面摆放按钮（见 [WeaponEditMountTracker]）。
@@ -611,16 +620,15 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         }
 
         if (firstPersonHand != null) {
-            val hand = firstPersonHand
             val subWeaponFlashScale = if (subWeaponFire) resolveSubWeaponMuzzleFlashScale(stack) else 1.0f
-            val deployed = deployedFirstPerson
-            val anchor = firstPersonAnchor
             val holder = localPlayer
-            if (holder != null && localFirstPersonHand == InteractionHand.MAIN_HAND && hand == InteractionHand.MAIN_HAND) {
-                MuzzleFlashRenderer.renderShot(holder, stack, true, poseStack, bufferSource, anchor,
-                    if (deployed) subWeaponFlashScale else muzzleFlashScale, partialTick) { fx, smoke, sparks ->
+            if (holder != null && localFirstPersonHand == InteractionHand.MAIN_HAND && firstPersonHand == InteractionHand.MAIN_HAND) {
+                MuzzleFlashRenderer.renderShot(
+                    holder, stack, true, poseStack, bufferSource, firstPersonAnchor,
+                    if (deployedFirstPerson) subWeaponFlashScale else muzzleFlashScale, partialTick
+                ) { fx, smoke, sparks ->
                     MuzzleParticles.layers(fx, smoke, sparks, 0.0) { effect ->
-                        shotParticles.getOrPut(hand) { mutableListOf() }.add(effect)
+                        shotParticles.getOrPut(firstPersonHand) { mutableListOf() }.add(effect)
                     }
                 }
             }
@@ -636,13 +644,13 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
                 .transformDirection(0f, 1f, 0f, Vector3f())
             ClientRenderHandler.gunRoll = atan2(rootUp.x, rootUp.y)
 
-            ShellCasingFxRenderer.render(poseStack, model, stack, hand, bufferSource, packedLight)
+            ShellCasingFxRenderer.render(poseStack, model, stack, firstPersonHand, bufferSource, packedLight)
 
-            val transforms = lastBoneTransforms.getOrPut(hand) { mutableMapOf() }
+            val transforms = lastBoneTransforms.getOrPut(firstPersonHand) { mutableMapOf() }
             // 副武器开火时枪口定位点改挂副武器模型自己的枪口，且不注册枪口配件的 `MUZZLE_BONE`
             // （`resolveMuzzleLocator` 优先取它，留着会把榴弹的枪口烟吸到枪管前端去）
-            anchor?.let { transforms[MuzzleParticles.ANCHOR] = Matrix4f(it) }
-            if (deployed) {
+            firstPersonAnchor?.let { transforms[MuzzleParticles.ANCHOR] = Matrix4f(it) }
+            if (deployedFirstPerson) {
                 subWeaponFlare?.let { transforms[FLARE_BONE] = Matrix4f(it) }
             } else {
                 for (boneName in listOf(FLARE_BONE, MUZZLE_FLASH_BONE)) {
@@ -651,14 +659,18 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
                 attachmentMuzzleTransform?.let { transforms[MUZZLE_BONE] = Matrix4f(it) }
             }
         } else if ((transformType == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND ||
-                    transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) && GunRenderContext.isMainArm()) {
+                    transformType == ItemDisplayContext.THIRD_PERSON_LEFT_HAND) && GunRenderContext.isMainArm()
+        ) {
             val holder = GunRenderContext.entity()
             if (holder != null && MuzzleFlashRenderer.hasShot(holder, partialTick)) {
                 val deployed = ActiveGun.isDeployed(from(stack), true)
                 val sub = if (deployed) resolveSubWeaponFlareTransform(stack, model) else null
-                val anchor = MuzzleFlashRenderer.resolveFlareTransform(model, stack, attachmentMuzzleTransform, sub, deployed)
-                MuzzleFlashRenderer.renderShot(holder, stack, false, poseStack, bufferSource, anchor,
-                    if (deployed) resolveSubWeaponMuzzleFlashScale(stack) else muzzleFlashScale, partialTick) { fx, smoke, sparks ->
+                val anchor =
+                    MuzzleFlashRenderer.resolveFlareTransform(model, stack, attachmentMuzzleTransform, sub, deployed)
+                MuzzleFlashRenderer.renderShot(
+                    holder, stack, false, poseStack, bufferSource, anchor,
+                    if (deployed) resolveSubWeaponMuzzleFlashScale(stack) else muzzleFlashScale, partialTick
+                ) { fx, smoke, sparks ->
                     MuzzleParticles.spawnWorld(Matrix4f(poseStack.last().pose()).mul(anchor!!), fx, smoke, sparks)
                 }
             }
@@ -721,8 +733,8 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             ) return
         } else if (!GunRenderContext.isMainArm() ||
             (transformType != ItemDisplayContext.THIRD_PERSON_RIGHT_HAND &&
-                transformType != ItemDisplayContext.THIRD_PERSON_LEFT_HAND &&
-                !(transformType == ItemDisplayContext.FIXED && GunMountContext.active))
+                    transformType != ItemDisplayContext.THIRD_PERSON_LEFT_HAND &&
+                    !(transformType == ItemDisplayContext.FIXED && GunMountContext.active))
         ) return
 
         // 定位点优先取模型里显式定义的 locator；若模型直接用骨骼当定位点（没有 locators 表），
@@ -1579,7 +1591,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         val gunRootIndex = model.getIndex(GUN_ROOT_BONE)
         if (gunRootIndex < 0) return null
         val gunRootBone = model.getBone(gunRootIndex) ?: return null
-        val gunRoot = gunRootBone.getLocalTransform()
+        val gunRoot = gunRootBone.localTransform
 
         // 挂点取 bind pose：只取决于静态父子关系，不会和"刚给 root 加的 D"互相纠缠
         val mountBind = model.getBindGlobalTransform(boneName) ?: return null
@@ -1866,7 +1878,7 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
             partialTick
         ) ?: return
 
-        model.applyPose(BLENDER.blend(model.instance.getPose(), clip.evaluate(phase)))
+        model.applyPose(BLENDER.blend(model.instance.pose, clip.evaluate(phase)))
     }
 
     private object ThirdPersonSpinClock {
@@ -1981,6 +1993,10 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         return progress
     }
 
+    open fun scriptAmmo(stack: ItemStack): Int = from(stack).ammo.get()
+
+    open fun scriptReloading(stack: ItemStack): Boolean = from(stack).reloading()
+
     open fun scriptAmmoType(stack: ItemStack): Int {
         return from(stack).selectedAmmoType.get()
     }
@@ -2040,8 +2056,17 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         for (data in events) {
             if (data.effect() == MuzzleParticles.smoke) {
                 if (resource.muzzleFx?.trigger == "shot") continue
-                val anchor = if (MuzzleParticles.ANCHOR in boneTransforms) MuzzleParticles.ANCHOR else resolveMuzzleLocator(data, boneTransforms)
-                MuzzleParticles.layers(resource, true, includeSparks = false, distance = 0.0) { spawn(it, anchor) }
+                val anchor =
+                    if (MuzzleParticles.ANCHOR in boneTransforms) MuzzleParticles.ANCHOR else resolveMuzzleLocator(
+                        data,
+                        boneTransforms
+                    )
+                MuzzleParticles.layers(resource, includeSmoke = true, includeSparks = false, distance = 0.0) {
+                    spawn(
+                        it,
+                        anchor
+                    )
+                }
             } else {
                 spawn(data.effect(), resolveMuzzleLocator(data, boneTransforms))
             }
@@ -2593,7 +2618,8 @@ open class GeoGunRenderer : AbstractGeoItemRendererV2() {
         for (slot in AttachmentSlots.ALL) {
             val bone = slot.focusBone ?: continue
             val transform = model.getGlobalTransform(bone) ?: continue
-            val point = editMountScreenPoint(poseStack, transform, window.guiScaledWidth, window.guiScaledHeight) ?: continue
+            val point =
+                editMountScreenPoint(poseStack, transform, window.guiScaledWidth, window.guiScaledHeight) ?: continue
             positions[slot.type] = point
         }
 

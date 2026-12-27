@@ -1,5 +1,6 @@
 {
   "SlotIcon": "superbwarfare:textures/item/rpg_icon.png",
+  "Script": "superbwarfare:scripts/guns/rpg.js",
   "Animation": {
     "Idle": "animation.rpg.idle",
     "Fire": "animation.rpg.fire",
