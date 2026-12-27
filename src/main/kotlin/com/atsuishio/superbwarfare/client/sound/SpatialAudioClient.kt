@@ -18,6 +18,8 @@ import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent
 import net.neoforged.neoforge.client.event.ClientTickEvent
+import net.neoforged.neoforge.client.event.sound.PlaySoundSourceEvent
+import net.neoforged.neoforge.client.event.sound.PlayStreamingSourceEvent
 import net.neoforged.neoforge.client.event.sound.SoundEvent.SoundSourceEvent
 import net.neoforged.neoforge.event.level.LevelEvent
 import org.lwjgl.openal.AL10
@@ -29,7 +31,12 @@ internal object SpatialAudioClient {
 
     // NeoForge fires both static and streaming source events on the audio thread.
     @SubscribeEvent
-    fun onSource(event: SoundSourceEvent) {
+    fun onStaticSource(event: PlaySoundSourceEvent) = onSource(event)
+
+    @SubscribeEvent
+    fun onStreamingSource(event: PlayStreamingSourceEvent) = onSource(event)
+
+    private fun onSource(event: SoundSourceEvent) {
         if (event.sound !is SpatialGain) return
         val id = (event.channel as AudioChannelAccessor).`superbwarfare$getSource`()
         AL10.alSourcef(id, AL10.AL_MAX_GAIN, SpatialAcoustics.MAX_GAIN)
