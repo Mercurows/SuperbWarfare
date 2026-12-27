@@ -80,6 +80,9 @@ class GunProp<T, R>(
         val RECOIL_FORCE = plainProp(DefaultGunData::recoilForce)
 
         @JvmField
+        val RECOIL_FACTOR = plainProp(DefaultGunData::recoilFactor)
+
+        @JvmField
         val SNEAK_KNOCKBACK_RESISTANCE = plainProp(DefaultGunData::sneakKnockbackResistance)
 
         @JvmField
@@ -370,6 +373,9 @@ class GunProp<T, R>(
 
         @JvmField
         val NATURAL_COOLDOWN = plainProp(DefaultGunData::naturalCooldown)
+
+        @JvmField
+        val HEAT_COOLDOWN_DELAY = plainProp(DefaultGunData::heatCooldownDelay)
 
         @JvmField
         val IN_WATER_COOLDOWN_RATE = plainProp(DefaultGunData::inWaterCooldownRate)

@@ -44,6 +44,9 @@ data class DefaultGunData(
     val recoil: Double = 0.0,
     @SerialName("RecoilForce")
     val recoilForce: Float = 0f,
+    /** 精简物理后坐力系数字段（负数哨兵值表示未显式配置，回退至 RecoilForce；0 表示单独关闭该武器物理后坐）。 */
+    @SerialName("RecoilFactor")
+    val recoilFactor: Float = -1f,
     @SerialName("SneakKnockbackResistance")
     val sneakKnockbackResistance: Double = 0.5,
     @SerialName("CrawlKnockbackResistance")
@@ -279,6 +282,9 @@ data class DefaultGunData(
     // 自然情况下每tick减少的热量
     @SerialName("NaturalCooldown")
     val naturalCooldown: Double = 0.25,
+    // 最后一次成功开火后，停止散热的 tick 数
+    @SerialName("HeatCooldownDelay")
+    val heatCooldownDelay: Int = 20,
     // 在水中或雨中时的散热比例
     @SerialName("InWaterCooldownRate")
     val inWaterCooldownRate: Double = 1.1,
