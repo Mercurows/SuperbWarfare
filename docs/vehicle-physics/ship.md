@@ -14,14 +14,16 @@
 | `TurnBankDeg` | 9 | 满舵且达到额定前进速度时的目标内倾角，允许 0～25 度 |
 | `AccelerationMps2` | 9 | 水中满油门起步加速度。随速度提高，水阻逐渐抵消推进力 |
 | `KeelGrip` | 5 | 横向阻尼系数，越大越不容易侧滑 |
-| `MaxForwardSpeedRate` | 1.5 | 前进速度倍率，基准为 14.5 m/s |
-| `MaxBackwardSpeedRate` | 1 | 倒航速度倍率，基准为 9 m/s |
+| `MaxForwardSpeed` | 21.75 | 常规最大前进速度，单位 m/s。省略时为 20 |
+| `MaxReverseSpeed` | 9 | 最大倒航速度，单位 m/s。填写正数，省略时取前进速度的一半 |
 | `SteeringSpeed` | 0.15 | 此值对应最大目标偏航角速度 58 度/秒，低速时舵效减弱 |
 | `SprintMultiply` | 1.3 | 加速键按下时的前进极速倍率 |
 
 滑行效果按实际前进速度平滑过渡。松开油门仍有航速时保留效果，倒航、离水、倾覆或成为残骸时关闭。船底接触水量过少时会减弱升力，避免持续向空中加速。排水型船舶可以将 `PlaningLift` 和 `PlaningPitchDeg` 都设为 0。
 
-旧船的 `BodyPitchRate` 和 `BodyRollRate` 为未填写角度时的兼容值。原有的 `Increment`、`Decrement` 和 `Buoyancy` 不再控制船舶运动，分别改用推进加速度、水阻和设计吃水调校。两栖地面载具的 `Buoyancy` 不受影响。
+船舶与地面载具共用速度字段。迁移旧船时，将旧前进倍率乘以 14.5，旧倒航倍率取绝对值后乘以 9，分别填入上表的速度字段。旧版有速度上下限，自定义倍率超出原范围时请按原实际限速填写。
+
+船舶不再读取旧速度倍率和姿态倍率。用 `PlaningPitchDeg` 和 `TurnBankDeg` 直接设置角度，默认分别为 5.2 度和 8 度。原有的 `Increment`、`Decrement` 和 `Buoyancy` 不再控制船舶运动，分别改用推进加速度、水阻和设计吃水调校。两栖地面载具的 `Buoyancy` 不受影响。
 
 ## 螺旋桨
 

@@ -4,6 +4,7 @@ package com.atsuishio.superbwarfare.entity.vehicle
 import com.atsuishio.superbwarfare.client.particle.CustomFlareOption
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
@@ -101,11 +102,12 @@ open class KirovEntity(type: EntityType<KirovEntity>, world: Level) : VehicleEnt
 
                 val worldPos = Vec3(worldPosition.x, worldPosition.y, worldPosition.z)
 
-                val l = deltaMovement.length()
+                val motion = VehiclePhysics.worldMotion(this)
+                val l = motion.length()
                 repeat(2) {
                     var i = 0.0
                     while (i < l) {
-                        val pos = worldPos.add(deltaMovement.normalize().scale(-i))
+                        val pos = worldPos.add(motion.normalize().scale(-i))
                         val random = 2 * (this.random.nextFloat() - 0.5f)
                         level().addParticle(
                             CustomFlareOption(

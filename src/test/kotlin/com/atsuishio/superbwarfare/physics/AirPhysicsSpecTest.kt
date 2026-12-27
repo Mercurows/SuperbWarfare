@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.air.AirStepContext
 import com.atsuishio.superbwarfare.physics.air.AirWrenchOutput
+import com.atsuishio.superbwarfare.physics.air.AirshipDynamics
 import com.atsuishio.superbwarfare.physics.air.FlightControlScheme
 import com.atsuishio.superbwarfare.physics.air.HelicopterCollective
 import com.atsuishio.superbwarfare.physics.air.HelicopterDynamics
@@ -407,6 +408,68 @@ class AirPhysicsSpecTest {
                 1.0e-4,
                 shortId,
             )
+        }
+    }
+
+    @Test
+    fun `empty airships auto hold their authored float height from physics velocity`() {
+        val cases = listOf(
+            Triple("air_sheep", 50f, 0.5),
+            Triple("kirov", 400_000f, 3.5),
+            Triple("happiest_ghast", 4_000f, 1.0),
+        )
+        for ((shortId, expectedMassKg, expectedFloatH) in cases) {
+            val raw = Json.parseToJsonElement(
+                File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
+            ).jsonObject
+            val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
+            val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
+            val profile = AirPhysicsPolicy.profileFor("superbwarfare:$shortId", authoredMassT)
+            assertNotNull(profile, shortId)
+
+            val half = if (shortId == "kirov") Vector3d(11.3, 14.9, 31.8) else Vector3d(2.0, 2.0, 2.4)
+            val boxes = listOf(
+                NativeHullBox(
+                    center = Vector3d(0.0, half.y, 0.0),
+                    halfExtents = half,
+                    rotation = Quaterniond(),
+                ),
+            )
+            val plan = NativeAirPlan.build(
+                profile = profile!!,
+                engineType = EngineType.AIRSHIP,
+                engineInfo = engineInfo,
+                hullBoxes = boxes.withMassKg(profile.massKg.toDouble()),
+                fallbackHalfWidth = half.x,
+                fallbackHeight = half.y * 2.0,
+            )
+            assertNotNull(plan, shortId)
+            val spec = plan!!.airSpec
+            assertEquals(expectedFloatH, spec.airshipFloatHeightM, 1.0e-3, shortId)
+
+            val dynamics = AirshipDynamics(spec)
+            val ctx = AirStepContext()
+            val out = AirWrenchOutput()
+            ctx.massKg = plan.totalMassKg.toDouble()
+            ctx.gravity = 9.81
+            ctx.dtSeconds = 1.0 / 60.0
+            ctx.input.hasPilot = false
+            ctx.input.hasAnyPassenger = false
+            ctx.input.engineActive = false
+
+            var clearance = 0.0
+            var verticalVelocity = 0.0
+            repeat(1800) {
+                ctx.input.airshipGroundClearanceM = clearance
+                ctx.worldVelocity.set(0f, verticalVelocity.toFloat(), 0f)
+                ctx.localVelocity.set(ctx.worldVelocity)
+                dynamics.step(ctx, out)
+                val acceleration = out.forceWorld.y.toDouble() / ctx.massKg - ctx.gravity
+                verticalVelocity += acceleration * ctx.dtSeconds
+                clearance += verticalVelocity * ctx.dtSeconds
+            }
+            assertEquals(expectedFloatH, clearance, 0.05, shortId)
+            assertEquals(0.0, verticalVelocity, 0.05, shortId)
         }
     }
 }

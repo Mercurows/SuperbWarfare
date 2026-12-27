@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.physics.CollisionPart
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsAllowlist
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
+import com.atsuishio.superbwarfare.physics.ground.DriveSpeeds
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -23,10 +24,8 @@ data class ShipPhysicsSpec(
     /** 静水平衡吃水深度（m）：全部 5 点浸没至此深度时总静浮力精确等于船重。 */
     val designDraftM: Double,
     val maxForwardSpeedMps: Double,
-    val maxBackwardSpeedMps: Double,
+    val maxReverseSpeedMps: Double,
     val maxYawRateRadPerS: Double,
-    val bodyPitchRate: Double,
-    val bodyRollRate: Double,
     val chassisHalfExtents: Vec3,
     val bodyLocalCenter: Vec3,
 )
@@ -47,6 +46,7 @@ object ShipPhysicsSpecResolver {
         val obj: JsonObject = data.engineInfo
         fun num(key: String, default: Double): Double =
             obj[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
+        val (forward, reverse) = DriveSpeeds.resolve(obj)
         return resolve(
             vehicleId = vehicleId,
             settings = settings,
@@ -54,11 +54,9 @@ object ShipPhysicsSpecResolver {
             hullParts = hullParts,
             fallbackHalfWidth = fallbackHalfWidth,
             fallbackHeight = fallbackHeight,
-            maxForwardSpeedRate = num("MaxForwardSpeedRate", 1.4),
-            maxBackwardSpeedRate = num("MaxBackwardSpeedRate", 0.8),
+            maxForwardSpeedMps = forward,
+            maxReverseSpeedMps = reverse,
             steeringSpeed = num("SteeringSpeed", 0.15),
-            bodyPitchRate = num("BodyPitchRate", num("BodyRollRate", 0.8)),
-            bodyRollRate = num("BodyRollRate", 0.8),
             admitted = admitted,
         )
     }
@@ -70,11 +68,9 @@ object ShipPhysicsSpecResolver {
         hullParts: List<CollisionPart>,
         fallbackHalfWidth: Double = 1.0,
         fallbackHeight: Double = 1.0,
-        maxForwardSpeedRate: Double = 1.4,
-        maxBackwardSpeedRate: Double = 0.8,
+        maxForwardSpeedMps: Double = 20.0,
+        maxReverseSpeedMps: Double = maxForwardSpeedMps * 0.5,
         steeringSpeed: Double = 0.15,
-        bodyPitchRate: Double = 0.8,
-        bodyRollRate: Double = 0.8,
         admitted: Boolean = settings.model?.isShip ?: VehiclePhysicsAllowlist.isShipRegistered(vehicleId),
     ): ShipPhysicsSpec? {
         if (!admitted) return null
@@ -118,11 +114,9 @@ object ShipPhysicsSpecResolver {
             gravity = settings.gravity.coerceAtLeast(1.0),
             buoyancyPointsLocal = points,
             designDraftM = designDraft,
-            maxForwardSpeedMps = (14.5 * maxForwardSpeedRate.coerceIn(0.2, 3.0)).coerceIn(4.0, 38.0),
-            maxBackwardSpeedMps = (9.0 * maxBackwardSpeedRate.coerceIn(0.2, 3.0)).coerceIn(2.5, 22.0),
+            maxForwardSpeedMps = maxForwardSpeedMps,
+            maxReverseSpeedMps = maxReverseSpeedMps,
             maxYawRateRadPerS = Math.toRadians((58.0 * (steeringSpeed / 0.15).coerceIn(0.3, 3.0)).coerceIn(20.0, 140.0)),
-            bodyPitchRate = bodyPitchRate.coerceIn(0.0, 2.5),
-            bodyRollRate = bodyRollRate.coerceIn(0.0, 2.5),
             chassisHalfExtents = Vec3(max(maxX, 0.4), max(maxY, 0.25), max(maxZ, 0.6)),
             bodyLocalCenter = comFoot,
         )

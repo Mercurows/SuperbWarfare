@@ -5,7 +5,6 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.airSh
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.droneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.shipWake
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.tomEngine
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import kotlinx.serialization.SerialName
@@ -65,28 +64,6 @@ abstract class EngineInfo {
 
         override fun work(vehicle: VehicleEntity) {
             vehicle.airShipEngine(this)
-        }
-    }
-
-    @Serializable
-    class Ship : EngineInfo() {
-        @SerialName("BodyPitchRate")
-        var bodyPitchRate: Double = 1.0
-
-        // 转向速度
-        @SerialName("SteeringSpeed")
-        var steeringSpeed: Float = 0.1f
-
-        // 最大前进速度系数
-        @SerialName("MaxForwardSpeedRate")
-        var maxForwardSpeedRate: Float = 0.2f
-
-        // 最大后退速度系数
-        @SerialName("MaxBackwardSpeedRate")
-        var maxBackwardSpeedRate: Float = -0.1f
-
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.shipWake()
         }
     }
 

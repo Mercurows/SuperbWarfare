@@ -4,6 +4,17 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
+/** Shared speed limits in metres per second for land vehicles and ships. */
+internal data class DriveSpeeds(val forward: Double, val reverse: Double) {
+    companion object {
+        fun resolve(info: JsonObject, defaultForward: Double = 20.0, defaultReverse: Double? = null): DriveSpeeds {
+            fun positive(key: String) = (info[key] as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it > 0.0 }
+            val forward = positive("MaxForwardSpeed") ?: defaultForward
+            return DriveSpeeds(forward, positive("MaxReverseSpeed") ?: defaultReverse ?: forward * 0.5)
+        }
+    }
+}
+
 /** 从地面载具 EngineInfo 一次性解析的水陆动力参数，全部使用 SI 单位。质量包含炮塔等独立刚体。 */
 data class GroundDriveConfig(
     val massKg: Double = 1000.0,
@@ -40,10 +51,11 @@ data class GroundDriveConfig(
             fun nonNegative(key: String) = number(key)?.takeIf { it >= 0.0 }
 
             val defaults = GroundDriveConfig()
-            val forward = positive("MaxForwardSpeed")
-                ?: defaultMaxForwardSpeedMps?.takeIf { it.isFinite() && it > 0.0 } ?: defaults.maxForwardSpeedMps
-            val reverse = positive("MaxReverseSpeed")
-                ?: defaultMaxReverseSpeedMps?.takeIf { it.isFinite() && it > 0.0 } ?: forward * 0.5
+            val (forward, reverse) = DriveSpeeds.resolve(
+                engineInfo,
+                defaultMaxForwardSpeedMps?.takeIf { it.isFinite() && it > 0.0 } ?: defaults.maxForwardSpeedMps,
+                defaultMaxReverseSpeedMps?.takeIf { it.isFinite() && it > 0.0 },
+            )
             val acceleration = positive("Acceleration") ?: defaults.acceleration
             val waterSpeed = nonNegative("MaxWaterSpeed") ?: defaults.maxWaterSpeed
             return GroundDriveConfig(
