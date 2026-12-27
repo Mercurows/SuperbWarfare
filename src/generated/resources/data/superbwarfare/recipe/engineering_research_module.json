@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": {
+      "tag": "superbwarfare:ingots/cemented_carbide"
+    },
+    "b": {
+      "tag": "c:ingots/gold"
+    },
+    "c": {
+      "tag": "c:plates/plastic"
+    },
+    "d": {
+      "tag": "c:plates/steel"
+    }
+  },
+  "pattern": [
+    "ada",
+    "bcb",
+    "ada"
+  ],
+  "result": {
+    "count": 1,
+    "id": "superbwarfare:engineering_research_module"
+  }
+}

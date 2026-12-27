@@ -38,6 +38,8 @@ class ResearchingRecipe(
     val result: Result
 ) : Recipe<RecipeWrapper> {
     companion object {
+        const val MAX_COLOR = 5
+
         fun create(
             input: Ingredient,
             base: Ingredient,
@@ -92,11 +94,11 @@ class ResearchingRecipe(
         if (container.size() < 4) {
             return false
         }
-        return input.test(container.getItem(0))
-                && base.test(container.getItem(1))
-                && addition.test(container.getItem(2))
-                && special.test(container.getItem(3))
-                && !result.getResult().isEmpty
+        if (!input.test(container.getItem(0)) || !special.test(container.getItem(3))) return false
+
+        val left = container.getItem(1)
+        val right = container.getItem(2)
+        return (base.test(left) && addition.test(right)) || (base.test(right) && addition.test(left))
     }
 
     override fun assemble(input: RecipeWrapper, registries: HolderLookup.Provider): ItemStack =
@@ -207,7 +209,7 @@ class ResearchingRecipe(
                 Ingredient.CODEC.optionalFieldOf("addition", Ingredient.EMPTY).forGetter { it.addition },
                 Ingredient.CODEC.optionalFieldOf("special", Ingredient.EMPTY).forGetter { it.special },
                 Codec.BOOL.optionalFieldOf("selectable", false).forGetter { it.selectable },
-                Codec.INT.optionalFieldOf("color", 0).forGetter { it.color },
+                Codec.intRange(0, MAX_COLOR).optionalFieldOf("color", 0).forGetter { it.color },
                 Codec.INT.optionalFieldOf("time", 1200).forGetter { it.time },
                 Result.CODEC.fieldOf("result").forGetter { it.result }
             ).apply(builder, ::ResearchingRecipe)
