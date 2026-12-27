@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.inventory.menu
 
+import com.atsuishio.superbwarfare.tools.sendPacketTo
+
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleAssemblingTableVehicleEntity
 import com.atsuishio.superbwarfare.init.ModBlocks
 import com.atsuishio.superbwarfare.init.ModMenuTypes
@@ -9,7 +11,6 @@ import com.atsuishio.superbwarfare.tools.sendPacket
 import it.unimi.dsi.fastutil.ints.Int2IntArrayMap
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
-import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
@@ -74,22 +75,11 @@ open class VehicleAssemblingMenu @JvmOverloads constructor(
                     }
                 }
 
-                for (slotIndex in recordCount.keys) {
-                    handler.extractItem(slotIndex, recordCount.get(slotIndex), false)
-                }
-            }
-
-            val level = player.level()
-            if (!level.isClientSide) {
-                val itemEntity = ItemEntity(
-                    level,
-                    player.x,
-                    player.y + 0.5,
-                    player.z,
-                    recipe.getResultItem(player.level().registryAccess()).copy()
-                )
-                itemEntity.setPickUpDelay(0)
-                level.addFreshEntity(itemEntity)
+                // 装配菜单没有背包槽位，先入包再同步，避免广播早于掉落物拾取
+                val result = recipe.getResultItem(player.level().registryAccess()).copy()
+                player.inventory.placeItemBackInInventory(result, false)
+                player.inventoryMenu.broadcastFullState()
+                sendPacketTo(player, FinishAssemblingVehicleMessage(this.containerId))
             }
 
             player.inventoryMenu.broadcastFullState()
