@@ -19,7 +19,6 @@
     }
   ],
   "Mass": 0.07,
-  "TowForceFactor": 10.0,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",

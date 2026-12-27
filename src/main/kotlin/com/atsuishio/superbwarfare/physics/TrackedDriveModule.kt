@@ -97,7 +97,8 @@ internal class TrackedDriveModule(
 
     private val drive = GroundDriveController(plan.driveConfig)
     private var rampProbe: GroundRampProbe? = null
-    private val contacts = GroundContactBudget(plan.allWheels.size, totalVehicleMassKg * plan.gravity, plan.trackFriction)
+    private val contacts = GroundContactBudget(plan.allWheels.size, totalVehicleMassKg * plan.gravity,
+        plan.trackFriction, trackRoadWheels = plan.allWheels.count { it.isSprung })
     private val odometers = Array(plan.allWheels.size) { HubOdometer() }
     private val leftSpin = DriveSpin()
     private val rightSpin = DriveSpin()
@@ -634,7 +635,8 @@ internal class TrackedDriveModule(
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
         contacts.clear()
         for ((i, rig) in activeRigs.withIndex()) {
-            contacts.sampleTrack(i, rig.terrainContact, forward, gripFor(rig.plan.side).loadAt(beltContacts[i]))
+            contacts.sampleTrack(i, rig.terrainContact, forward, gripFor(rig.plan.side).loadAt(beltContacts[i]),
+                MovingPlatformCompat.grounded(rig.body, rig.terrainContact.grounded))
         }
         val powered = enginePowered && (driverSeated || debugDriveActive)
         val steerCmd = if (powered) requestedSteer else 0.0

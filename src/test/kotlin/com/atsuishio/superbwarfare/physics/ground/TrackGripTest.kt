@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 class TrackGripTest {
     private val left = TrackGrip(5000.0, 6)
     private val right = TrackGrip(5000.0, 6)
-    private val budget = GroundContactBudget(16, 10000.0, 1.2f)
+    private val budget = GroundContactBudget(16, 10000.0, 1.2f, trackRoadWheels = 12)
 
     private fun sample(leftCount: Int, rightCount: Int) {
         budget.clear()
@@ -17,8 +17,19 @@ class TrackGripTest {
         for ((offset, side, count) in listOf(Triple(0, left, leftCount), Triple(8, right, rightCount))) {
             side.clear()
             repeat(count) { side.touch() }
-            repeat(8) { budget.sampleTrack(offset + it, contact, forward, side.loadAt(it < count)) }
+            repeat(8) { budget.sampleTrack(offset + it, contact, forward, side.loadAt(it < count), it < count) }
         }
+    }
+
+    @Test fun recoveryUsesRoadWheelCountAndResamplesPlatformSupportEveryStep() {
+        fun step(count: Int): Double {
+            sample(count, count)
+            return budget.recoveryPush(.01, 1.0, 0.0, 10.0, false, false)
+        }
+        repeat(50) { assertEquals(0.0, step(6)) }
+        repeat(50) { step(1) }
+        assertEquals(.95, step(1), 1e-8)
+        assertEquals(0.0, step(0))
     }
 
     @Test fun oneGuideHasTheSameTractionAsAllRoadWheelsInEitherDirection() {

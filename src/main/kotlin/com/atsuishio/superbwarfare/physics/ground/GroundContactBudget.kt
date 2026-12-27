@@ -34,13 +34,18 @@ internal class TrackGrip(private val sideWeightN: Double, private val roadWheels
 }
 
 /** One pass over the previous solve. Unloaded tyres cannot take traction from loaded ones. */
-internal class GroundContactBudget(count: Int, private val weightN: Double, private val friction: Float) {
+internal class GroundContactBudget(
+    count: Int, private val weightN: Double, private val friction: Float,
+    private val trackRoadWheels: Int = 0,
+) {
     private val grip = DoubleArray(count)
     private val loads = DoubleArray(count)
     private val motor = BooleanArray(count)
     private val scratch = Vec3d()
     private val assist = GroundStepAssist()
     private val wallClimbAssist = GroundWallClimbAssist()
+    private val recovery = GroundRecovery()
+    private var supportedMotors = 0
     private var terrainSupport = false
     private var unevenContact = false
     private var loadN = 0.0
@@ -65,6 +70,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
     val gripLimitN get() = if (loadN <= 0.0 && drivenCount > 0) weightN * 0.025 else totalGrip * gripScale
 
     fun clear() {
+        supportedMotors = 0
         terrainSupport = false
         unevenContact = false
         loadN = 0.0
@@ -97,7 +103,9 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         } else forward.y
     }
 
-    fun sampleTrack(i: Int, contact: SmoothTerrainContact, forward: Vector3d, loadN: Double) {
+    fun sampleTrack(i: Int, contact: SmoothTerrainContact, forward: Vector3d, loadN: Double,
+                    supported: Boolean = contact.grounded) {
+        if (supported) supportedMotors++
         // Individual roller slip and spring travel do not reduce continuous belt traction.
         record(i, true, loadN, observeTerrain(contact, forward), 0.0, 0.0)
     }
@@ -108,6 +116,7 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         forward: Vector3d, axle: Vector3d, floatSupport: Double,
     ) {
         val slope = observeTerrain(contact, forward)
+        if (driven && MovingPlatformCompat.grounded(body, contact.grounded)) supportedMotors++
         if (!MovingPlatformCompat.grounded(body, contact.grounded || body.isColliding)) return record(i, driven, 0.0, 0.0, 0.0, 0.0)
         // Spring compression already reflects flotation. Only rigid stations need a buoyancy estimate.
         val normalLoad = if (suspension == null || suspension.rigid) {
@@ -150,6 +159,13 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         gripScale = 1.0 + 1.25 * uphill
     }
 
+    fun recoveryPush(dt: Double, throttle: Double, speed: Double, target: Double,
+                     hullSupported: Boolean, braking: Boolean): Double {
+        // Elevated guides can help on obstacles but are normally clear of flat ground.
+        val expected = if (trackRoadWheels > 0) trackRoadWheels else drivenCount
+        return recovery.step(dt, throttle, speed, target, supportedMotors, expected, hullSupported, braking)
+    }
+
     fun applyTerrainAssist(
         hull: PhysicsRigidBody, axle: Vector3d, forward: Vector3d, velocity: Vec3d, arm: Double,
         output: GroundDriveOutput, dt: Double, hullSupported: Boolean, wakeAll: () -> Unit,
@@ -164,6 +180,13 @@ internal class GroundContactBudget(count: Int, private val weightN: Double, priv
         val supported = terrainSupport || hullSupported
         val pitchRate = -(omega.x * axle.x + omega.y * axle.y + omega.z * axle.z)
         val horizontalSpeed = velocity.x * x + velocity.z * z
+        val push = recoveryPush(dt, throttle, horizontalSpeed, output.targetSpeedMps,
+            MovingPlatformCompat.grounded(hull, hullSupported), output.brakeStrength > 0.0 || output.reversingBrake)
+        if (push != 0.0) {
+            if (!hull.isActive) wakeAll()
+            val force = weightN * push
+            hull.applyCentralForce(Vector3f((x * force).toFloat(), 0f, (z * force).toFloat()))
+        }
         val effort = assist.step(
             dt, throttle, output.targetSpeedMps,
             stepContact, supported, forward.y, pitchRate,
