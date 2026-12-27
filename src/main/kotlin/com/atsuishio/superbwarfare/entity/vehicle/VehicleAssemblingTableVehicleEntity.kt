@@ -11,9 +11,10 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.inventory.menu.VehicleAssemblingMenu
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
+import com.atsuishio.superbwarfare.physics.ground.jumpCooldownTicks
+import com.atsuishio.superbwarfare.physics.ground.jumpLaunch
+import com.atsuishio.superbwarfare.physics.wheeled.WheelChairControl
 import net.minecraft.ChatFormatting
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
@@ -41,7 +42,6 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
     var deltaYo: Float = 0f
     var deltaX: Float = 0f
     var deltaY: Float = 0f
-    var jumpCooldown: Int = 0
 
     constructor(level: Level) : this(ModEntities.VEHICLE_ASSEMBLING_TABLE.get(), level)
 
@@ -54,21 +54,14 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
         if (!player.isShiftKeyDown) {
             if (!this.level().isClientSide && this.getPassengers().isEmpty()) {
                 val facing = direction
-                val currentPos = this.position()
-                val targetPos = when (facing) {
-                    Direction.WEST -> currentPos.add(-0.5, 0.0, -0.5)
-                    Direction.EAST -> currentPos.add(0.5, 0.0, 0.5)
-                    Direction.NORTH -> currentPos.add(0.5, 0.0, -0.5)
-                    Direction.SOUTH -> currentPos.add(-0.5, 0.0, 0.5)
-                    else -> currentPos
-                }
-                val targetBlockPos = BlockPos.containing(targetPos)
+                val targetBlockPos = BlockPart.tableOrigin(position(), facing)
 
                 var canPlace = true
                 for (part in BlockPart.entries) {
                     val blockPos = part.relative(targetBlockPos, facing)
                     val blockState = this.level().getBlockState(blockPos)
-                    if (!blockState.canBeReplaced()) {
+                    if (level().isOutsideBuildHeight(blockPos) || !level().worldBorder.isWithinBounds(blockPos) ||
+                        !blockState.canBeReplaced()) {
                         canPlace = false
                         break
                     }
@@ -103,10 +96,6 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
         deltaXo = deltaX
         deltaYo = deltaY
         super.baseTick()
-
-        if (jumpCooldown > 0) {
-            jumpCooldown--
-        }
 
         deltaX = mouseMoveSpeedY
         if (this.leftInputDown && this.rightInputDown) {
@@ -180,8 +169,9 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
             }
 
             // 跳
-            if (upInputDown && onGround() && jumpCooldown == 0) {
-                jumpCooldown = 40
+            if (!physicsManaged && onGround() && jumpCoolDown > 0) jumpCoolDown--
+            if (!physicsManaged && upInputDown && onGround() && jumpCoolDown == 0 && canGroundJump()) {
+                jumpCoolDown = computed().engineInfo.jumpCooldownTicks()
                 val level = this.level()
                 if (level is ServerLevel) {
                     level.playSound(
@@ -193,40 +183,36 @@ open class VehicleAssemblingTableVehicleEntity(type: EntityType<*>, level: Level
                         1f
                     )
                 }
-                val movement = this.forward
-                    .multiply(1.0, 0.0, 1.0)
-                    .normalize()
-                    .scale(0.7)
-                if (physicsManaged) {
-                    val massKg = VehiclePhysicsUnits.massKg(this.mass).toDouble()
-                    VehiclePhysics.impulse(
-                        this,
-                        net.minecraft.world.phys.Vec3(movement.x * 16.0, 11.5, movement.z * 16.0).scale(massKg),
-                    )
-                } else {
-                    this.deltaMovement = this.deltaMovement.add(movement.x, 1.0, movement.z)
-                }
+                val movement = jumpLaunch(passenger.yHeadRot.toDouble()).scale(1.0 / VehiclePhysicsUnits.TICKS_PER_SECOND)
+                deltaMovement = if (movement.horizontalDistanceSqr() > 0.0) movement
+                    else net.minecraft.world.phys.Vec3(deltaMovement.x, movement.y, deltaMovement.z)
             }
 
             if (!physicsManaged) {
                 val diffY = Mth.wrapDegrees(passenger.getYHeadRot() - this.yRot).coerceIn(-90f, 90f)
-                val diffX = Mth.wrapDegrees(passenger.xRot - this.xRot).coerceIn(-60f, 60f)
+                val diffX = passenger.xRot.coerceIn(-45f, 45f) - this.xRot
 
                 val addX = (min(max(deltaMovement.length() - 0.1, 0.01).toFloat(), 0.9f) * diffX).coerceIn(-4f, 4f)
                 val addZ = deltaRot - (if (this.onGround()) 0f else 0.01f) * diffY * deltaMovement.length().toFloat()
 
                 val yRotSync = (-(50 * this.deltaMovement.length()).coerceIn(2.0, 4.0) * deltaRot).toFloat()
 
-                this.yRot += yRotSync
+                this.yRot += if (onGround()) yRotSync else diffY.coerceIn(-5f, 5f)
                 this.xRot = (this.xRot + addX).coerceIn(
-                    (if (onGround()) -12 else -120).toFloat(),
-                    (if (onGround()) 3 else 120).toFloat()
+                    if (onGround()) -12f else -45f,
+                    if (onGround()) 3f else 45f
                 )
                 this.setZRot(this.roll - 0.2f * addZ)
             }
         }
 
-        if (!physicsManaged) {
+        if (!physicsManaged && !onGround() && passenger is Player && !isInWater && !downInputDown) {
+            val dt = 1.0 / VehiclePhysicsUnits.TICKS_PER_SECOND
+            val correction = WheelChairControl.airCorrection(passenger.yHeadRot.toDouble(),
+                forwardInputDown.compareTo(backInputDown), leftInputDown.compareTo(rightInputDown),
+                deltaMovement.x / dt, deltaMovement.z / dt, dt)
+            deltaMovement = deltaMovement.add(correction.scale(dt))
+        } else if (!physicsManaged && onGround()) {
             val powerValue = 0.05 * power
             this.setDeltaMovement(
                 this.deltaMovement.add(

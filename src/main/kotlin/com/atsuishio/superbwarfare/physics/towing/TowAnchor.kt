@@ -78,7 +78,7 @@ internal data class TowAnchor(val local: Vec3 = Vec3.ZERO, val preset: String = 
         }
 
         private fun onHull(box: OBB) = box.turretId == null && box.part != OBB.Part.TURRET &&
-            box.part != OBB.Part.WHEEL_LEFT && box.part != OBB.Part.WHEEL_RIGHT && box.part != OBB.Part.INTERACTIVE
+            box.part != OBB.Part.WHEEL_LEFT && box.part != OBB.Part.WHEEL_RIGHT
 
         private fun surface(v: VehicleEntity, start: Vec3, end: Vec3, player: Player?, partial: Float): TowAnchor? {
             val body = VehiclePhysics.readyBody(v)

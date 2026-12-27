@@ -26,9 +26,7 @@ internal object WheeledPhysicsPolicy : NativePhysicsPolicy<WheeledPhysicsProfile
     ) = WheeledPhysicsProfile(
         vehicleId = id,
         massKg = massKg,
-        stepHeightM = settings.stepHeightM ?: if (settings.canJump) WheeledPhysicsProfile.WHEEL_CHAIR_STEP_HEIGHT_M
-            else WheeledPhysicsProfile.DEFAULT_STEP_HEIGHT_M,
-        wheelChair = settings.canJump,
+        stepHeightM = settings.stepHeightM ?: WheeledPhysicsProfile.DEFAULT_STEP_HEIGHT_M,
     )
 
     /**
@@ -60,8 +58,6 @@ internal data class WheeledPhysicsProfile(
     val massKg: Float,
     /** 允许平滑攀爬的最大台阶高度（米）；超出该高度的立面由 `ClimbWall` 水平阻挡。 */
     val stepHeightM: Float = DEFAULT_STEP_HEIGHT_M,
-    /** 是否为轮椅类轻型电驱跳跃/自平衡载具。 */
-    val wheelChair: Boolean = false,
 ) {
     init {
         require(vehicleId.isNotBlank())
@@ -71,7 +67,6 @@ internal data class WheeledPhysicsProfile(
 
     companion object {
         const val DEFAULT_STEP_HEIGHT_M: Float = 2.05f
-        const val WHEEL_CHAIR_STEP_HEIGHT_M: Float = 1.05f
     }
 }
 
@@ -273,7 +268,7 @@ internal data class NativeWheeledPlan(
             }
             if (wheels.none { it.driven }) return null
 
-            val isWheelChair = profile.wheelChair || settings.canJump
+            val isWheelChair = engineInfo.canJump()
             val driveConfig = GroundDriveConfig.resolve(
                 engineInfo = engineInfo,
                 massKg = totalMassKg.toDouble(),

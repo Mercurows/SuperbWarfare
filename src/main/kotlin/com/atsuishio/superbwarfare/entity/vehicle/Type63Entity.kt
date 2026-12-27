@@ -49,14 +49,11 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
     val hoe1: OBB get() = allInteractives[14]
     val hoe2: OBB get() = allInteractives[15]
 
-    var interactionTick: Double = 0.0
+    private val handwheel = HandwheelControl()
+    private var interactionTick: Double = 0.0
     var cooldown: Int = 0
-    private var lastSyncedTargetYaw: Float = Float.NaN
-    private var lastSyncedTargetPitch: Float = Float.NaN
-
-    override fun canBeCollidedWith(): Boolean {
-        return true
-    }
+    internal val handwheelYaw get() = entityData.get(TARGET_YAW)
+    internal val handwheelPitch get() = entityData.get(TARGET_PITCH)
 
     override fun playerTouch(pPlayer: Player) {
         if (this.position().distanceTo(pPlayer.position()) > 1.4
@@ -102,14 +99,17 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
 
     override fun addAdditionalSaveData(compound: CompoundTag) {
         super.addAdditionalSaveData(compound)
-        compound.putFloat("Pitch", this.entityData.get(TARGET_PITCH))
-        compound.putFloat("Yaw", this.entityData.get(TARGET_YAW))
+        compound.putFloat("Pitch", handwheelPitch)
+        compound.putFloat("Yaw", handwheelYaw)
     }
 
     public override fun readAdditionalSaveData(compound: CompoundTag) {
         super.readAdditionalSaveData(compound)
-        this.entityData.set(TARGET_PITCH, compound.getFloat("Pitch"))
-        this.entityData.set(TARGET_YAW, compound.getFloat("Yaw"))
+        handwheel.stop()
+        val turret = mainTurretRuntime()
+        turret?.restoreHandwheelAngles(compound)
+        entityData.set(TARGET_PITCH, turret?.pitch ?: compound.getFloat("Pitch"))
+        entityData.set(TARGET_YAW, turret?.yaw ?: compound.getFloat("Yaw"))
         setChanged()
     }
 
@@ -129,17 +129,6 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
                         interactionTick++
                         if (cooldown == 0) {
                             cooldown = 6
-                            val vec3 = vector3dToVec3(hoe1.center)
-                            level.playSound(
-                                null,
-                                vec3.x,
-                                vec3.y,
-                                vec3.z,
-                                ModSounds.WHEEL_VEHICLE_STEP.get(),
-                                SoundSource.PLAYERS,
-                                0.5f,
-                                random.nextFloat() * 0.05f + 0.975f
-                            )
                         }
                     }
                     player.swing(InteractionHand.MAIN_HAND)
@@ -154,17 +143,6 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
                         interactionTick++
                         if (cooldown == 0) {
                             cooldown = 6
-                            val vec3 = vector3dToVec3(hoe1.center)
-                            level.playSound(
-                                null,
-                                vec3.x,
-                                vec3.y,
-                                vec3.z,
-                                ModSounds.WHEEL_VEHICLE_STEP.get(),
-                                SoundSource.PLAYERS,
-                                0.5f,
-                                random.nextFloat() * 0.05f + 0.975f
-                            )
                         }
                     }
                     player.swing(InteractionHand.MAIN_HAND)
@@ -196,30 +174,13 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
                 }
             }
 
-            if (lookingObb === yawController) {
-                interactEvent(vector3dToVec3(yawController.center))
-                entityData.set(
-                    TARGET_YAW,
-                    Mth.clamp(
-                        entityData.get(TARGET_YAW) + (if (player.isShiftKeyDown) -0.02f else 0.02f) * interactionTick.toFloat(),
-                        -turretMaxYaw,
-                        -turretMinYaw
-                    )
-                )
-                player.swing(InteractionHand.MAIN_HAND)
-            }
-
-            if (lookingObb === pitchController) {
-                interactEvent(vector3dToVec3(pitchController.center))
-                entityData.set(
-                    TARGET_PITCH,
-                    Mth.clamp(
-                        entityData.get(TARGET_PITCH) + (if (player.isShiftKeyDown) 0.02f else -0.02f) * interactionTick.toFloat(),
-                        -turretMaxPitch,
-                        -turretMinPitch
-                    )
-                )
-                player.swing(InteractionHand.MAIN_HAND)
+            if (lookingObb === yawController || lookingObb === pitchController) {
+                if (level.isClientSide) {
+                    com.atsuishio.superbwarfare.event.ClientEventHandler.activeHandwheel = id
+                } else {
+                    turnHandwheel(player, lookingObb === pitchController)
+                }
+                return InteractionResult.sidedSuccess(level.isClientSide)
             }
         }
 
@@ -291,10 +252,46 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         return false
     }
 
-    fun interactEvent(vec3: Vec3) {
+    internal fun lookingAtHandwheel(player: Player): Boolean {
+        val hit = getLookingObb(player, player.getEntityReach())
+        return hit === pitchController || hit === yawController
+    }
+
+    internal fun updateHandwheel(player: Player, held: Boolean) {
+        if (!handwheel.ownedBy(player.id)) return
+        if (!held || !player.isAlive || player.isSpectator || !player.mainHandItem.isEmpty) {
+            stopHandwheel()
+            return
+        }
+        val hit = getLookingObb(player, player.getEntityReach())
+        if (hit !== pitchController && hit !== yawController) {
+            stopHandwheel()
+            return
+        }
+        turnHandwheel(player, hit === pitchController)
+    }
+
+    private fun turnHandwheel(player: Player, pitch: Boolean) {
+        if (!handwheel.ownedBy(player.id) || pitch != handwheel.pitch) stopHandwheel()
+        val delta = handwheel.step(player.id, pitch, player.isShiftKeyDown, level().gameTime)
+        if (delta == 0f) return
+        val key = if (pitch) TARGET_PITCH else TARGET_YAW
+        val target = entityData.get(key) + delta
+        entityData.set(key, if (pitch) Mth.clamp(target, -turretMaxPitch, -turretMinPitch)
+            else Mth.clamp(target, -turretMaxYaw, -turretMinYaw))
+        playHandwheelSound(vector3dToVec3((if (pitch) pitchController else yawController).center))
+    }
+
+    private fun stopHandwheel() {
+        if (!handwheel.stop()) return
+        // Discard accumulated servo lead so a blocked or lagging axis cannot keep chasing it.
+        if (handwheel.pitch) entityData.set(TARGET_PITCH, getTurretPitch(0, 1f))
+        else entityData.set(TARGET_YAW, getTurretYaw(0, 1f))
+    }
+
+    private fun playHandwheelSound(vec3: Vec3) {
         val level = this.level()
         if (level is ServerLevel) {
-            interactionTick++
             if (cooldown <= 0) {
                 cooldown = 6
                 level.playSound(
@@ -414,6 +411,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         }
 
         interactionTick *= 0.94
+        if (!level().isClientSide && handwheel.expired(level().gameTime)) stopHandwheel()
 
         if (level() is ServerLevel) {
             entityData.set(SHOOT_PITCH, getXRotFromVector(getBarrelVector(0, 1f)).toFloat())
@@ -423,18 +421,6 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         val bodyYawStep = entityData.get(BODY_YAW) * 0.8f
         entityData.set(BODY_YAW, bodyYawStep)
         if (physicsManaged) {
-            if (!level().isClientSide) {
-                val cmdYaw = entityData.get(TARGET_YAW)
-                val cmdPitch = entityData.get(TARGET_PITCH)
-                if (cmdYaw != lastSyncedTargetYaw || cmdPitch != lastSyncedTargetPitch) {
-                    mainTurretRuntime()?.let { turret ->
-                        if (aimPhysicalTurret(turret, cmdYaw, cmdPitch, null)) {
-                            lastSyncedTargetYaw = cmdYaw
-                            lastSyncedTargetPitch = cmdPitch
-                        }
-                    }
-                }
-            }
             val linear = VehiclePhysics.currentVelocity(this)?.scale(0.05) ?: deltaMovement
             val s0 = linear.dot(this.getViewVector(1f))
             this.leftWheelRot = (this.leftWheelRot - 1.167 * s0).toFloat()
@@ -449,12 +435,17 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         this.refreshDimensions()
     }
 
-    override fun travel() {
-        val diffY = entityData.get(TARGET_YAW) - getTurretYaw(0)
-        setTurretYaw(0, Mth.clamp(getTurretYaw(0) + 0.1f * diffY, -turretMaxYaw, -turretMinYaw))
+    override fun tickTurrets() {
+        super.tickTurrets()
+        if (level().isClientSide || isWreck || !VehiclePhysics.isManaged(this)) return
+        val turret = mainTurretRuntime() ?: return
+        // No seated gunner. Keep both local settings after the base tick clears unmanned aim.
+        if (!turret.damaged) turret.holdHandwheelAngles(handwheelYaw, handwheelPitch)
+    }
 
-        val diffX = entityData.get(TARGET_PITCH) - getTurretPitch(0)
-        setTurretPitch(0, Mth.clamp(getTurretPitch(0) + 0.1f * diffX, -turretMaxPitch, -turretMinPitch))
+    override fun travel() {
+        setTurretYaw(0, Mth.clamp(entityData.get(TARGET_YAW), -turretMaxYaw, -turretMinYaw))
+        setTurretPitch(0, Mth.clamp(entityData.get(TARGET_PITCH), -turretMaxPitch, -turretMinPitch))
 
         val s0 = deltaMovement.dot(this.getViewVector(1f))
 

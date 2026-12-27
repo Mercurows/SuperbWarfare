@@ -540,7 +540,8 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
                        fallbackTravel: Float, fallbackSpin: Float, turn: Boolean) {
             val id = wheelId(bone)
             val state = wheelState(side, id)
-            bone.y = bone.definition().pivotY() * 16f + (state?.suspensionTravel?.times(16f) ?: fallbackTravel)
+            // BoneState.y is relative to its parent. An absolute pivot adds the parent's height twice.
+            bone.y = bone.definition().bindY() + (state?.suspensionTravel?.times(16f) ?: fallbackTravel)
             val steering = if (!turn) 0f else state?.takeIf { it.steerable }?.steeringAngle
                 ?: Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot)
             if (state != null) {

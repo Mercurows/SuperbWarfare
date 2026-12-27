@@ -71,7 +71,7 @@ object VehicleEntityCollisionUtils {
     private fun collect(vehicle: VehicleEntity, area: AABB, parts: MutableList<Obstacle>) {
         if (!solid(vehicle)) return
         for (obb in vehicle.getOBBs()) {
-            if (VehicleObbSpace.isPoseBlocking(obb) && OBB.getWorldAABB(obb).intersects(area)) {
+            if (OBB.getWorldAABB(obb).intersects(area)) {
                 parts.add(Obstacle(obb.center, obb.extents, obb.rotation))
             }
         }
@@ -125,7 +125,7 @@ object VehicleEntityCollisionUtils {
         for (vehicle in nearby(player, to)) {
             if (!solid(vehicle)) continue
             for (obb in vehicle.getOBBs()) {
-                if (VehicleObbSpace.isPoseBlocking(obb) && OBB.isColliding(obb, destination) && !OBB.isColliding(obb, initial)) return true
+                if (OBB.isColliding(obb, destination) && !OBB.isColliding(obb, initial)) return true
             }
         }
         return false

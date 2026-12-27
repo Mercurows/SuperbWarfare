@@ -71,6 +71,7 @@ import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
+import com.atsuishio.superbwarfare.physics.ground.canJump
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.physics.towing.TowRegistry
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
@@ -3873,11 +3874,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     override fun playStepSound(pPos: BlockPos, pState: BlockState) {
         if (usesGroundAudio()) return
-        this.playSound(
-            ModSounds.WHEEL_VEHICLE_STEP.get(),
-            (deltaMovement.length() * 0.1).toFloat(),
-            random.nextFloat() * 0.15f + 1.05f
-        )
     }
 
     override fun canBeCollidedWith(): Boolean {
@@ -6595,13 +6591,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
      */
     open fun getPhysicsModelOverride(): VehiclePhysicsModel? = null
 
-    /**
-     * 轮式轻型载具是否支持按空格跳跃；默认读取 JSON `Physics.CanJump` 或轮椅引擎类型。
-     */
-    open fun canGroundJump(): Boolean {
-        val data = computed()
-        return data.physics.canJump || data.engineType == EngineType.WHEELCHAIR
-    }
+    open fun canGroundJump(): Boolean = computed().engineInfo.canJump()
 
     /**
      * 固定炮台/迫击炮在物理装配时是否保留实体原始欧拉角（避免静态炮台物理覆写部署朝向）。

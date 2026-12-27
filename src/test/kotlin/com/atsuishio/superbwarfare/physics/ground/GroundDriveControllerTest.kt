@@ -8,6 +8,16 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class GroundDriveControllerTest {
+    @Test fun movingCarsSteerFasterWithoutBoostingStationaryOrFloatingSteering() {
+        val car = tank.copy(tracked = false, steeringResponseSeconds = .2)
+        fun response(input: GroundDriveInput) = GroundDriveController(car).step(input.copy(steer = 1.0)).steering
+        val idle = response(forward)
+        assertEquals(idle, response(floating.copy(forwardSpeedMps = 10.0)), 1e-9)
+        for (speed in listOf(10.0, -6.0)) {
+            assertTrue(response(forward.copy(forwardSpeedMps = speed)) > idle * 1.4)
+        }
+    }
+
     private val tank = GroundDriveConfig(massKg = 70000.0, tracked = true, acceleration = 3.2,
         maxForwardSpeedMps = 20.5, maxReverseSpeedMps = 8.0, wadingDepth = 1.5)
     private val amphibian = tank.copy(buoyancy = 2.1, maxWaterSpeed = 4.0, waterAcceleration = 1.2, wadingDepth = -1.0)

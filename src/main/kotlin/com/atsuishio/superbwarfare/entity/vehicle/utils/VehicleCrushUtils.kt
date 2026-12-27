@@ -54,7 +54,6 @@ object VehicleCrushUtils {
         val probe = AABB(bounds.minX, entity.y, bounds.minZ, bounds.maxX, entity.y + required, bounds.maxZ).deflate(1.0e-4)
         var clearance = required
         for (obb in vehicle.getOBBs()) {
-            if (!VehicleObbSpace.isPoseBlocking(obb)) continue
             if (OBB.getWorldAABB(obb).maxY <= entity.y + VehicleObbSpace.POSE_CLEARANCE) continue
             if (!VehicleObbSpace.horizontallyContains(obb, entity.x, entity.z)) continue
             if (!OBB.isColliding(obb, entity.boundingBox) || !OBB.isColliding(obb, probe)) continue
