@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.DeckAnchor
 import com.atsuishio.superbwarfare.network.message.receive.DeckContactsMessage
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -18,8 +19,16 @@ import kotlin.math.sqrt
 
 /** One pass over a vehicle's contacts. A frame contains no reference to the level or its entities. */
 internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val bounds: AABB) {
-    private class Frame(val tick: Long, val bounds: AABB, val pose: Matrix4d)
-    private class Support(val hull: Int, val tick: Long, val local: Vector3d, var closing: Vec3)
+    private class Frame(val tick: Long, val bounds: AABB)
+    internal class Contact(val index: Int, private val box: OBB) {
+        // OBBs are updated in place. Freeze the old pose and reject a rebuilt or disabled part.
+        val pose = snapshot()
+        private fun snapshot() = Matrix4d().translation(box.center).rotate(box.rotation)
+        fun current(boxes: List<OBB>): Matrix4d? =
+            if (boxes.getOrNull(index) === box && box.extents.lengthSquared() > 0.0) snapshot() else null
+    }
+    private class Rider(val frame: Frame, val contact: Contact)
+    private class Support(val hull: Int, val tick: Long, val contact: Contact, val local: Vector3d, var closing: Vec3)
 
     companion object {
         const val CONTACT = 0.025
@@ -27,7 +36,8 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
 
         // Integrated servers have two independent entity tick threads. A shared frame identity links
         // each supported entity to exactly one deck, even when two vehicles touch at a seam.
-        private val contacts = ThreadLocal.withInitial { WeakHashMap<Entity, Frame>() }
+        private val hullFrames = ThreadLocal.withInitial { WeakHashMap<VehicleEntity, Frame>() }
+        private val contacts = ThreadLocal.withInitial { WeakHashMap<Entity, Rider>() }
         // Server tick thread only. Physics impacts can arrive before this tick's carry pass.
         private val supported = WeakHashMap<Entity, Support>()
 
@@ -40,10 +50,9 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
             val level = entity.level()
             val hull = level.getEntity(last.hull) as? VehicleEntity ?: return false
             if (!hull.isAlive || hull.noPhysics || hull.enableAABB()) return false
-            val frames = contacts.get()
-            val frame = frames[hull] ?: return false
-            if (frame !== frames[entity] || frame.tick != last.tick) return false
-            return atRecordedFeet(level.gameTime - last.tick, frame.pose, last.local, Vector3d(entity.x, entity.y, entity.z))
+            val frame = hullFrames.get()[hull] ?: return false
+            if (frame !== contacts.get()[entity]?.frame || frame.tick != last.tick) return false
+            return atRecordedFeet(level.gameTime - last.tick, last.contact.pose, last.local, Vector3d(entity.x, entity.y, entity.z))
         }
 
         internal fun atRecordedFeet(age: Long, pose: Matrix4d, local: Vector3d, feet: Vector3d) =
@@ -83,34 +92,34 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         }
     }
 
-    private val frames = contacts.get()
+    private val frames = hullFrames.get()
+    private val riders = contacts.get()
     private val tick = vehicle.level().gameTime
     private val previous = frames[vehicle]?.takeIf {
         it.tick == tick - 1 && it.bounds.center.distanceToSqr(bounds.center) <= MAX_STEP_SQ
     }
     private var current: Frame? = null
-    private var motion: Matrix4d? = null
-    private var inverse: Matrix4d? = null
     private var anchors: MutableList<DeckAnchor>? = null
 
     // A rider on the trailing edge can lie outside the new bounds before being carried.
     fun searchBox(): AABB = (previous?.bounds?.minmax(bounds) ?: bounds).inflate(0.5)
 
-    private fun frame(): Frame = current ?: Frame(tick, bounds, vehicle.getVehicleTransform(1f)).also { current = it }
+    private fun frame(): Frame = current ?: Frame(tick, bounds).also { current = it }
 
     fun carry(entity: Entity) {
         // LocalPlayer reports the resulting position and yaw in vanilla movement packets. Neither
         // the server nor remote clients should apply this deck transform to that report again.
         if (entity is Player && !entity.isLocalPlayer) return
         val old = previous ?: return
-        if (frames[entity] !== old || entity is Player && entity.abilities.flying) return
+        val rider = riders[entity] ?: return
+        if (rider.frame !== old || entity is Player && entity.abilities.flying) return
         if (entity is LivingEntity && entity !is Player && locksMovement(entity)) entity.deltaMovement = Vec3.ZERO
         if (entity.deltaMovement.y > 1e-5) return
 
         // Transform the *current* feet, not last tick's anchor: this retains independent walking.
-        val pose = frame().pose
-        if (pose == old.pose) return
-        val delta = motion ?: relativePose(old.pose, pose).also { motion = it }
+        val pose = rider.contact.current(vehicle.getOBBs()) ?: return
+        if (pose == rider.contact.pose) return
+        val delta = relativePose(rider.contact.pose, pose)
         val feet = delta.transformPosition(Vector3d(entity.x, entity.y, entity.z))
         val move = Vec3(feet.x - entity.x, feet.y - entity.y, feet.z - entity.z)
         if (!move.lengthSqr().isFinite() || move.lengthSqr() > MAX_STEP_SQ) return
@@ -122,7 +131,7 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         val chord = sqrt((3.0 - delta.m00() - delta.m11() - delta.m22()).coerceAtLeast(0.0))
         val margin = (CONTACT + 1.5 * hypot(box.xsize, box.zsize) * chord).coerceAtMost(0.2)
         val correction = VehicleEntityCollisionUtils.carryOffset(vehicle, box, margin) ?: return
-        frames.remove(entity) // Consume the old contact even if clipping leaves us off the deck.
+        riders.remove(entity) // Consume the old contact even if clipping leaves us off the deck.
         displace(vehicle, entity, move.add(correction))
 
         val yaw = yawChange(delta)
@@ -138,24 +147,25 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         if (vehicle.level().isClientSide) return
         val last = supported[entity] ?: return
         if (last.hull != vehicle.id || last.tick != tick - 1 || previous == null) return
-        val diff = closingMotion(frame().pose, last.local, Vector3d(entity.x, entity.y, entity.z))
+        val pose = last.contact.current(vehicle.getOBBs()) ?: return
+        val diff = closingMotion(pose, last.local, Vector3d(entity.x, entity.y, entity.z))
         last.closing = Vec3(diff.x, diff.y, diff.z)
     }
 
-    fun record(entity: Entity) {
+    fun record(entity: Entity, index: Int) {
         if (entity is Player && entity.abilities.flying) return
-        if (entity.deltaMovement.y > 1e-5 || frames[entity]?.tick == tick) return
+        if (entity.deltaMovement.y > 1e-5 || riders[entity]?.frame?.tick == tick) return
+        val contact = Contact(index, vehicle.getOBBs().getOrNull(index) ?: return)
         val now = frame()
         frames[vehicle] = now
-        frames[entity] = now
+        riders[entity] = Rider(now, contact)
         if (vehicle.level().isClientSide) return
         if (entity is LivingEntity && entity !is Player) entity.deltaMovement = Vec3.ZERO
-        val inv = inverse ?: Matrix4d(now.pose).invertAffine().also { inverse = it }
-        val point = inv.transformPosition(Vector3d(entity.x, entity.y, entity.z))
+        val local = Matrix4d(contact.pose).invertAffine().transformPosition(Vector3d(entity.x, entity.y, entity.z))
         val closing = relativeImpact(vehicle, entity) ?: Vec3.ZERO
-        supported[entity] = Support(vehicle.id, tick, point, closing)
+        supported[entity] = Support(vehicle.id, tick, contact, local, closing)
         val batch = anchors ?: ArrayList<DeckAnchor>().also { anchors = it }
-        batch.add(DeckAnchor(entity.id, point.x.toFloat(), point.y.toFloat(), point.z.toFloat()))
+        batch.add(DeckAnchor(entity.id, local.x.toFloat(), local.y.toFloat(), local.z.toFloat(), index))
     }
 
     fun publish() {

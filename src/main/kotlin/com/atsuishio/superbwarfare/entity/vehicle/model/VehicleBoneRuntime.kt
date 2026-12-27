@@ -290,6 +290,13 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         get() = if (vehicle.level().isClientSide) ClientVehicleSkeletonResources.generation
         else ServerVehicleModelResources.generation
 
+    /** Sample only the occupied cube without rebuilding or mutating the collision boxes. */
+    internal fun worldCubePose(name: String, index: Int, partialTick: Float): Matrix4d? {
+        val cube = pose(partialTick)?.posedCubesReadOnly(name)?.getOrNull(index) ?: return null
+        return Matrix4d(modelToWorld(vehicle, partialTick)).rotateY(Math.PI)
+            .translate(cube.center).rotate(cube.rotation)
+    }
+
     /** 世界空间的有向盒（已含车体世界变换），用于跟随骨骼姿态的 OBB。 */
     class WorldBox(val center: Vec3, val halfExtents: Vec3, val rotation: Quaterniond)
 

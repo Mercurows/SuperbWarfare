@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.DeckPresentation;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.init.ModTags;
@@ -79,6 +80,11 @@ public abstract class LivingEntityMixin implements ICustomKnockback, DamageAcces
     @Override
     public double superbWarfare$getKnockbackStrength() {
         return this.superbwarfare$knockbackStrength;
+    }
+
+    @Inject(method = "calculateEntityAnimation(Z)V", at = @At("HEAD"), cancellable = true)
+    private void sbw$ignoreDeckMotionForWalk(boolean includeHeight, CallbackInfo ci) {
+        if (DeckPresentation.suppressDeckWalk((LivingEntity) (Object) this)) ci.cancel();
     }
 
     @Inject(method = "tick()V", at = @At("HEAD"))

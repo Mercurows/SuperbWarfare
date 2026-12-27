@@ -9,7 +9,7 @@ import kotlin.math.min
 
 /** Player AABB swept against a stationary snapshot of vehicle parts. All paths use the full body. */
 object VehicleDeckSpace {
-    data class Obstacle(val center: Vector3d, val half: Vector3d, val rotation: Quaterniond)
+    data class Obstacle(val center: Vector3d, val half: Vector3d, val rotation: Quaterniond, val index: Int = -1)
     private const val EPS = 1e-7
     private const val SKIN = 0.025
     // cos(45°), with tolerance for hull rotations originating in float quaternions.
@@ -21,8 +21,8 @@ object VehicleDeckSpace {
 
     // Minkowski sum: a point is inside iff it is inside every one of the 15 SAT slabs.
     private data class Slab(val axis: Vector3d, val radius: Double)
-    private class Part(val center: Vector3d, val slabs: List<Slab>)
-    private class Hit(val time: Double, val normal: Vector3d)
+    private class Part(val center: Vector3d, val slabs: List<Slab>, val obstacle: Obstacle)
+    private class Hit(val time: Double, val normal: Vector3d, val obstacle: Obstacle)
 
     private fun parts(half: Vector3d, obstacles: List<Obstacle>) = obstacles.map { box ->
         val axes = world.map { box.rotation.transform(Vector3d(it)) }
@@ -37,7 +37,7 @@ object VehicleDeckSpace {
         for (n in world) add(Vector3d(n))
         for (n in axes) add(Vector3d(n))
         for (a in world) for (b in axes) add(Vector3d(a).cross(b))
-        Part(box.center, slabs)
+        Part(box.center, slabs, box)
     }
 
     // An updated hull pose can put the walker just inside a rail before movement starts.
@@ -94,7 +94,7 @@ object VehicleDeckSpace {
                 // escape, but never treat an intersecting wall as empty for the entire tick.
                 if (probe) continue
                 val outward = penetration(offset, part)?.normalize() ?: continue
-                if (outward.dot(delta) < -1e-12) return Hit(0.0, outward)
+                if (outward.dot(delta) < -1e-12) return Hit(0.0, outward, part.obstacle)
                 continue
             }
             if (normal == null) continue
@@ -102,7 +102,7 @@ object VehicleDeckSpace {
             // A flat landing at the foot of a slope must win a simultaneous gravity hit.
             if (first == null || time < first.time ||
                 (time == first.time && normal.y * sign >= WALKABLE && first.normal.y < WALKABLE)) {
-                first = Hit(time, Vector3d(normal).mul(sign))
+                first = Hit(time, Vector3d(normal).mul(sign), part.obstacle)
             }
         }
         return first
@@ -114,9 +114,14 @@ object VehicleDeckSpace {
         return if (hit.normal.y >= WALKABLE) -down.y * hit.time else null
     }
 
-    fun supported(center: Vector3d, half: Vector3d, obstacles: List<Obstacle>, tolerance: Double): Boolean {
-        if (obstacles.isEmpty()) return false
-        return floor(Vector3d(center).add(0.0, SKIN, 0.0), max(0.0, tolerance) + SKIN, parts(half, obstacles)) != null
+    fun supported(center: Vector3d, half: Vector3d, obstacles: List<Obstacle>, tolerance: Double) =
+        supportingObstacle(center, half, obstacles, tolerance) != null
+
+    internal fun supportingObstacle(center: Vector3d, half: Vector3d, obstacles: List<Obstacle>, tolerance: Double): Obstacle? {
+        if (obstacles.isEmpty()) return null
+        val down = Vector3d(0.0, -max(0.0, tolerance) - SKIN - EPS, 0.0)
+        val hit = sweep(Vector3d(center).add(0.0, SKIN, 0.0), down, parts(half, obstacles), probe = true)
+        return hit?.takeIf { it.normal.y >= WALKABLE }?.obstacle
     }
 
     fun supportOffset(center: Vector3d, half: Vector3d, obstacles: List<Obstacle>, margin: Double): Double? {

@@ -9,7 +9,7 @@ import com.atsuishio.superbwarfare.tools.clientLevel
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class DeckAnchor(val id: Int, val x: Float, val y: Float, val z: Float)
+data class DeckAnchor(val id: Int, val x: Float, val y: Float, val z: Float, val obbIndex: Int)
 
 /** Complete contact set for one hull. Never accepted as movement input from a client. */
 @Serializable
