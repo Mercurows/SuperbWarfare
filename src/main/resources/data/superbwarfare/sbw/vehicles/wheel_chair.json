@@ -65,7 +65,8 @@
     "EnergyCostRate": 4,
     "JumpEnergyCost": 400,
     "JumpCoolDown": 3,
-    "JumpForce": 0.6
+    "CanJump": true,
+    "JumpHeight": 7.34
   },
   "Wheels": [
     {
@@ -100,7 +101,6 @@
   "Physics": {
     "Model": "Wheeled",
     "RigidSuspension": true,
-    "CanJump": true,
     "StepHeightM": 1.05
   }
 }

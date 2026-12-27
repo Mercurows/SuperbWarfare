@@ -127,7 +127,8 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         // 制动和熄火时仍允许转动车轮，但不允许水推或履带差速输出动力。
         val steerTarget = input.steer.coerceIn(-1.0, 1.0)
         val steerTime = when {
-            !config.tracked || support <= 0.05 -> config.steeringResponseSeconds
+            support <= 0.05 -> config.steeringResponseSeconds
+            !config.tracked -> config.steeringResponseSeconds * (1.0 - .35 * smooth(.5, 4.0, abs(speed)))
             steerTarget == 0.0 -> min(0.035, config.steeringResponseSeconds * 0.25)
             else -> config.steeringResponseSeconds * 0.55
         }

@@ -104,7 +104,7 @@ internal fun steeringAuthority(speedMps: Double): Double {
     return previous.second
 }
 
-private val STEERING_AUTHORITY = listOf(0.0 to 1.0, 8.0 to 0.7, 16.0 to 0.4, 28.0 to 0.2)
+private val STEERING_AUTHORITY = listOf(0.0 to 1.0, 8.0 to .85, 16.0 to .54, 28.0 to .27)
 
 /**
  * Static load on each wheel for a rigid hull of weight [weightN] with its centre of

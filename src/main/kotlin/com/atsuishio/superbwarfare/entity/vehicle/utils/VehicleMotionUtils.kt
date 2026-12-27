@@ -153,7 +153,7 @@ object VehicleMotionUtils {
             var deepest: Vector3d? = null
             var depthSq = 1e-14
             for (obb in vehicle.getOBBs()) {
-                if (!VehicleObbSpace.isPoseBlocking(obb) || !OBB.getWorldAABB(obb).intersects(entity.boundingBox)) continue
+                if (!OBB.getWorldAABB(obb).intersects(entity.boundingBox)) continue
                 val mtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
                 val lengthSq = mtv.lengthSquared()
                 if (lengthSq > depthSq && mtv.y <= 0.6 * Math.sqrt(lengthSq)) {

@@ -214,21 +214,8 @@ open class VehicleAssemblingTableBlock : BaseEntityBlock(
         ): VehicleAssemblingTableVehicleEntity {
             val vehicle = VehicleAssemblingTableVehicleEntity(server)
 
-            val xOffset = when (facing) {
-                Direction.WEST, Direction.UP, Direction.DOWN, Direction.SOUTH -> 1
-                Direction.NORTH, Direction.EAST -> 0
-            }
-
-            val zOffset = when (facing) {
-                Direction.UP, Direction.DOWN, Direction.SOUTH, Direction.EAST -> 0
-                Direction.NORTH, Direction.WEST -> 1
-            }
-
-            vehicle.setPos(
-                (originalPos.x + xOffset).toDouble(),
-                originalPos.y.toDouble(),
-                (originalPos.z + zOffset).toDouble()
-            )
+            val center = originalPos.offset(BlockPart.tableCenterOffset(facing))
+            vehicle.setPos(center.x.toDouble(), center.y.toDouble(), center.z.toDouble())
             val deg = vehicle.rotate(
                 when (facing) {
                     Direction.SOUTH, Direction.UP, Direction.DOWN -> Rotation.NONE

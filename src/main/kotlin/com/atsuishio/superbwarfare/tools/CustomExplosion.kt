@@ -867,7 +867,7 @@ open class CustomExplosion(
         }
 
         /**
-         * Sample each non-interactive OBB centre plus the up-to-3 face centres facing [center],
+         * Sample each OBB centre plus the up-to-3 face centres facing [center],
          * avoiding per-box heap allocations and back-face redundant raycasts through the hull.
          */
         @JvmStatic
@@ -880,7 +880,6 @@ open class CustomExplosion(
             val toExplosion = Vector3d()
 
             for (obb in obbs) {
-                if (obb.part == OBB.Part.INTERACTIVE) continue
                 obb.getAxesInto(axes)
                 val e = obb.extents
                 val c = obb.center

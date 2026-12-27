@@ -34,8 +34,12 @@
 | Physics.FallbackHullSize、FallbackHullCenter | 轮式车体无可用 OBB 时的半尺寸和中心，米，原点为实体脚底 |
 | Physics.CenterOfMassOffset | 相对参考原点的质心偏移，米 |
 | Physics.Restitution、LinearDamping、AngularDamping | 车体恢复系数、线性阻尼、角阻尼，范围 0 到 1，省略时沿用对应车型默认值 |
-| Physics.StepHeightM | 轮式与履带越障高度，默认 2.05 米，跳跃小车默认 1.05 米 |
-| Physics.CanJump、RigidSuspension | 跳跃小车控制和刚性悬挂开关 |
+| Physics.StepHeightM | 轮式与履带越障高度，默认 2.05 米，轮椅与装配台配置为 1.05 米 |
+| Physics.RigidSuspension | 刚性悬挂开关 |
+| EngineInfo.CanJump | 启用空格跳跃、Shift 制动，替代原 Physics.CanJump |
+| EngineInfo.JumpHeight | 目标跳跃高度（格），按重力换算起跳速度，省略时兼容 JumpForce |
+| EngineInfo.JumpHorizontalSpeed | 按玩家水平视角和 WASD 方向弹出，单位为格/秒，斜向等速，默认 0 |
+| EngineInfo.JumpCoolDown、JumpEnergyCost | 落地冷却 tick 数和每次跳跃能耗，默认 3 和 400 |
 | Physics.WheelMassFraction、WheelSteeringAngle | 轮组总质量占比、最大转角（弧度） |
 | Physics.WheelSuspensionFrequency、WheelSuspensionDampingRatio | 悬挂频率（Hz）、临界阻尼比 |
 | Physics.Transmission | 发动机功率 kW、峰值扭矩 N·m、转速 rpm、速度 m/s、换挡时间秒。挡位数组为正传动比 |

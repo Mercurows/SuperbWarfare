@@ -17,21 +17,11 @@ object VehicleObbSpace {
      */
     const val POSE_CLEARANCE = 0.05
 
-    /**
-     * 参与实体占位判定的 OBB。
-     *
-     * `INTERACTIVE` 是交互区域，不应阻挡实体或影响玩家姿势。
-     */
-    @JvmStatic
-    fun isPoseBlocking(obb: OBB): Boolean {
-        return obb.part != OBB.Part.INTERACTIVE
-    }
-
-    /** [box] 是否与任意占位 OBB 相交。 */
+    /** 所有部件均占用空间，交互标记不改变碰撞几何。 */
     @JvmStatic
     fun intersectsPoseBlocker(obbs: Iterable<OBB>, box: AABB): Boolean {
         for (obb in obbs) {
-            if (isPoseBlocking(obb) && OBB.isColliding(obb, box)) {
+            if (OBB.isColliding(obb, box)) {
                 return true
             }
         }

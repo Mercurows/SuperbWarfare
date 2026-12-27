@@ -80,11 +80,11 @@
 				{
 					"name": "obb_body",
 					"parent": "bone3",
-					"pivot": [8, 0, 8],
+					"pivot": [0, 0, 0],
 					"cubes": [
 						{
-							"origin": [-8, 0, -8],
-							"size": [32, 30, 32],
+							"origin": [-16, 2, -16],
+							"size": [32, 28, 32],
 							"uv": {}
 						}
 					]

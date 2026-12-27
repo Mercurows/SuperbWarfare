@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveConfig
 import com.atsuishio.superbwarfare.physics.ground.WheelDrive
+import com.atsuishio.superbwarfare.physics.ground.canJump
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -81,7 +82,7 @@ class WheeledPhysicsSpecTest {
             assertEquals(authoredTonnes * 1000f, profile!!.massKg, 1e-2f)
             val expectedStep = if (isCompactJump) 1.05f else 2.05f
             assertEquals(expectedStep, profile.stepHeightM, 1e-4f)
-            assertEquals(isCompactJump, profile.wheelChair)
+            if (isCompactJump) assertTrue(engineInfo(id.substringAfter(':')).canJump())
         }
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:bradley"))
         assertFalse(WheeledPhysicsPolicy.admits("superbwarfare:m_1a_2"))
@@ -538,7 +539,7 @@ class WheeledPhysicsSpecTest {
     @Test
     fun `wheel_chair 30kg rigid electric plan conserves mass and enables wheelChair mode`() {
         val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:wheel_chair", 0.03f)!!
-        assertTrue(profile.wheelChair)
+        assertTrue(engineInfo("wheel_chair").canJump())
         assertEquals(1.05f, profile.stepHeightM, 1e-4f)
         val referenceRoot = Vector3d(0.0, 0.5, 0.0)
         val hullBoxes = listOf(
@@ -555,7 +556,7 @@ class WheeledPhysicsSpecTest {
             hullBoxes = hullBoxes,
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true),
+            settings = VehiclePhysicsSettings(rigidSuspension = true),
             engineInfo = engineInfo("wheel_chair"),
         )!!
         assertTrue(plan.wheelChair)
@@ -575,24 +576,24 @@ class WheeledPhysicsSpecTest {
     @Test
     fun `vehicle_assembling_table 1t rigid jumping cart conserves mass and all 43 built-in vehicles are admitted`() {
         val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:vehicle_assembling_table", 1.0f)!!
-        assertTrue(profile.wheelChair)
+        assertTrue(engineInfo("vehicle_assembling_table").canJump())
         assertEquals(1.05f, profile.stepHeightM, 1e-4f)
-        val referenceRoot = Vector3d(0.0, 0.9, 0.0)
+        val referenceRoot = Vector3d(0.0, 0.9375, 0.0)
         val hullBoxes = listOf(
-            NativeHullBox(Vector3d(0.0, 1.06, 0.0), Vector3d(0.92, 0.74, 0.92), Quaterniond()),
+            NativeHullBox(Vector3d(0.0, 1.0, 0.0), Vector3d(1.0, 0.875, 1.0), Quaterniond()),
         )
         val stations = listOf(
-            WheelStationSpec(0, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(1.0, 0.22 - 0.9, 1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
-            WheelStationSpec(0, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-1.0, 0.22 - 0.9, 1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
-            WheelStationSpec(1, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(1.0, 0.22 - 0.9, -1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
-            WheelStationSpec(1, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-1.0, 0.22 - 0.9, -1.0), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(0, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(0.84, 0.22 - referenceRoot.y, 0.76), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(0, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-0.84, 0.22 - referenceRoot.y, 0.76), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(1, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(0.84, 0.22 - referenceRoot.y, -0.76), 0.22, 0.12, 0.22, contactRadius = 0.22),
+            WheelStationSpec(1, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-0.84, 0.22 - referenceRoot.y, -0.76), 0.22, 0.12, 0.22, contactRadius = 0.22),
         )
         val plan = NativeWheeledPlan.build(
             profile = profile,
             hullBoxes = hullBoxes,
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true),
+            settings = VehiclePhysicsSettings(rigidSuspension = true),
             engineInfo = engineInfo("vehicle_assembling_table"),
         )!!
         assertTrue(plan.wheelChair)

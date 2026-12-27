@@ -50,8 +50,6 @@ data class VehiclePhysicsSettings(
     @SerialName("FallbackHullCenter") val fallbackHullCenter: SerializedVec3? = null,
     /** 固定炮台/迫击炮是否保留实体原始欧拉角（避免静态炮台物理覆写部署朝向）。 */
     @SerialName("PreserveEntityAngles") val preserveEntityAngles: Boolean = false,
-    /** 轮式轻型载具是否允许按空格跳跃（如轮椅、便携式设备或附属轻型跳跳车）。 */
-    @SerialName("CanJump") val canJump: Boolean = false,
     /**
      * 是否为硬性悬挂（无弹性避震，如轮椅、刚架手推车、载具装配台）。
      * 为 true 时严格禁止并忽略一切逐部位或全局悬挂阻尼/硬度调参。

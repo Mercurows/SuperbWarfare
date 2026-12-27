@@ -5,7 +5,9 @@ import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.entity.vehicle.VehicleAssemblingTableVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
@@ -86,6 +88,12 @@ internal class WheeledDriveModule(
 
     @Volatile
     private var requestedSteer: Double = 0.0
+
+    @Volatile
+    private var chairHeadYaw = Double.NaN
+
+    private data class TableView(val yaw: Double, val pitch: Double)
+    @Volatile private var tableView: TableView? = null
 
     @Volatile
     private var requestedBrake: Boolean = false
@@ -238,7 +246,13 @@ internal class WheeledDriveModule(
                 return
             }
         }
-        val hasDriver = entity.getActiveDriver() != null
+        val driver = entity.getActiveDriver()
+        val hasDriver = driver != null
+        tableView = if (entity is VehicleAssemblingTableVehicleEntity && driver != null &&
+            driver.yHeadRot.isFinite() && driver.xRot.isFinite())
+            TableView(driver.yHeadRot.toDouble(), driver.xRot.toDouble()) else null
+        chairHeadYaw = if (wheelChairControl != null && driver != null && entity.computed().engineType == EngineType.WHEELCHAIR)
+            driver.yHeadRot.toDouble() else Double.NaN
         driverSeated = hasDriver
         if (!hasDriver) {
             requestedThrottle = 0.0
@@ -538,8 +552,12 @@ internal class WheeledDriveModule(
             contacts.sample(i, rig.body, rig.terrainContact, w.driven, w.staticLoadN, w.suspension,
                 lastWheelTravelM[i], w.radiusM, forward, axle, waterState.floatSupport)
         }
-        val steerCmd = if (driverSeated || debugDriveActive) requestedSteer else 0.0
+        val headYaw = chairHeadYaw
         val brakeCmd = requestedBrake
+        val gaze = wheelChairControl?.takeIf { driverSeated && !debugDriveActive && headYaw.isFinite() }
+        val gazeTarget = if (!brakeCmd && waterState.floatSupport < .5 && forward.z * axle.x - forward.x * axle.z > .25)
+            gaze?.gazeRate(headYaw, forward.x, forward.z) else null
+        val steerCmd = if (gaze == null && (driverSeated || debugDriveActive)) requestedSteer else 0.0
         val unattended = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
         val freeRoll = unattended && underTow
         val parked = unattended && !freeRoll
@@ -599,6 +617,12 @@ internal class WheeledDriveModule(
         val handbrake = brakeCmd && !parked && !plan.wheelChair && geom != null
         val upright = forward.z * axle.x - forward.x * axle.z
         val support = if (upright > 0.65) contacts.support else 0.0
+        val tablePivot = if (tableView != null && driverSeated && !debugDriveActive && !underTow &&
+            !brakeCmd && support > .05 && waterState.floatSupport < .5) {
+            WheelChairControl.tablePivotRate(steerCmd, requestedThrottle, kotlin.math.hypot(hullLinVel.x, hullLinVel.z))
+        } else 0.0
+        val turnTarget = gazeTarget ?: tablePivot.takeIf { it != 0.0 }
+        val turnRate = turnTarget ?: 0.0
         val steer = if (steerCmd == 0.0) 0.0 else output.steering
         drift.update(dtD, handbrake, forwardSpeedMps, steer, support)
         val longitudinal = when {
@@ -611,7 +635,12 @@ internal class WheeledDriveModule(
             corneringSteerLimit(abs(forwardSpeedMps), geom.baseM, LATERAL_ACCEL_LIMIT_MPS2)
         } else maxSteerRad
         val maxAllowedLead = min(maxSteerRad * speedAuthority, latLimit)
-        val leadSteerRad = (output.steering * maxAllowedLead).coerceIn(-maxSteerRad, maxSteerRad)
+        val leadSteerRad = if (gaze != null && geom != null) {
+            gaze.gazeSteer(turnRate, forwardSpeedMps, geom.baseM).coerceIn(-maxAllowedLead, maxAllowedLead)
+        } else {
+            val normalShare = 1.0 - abs(tablePivot) / (PI / 2)
+            (output.steering * normalShare * maxAllowedLead).coerceIn(-maxSteerRad, maxSteerRad)
+        }
         val longitudinalShare = if (geom != null) GroundRolling.corneringShare(
             forwardSpeedMps, leadSteerRad, geom.baseM, plan.gravity
         ) else 1.0
@@ -621,7 +650,7 @@ internal class WheeledDriveModule(
         wheelsLocked = fullBrake
         val target = GroundRolling.motorTarget(forwardSpeedMps, output.targetSpeedMps, dtD, plan.driveConfig.acceleration)
 
-        if (activeDrive || activeBrake || abs(leadSteerRad) > 0.01) {
+        if (activeDrive || activeBrake || abs(leadSteerRad) > 0.01 || turnRate != 0.0) {
             if (!hull.isActive) wakeAll()
         }
 
@@ -642,7 +671,12 @@ internal class WheeledDriveModule(
 
         for ((i, wheel) in activeRigs.withIndex()) {
             val wPlan = wheel.plan
-            val lateral = if (parked) 1.35f else drift.lateralScale(wPlan.steerable)
+            val lateral = when {
+                parked -> 1.35f
+                tablePivot != 0.0 -> (1.35 - 1.23 * abs(tablePivot) / (PI / 2)).toFloat()
+                turnRate != 0.0 -> (.12 + 1.23 * (abs(forwardSpeedMps) / 3.0).coerceAtMost(1.0)).toFloat()
+                else -> drift.lateralScale(wPlan.steerable)
+            }
             if (wheel.longitudinalScale != longitudinal || wheel.lateralScale != lateral) {
                 wheel.longitudinalScale = longitudinal
                 wheel.lateralScale = lateral
@@ -714,14 +748,19 @@ internal class WheeledDriveModule(
                 }
                 else -> {
                     val dragForce = contacts.brakeN(i, output.engineBrakeForceN) + wPlan.staticLoadN * 0.012
-                    spinMotor.set(MotorParam.TargetVelocity, 0f)
+                    // Let opposite wheels counter-rotate during a stationary turn.
+                    val pivot = if (turnRate != 0.0 && wPlan.driven && abs(forwardSpeedMps) < 1.0)
+                        turnRate * (wPlan.hubLocal.x - plan.hull.massCenter.x) / wPlan.radiusM else 0.0
+                    spinMotor.set(MotorParam.TargetVelocity, pivot.toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, (dragForce * wPlan.radiusM).toFloat())
                 }
             }
         }
 
         applyAntiRollTorque(hull, activeRigs, hullRot)
-        stepWheelChairExtras(hull, activeRigs, hullRot, contacts.groundedFraction > 0.0, wakeAll)
+        stepWheelChairExtras(hull, activeRigs, hullRot, contacts.groundedFraction > 0.0, wakeAll, turnTarget,
+            forwardSpeedMps, dtD,
+            if (gaze != null) requestedSteer else null)
     }
 
     /** 轮椅专属跳跃冲量与行驶/腾空姿态平衡力矩（静置直立时不施力，保证真休眠）。 */
@@ -731,19 +770,30 @@ internal class WheeledDriveModule(
         hullRot: Quaterniond,
         anyGrounded: Boolean,
         wakeAll: () -> Unit,
+        gazeRate: Double?,
+        forwardSpeedMps: Double,
+        dt: Double,
+        rollInput: Double?,
     ) {
         val chair = wheelChairControl ?: return
-        val jumpSpeed = chair.takeJump()
-        if (jumpSpeed > 0.0 && jumpSpeed.isFinite()) {
+        if (rollInput == null || !hull.isActive) chair.clearTurnLean()
+        val jump = chair.takeJump()
+        if (jump != null) {
             wakeAll()
-            val hVel = hull.getLinearVelocity(Vector3f())
-            hVel.y += jumpSpeed.toFloat()
-            hull.setLinearVelocity(hVel)
-            for (rig in activeRigs) {
-                val wVel = rig.body.getLinearVelocity(Vector3f())
-                wVel.y += jumpSpeed.toFloat()
-                rig.body.setLinearVelocity(wVel)
+            // Match the requested launch velocity relative to the support. Apply the
+            // same delta to every body so the wheel joints do not absorb the jump.
+            val v = MovingPlatformCompat.relativeLinear(hull, Vec3d())
+            val directed = jump.horizontalDistanceSqr() > 0.0
+            val dx = if (directed) jump.x - v.x else 0.0
+            val dz = if (directed) jump.z - v.z else 0.0
+            val dy = jump.y - v.y
+            fun launch(body: PhysicsRigidBody) {
+                val velocity = body.getLinearVelocity(Vector3f())
+                velocity.addLocal(dx.toFloat(), dy.toFloat(), dz.toFloat())
+                body.setLinearVelocity(velocity)
             }
+            launch(hull)
+            for (rig in activeRigs) launch(rig.body)
         }
         if (!hull.isActive) return
         val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
@@ -752,17 +802,36 @@ internal class WheeledDriveModule(
         val fwdV = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
         val invI = hull.getInverseInertiaLocal(Vector3f())
+        val view = tableView?.takeIf { driverSeated && !debugDriveActive &&
+            (jump != null || (!anyGrounded && hullTerrainContact?.grounded != true && waterState.floatSupport < .5)) }
+        if (view != null && jump == null && !requestedBrake && !underTow) {
+            val v = hull.getLinearVelocityDp(Vec3d())
+            val correction = WheelChairControl.airCorrection(view.yaw, requestedThrottle.toInt(),
+                requestedSteer.toInt(), v.x, v.z, dt)
+            if (correction.horizontalDistanceSqr() > 1e-12) {
+                val force = totalVehicleMassKg / dt
+                hull.applyCentralForce(Vector3f((correction.x * force).toFloat(), 0f, (correction.z * force).toFloat()))
+            }
+        }
+        val yawTarget = if (view != null) chair.gazeRate(view.yaw, fwdV.x, fwdV.z) else gazeRate
+        val yaw = omega.x * up.x + omega.y * up.y + omega.z * up.z
+        if (rollInput != null) chair.updateTurnLean(forwardSpeedMps, yaw, plan.gravity, dt)
+        if (yawTarget != null && up.y > .25 && invI.y > 1e-5f) {
+            val turn = ((yawTarget - yaw) * 24.0).coerceIn(-32.0, 32.0) / invI.y
+            hull.applyTorque(Vector3f((up.x * turn).toFloat(), (up.y * turn).toFloat(), (up.z * turn).toFloat()))
+        }
         val maxInertiaClamp = maxOf(500.0, totalVehicleMassKg.toDouble())
         val ix = if (invI.x > 1.0e-5f) (1.0 / invI.x).coerceIn(0.5, maxInertiaClamp) else totalVehicleMassKg * 0.12
         val iz = if (invI.z > 1.0e-5f) (1.0 / invI.z).coerceIn(0.5, maxInertiaClamp) else totalVehicleMassKg * 0.12
         val torque = chair.balanceTorque(
-            rollInput = 0.0,
+            rollInput = rollInput,
             left = Vec3(leftV.x, leftV.y, leftV.z),
             upY = up.y,
             forward = Vec3(fwdV.x, fwdV.y, fwdV.z),
             omega = Vec3(omega.x, omega.y, omega.z),
             inertiaX = ix,
             inertiaZ = iz,
+            viewPitch = view?.pitch,
         )
         if (torque.x.isFinite() && torque.y.isFinite() && torque.z.isFinite()) {
             hull.applyTorque(torque)
@@ -856,7 +925,7 @@ internal class WheeledDriveModule(
 
     companion object {
         private const val WHEEL_JOINT_SOLVER_ITERATIONS = 48
-        private const val LATERAL_ACCEL_LIMIT_MPS2 = 7.0
+        private const val LATERAL_ACCEL_LIMIT_MPS2 = 9.2
         private const val ANTI_ROLL_STIFFNESS_SHARE = 0.20
         private const val MAX_ANTI_ROLL_TORQUE_NM = 18_000.0
         private const val BODY_RESTITUTION = 0.0f

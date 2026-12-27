@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.sound.SoundHandle
 import com.atsuishio.superbwarfare.sound.SpatialSound
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -81,10 +82,10 @@ internal class GroundEngine {
         if (!vehicle.upInputDown || vehicle.jumpCoolDown > 0 || !vehicle.canGroundJump()) return
         val cost = info.number("JumpEnergyCost", 400.0).toInt()
         if (storage && vehicle.energy < cost) return
-        val speed = info.number("JumpForce", 0.6) * VehiclePhysicsUnits.TICKS_PER_SECOND
-        if (!chair.requestJump(speed)) return
+        val jump = vehicle.jumpLaunch(driver.yHeadRot.toDouble())
+        if (!chair.requestJump(jump)) return
         if (storage) vehicle.consumeEnergy(cost)
-        vehicle.jumpCoolDown = info.number("JumpCoolDown", 3.0).toInt()
+        vehicle.jumpCoolDown = info.jumpCooldownTicks()
         driver.level().playSound(null, driver.onPos, ModSounds.WHEEL_CHAIR_JUMP.get(), SoundSource.PLAYERS, 1f, 1f)
     }
 
@@ -134,6 +135,23 @@ internal class GroundEnergyMeter {
         fraction = total % 1.0
         return whole
     }
+}
+
+internal fun JsonObject.canJump() = (get("CanJump") as? JsonPrimitive)?.booleanOrNull == true
+
+internal fun JsonObject.jumpCooldownTicks() = number("JumpCoolDown", 3.0).toInt()
+
+internal fun VehicleEntity.jumpLaunch(yaw: Double): net.minecraft.world.phys.Vec3 {
+    val data = computed()
+    val info = data.engineInfo
+    return WheelChairControl.launch(info.jumpSpeed(data.physics.gravity), info.number("JumpHorizontalSpeed", 0.0),
+        yaw, forwardInputDown.compareTo(backInputDown), leftInputDown.compareTo(rightInputDown))
+}
+
+internal fun JsonObject.jumpSpeed(gravity: Double): Double {
+    val g = gravity.takeIf { it.isFinite() && it > .1 } ?: 9.81
+    val legacy = number("JumpForce", .6) * VehiclePhysicsUnits.TICKS_PER_SECOND
+    return sqrt(2.0 * g * number("JumpHeight", legacy * legacy / (2.0 * g)))
 }
 
 private fun JsonObject.number(key: String, default: Double) =
