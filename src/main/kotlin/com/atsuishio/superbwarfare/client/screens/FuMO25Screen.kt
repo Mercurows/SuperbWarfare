@@ -117,8 +117,8 @@ class FuMO25Screen(pMenu: FuMO25Menu, pPlayerInventory: Inventory, pTitle: Compo
             val moveZ = (entity.z - pos.z) / range * 74
 
             RenderHelper.blit(
-                guiGraphics.pose(), TEXTURE, (centerX + moveX).toFloat(), (centerY + moveZ).toFloat(), 233f, 167f, 4f,
-                4f, 358f, 328f,
+                poseStack, TEXTURE, (centerX + moveX).toFloat(), (centerY + moveZ).toFloat(),
+                width = 4f, height = 4f, u = 233f, v = 167f, textureWidth = 358f, textureHeight = 328f
             )
         }
 
