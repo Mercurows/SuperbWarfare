@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client.sound;
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo;
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModSounds;
@@ -86,7 +85,7 @@ public abstract class VehicleSoundInstance extends AbstractTickableSoundInstance
 
         @Override
         protected float getPitch(VehicleEntity mobileVehicle) {
-            if (mobileVehicle.getVehicleType() == VehicleType.HELICOPTER || mobileVehicle.isDroneEngine()) return 1;
+            if (mobileVehicle.isDroneEngine()) return 1;
             float power = mobileVehicle.getPower();
             float pitch;
             if (power < 0.5) {
@@ -113,28 +112,6 @@ public abstract class VehicleSoundInstance extends AbstractTickableSoundInstance
         @Override
         protected float getVolume(VehicleEntity mobileVehicle) {
             return mobileVehicle.getEngineSoundVolume();
-        }
-    }
-
-    public static class TrackSound extends VehicleSoundInstance {
-
-        public TrackSound(VehicleEntity mobileVehicle) {
-            super(ModSounds.TRACK_VEHICLE_STEP.get(), Minecraft.getInstance(), mobileVehicle);
-        }
-
-        @Override
-        protected boolean canPlay(VehicleEntity mobileVehicle) {
-            return mobileVehicle.engineRunning();
-        }
-
-        @Override
-        protected float getPitch(VehicleEntity mobileVehicle) {
-            return 1;
-        }
-
-        @Override
-        protected float getVolume(VehicleEntity mobileVehicle) {
-            return (float) Mth.lerp(Mth.clamp(mobileVehicle.getDeltaMovement().horizontalDistance(), 0F, 0.3F), 0F, 0.3F) * 1.4f;
         }
     }
 
@@ -184,47 +161,4 @@ public abstract class VehicleSoundInstance extends AbstractTickableSoundInstance
         }
     }
 
-    public static class HeliCrashSound extends VehicleSoundInstance {
-
-        public HeliCrashSound(VehicleEntity mobileVehicle) {
-            super(ModSounds.HELI_CRASH.get(), Minecraft.getInstance(), mobileVehicle);
-        }
-
-        @Override
-        protected boolean canPlay(VehicleEntity mobileVehicle) {
-            return mobileVehicle.engineRunning() && mobileVehicle.heliCrash();
-        }
-
-        @Override
-        protected float getPitch(VehicleEntity mobileVehicle) {
-            return 0.85f + (float) Mth.clamp((mobileVehicle.getDeltaMovement().y + 0.3) * -0.5f, 0F, 0.5F);
-        }
-
-        @Override
-        protected float getVolume(VehicleEntity mobileVehicle) {
-            return (float) Mth.clamp((mobileVehicle.getDeltaMovement().y + 0.3) * -0.25f, 0F, 5F);
-        }
-    }
-
-    public static class SkipSound extends VehicleSoundInstance {
-
-        public SkipSound(VehicleEntity mobileVehicle) {
-            super(mobileVehicle.getEngineInfo() instanceof EngineInfo.Track ? ModSounds.TRACK_VEHICLE_SKIP.get() : ModSounds.WHEEL_VEHICLE_SKIP.get(), Minecraft.getInstance(), mobileVehicle);
-        }
-
-        @Override
-        protected boolean canPlay(VehicleEntity mobileVehicle) {
-            return mobileVehicle.engineRunning() && mobileVehicle.vehicleSkip();
-        }
-
-        @Override
-        protected float getPitch(VehicleEntity mobileVehicle) {
-            return 1;
-        }
-
-        @Override
-        protected float getVolume(VehicleEntity mobileVehicle) {
-            return (float) Mth.clamp(mobileVehicle.getDeltaMovement().length(), 0F, 1F);
-        }
-    }
 }

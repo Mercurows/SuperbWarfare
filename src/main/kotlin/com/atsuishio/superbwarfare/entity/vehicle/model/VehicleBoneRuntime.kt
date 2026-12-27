@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.client.model.entity.ClientVehicleSkeletonReso
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.ServerVehicleModelResources
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import net.minecraft.world.entity.EntityType
@@ -27,6 +28,50 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private var allowedSyncedBonesCache: Set<String>? = null
     private var allowedSyncedBonesGeneration = Long.MIN_VALUE
     private var allowedSyncedBonesData: Any? = null
+    private var poseMutationSerial = 0L
+    private var lastPosedGeneration = Long.MIN_VALUE
+    private var lastPosedTickCount = Int.MIN_VALUE
+    private var lastPosedPartialTick = Float.NaN
+    private var lastPosedSignature = Long.MIN_VALUE
+
+    private fun invalidatePoseCache() {
+        poseMutationSerial++
+        lastPosedTickCount = Int.MIN_VALUE
+    }
+
+    internal fun hasDynamicChassisMotion(): Boolean =
+        fireTimes.isNotEmpty() || weights?.isNotEmpty() == true || allowedSyncedBones().isNotEmpty()
+
+    internal fun currentPoseSignature(partialTick: Float): Long {
+        var h = 1125899906842597L
+        h = h * 31L + poseMutationSerial
+        h = h * 31L + java.lang.Float.floatToRawIntBits(vehicle.synchedGearRot).toLong()
+        h = h * 31L + if (vehicle.gearUp) 1L else 0L
+        val syncedTick = if (vehicle.level().isClientSide) vehicle.clientSyncedBoneTick else vehicle.serverSyncedBoneTick
+        h = h * 31L + syncedTick.toLong()
+        if (hasDynamicChassisMotion()) {
+            h = h * 31L + vehicle.tickCount.toLong()
+            h = h * 31L + java.lang.Float.floatToRawIntBits(partialTick).toLong()
+        }
+        for (turret in vehicle.turrets) {
+            val physicalMount = VehiclePhysics.articulationState(vehicle, turret.def.id, partialTick)
+            val yawBits = if (physicalMount != null) {
+                java.lang.Float.floatToRawIntBits(physicalMount.turretYawRad)
+            } else {
+                java.lang.Float.floatToRawIntBits(Mth.lerp(partialTick, turret.yawO, turret.yaw))
+            }
+            val pitchBits = if (physicalMount != null) {
+                java.lang.Float.floatToRawIntBits(physicalMount.barrelPitchRad)
+            } else {
+                java.lang.Float.floatToRawIntBits(Mth.lerp(partialTick, turret.pitchO, turret.pitch))
+            }
+            val recoilBits = if (physicalMount != null) java.lang.Float.floatToRawIntBits(physicalMount.barrelRecoilM) else 0
+            h = h * 31L + yawBits.toLong()
+            h = h * 31L + pitchBits.toLong()
+            h = h * 31L + recoilBits.toLong()
+        }
+        return h
+    }
 
     private fun ensureLoaded(): VehicleSkeleton? {
         val current = if (vehicle.level().isClientSide) ClientVehicleSkeletonResources.generation
@@ -61,15 +106,54 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
 
     private fun pose(partialTick: Float): VehicleSkeleton? {
         val model = ensureLoaded() ?: return null
+        val shipYaw = 0f
+        val sig = currentPoseSignature(partialTick) * 31L + java.lang.Float.floatToRawIntBits(shipYaw).toLong()
+        val dynamicTimeDependent = hasDynamicChassisMotion()
+        if (lastPosedGeneration == generation &&
+            lastPosedSignature == sig &&
+            (!dynamicTimeDependent || (lastPosedTickCount == vehicle.tickCount && lastPosedPartialTick == partialTick))
+        ) {
+            return model
+        }
         try {
             model.pose(age(partialTick), fireTimes)
-            val shipYaw = 0f
             for (turret in vehicle.turrets) {
-                model.rotateYaw(turret.def.yawBone, (Mth.lerp(partialTick, turret.yawO, turret.yaw) + shipYaw) * Mth.DEG_TO_RAD)
-                model.rotatePitch(turret.def.pitchBone,
-                    Mth.clamp(-Mth.lerp(partialTick, turret.pitchO, turret.pitch), turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD)
+                val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, turret.def.id, partialTick)
+                val yawDeg = if (physicalMount != null) {
+                    Math.toDegrees(physicalMount.turretYawRad.toDouble()).toFloat()
+                } else {
+                    Mth.lerp(partialTick, turret.yawO, turret.yaw)
+                }
+                val pitchDeg = if (physicalMount != null) {
+                    Math.toDegrees(physicalMount.barrelPitchRad.toDouble()).toFloat()
+                } else {
+                    Mth.lerp(partialTick, turret.pitchO, turret.pitch)
+                }
+                model.setLocalRotation(turret.def.yawBone, yaw = (yawDeg + shipYaw) * Mth.DEG_TO_RAD, relativeToBind = true)
+                val renderedPitchRad = Mth.clamp(-pitchDeg, turret.renderMinPitch, turret.renderMaxPitch) * Mth.DEG_TO_RAD
+                model.setLocalRotation(
+                    turret.def.pitchBone,
+                    pitch = renderedPitchRad,
+                    relativeToBind = true,
+                )
+                if (physicalMount != null && physicalMount.recoilBone.isNotBlank() && physicalMount.barrelRecoilM != 0f) {
+                    model.translateBoneByRecoil(
+                        physicalMount.recoilBone,
+                        renderedPitchRad,
+                        physicalMount.barrelRecoilM.toDouble(),
+                    )
+                }
             }
-            applySyncedBoneOverrides(model)
+            if (!vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) {
+                // Never let a client's rendered pose move a solid collider.
+                poseServerBones(model, partialTick)
+            } else {
+                applySyncedBoneOverrides(model)
+            }
+            lastPosedGeneration = generation
+            lastPosedTickCount = vehicle.tickCount
+            lastPosedPartialTick = partialTick
+            lastPosedSignature = sig
             return model
         } catch (e: Exception) {
             Mod.LOGGER.error("Gameplay skeleton evaluation failed for {}; disabling until resource reload", vehicle.type.descriptionId, e)
@@ -79,6 +163,33 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     }
 
     private fun age(partialTick: Float) = (vehicle.tickCount.toFloat() + partialTick - 1f).coerceAtLeast(0f) / 20f
+
+    private fun poseServerBones(model: VehicleSkeleton, partialTick: Float) {
+        val allowed = allowedSyncedBones()
+        if (allowed.isEmpty()) return
+        val data = vehicle.computed()
+        val gear = data.gearAnimations
+        val up = gear.up?.takeIf { it.isNotBlank() }
+        val down = gear.down?.takeIf { it.isNotBlank() }
+        val closed = vehicle.synchedGearRot.coerceIn(0f, 1f)
+        val raising = up != null && (vehicle.gearUp || down == null)
+        model.poseSyncedBones(data.loopAnimation.trim(), age(partialTick), if (raising) up else down,
+            if (raising) closed else 1f - closed, allowed)
+        for ((name, weight) in poseWeights) model.blendPose(name, weight, allowed)
+    }
+
+    private var weights: MutableMap<String, Float>? = null
+    internal val poseWeights: Map<String, Float> get() = weights.orEmpty()
+
+    /** Advance once per entity tick, not once per render or OBB query. */
+    internal fun fadePose(name: String, active: Boolean, ticks: Int) {
+        val current = poseWeights[name] ?: 0f
+        if (current == (if (active) 1f else 0f)) return
+        val poses = weights ?: mutableMapOf<String, Float>().also { weights = it }
+        val next = current + (if (active) 1f else -1f) / ticks.coerceAtLeast(1)
+        if (next <= 0f) poses.remove(name) else poses[name] = next.coerceAtMost(1f)
+        invalidatePoseCache()
+    }
 
     /**
      * `SyncedBones` 经安全过滤后允许同步的骨骼集合；模型代际或载具数据变化时重新计算。
@@ -126,8 +237,12 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     fun fire(weaponName: String, index: Int, animationName: String? = null) {
         ensureLoaded() ?: return
         val name = weaponName.camelToSnake()
+        // 物理滑台接管 Main 的炮管位移时，不再叠加旧开火片段里的炮管后坐关键帧。
+        val gunData = vehicle.gunDataMap.entries.firstOrNull { it.key.camelToSnake() == name }?.value
+        if (gunData != null && VehiclePhysics.drivesRecoilSlide(gunData, vehicle)) return
         val key = if (index == 0) name else "$name#$index"
         fireTimes[key] = VehicleSkeleton.FirePlay(age(1f), animationName)
+        invalidatePoseCache()
     }
 
     /** World-space anchor: origin at the bone pivot, local -Z as its default forward axis. */
@@ -184,19 +299,25 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         val model = pose(partialTick) ?: return emptyMap()
         // OBB/车体空间 = Ry(180) * 渲染模型空间，再由 modelToWorld 转到世界
         val worldFromObb = Matrix4d(modelToWorld(vehicle, partialTick))
-            .mul(Matrix4d().rotationY(Math.PI))
+            .rotateY(Math.PI)
         val worldRotation = Quaterniond().setFromUnnormalized(Matrix3d(worldFromObb)).normalize()
+        val scratchCenter = Vector3d()
         val result = HashMap<String, List<WorldBox>>(names.size)
         for (name in names) {
-            val cubes = model.posedCubes(name) ?: continue
-            result[name] = cubes.map { cube ->
-                val center = worldFromObb.transformPosition(Vector3d(cube.center))
-                WorldBox(
-                    Vec3(center.x, center.y, center.z),
-                    Vec3(cube.halfExtents.x, cube.halfExtents.y, cube.halfExtents.z),
-                    Quaterniond(worldRotation).mul(cube.rotation).normalize()
+            val cubes = model.posedCubesReadOnly(name) ?: continue
+            val boxes = ArrayList<WorldBox>(cubes.size)
+            for (i in cubes.indices) {
+                val cube = cubes[i]
+                worldFromObb.transformPosition(cube.center, scratchCenter)
+                boxes.add(
+                    WorldBox(
+                        Vec3(scratchCenter.x, scratchCenter.y, scratchCenter.z),
+                        Vec3(cube.halfExtents.x, cube.halfExtents.y, cube.halfExtents.z),
+                        Quaterniond(worldRotation).mul(cube.rotation).normalize()
+                    )
                 )
             }
+            result[name] = boxes
         }
         return result
     }
@@ -204,6 +325,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     /** 骨骼 [name] 是否位于 [ancestors] 任意骨骼（含自身）的子树中。 */
     fun isBoneUnder(name: String, ancestors: Collection<String>): Boolean =
         ensureLoaded()?.isDescendantOf(name, ancestors) ?: false
+
+    /** 绑定姿态下 [name] 骨骼所有 cube 在 OBB/车体空间下的有向盒（供物理引擎静态构建碰撞体）。 */
+    fun bindCubes(name: String): List<VehicleSkeleton.BindCube>? =
+        ensureLoaded()?.bindCubes(name)
 
     /** Closest attachment ancestor, without evaluating animation or turret state. */
     fun closestBoneAncestor(name: String, ancestors: Collection<String>): String? =
@@ -226,12 +351,11 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         /** Same model axes/pivot/body rotation as the bone-camera renderer; no render classes involved. */
         @JvmStatic
         fun modelToWorld(vehicle: VehicleEntity, partialTick: Float): Matrix4d {
-            val transform = Matrix4d().translate(
-                Mth.lerp(partialTick.toDouble(), vehicle.xo, vehicle.x),
-                Mth.lerp(partialTick.toDouble(), vehicle.yo, vehicle.y),
-                Mth.lerp(partialTick.toDouble(), vehicle.zo, vehicle.z))
-            if (vehicle.usesQuaternionBody()) {
-                val q = Quaternionf(vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
+            val worldOrigin = com.atsuishio.superbwarfare.physics.VehiclePhysics.interpolatedWorldPosition(vehicle, partialTick)
+            val transform = Matrix4d().translate(worldOrigin.x, worldOrigin.y, worldOrigin.z)
+            val physQ = vehicle.getPhysicsQuaternion(partialTick)
+            if (physQ != null || vehicle.usesQuaternionBody()) {
+                val q = Quaternionf(physQ ?: vehicle.getBodyRotation(partialTick)).mul(Quaternionf().rotationY(Math.PI.toFloat()))
                 transform.rotate(Quaterniond(q.x.toDouble(), q.y.toDouble(), q.z.toDouble(), q.w.toDouble()))
             } else {
                 transform.rotateY(Math.toRadians((-Mth.lerp(partialTick, vehicle.yRotO, vehicle.yRot) + 180f).toDouble()))

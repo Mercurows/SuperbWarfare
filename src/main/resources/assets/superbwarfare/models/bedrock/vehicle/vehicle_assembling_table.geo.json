@@ -78,6 +78,18 @@
 					]
 				},
 				{
+					"name": "obb_body",
+					"parent": "bone3",
+					"pivot": [8, 0, 8],
+					"cubes": [
+						{
+							"origin": [-8, 0, -8],
+							"size": [32, 30, 32],
+							"uv": {}
+						}
+					]
+				},
+				{
 					"name": "bone",
 					"parent": "bone3",
 					"pivot": [17, 14.12132, -3.05025],

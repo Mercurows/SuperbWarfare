@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.client.overlay.weapon
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
-import com.atsuishio.superbwarfare.entity.vehicle.AnnihilatorEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
@@ -17,6 +16,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.ClipContext
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
+import net.minecraft.world.phys.Vec3
 
 @OnlyIn(Dist.CLIENT)
 object ArtilleryHud {
@@ -25,6 +25,9 @@ object ArtilleryHud {
     private val ROLL_IND_WHITE = loc("textures/overlay/vehicle/cannon/roll_ind_white.png")
     private val CANNON_PITCH = loc("textures/overlay/vehicle/cannon/cannon_pitch.png")
     private val CANNON_PITCH_IND = loc("textures/overlay/vehicle/cannon/cannon_pitch_ind.png")
+    private var lastArtilleryClipTick = Long.MIN_VALUE
+    private var lastArtilleryVehicleId = Int.MIN_VALUE
+    private var lastArtilleryClipPos: Vec3? = null
 
     fun render(
         vehicle: VehicleEntity,
@@ -91,20 +94,37 @@ object ArtilleryHud {
 
         var shootPos = player.getEyePosition(partialTick)
 
-        if (vehicle !is AnnihilatorEntity) {
+        if (!vehicle.usePlayerEyeForArtilleryRangefinder()) {
             shootPos = vehicle.getZoomPos(player, partialTick)
         }
 
         val lookingEntity = OverlayTraceHandler.cameraMaxRangeEntity
         var lookAtEntity = false
 
-        val result = player.level().clip(
+        var cachedArtilleryHitPos: Vec3? = null
+        val useEye = vehicle.usePlayerEyeForArtilleryRangefinder()
+        if (useEye) {
+            cachedArtilleryHitPos = OverlayTraceHandler.playerVisualBlockResult?.location
+        } else {
+            val tickNow = vehicle.level().gameTime
+            if (tickNow != lastArtilleryClipTick || lastArtilleryVehicleId != vehicle.id) {
+                lastArtilleryClipTick = tickNow
+                lastArtilleryVehicleId = vehicle.id
+                lastArtilleryClipPos = player.level().clip(
+                    ClipContext(
+                        shootPos, shootPos.add(player.getViewVector(1f).scale(512.0)),
+                        ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player
+                    )
+                ).location
+            }
+            cachedArtilleryHitPos = lastArtilleryClipPos
+        }
+        val hitPos = cachedArtilleryHitPos ?: player.level().clip(
             ClipContext(
                 shootPos, shootPos.add(player.getViewVector(1f).scale(512.0)),
                 ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player
             )
-        )
-        val hitPos = result.getLocation()
+        ).getLocation()
 
         val blockRange = player.getEyePosition(1f).distanceTo(hitPos)
         var entityRange = 0.0

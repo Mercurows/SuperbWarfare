@@ -3,133 +3,84 @@
   "MaxEnergy": 0,
   "OBB": [
     {
-      "Size": [0.125, 0.390625, 0.390625],
-      "Position": [0.90625, 0.390625, 0.1071875],
+      "Bone": "obb_wheel_left",
       "Part": "WheelLeft"
     },
     {
-      "Size": [0.125, 0.390625, 0.390625],
-      "Position": [-0.90625, 0.390625, 0.1071875],
+      "Bone": "obb_wheel_right",
       "Part": "WheelRight"
     },
     {
-      "Size": [0.771875, 0.109375, 0.296875],
-      "Position": [0, 0.42546875, -0.090625],
-      "Rotation": "Barrel:main"
+      "Bone": "obb_body",
+      "Part": "Body"
     },
     {
-      "Size": [0.4765625, 0.3515625, 0.7578125],
-      "Position": [0, 0, 0.3740625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_barrel",
+      "Part": "Body"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_0",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_1",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_2",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, 0.244375, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_3",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_4",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_5",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_6",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, 0.000625, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_7",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.3659375, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_8",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [-0.1221875, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_9",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.1215625, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_10",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.09375, 0.09375, 0.0625],
-      "Position": [0.3653125, -0.243125, -0.44625],
-      "Transform": "Barrel:main",
-      "Rotation": "Barrel:main"
+      "Bone": "obb_tube_11",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.15625, 0.21875, 0.21875],
-      "Position": [0.7825, 0.5771875, -0.024375],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Bone": "obb_pitch_control",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.125, 0.125, 0.125],
-      "Position": [0.62625, 0.0396875, -0.5],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main"
+      "Bone": "obb_yaw_control",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.125, 0.125, 0.875],
-      "Position": [0.875, 0.1875, -1.625]
+      "Bone": "obb_hoe_left",
+      "Part": "Interactive"
     },
     {
-      "Part": "Interactive",
-      "Size": [0.125, 0.125, 0.875],
-      "Position": [-0.875, 0.1875, -1.625]
+      "Bone": "obb_hoe_right",
+      "Part": "Interactive"
     }
   ],
   "Mass": 0.45,

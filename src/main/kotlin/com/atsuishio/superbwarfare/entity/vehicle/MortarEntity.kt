@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
@@ -40,9 +42,20 @@ import org.joml.Vector3d
 import kotlin.math.atan2
 
 open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : ArtilleryEntity(type, level) {
-    private var shooter: LivingEntity? = null
+    open var shooter: LivingEntity? = null
     var intelligent by INTELLIGENT
     var targetYaw by TARGET_YAW
+
+    override val turretMinPitch: Float
+        get() = if (super.turretMinPitch != 0f || super.turretMaxPitch != 0f) super.turretMinPitch else 20f
+
+    override val turretMaxPitch: Float
+        get() = if (super.turretMinPitch != 0f || super.turretMaxPitch != 0f) super.turretMaxPitch else 89f
+
+    constructor(level: Level, yRot: Float) : this(ModEntities.MORTAR.get(), level) {
+        this.yRot = yRot
+        this.entityData.set(TARGET_YAW, yRot)
+    }
 
     constructor(level: Level, entity: Entity) : this(ModEntities.MORTAR.get(), level) {
         this.entityData.set(TARGET_YAW, adjustTurretYawFromVector(entity))
@@ -211,6 +224,33 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         return InteractionResult.FAIL
     }
 
+    override fun onCrowbarInteract(
+        stack: ItemStack,
+        player: Player,
+        hand: InteractionHand
+    ): InteractionResult? {
+        if (!player.isShiftKeyDown) {
+            if (this.getItems()[0].item is MortarShellItem && this.entityData.get(FIRE_TIME) == 0 && level() is ServerLevel) {
+                vehicleShoot(player, "Main", targetPos.center)
+            }
+            return InteractionResult.SUCCESS
+        } else {
+            if (this.passengers.isNotEmpty()) return null
+            if (this.isWreck) {
+                return InteractionResult.PASS
+            } else {
+                if (!this.level().isClientSide) {
+                    for (item in this.getRetrieveItems()) {
+                        ItemHandlerHelper.giveItemToPlayer(player, item)
+                    }
+                    this.remove(RemovalReason.DISCARDED)
+                    this.discard()
+                }
+                return InteractionResult.sidedSuccess(this.level().isClientSide)
+            }
+        }
+    }
+
     override fun getRetrieveItems(): MutableList<ItemStack> {
         val list = mutableListOf<ItemStack>()
 
@@ -281,15 +321,17 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
             }
         }
 
-        var f = 0.98f
-        if (this.onGround()) {
-            val pos = this.blockPosBelowThatAffectsMyMovement
-            f = this.level().getBlockState(pos).getFriction(this.level(), pos, this) * 0.98f
-        }
+        if (!VehiclePhysics.isManaged(this)) {
+            var f = 0.98f
+            if (this.onGround()) {
+                val pos = this.blockPosBelowThatAffectsMyMovement
+                f = this.level().getBlockState(pos).getFriction(this.level(), pos, this) * 0.98f
+            }
 
-        this.deltaMovement = this.deltaMovement.multiply(f.toDouble(), 0.98, f.toDouble())
-        if (this.onGround()) {
-            this.deltaMovement = this.deltaMovement.multiply(1.0, -0.9, 1.0)
+            this.deltaMovement = this.deltaMovement.multiply(f.toDouble(), 0.98, f.toDouble())
+            if (this.onGround()) {
+                this.deltaMovement = this.deltaMovement.multiply(1.0, -0.9, 1.0)
+            }
         }
 
         turn()
@@ -299,9 +341,16 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
         if (isWreck) return
         if (!lockTurret) return
         val turret = turretRuntime("main")?: return
+        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
+        if (!level().isClientSide && VehiclePhysics.usesPhysicalTurret(this)) {
+            if (kotlin.math.abs(diffY) > 0.05f) {
+                val holdPitch = if (turret.servoTargetActive) turret.servoTargetPitch else turret.pitch
+                aimPhysicalTurret(turret, targetYaw, holdPitch, null)
+            }
+            return
+        }
         val ySpeed = turret.yawSpeed
 
-        val diffY = Mth.wrapDegrees(targetYaw - turret.yaw)
         val (yawLow, yawHigh) = turretYawRangeFor(turret)
         turret.yaw = Mth.clamp(turret.yaw + Mth.clamp(0.25f * diffY, -ySpeed, ySpeed), yawLow, yawHigh)
     }
@@ -346,6 +395,10 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
     override fun canBind(): Boolean {
         return this.entityData.get(INTELLIGENT)
     }
+
+    override fun preserveStaticTurretAngles(): Boolean = true
+
+    override fun showMortarInfoOverlay(): Boolean = true
 
     companion object {
         @JvmField

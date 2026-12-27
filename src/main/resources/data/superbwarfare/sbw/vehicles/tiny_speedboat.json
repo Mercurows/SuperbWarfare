@@ -14,8 +14,8 @@
   },
   "OBB": [
     {
-      "Size": [0.75, 0.3125, 1.375],
-      "Position": [0, 0.3125, 0]
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Mass": 0.07,

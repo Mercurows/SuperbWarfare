@@ -39,5 +39,8 @@ enum class EngineType {
     TOM6,
 
     @SerialName("AirShip")
-    AIRSHIP
+    AIRSHIP;
+
+    val usesGroundMotor: Boolean
+        get() = this == TRACK || this == WHEEL || this == WHEELCHAIR
 }

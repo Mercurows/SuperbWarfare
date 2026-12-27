@@ -2,8 +2,18 @@
   "MaxHealth": 100,
   "MaxEnergy": 0,
   "KeepChunkLoaded": false,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": {
-    "ThirdPersonCameraPos": [0, 0, 1.5],
+    "ThirdPersonCameraPos": [
+      0,
+      0,
+      1.5
+    ],
     "IsEnclosed": true,
     "Position": "seat_1",
     "MinPitch": -60,
@@ -11,7 +21,6 @@
     "MinYaw": -60,
     "MaxYaw": 85
   },
-  "UpStep": 1.1,
   "Mass": 1,
   "TowForceFactor": 114.0,
   "DamageModifiers": [
@@ -31,8 +40,66 @@
   "SelfHurtPercent": 0,
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/vehicle_assembling_table_icon.png",
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/civilian.png",
-
-
   "Type": "Car",
-  "VehicleContainerType": "Empty"
+  "VehicleContainerType": "Empty",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Position": [
+        1,
+        0.22,
+        1
+      ],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Right",
+      "Position": [
+        -1,
+        0.22,
+        1
+      ],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Left",
+      "Position": [
+        1,
+        0.22,
+        -1
+      ],
+      "Radius": 0.22,
+      "Width": 0.12
+    },
+    {
+      "Side": "Right",
+      "Position": [
+        -1,
+        0.22,
+        -1
+      ],
+      "Radius": 0.22,
+      "Width": 0.12
+    }
+  ],
+  "Physics": {
+    "CanJump": true,
+    "FallbackHullSize": [
+      0.92,
+      0.74,
+      0.92
+    ],
+    "FallbackHullCenter": [
+      0.0,
+      1.06,
+      0.0
+    ],
+    "BulletRamps": {
+      "MaxRun": 3.0
+    },
+    "Model": "Wheeled",
+    "RigidSuspension": true
+  }
 }

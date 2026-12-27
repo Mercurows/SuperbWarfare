@@ -10423,6 +10423,102 @@
 					"name": "seat_5",
 					"parent": "root",
 					"pivot": [0, 16, 0]
+				},
+				{
+					"name": "obb_wheelL0Turn",
+					"parent": "wheelL0Turn",
+					"pivot": [21.872, 10, -35.36],
+					"cubes": [
+						{
+							"origin": [17.504, 0, -45.36],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelL1Turn",
+					"parent": "wheelL1Turn",
+					"pivot": [21.872, 10, -13.488],
+					"cubes": [
+						{
+							"origin": [17.504, 0, -23.488],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelL2",
+					"parent": "wheelL2",
+					"pivot": [21.872, 10, 13.6],
+					"cubes": [
+						{
+							"origin": [17.504, 0, 3.6],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelL3",
+					"parent": "wheelL3",
+					"pivot": [21.872, 10, 36.32],
+					"cubes": [
+						{
+							"origin": [17.504, 0, 26.32],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelR0Turn",
+					"parent": "wheelR0Turn",
+					"pivot": [-21.872, 10, -35.36],
+					"cubes": [
+						{
+							"origin": [-26.24, 0, -45.36],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelR1Turn",
+					"parent": "wheelR1Turn",
+					"pivot": [-21.872, 10, -13.488],
+					"cubes": [
+						{
+							"origin": [-26.24, 0, -23.488],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelR2",
+					"parent": "wheelR2",
+					"pivot": [-21.872, 10, 13.6],
+					"cubes": [
+						{
+							"origin": [-26.24, 0, 3.6],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "obb_wheelR3",
+					"parent": "wheelR3",
+					"pivot": [-21.872, 10, 36.32],
+					"cubes": [
+						{
+							"origin": [-26.24, 0, 26.32],
+							"size": [8.736, 20, 20],
+							"uv": {}
+						}
+					]
 				}
 			]
 		}

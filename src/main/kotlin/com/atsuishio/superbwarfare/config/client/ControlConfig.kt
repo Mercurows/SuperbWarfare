@@ -9,8 +9,22 @@ object ControlConfig {
         push("control")
 
         comment("Set true to invert aircraft control")
-        comment("是否反转飞行器鼠标操控")
+        comment("是否反转飞行器俯仰操控")
         define("invert_aircraft_control", false)
+    }
+
+    @JvmField
+    val STANDARD_AIRCRAFT_CONTROLS = buildClientConfig {
+        comment("Standard aircraft controls. Disable to use the original SBW layout.")
+        comment("标准航空驾驶布局。关闭后使用原 SBW 布局。")
+        define("standard_aircraft_controls", false)
+    }
+
+    @JvmField
+    val CONTROLLABLE_COMPAT = buildClientConfig {
+        comment("Let a connected game controller (Controllable) drive vehicles and fire weapons")
+        comment("是否允许手柄（Controllable）操控载具与开火")
+        define("controllable_compat", true)
     }
 
     @JvmField
@@ -18,6 +32,20 @@ object ControlConfig {
         comment("Sensitivity of mouse")
         comment("鼠标灵敏度")
         defineInRange("mouse_sensitivity", 100, 10, 200)
+    }
+
+    @JvmField
+    val AIRCRAFT_CAMERA_ROLL_1P = buildClientConfig {
+        comment("Follow aircraft roll in first-person cockpit view")
+        comment("第一人称座舱视角默认跟随飞行器滚转")
+        define("aircraft_camera_roll_1p", true)
+    }
+
+    @JvmField
+    val AIRCRAFT_CAMERA_ROLL_3P = buildClientConfig {
+        comment("Follow aircraft roll in third-person aircraft camera instead of keeping the horizon level")
+        comment("第三人称航空视角是否跟随飞行器滚转（关闭时保持地平线水平防眩晕）")
+        define("aircraft_camera_roll_3p", true)
     }
 
     @JvmField

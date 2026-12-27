@@ -1,14 +1,20 @@
 package com.atsuishio.superbwarfare.client.camera
 
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
+import com.atsuishio.superbwarfare.config.client.ControlConfig
+import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.subdata.CameraPos
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
+import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotDirection
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.air.AttitudeIndicators
 import com.atsuishio.superbwarfare.tools.getMaxZoom
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.CameraType
@@ -19,11 +25,15 @@ import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
 import org.joml.Matrix3f
 import org.joml.Matrix4d
+import org.joml.Matrix4f
 import org.joml.Quaternionf
 import org.joml.Vector3d
 import org.joml.Vector3f
 import org.joml.Vector4d
 import java.lang.Math
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
 
 @OnlyIn(Dist.CLIENT)
 object VehicleBoneCamera {
@@ -53,6 +63,18 @@ object VehicleBoneCamera {
 
     data class ShotPose(val position: Vec3, val direction: Vec3)
 
+    private class CachedShotPose(
+        var frameId: Long = Long.MIN_VALUE,
+        var vehicleId: Int = Int.MIN_VALUE,
+        var partialTicks: Float = Float.NaN,
+        var gunData: GunData? = null,
+        var fireIndex: Int = Int.MIN_VALUE,
+        var ammo: Int = Int.MIN_VALUE,
+        var pose: ShotPose? = null,
+    )
+    private val shotPoseCache = Array(4) { CachedShotPose() }
+    private var shotPoseCursor = 0
+
     /** Sample the muzzle origin and forward axis together at the visible frame's time. */
     @JvmStatic
     fun renderedShotPose(
@@ -62,6 +84,43 @@ object VehicleBoneCamera {
         data: GunData? = vehicle.getGunData(vehicle.getSeatIndex(player))
     ): ShotPose? {
         if (!partialTicks.isFinite() || data == null) return null
+        val frameId = com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer.renderFrameId
+        val fireIndex = data.fireIndex.get()
+        val ammo = data.ammo.get()
+        if (frameId > 0L) {
+            for (slot in shotPoseCache) {
+                if (slot.frameId == frameId &&
+                    slot.vehicleId == vehicle.id &&
+                    slot.partialTicks == partialTicks &&
+                    slot.gunData === data &&
+                    slot.fireIndex == fireIndex &&
+                    slot.ammo == ammo
+                ) {
+                    return slot.pose
+                }
+            }
+        }
+        val computed = computeRenderedShotPose(vehicle, player, partialTicks, data)
+        if (frameId > 0L) {
+            val slot = shotPoseCache[shotPoseCursor and 3]
+            shotPoseCursor++
+            slot.frameId = frameId
+            slot.vehicleId = vehicle.id
+            slot.partialTicks = partialTicks
+            slot.gunData = data
+            slot.fireIndex = fireIndex
+            slot.ammo = ammo
+            slot.pose = computed
+        }
+        return computed
+    }
+
+    private fun computeRenderedShotPose(
+        vehicle: VehicleEntity,
+        player: Player,
+        partialTicks: Float,
+        data: GunData,
+    ): ShotPose? {
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*>
         val point = data.get(GunProp.SHOOT_POS)
         val seatIndex = vehicle.getSeatIndex(player)
@@ -83,6 +142,7 @@ object VehicleBoneCamera {
                 // Pose once: direction and origin may reference different animated/custom-part bones.
                 renderer.poseModelForCamera(vehicle, instance, partialTicks, yaw)
                 val modelTransform = Matrix4d(renderer.buildCameraModelTransform(vehicle, partialTicks, yaw))
+                val worldOrigin = VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks)
                 if (directionBone != null) {
                     VehicleCameraUtils.resolveBoneAnchor(instance, listOf(directionBone))?.let { anchor ->
                         renderedBoneDirection = Matrix4d(modelTransform).mul(Matrix4d(anchor.transform))
@@ -95,11 +155,7 @@ object VehicleBoneCamera {
                         val transform = Matrix4d(modelTransform).mul(Matrix4d(anchor.transform))
                         renderedPosition = transform.transformPosition(Vector3d(
                             anchor.pivot.x.toDouble(), anchor.pivot.y.toDouble(), anchor.pivot.z.toDouble()
-                        )).add(
-                            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-                            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
-                            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
-                        )
+                        )).add(worldOrigin.x, worldOrigin.y, worldOrigin.z)
                         renderedAutoDirection = transform.transformDirection(Vector3d(0.0, 0.0, -1.0))
                     }
                 }
@@ -132,11 +188,8 @@ object VehicleBoneCamera {
         val renderedHull = Matrix4d(renderer.buildCameraModelTransform(
             vehicle, partialTicks, Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
         )).rotateY(Math.PI)
-        renderedHull.transformPosition(position).add(
-            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
-            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
-        )
+        val worldOrigin = VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks)
+        renderedHull.transformPosition(position).add(worldOrigin.x, worldOrigin.y, worldOrigin.z)
         renderedHull.transformDirection(direction)
         return validatedShotPose(position, explicitDirection ?: direction)
     }
@@ -186,19 +239,43 @@ object VehicleBoneCamera {
         if (mc.options.cameraType == CameraType.FIRST_PERSON) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return false
-        return VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) != null
+        return VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) != null ||
+            (seatIndex == 0 && vehicle.computed().engineType == EngineType.TOM6)
     }
 
-    /**
-     * 第三人称骨骼相机：
-     * - 位置直接绑定到 ThirdPersonBone 的世界位置（含 body roll）；
-     * - 基础朝向 = 载具本体朝向（含 roll）；
-     * - 自由视角 = 在本体局部轴上叠加 freeYaw/freePitch（保留旧方向感）；
-     * - 滚轮距离沿本体后方/上方平移（与载具后方/上方方向一致，但随 body roll 旋转）。
-     */
+
+    private fun buildCameraHullTransform(
+        vehicle: VehicleEntity,
+        renderer: GeoVehicleRenderer<*>,
+        partialTicks: Float,
+        entityYaw: Float,
+        thirdPerson: Boolean,
+    ): Matrix4f {
+        val rawModelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
+        val rootY = 0f
+
+        val isAir = vehicle.vehicleType == VehicleType.AIRPLANE || vehicle.vehicleType == VehicleType.HELICOPTER
+        val isNacelle = mc.player?.let { ClientEventHandler.isNacelleControl(it) } == true
+        if (thirdPerson && isAir && !isNacelle && !ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get()) {
+            val bodyQuat = vehicle.getPhysicsQuaternion(partialTicks)
+                ?: Quaternionf().setFromUnnormalized(Matrix3f(rawModelToWorld)).mul(CAMERA_TO_MODEL)
+            val levelBodyQuat = AttitudeIndicators.aircraftCameraTransform(
+                Vec3.ZERO, 0.0, bodyQuat, 0.0, 0.0, followRoll = false
+            ).getNormalizedRotation(Quaternionf())
+            val levelModelQuat = Quaternionf(levelBodyQuat).mul(CAMERA_TO_MODEL)
+            return Matrix4f()
+                .translate(0f, rootY, 0f)
+                .rotate(levelModelQuat)
+                .translate(0f, -rootY, 0f)
+        }
+
+        return rawModelToWorld
+    }
+
     @JvmStatic
     fun resolveThirdPerson(vehicle: VehicleEntity, seatIndex: Int, partialTicks: Float): RigidView? {
-        val boneName = VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex) ?: return null
+        val boneName = VehicleCameraUtils.getThirdPersonBone(vehicle, seatIndex)
+            ?: return resolveAircraftOffset(vehicle, seatIndex, partialTicks)
         val instance = VehicleCameraUtils.getMainModelInstance(vehicle) ?: return null
         val renderer = mc.entityRenderDispatcher.getRenderer(vehicle) as? GeoVehicleRenderer<*> ?: return null
         val entityYaw = Mth.lerp(partialTicks, vehicle.yRotO, vehicle.yRot)
@@ -206,14 +283,15 @@ object VehicleBoneCamera {
         renderer.poseModelForCamera(vehicle, instance, partialTicks, entityYaw)
 
         val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, listOf(boneName)) ?: return null
-        val modelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
+        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw, thirdPerson = true)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
         val offset = modelToWorld.transformPosition(boneModelPosition)
+        val worldOrigin = VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks)
         var position = Vec3(
-            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x) + offset.x,
-            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y) + offset.y,
-            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z) + offset.z
+            worldOrigin.x + offset.x,
+            worldOrigin.y + offset.y,
+            worldOrigin.z + offset.z
         )
 
         // 基础朝向：默认使用第三人称定位点自身的世界旋转；
@@ -238,9 +316,9 @@ object VehicleBoneCamera {
             directionVector != null -> {
                 // 非骨骼方向字符串（如 Barrel/Passenger）回退：由世界前向量反解相机 yaw/pitch
                 val forward = directionVector.normalize()
-                val yaw = Math.atan2(-forward.x, forward.z)
+                val yaw = atan2(-forward.x, forward.z)
                 // rotationYXZ(-yaw, pitch) 的 forward.y = -sin(pitch)，因此需要取反
-                val pitch = -Math.asin(forward.y.coerceIn(-1.0, 1.0))
+                val pitch = -asin(forward.y.coerceIn(-1.0, 1.0))
                 Quaternionf().rotationYXZ(-yaw.toFloat(), pitch.toFloat(), 0f)
             }
 
@@ -249,14 +327,9 @@ object VehicleBoneCamera {
                 .mul(CAMERA_TO_MODEL)
         }
 
-        // 自由视角：与载具本体朝向一致的“世界 Y yaw + 相机局部 pitch”；roll=0 时严格等价 (yaw-freeYaw, pitch+freePitch)
-        // 座位 CameraPos 的 HasThirdPersonFreeCamera 关闭时，第三人称相机固定跟随本体朝向
         val allowFree = VehicleCameraUtils.hasThirdPersonFreeCamera(vehicle, seatIndex)
         val qFree = if (allowFree) {
-            Quaternionf()
-                .rotationY(ClientMouseHandler.freeCameraYaw.toFloat() * Mth.DEG_TO_RAD)
-                .mul(baseOrientation)
-                .rotateX(ClientMouseHandler.freeCameraPitch.toFloat() * Mth.DEG_TO_RAD)
+            freeLook(vehicle, baseOrientation)
         } else {
             Quaternionf(baseOrientation)
         }
@@ -273,34 +346,100 @@ object VehicleBoneCamera {
             )
         }
 
-        // 自由视角环视：保持相机到载具原点（载具位置）的远离，
-        // 用“自由视观旋转相对基础姿态的差异”去旋转该偏移，而不是固定骨骼位置原地转头。
-        if (!allowFree || (ClientMouseHandler.freeCameraYaw == 0.0 && ClientMouseHandler.freeCameraPitch == 0.0)) {
-            return validatedRigidView(position, baseOrientation)
+        val clipPivot = thirdPersonClipPivot(worldOrigin, modelToWorld, vehicle.bbHeight.toDouble())
+        if (allowFree && (ClientMouseHandler.freeCameraYaw != 0.0 || ClientMouseHandler.freeCameraPitch != 0.0)) {
+            val delta = Quaternionf(qFree).mul(Quaternionf(baseOrientation).conjugate()).normalize()
+            val offsetFromHull = position.subtract(clipPivot).toVector3f()
+            delta.transform(offsetFromHull)
+            position = clipPivot.add(offsetFromHull.x.toDouble(), offsetFromHull.y.toDouble(), offsetFromHull.z.toDouble())
         }
-        val rotationDelta = Quaternionf(qFree)
-            .mul(Quaternionf(baseOrientation).conjugate())
-            .normalize()
-        val root = Vec3(
-            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x),
-            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y),
-            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z)
-        )
-        val rootOffset = Vector3f(
-            (position.x - root.x).toFloat(),
-            (position.y - root.y).toFloat(),
-            (position.z - root.z).toFloat()
-        )
-        rotationDelta.transform(rootOffset)
-        position = Vec3(root.x + rootOffset.x, root.y + rootOffset.y, root.z + rootOffset.z)
+        return clippedView(clipPivot, position, qFree)
+    }
 
-        // 保留第三人称遮挡裁剪：从载具枢轴向目标相机位置做连线检测
-        position = getMaxZoom(
-            vehicle.getClientVehicleTransform(partialTicks),
-            Vector4d(position.x, position.y, position.z, 1.0)
-        )
+    internal fun thirdPersonClipPivot(worldOrigin: Vec3, modelToWorld: Matrix4f, bbHeight: Double): Vec3 {
+        val localY = maxOf(bbHeight * 0.5, 0.25)
+        val upOffset = modelToWorld.transformDirection(Vector3f(0f, localY.toFloat(), 0f))
+        return worldOrigin.add(upOffset.x.toDouble(), upOffset.y.toDouble(), upOffset.z.toDouble())
+    }
 
-        return validatedRigidView(position, qFree)
+    internal fun aircraftOffsetCameraPose(
+        rigidPosition: Vec3,
+        rigidRotation: Quaternionf,
+        pivotLocalY: Double,
+        offset: Vec3,
+        freeYawDeg: Double,
+        freePitchDeg: Double,
+        followRoll: Boolean,
+    ): Pair<Vec3, RigidView?> {
+        val bodyUp = Vector3f(0f, pivotLocalY.toFloat(), 0f).rotate(rigidRotation)
+        val pivot = rigidPosition.add(bodyUp.x.toDouble(), bodyUp.y.toDouble(), bodyUp.z.toDouble())
+        val transform = AttitudeIndicators.aircraftCameraTransform(
+            pivot, 0.0, rigidRotation,
+            freeYawDeg,
+            freePitchDeg,
+            followRoll,
+        )
+        val position = transform.transformPosition(Vector3d(offset.z, offset.y, -offset.x))
+        val view = validatedRigidView(
+            Vec3(position.x, position.y, position.z),
+            transform.getNormalizedRotation(Quaternionf()),
+        )
+        return pivot to view
+    }
+
+    private fun clippedView(origin: Vec3, position: Vec3, orientation: Quaternionf): RigidView? {
+        val transform = Matrix4d().translation(origin.x, origin.y, origin.z)
+        val clipped = getMaxZoom(transform, Vector4d(position.x, position.y, position.z, 1.0))
+        return validatedRigidView(clipped, orientation)
+    }
+
+    /** Numeric third-person offsets use the same aircraft axes as bone cameras. */
+    private fun resolveAircraftOffset(vehicle: VehicleEntity, seat: Int, partial: Float): RigidView? {
+        val pose = VehiclePhysics.renderSnapshot(vehicle, partial)?.rigid ?: return null
+        val offset = vehicle.getThirdPersonCameraPosition(seat)
+        val free = VehicleCameraUtils.hasThirdPersonFreeCamera(vehicle, seat)
+        val pivotLocalY = resolveAircraftOffsetPivotHeight(vehicle, seat)
+        val (pivot, rawView) = aircraftOffsetCameraPose(
+            rigidPosition = pose.position,
+            rigidRotation = pose.rotation,
+            pivotLocalY = pivotLocalY,
+            offset = offset,
+            freeYawDeg = if (free) ClientMouseHandler.freeCameraYaw else 0.0,
+            freePitchDeg = if (free) ClientMouseHandler.freeCameraPitch else 0.0,
+            followRoll = ControlConfig.AIRCRAFT_CAMERA_ROLL_3P.get(),
+        )
+        val view = rawView ?: return null
+        return clippedView(pivot, view.position, view.orientation)
+    }
+
+    private fun resolveAircraftOffsetPivotHeight(vehicle: VehicleEntity, seat: Int): Double {
+        val fallback = maxOf(vehicle.bbHeight.toDouble(), 1.0)
+        val seatBone = vehicle.computed().seats().getOrNull(seat)?.position
+        val seatLocalY = if (!seatBone.isNullOrBlank()) {
+            VehicleCameraUtils.getMainModelInstance(vehicle)
+                ?.let { VehicleCameraUtils.resolveBoneAnchor(it, listOf(seatBone)) }
+                ?.let { it.transform.transformPosition(Vector3f(it.pivot)).y.toDouble() }
+        } else {
+            null
+        }
+        val rider = vehicle.getNthEntity(seat) ?: mc.player
+        if (seatLocalY != null && rider != null) {
+            val eyeLocalY = seatLocalY + rider.eyeHeight.toDouble() + VehicleConfig.getPassengerYOffset(rider.type)
+            if (eyeLocalY.isFinite() && eyeLocalY > 0.25) {
+                return eyeLocalY
+            }
+        }
+        return fallback
+    }
+
+    private fun freeLook(vehicle: VehicleEntity, base: Quaternionf): Quaternionf {
+        val yaw = ClientMouseHandler.freeCameraYaw.toFloat() * Mth.DEG_TO_RAD
+        val pitch = ClientMouseHandler.freeCameraPitch.toFloat() * Mth.DEG_TO_RAD
+        return when (vehicle.computed().engineType) {
+            EngineType.AIRCRAFT, EngineType.HELICOPTER, EngineType.TOM6 ->
+                Quaternionf(base).rotateY(yaw).rotateX(pitch)
+            else -> Quaternionf().rotationY(yaw).mul(base).rotateX(pitch)
+        }
     }
 
     @JvmStatic
@@ -315,14 +454,15 @@ object VehicleBoneCamera {
         val boneNames = VehicleCameraUtils.getBoneNames(cameraPos, zoom)
         if (boneNames.isEmpty()) return null
         val anchor = VehicleCameraUtils.resolveBoneAnchor(instance, boneNames) ?: return null
-        val modelToWorld = renderer.buildCameraModelTransform(vehicle, partialTicks, entityYaw)
+        val modelToWorld = buildCameraHullTransform(vehicle, renderer, partialTicks, entityYaw, thirdPerson = false)
         val modelToWorldRotation = Quaternionf().setFromUnnormalized(Matrix3f(modelToWorld))
         val boneModelPosition = anchor.transform.transformPosition(Vector3f(anchor.pivot))
         val offset = modelToWorld.transformPosition(boneModelPosition)
+        val worldOrigin = VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks)
         val position = Vec3(
-            Mth.lerp(partialTicks.toDouble(), vehicle.xo, vehicle.x) + offset.x,
-            Mth.lerp(partialTicks.toDouble(), vehicle.yo, vehicle.y) + offset.y,
-            Mth.lerp(partialTicks.toDouble(), vehicle.zo, vehicle.z) + offset.z
+            worldOrigin.x + offset.x,
+            worldOrigin.y + offset.y,
+            worldOrigin.z + offset.z
         )
 
         val directionName = VehicleCameraUtils.getDirectionSource(cameraPos, zoom).orEmpty()
@@ -356,10 +496,7 @@ object VehicleBoneCamera {
             VehicleCameraUtils.hasFirstPersonFreeCamera(vehicle, seatIndex) &&
             (ClientMouseHandler.freeCameraYaw != 0.0 || ClientMouseHandler.freeCameraPitch != 0.0)
         ) {
-            finalOrientation = Quaternionf()
-                .rotationY(ClientMouseHandler.freeCameraYaw.toFloat() * Mth.DEG_TO_RAD)
-                .mul(orientation)
-                .rotateX(ClientMouseHandler.freeCameraPitch.toFloat() * Mth.DEG_TO_RAD)
+            finalOrientation = freeLook(vehicle, orientation)
         }
 
         return validatedRigidView(position, finalOrientation)

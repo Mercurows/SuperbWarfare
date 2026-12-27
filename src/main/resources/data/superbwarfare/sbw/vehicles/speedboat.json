@@ -3,20 +3,18 @@
   "MaxEnergy": 500000,
   "OBB": [
     {
-      "Size": [1.188, 0.906, 4.875],
-      "Position": [0, 0.906, 1.063]
-    },
-    {
-      "Size": [1.0625, 0.594, 1.438],
-      "Position": [0, 2.406, 0.0625]
-    },
-    {
+      "Bone": "obb_turret",
       "Part": "Turret",
-      "Size": [0.406, 0.344, 0.5],
-      "Position": [0.098, 0.406, 0.188],
-      "Transform": "Turret:main",
-      "Rotation": "Turret:main",
       "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
@@ -33,22 +31,35 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [-0.5, 1.5, 3],
+      "ThirdPersonCameraPos": [
+        0,
+        0.5,
+        3
+      ],
       "Position": "seat_2",
+      "RotateWithVehicle": true,
+      "CanRotateHead": false,
       "MinPitch": -20,
       "MaxPitch": 60,
-      "CanRotateBody": true,
-      "Sensitivity": [0.57, 0.75, 0.9],
-      "CameraPos": {
-        "Position": "camera_seat_2",
-        "Direction": "Barrel:main"
-      },
-      "Weapons": ["MachineGun"],
       "DismountInfo": {
         "Position": "dismount_2"
       },
-      "Turrets": ["main"],
-      "HideTurretsInAiming": ["main"]
+      "CameraPos": {
+        "Position": "camera_seat_2",
+        "Direction": "barrel",
+        "ThirdPersonPosition": "camera_3p",
+        "ThirdPersonDirection": "barrel"
+      },
+      "Sensitivity": [0.57, 0.75, 0.9],
+      "HideTurretsInAiming": [
+        "main"
+      ],
+      "Weapons": [
+        "MachineGun"
+      ],
+      "Turrets": [
+        "main"
+      ]
     },
     {
       "ThirdPersonCameraPos": [-0.5, 1.5, 3],
@@ -83,7 +94,9 @@
   ],
   "Weapons": {
     "MachineGun": {
-      "Animations": { "Fire": "animation.machine_gun.fire" },
+      "Animations": {
+        "Fire": "animation.machine_gun.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/gun_12_7mm.png",
@@ -101,8 +114,9 @@
       "Name": "weapon.superbwarfare.50_cal_gun",
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
-        "Positions": ["muzzle_machinegun_1"],
-        "Directions": ["Barrel:main"]
+        "Positions": [
+          "muzzle_machinegun_1"
+        ]
       },
       "CrosshairColor": "0x66FF00",
       "Crosshair": "@VehicleCommonGun",
@@ -169,7 +183,11 @@
   "Type": "Boat",
   "CollisionLevel": {
     "Level": 3,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [1, 0.15, false]]
+    "PowerLimits": [
+      [0, 0, true],
+      [0, 0, true],
+      [1, 0.15, false]
+    ]
   },
   "EngineSound": "superbwarfare:speedboat_engine",
   "Turrets": [
@@ -178,7 +196,11 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [25, 25],
-      "BarrelPitchRange": [-20, 60]
+      "BarrelPitchRange": [-20, 60],
+      "UnmannedLock": false
     }
-  ]
+  ],
+  "Physics": {
+    "CenterOfMassOffset": [0.0, -0.094, 1.063]
+  }
 }

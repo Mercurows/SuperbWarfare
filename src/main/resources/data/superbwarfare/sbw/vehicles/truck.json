@@ -3,49 +3,43 @@
   "MaxEnergy": 5000000,
   "OBB": [
     {
-      "Size": [0.2656, 0.547, 0.547],
-      "Position": [1.0156, 0.547, 3.203],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL0Turn",
+      "Driven": false
     },
     {
-      "Size": [0.2656, 0.547, 0.547],
-      "Position": [-1.0156, 0.547, 3.203],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR0Turn",
+      "Driven": false
     },
     {
-      "Size": [0.2656, 0.547, 1.1563],
-      "Position": [1.0156, 0.547, -1.66],
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL1"
     },
     {
-      "Size": [0.2656, 0.547, 1.1563],
-      "Position": [-1.0156, 0.547, -1.66],
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR1"
     },
     {
-      "Size": [1.25, 0.6875, 4.2188],
-      "Position": [0, 1.1875, 0.8438]
+      "Part": "WheelLeft",
+      "Bone": "obb_wheelL2"
     },
     {
-      "Size": [1.25, 0.6875, 1.4375],
-      "Position": [0, 2.5625, 3.5]
+      "Part": "WheelRight",
+      "Bone": "obb_wheelR2"
     },
     {
-      "Size": [1.25, 0.625, 0.15625],
-      "Position": [0, 2.5, -3.53125]
-    },
-    {
-      "Size": [0.15625, 0.5, 2.7188],
-      "Position": [1.1563, 2.375, -0.6563]
-    },
-    {
-      "Size": [0.15625, 0.5, 2.7188],
-      "Position": [-1.1563, 2.375, -0.6563]
+      "Part": "Body",
+      "Bone": "obb_body"
     }
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [0, 1, 5],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        5
+      ],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -58,7 +52,11 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [0, 1, 5],
+      "ThirdPersonCameraPos": [
+        0,
+        1,
+        5
+      ],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -84,7 +82,6 @@
     "SteeringSpeed": 0.05,
     "EngineSoundVolume": 0.6
   },
-  "UpStep": 1.5,
   "Mass": 100,
   "TowForceFactor": 5.0,
   "DamageModifiers": [
@@ -128,8 +125,68 @@
   "Type": "Car",
   "CollisionLevel": {
     "Level": 4,
-    "PowerLimits": [[0, 0, true], [0, 0, true], [0.15, 0.09, false], [1, 0.3, false]]
+    "PowerLimits": [
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0,
+        0,
+        true
+      ],
+      [
+        0.15,
+        0.09,
+        false
+      ],
+      [
+        1,
+        0.3,
+        false
+      ]
+    ]
   },
   "EngineSound": "superbwarfare:truck_engine",
-  "HornSound": "superbwarfare:truck_horn"
+  "HornSound": "superbwarfare:truck_horn",
+  "Physics": {
+    "BulletRamps": {
+      "MaxRun": 3.0
+    },
+    "CenterOfMassOffset": [
+      0.0,
+      -0.525,
+      0.71875
+    ],
+    "Transmission": {
+      "DriveKind": "Wheeled",
+      "EnginePowerKw": 4600.0,
+      "IdleRpm": 650.0,
+      "PeakTorqueRpm": 1350.0,
+      "RedlineRpm": 2200.0,
+      "ForwardGears": [
+        6.2,
+        4.45,
+        3.2,
+        2.3,
+        1.68,
+        1.25,
+        0.96
+      ],
+      "ReverseGears": [
+        3.5,
+        1.46
+      ],
+      "Efficiency": 0.9,
+      "TorqueConverterRatio": 1.85,
+      "MaxForwardSpeedMps": 28.5,
+      "MaxReverseSpeedMps": 16.5,
+      "DragAreaM2": 3.6,
+      "RollingResistance": 0.012,
+      "MaxBrakeDecelMps2": 8.0,
+      "SteeringResponseSeconds": 0.23,
+      "LowSpeedAgilityBoost": 1.15
+    }
+  }
 }

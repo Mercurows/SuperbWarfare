@@ -59,7 +59,13 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         register("dps_generator_evolve") { attenuationDistance(16).volume(0.7f) }
         register("melee_hit", "melee_hit_01", "melee_hit_02", "melee_hit_03", "melee_hit_04", "melee_hit_05")
         register("bayonet_hit", "bayonet_hit_1", "bayonet_hit_2", "bayonet_hit_3")
-        register("knife_swing", "swing/knife_swing_1", "swing/knife_swing_2", "swing/knife_swing_3", "swing/knife_swing_4")
+        register(
+            "knife_swing",
+            "swing/knife_swing_1",
+            "swing/knife_swing_2",
+            "swing/knife_swing_3",
+            "swing/knife_swing_4"
+        )
         register("sword_swing", "swing/sword_swing_1", "swing/sword_swing_2", "swing/sword_swing_3")
         register("knife_swing_heavy", "swing/knife_swing_heavy")
         register("heavy_swing", "swing/heavy_swing_1", "swing/heavy_swing_2")
@@ -190,7 +196,8 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "explosion/nuke_explosion_far_03", subtitle = EXPLOSION_SUBTITLE,
         )
         register(
-            "nuke_explosion_very_far", "explosion/nuke_explosion_very_far", subtitle = EXPLOSION_SUBTITLE)
+            "nuke_explosion_very_far", "explosion/nuke_explosion_very_far", subtitle = EXPLOSION_SUBTITLE
+        )
 
         // -------------------- gpws --------------------
         group("gpws", "pull_up", "sink_rate", "terrain", "terrain_ahead", "too_low_gear", "too_low_terrain")
@@ -346,7 +353,14 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         group("gun/igla_9k38", "igla_9k38_locking", "igla_9k38_locked")
 
         // -------------------- gun/insidious --------------------
-        group("gun/insidious", "insidious_fire_1p", "insidious_fire_3p", "insidious_far", "insidious_veryfar", "insidious_reload_empty")
+        group(
+            "gun/insidious",
+            "insidious_fire_1p",
+            "insidious_fire_3p",
+            "insidious_far",
+            "insidious_veryfar",
+            "insidious_reload_empty"
+        )
 
         // -------------------- gun/javelin --------------------
         group("gun/javelin", "javelin_fire_1p", "javelin_fire_3p", "javelin_far")
@@ -362,11 +376,21 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
 
         // -------------------- gun/hanyang_88 --------------------
         group(
-            "gun/hanyang_88", "hanyang_88_fire_1p", "hanyang_88_fire_3p", "hanyang_88_bolt_open", "hanyang_88_bolt_close"
+            "gun/hanyang_88",
+            "hanyang_88_fire_1p",
+            "hanyang_88_fire_3p",
+            "hanyang_88_bolt_open",
+            "hanyang_88_bolt_close"
         )
 
         group(
-            "gun/hanyang_88_re", "hanyang_88_re_fire_1p", "hanyang_88_re_fire_3p", "hanyang_88_re_fire_1p_s", "hanyang_88_re_fire_3p_s", "hanyang_88_re_fire_1p_laser", "hanyang_88_re_fire_3p_laser"
+            "gun/hanyang_88_re",
+            "hanyang_88_re_fire_1p",
+            "hanyang_88_re_fire_3p",
+            "hanyang_88_re_fire_1p_s",
+            "hanyang_88_re_fire_3p_s",
+            "hanyang_88_re_fire_1p_laser",
+            "hanyang_88_re_fire_3p_laser"
         )
 
         // -------------------- gun/m_1897 --------------------
@@ -499,8 +523,12 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "black_hole_start", "black_hole_loop", "black_hole_explosion"
         )
         register(
-            "lightning_ball_attack", "gun/reforging/lightning_ball_attack_1", "gun/reforging/lightning_ball_attack_2",
-            "gun/reforging/lightning_ball_attack_3", "gun/reforging/lightning_ball_attack_4", "gun/reforging/lightning_ball_attack_5"
+            "lightning_ball_attack",
+            "gun/reforging/lightning_ball_attack_1",
+            "gun/reforging/lightning_ball_attack_2",
+            "gun/reforging/lightning_ball_attack_3",
+            "gun/reforging/lightning_ball_attack_4",
+            "gun/reforging/lightning_ball_attack_5"
         )
 
         // -------------------- gun/raubtier --------------------
@@ -530,9 +558,15 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
 
         // -------------------- gun/secondary_cataclysm --------------------
         group(
-            "gun/secondary_cataclysm", "secondary_cataclysm_fire_1p", "secondary_cataclysm_fire_3p",
-            "secondary_cataclysm_far", "secondary_cataclysm_veryfar", "secondary_cataclysm_end", "secondary_cataclysm_handle_1",
-            "secondary_cataclysm_handle_2", "secondary_cataclysm_ammo_in",
+            "gun/secondary_cataclysm",
+            "secondary_cataclysm_fire_1p",
+            "secondary_cataclysm_fire_3p",
+            "secondary_cataclysm_far",
+            "secondary_cataclysm_veryfar",
+            "secondary_cataclysm_end",
+            "secondary_cataclysm_handle_1",
+            "secondary_cataclysm_handle_2",
+            "secondary_cataclysm_ammo_in",
         )
         register("secondary_cataclysm_fire_1p_charge", "gun/secondary_cataclysm/secondary_cataclysm_charge_fire_1p")
         register("secondary_cataclysm_fire_3p_charge", "gun/secondary_cataclysm/secondary_cataclysm_charge_fire_3p")
@@ -549,7 +583,15 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
 
         // -------------------- gun/sks --------------------
         group(
-            "gun/sks", "sks_fire_1p", "sks_fire_3p", "sks_fire_1p_s", "sks_fire_3p_s", "sks_mag_in", "sks_mag_out", "sks_bolt", "sks_far",
+            "gun/sks",
+            "sks_fire_1p",
+            "sks_fire_3p",
+            "sks_fire_1p_s",
+            "sks_fire_3p_s",
+            "sks_mag_in",
+            "sks_mag_out",
+            "sks_bolt",
+            "sks_far",
             "sks_veryfar",
         )
 
@@ -570,9 +612,18 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
 
         // -------------------- gun/trachelium --------------------
         group(
-            "gun/trachelium", "trachelium_fire_1p", "trachelium_fire_3p", "trachelium_far", "trachelium_veryfar",
-            "trachelium_fire_1p_s", "trachelium_fire_3p_s", "trachelium_bolt", "trachelium_open", "trachelium_ammo_in", "trachelium_close"
-            , "trachelium_bullet_drop"
+            "gun/trachelium",
+            "trachelium_fire_1p",
+            "trachelium_fire_3p",
+            "trachelium_far",
+            "trachelium_veryfar",
+            "trachelium_fire_1p_s",
+            "trachelium_fire_3p_s",
+            "trachelium_bolt",
+            "trachelium_open",
+            "trachelium_ammo_in",
+            "trachelium_close",
+            "trachelium_bullet_drop"
         )
 
         // -------------------- gun/vector --------------------
@@ -628,12 +679,18 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         group("vehicle/bmp_2", "bmp_2_cannon_fire_1p", "bmp_2_cannon_fire_3p")
         register("bmp_2_engine", "vehicle/bmp_2/bmp_2_engine") { stream(true).attenuationDistance(64) }
         group("vehicle/bmp_2", "bmp_2_missile_fire_1p", "bmp_2_missile_fire_3p")
+        register("bmp_2_engine_idle", "vehicle/bmp_2/bmp_2_engine_idle") { stream(true).attenuationDistance(64) }
+        register("bmp_2_engine_start", "vehicle/bmp_2/bmp_2_engine_start") { attenuationDistance(64) }
+        register("bmp_2_engine_stop", "vehicle/bmp_2/bmp_2_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/bradley --------------------
         group(
             "vehicle/bradley", "bradley_cannon_fire_1p", "bradley_cannon_fire_3p", "bradley_cannon_far",
             "bradley_cannon_veryfar",
         )
+        register("bradley_engine_idle", "vehicle/bradley/bradley_engine_idle") { stream(true).attenuationDistance(64) }
+        register("bradley_engine_start", "vehicle/bradley/bradley_engine_start") { attenuationDistance(64) }
+        register("bradley_engine_stop", "vehicle/bradley/bradley_engine_stop") { attenuationDistance(64) }
         register("bradley_engine", "vehicle/bradley/bradley_engine") { stream(true).attenuationDistance(64) }
 
         // -------------------- vehicle/drone --------------------
@@ -702,6 +759,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/t_90a --------------------
         group("vehicle/t_90a", "t_90a_reload", "t_90a_fire_1p", "t_90a_fire_3p", "t_90a_far", "t_90a_veryfar")
         register("t_90a_engine", "vehicle/t_90a/t_90a_engine") { stream(true).attenuationDistance(64) }
+        register("t_90a_engine_idle", "vehicle/t_90a/t_90a_engine_idle") { stream(true).attenuationDistance(64) }
+        register("t_90a_engine_start", "vehicle/t_90a/t_90a_engine_start") { attenuationDistance(64) }
+        register("t_90a_engine_stop", "vehicle/t_90a/t_90a_engine_stop") { attenuationDistance(64) }
 
         // -------------------- vehicle/tiny_speedboat --------------------
         register("tiny_speedboat_engine", "vehicle/tiny_speedboat/tiny_speedboat_engine") { attenuationDistance(32) }
@@ -720,6 +780,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
         // -------------------- vehicle/yx_100 --------------------
         group("vehicle/yx_100", "yx_100_reload", "yx_100_fire_1p", "yx_100_fire_3p", "yx_100_far", "yx_100_veryfar")
         register("yx_100_engine", "vehicle/yx_100/yx_100_engine") { stream(true).attenuationDistance(64) }
+        register("yx_100_engine_idle", "vehicle/yx_100/yx_100_engine_idle") { stream(true).attenuationDistance(64) }
+        register("yx_100_engine_start", "vehicle/yx_100/yx_100_engine_start") { attenuationDistance(64) }
+        register("yx_100_engine_stop", "vehicle/yx_100/yx_100_engine_stop") { attenuationDistance(64) }
         group("vehicle/yx_100", "yx_100_swarm_drone_release")
 
         // -------------------- vehicle/ztz_99a --------------------

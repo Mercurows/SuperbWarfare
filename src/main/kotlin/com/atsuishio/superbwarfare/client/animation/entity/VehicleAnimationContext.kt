@@ -3,7 +3,10 @@ package com.atsuishio.superbwarfare.client.animation.entity
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
 import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
+import com.atsuishio.superbwarfare.tools.camelToSnake
 import com.github.mcmodderanchor.simplebedrockmodel.v1.common.animation.BedrockAnimation
 import com.maydaymemory.mae.basic.*
 import com.maydaymemory.mae.blend.EulerAdditiveBlender
@@ -85,6 +88,18 @@ class VehicleAnimationContext<T>(
     }
 
     /**
+     * True when the simulation strokes this weapon's barrel, so the canned fire clip would
+     * recoil it a second time. Other weapons keep their clips (muzzle flashes live there).
+     */
+    private fun isStrokedBySimulation(weaponName: String): Boolean {
+        val vehicle = entity as? VehicleEntity ?: return false
+        if (!VehiclePhysics.hasPhysicalBarrelRecoil(vehicle)) return false
+        // Weapon names arrive in snake case while the vehicle's gun map keeps the data names.
+        val gunData = vehicle.gunDataMap.entries.firstOrNull { it.key.camelToSnake() == weaponName }?.value
+        return gunData?.let { VehiclePhysics.drivesRecoilSlide(it, vehicle) } ?: (weaponName == "cannon")
+    }
+
+    /**
      * 触发开火动画。
      *
      * @param weaponName 武器名（snake_case），用于键位与旧命名回退
@@ -93,6 +108,7 @@ class VehicleAnimationContext<T>(
      *        `animation.<weaponName>.fire[.<index>]` 的旧约定
      */
     fun fire(weaponName: String, index: Int, animationName: String? = null) {
+        if (isStrokedBySimulation(weaponName)) return
         val key: String
         val fireAnimName: String
         if (!animationName.isNullOrBlank()) {
@@ -259,7 +275,8 @@ class VehicleAnimationContext<T>(
     }
 
     fun getPose(): Pose {
-        if (weaponRunners.isEmpty()) return DummyPose.INSTANCE
+        val weights = (entity as? VehicleEntity)?.boneRuntime?.poseWeights.orEmpty()
+        if (weaponRunners.isEmpty() && weights.isEmpty()) return DummyPose.INSTANCE
         val loopKey = loopRunnerKey
         var loopPose: Pose = DummyPose.INSTANCE
         var otherPose: Pose = DummyPose.INSTANCE
@@ -276,29 +293,12 @@ class VehicleAnimationContext<T>(
                 otherPose = if (otherPose == DummyPose.INSTANCE) pose else BLENDER.blend(otherPose, pose)
             }
         }
+        for ((name, weight) in weights) {
+            val clip = animations[name] ?: continue
+            otherPose = overlayPose(otherPose, scalePose(clip.evaluate(0f), weight))
+        }
         // 循环动画是底层：其它动画定义过的骨骼直接覆盖，未定义过的骨骼保留循环动画。
         return if (loopPose == DummyPose.INSTANCE) otherPose else overlayPose(loopPose, otherPose)
-    }
-
-    /** 用 [overlay] 定义过的骨骼覆盖 [base]，未覆盖的骨骼保留 [base] 的变换。 */
-    private fun overlayPose(base: Pose, overlay: Pose): Pose {
-        if (overlay == DummyPose.INSTANCE) return base
-        if (base == DummyPose.INSTANCE) return overlay
-
-        val overridden = hashSetOf<Int>()
-        for (transform in overlay.boneTransforms) {
-            overridden.add(transform.boneIndex())
-        }
-        val builder = ArrayPoseBuilder()
-        for (transform in base.boneTransforms) {
-            if (transform.boneIndex() !in overridden) {
-                builder.addBoneTransform(transform)
-            }
-        }
-        for (transform in overlay.boneTransforms) {
-            builder.addBoneTransform(transform)
-        }
-        return builder.toPose()
     }
 
     private fun scalePose(pose: Pose, alpha: Float): Pose {
@@ -328,4 +328,29 @@ class VehicleAnimationContext<T>(
         }
         return builder.toPose()
     }
+}
+
+/**
+ * 用 [overlay] 定义过的骨骼覆盖 [base]，未覆盖的骨骼保留 [base] 的变换。
+ *
+ * `ArrayPoseBuilder` 要求骨骼索引严格递增且唯一；循环、起落架和武器动画可以覆盖互不相邻且
+ * 顺序任意的骨骼区间（例如极乐恶魂的触手位于模型末尾，而机炮炮管编号更靠前），
+ * 因此必须按索引归并而不是直接拼接两段姿态。
+ */
+internal fun overlayPose(base: Pose, overlay: Pose): Pose {
+    if (overlay == DummyPose.INSTANCE) return base
+    if (base == DummyPose.INSTANCE) return overlay
+
+    val merged = java.util.TreeMap<Int, BoneTransform>()
+    for (transform in base.boneTransforms) {
+        merged[transform.boneIndex()] = transform
+    }
+    for (transform in overlay.boneTransforms) {
+        merged[transform.boneIndex()] = transform
+    }
+    val builder = ArrayPoseBuilder()
+    for (transform in merged.values) {
+        builder.addBoneTransform(transform)
+    }
+    return builder.toPose()
 }

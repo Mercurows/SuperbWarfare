@@ -78,5 +78,12 @@ versionRange = "[0.7.0-beta,)"
 ordering = "NONE"
 side = "CLIENT"
 
+[[dependencies.superbwarfare]]
+modId = "spark_core"
+type = "required"
+versionRange = "[2.1.3,3)"
+ordering = "AFTER"
+side = "BOTH"
+
 [features.superbwarfare]
 openGLVersion = "[3.2,)"

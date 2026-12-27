@@ -171,7 +171,7 @@ object PerkOverlay : CommonOverlay("perks") {
                         fields(root, "States")
                         put(id, root.getAsJsonArray("States").map { parseRule(it.asJsonObject) })
                     } catch (e: Exception) {
-                        com.atsuishio.superbwarfare.Mod.LOGGER.error("Invalid perk HUD definition {}: {}", id, e.message)
+                        Mod.LOGGER.error("Invalid perk HUD definition {}: {}", id, e.message)
                     }
                 }
             }

@@ -306,7 +306,7 @@ object ModEntities {
         misc(::FoodRainItemEntity).sized(0.25f, 0.25f).setTrackingRange(32).setUpdateInterval(20))
 
     @JvmField
-    val SMELLY_BOY = register("smelly_boy", fastProjectile<NuclearBombEntity>({ type, level ->
+    val SMELLY_BOY = register("smelly_boy", fastProjectile({ type, level ->
         NuclearBombEntity(type, level, animated = false)
     }).sized(0.8f, 0.8f))
 
@@ -464,16 +464,17 @@ object ModEntities {
         entity: (EntityType<T>, Level) -> T
     ): EntityType.Builder<T> = EntityType.Builder.of(entity, MobCategory.MISC)
 
-    internal fun vehicle(): EntityType.Builder<VehicleEntity> = vehicle(::VehicleEntity)
+    fun vehicle(): EntityType.Builder<VehicleEntity> = vehicle(::VehicleEntity)
 
-    private fun <T : Entity> vehicle(
+    fun <T : Entity> vehicle(
         entity: (EntityType<T>, Level) -> T
     ): EntityType.Builder<T> = misc(entity)
         .setTrackingRange(512)
         .setUpdateInterval(1)
         .fireImmune()
 
-    internal fun <T : Entity> fastProjectile(
+    @JvmOverloads
+    fun <T : Entity> fastProjectile(
         entity: (EntityType<T>, Level) -> T,
         receiveVelocityUpdates: Boolean = false
     ): EntityType.Builder<T> = misc(entity)

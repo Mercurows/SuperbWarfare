@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay
 import com.atsuishio.superbwarfare.client.overlay.VehicleMainWeaponHudOverlay.renderEnergyInfo
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.MathTool.getGradientColor
 import com.mojang.blaze3d.platform.GlStateManager
@@ -224,7 +225,9 @@ object LandVehicleHud {
                 mc.font,
                 Component.literal(
                     format0D(
-                        vehicle.deltaMovement.dot(vehicle.getViewVector(partialTick)) * 72,
+                        VehiclePhysics.displayKmh(vehicle)
+                            .takeIf { it.isFinite() }
+                            ?: (vehicle.deltaMovement.dot(vehicle.getViewVector(partialTick)) * 72),
                         " km/h"
                     )
                 ),
@@ -237,10 +240,10 @@ object LandVehicleHud {
             // 低电量警告
             renderEnergyInfo(vehicle, gui, screenWidth, screenHeight, mc.font)
 
-            // 测距
+            // 测距（复用 OverlayTraceHandler 20Hz 客户端 tick 结果，避免每渲染帧做 512 格体素射线步进）
             var lookAtEntity = false
 
-            val result = player.level().clip(
+            val result = OverlayTraceHandler.playerVisualBlockResult ?: player.level().clip(
                 ClipContext(
                     player.eyePosition, player.eyePosition.add(player.getViewVector(1f).scale(512.0)),
                     ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player

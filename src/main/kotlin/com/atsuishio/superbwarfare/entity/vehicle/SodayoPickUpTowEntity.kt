@@ -14,7 +14,8 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.*
 
-class SodayoPickUpTowEntity(type: EntityType<SodayoPickUpTowEntity>, world: Level) : VehicleEntity(type, world) {
+open class SodayoPickUpTowEntity(type: EntityType<out SodayoPickUpTowEntity>, world: Level) : VehicleEntity(type, world) {
+    override fun showTowScopeOverlay(seatIndex: Int): Boolean = controlsAnyTurret(seatIndex)
     override fun baseTick() {
         super.baseTick()
         if (decoyInputDown) {
@@ -24,6 +25,7 @@ class SodayoPickUpTowEntity(type: EntityType<SodayoPickUpTowEntity>, world: Leve
 
     override fun vehicleShoot(living: LivingEntity?, uuid: UUID?, targetPos: Vec3?) {
         super.vehicleShoot(living, uuid, targetPos)
+        val level = this.level() as? ServerLevel ?: return
 
         val barrelVector = getBarrelVector(0, 1f)
         val pos = getShootPos(living, 1f).add(barrelVector.scale(-0.5))
@@ -44,10 +46,7 @@ class SodayoPickUpTowEntity(type: EntityType<SodayoPickUpTowEntity>, world: Leve
         }
 
         // 粒子效果
-        val level = this.level()
-        if (level is ServerLevel) {
-            ParticleTool.spawnMediumCannonMuzzleParticles(-barrelVector, pos, level, this)
-            ParticleTool.spawnMediumCannonMuzzleParticles(barrelVector, pos, level, this)
-        }
+        ParticleTool.spawnMediumCannonMuzzleParticles(-barrelVector, pos, level, this)
+        ParticleTool.spawnMediumCannonMuzzleParticles(barrelVector, pos, level, this)
     }
 }

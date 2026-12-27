@@ -28,9 +28,9 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
+import net.neoforged.neoforge.client.event.ClientTickEvent
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
-import net.neoforged.neoforge.client.event.ClientTickEvent
 
 /**
  * 控制载具主武器的玩家显示的HUD
@@ -43,7 +43,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
     private var lerpLock = 1f
 
     @JvmField
-    var lock = false
+    var lock: Boolean = false
 
     private val FRAME_GREEN = loc("textures/overlay/frame/frame_green.png")
     private val FRAME_TARGET = loc("textures/overlay/frame/frame_target.png")
@@ -59,6 +59,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
     private val BLOCK = loc("textures/overlay/misc/block.png")
 
     var entities: List<Entity>? = null
+    private var decoyOccludedEntityIds: Set<Int> = emptySet()
 
     override fun shouldRender() = super.shouldRender() && !ClientEventHandler.isEditing
 
@@ -66,21 +67,28 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
     fun onVehicleMainWeaponHudOverlayClientTick(event: ClientTickEvent.Post) {
         val player = localPlayer ?: return
         val vehicle = player.vehicle
-        if (vehicle !is VehicleEntity) return
-        val gunData = vehicle.getGunData(player) ?: return
-        val seekInfo = gunData.get(GunProp.SEEK_WEAPON_INFO) ?: return
+        if (vehicle !is VehicleEntity) {
+            entities = null
+            decoyOccludedEntityIds = emptySet()
+            return
+        }
+        val gunData = vehicle.getGunData(player) ?: run {
+            entities = null
+            decoyOccludedEntityIds = emptySet()
+            return
+        }
+        val seekInfo = gunData.get(GunProp.SEEK_WEAPON_INFO) ?: run {
+            entities = null
+            decoyOccludedEntityIds = emptySet()
+            return
+        }
 
         val camera = mc.gameRenderer.mainCamera
         val cameraPos = camera.position
         val seekVec = vehicle.getSeekVec(player, 1f)
 
-        entities = SeekTool.Builder(player)
-            .withinRangeSeekWeapon(
-                seekInfo.seekRange,
-                seekInfo.maxGuidedRange,
-                seekInfo.affectedByStealthTarget,
-                seekInfo.canGuidedByRadar
-            )
+        val candidates = SeekTool.Builder(player)
+            .withinRangeSeekWeapon(seekInfo.seekRange, seekInfo.maxGuidedRange, seekInfo.affectedByStealthTarget, seekInfo.canGuidedByRadar)
             .withinAngle(cameraPos, seekVec, seekInfo.seekAngle)
             .baseFilter()
             .heightRange(seekInfo.minTargetHeight, seekInfo.maxTargetHeight)
@@ -90,6 +98,27 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
             .noClip()
             .notFriendly()
             .buildSeekWeapon(seekInfo.canGuidedByRadar)
+        entities = candidates
+        if (seekInfo.onlyLockEntity && candidates.isNotEmpty()) {
+            val occluded = HashSet<Int>(4)
+            val level = player.level()
+            for (en in candidates) {
+                val e = level.getEntity(en.id) ?: en
+                if (e.type.`is`(ModTags.EntityTypes.DECOY)) continue
+                val pos3 = if (level.getEntity(e.id) != null) {
+                    e.boundingBox.center
+                } else {
+                    ClientSyncedEntityHandler.getExtrapolatedPos(level, e).add(0.0, e.bbHeight / 2.0, 0.0)
+                }
+                val dir = cameraPos.vectorTo(pos3).normalize()
+                if (TraceTool.findLookDecoy(player, cameraPos, dir, seekInfo.seekRange) != null) {
+                    occluded.add(e.id)
+                }
+            }
+            decoyOccludedEntityIds = occluded
+        } else {
+            decoyOccludedEntityIds = emptySet()
+        }
     }
 
     override fun RenderContext.render() {
@@ -120,18 +149,6 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
             poseStack.popPose()
             return
         }
-
-        RenderSystem.disableDepthTest()
-        RenderSystem.depthMask(false)
-        RenderSystem.enableBlend()
-        RenderSystem.setShader { GameRenderer.getPositionTexShader() }
-        RenderSystem.blendFuncSeparate(
-            GlStateManager.SourceFactor.SRC_ALPHA,
-            GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
-            GlStateManager.SourceFactor.ONE,
-            GlStateManager.DestFactor.ZERO
-        )
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
 
         when (type) {
             LandVehicleHud.ID -> LandVehicleHud.render(
@@ -203,6 +220,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
             return
         }
 
+
         RenderSystem.disableDepthTest()
         RenderSystem.depthMask(false)
         RenderSystem.enableBlend()
@@ -214,6 +232,8 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
             GlStateManager.DestFactor.ZERO
         )
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
+
+
 
         val seekInfo = gunData.get(GunProp.SEEK_WEAPON_INFO)
         val color = gunData.get(GunProp.CROSSHAIR_COLOR).get()
@@ -243,9 +263,9 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
                     ClientSyncedEntityHandler.getExtrapolatedPos(level, e)
                         .add(0.0, e.bbHeight / 2.0, 0.0)
 
-                val decoy = TraceTool.findLookDecoy(player, cameraPos, cameraPos.vectorTo(pos3).normalize(), seekInfo.seekRange)
+                val decoyBlocked = e.id in decoyOccludedEntityIds
 
-                if (decoy == null && pos3.canBeSeen() && !seekInfo.onlyLockBlock) {
+                if (!decoyBlocked && pos3.canBeSeen() && !seekInfo.onlyLockBlock) {
                     val point = pos3.worldToScreen()
                     val lockOn = ClientEventHandler.lockOnVehicle && targetEntity != null && e.id == targetEntity.id
                     val nearest =
@@ -260,7 +280,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
 
                         poseStack.pushPose()
                         poseStack.translate(x, y, 0f)
-                        val str = "${e.displayName?.string} [${FormatTool.format1D(e.distanceTo(player).toDouble())}m]"
+                        val str = "${(e.displayName ?: e.name).string} [${FormatTool.format1D(e.distanceTo(player).toDouble())}m]"
                         guiGraphics.drawString(
                             mc.font,
                             str,
@@ -276,7 +296,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
                         if (seekInfo.calculateTrajectory) {
                             val shootVector = calculateFiringSolution(
                                 vehicle.getShootPos(player, partialTick),
-                                lerpGetEntityBoundingBoxCenter(targetEntity, partialTick),
+                                lerpGetEntityBoundingBoxCenter(targetEntity!!, partialTick),
                                 targetEntity.deltaMovement.scale(1.25),
                                 vehicle.getProjectileVelocity(player).toDouble(),
                                 vehicle.getProjectileGravity(player).toDouble()
@@ -381,7 +401,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
 
                         poseStack.pushPose()
                         poseStack.translate(x, y, 0f)
-                        val str = "${e.displayName?.string} [${FormatTool.format1D(e.distanceTo(player).toDouble())}m]"
+                        val str = "${(e.displayName ?: e.name).string} [${FormatTool.format1D(e.distanceTo(player).toDouble())}m]"
                         guiGraphics.drawString(
                             mc.font,
                             str,
@@ -393,7 +413,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
                         poseStack.popPose()
 
                         RenderHelper.blit(
-                            guiGraphics.pose(),
+                            poseStack,
                             if (ClientEventHandler.seekingTimeVehicle > 0) FRAME_TARGET else FRAME_TARGET_TRIANGLE,
                             x - 12,
                             y - 12,
@@ -509,10 +529,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
                 false
             )
 
-            val string = Component.translatable(
-                "tips.superbwarfare.input_missile_target",
-                ModKeyMappings.EDIT_MODE.translatedKeyMessage
-            )
+            val string = Component.translatable("tips.superbwarfare.input_missile_target", ModKeyMappings.EDIT_MODE.translatedKeyMessage)
             guiGraphics.drawString(
                 mc.font,
                 string,

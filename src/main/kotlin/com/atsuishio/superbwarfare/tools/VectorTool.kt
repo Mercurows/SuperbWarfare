@@ -125,10 +125,13 @@ object VectorTool {
         }
     }
 
-    // 合并三个旋转（Yaw -> Pitch -> Roll）
+    // 合并三个旋转（Yaw -> Pitch -> Roll）；物理托管载具与四元数载具直接返回 60 Hz 物理/本体四元数，彻底消除欧拉万向锁与滞后
     @JvmStatic
     fun combineRotations(partialTicks: Float, entity: VehicleEntity): Quaterniond {
-        // 四元数载具直接返回本体四元数（避免 ±90° 附近欧拉分解丢失姿态）
+        val physQ = entity.getPhysicsQuaternion(partialTicks)
+        if (physQ != null) {
+            return Quaterniond(physQ.x.toDouble(), physQ.y.toDouble(), physQ.z.toDouble(), physQ.w.toDouble())
+        }
         if (entity.usesQuaternionBody()) {
             return Quaterniond(entity.getBodyRotation(partialTicks))
         }
@@ -157,6 +160,17 @@ object VectorTool {
     fun combineRotationsBarrel(partialTicks: Float, entity: VehicleEntity, turretId: String): Quaterniond =
         entity.getBarrelRotationById(turretId, partialTicks)
 
+    @JvmStatic
+    fun combineRotationsTurret(partialTicks: Float, entity: VehicleEntity): Quaterniond {
+        val mainId = entity.mainTurretIdOrNull()
+        return if (mainId != null) entity.getTurretRotationById(mainId, partialTicks) else combineRotations(partialTicks, entity)
+    }
+
+    @JvmStatic
+    fun combineRotationsBarrel(partialTicks: Float, entity: VehicleEntity): Quaterniond {
+        val mainId = entity.mainTurretIdOrNull()
+        return if (mainId != null) entity.getBarrelRotationById(mainId, partialTicks) else combineRotations(partialTicks, entity)
+    }
 
 
     @JvmStatic

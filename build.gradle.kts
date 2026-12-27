@@ -258,6 +258,11 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
+    jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.1.3")
+    testImplementation(files(sourceSets.main.get().compileClasspath))
+    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
+
     ksp(project(":ksp"))
     compileOnly(project(":ksp"))
 
@@ -446,3 +451,5 @@ idea {
 kotlin {
     jvmToolchain(21)
 }
+
+tasks.test { useJUnitPlatform() }

@@ -77,7 +77,18 @@ open class SmokeDecoyEntity : Entity {
 
     override fun defineSynchedData(builder: SynchedEntityData.Builder) {}
 
+    override fun onAddedToLevel() {
+        super.onAddedToLevel()
+        registerActiveSmoke(this)
+    }
+
+    override fun onRemovedFromLevel() {
+        unregisterActiveSmoke(this)
+        super.onRemovedFromLevel()
+    }
+
     override fun tick() {
+        registerActiveSmoke(this)
         super.tick()
         this.clearFire()
         this.move(MoverType.SELF, this.deltaMovement)
@@ -190,5 +201,49 @@ open class SmokeDecoyEntity : Entity {
 
     companion object {
         private const val TAG_SMOKE_SHRINK_AFTER = "superbwarfare:smoke_shrink_after"
+        private val ACTIVE_SMOKES = java.util.Collections.synchronizedMap(
+            java.util.WeakHashMap<Level, MutableSet<SmokeDecoyEntity>>()
+        )
+
+        private fun registerActiveSmoke(smoke: SmokeDecoyEntity) {
+            val level = smoke.level()
+            val set = synchronized(ACTIVE_SMOKES) {
+                ACTIVE_SMOKES.getOrPut(level) { java.util.concurrent.ConcurrentHashMap.newKeySet() }
+            }
+            set.add(smoke)
+        }
+
+        private fun unregisterActiveSmoke(smoke: SmokeDecoyEntity) {
+            val level = smoke.level()
+            val set = ACTIVE_SMOKES[level] ?: return
+            set.remove(smoke)
+        }
+
+        /**
+         * O(1) fast-path check when no [SmokeDecoyEntity] exists in [entity]'s level;
+         * avoids scanning chunk entity sections for every candidate target in 512m raytraces.
+         */
+        @JvmStatic
+        fun isEntityInSmoke(entity: Entity, range: Double, excludeSelfSmoke: Boolean = true): Boolean {
+            if (excludeSelfSmoke && entity is SmokeDecoyEntity) return false
+            val level = entity.level()
+            val set = ACTIVE_SMOKES[level]
+            if (set == null || set.isEmpty()) return false
+            val expanded = entity.boundingBox.inflate(range)
+            var found = false
+            val iterator = set.iterator()
+            while (iterator.hasNext()) {
+                val smoke = iterator.next()
+                if (smoke.isRemoved || smoke.level() !== level) {
+                    iterator.remove()
+                    continue
+                }
+                if (smoke !== entity && smoke.boundingBox.intersects(expanded)) {
+                    found = true
+                    break
+                }
+            }
+            return found
+        }
     }
 }

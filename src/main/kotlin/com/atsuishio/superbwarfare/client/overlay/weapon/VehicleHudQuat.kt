@@ -21,12 +21,18 @@ import kotlin.math.sqrt
 object VehicleHudQuat {
     /** HUD 用俯仰角（度，低头为正） */
     fun pitch(vehicle: VehicleEntity, partialTick: Float): Float {
+        if (com.atsuishio.superbwarfare.physics.VehiclePhysics.managesAirRender(vehicle)) {
+            return vehicle.getAttitudePitch(partialTick)
+        }
         val f = VehicleVecUtils.getFrontVec(vehicle.getBodyRotation(partialTick))
         return (atan2(-f.y, sqrt(f.x * f.x + f.z * f.z)) * Mth.RAD_TO_DEG).toFloat()
     }
 
     /** HUD 用滚转角（度，右滚为正）；机头垂直时退化，回退到欧拉角 */
     fun roll(vehicle: VehicleEntity, partialTick: Float): Float {
+        if (com.atsuishio.superbwarfare.physics.VehiclePhysics.managesAirRender(vehicle)) {
+            return vehicle.getAttitudeRoll(partialTick)
+        }
         val body = vehicle.getBodyRotation(partialTick)
         val up = VehicleVecUtils.getUpVec(body)
         val right = VehicleVecUtils.getRightVec(body)
@@ -36,6 +42,9 @@ object VehicleHudQuat {
 
     /** HUD 用航向角（度，MC yaw 语义）；机头垂直时退化，回退到欧拉角 */
     fun yaw(vehicle: VehicleEntity, partialTick: Float): Float {
+        if (com.atsuishio.superbwarfare.physics.VehiclePhysics.managesAirRender(vehicle)) {
+            return vehicle.getAttitudeYaw(partialTick)
+        }
         val f = VehicleVecUtils.getFrontVec(vehicle.getBodyRotation(partialTick))
         val h = sqrt(f.x * f.x + f.z * f.z)
         if (h < 1.0E-4) return vehicle.yRot

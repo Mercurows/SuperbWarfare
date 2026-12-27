@@ -15,7 +15,7 @@
       "Part": "SubEngine"
     }
   ],
-  "MouseSensitivity": 0.5,
+  "MouseSensitivity": 0.6,
   "PassengerRenderScale": 0.75,
   "Seats": [
     {
@@ -33,7 +33,10 @@
       "MaxPitch": 80,
       "MinYaw": -80,
       "MaxYaw": 80,
-      "Weapons": ["Cannon", "Rocket"],
+      "Weapons": [
+        "Cannon",
+        "Rocket"
+      ],
       "DismountInfo": {
         "Position": "dismount_1"
       },
@@ -74,7 +77,12 @@
   ],
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": ["animation.cannon.fire", "animation.cannon.fire.1"] },
+      "Animations": {
+        "Fire": [
+          "animation.cannon.fire",
+          "animation.cannon.fire.1"
+        ]
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "DefaultFireMode": "Auto",
@@ -91,6 +99,7 @@
       "ProjectileLife": 40,
       "NaturalCooldown": 1,
       "Spread": 0.25,
+      "RecoilFactor": 0.02,
       "Name": "weapon.superbwarfare.20mm_cannon",
       "SoundInfo": {
         "Fire1P": "superbwarfare:ah_6_cannon_fire_1p",
@@ -105,7 +114,10 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_cannon",
         "ShootDirectionForHud": "shoot_hud_cannon",
-        "Positions": ["muzzle_cannon_1", "muzzle_cannon_2"]
+        "Positions": [
+          "muzzle_cannon_1",
+          "muzzle_cannon_2"
+        ]
       }
     },
     "Rocket": {
@@ -130,7 +142,10 @@
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_rocket",
         "ShootDirectionForHud": "shoot_hud_rocket",
-        "Positions": ["muzzle_rocket_1", "muzzle_rocket_2"]
+        "Positions": [
+          "muzzle_rocket_1",
+          "muzzle_rocket_2"
+        ]
       },
       "SoundInfo": {
         "Fire1P": "superbwarfare:small_rocket_fire_1p",
@@ -146,18 +161,27 @@
   "EngineType": "Helicopter",
   "EngineInfo": {
     "EnergyCostRate": 256,
-    "Increment": 1,
-    "Decrement": 1,
-    "PitchSpeed": 1,
-    "YawSpeed": 1,
-    "RollSpeed": 0.75,
-    "LiftSpeed": 1,
-    "Speed": 1.05,
+    "IdleEnergyCostRate": 30.72,
+    "EngineStartEnergy": 512,
+    "CollectiveRate": 1,
+    "RotationInertia": 1.0,
+    "PitchSpeed": 1.0,
+    "YawSpeed": 1.0,
+    "RollSpeed": 1.0,
+    "LiftSpeed": 1.0,
+    "Speed": 1.0,
     "EngineStartSound": "superbwarfare:ah_6_engine_start",
-    "EngineSoundVolume": 2
+    "EngineStartTicks": 106,
+    "EngineSoundVolume": 1,
+    "HelicopterSounds": {
+      "EngineStart": { "Range": 96, "Volume": 0.65 },
+      "EngineIdle": { "Range": 256, "Volume": 0.68 },
+      "EngineRun": { "Range": 256, "Volume": 1.0 },
+      "EngineStop": { "Range": 256, "Volume": 0.26 },
+      "HeliCrash": { "Range": 256, "Volume": 0.6 }
+    }
   },
   "EngineSound": "superbwarfare:ah_6_engine",
-  "UpStep": 1.1,
   "Mass": 1.2,
   "TowForceFactor": 2.0,
   "AllowFreeCam": true,
@@ -203,6 +227,54 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/helicopter.png",
   "VehicleContainerType": "Small",
   "Type": "Helicopter",
-
-  "HudType": "@Helicopter"
+  "HudType": "@Helicopter",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    }
+  ],
+  "Physics": {
+    "Air": {
+      "MaxSpeedMps": 46.0
+    }
+  }
 }

@@ -1,0 +1,700 @@
+package com.atsuishio.superbwarfare.physics
+
+import cn.solarmoon.spark_core.api.isChunkTerrainReady
+import cn.solarmoon.spark_core.api.physicsLevelOrNull
+import cn.solarmoon.spark_core.api.scheduleChunkLoad
+import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
+import cn.solarmoon.spark_core.physics.body.owner
+import cn.solarmoon.spark_core.physics.body.stateOf
+import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import cn.solarmoon.spark_core.util.PPhase
+import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
+import com.jme3.bullet.joints.PhysicsJoint
+import com.jme3.bullet.objects.PhysicsRigidBody
+import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
+
+/**
+ * 单个载具的服务端专属原生 Spark 多体装配会话（基座 + 可组合子系统模块）。
+ *
+ * 本类只负责所有载具共通的底座职责：
+ * 1. 地形预约与就绪等待（覆盖车体与所有子模块包围体）；
+ * 2. 车体刚体与各子模块的世界外构造，及物理线程原子挂接与异常回滚；
+ * 3. 幂等关闭、先子后父移除关节与刚体（含最多 3 次下一物理步重试）；
+ * 4. 物理步后统一的根位姿回读、线程安全任务派发与整车唤醒。
+ *
+ * 具体子系统能力通过组合挂载：[groundModule]（轮式或履带行走）、[shipModule]（水面浮力与水动力推进）
+ * 与 [turretModules]（单炮塔、多炮塔及炮塔叠炮塔/遥控武器站，按父先子后顺序排列）。客户端实例不持有任何
+ * Bullet 对象；[CLIENT_VIEW] 仅作为 tick/渲染准入哨兵。
+ */
+internal class VehicleBody private constructor(
+    val entity: VehicleEntity?,
+    val ownedLevel: ServerLevel?,
+    val vehicleId: String,
+    val massKg: Float,
+    private val hullPlan: NativeHullPlan?,
+    private val hullTuning: RigidBodyTuning?,
+    val groundModule: GroundDriveModule?,
+    val shipModule: ShipDriveModule?,
+    val airModule: AirFlightModule?,
+    val amphibiousModule: AmphibiousBuoyancyModule?,
+    val landingGearModule: LandingGearModule? = null,
+    val turretModules: List<TurretMountModule>,
+    initialPosition: Vec3,
+    initialRotation: Quaternionf,
+) {
+    private data class NativeAssemblySet(
+        val hull: PhysicsRigidBody,
+        val attachOrderBodies: List<PhysicsRigidBody>,
+        val detachOrderBodies: List<PhysicsRigidBody>,
+        val attachOrderJoints: List<PhysicsJoint>,
+        val detachOrderJoints: List<PhysicsJoint>,
+    )
+
+    private val modules: List<NativeAssemblyModule> = buildList(5 + turretModules.size) {
+        if (groundModule != null) add(groundModule)
+        if (shipModule != null) add(shipModule)
+        if (airModule != null) add(airModule)
+        if (landingGearModule != null) add(landingGearModule)
+        if (amphibiousModule != null) add(amphibiousModule)
+        addAll(turretModules)
+    }
+
+    @Volatile
+    var ready: Boolean = false
+        private set
+
+    @Volatile
+    var failed: Boolean = false
+        private set
+
+    @Volatile
+    var closed: Boolean = false
+        private set
+
+    @Volatile
+    private var attached: Boolean = false
+
+    @Volatile
+    private var attachQueued: Boolean = false
+
+    @Volatile
+    private var status: String = "planning"
+
+    @Volatile
+    private var registeredChunks: List<ReadyProbe> = emptyList()
+
+    private var lastTerrainScheduleTick: Long = Long.MIN_VALUE
+
+    @Volatile
+    private var nativeAssembly: NativeAssemblySet? = null
+
+    @Volatile
+    private var disposalSubscriptions: List<Subscription> = emptyList()
+
+    /** 串行化游戏线程关闭操作与物理线程挂接发布。 */
+    private val lifecycleLock = Any()
+
+    @Volatile
+    private var sample: NativeRootSample = NativeRootSample(
+        position = initialPosition,
+        rotation = Quaternionf(initialRotation).normalize(),
+        linearVelocity = Vec3.ZERO,
+        angularVelocity = Vec3.ZERO,
+        grounded = false,
+        active = false,
+        frame = 0L,
+    )
+
+    private val initialRootPosition: Vec3 = initialPosition
+    private val initialRootRotation: Quaternionf = Quaternionf(initialRotation).normalize()
+
+    val attachedNative: Boolean get() = attached
+    val currentStatus: String get() = status
+    val currentSample: NativeRootSample get() = sample
+    val hullBoxCount: Int get() = hullPlan?.boxes?.size ?: 0
+    val bodyCount: Int get() = if (attached) 1 + modules.sumOf { it.extraBodyCount } else 0
+    val jointCount: Int get() = if (attached) modules.sumOf { it.extraJointCount } else 0
+    val mainTurretModule: TurretMountModule? get() = turretModules.firstOrNull()
+    val usesPhysicalTurret: Boolean get() = turretModules.isNotEmpty()
+    val hasPhysicalRecoilSlide: Boolean get() = turretModules.any { it.hasRecoilSlide }
+    val hasGroundDrive: Boolean get() = groundModule != null
+    val hasShipDrive: Boolean get() = shipModule != null
+    val hasAirDrive: Boolean get() = airModule != null
+
+    fun turretModule(turretId: String = TurretMountModule.DEFAULT_TURRET_ID): TurretMountModule? =
+        turretModules.firstOrNull { it.turretId == turretId }
+
+    fun renderStateSnapshot(): VehiclePhysicsRenderState? =
+        groundModule?.latestRenderState ?: shipModule?.latestRenderState ?: airModule?.latestRenderState
+
+    /** 实体保持准入期间，每个服务端 tick 调用一次。 */
+    fun poll(level: ServerLevel) {
+        if (closed || failed) return
+        val veh = entity
+        if (veh != null && ready) {
+            for (module in modules) module.onServerTick(veh, level)
+        }
+        if (ready || attachQueued) return
+
+        val physics = level.physicsLevelOrNull
+        if (physics == null || physics.isTaskOfficeClosed) {
+            status = "waiting-for-spark-physics-level"
+            return
+        }
+        val hull = hullPlan
+        val tuning = hullTuning
+        if (hull == null || tuning == null) {
+            failed = true
+            status = "missing-hull-plan"
+            return
+        }
+        val probes = registeredChunks
+        if (probes.isEmpty()) {
+            val allBoxes = buildList {
+                addAll(hull.boxes)
+                for (m in modules) addAll(m.extraTerrainBoxes())
+            }
+            val allSpheres = modules.flatMap { it.extraTerrainSpheres() }
+            val padXZ = modules.maxOfOrNull { it.terrainPadXZ() } ?: 0.5
+            val padY = modules.maxOfOrNull { it.terrainPadY() } ?: 1.0
+            val builtProbes = NativeBodyBuilder.buildTerrainProbes(
+                boxes = allBoxes,
+                spheres = allSpheres,
+                initialRootPosition = initialRootPosition,
+                initialRootRotation = initialRootRotation,
+                padXZ = padXZ,
+                padY = padY,
+            )
+            registeredChunks = builtProbes
+            lastTerrainScheduleTick = Long.MIN_VALUE
+            if (builtProbes.isEmpty()) {
+                failed = true
+                status = "invalid-terrain-footprint"
+                return
+            }
+        }
+        val activeProbes = registeredChunks
+        val now = level.gameTime
+        if (lastTerrainScheduleTick == Long.MIN_VALUE || now - lastTerrainScheduleTick >= TERRAIN_RESCHEDULE_TICKS) {
+            for (probe in activeProbes) {
+                level.scheduleChunkLoad(
+                    probe.chunk,
+                    probe.yMin,
+                    probe.yMax,
+                    delayTicks = 0,
+                    holdTicks = TERRAIN_HOLD_PHYSICS_STEPS,
+                )
+            }
+            lastTerrainScheduleTick = now
+        }
+        if (!activeProbes.all { level.isChunkTerrainReady(it.chunk, it.yMin, it.yMax) }) {
+            status = "waiting-for-terrain"
+            return
+        }
+
+        // 在所属服务端线程上于世界外构造刚体与关节，并提前初始化线程受限的 stateOf(body)。
+        val built = try {
+            buildNativeAssembly(hull, tuning).also { assembly ->
+                for (body in assembly.attachOrderBodies) stateOf(body)
+            }
+        } catch (t: Throwable) {
+            Mod.LOGGER.error("[SBW physics] failed to construct native assembly for {}", vehicleId, t)
+            failed = true
+            status = "construction-failed"
+            return
+        }
+        nativeAssembly = built
+        attachQueued = true
+        status = "attaching"
+
+        physics.submitImmediateTask(PPhase.ALL) {
+            var published = false
+            val subscriptions = ArrayList<Subscription>(16)
+            try {
+                val cancel = synchronized(lifecycleLock) {
+                    closed || entity?.isRemoved == true || entity?.level() !== level
+                }
+                if (cancel) {
+                    synchronized(lifecycleLock) {
+                        if (!closed) status = "attach-cancelled"
+                    }
+                    return@submitImmediateTask
+                }
+                val world = physics.world
+                for (body in built.attachOrderBodies) world.attachBody(body)
+                for (joint in built.attachOrderJoints) world.addJoint(joint)
+
+                val stepProvider = { currentStepSeconds(physics) }
+                val wakeAll = { wakeAssembly(built) }
+                for (module in modules) {
+                    subscriptions += module.onAttachedOnPhysicsThread(physics, built.hull, hull, stepProvider, wakeAll)
+                }
+                subscriptions += built.hull.onPostPhysicsTick {
+                    capture(built, hull, physics.tickCount.toLong(), wakeAll)
+                }
+                val attachSample = NativeBodyBuilder.sampleHullRoot(
+                    hull = built.hull,
+                    hullPlan = hull,
+                    grounded = built.hull.isColliding || !built.hull.isActive,
+                    frame = 0L,
+                    fallback = sample,
+                )
+                synchronized(lifecycleLock) {
+                    if (!closed) {
+                        attached = true
+                        disposalSubscriptions = subscriptions.toList()
+                        sample = attachSample
+                        status = "running"
+                        ready = true
+                        published = true
+                    }
+                }
+                if (!published) {
+                    disposeNativeAssembly(built, physics, subscriptions.toList(), attempt = 0, announce = false)
+                    return@submitImmediateTask
+                }
+                val moduleDesc = modules.mapNotNull { it.describeAttachLog().ifBlank { null } }.joinToString("; ")
+                Mod.LOGGER.info(
+                    "[SBW physics] attached native assembly: type={}, entityId={}, bodies={}, joints={}, totalMassKg={}, hullBoxes={}, modules=[{}]",
+                    vehicleId,
+                    entity?.id,
+                    built.attachOrderBodies.size,
+                    built.attachOrderJoints.size,
+                    fmt(massKg),
+                    hull.boxes.size,
+                    moduleDesc,
+                )
+            } catch (t: Throwable) {
+                if (!published) {
+                    for (sub in subscriptions) runCatching { sub.dispose() }
+                    disposeNativeAssembly(built, physics, subscriptions.toList(), attempt = 0, announce = false)
+                    synchronized(lifecycleLock) {
+                        disposalSubscriptions = emptyList()
+                        nativeAssembly = null
+                        attached = false
+                        ready = false
+                        status = if (closed) "closed" else "attach-failed"
+                        if (!closed) failed = true
+                    }
+                }
+                Mod.LOGGER.error("[SBW physics] failed to attach native assembly for {}", vehicleId, t)
+            }
+        }
+    }
+
+    /** 释放原生所有权；可幂等重复调用（覆盖 `VehicleEntity.remove` / `onRemovedFromWorld` / `LevelEvent.Unload`）。 */
+    fun close() {
+        val assembly: NativeAssemblySet
+        val physics: PhysicsLevel?
+        synchronized(lifecycleLock) {
+            if (closed) return
+            closed = true
+            ready = false
+            status = "closed"
+            for (module in modules) module.onCloseOnServerThread(entity)
+            assembly = nativeAssembly ?: return
+            nativeAssembly = null
+            physics = ownedLevel?.physicsLevelOrNull
+        }
+        if (physics == null || physics.isTaskOfficeClosed) {
+            disposalSubscriptions = emptyList()
+            attached = false
+            return
+        }
+        val subscriptions = disposalSubscriptions
+        physics.submitImmediateTask(PPhase.ALL) {
+            disposeNativeAssembly(assembly, physics, subscriptions, attempt = 0, announce = true)
+        }
+    }
+
+    /** 服务端线程上的根体/装配任务派发入口。 */
+    fun submitPhysics(description: String, action: (PhysicsRigidBody, NativeRootSample) -> Unit) {
+        submitPhysicsChecked(description, action)
+    }
+
+    /** 服务端线程任务派发入口；任务成功入队时返回 true。 */
+    internal fun submitPhysicsChecked(
+        description: String,
+        action: (PhysicsRigidBody, NativeRootSample) -> Unit,
+    ): Boolean {
+        if (closed || !ready) return false
+        val assembly = nativeAssembly ?: return false
+        val physics = ownedLevel?.physicsLevelOrNull ?: return false
+        if (physics.isTaskOfficeClosed) return false
+        physics.submitImmediateTask(PPhase.ALL) {
+            if (closed && !attached) return@submitImmediateTask
+            try {
+                action(assembly.hull, sample)
+            } catch (t: Throwable) {
+                Mod.LOGGER.error("[SBW physics] native request '{}' failed", description, t)
+            }
+        }
+        return true
+    }
+
+    /** 仅物理线程调用：唤醒整车所有刚体。 */
+    internal fun wakeAllBodiesOnPhysicsThread() {
+        val assembly = nativeAssembly ?: return
+        wakeAssembly(assembly)
+    }
+
+    fun diagnostic(): VehiclePhysicsDiagnostic {
+        val s = sample
+        val suffix = if (ready) {
+            modules.joinToString("") { it.diagnosticStatusSuffix() }
+        } else ""
+        var diag = VehiclePhysicsDiagnostic(
+            frame = s.frame,
+            waitingForTerrain = !ready,
+            position = s.position,
+            velocity = s.linearVelocity,
+            rotation = Quaternionf(s.rotation),
+            angularVelocity = s.angularVelocity,
+            ready = ready,
+            active = s.active,
+            grounded = s.grounded,
+            boxes = hullBoxCount,
+            massKg = massKg,
+            status = status + suffix,
+            bodies = bodyCount,
+            joints = jointCount,
+        )
+        for (module in modules) {
+            diag = module.enrichDiagnostic(diag)
+        }
+        return diag
+    }
+
+    private fun buildNativeAssembly(
+        hullPlan: NativeHullPlan,
+        tuning: RigidBodyTuning,
+    ): NativeAssemblySet {
+        // 直接使用载具实体自身作为 SparkCore PhysicsHost，省去中间代理并让射线/碰撞回调直接拿到实体身份。
+        val host: PhysicsHost = requireNotNull(entity) { "native assembly requires a VehicleEntity host" }
+        val tag = vehicleId.substringAfter(':').replace(Regex("[^a-zA-Z0-9_]"), "_")
+        val hull = NativeBodyBuilder.buildCompoundBoxBody(
+            name = "sbw_${tag}_hull",
+            part = hullPlan,
+            host = host,
+            tuning = tuning,
+            initialRootPosition = initialRootPosition,
+            initialRootRotation = initialRootRotation,
+        )
+        val bodies = ArrayList<PhysicsRigidBody>(1 + modules.sumOf { it.extraBodyCount })
+        val joints = ArrayList<PhysicsJoint>(modules.sumOf { it.extraJointCount })
+        bodies += hull
+        for (module in modules) {
+            val parts = module.constructOnServerThread(
+                tag = tag,
+                host = host,
+                hull = hull,
+                hullPlan = hullPlan,
+                initialRootPosition = initialRootPosition,
+                initialRootRotation = initialRootRotation,
+            )
+            bodies.addAll(parts.bodies)
+            joints.addAll(parts.joints)
+        }
+        return NativeAssemblySet(
+            hull = hull,
+            attachOrderBodies = bodies.toList(),
+            detachOrderBodies = bodies.asReversed().toList(),
+            attachOrderJoints = joints.toList(),
+            detachOrderJoints = joints.asReversed().toList(),
+        )
+    }
+
+    private fun capture(
+        assembly: NativeAssemblySet,
+        hullPlan: NativeHullPlan,
+        frame: Long,
+        wakeAll: () -> Unit,
+    ) {
+        if (closed) return
+        var anyModuleGrounded = false
+        for (module in modules) {
+            if (module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)) {
+                anyModuleGrounded = true
+            }
+        }
+        val grounded = anyModuleGrounded || assembly.hull.isColliding || !assembly.hull.isActive
+        sample = NativeBodyBuilder.sampleHullRoot(
+            hull = assembly.hull,
+            hullPlan = hullPlan,
+            grounded = grounded,
+            frame = frame,
+            fallback = sample,
+        )
+    }
+
+    private fun disposeNativeAssembly(
+        assembly: NativeAssemblySet,
+        physics: PhysicsLevel,
+        subscriptions: List<Subscription>,
+        attempt: Int,
+        announce: Boolean,
+    ) {
+        for (sub in subscriptions) runCatching { sub.dispose() }
+        if (disposalSubscriptions === subscriptions) disposalSubscriptions = emptyList()
+        try {
+            val world = physics.world
+            for (joint in assembly.detachOrderJoints) {
+                if (world.contains(joint)) world.removeJoint(joint)
+            }
+            for (body in assembly.detachOrderBodies) {
+                if (body.isInWorld) world.detachBody(body)
+                body.owner = null
+            }
+            for (module in modules) module.onDetachedOnPhysicsThread()
+            attached = false
+            if (announce) {
+                Mod.LOGGER.info(
+                    "[SBW physics] detached native assembly: type={}, entityId={}",
+                    vehicleId,
+                    entity?.id,
+                )
+            }
+        } catch (t: Throwable) {
+            Mod.LOGGER.error(
+                "[SBW physics] failed to detach native assembly for {} (attempt {})",
+                vehicleId,
+                attempt + 1,
+                t,
+            )
+            if (attempt < MAX_DETACH_RETRIES && !physics.isTaskOfficeClosed) {
+                physics.submitDelayedTask(
+                    "sbw_assembly_detach_${System.identityHashCode(assembly)}_${attempt + 1}",
+                    PPhase.ALL,
+                    1,
+                ) {
+                    disposeNativeAssembly(assembly, physics, subscriptions, attempt + 1, announce)
+                }
+            }
+        }
+    }
+
+    private fun wakeAssembly(assembly: NativeAssemblySet) {
+        for (body in assembly.attachOrderBodies) body.activate(true)
+    }
+
+    private fun currentStepSeconds(physics: PhysicsLevel): Float {
+        // Spark PhysicsLevel.tps 已包含 baseStep * 20，每次 world.update 的固定步长即为 1 / tps。
+        return 1f / physics.tps.coerceAtLeast(20).toFloat()
+    }
+
+    companion object {
+        private const val TERRAIN_HOLD_PHYSICS_STEPS = 1200
+        private const val TERRAIN_RESCHEDULE_TICKS = 40L
+        private const val MAX_DETACH_RETRIES = 3
+
+        private const val TURRET_BODY_RESTITUTION = 0.0f
+        private const val TURRET_BODY_LINEAR_DAMPING = 0.05f
+        private const val TURRET_BODY_ANGULAR_DAMPING = 0.2f
+        private const val TURRET_SLEEP_THRESHOLD = 0.05f
+        private const val TURRET_CCD_MOTION_THRESHOLD = 0.2f
+        private const val TURRET_CCD_SWEPT_SPHERE_RADIUS = 0.08f
+
+        private const val WHEELED_HULL_RESTITUTION = 0.0f
+        private const val WHEELED_HULL_LINEAR_DAMPING = 0.03f
+        private const val WHEELED_HULL_ANGULAR_DAMPING = 0.15f
+        private const val WHEELED_SLEEP_THRESHOLD = 0.08f
+        private const val WHEELED_CCD_MOTION_THRESHOLD = 0.25f
+        private const val WHEELED_CCD_SWEPT_SPHERE_RADIUS = 0.10f
+
+        /** 非空的客户端 tick/渲染准入哨兵，不持有任何原生状态。 */
+        val CLIENT_VIEW: VehicleBody = VehicleBody(
+            entity = null,
+            ownedLevel = null,
+            vehicleId = "client",
+            massKg = 0f,
+            hullPlan = null,
+            hullTuning = null,
+            groundModule = null,
+            shipModule = null,
+            airModule = null,
+            amphibiousModule = null,
+            turretModules = emptyList(),
+            initialPosition = Vec3.ZERO,
+            initialRotation = Quaternionf(),
+        )
+
+        fun turretBodyTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
+            friction = friction,
+            restitution = TURRET_BODY_RESTITUTION,
+            linearDamping = TURRET_BODY_LINEAR_DAMPING,
+            angularDamping = TURRET_BODY_ANGULAR_DAMPING,
+            linearSleepingThreshold = TURRET_SLEEP_THRESHOLD,
+            angularSleepingThreshold = TURRET_SLEEP_THRESHOLD,
+            ccdMotionThreshold = TURRET_CCD_MOTION_THRESHOLD,
+            ccdSweptSphereRadius = TURRET_CCD_SWEPT_SPHERE_RADIUS,
+        )
+
+        fun wheeledHullTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
+            friction = friction,
+            restitution = WHEELED_HULL_RESTITUTION,
+            linearDamping = WHEELED_HULL_LINEAR_DAMPING,
+            angularDamping = WHEELED_HULL_ANGULAR_DAMPING,
+            linearSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            angularSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            ccdMotionThreshold = WHEELED_CCD_MOTION_THRESHOLD,
+            ccdSweptSphereRadius = WHEELED_CCD_SWEPT_SPHERE_RADIUS,
+        )
+
+        /** 空中载具零人工阻尼调优：全部阻力与稳定力矩均由 6-DOF 气动/浮空求解器显式提供。 */
+        fun airHullTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
+            friction = friction,
+            restitution = 0.0f,
+            linearDamping = 0f,
+            angularDamping = 0f,
+            linearSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            angularSleepingThreshold = WHEELED_SLEEP_THRESHOLD,
+            ccdMotionThreshold = WHEELED_CCD_MOTION_THRESHOLD,
+            ccdSweptSphereRadius = WHEELED_CCD_SWEPT_SPHERE_RADIUS,
+        )
+
+        /** 构造固定炮台会话（车体 + 一个或多个原生炮塔模块）。 */
+        fun createTurret(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            mountPlan: NativeTurretMountPlan,
+            profile: StaticTurretPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+        ): VehicleBody {
+            val tuning = turretBodyTuning(profile.friction)
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = mountPlan.hull,
+                hullTuning = tuning,
+                groundModule = null,
+                shipModule = null,
+                airModule = null,
+                amphibiousModule = null,
+                turretModules = listOf(TurretMountModule(mountPlan, tuning)),
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
+
+        /** 构造轮式载具会话（车体 + 轮式行走模块 + 可选两栖浮渡与炮塔模块）。 */
+        fun createWheeled(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            wheeledPlan: NativeWheeledPlan,
+            profile: WheeledPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+            amphibiousPlan: NativeAmphibiousPlan? = null,
+        ): VehicleBody {
+            val ground = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg)
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = wheeledPlan.hull,
+                hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
+                groundModule = ground,
+                shipModule = null,
+                airModule = null,
+                amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
+
+        /** 构造履带载具会话（车体 + 履带行走模块 + 可选两栖浮渡与炮塔/遥控武器站模块）。 */
+        fun createTracked(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            trackedPlan: NativeTrackedPlan,
+            profile: TrackedPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+            amphibiousPlan: NativeAmphibiousPlan? = null,
+        ): VehicleBody {
+            val ground = TrackedDriveModule(trackedPlan, profile.stepHeightM, profile.massKg)
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = trackedPlan.hull,
+                hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
+                groundModule = ground,
+                shipModule = null,
+                airModule = null,
+                amphibiousModule = amphibiousPlan?.let { AmphibiousBuoyancyModule(it, ground) },
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
+
+        /** 构造船舰会话（船体 + 原生 Spark 浮力水动力模块 + 可选船载炮塔模块）。 */
+        fun createShip(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            shipPlan: NativeShipPlan,
+            profile: ShipPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+        ): VehicleBody = VehicleBody(
+            entity = entity,
+            ownedLevel = level,
+            vehicleId = profile.vehicleId,
+            massKg = profile.massKg,
+            hullPlan = shipPlan.hull,
+            hullTuning = wheeledHullTuning(shipPlan.landFriction),
+            groundModule = null,
+            shipModule = ShipDriveModule(shipPlan),
+            airModule = null,
+            amphibiousModule = null,
+            turretModules = turretModules,
+            initialPosition = position,
+            initialRotation = rotation,
+        )
+
+        /** 构造空中载具会话（机身 + 通用 6-DOF 飞行模块 + 可选起落架模块与机载物理炮塔模块）。 */
+        fun createAir(
+            entity: VehicleEntity,
+            level: ServerLevel,
+            airPlan: NativeAirPlan,
+            profile: AirPhysicsProfile,
+            position: Vec3,
+            rotation: Quaternionf,
+            turretModules: List<TurretMountModule> = emptyList(),
+        ): VehicleBody {
+            val gearModule = if (airPlan.gearWheels.isNotEmpty()) LandingGearModule(airPlan) else null
+            return VehicleBody(
+                entity = entity,
+                ownedLevel = level,
+                vehicleId = profile.vehicleId,
+                massKg = profile.massKg,
+                hullPlan = airPlan.hull,
+                hullTuning = airHullTuning(airPlan.friction),
+                groundModule = null,
+                shipModule = null,
+                airModule = AirFlightModule(airPlan, landingGear = gearModule),
+                amphibiousModule = null,
+                landingGearModule = gearModule,
+                turretModules = turretModules,
+                initialPosition = position,
+                initialRotation = rotation,
+            )
+        }
+    }
+}

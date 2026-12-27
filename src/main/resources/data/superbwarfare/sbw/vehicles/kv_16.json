@@ -26,13 +26,21 @@
       "EjectDirection": "eject_1",
       "EjectForce": 4
     },
-    "Weapons": ["MachineGun", "Bomb"]
+    "Weapons": [
+      "MachineGun",
+      "Bomb"
+    ]
   },
   "HudType": "@OldAircraft",
   "HUDColor": "0xFFC700",
   "Weapons": {
     "MachineGun": {
-      "Animations": { "Fire": ["animation.machine_gun.fire", "animation.machine_gun.fire.1"] },
+      "Animations": {
+        "Fire": [
+          "animation.machine_gun.fire",
+          "animation.machine_gun.fire.1"
+        ]
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 2.0,
       "DefaultFireMode": "Auto",
@@ -59,7 +67,10 @@
       "AmmoType": "@HeavyAmmo",
       "ShootPos": {
         "ShootPositionForHud": "shoot_hud_machinegun",
-        "Positions": ["muzzle_machinegun_1", "muzzle_machinegun_2"]
+        "Positions": [
+          "muzzle_machinegun_1",
+          "muzzle_machinegun_2"
+        ]
       }
     },
     "Bomb": {
@@ -89,9 +100,15 @@
       "ShootPos": {
         "ShootPositionForHud": "muzzle_bomb_2",
         "ShootDirectionForHud": "Bomb",
-        "Positions": ["muzzle_bomb_1", "muzzle_bomb_2", "muzzle_bomb_3"],
+        "Positions": [
+          "muzzle_bomb_1",
+          "muzzle_bomb_2",
+          "muzzle_bomb_3"
+        ],
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["DeltaMovement"]
+        "Directions": [
+          "DeltaMovement"
+        ]
       },
       "ProjectileDummyInfo": {
         "Offset": [0, -0.25, 0],
@@ -109,7 +126,6 @@
       "SoundRadius": 2
     }
   },
-  "UpStep": 1.1,
   "Mass": 0.2,
   "AllowFreeCam": true,
   "SendHitParticles": false,
@@ -165,7 +181,40 @@
     "EngineStartSound": "superbwarfare:kv_16_engine_start",
     "EngineSoundVolume": 0.8
   },
-
-
-  "EngineSound": "superbwarfare:kv_16_engine"
+  "EngineSound": "superbwarfare:kv_16_engine",
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.4375, 0.151658011, 0.625],
+      "Radius": 0.151658011,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.4375, 0.151658011, 0.625],
+      "Radius": 0.151658011,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.4375, 0.178421189, -0.625],
+      "Radius": 0.178421189,
+      "Width": 0.080289535
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.4375, 0.178421189, -0.625],
+      "Radius": 0.178421189,
+      "Width": 0.080289535
+    }
+  ],
+  "Physics": {
+    "Air": {
+      "ReferenceComFoot": [0.0, 0.591, -0.109]
+    }
+  }
 }

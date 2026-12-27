@@ -54,6 +54,9 @@ data class OBBInfo(
      */
     @SerialName("Bone")
     var bone: String? = null,
+    /** 仅轮式车的 WheelLeft/WheelRight：主动轮为 true，从动轮为 false，缺省继承 Physics.WheelDrive。 */
+    @SerialName("Driven")
+    var driven: Boolean? = null,
 ) {
     /**
      * 与当前生效几何一一对应的可变 [OBB] 实例缓存。

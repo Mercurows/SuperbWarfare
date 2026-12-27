@@ -1,6 +1,16 @@
 {
   "MaxHealth": 400,
   "MaxEnergy": 10000000,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_turret"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Automation": {
     "Enabled": true,
     "DefaultActive": false,

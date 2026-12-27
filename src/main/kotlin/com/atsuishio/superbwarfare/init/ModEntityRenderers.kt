@@ -12,7 +12,7 @@ object ModEntityRenderers {
     @SubscribeEvent
     fun registerEntityRenderers(event: EntityRenderersEvent.RegisterRenderers) {
         with(event) {
-            TestLoader.registeredVehicles.forEach { type ->
+            TestLoader.defaultRendererRegisteredVehicles.forEach { type ->
                 registerEntityRenderer(type, ::BasicVehicleRenderer)
             }
             TestLoader.registeredProjectiles.forEach { type ->
@@ -122,12 +122,12 @@ object ModEntityRenderers {
             registerEntityRenderer(ModEntities.LAV_AD.get(), ::LavAdRenderer)
             registerEntityRenderer(ModEntities.KV_16.get(), ::BasicVehicleRenderer)
             registerEntityRenderer(ModEntities.JU_87.get(), ::BasicVehicleRenderer)
-            registerEntityRenderer(ModEntities.T_90A.get(), ::T90aRenderer)
-            registerEntityRenderer(ModEntities.M_1A_2.get(), ::M1A2Renderer)
+            registerEntityRenderer(ModEntities.T_90A.get(), ::BasicVehicleRenderer)
+            registerEntityRenderer(ModEntities.M_1A_2.get(), ::BasicVehicleRenderer)
             registerEntityRenderer(ModEntities.BRADLEY.get(), ::BradleyRenderer)
             registerEntityRenderer(ModEntities.TURRET_WRECK.get(), ::TurretWreckRenderer)
             registerEntityRenderer(ModEntities.LAV_25.get(), ::BasicVehicleRenderer)
-            registerEntityRenderer(ModEntities.ZTZ_99A.get(), ::Ztz99aRenderer)
+            registerEntityRenderer(ModEntities.ZTZ_99A.get(), ::BasicVehicleRenderer)
             registerEntityRenderer(ModEntities.EDD.get(), ::EDDRenderer)
             registerEntityRenderer(ModEntities.AC_130H.get(), ::BasicVehicleRenderer)
             registerEntityRenderer(ModEntities.FIM_92_MISSILE.get(), ::BasicProjectileRenderer)

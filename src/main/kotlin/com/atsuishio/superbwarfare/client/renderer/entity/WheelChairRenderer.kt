@@ -1,10 +1,10 @@
 package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.entity.EntityRendererProvider
-import net.minecraft.util.Mth
 
 class WheelChairRenderer(manager: EntityRendererProvider.Context) : BasicVehicleRenderer(manager) {
     init {
@@ -18,12 +18,15 @@ class WheelChairRenderer(manager: EntityRendererProvider.Context) : BasicVehicle
         entityYaw: Float,
         partialTicks: Float
     ) {
-        val rightWheelRot = Mth.lerp(partialTicks, entity.rightWheelRotO, entity.rightWheelRot)
-        val leftWheelRot = Mth.lerp(partialTicks, entity.leftWheelRotO, entity.leftWheelRot)
-
-        instance.getBone("w_rb")?.rotation?.rotationX(rightWheelRot)
-        instance.getBone("w_lb")?.rotation?.rotationX(leftWheelRot)
-        instance.getBone("w_rr")?.rotation?.rotationX(4f * rightWheelRot)
-        instance.getBone("w_lr")?.rotation?.rotationX(4f * leftWheelRot)
+        fun wheel(name: String, side: WheelSide, index: Int) {
+            val state = wheelState(side, index) ?: return
+            val bone = instance.getBone(name) ?: return
+            bone.y = bone.definition().pivotY() * 16f + state.suspensionTravel * 16f
+            WheelBonePose.applyPhysical(bone.rotation, state.spin, state.steeringAngle)
+        }
+        wheel("w_lr", WheelSide.LEFT, 0)
+        wheel("w_rr", WheelSide.RIGHT, 0)
+        wheel("w_lb", WheelSide.LEFT, 1)
+        wheel("w_rb", WheelSide.RIGHT, 1)
     }
 }

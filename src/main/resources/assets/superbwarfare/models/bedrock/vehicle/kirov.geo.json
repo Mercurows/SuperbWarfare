@@ -36057,6 +36057,11 @@
 					"pivot": [0, 149, -235]
 				},
 				{
+					"name": "camera_zoom",
+					"parent": "root",
+					"pivot": [0, 0, 127]
+				},
+				{
 					"name": "muzzle_bomb_1",
 					"parent": "root",
 					"pivot": [0, 46, -27]

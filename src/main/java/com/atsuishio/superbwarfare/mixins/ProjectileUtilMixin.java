@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.OBBEntity;
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModParticleTypes;
 import com.atsuishio.superbwarfare.init.ModSounds;
 import com.atsuishio.superbwarfare.tools.OBB;
@@ -20,6 +21,7 @@ import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
@@ -30,17 +32,25 @@ import static com.atsuishio.superbwarfare.tools.ParticleTool.sendParticle;
 @Mixin(ProjectileUtil.class)
 public class ProjectileUtilMixin {
 
-    //TODO 修复对超大载具的obb射线检测
+    // Exclude only from vanilla clipping, not from the OBB pass below. Clearing a
+    // false hit afterwards would lose the actual target behind the empty space.
+    @ModifyArg(method = {
+            "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
+            "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;"
+    }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;"), index = 2, require = 2)
+    private static Predicate<Entity> sbw$excludePhysicsBounds(Predicate<Entity> filter) {
+        return entity -> !(entity instanceof VehicleEntity vehicle && vehicle.getPhysicsBoundsOnly()) && filter.test(entity);
+    }
 
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
-            at = @At("TAIL"), cancellable = true)
+            at = @At("RETURN"), cancellable = true)
     private static void getEntityHitResult(Level pLevel, Entity pProjectile, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, float pInflationAmount, CallbackInfoReturnable<EntityHitResult> cir) {
         double pDistance = pStartVec.distanceToSqr(pEndVec);
         Vector3d startVec = OBB.vec3ToVector3d(pStartVec);
         Vector3d endVec = OBB.vec3ToVector3d(pEndVec);
 
         EntityHitResult bestHit = null;
-        double bestDistanceSqr = Double.MAX_VALUE;
+        double bestDistanceSqr = cir.getReturnValue() == null ? Double.MAX_VALUE : pStartVec.distanceToSqr(cir.getReturnValue().getLocation());
         OBB.Part bestPart = null;
         String bestTurretId = null;
 
@@ -100,7 +110,7 @@ public class ProjectileUtilMixin {
     }
 
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
-            at = @At("TAIL"), cancellable = true)
+            at = @At("RETURN"), cancellable = true)
     private static void getEntityHitResult(Entity pShooter, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, double pDistance, CallbackInfoReturnable<EntityHitResult> cir) {
         Level level = pShooter.level();
         var entities = level.getEntities(pShooter, pBoundingBox.inflate(8), pFilter);
@@ -108,7 +118,7 @@ public class ProjectileUtilMixin {
         Vector3d endVec = OBB.vec3ToVector3d(pEndVec);
 
         EntityHitResult bestHit = null;
-        double bestDistanceSqr = Double.MAX_VALUE;
+        double bestDistanceSqr = cir.getReturnValue() == null ? Double.MAX_VALUE : pStartVec.distanceToSqr(cir.getReturnValue().getLocation());
         OBB.Part bestPart = null;
         String bestTurretId = null;
 

@@ -23,7 +23,7 @@ class RegisterContainersEvent : Event(), IModBusEvent {
         add(type.get())
     }
 
-    fun <T : Entity> add(type: EntityType<T>) {
+    fun add(type: EntityType<*>) {
         val stack = ContainerBlockItem.createInstance(type)
         CONTAINERS.add(stack)
     }

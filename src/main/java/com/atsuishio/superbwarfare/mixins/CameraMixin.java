@@ -17,6 +17,7 @@ import org.joml.Vector3f;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -97,11 +98,40 @@ public abstract class CameraMixin {
                 var position = vehicle.getCameraPosition(partialTicks, player, zoom, firstPerson);
                 if (position != null) {
                     setPosition(position.x, position.y, position.z);
+                } else if (rotation != null) {
+                    // 未配骨骼相机的固定翼/载具第三人称：不能跳过基准位置更新，否则相机原点滞留在上一帧导致错位。
+                    var smoothPos = com.atsuishio.superbwarfare.physics.VehiclePhysics.interpolatedWorldPosition(vehicle, partialTicks);
+                    double eyeY = Mth.lerp(partialTicks, entity.yo, entity.getY()) + entity.getEyeHeight();
+                    double vehicleY = Mth.lerp(partialTicks, vehicle.yo, vehicle.getY());
+                    double baseY = vehicle.level().isClientSide ? smoothPos.y + Math.max(0.0, eyeY - vehicleY) : eyeY;
+                    setPosition(smoothPos.x, baseY, smoothPos.z);
+                    // 只接管了朝向，下面的 cancel 会跳过原版第三人称处理和 TAIL 偏移。
+                    if (detached && !firstPerson && !zoom) {
+                        if (mirrored) setRotation(rotation.x + 180.0F, -rotation.y);
+                        superbWarfare$applySeatOffset(vehicle, player);
+                    }
                 }
 
                 if (rotation != null || position != null) {
                     info.cancel();
                 }
+            }
+        }
+    }
+
+    /**
+     * 未显式接管旋转/位置的常规第三人称自由视角：将乘客基准眼位与 60 Hz 物理快照时间轴同源对齐，
+     * 消除原版 20 Hz `player.xo -> player.x` 线性插值与车体渲染模型之间的相位错位和闪回。
+     */
+    @Inject(
+            method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", ordinal = 0, shift = At.Shift.AFTER)
+    )
+    private void superbWarfare$alignManagedVehiclePassengerEye(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo ci) {
+        if (entity != null && entity.getVehicle() instanceof VehicleEntity vehicle) {
+            var smoothEye = vehicle.getInterpolatedPassengerEyePosition(entity, partialTicks);
+            if (smoothEye != null) {
+                setPosition(smoothEye.x, smoothEye.y, smoothEye.z);
             }
         }
     }
@@ -136,6 +166,11 @@ public abstract class CameraMixin {
         if (!thirdPerson || !(entity.getVehicle() instanceof VehicleEntity vehicle)) return;
         if (VehicleBoneCamera.activeThisFrame) return;
 
+        superbWarfare$applySeatOffset(vehicle, entity);
+    }
+
+    @Unique
+    private void superbWarfare$applySeatOffset(VehicleEntity vehicle, Entity entity) {
         var cameraPosition = vehicle.getThirdPersonCameraPosition(vehicle.getSeatIndex(entity));
         move(-getMaxZoom(cameraPosition.x()), cameraPosition.y(), cameraPosition.z());
     }

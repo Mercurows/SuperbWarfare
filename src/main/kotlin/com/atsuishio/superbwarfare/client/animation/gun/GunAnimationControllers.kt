@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.client.animation.gun
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.script.JSFunction
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -103,7 +104,7 @@ object GunAnimationControllers : ResourceManagerReloadListener {
         throw IllegalArgumentException("JS instruction budget exceeded")
     }
 
-    fun invoke(function: org.mozillaa.javascript.Function, cx: Context, scope: Scriptable,
+    fun invoke(function: JSFunction, cx: Context, scope: Scriptable,
                snapshot: Scriptable, event: Scriptable?): Any? = try {
         function.call(cx, scope, scope, arrayOf(snapshot, event))
     } catch (_: BudgetExceeded) {
@@ -140,7 +141,7 @@ object GunAnimationControllers : ResourceManagerReloadListener {
     fun createScope(cx: Context, loaded: Loaded): ScriptableObject {
         val scope = cx.initSafeStandardObjects()
         loaded.compiled?.exec(cx, scope, scope)
-        for (name in loaded.functions) require(scope.get(name, scope) is org.mozillaa.javascript.Function) { "Missing JS function '$name'" }
+        for (name in loaded.functions) require(scope.get(name, scope) is JSFunction) { "Missing JS function '$name'" }
         return scope
     }
 

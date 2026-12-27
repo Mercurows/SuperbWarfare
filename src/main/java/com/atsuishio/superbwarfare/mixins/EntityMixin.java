@@ -4,11 +4,14 @@ import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCrushUtils;
 import com.atsuishio.superbwarfare.event.DeployedWeaponHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import com.atsuishio.superbwarfare.item.gun.launcher.SuperStarShooterItem;
 import com.atsuishio.superbwarfare.tools.OBB;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +20,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
@@ -81,25 +87,38 @@ public abstract class EntityMixin implements OBBHitter {
         return (Object) this instanceof LivingEntity living && VehicleCrushUtils.response(living).getPinned();
     }
 
-    /**
-     * Only severe weighted compression fully freezes movement; no stale pin timer after release.
-     */
+    // Lock self-propelled travel, including AI jumps, but not pistons or hull carry.
     @Inject(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
             at = @At("HEAD"), cancellable = true)
     private void sbw$blockMoveWhilePinned(MoverType type, Vec3 movement, CallbackInfo ci) {
+        if (type == MoverType.SELF && (Object) this instanceof LivingEntity living
+                && VehicleMotionUtils.locksDeckMovement(living)) {
+            living.setDeltaMovement(Vec3.ZERO);
+            living.setOnGround(true);
+            living.fallDistance = 0;
+            ci.cancel();
+            return;
+        }
         if (sbw$isPinned()) {
             ((Entity) (Object) this).setDeltaMovement(Vec3.ZERO);
             ci.cancel();
         }
     }
 
-    /** Include crawl clearance in vanilla's requested-vs-allowed movement comparison. */
+    @Inject(method = "baseTick", at = @At("RETURN"))
+    private void sbw$followPresentedDeck(CallbackInfo ci) {
+        if ((Object) this instanceof Player player && player.isLocalPlayer()) {
+            VehicleMotionUtils.followPresentedDeck(player);
+        }
+    }
+
+    /** Submit the full body's allowed move before vanilla derives collision, sprint and fall flags. */
     @Inject(method = "collide(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
             at = @At("RETURN"), cancellable = true)
-    private void sbw$clipUnsafeCrawlEntry(Vec3 requested, CallbackInfoReturnable<Vec3> cir) {
-        if ((Object) this instanceof Player player) {
-            cir.setReturnValue(VehicleEntityCollisionUtils.clipPlayerCrawlMovement(player, cir.getReturnValue()));
-        }
+    private void sbw$clipVehicleParts(Vec3 requested, CallbackInfoReturnable<Vec3> cir) {
+        Vec3 terrain = cir.getReturnValue();
+        Vec3 allowed = VehicleEntityCollisionUtils.clipMovement((Entity) (Object) this, terrain);
+        if (allowed != terrain) cir.setReturnValue(allowed);
     }
 
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)
@@ -178,6 +197,19 @@ public abstract class EntityMixin implements OBBHitter {
         }
     }
 
+    // Forge scans every cell of the broad-phase box, including the gaps between parts.
+    @WrapOperation(method = "updateFluidHeightAndDoFluidPushing()V", remap = false,
+            at = @At(value = "INVOKE", remap = true, target = "Lnet/minecraft/world/level/Level;getFluidState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;"))
+    private FluidState sbw$vehicleFluidContact(Level level, BlockPos pos, Operation<FluidState> original) {
+        var fluid = original.call(level, pos);
+        if ((Object) this instanceof VehicleEntity vehicle && vehicle.getPhysicsBoundsOnly() && !fluid.isEmpty()) {
+            var cell = new AABB(pos.getX(), pos.getY(), pos.getZ(), pos.getX() + 1,
+                    pos.getY() + fluid.getHeight(level, pos), pos.getZ() + 1);
+            if (!vehicle.intersectsVehicleParts(cell)) return Fluids.EMPTY.defaultFluidState();
+        }
+        return fluid;
+    }
+
     @Inject(method = "checkInsideBlocks()V", at = @At("HEAD"), cancellable = true)
     private void superbwarfare$skipRemoteBlockContact(CallbackInfo ci) {
         if (getVehicle() instanceof RCEntity) ci.cancel();
@@ -215,20 +247,6 @@ public abstract class EntityMixin implements OBBHitter {
             cir.cancel();
             var s = vehicle.getPassengerRenderScale();
             cir.setReturnValue(getDimensions(pose).height() * 0.85f * s);
-        }
-    }
-
-    /**
-     * 让原版「站不下就蹲下/匍匐」的姿势回退也能看到 OBB 模式载具：
-     * OBB 载具不是原版可碰撞实体，Entity#canEnterPose 原本只检查方块和 AABB 实体。
-     */
-    @Inject(method = "canEnterPose", at = @At("HEAD"), cancellable = true)
-    private void sbw$considerVehicleObbForPose(Pose pose, CallbackInfoReturnable<Boolean> cir) {
-        if (!((Object) this instanceof Player player)) return;
-        if (player.isPassenger() || player.isSpectator()) return;
-        var poseBox = player.getDimensions(pose).makeBoundingBox(player.position()).deflate(1.0E-7D);
-        if (VehicleEntityCollisionUtils.blocksPlayerPose(player, poseBox)) {
-            cir.setReturnValue(false);
         }
     }
 }

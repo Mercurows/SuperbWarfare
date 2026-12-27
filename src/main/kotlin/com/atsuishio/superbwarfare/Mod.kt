@@ -1,6 +1,8 @@
 package com.atsuishio.superbwarfare
 
 import com.atsuishio.superbwarfare.api.event.RegisterContainersEvent
+import com.atsuishio.superbwarfare.api.event.RegisterVehiclePhysicsEvent
+import net.neoforged.fml.ModLoader
 import com.atsuishio.superbwarfare.client.MouseMovementHandler
 import com.atsuishio.superbwarfare.client.renderer.ModParticleRenderTypes
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensShader
@@ -131,6 +133,7 @@ class Mod(bus: IEventBus, container: ModContainer) {
 
     private fun onCommonSetup(bus: IEventBus, event: FMLCommonSetupEvent) {
         bus.post(RegisterContainersEvent())
+        event.enqueueWork { ModLoader.postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }
         event.enqueueWork { TurretTargetConditionRegistry.bootstrap() }
     }

@@ -57,6 +57,15 @@ object VehicleCrushUtils {
             if (OBB.getWorldAABB(obb).maxY <= entity.y + VehicleObbSpace.POSE_CLEARANCE) continue
             if (!VehicleObbSpace.horizontallyContains(obb, entity.x, entity.z)) continue
             if (!OBB.isColliding(obb, entity.boundingBox) || !OBB.isColliding(obb, probe)) continue
+            // A tilted deck can extend far above the feet at its uphill end. Local floor
+            // contact is not a roof, even for a slightly embedded foot after a hull update.
+            val mtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
+            val vertical = mtv.y / mtv.length()
+            if (vertical <= -0.6) continue
+            // A side rail intersecting the footprint of a walker on this deck is not a
+            // zero-clearance ceiling. Keep true overhead compression, even at rest.
+            if (vertical < 0.6 && (VehicleDeckCarry.relativeImpact(vehicle, entity) != null ||
+                    VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT))) continue
             clearance = kotlin.math.min(clearance, remainingClearance(entity, obb, required))
         }
         if (clearance >= required) return null
@@ -67,7 +76,7 @@ object VehicleCrushUtils {
     fun response(entity: LivingEntity): VehicleCrushResponse.Response {
         if (!canBeCrushed(entity)) return UNRESTRICTED
         var result = UNRESTRICTED
-        for (vehicle in entity.level().getEntitiesOfClass(VehicleEntity::class.java, entity.boundingBox.inflate(2.0))) {
+        for (vehicle in VehicleEntityCollisionUtils.nearby(entity, entity.boundingBox)) {
             val candidate = responseForVehicle(vehicle, entity) ?: continue
             // Do not stack overlapping parts/vehicles into an artificial instant full pin.
             if (candidate.pressure > result.pressure) result = candidate

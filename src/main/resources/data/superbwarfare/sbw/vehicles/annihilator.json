@@ -130,6 +130,10 @@
   "ContainerIcon": "superbwarfare:textures/gui/vehicle/type/defense.png",
   "Type": "Artillery",
   "HudType": "@Artillery",
+  "Physics": {
+    "FallbackHullSize": [4.5, 0.35, 4.5],
+    "FallbackHullCenter": [0.0, 0.35, 0.0]
+  },
   "Turrets": [
     {
       "Id": "main",

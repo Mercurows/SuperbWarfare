@@ -2,9 +2,19 @@
   "MaxHealth": 40,
   "MaxEnergy": 100000,
   "KeepChunkLoaded": false,
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
   "Seats": {
-    "ThirdPersonCameraPos": [-0.5, 0, 1],
+    "ThirdPersonCameraPos": [0, 1.0, 4],
     "Position": "seat_1",
+    "CameraPos": {
+      "ThirdPersonPosition": "camera_3p",
+      "ThirdPersonDirection": "Passenger"
+    },
     "MinPitch": -60,
     "MaxPitch": 85,
     "MinYaw": -45,
@@ -26,7 +36,6 @@
       "ExplosionRadius": 11
     }
   },
-  "UpStep": 1.1,
   "Mass": 0.02,
   "TowForceFactor": 10.0,
   "AllowFreeCam": true,
@@ -61,7 +70,41 @@
     "LiftSpeed": 1,
     "SpeedRate": 1
   },
-
-
-  "SelfHurtPercent": 0
+  "SelfHurtPercent": 0,
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.562, 0.15, 0.6375],
+      "Radius": 0.15,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.562, 0.15, 0.6375],
+      "Radius": 0.15,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.562, 0.16, -0.6375],
+      "Radius": 0.16,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.562, 0.16, -0.6375],
+      "Radius": 0.16,
+      "Width": 0.08
+    }
+  ],
+  "Physics": {
+    "Air": {
+      "ReferenceComFoot": [0.0, 0.5, 0.0],
+      "WingSpanM": 1.28
+    }
+  }
 }

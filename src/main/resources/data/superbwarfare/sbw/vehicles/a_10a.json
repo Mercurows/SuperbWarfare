@@ -5,7 +5,11 @@
     "Up": "animation.a_10.gear_up",
     "Down": "animation.a_10.gear_down"
   },
-  "SyncedBones": ["gear", "gear2", "gear3"],
+  "SyncedBones": [
+    "gear",
+    "gear2",
+    "gear3"
+  ],
   "OBB": [
     {
       "Part": "Body",
@@ -49,18 +53,27 @@
       "EjectForce": 4
     },
     "HasThermalImaging": true,
-    "Weapons": ["Cannon", "Rocket", "Bomb", "Missile"],
+    "Weapons": [
+      "Cannon",
+      "Rocket",
+      "Bomb",
+      "Missile"
+    ],
     "CameraPos": {
       "Position": "driver_camera",
       "Direction": "driver_camera",
       "ThirdPersonPosition": "driver_3p_camera"
     },
-    "Turrets": ["nacelle"]
+    "Turrets": [
+      "nacelle"
+    ]
   },
   "HudType": "@Aircraft",
   "Weapons": {
     "Cannon": {
-      "Animations": { "Fire": "animation.cannon.fire" },
+      "Animations": {
+        "Fire": "animation.cannon.fire"
+      },
       "HasMuzzleFlash": true,
       "MuzzleFlashSize": 5.26,
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_ap.png",
@@ -78,6 +91,7 @@
       "HeatPerShoot": 1,
       "NaturalCooldown": 0.5,
       "Spread": 0.5,
+      "RecoilFactor": 0.55,
       "Name": "weapon.superbwarfare.30mm_gau_8_a",
       "SoundInfo": {
         "FireSoundInstances": "superbwarfare:a_10a_fire",
@@ -86,7 +100,9 @@
       "Crosshair": "@AirCraftCommon",
       "CrosshairColor": "0x66FF00",
       "ShootPos": {
-        "Positions": ["cannon_shoot_pos"]
+        "Positions": [
+          "cannon_shoot_pos"
+        ]
       }
     },
     "Rocket": {
@@ -99,6 +115,7 @@
       "EmptyReloadTime": 160,
       "Projectile": "superbwarfare:small_rocket",
       "Spread": 0.4,
+      "RecoilFactor": 0.08,
       "Name": "weapon.superbwarfare.70mm_rocket",
       "RPM": 600,
       "Damage": 80,
@@ -108,7 +125,12 @@
       "ProjectileLife": 60,
       "Velocity": 11,
       "ShootPos": {
-        "Positions": ["rocket_shoot_pos_1", "rocket_shoot_pos_2", "rocket_shoot_pos_3", "rocket_shoot_pos_4"],
+        "Positions": [
+          "rocket_shoot_pos_1",
+          "rocket_shoot_pos_2",
+          "rocket_shoot_pos_3",
+          "rocket_shoot_pos_4"
+        ],
         "ShootPositionForHud": "rocket_shoot_pos"
       },
       "SoundInfo": {
@@ -142,9 +164,13 @@
             "Name": "weapon.superbwarfare.mk_84_bomb",
             "Projectile": "superbwarfare:mk_84",
             "ShootPos": {
-              "Positions": ["bomb_shoot_pos_3"],
+              "Positions": [
+                "bomb_shoot_pos_3"
+              ],
               "ShootDirectionForHud": "Bomb",
-              "Directions": ["DeltaMovement"]
+              "Directions": [
+                "DeltaMovement"
+              ]
             },
             "ProjectileDummyInfo": {
               "Offset": [0, -0.59, 0.125],
@@ -167,17 +193,24 @@
       "Projectile": "superbwarfare:mk_82",
       "Gravity": 0.06,
       "Spread": 0.5,
+      "RecoilFactor": 0.0,
       "Name": "weapon.superbwarfare.mk_82_bomb",
       "ExplosionDamage": 650,
       "ExplosionRadius": 22,
       "AddShooterDeltaMovement": true,
       "Velocity": 0.95,
       "ShootPos": {
-        "Positions": ["bomb_shoot_pos_3", "bomb_shoot_pos_2", "bomb_shoot_pos_1"],
+        "Positions": [
+          "bomb_shoot_pos_3",
+          "bomb_shoot_pos_2",
+          "bomb_shoot_pos_1"
+        ],
         "ShootPositionForHud": "bomb_shoot_pos_3",
         "ShootDirectionForHud": "Bomb",
         "BoundUpWithAmmoAmount": true,
-        "Directions": ["DeltaMovement"]
+        "Directions": [
+          "DeltaMovement"
+        ]
       },
       "ProjectileDummyInfo": {
         "Offset": [0, -0.55, -0.25],
@@ -205,6 +238,7 @@
       "Magazine": 4,
       "EmptyReloadTime": 200,
       "Projectile": "superbwarfare:agm_65",
+      "RecoilFactor": 0.0,
       "Name": "weapon.superbwarfare.agm_65_missile",
       "Damage": 1100,
       "ExplosionDamage": 180,
@@ -260,7 +294,12 @@
         }
       ],
       "ShootPos": {
-        "Positions": ["missile_shoot_pos_4", "missile_shoot_pos_3", "missile_shoot_pos_2", "missile_shoot_pos_1"],
+        "Positions": [
+          "missile_shoot_pos_4",
+          "missile_shoot_pos_3",
+          "missile_shoot_pos_2",
+          "missile_shoot_pos_1"
+        ],
         "ShootPositionForHud": "missile_shoot_pos",
         "BoundUpWithAmmoAmount": true
       },
@@ -283,7 +322,6 @@
       "SoundRadius": 8
     }
   },
-  "UpStep": 1.1,
   "Mass": 20,
   "AllowFreeCam": true,
   "HasDecoy": true,
@@ -341,7 +379,6 @@
     "EngineStartSound": "superbwarfare:a_10a_engine_start",
     "EngineSoundVolume": 0.8
   },
-
   "EngineSound": "superbwarfare:a_10a_engine",
   "Turrets": [
     {
@@ -353,5 +390,35 @@
       "HasTurnSounds": false,
       "Stabilized": false
     }
-  ]
+  ],
+  "Wheels": [
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "bone75",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": "bone79",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": "bone77",
+      "Radius": 0.1715,
+      "Width": 0.0575
+    }
+  ],
+  "Physics": {
+    "Air": {
+      "ReferenceComFoot": [0.0, 1.78, -0.094],
+      "MaxPitchRateDegPerS": 55.0,
+      "HighSpeedPitchFraction": 0.93
+    }
+  }
 }

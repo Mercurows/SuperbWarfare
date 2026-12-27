@@ -13,6 +13,8 @@ import com.atsuishio.superbwarfare.client.screens.TacticalMapScreen
 import com.atsuishio.superbwarfare.client.screens.WeaponEditScreen
 import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.compat.clothconfig.ClothConfigHelper
+import com.atsuishio.superbwarfare.compat.controllable.ControllableCompatHolder
+import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.config.client.ReloadConfig
 import com.atsuishio.superbwarfare.config.server.MapConfig
 import com.atsuishio.superbwarfare.data.attachment.AttachmentSlots
@@ -60,6 +62,26 @@ import top.theillusivec4.curios.api.CuriosApi
 object ClickEventHandler {
     @JvmField
     var switchZoom: Boolean = false
+
+    /** 手柄右扳机上一 tick 是否按下（Controllable，可选依赖）。 */
+    private var controllerFireDown: Boolean = false
+
+    /** 手柄左扳机上一 tick 是否按下（Controllable，可选依赖）。 */
+    private var controllerZoomDown: Boolean = false
+
+    /**
+     * 手柄下车键上一 tick 是否按下。Controllable 绑定的控制器按钮只写
+     * `KeyMapping` / `ButtonBinding` 状态、不产生原生按键事件，普通下车分支收不到，必须轮询。
+     */
+    private var controllerDismountDown: Boolean = false
+
+    /** 手柄切换载具武器与热成像按键上一 tick 状态。 */
+    private var controllerPrevWeaponDown: Boolean = false
+    private var controllerNextWeaponDown: Boolean = false
+    private var controllerThermalDown: Boolean = false
+
+    /** Previous tick of the Bullet-terrain toggle, including a controller button bound to that key. */
+    private var bulletTerrainDown: Boolean = false
 
     /** 右键是否按着；枪械会 cancel 掉这个按键，`KeyMapping.isDown()` 之后就不再更新了 */
     var useKeyHeld: Boolean = false
@@ -124,6 +146,18 @@ object ClickEventHandler {
                 (vehicle is VehicleEntity && vehicle.banHand(player) && !stack.isEdible)
     }
 
+    /**
+     * 鼠标左右键（以及手柄扳机）适用「开火／瞄准」的条件。
+     */
+    private fun canUseHandKeys(player: Player, stack: ItemStack): Boolean {
+        return GunItem.isHeldWeapon(stack)
+                || player.vehicle is VehicleEntity
+                || stack.`is`(ModItems.MONITOR.get())
+                || stack.`is`(ModItems.LUNGE_MINE.get())
+                || (stack.`is`(Items.SPYGLASS) && player.isScoping && player.offhandItem.`is`(ModItems.FIRING_PARAMETERS.get()))
+                || stack.`is`(ModItems.ARTILLERY_INDICATOR.get())
+    }
+
     @SubscribeEvent
     fun onButtonPressed(event: InputEvent.MouseButton.Pre) {
         if (notInGame) {
@@ -183,12 +217,7 @@ object ClickEventHandler {
         }
 
         // 手持副武器时按普通物品处理
-        if (GunItem.isHeldWeapon(stack)
-            || player.vehicle is VehicleEntity
-            || stack.`is`(ModItems.MONITOR.get())
-            || (stack.`is`(Items.SPYGLASS) && player.isScoping && player.offhandItem.`is`(ModItems.FIRING_PARAMETERS.get()))
-            || stack.`is`(ModItems.ARTILLERY_INDICATOR.get())
-        ) {
+        if (canUseHandKeys(player, stack)) {
             if (button == ModKeyMappings.FIRE.key.value) {
                 handleWeaponFirePress(player, stack)
             }
@@ -257,41 +286,37 @@ object ClickEventHandler {
 
     @SubscribeEvent
     fun onMouseScrolling(event: InputEvent.MouseScrollingEvent) {
-        val player = localPlayer ?: return
-        if (notInGame) return
-        val vehicle = player.vehicle
-        if (vehicle is RCEntity) event.isCanceled = true
-        if (player.hasEffect(ModMobEffects.SHOCK)) {
-            return
-        }
+        if (localPlayer?.vehicle is RCEntity) event.isCanceled = true
+        if (handleScroll(event.scrollDeltaY)) event.isCanceled = true
+    }
 
-        val scroll = event.scrollDeltaY
+    fun handleScroll(scroll: Double, shiftDown: Boolean = Screen.hasShiftDown()): Boolean {
+        val player = localPlayer ?: return false
+        if (notInGame || player.hasEffect(ModMobEffects.SHOCK)) return false
+
+        var handled = false
+        val stack = player.mainHandItem
+        val vehicle = player.vehicle
 
         // 按下自由视角键时，为载具调整相机距离
         if (vehicle is VehicleEntity && ClientEventHandler.canAdjustCameraDistance(player)) {
             ClientMouseHandler.custom3pDistance =
-                (ClientMouseHandler.custom3pDistance - event.scrollDeltaY).coerceIn(-3.0, 20.0)
-            event.isCanceled = true
-            return
+                (ClientMouseHandler.custom3pDistance - scroll).coerceIn(-3.0, 20.0)
+            return true
         }
 
-        // 未按下shift时，为有武器的载具切换武器
-        if (!Screen.hasShiftDown()
-            && vehicle is VehicleEntity
-            && vehicle.hasWeapon(vehicle.getSeatIndex(player))
-            && vehicle.banHand(player)
-        ) {
-            if (ClientEventHandler.switchVehicleWeaponCooldown <= 0) {
-                val index = vehicle.getSeatIndex(player)
-                sendPacketToServer(SwitchVehicleWeaponMessage(index, -scroll, true))
-                ClientEventHandler.switchVehicleWeaponCooldown = 3
-            }
-            event.isCanceled = true
+        // 未按下切座修饰键/shift时，为有武器的载具切换武器
+        val seatModDown = if (ManualAircraftControls.active(player)) {
+            ManualAircraftControls.seatModifier(player).isDown
+        } else {
+            shiftDown
+        }
+        if (!seatModDown && switchVehicleWeapon(player, scroll)) {
+            handled = true
         }
 
-        if (vehicle is RCEntity) return
+        if (vehicle is RCEntity) return false
 
-        val stack = player.mainHandItem
         // ⚠ 瞄准镜切换**只对主武器生效**（四期）：副武器不具有配件
         // （`SubWeaponItem.canEditAttachments` = false，`GunData.availableAttachments` 对副武器返回空表），
         // 所以这里必须看**物理上的主手**，不能看 `ActiveGun` ——
@@ -303,20 +328,34 @@ object ClickEventHandler {
             } else if (data.canAdjustZoom()) {
                 sendPacketToServer(AdjustZoomFovMessage(scroll))
             }
-            event.isCanceled = true
+            handled = true
         }
 
         if (player.isUsingItem && player.useItem.`is`(ModItems.ARTILLERY_INDICATOR.get())) {
             ClientEventHandler.artilleryIndicatorCustomZoom =
                 (ClientEventHandler.artilleryIndicatorCustomZoom + 0.4 * scroll).coerceIn(-2.0, 6.0)
-            event.isCanceled = true
+            handled = true
         }
 
         val looking = OverlayTraceHandler.playerReachEntity
         if (looking is MortarEntity && player.isShiftKeyDown) {
             sendPacketToServer(AdjustMortarAngleMessage(scroll))
-            event.isCanceled = true
+            handled = true
         }
+        return handled
+    }
+
+    fun switchVehicleWeapon(player: Player, scroll: Double): Boolean {
+        val vehicle = player.vehicle
+        if (vehicle !is VehicleEntity) return false
+        val index = vehicle.getSeatIndex(player)
+        if (!vehicle.hasWeapon(index) || !vehicle.banHand(player)) return false
+
+        if (ClientEventHandler.switchVehicleWeaponCooldown <= 0) {
+            sendPacketToServer(SwitchVehicleWeaponMessage(index, -scroll, true))
+            ClientEventHandler.switchVehicleWeaponCooldown = 3
+        }
+        return true
     }
 
     @SubscribeEvent
@@ -373,27 +412,43 @@ object ClickEventHandler {
 
     @SubscribeEvent
     fun onKeyPressed(event: InputEvent.Key) {
+        if (event.key < 0) return
+        val player = localPlayer
+        if (event.action == GLFW.GLFW_PRESS && player != null &&
+            ManualAircraftControls.active(player) && ManualAircraftControls.handlesKey(event.key, event.scanCode)
+        ) {
+            return
+        }
+        val shelfAttack = event.action == InputConstants.PRESS && mc.options.keyAttack.matches(event.key, event.scanCode)
+        handleKeyInput(event.action, { mapping ->
+            event.key == mapping.key.value &&
+                    (mapping != ModKeyMappings.CONFIG || mapping.keyModifier.isActive(KeyConflictContext.IN_GAME))
+        }, shelfAttack)
+    }
+
+    fun handleKeyInput(mapping: KeyMapping, action: Int) {
+        handleKeyInput(action, { it == mapping })
+    }
+
+    private fun handleKeyInput(action: Int, matchesKey: (KeyMapping) -> Boolean, shelfAttack: Boolean = false) {
         if (notInGame) return
 
         val player = localPlayer ?: return
 
-        val key = event.key
-        if (key < 0) return
 
         if (player.isSpectator) return
         if (player.hasEffect(ModMobEffects.SHOCK)) return
 
-        if (event.action == InputConstants.PRESS && mc.options.keyAttack.matches(key, event.scanCode)
+        if (shelfAttack
             && handleShelfAttack(true)) return
 
         val stack = player.mainHandItem
         val vehicle = player.vehicle
 
-        if (event.action == GLFW.GLFW_PRESS) {
-            if (key == ModKeyMappings.ACTIVE_THERMAL_IMAGING.key.value) {
+        if (action == GLFW.GLFW_PRESS) {
+            if (matchesKey(ModKeyMappings.ACTIVE_THERMAL_IMAGING)) {
                 // 正在通过热融合瞄准镜瞄准时，K 开关镜内热融合效果，优先级高于护目镜/载具热成像
                 if (handleScopeThermalKey(player)) return
-
                 if (vehicle is VehicleEntity) {
                     val index = vehicle.getSeatIndex(player)
                     val seat = vehicle.computed().seats().getOrNull(index)
@@ -420,25 +475,25 @@ object ClickEventHandler {
                 }
             }
 
-            if (key == ModKeyMappings.DISMOUNT.key.value) {
+            if (matchesKey(ModKeyMappings.DISMOUNT)) {
                 handleDismountPress(player)
             }
 
-            if (key == ModKeyMappings.TOGGLE_TACTICAL_MAP.key.value && MapConfig.ENABLE_TACTICAL_MAP.get()) {
+            if (matchesKey(ModKeyMappings.TOGGLE_TACTICAL_MAP) && MapConfig.ENABLE_TACTICAL_MAP.get()) {
                 if (TacticalTerminalItem.isTerminalEquipped(player) && mc.screen == null) {
                     mc.setScreen(TacticalMapScreen())
                 }
             }
 
-            if (key == Minecraft.getInstance().options.keyJump.key.value) {
+            if (matchesKey(Minecraft.getInstance().options.keyJump)) {
                 handleDoubleJump(player)
                 handleParachute()
             }
 
-            if (key == ModKeyMappings.CONFIG.key.value && ModKeyMappings.CONFIG.keyModifier.isActive(KeyConflictContext.IN_GAME)) {
+            if (matchesKey(ModKeyMappings.CONFIG) && ModKeyMappings.CONFIG.keyModifier.isActive(KeyConflictContext.IN_GAME)) {
                 handleConfigScreen(player)
             }
-            if (key == ModKeyMappings.RELOAD.key.value) {
+            if (matchesKey(ModKeyMappings.RELOAD)) {
                 releaseMountedTrigger()
                 ClientEventHandler.burstFireAmount = 0
                 ClientEventHandler.isEditing = false
@@ -449,23 +504,23 @@ object ClickEventHandler {
                 ClientEventHandler.lockingPos = null
                 sendPacketToServer(ReloadMessage)
             }
-            if (key == ModKeyMappings.FIRE_MODE.key.value || key == ModKeyMappings.CHANGE_FIRE_MODE_BACKWARD.key.value) {
+            if (matchesKey(ModKeyMappings.FIRE_MODE) || matchesKey(ModKeyMappings.CHANGE_FIRE_MODE_BACKWARD)) {
                 releaseMountedTrigger()
                 sendPacketToServer(FireModeMessage(false))
                 ClientEventHandler.burstFireAmount = 0
             }
-            if (key == ModKeyMappings.CHANGE_FIRE_MODE_FORWARD.key.value) {
+            if (matchesKey(ModKeyMappings.CHANGE_FIRE_MODE_FORWARD)) {
                 releaseMountedTrigger()
                 sendPacketToServer(FireModeMessage(true))
                 ClientEventHandler.burstFireAmount = 0
             }
             // 部署状态下按跳跃/潜行键直接解除部署，效果等同再按一次交互键
-            if ((key == mc.options.keyJump.key.value || key == mc.options.keyShift.key.value)
+            if ((matchesKey(mc.options.keyJump) || matchesKey(mc.options.keyShift))
                 && DeployedWeaponHandler.isDeployed(player)
             ) {
                 sendPacketToServer(DeployWeaponMessage)
             }
-            if (key == ModKeyMappings.INTERACT.key.value) {
+            if (matchesKey(ModKeyMappings.INTERACT)) {
                 // 手持副武器时按普通物品处理
                 if (GunItem.isHeldWeapon(stack)) {
                     if (DeployedWeaponHandler.isDeployed(player) ||
@@ -485,20 +540,20 @@ object ClickEventHandler {
             // 所以这里的"有没有多种弹"也必须看同一把枪，否则拿着只有一种弹的步枪就永远切不动下挂榴弹。
             if (GunItem.isHeldWeapon(stack)) {
                 val data = ActiveGun.dataOf(player) ?: GunData.from(stack)
-                if (key == ModKeyMappings.UNLOAD.key.value) {
+                if (matchesKey(ModKeyMappings.UNLOAD)) {
                     if (data.useBackpackAmmo() || data.ammo.get() + data.virtualAmmo.get() <= 0) return
                     sendPacketToServer(UnloadMessage)
                     ClientEventHandler.burstFireAmount = 0
                 }
                 if (data.get(GunProp.AMMO_CONSUMER).size > 1) {
-                    if (key == ModKeyMappings.CHANGE_AMMO_FORWARD.key.value) {
+                    if (matchesKey(ModKeyMappings.CHANGE_AMMO_FORWARD)) {
                         AmmoBarHud.noteAmmoSwitch(data, add = false)
                         sendPacketToServer(
                             EditMessage(AttachmentSlots.AMMO_TYPE_EDIT_INDEX, add = false, isVehicle = false, operated = true)
                         )
                         ClientEventHandler.burstFireAmount = 0
                     }
-                    if (key == ModKeyMappings.CHANGE_AMMO_BACKWARD.key.value) {
+                    if (matchesKey(ModKeyMappings.CHANGE_AMMO_BACKWARD)) {
                         AmmoBarHud.noteAmmoSwitch(data, add = true)
                         sendPacketToServer(
                             EditMessage(AttachmentSlots.AMMO_TYPE_EDIT_INDEX, add = true, isVehicle = false, operated = true)
@@ -512,24 +567,24 @@ object ClickEventHandler {
             if (vehicle is VehicleEntity) {
                 val data = vehicle.getGunData(player)
                 if (data != null && data.get(GunProp.AMMO_CONSUMER).size > 1) {
-                    if (key == ModKeyMappings.CHANGE_AMMO_FORWARD.key.value) {
+                    if (matchesKey(ModKeyMappings.CHANGE_AMMO_FORWARD)) {
                         sendPacketToServer(EditMessage(5, add = false, isVehicle = true))
                         ClientEventHandler.burstFireAmount = 0
                     }
-                    if (key == ModKeyMappings.CHANGE_AMMO_BACKWARD.key.value || key == ModKeyMappings.FIRE_MODE.key.value) {
+                    if (matchesKey(ModKeyMappings.CHANGE_AMMO_BACKWARD) || matchesKey(ModKeyMappings.FIRE_MODE)) {
                         sendPacketToServer(EditMessage(5, add = true, isVehicle = true))
                         ClientEventHandler.burstFireAmount = 0
                     }
                 }
 
-                if (key == ModKeyMappings.LOITER_CONFIG.key.value) {
+                if (matchesKey(ModKeyMappings.LOITER_CONFIG)) {
                     if (vehicle.computed().engineType == EngineType.AIRCRAFT && mc.screen == null) {
                         mc.setScreen(LoiterConfigScreen(vehicle))
                     }
                 }
             }
 
-            if (key == ModKeyMappings.EDIT_MODE.key.value) {
+            if (matchesKey(ModKeyMappings.EDIT_MODE)) {
                 if (DeployedWeaponHandler.isDeployed(player)) return
 
                 if (vehicle is VehicleEntity) {
@@ -566,13 +621,13 @@ object ClickEventHandler {
                 }
             }
 
-            if (key == ModKeyMappings.BREATH.key.value && !ClientEventHandler.exhaustion && ClientEventHandler.zoom) {
+            if (matchesKey(ModKeyMappings.BREATH) && !ClientEventHandler.exhaustion && ClientEventHandler.zoom) {
                 ClientEventHandler.breath = true
             }
-            if (key == ModKeyMappings.SENSITIVITY_INCREASE.key.value) {
+            if (matchesKey(ModKeyMappings.SENSITIVITY_INCREASE)) {
                 sendPacketToServer(SensitivityMessage(true))
             }
-            if (key == ModKeyMappings.SENSITIVITY_REDUCE.key.value) {
+            if (matchesKey(ModKeyMappings.SENSITIVITY_REDUCE)) {
                 sendPacketToServer(SensitivityMessage(false))
             }
 
@@ -583,35 +638,35 @@ object ClickEventHandler {
                 || (stack.`is`(Items.SPYGLASS) && player.isScoping && player.offhandItem.`is`(ModItems.FIRING_PARAMETERS.get()))
                 || (stack.`is`(ModItems.ARTILLERY_INDICATOR.get()))
             ) {
-                if (key == ModKeyMappings.FIRE.key.value) {
+                if (matchesKey(ModKeyMappings.FIRE)) {
                     handleWeaponFirePress(player, stack)
                 }
 
-                if (key == ModKeyMappings.HOLD_ZOOM.key.value) {
+                if (matchesKey(ModKeyMappings.HOLD_ZOOM)) {
                     handleWeaponUsePress(player, stack)
                     switchZoom = false
                     return
                 }
 
-                if (key == ModKeyMappings.SWITCH_ZOOM.key.value) {
+                if (matchesKey(ModKeyMappings.SWITCH_ZOOM)) {
                     handleWeaponUsePress(player, stack)
                     switchZoom = !switchZoom
                 }
             }
 
-            if (key == ModKeyMappings.MARK.key.value) {
+            if (matchesKey(ModKeyMappings.MARK)) {
                 if (stack.`is`(ModItems.ARTILLERY_INDICATOR.get())) {
                     sendPacketToServer(SetFiringParametersMessage)
                 }
             }
         } else {
-            if (key == ModKeyMappings.FIRE.key.value) {
+            if (matchesKey(ModKeyMappings.FIRE)) {
                 handleWeaponFireRelease()
             }
 
-            if (key == ModKeyMappings.HOLD_ZOOM.key.value) {
+            if (matchesKey(ModKeyMappings.HOLD_ZOOM)) {
                 handleWeaponUseRelease()
-            } else if (key == ModKeyMappings.SWITCH_ZOOM.key.value) {
+            } else if (matchesKey(ModKeyMappings.SWITCH_ZOOM)) {
                 // 切换开镜模式下松开不收镜，但蓄势重击仍要收尾
                 if (switchZoom) {
                     MeleeClientHandler.releaseHeavyHold(player, ActiveGun.stackOf(player))
@@ -620,12 +675,120 @@ object ClickEventHandler {
                 }
             }
 
-            if (event.action == GLFW.GLFW_RELEASE) {
-                if (key == ModKeyMappings.BREATH.key.value) {
+            if (action == GLFW.GLFW_RELEASE) {
+                if (matchesKey(ModKeyMappings.BREATH)) {
                     ClientEventHandler.breath = false
                 }
             }
         }
+    }
+
+    /**
+     * 轮询手柄扳机（Controllable，可选依赖），把开火与瞄准的按下／松开边沿转成
+     * 与鼠标左右键完全相同的调用（按下与鼠标一样先判断是否手持武器／乘坐载具，
+     * 松开不判断，好让边沿一定配对）。
+     *
+     * 手柄的扳机既不写 `KeyMapping` 也不产生原生事件，只能这样接进来。
+     * 未安装 Controllable、玩家在用键鼠、或关掉了 `controllable_compat` 时什么都不做。
+     */
+    fun handleControllerTriggers(player: Player, stack: ItemStack) {
+        if (notInGame) return
+        if (!ControlConfig.CONTROLLABLE_COMPAT.get() || !ControllableCompatHolder.isLoaded()) return
+
+        val fire = ControllableCompatHolder.rightTrigger() >= ControllableCompatHolder.TRIGGER_THRESHOLD
+        if (fire != controllerFireDown) {
+            controllerFireDown = fire
+            if (fire) {
+                if (canUseHandKeys(player, stack)) {
+                    handleWeaponFirePress(player, stack)
+                }
+            } else {
+                handleWeaponFireRelease()
+            }
+        }
+
+        val zoom = ControllableCompatHolder.leftTrigger() >= ControllableCompatHolder.TRIGGER_THRESHOLD
+        if (zoom != controllerZoomDown) {
+            controllerZoomDown = zoom
+            if (zoom) {
+                if (canUseHandKeys(player, stack)) {
+                    handleWeaponUsePress(player, stack)
+                }
+            } else {
+                handleWeaponUseRelease()
+            }
+        }
+
+        // 手柄下车：支持专属 B 键绑定及手动绑定至 ModKeyMappings.DISMOUNT 的按键。
+        val controllerActive = ControllableCompatHolder.isControllerInUse()
+        val dismount = controllerActive &&
+            (com.atsuishio.superbwarfare.init.ModKeyMappings.DISMOUNT.isDown || ControllableCompatHolder.vehicleDismountDown())
+        if (dismount != controllerDismountDown) {
+            controllerDismountDown = dismount
+            if (dismount) {
+                handleDismountPress(player)
+            }
+        }
+
+        // 手柄 LB / RB 切换载具武器（与鼠标滚轮切换同源）
+        val prevWeapon = controllerActive && ControllableCompatHolder.vehiclePrevWeaponDown()
+        val nextWeapon = controllerActive && ControllableCompatHolder.vehicleNextWeaponDown()
+        val vehicle = player.vehicle
+        if (prevWeapon != controllerPrevWeaponDown) {
+            controllerPrevWeaponDown = prevWeapon
+            if (prevWeapon && vehicle is VehicleEntity && ClientEventHandler.switchVehicleWeaponCooldown <= 0) {
+                val seatIndex = vehicle.getSeatIndex(player)
+                if (vehicle.hasWeapon(seatIndex) && vehicle.banHand(player)) {
+                    sendPacketToServer(SwitchVehicleWeaponMessage(seatIndex, -1.0, true))
+                    ClientEventHandler.switchVehicleWeaponCooldown = 3
+                }
+            }
+        }
+        if (nextWeapon != controllerNextWeaponDown) {
+            controllerNextWeaponDown = nextWeapon
+            if (nextWeapon && vehicle is VehicleEntity && ClientEventHandler.switchVehicleWeaponCooldown <= 0) {
+                val seatIndex = vehicle.getSeatIndex(player)
+                if (vehicle.hasWeapon(seatIndex) && vehicle.banHand(player)) {
+                    sendPacketToServer(SwitchVehicleWeaponMessage(seatIndex, 1.0, true))
+                    ClientEventHandler.switchVehicleWeaponCooldown = 3
+                }
+            }
+        }
+
+        // 手柄热成像开关（需在 Controllable 按键设置中自行分配按键）
+        val thermal = controllerActive && ControllableCompatHolder.vehicleThermalDown()
+        if (thermal != controllerThermalDown) {
+            controllerThermalDown = thermal
+            if (thermal && vehicle is VehicleEntity) {
+                val seat = vehicle.computed().seats().getOrNull(vehicle.getSeatIndex(player))
+                if (seat != null && seat.hasThermalImaging) {
+                    ClientEventHandler.activeThermalImaging = !ClientEventHandler.activeThermalImaging
+                    player.playSound(
+                        if (ClientEventHandler.activeThermalImaging) ModSounds.CANNON_ZOOM_IN.get()
+                        else ModSounds.CANNON_ZOOM_OUT.get(),
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Rising edge of the terrain-debug key.
+     *
+     * Controllable writes a bound controller button into `KeyMapping.isDown`
+     * and does not emit a keyboard event, so this has to be polled. Keyboard
+     * uses the same edge.
+     */
+    fun pollBulletTerrainToggle() {
+        if (notInGame) {
+            bulletTerrainDown = false
+            return
+        }
+        val down = ModKeyMappings.TOGGLE_BULLET_TERRAIN.isDown || ControllableCompatHolder.bulletTerrainDown()
+        if (down && !bulletTerrainDown) {
+            sendPacketToServer(ToggleBulletTerrainMessage)
+        }
+        bulletTerrainDown = down
     }
 
     fun handleWeaponFirePress(player: Player, stack: ItemStack) {

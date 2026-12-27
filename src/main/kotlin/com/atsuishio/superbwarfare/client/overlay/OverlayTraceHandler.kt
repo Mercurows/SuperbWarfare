@@ -37,10 +37,16 @@ object OverlayTraceHandler {
     var cameraMaxRangeEntity: Entity? = null
 
     @JvmField
+    var vehicleLookingEntity: Entity? = null
+
+    @JvmField
     var blockMaxRangeResult: BlockHitResult? = null
 
     @JvmField
     var playerViewBlockResult: BlockHitResult? = null
+
+    @JvmField
+    var playerVisualBlockResult: BlockHitResult? = null
 
     @SubscribeEvent
     fun onOverlayTraceClientTick(event: ClientTickEvent.Post) {
@@ -56,18 +62,20 @@ object OverlayTraceHandler {
 
     @JvmStatic
     fun handlePlayerTrace(player: Player) {
-        playerViewBlockResult = traceViewBlocks(player, player.eyePosition, player.getViewVector(1f), MAX_TRACE_DISTANCE)
+        val eye = player.eyePosition
+        val look = player.getViewVector(1f)
+        playerViewBlockResult = traceViewBlocks(player, eye, look, MAX_TRACE_DISTANCE)
+        playerVisualBlockResult = player.level().clip(
+            ClipContext(
+                eye, eye.add(look.scale(MAX_TRACE_DISTANCE)),
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player
+            )
+        )
 
-        val reachDistance = player.getEntityReach()
+        val reachDistance = player.entityInteractionRange()
         val reachEntity = TraceTool.findLookingEntity(player, reachDistance)
         playerReachEntity = reachEntity
-        if (reachEntity != null) {
-            maxRangeEntity = reachEntity
-            return
-        }
-
-        val maxEntity = TraceTool.findLookingEntity(player, MAX_TRACE_DISTANCE)
-        maxRangeEntity = maxEntity
+        maxRangeEntity = reachEntity
     }
 
     /**
@@ -112,12 +120,15 @@ object OverlayTraceHandler {
         }.coerceIn(0.0, MAX_TRACE_DISTANCE)
 
         val vehicle = player.vehicle
-        if (vehicle is VehicleEntity
+        val onArmedVehicle = vehicle is VehicleEntity
             && vehicle.hasWeapon(vehicle.getSeatIndex(player))
             && !ClientEventHandler.isNacelleControl(player)
-        ) {
-            viewVec = safeDirection(vehicle.getShootDirectionForHud(player, 1f), viewVec)
+        if (onArmedVehicle && vehicle is VehicleEntity) {
+            viewVec = vehicle.getShootDirectionForHud(player, 1f)
             viewPos = vehicle.getShootPosForHud(player, 1f)
+            vehicleLookingEntity = vehicle.getPlayerLookAtEntityOnVehicle(player, MAX_TRACE_DISTANCE, 1f)
+        } else {
+            vehicleLookingEntity = null
         }
 
         if (!isFinite(viewPos)) {
@@ -136,18 +147,18 @@ object OverlayTraceHandler {
             val decoy = TraceTool.findLookDecoy(player, viewPos, viewVec, distance)
             if (decoy != null) {
                 cameraEntity = null
-                maxRangeEntity = null
+                cameraMaxRangeEntity = null
                 return
             }
         }
         cameraEntity = cameraRes
         if (cameraEntity != null) {
-            maxRangeEntity = cameraRes
+            cameraMaxRangeEntity = cameraRes
             return
         }
 
         val maxRangeRes = TraceTool.cameraFindLookingEntity(player, viewPos, viewVec, MAX_TRACE_DISTANCE)
-        maxRangeEntity = maxRangeRes
+        cameraMaxRangeEntity = maxRangeRes
     }
 
     @JvmStatic
@@ -156,8 +167,10 @@ object OverlayTraceHandler {
         maxRangeEntity = null
         cameraEntity = null
         cameraMaxRangeEntity = null
+        vehicleLookingEntity = null
         blockMaxRangeResult = null
         playerViewBlockResult = null
+        playerVisualBlockResult = null
     }
 
     private const val MAX_TRACE_DISTANCE = 512.0

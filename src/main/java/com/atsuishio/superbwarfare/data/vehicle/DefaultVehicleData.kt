@@ -7,9 +7,9 @@ import com.atsuishio.superbwarfare.data.*
 import com.atsuishio.superbwarfare.data.gun.DefaultGunData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.*
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
+import com.atsuishio.superbwarfare.physics.VehiclePhysicsSettings
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec2
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
@@ -68,6 +68,16 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("OBB")
     var obb: MutableList<OBBInfo> = mutableListOf()
 
+    /**
+     * Explicit wheel / track stations. WHEEL may derive points from legacy
+     * OBBs; TRACK must enumerate every road wheel and the two guide stations.
+     */
+    @SerialName("Wheels")
+    var wheels: MutableList<WheelInfo> = mutableListOf()
+
+    @SerialName("Physics")
+    var physics: VehiclePhysicsSettings = VehiclePhysicsSettings()
+
     @SerialName("Seats")
     private var seats: SingleOrList<SeatInfo>? = SingleOrList()
 
@@ -89,9 +99,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         if (seats == null) return mutableListOf()
         return Collections.unmodifiableList(seats!!.list)
     }
-
-    @SerialName("UpStep")
-    var upStep: Float = 0f
 
     @JvmField
     @SerialName("TrackDistanceMultiply")
@@ -161,7 +168,7 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         val config = automation?.takeIf { it.enabled } ?: return emptyList()
         fun warn(message: String) {
             if (automationWarnings.add(message)) {
-                Mod.LOGGER.warn("Vehicle {} automation: {}", getId(), message)
+                Mod.LOGGER.warn("Vehicle {} automation: {}", id, message)
             }
         }
         val weaponIds = weaponKeys()
