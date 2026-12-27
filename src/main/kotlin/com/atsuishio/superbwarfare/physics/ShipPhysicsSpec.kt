@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
+import com.atsuishio.superbwarfare.physics.ground.DriveSpeeds
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -66,11 +66,8 @@ internal data class NativeShipPlan(
     /** 静水平衡吃水深度（m）：5 点全部浸没至此深度时总静浮力精确等于整船重力。 */
     val designDraftM: Double,
     val maxForwardSpeedMps: Double,
-    val maxBackwardSpeedMps: Double,
+    val maxReverseSpeedMps: Double,
     val maxYawRateRadPerS: Double,
-    val bodyPitchRate: Double,
-    val bodyRollRate: Double,
-    val energyCostRate: Double,
     val waterFriction: Float,
     val landFriction: Float,
     val handling: ShipHandling = ShipHandling(),
@@ -79,7 +76,7 @@ internal data class NativeShipPlan(
         const val BUOYANCY_POINT_COUNT: Int = 5
 
         /**
-         * 基于船体 OBB、JSON `EngineInfo.Ship` 与质量拆分生成船舰物理计划。
+         * 基于船体 OBB、EngineInfo JSON 与质量拆分生成船舰物理计划。
          *
          * @param hullBoxes 船体局部（实体根系）OBB 盒体列表
          * @param centerOfMassOffset 载具 JSON `Physics.CenterOfMassOffset`
@@ -99,79 +96,7 @@ internal data class NativeShipPlan(
             fun num(key: String, default: Double): Double =
                 engineInfoJson[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
 
-            val pitchRate = num("BodyPitchRate", num("BodyRollRate", 0.8))
-            val rollRate = num("BodyRollRate", pitchRate)
-            val base = build(
-                hullBoxes = hullBoxes,
-                centerOfMassOffset = centerOfMassOffset,
-                totalMassKg = totalMassKg,
-                mountedMassKg = mountedMassKg,
-                maxForwardSpeedRate = num("MaxForwardSpeedRate", 1.4),
-                maxBackwardSpeedRate = abs(num("MaxBackwardSpeedRate", 0.8)),
-                steeringSpeed = num("SteeringSpeed", 0.15),
-                bodyPitchRate = pitchRate,
-                bodyRollRate = rollRate,
-                energyCostRate = num("EnergyCostRate", 0.0).coerceAtLeast(0.0),
-                gravityMps2 = gravityMps2,
-                waterFriction = waterFriction,
-                landFriction = landFriction,
-            ) ?: return null
-            val start = num("PlaningStartMps", 3.0).coerceIn(0.0, 80.0)
-            return base.copy(
-                designDraftM = num("DesignDraftM", base.designDraftM).coerceIn(0.08, 10.0),
-                handling = ShipHandling(
-                    start, num("PlaningFullMps", base.maxForwardSpeedMps * .8).coerceIn(start + .5, 100.0),
-                    num("PlaningLift", 0.0).coerceIn(0.0, .65),
-                    num("PlaningPitchDeg", base.bodyPitchRate * 6.5).coerceIn(0.0, 15.0),
-                    num("TurnBankDeg", base.bodyRollRate * 10.0).coerceIn(0.0, 25.0),
-                    num("AccelerationMps2", 8.0).coerceIn(.5, 32.0),
-                    num("KeelGrip", 4.5).coerceIn(.2, 14.0),
-                    num("SprintMultiply", 1.3).coerceIn(1.0, 2.0),
-                ),
-            )
-        }
-
-        fun build(
-            hullBoxes: List<NativeHullBox>,
-            centerOfMassOffset: Vector3d,
-            totalMassKg: Float,
-            mountedMassKg: Float,
-            engineInfo: EngineInfo.Ship,
-            bodyRollRateOverride: Double? = null,
-            gravityMps2: Double = ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
-            waterFriction: Float = ShipPhysicsPolicy.DEFAULT_WATER_FRICTION,
-            landFriction: Float = ShipPhysicsPolicy.DEFAULT_LAND_FRICTION,
-        ): NativeShipPlan? = build(
-            hullBoxes = hullBoxes,
-            centerOfMassOffset = centerOfMassOffset,
-            totalMassKg = totalMassKg,
-            mountedMassKg = mountedMassKg,
-            maxForwardSpeedRate = engineInfo.maxForwardSpeedRate.toDouble().takeIf { it.isFinite() } ?: 1.4,
-            maxBackwardSpeedRate = abs(engineInfo.maxBackwardSpeedRate.toDouble()).takeIf { it.isFinite() && it > 0.0 } ?: 0.8,
-            steeringSpeed = engineInfo.steeringSpeed.toDouble().takeIf { it.isFinite() } ?: 0.15,
-            bodyPitchRate = engineInfo.bodyPitchRate.takeIf { it.isFinite() } ?: 0.8,
-            bodyRollRate = bodyRollRateOverride?.takeIf { it.isFinite() } ?: engineInfo.bodyPitchRate.takeIf { it.isFinite() } ?: 0.8,
-            energyCostRate = engineInfo.energyCostRate.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0,
-            gravityMps2 = gravityMps2,
-            waterFriction = waterFriction,
-            landFriction = landFriction,
-        )
-
-        fun build(
-            hullBoxes: List<NativeHullBox>,
-            centerOfMassOffset: Vector3d,
-            totalMassKg: Float,
-            mountedMassKg: Float,
-            maxForwardSpeedRate: Double,
-            maxBackwardSpeedRate: Double,
-            steeringSpeed: Double,
-            bodyPitchRate: Double,
-            bodyRollRate: Double,
-            energyCostRate: Double,
-            gravityMps2: Double = ShipPhysicsPolicy.DEFAULT_GRAVITY_MPS2,
-            waterFriction: Float = ShipPhysicsPolicy.DEFAULT_WATER_FRICTION,
-            landFriction: Float = ShipPhysicsPolicy.DEFAULT_LAND_FRICTION,
-        ): NativeShipPlan? {
+            val (forward, reverse) = DriveSpeeds.resolve(engineInfoJson)
             if (!totalMassKg.isFinite() || totalMassKg <= 0f) return null
             if (!mountedMassKg.isFinite() || mountedMassKg < 0f || mountedMassKg >= totalMassKg) return null
             if (!gravityMps2.isFinite() || gravityMps2 <= 0.0) return null
@@ -241,12 +166,8 @@ internal data class NativeShipPlan(
             )
 
             val designDraft = (hullHeight * 0.30).coerceIn(0.18, 0.75)
-            val fwdRate = maxForwardSpeedRate.takeIf { it.isFinite() && it > 0.0 } ?: 1.4
-            val backRate = abs(maxBackwardSpeedRate).takeIf { it.isFinite() && it > 0.0 } ?: 0.8
-            val steerSpeed = steeringSpeed.takeIf { it.isFinite() && it > 0.0 } ?: 0.15
-            val pitchRate = bodyPitchRate.takeIf { it.isFinite() } ?: 0.8
-            val rollRate = bodyRollRate.takeIf { it.isFinite() } ?: pitchRate
-            val energyCost = energyCostRate.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+            val steerSpeed = num("SteeringSpeed", 0.15).takeIf { it > 0.0 } ?: 0.15
+            val start = num("PlaningStartMps", 3.0).coerceIn(0.0, 80.0)
 
             return NativeShipPlan(
                 hull = hull,
@@ -259,13 +180,19 @@ internal data class NativeShipPlan(
                     max(abs(minY), abs(maxY)).coerceAtLeast(0.25),
                     max(abs(minZ), abs(maxZ)).coerceAtLeast(0.45),
                 ),
-                designDraftM = designDraft,
-                maxForwardSpeedMps = (14.5 * fwdRate.coerceIn(0.2, 3.0)).coerceIn(4.0, 38.0),
-                maxBackwardSpeedMps = (9.0 * backRate.coerceIn(0.2, 3.0)).coerceIn(2.5, 22.0),
+                designDraftM = num("DesignDraftM", designDraft).coerceIn(0.08, 10.0),
+                maxForwardSpeedMps = forward,
+                maxReverseSpeedMps = reverse,
                 maxYawRateRadPerS = Math.toRadians((58.0 * (steerSpeed / 0.15).coerceIn(0.3, 3.0)).coerceIn(20.0, 140.0)),
-                bodyPitchRate = pitchRate.coerceIn(0.0, 2.5),
-                bodyRollRate = rollRate.coerceIn(0.0, 2.5),
-                energyCostRate = energyCost,
+                handling = ShipHandling(
+                    start, num("PlaningFullMps", forward * .8).coerceIn(start + .5, 100.0),
+                    num("PlaningLift", 0.0).coerceIn(0.0, .65),
+                    num("PlaningPitchDeg", 5.2).coerceIn(0.0, 15.0),
+                    num("TurnBankDeg", 8.0).coerceIn(0.0, 25.0),
+                    num("AccelerationMps2", 8.0).coerceIn(.5, 32.0),
+                    num("KeelGrip", 4.5).coerceIn(.2, 14.0),
+                    num("SprintMultiply", 1.3).coerceIn(1.0, 2.0),
+                ),
                 waterFriction = waterFriction,
                 landFriction = landFriction,
             )

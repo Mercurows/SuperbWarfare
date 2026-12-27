@@ -37,6 +37,9 @@
       "HasThermalImaging": true,
       "Turrets": [
         "main"
+      ],
+      "HideTurretsInAiming": [
+        "main"
       ]
     },
     {

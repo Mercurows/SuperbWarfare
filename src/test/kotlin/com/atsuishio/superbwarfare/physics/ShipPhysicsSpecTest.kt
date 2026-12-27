@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.physics
 
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.physics.ground.GroundDriveConfig
 import com.atsuishio.superbwarfare.physics.water.SparkFluidSampler
 import com.atsuishio.superbwarfare.physics.water.FluidSampleBuffer
@@ -27,6 +26,8 @@ class ShipPhysicsSpecTest {
         val plan = requireNotNull(NativeShipPlan.build(
             listOf(NativeHullBox(Vector3d(), Vector3d(1.0, .5, 2.4), Quaterniond(), massKg = kg)),
             Vector3d(), kg.toFloat(), 0f, boat("speedboat").getValue("EngineInfo").jsonObject))
+        assertEquals(21.75, plan.maxForwardSpeedMps)
+        assertEquals(9.0, plan.maxReverseSpeedMps)
         for (hz in listOf(60, 100)) {
             val solver = ShipHydrodynamics(plan)
             val water = solver.water
@@ -185,21 +186,12 @@ class ShipPhysicsSpecTest {
                 rotation = Quaterniond().rotateX(Math.toRadians(-15.0)),
             ),
         )
-        val shipInfo = EngineInfo.Ship().apply {
-            buoyancy = 0.18
-            energyCostRate = 8.0
-            maxForwardSpeedRate = 1.4f
-            maxBackwardSpeedRate = 0.5f
-            steeringSpeed = 0.15f
-            bodyPitchRate = 1.0
-        }
         val plan = NativeShipPlan.build(
             hullBoxes = hullBoxes.withMassKg(70.0),
             centerOfMassOffset = Vector3d(0.0, -0.05, 0.10),
             totalMassKg = 70f,
             mountedMassKg = 0f,
-            engineInfo = shipInfo,
-            bodyRollRateOverride = 1.3,
+            engineInfoJson = boat("tiny_speedboat").getValue("EngineInfo").jsonObject,
         )
         assertNotNull(plan)
         val p = plan!!
@@ -207,7 +199,8 @@ class ShipPhysicsSpecTest {
         assertEquals(70f, p.hullMassKg, 1.0e-4f)
         assertEquals(NativeShipPlan.BUOYANCY_POINT_COUNT, p.buoyancyPointsComLocal.size)
         assertTrue(p.designDraftM in 0.18..0.75)
-        assertTrue(p.maxForwardSpeedMps > p.maxBackwardSpeedMps)
+        assertEquals(20.3, p.maxForwardSpeedMps)
+        assertEquals(4.5, p.maxReverseSpeedMps)
         assertTrue(p.maxYawRateRadPerS > 0.3)
 
         // 左右对称浮力点 X 对称、前后对称浮力点 Z 分布在中心两侧

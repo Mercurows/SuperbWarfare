@@ -21,37 +21,6 @@ import org.joml.Math
 import kotlin.math.*
 
 object VehicleEngineUtils {
-    @JvmStatic
-    fun VehicleEntity.shipWake() {
-        if (level().isClientSide && isInFluidType && deltaMovement.horizontalDistanceSqr() > 0.3162) {
-            val y = y + VehicleVecUtils.getSubmergedHeight(this) - 0.2
-            addRandomParticle(
-                ParticleTypes.CLOUD, position().add(
-                    0.0,
-                    y,
-                    0.0
-                ),
-                1.2f, level(), 0f, (2 + 4 * deltaMovement.length()).toInt()
-            )
-
-            addRandomParticle(
-                ParticleTypes.BUBBLE_COLUMN_UP, position().add(
-                    0.0,
-                    y,
-                    0.0
-                ), 1.2f, level(), 0f, (2 + 10 * deltaMovement.length()).toInt()
-            )
-
-            addRandomParticle(
-                ParticleTypes.BUBBLE_COLUMN_UP, position().add(
-                    -4.5 * lookAngle.x,
-                    y - 0.25,
-                    -4.5 * lookAngle.z
-                ), 0.3f, level(), 0f, (40 * Mth.abs(power)).toInt()
-            )
-        }
-    }
-
     /** Boost decays by the normal engine's 0.012 power per tick even after the pilot centres the stick. */
     private fun VehicleEntity.manualPowerLimit(boostLimit: Float): Float {
         if (sprintInputDown) return boostLimit
@@ -958,14 +927,15 @@ object VehicleEngineUtils {
         }
 
         if (level().isClientSide) {
-            if (isInFluidType && deltaMovement.horizontalDistanceSqr() > 0.3162) {
+            val motion = VehiclePhysics.worldMotion(this)
+            if (isInFluidType && motion.horizontalDistanceSqr() > 0.3162) {
                 addRandomParticle(
                     ParticleTypes.CLOUD, position().add(
                         0.0,
                         VehicleVecUtils.getSubmergedHeight(this) - 0.2,
                         0.0
                     ),
-                    1f, level(), 0f, (2 + 4 * deltaMovement.length()).toInt()
+                    1f, level(), 0f, (2 + 4 * motion.length()).toInt()
                 )
 
                 addRandomParticle(
@@ -973,7 +943,7 @@ object VehicleEngineUtils {
                         0.0,
                         VehicleVecUtils.getSubmergedHeight(this) - 0.2,
                         0.0
-                    ), 1f, level(), 0f, (2 + 10 * deltaMovement.length()).toInt()
+                    ), 1f, level(), 0f, (2 + 10 * motion.length()).toInt()
                 )
             }
         }
@@ -1054,7 +1024,7 @@ object VehicleEngineUtils {
                 liftSpeed *= 0.8f
             }
 
-            liftSpeed -= 0.01f * deltaMovement.y.toFloat()
+            liftSpeed -= 0.01f * VehiclePhysics.worldMotion(this).y.toFloat()
 
             if (!physicsManaged && !hasPassenger) {
                 val origin = position()
@@ -1084,7 +1054,7 @@ object VehicleEngineUtils {
             consumeEnergy(energyCost)
         }
 
-        deltaRot *= Math.max(0.8f - 0.01f * deltaMovement.horizontalDistance(), 0.3).toFloat()
+        deltaRot *= Math.max(0.8f - 0.01f * VehiclePhysics.worldMotion(this).horizontalDistance(), 0.3).toFloat()
 
         rudderRot = Mth.clamp(
             rudderRot + deltaRot,

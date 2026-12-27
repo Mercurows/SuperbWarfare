@@ -52,7 +52,7 @@ internal class ShipHydrodynamics(private val plan: NativeShipPlan) {
         val power = if (upright) throttle else 0.0
         val rudder = if (upright) steering else 0.0
         val forwardLimit = plan.maxForwardSpeedMps * if (sprint && power > 0) h.sprint else 1.0
-        val limit = if (speed < 0) plan.maxBackwardSpeedMps else forwardLimit
+        val limit = if (speed < 0) plan.maxReverseSpeedMps else forwardLimit
         // Propeller thrust competes with quadratic resistance. Releasing the throttle leaves coasting drag.
         val ratio = speed / limit
         val drag = (.18 * ratio + .82 * ratio * abs(ratio)).coerceIn(-2.0, 2.0)
