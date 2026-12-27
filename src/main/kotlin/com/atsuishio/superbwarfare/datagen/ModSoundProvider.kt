@@ -728,6 +728,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
             "ztz_99a_veryfar",
         )
         register("ztz_99a_engine", "vehicle/ztz_99a/ztz_99a_engine") { stream(true).attenuationDistance(64) }
+
+        // -------------------- geiger --------------------
+        register("geiger", "geiger/geiger_1", "geiger/geiger_2", "geiger/geiger_3")
     }
 
     /** 批量注册同一目录下“事件名 == 文件名”的音效 */
