@@ -1649,6 +1649,7 @@
   "jei.superbwarfare.vehicle_assembling": "载具装配",
   "jei.superbwarfare.researching": "蓝图研究",
   "jei.superbwarfare.researching.selectable": "[可自选]",
+  "jei.superbwarfare.nuclear_charging_station.total": "总发电量：%s FE",
 
   "config.jade.plugin_superbwarfare.vehicle_energy": "载具能量",
   "config.jade.plugin_superbwarfare.vehicle_info": "载具信息",

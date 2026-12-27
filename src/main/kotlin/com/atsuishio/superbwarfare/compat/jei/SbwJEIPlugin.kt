@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.compat.jei
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.screens.BlueprintResearchTableScreen
 import com.atsuishio.superbwarfare.compat.jei.PotionMortarShellRecipeMaker.createRecipes
+import com.atsuishio.superbwarfare.client.screens.NuclearChargingStationScreen
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModRecipes
 import com.atsuishio.superbwarfare.item.gun.GunItem
@@ -54,9 +55,11 @@ class SbwJEIPlugin : IModPlugin {
         registration.addRecipeCategories(GunAttachmentUsagesCategory(registration.jeiHelpers.guiHelper))
         registration.addRecipeCategories(VehicleAssemblingCategory(registration.jeiHelpers.guiHelper))
         registration.addRecipeCategories(ResearchingCategory(registration.jeiHelpers.guiHelper))
+        registration.addRecipeCategories(NuclearChargingCategory(registration.jeiHelpers.guiHelper))
     }
 
     override fun registerRecipeCatalysts(registration: IRecipeCatalystRegistration) {
+        registration.addRecipeCatalyst(ItemStack(ModItems.NUCLEAR_CHARGING_STATION.get()), NuclearChargingCategory.TYPE)
         registration.addRecipeCatalyst(ItemStack(ModItems.REFORGING_TABLE.get()), GunPerksCategory.TYPE)
         registration.addRecipeCatalyst(ItemStack(ModItems.REFORGING_TABLE.get()), GunPerkUsagesCategory.TYPE)
         registration.addRecipeCatalyst(
@@ -92,6 +95,10 @@ class SbwJEIPlugin : IModPlugin {
             recipeManager.getAllRecipesFor(ModRecipes.RESEARCHING_TYPE.get())
                 .map { it.value }
                 .filterNot { it.result.getResult().isEmpty }
+        )
+        registration.addRecipes(
+            NuclearChargingCategory.TYPE,
+            recipeManager.getAllRecipesFor(ModRecipes.NUCLEAR_CHARGING_TYPE.get()).map { it.value }
         )
 
         registration.addItemStackInfo(
@@ -210,6 +217,10 @@ class SbwJEIPlugin : IModPlugin {
     }
 
     override fun registerGuiHandlers(registration: IGuiHandlerRegistration) {
+        registration.addRecipeClickArea(
+            NuclearChargingStationScreen::class.java,
+            45, 38, 13, 13, NuclearChargingCategory.TYPE
+        )
         registration.addRecipeClickArea(
             BlueprintResearchTableScreen::class.java,
             64, 23, 48, 12, ResearchingCategory.TYPE
