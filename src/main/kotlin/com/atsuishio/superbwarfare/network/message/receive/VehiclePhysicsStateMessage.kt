@@ -29,8 +29,8 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
     val physicsUpdate: Long = 0L,
     val simulationSeconds: Double = Double.NaN,
     val snapshotSequence: Long = 0L,
-    val gear: Int = 0,
-    val engineRpm: Float = 0f) : ClientPacketPayload() {
+    val engineLoad: Float = 0f,
+    val engineRev: Float = 0f) : ClientPacketPayload() {
     @kotlinx.serialization.Transient var receivedNanos: Long = 0
     /** Shape and finiteness of every field; a packet failing this is dropped whole. */
     internal fun isWellFormed(): Boolean = values.size == 13 && values.all { it.isFinite() } &&
@@ -38,7 +38,7 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
         wheelValues.size % 7 == 0 && wheelValues.all { it.isFinite() } &&
         tracked?.finite() != false && (tracked == null || tracked.frame == frame) &&
         articulation?.finite() != false && air?.finite() != false &&
-        engineRpm.isFinite() &&
+        engineLoad in 0f..1f && engineRev in 0f..1f &&
         (simulationSeconds.isNaN() || simulationSeconds.isFinite())
 
     override fun PayloadContext.handler() {
@@ -73,7 +73,7 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
                 },
                 grounded = grounded,
                 tracked = tracked, articulation = articulation, air = air,
-                gear = gear, engineRpm = engineRpm),
+                engineLoad = engineLoad, engineRev = engineRev),
             timing, receivedNanos,
             worldEpoch = worldEpoch,
             bodyGeneration = bodyGeneration,
@@ -109,7 +109,7 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
             physicsUpdate = physicsUpdate,
             simulationSeconds = simulationSeconds,
             snapshotSequence = snapshotSequence,
-            gear = render.gear,
-            engineRpm = render.engineRpm)
+            engineLoad = render.engineLoad,
+            engineRev = render.engineRev)
     }
 }

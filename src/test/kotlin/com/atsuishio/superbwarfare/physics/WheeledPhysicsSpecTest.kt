@@ -2,9 +2,11 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.ground.GroundDriveKind
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionConfig
+import com.atsuishio.superbwarfare.physics.ground.GroundDriveConfig
 import com.atsuishio.superbwarfare.physics.ground.WheelDrive
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Vector3d
@@ -12,6 +14,43 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class WheeledPhysicsSpecTest {
+    private fun engineInfo(id: String): JsonObject {
+        val text = checkNotNull(javaClass.getResource("/data/superbwarfare/sbw/vehicles/$id.json")).readText()
+        val vehicle = Json.parseToJsonElement(text).jsonObject
+        assertFalse("Transmission" in vehicle.getValue("Physics").jsonObject)
+        return vehicle.getValue("EngineInfo").jsonObject
+    }
+
+    @Test
+    fun `drive derives reverse and water acceleration without tying flotation to propulsion`() {
+        fun resolve(text: String) = GroundDriveConfig.resolve(Json.parseToJsonElement(text).jsonObject, 850.0, 7.5, false)
+        val floating = resolve("""{"MaxForwardSpeed":18,"Buoyancy":1.7,"WadingDepth":-1}""")
+        assertEquals(9.0, floating.maxReverseSpeedMps)
+        assertEquals(1.7, floating.buoyancy)
+        assertEquals(-1.0, floating.wadingDepth)
+        assertEquals(0.0, floating.maxWaterSpeed)
+        assertEquals(0.0, floating.waterAcceleration)
+        val swimming = resolve("""{"Acceleration":4,"MaxWaterSpeed":3,"Buoyancy":2.1}""")
+        assertEquals(1.2, swimming.waterAcceleration, 1e-6)
+        val custom = resolve("""{"MaxWaterSpeed":3,"WaterAcceleration":2,"Traction":1.2,"Buoyancy":0}""")
+        assertEquals(2.0, custom.waterAcceleration)
+        assertEquals(0.0, custom.buoyancy)
+        assertEquals(1.2, custom.traction)
+        assertEquals(7.5, custom.gravity)
+        val invalid = resolve("""{"MaxForwardSpeed":{},"Acceleration":-1,"Buoyancy":"NaN","WadingDepth":-2}""")
+        assertEquals(resolve("{}"), invalid)
+    }
+
+    @Test
+    fun `LAVs use amphibious engine controls`() {
+        for (id in listOf("lav_150", "lav_25", "lav_ad")) {
+            val drive = GroundDriveConfig.resolve(engineInfo(id), 16_000.0, 9.81, false)
+            assertTrue(drive.buoyancy > 1.0 && drive.waterAcceleration > 0.0)
+            assertEquals(-1.0, drive.wadingDepth)
+            assertEquals(if (id == "lav_150") 8.2 else 7.79, drive.maxWaterSpeed, 1e-6)
+        }
+    }
+
     @Test
     fun `policy admits all built-in wheeled vehicles and rejects unmigrated vehicles`() {
         val admitted = listOf(
@@ -81,34 +120,13 @@ class WheeledPhysicsSpecTest {
             station(1, WheelSide.LEFT, Vec3(1.00, 0.505, -1.27), steerable = false, driven = null),
             station(1, WheelSide.RIGHT, Vec3(-1.00, 0.505, -1.27), steerable = false, driven = null),
         )
-        val txConfig = GroundTransmissionConfig(
-            driveKind = GroundDriveKind.WHEELED,
-            enginePowerKw = 280.0,
-            idleRpm = 750.0,
-            peakTorqueRpm = 2400.0,
-            redlineRpm = 5400.0,
-            forwardGears = listOf(4.2, 2.65, 1.8, 1.3, 1.0, 0.78),
-            reverseGears = listOf(2.8, 1.15),
-            efficiency = 0.9,
-            torqueConverterRatio = 1.55,
-            maxForwardSpeedMps = 33.0,
-            maxReverseSpeedMps = 22.0,
-            dragAreaM2 = 1.15,
-            rollingResistance = 0.012,
-            maxBrakeDecelMps2 = 10.5,
-            steeringResponseSeconds = 0.14,
-            lowSpeedAgilityBoost = 1.32,
-        )
-
         val plan = NativeWheeledPlan.build(
             profile = profile,
             hullBoxes = hullBoxes,
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            settings = VehiclePhysicsSettings(
-                wheelDrive = WheelDrive.All,
-                transmission = txConfig,
-            ),
+            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
+            engineInfo = engineInfo("sodayo_pick_up"),
         )
         assertNotNull(plan)
         plan!!
@@ -139,10 +157,12 @@ class WheeledPhysicsSpecTest {
         assertEquals(3_000.0 * 9.81, totalStaticLoad, 1.0)
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM > 10_000.0 && it.suspension.restPositionM < 0.0 })
 
-        // 变速箱解析匹配皮卡 6 前进 2 倒挡
-        assertEquals(6, plan.transmissionSpec.forwardGears.size)
-        assertEquals(2, plan.transmissionSpec.reverseGears.size)
-        assertEquals(33.0, plan.transmissionSpec.maxForwardSpeedMps, 1e-6)
+        assertFalse(plan.driveConfig.tracked)
+        assertEquals(33.0, plan.driveConfig.maxForwardSpeedMps, 1e-6)
+        assertEquals(22.0, plan.driveConfig.maxReverseSpeedMps, 1e-6)
+        assertEquals(10.5, plan.driveConfig.brakePower, 1e-6)
+        assertEquals(0.14, plan.driveConfig.steeringResponseSeconds, 1e-6)
+        assertEquals(0.8, plan.driveConfig.wadingDepth, 1e-6)
     }
 
     @Test
@@ -386,7 +406,7 @@ class WheeledPhysicsSpecTest {
     }
 
     @Test
-    fun `truck 6x4 100t plan conserves heavy mass and resolves 7-gear transmission`() {
+    fun `truck 6x4 100t plan conserves heavy mass and resolves drive limits`() {
         val profile = WheeledPhysicsPolicy.profileFor("superbwarfare:truck", 100f)!!
         val referenceRoot = Vector3d(0.0, 1.5 - 0.525, 0.71875)
         val hullBoxes = listOf(
@@ -418,20 +438,13 @@ class WheeledPhysicsSpecTest {
                 }
             }
         }
-        val tx = GroundTransmissionConfig(
-            driveKind = GroundDriveKind.WHEELED,
-            enginePowerKw = 4600.0,
-            forwardGears = listOf(6.2, 4.45, 3.2, 2.3, 1.68, 1.25, 0.96),
-            reverseGears = listOf(3.5, 1.46),
-            maxForwardSpeedMps = 28.5,
-            maxReverseSpeedMps = 16.5,
-        )
         val plan = NativeWheeledPlan.build(
             profile = profile,
             hullBoxes = hullBoxes,
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All, transmission = tx),
+            settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
+            engineInfo = engineInfo("truck"),
         )!!
         assertEquals(7, plan.bodyCount)
         assertEquals(6, plan.jointCount)
@@ -440,7 +453,8 @@ class WheeledPhysicsSpecTest {
         assertEquals(4, plan.wheels.count { it.driven })
         assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
         assertTrue(plan.wheels.filter { it.index > 0 }.all { !it.steerable && it.driven })
-        assertEquals(7, plan.transmissionSpec.forwardGears.size)
+        assertEquals(28.5, plan.driveConfig.maxForwardSpeedMps)
+        assertEquals(100_000.0, plan.driveConfig.massKg)
         assertEquals(100_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 5.0)
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM in 500_000.0..5_000_000.0 })
     }
@@ -536,27 +550,22 @@ class WheeledPhysicsSpecTest {
             WheelStationSpec(1, WheelSide.LEFT, WheelRole.SUPPORT, Vec3(0.51, 0.5656 - 0.5, -0.3125), 0.5656, 0.08, 0.5656, contactRadius = 0.5656, driven = true),
             WheelStationSpec(1, WheelSide.RIGHT, WheelRole.SUPPORT, Vec3(-0.51, 0.5656 - 0.5, -0.3125), 0.5656, 0.08, 0.5656, contactRadius = 0.5656, driven = true),
         )
-        val tx = GroundTransmissionConfig(
-            driveKind = GroundDriveKind.ELECTRIC_DIRECT,
-            enginePowerKw = 3.6,
-            peakTorqueNm = 26.0,
-            forwardGears = listOf(1.0),
-            reverseGears = listOf(1.0),
-            maxForwardSpeedMps = 19.0,
-            maxReverseSpeedMps = 10.5,
-        )
         val plan = NativeWheeledPlan.build(
             profile = profile,
             hullBoxes = hullBoxes,
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true, transmission = tx),
+            settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true),
+            engineInfo = engineInfo("wheel_chair"),
         )!!
         assertTrue(plan.wheelChair)
         assertEquals(5, plan.bodyCount)
         assertEquals(4, plan.jointCount)
         assertEquals(30f, plan.totalMassKg, 1e-2f)
-        assertEquals(GroundDriveKind.ELECTRIC_DIRECT, plan.transmissionSpec.driveKind)
+        assertEquals(19.0, plan.driveConfig.maxForwardSpeedMps)
+        assertEquals(10.5, plan.driveConfig.maxReverseSpeedMps)
+        assertEquals(0.4, plan.driveConfig.wadingDepth)
+        assertEquals(0.15, plan.driveConfig.buoyancy)
         assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable })
         assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
         assertTrue(plan.wheels.filter { it.index == 1 }.all { !it.steerable && it.driven })
@@ -584,16 +593,14 @@ class WheeledPhysicsSpecTest {
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(rigidSuspension = true, canJump = true),
-            defaultMaxForwardSpeedMps = 10.0,
-            defaultMaxReverseSpeedMps = 4.0,
+            engineInfo = engineInfo("vehicle_assembling_table"),
         )!!
         assertTrue(plan.wheelChair)
         assertEquals(5, plan.bodyCount)
         assertEquals(4, plan.jointCount)
         assertEquals(1_000f, plan.totalMassKg, 1e-2f)
-        assertEquals(GroundDriveKind.ELECTRIC_DIRECT, plan.transmissionSpec.driveKind)
-        assertEquals(10.0, plan.transmissionSpec.maxForwardSpeedMps, 1e-2)
-        assertEquals(4.0, plan.transmissionSpec.maxReverseSpeedMps, 1e-2)
+        assertEquals(10.0, plan.driveConfig.maxForwardSpeedMps, 1e-2)
+        assertEquals(4.0, plan.driveConfig.maxReverseSpeedMps, 1e-2)
         assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable && it.driven })
         assertEquals(2, plan.wheels.count { it.steerable })
         assertEquals(1_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 1.0)

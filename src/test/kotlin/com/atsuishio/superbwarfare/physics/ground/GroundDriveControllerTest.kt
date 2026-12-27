@@ -1,0 +1,132 @@
+package com.atsuishio.superbwarfare.physics.ground
+
+import kotlin.math.abs
+import kotlin.math.sin
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class GroundDriveControllerTest {
+    private val tank = GroundDriveConfig(massKg = 70000.0, tracked = true, acceleration = 3.2,
+        maxForwardSpeedMps = 20.5, maxReverseSpeedMps = 8.0, wadingDepth = 1.5)
+    private val amphibian = tank.copy(buoyancy = 2.1, maxWaterSpeed = 4.0, waterAcceleration = 1.2, wadingDepth = -1.0)
+    private val forward = GroundDriveInput(1.0, 0.0, false, true, 0.0, 0.0, dt = 0.01)
+    private val floating = forward.copy(groundedFraction = 0.0, groundSupport = 0.0,
+        water = GroundWaterState(immersion = 0.5, floatSupport = 1.0, depthM = 1.0))
+
+    private fun settle(input: GroundDriveInput, spec: GroundDriveConfig = tank): GroundDriveOutput {
+        val controller = GroundDriveController(spec)
+        repeat(500) { controller.step(input) }
+        return controller.step(input)
+    }
+
+    @Test fun `power limited climbing converges from both rest and cruise with no shift discontinuity`() {
+        val power = tank.massKg * tank.maxForwardSpeedMps * tank.acceleration * 0.4
+        for (degrees in listOf(10.0, 20.0, 30.0)) {
+            val slope = sin(Math.toRadians(degrees))
+            val resistance = tank.massKg * tank.gravity * (slope + 0.02)
+            for (initial in listOf(0.0, 20.0)) {
+                val controller = GroundDriveController(tank)
+                var speed = initial
+                // The shallowest slope has a ~7.3 s time constant near equilibrium.
+                repeat(6000) {
+                    val out = controller.step(forward.copy(forwardSpeedMps = speed, forwardSlopeSin = slope))
+                    assertTrue(out.driveForceN * speed <= power + 1e-6)
+                    speed = (speed + (out.driveForceN - resistance) / tank.massKg * forward.dt).coerceAtLeast(0.0)
+                }
+                assertEquals(power / resistance, speed, 0.05)
+            }
+        }
+        val launch = settle(forward)
+        assertEquals(3.2, launch.driveForceN / tank.massKg - 0.02 * tank.gravity, 1e-5)
+        assertTrue(settle(forward.copy(forwardSpeedMps = 20.5)).driveForceN < launch.driveForceN * 0.1)
+    }
+
+    @Test fun `descent limits overspeed through the brakes rather than clipping velocity`() {
+        val descent = forward.copy(forwardSpeedMps = 21.0, forwardSlopeSin = -0.4)
+        val out = settle(descent)
+        assertEquals(0.0, out.driveForceN)
+        assertTrue(out.engineBrakeForceN > tank.massKg * tank.gravity * 0.4)
+        assertTrue(out.engineBrakeForceN <= tank.massKg * tank.brakePower)
+        assertEquals(0.0, settle(descent.copy(forwardSpeedMps = 17.0)).engineBrakeForceN)
+        assertEquals(0.0, settle(descent.copy(powered = false)).engineBrakeForceN)
+    }
+
+    @Test fun `direction change brakes until nearly stopped and uses reverse slope and speed`() {
+        val drive = GroundDriveController(tank)
+        repeat(200) { drive.step(forward) }
+        val reverse = forward.copy(throttle = -1.0, forwardSpeedMps = 8.0)
+        val braking = drive.step(reverse)
+        assertTrue(braking.reversingBrake)
+        assertEquals(0.0, braking.driveForceN)
+        assertFalse(drive.step(reverse.copy(forwardSpeedMps = 0.1)).reversingBrake)
+        val climbing = settle(reverse.copy(forwardSpeedMps = -1.0, forwardSlopeSin = -0.3))
+        assertEquals(-8.0, climbing.targetSpeedMps, 1e-5)
+        assertTrue(climbing.driveForceN > settle(forward).driveForceN)
+    }
+
+    @Test fun `pivot draws power but cannot exceed tire grip or operate without power`() {
+        val pivot = forward.copy(throttle = 0.0, steer = -1.0, gripLimitN = 12000.0)
+        val out = settle(pivot)
+        assertEquals(12000.0, out.driveForceN)
+        assertTrue(out.pivotSpeedMps > 0.0 && out.engineLoad > 0.0)
+        assertEquals(0.0, settle(pivot.copy(powered = false)).driveForceN)
+        assertEquals(0.0, settle(pivot.copy(brake = true)).driveForceN)
+        assertEquals(0.0, settle(pivot, tank.copy(tracked = false)).driveForceN)
+    }
+
+    @Test fun `power budget is shared in shallows and propeller never brakes a climbing vehicle`() {
+        val power = amphibian.massKg * amphibian.maxForwardSpeedMps * amphibian.acceleration * 0.4
+        val wet = floating.water.copy(forwardSpeedMps = 3.0, dragN = 2e6)
+        for (i in 0..10) {
+            val support = i / 10.0
+            val out = settle(floating.copy(groundSupport = support, groundedFraction = support,
+                forwardSpeedMps = 12.0, water = wet), amphibian)
+            assertTrue(12.0 * out.driveForceN + 3.0 * out.waterForceN <= power + 1e-5)
+            assertTrue(out.engineLoad in 0.0..1.0 && out.engineRev in 0.0..1.0)
+            if (i == 0) assertEquals(0.0, out.driveForceN)
+            if (i == 10) assertEquals(0.0, out.waterForceN)
+        }
+        val climbing = settle(forward.copy(groundSupport = 0.6, forwardSpeedMps = 6.0,
+            forwardSlopeSin = 0.3, water = wet.copy(forwardSpeedMps = 6.0)), amphibian)
+        assertTrue(climbing.driveForceN > 0.0)
+        assertEquals(0.0, climbing.waterForceN)
+    }
+
+    @Test fun `water propulsion needs power and immersion and is independent from buoyancy`() {
+        assertEquals(0.0, settle(forward, amphibian).waterForceN)
+        assertEquals(0.0, settle(floating, tank).waterForceN)
+        assertEquals(0.0, settle(floating.copy(powered = false), amphibian).waterForceN)
+        assertEquals(0.0, settle(floating.copy(throttle = 0.0), amphibian).waterForceN)
+        assertTrue(settle(floating.copy(steer = 1.0), amphibian).waterSteer > 0.0)
+        assertTrue(settle(floating, amphibian).waterForceN > 0.0)
+        assertTrue(settle(floating.copy(throttle = -1.0), amphibian).waterForceN < 0.0)
+        val overturned = floating.copy(water = floating.water.copy(propulsionScale = 0.0), steer = 1.0)
+        assertEquals(0.0, settle(overturned, amphibian).waterForceN)
+        assertEquals(0.0, settle(overturned, amphibian).waterSteer)
+    }
+
+    @Test fun `brief splash is tolerated and a drowned engine must drain before restart`() {
+        val deep = forward.copy(water = GroundWaterState(1.0, 0.25, 4.0))
+        val drive = GroundDriveController(tank)
+        repeat(20) { assertFalse(drive.step(deep).flooded) }
+        repeat(100) { drive.step(deep) }
+        assertTrue(drive.step(deep).flooded)
+        assertEquals(0.0, drive.step(deep).driveForceN)
+        repeat(70) { assertTrue(drive.step(forward.copy(powered = false)).flooded) }
+        repeat(150) { drive.step(forward.copy(powered = false)) }
+        assertTrue(drive.step(forward).driveForceN > 0.0)
+        assertEquals(0.0, settle(deep, tank.copy(wadingDepth = -1.0)).flooding)
+    }
+
+    @Test fun `input smoothing uses elapsed seconds rather than number of steps`() {
+        fun sample(rate: Int): Double {
+            val drive = GroundDriveController(tank)
+            val input = forward.copy(dt = 1.0 / rate)
+            repeat(rate / 2 - 1) { drive.step(input) }
+            return drive.step(input).effectiveThrottle
+        }
+        assertTrue(abs(sample(20) - sample(120)) < 1e-8)
+    }
+}

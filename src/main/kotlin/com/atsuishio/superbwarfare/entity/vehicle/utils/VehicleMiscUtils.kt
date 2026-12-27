@@ -2,6 +2,8 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Math
@@ -18,8 +20,10 @@ object VehicleMiscUtils {
      */
     @JvmStatic
     fun isAmphibious(vehicle: VehicleEntity): Boolean {
-        val type = vehicle.vehicleType
-        return type == VehicleType.TANK || type == VehicleType.APC || type == VehicleType.AA || type == VehicleType.CAR || type == VehicleType.BOAT
+        val data = vehicle.computed()
+        if (!data.engineType.usesGroundMotor) return vehicle.vehicleType == VehicleType.BOAT
+        val buoyancy = (data.engineInfo["Buoyancy"] as? JsonPrimitive)?.doubleOrNull ?: return false
+        return buoyancy.isFinite() && buoyancy > 1.0
     }
 
     /**

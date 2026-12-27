@@ -63,13 +63,13 @@
   ],
   "EngineType": "Wheel",
   "EngineInfo": {
-    "Buoyancy": 0,
+    "MaxForwardSpeed": 28.5,
+    "MaxReverseSpeed": 16.5,
+    "Acceleration": 3.6,
+    "BrakePower": 8.0,
+    "SteeringResponse": 0.23,
+    "WadingDepth": 1.2,
     "EnergyCostRate": 64,
-    "MaxForwardSpeedRate": 1.25,
-    "MaxBackwardSpeedRate": 0.75,
-    "Increment": 0.01,
-    "Decrement": 0.009,
-    "SteeringSpeed": 0.05,
     "EngineSoundVolume": 0.6
   },
   "Mass": 100,
@@ -125,24 +125,6 @@
   "EngineSound": "superbwarfare:truck_engine",
   "HornSound": "superbwarfare:truck_horn",
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.525, 0.71875],
-    "Transmission": {
-      "DriveKind": "Wheeled",
-      "EnginePowerKw": 4600.0,
-      "IdleRpm": 650.0,
-      "PeakTorqueRpm": 1350.0,
-      "RedlineRpm": 2200.0,
-      "ForwardGears": [6.2, 4.45, 3.2, 2.3, 1.68, 1.25, 0.96],
-      "ReverseGears": [3.5, 1.46],
-      "Efficiency": 0.9,
-      "TorqueConverterRatio": 1.85,
-      "MaxForwardSpeedMps": 28.5,
-      "MaxReverseSpeedMps": 16.5,
-      "DragAreaM2": 3.6,
-      "RollingResistance": 0.012,
-      "MaxBrakeDecelMps2": 8.0,
-      "SteeringResponseSeconds": 0.23,
-      "LowSpeedAgilityBoost": 1.15
-    }
+    "CenterOfMassOffset": [0.0, -0.525, 0.71875]
   }
 }

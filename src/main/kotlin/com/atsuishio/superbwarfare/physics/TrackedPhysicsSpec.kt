@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.physics.tracked.belt.BeltPoint
 import com.atsuishio.superbwarfare.physics.tracked.render.TrackedBeltPath
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.staticWheelLoads
+import kotlinx.serialization.json.JsonObject
 import org.joml.Vector3d
 import kotlin.math.PI
 import kotlin.math.abs
@@ -135,13 +136,13 @@ internal data class NativeTrackedPlan(
     val rightWheels: List<NativeTrackedWheelPlan>,
     val leftVisual: NativeTrackedBeltVisualPlan,
     val rightVisual: NativeTrackedBeltVisualPlan,
-    val transmissionSpec: ResolvedGroundTransmissionSpec,
+    val driveConfig: GroundDriveConfig,
     val hullFriction: Float,
     val trackFriction: Float,
-    val pivotSpeedMps: Double,
     val gravity: Double,
     val renderScale: Double,
 ) {
+    val pivotSpeedMps: Double get() = driveConfig.pivotSpeedMps
     val allWheels: List<NativeTrackedWheelPlan> = leftWheels + rightWheels
     val bodyCount: Int get() = 1 + allWheels.size
     val jointCount: Int get() = allWheels.size
@@ -161,6 +162,7 @@ internal data class NativeTrackedPlan(
             rightBones: TrackedSideBoneInputs,
             referenceRoot: Vector3d,
             settings: VehiclePhysicsSettings = VehiclePhysicsSettings(),
+            engineInfo: JsonObject = JsonObject(emptyMap()),
             reservedExtraMassKg: Float = 0f,
             additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
         ): NativeTrackedPlan? {
@@ -276,28 +278,16 @@ internal data class NativeTrackedPlan(
             val leftVisual = buildSideVisual(trackedDef, leftDef, leftWheels, leftBones, leftThickness)
             val rightVisual = buildSideVisual(trackedDef, rightDef, rightWheels, rightBones, rightThickness)
 
-            val driveWheelRadiusM = (leftWheels + rightWheels)
-                .filter { it.role == TrackWheelRole.SUPPORT }
-                .map { it.contactRadiusM.toDouble() }
-                .average()
-                .takeIf { it.isFinite() && it > 0.1 } ?: 0.42
-
-            val maxFwdDefault = 15.6
-            val transmissionSpec = GroundTransmissionResolver.resolve(
-                config = settings.transmission,
-                vehicleMassKg = totalMassKg.toDouble(),
-                driveWheelRadiusM = driveWheelRadiusM,
-                isTracked = true,
-                defaultMaxForwardSpeedMps = maxFwdDefault,
-                defaultMaxReverseSpeedMps = (maxFwdDefault * 0.65).coerceAtLeast(8.0),
+            val driveConfig = GroundDriveConfig.resolve(
+                engineInfo = engineInfo,
+                massKg = totalMassKg.toDouble(),
+                tracked = true,
                 gravity = gravity,
             )
 
             val hullFriction = settings.friction.takeIf { it.isFinite() && it >= 0f }
                 ?.coerceAtMost(2.0f) ?: DEFAULT_HULL_FRICTION
             val trackFriction = settings.trackFriction
-            val pivotSpeedMps = (settings.transmission?.pivotSpeedMps?.takeIf { it.isFinite() && it > 0.5 }
-                ?: 4.2).coerceIn(2.0, 9.0)
 
             return NativeTrackedPlan(
                 hull = hullPlan,
@@ -305,10 +295,9 @@ internal data class NativeTrackedPlan(
                 rightWheels = rightWheels,
                 leftVisual = leftVisual,
                 rightVisual = rightVisual,
-                transmissionSpec = transmissionSpec,
+                driveConfig = driveConfig,
                 hullFriction = hullFriction,
                 trackFriction = trackFriction,
-                pivotSpeedMps = pivotSpeedMps,
                 gravity = gravity,
                 renderScale = renderScale,
             )

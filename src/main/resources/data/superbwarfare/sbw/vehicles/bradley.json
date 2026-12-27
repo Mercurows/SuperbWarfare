@@ -340,7 +340,15 @@
   },
   "EngineType": "Track",
   "EngineInfo": {
-    "Buoyancy": 0.047,
+    "MaxForwardSpeed": 22.5,
+    "MaxReverseSpeed": 15.0,
+    "Acceleration": 4.7,
+    "BrakePower": 8.2,
+    "SteeringResponse": 0.2,
+    "PivotSpeed": 4.5,
+    "Buoyancy": 2.1,
+    "WadingDepth": -1,
+    "MaxWaterSpeed": 6.97,
     "EnergyCostRate": 96,
     "IdleEnergyCostRate": 8.1,
     "EngineStartEnergy": 192,
@@ -729,25 +737,6 @@
         ]
       },
       "ChassisOrigin": [0.0, 1.0938, 0.25]
-    },
-    "Transmission": {
-      "DriveKind": "Tracked",
-      "EnginePowerKw": 720.0,
-      "IdleRpm": 700.0,
-      "PeakTorqueRpm": 1650.0,
-      "RedlineRpm": 2600.0,
-      "ForwardGears": [4.95, 3.3, 2.25, 1.52, 1.05],
-      "ReverseGears": [3.3, 1.38],
-      "Efficiency": 0.85,
-      "TorqueConverterRatio": 1.85,
-      "MaxForwardSpeedMps": 22.5,
-      "MaxReverseSpeedMps": 15.0,
-      "DragAreaM2": 2.9,
-      "RollingResistance": 0.02,
-      "MaxBrakeDecelMps2": 8.2,
-      "PivotSpeedMps": 4.5,
-      "SteeringResponseSeconds": 0.2,
-      "LowSpeedAgilityBoost": 1.25
     }
   }
 }

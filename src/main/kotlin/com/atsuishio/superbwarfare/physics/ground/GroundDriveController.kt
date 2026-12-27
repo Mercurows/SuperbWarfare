@@ -1,0 +1,172 @@
+package com.atsuishio.superbwarfare.physics.ground
+
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sign
+
+/** 水模块发布的上一物理步采样。水速相对水流，阻力只用于前馈，不重复施加。 */
+data class GroundWaterState(
+    val immersion: Double = 0.0,
+    val floatSupport: Double = 0.0,
+    val depthM: Double = 0.0,
+    val forwardSpeedMps: Double = 0.0,
+    val dragN: Double = 0.0,
+    val propulsionScale: Double = 1.0,
+)
+
+data class GroundDriveInput(
+    val throttle: Double,
+    val steer: Double,
+    val brake: Boolean,
+    val powered: Boolean,
+    val forwardSpeedMps: Double,
+    val forwardSlopeSin: Double,
+    val groundedFraction: Double = 1.0,
+    val dt: Double,
+    val water: GroundWaterState = GroundWaterState(),
+    val groundSupport: Double = groundedFraction,
+    val gripLimitN: Double = Double.POSITIVE_INFINITY,
+)
+
+/** driveForceN 是所有地面电机共享的非负力预算，方向由目标速度决定；waterForceN 带符号。 */
+data class GroundDriveOutput(
+    val targetSpeedMps: Double,
+    val driveForceN: Double,
+    val pivotSpeedMps: Double,
+    val brakeDecelMps2: Double,
+    val effectiveThrottle: Double,
+    val steering: Double,
+    val reversingBrake: Boolean,
+    val engineBrakeForceN: Double,
+    val steerAgilityScale: Double,
+    val engineLoad: Double,
+    val engineRev: Double,
+    val flooding: Double,
+    val flooded: Boolean,
+    val waterForceN: Double,
+    val waterSteer: Double,
+)
+
+/** 轮式、履带和水上推进共用一个轮边功率包络。只输出力和执行器目标，不改刚体速度。 */
+class GroundDriveController(private val config: GroundDriveConfig) {
+    private val mass = config.massKg
+    private val weight = mass * config.gravity
+    private val powerW = config.ratedPowerW
+    private val stallForce = weight * config.traction * (if (config.tracked) 0.85 else 0.95)
+    private val response = (0.06 + 0.24 * mass / (mass + 12000.0))
+    private var throttle = 0.0
+    private var steer = 0.0
+    private var slope = 0.0
+    private var rev = 0.0
+    private var flooding = 0.0
+    private var flooded = false
+
+    fun reset() {
+        throttle = 0.0
+        steer = 0.0
+        slope = 0.0
+        rev = 0.0
+        flooding = 0.0
+        flooded = false
+    }
+
+    private fun updateFlooding(depth: Double, dt: Double) {
+        if (config.wadingDepth < 0.0) return
+        val excess = depth - config.wadingDepth
+        val rate = if (excess > 0.0) min(1.0, 0.3 + excess * 0.4) else -0.5
+        flooding = (flooding + dt * rate).coerceIn(0.0, 1.0)
+        // 熄火后须充分排水才允许重启，避免临界水深反复消耗启动能量。
+        if (flooding >= 1.0) flooded = true else if (flooding <= 0.25) flooded = false
+    }
+
+    fun step(input: GroundDriveInput): GroundDriveOutput {
+        val dt = input.dt.coerceIn(0.0, 0.1)
+        val water = input.water
+        updateFlooding(water.depthM, dt)
+        val running = input.powered && !flooded
+        val health = if (running) 1.0 - smooth(0.3, 1.0, flooding) else 0.0
+        val support = input.groundSupport.coerceIn(0.0, 1.0)
+        val wet = if (config.maxWaterSpeed > 0.0) smooth(0.0, 0.2, water.immersion) else 0.0
+        val afloat = wet * smooth(0.15, 0.85, water.floatSupport) * (1.0 - support)
+        val groundShare = 1.0 - afloat
+        val waterShare = afloat * water.propulsionScale.coerceIn(0.0, 1.0)
+        val speed = input.forwardSpeedMps
+        val request = if (running && !input.brake) input.throttle.coerceIn(-1.0, 1.0) else 0.0
+        // 水上反向靠反推；岸上先制动。已在爬坡时不因短暂后溜切断正向牵引。
+        val reversing = request != 0.0 && request * throttle <= 0.0 &&
+            speed * request.sign < -0.45 && support > 0.05
+        if (request == 0.0 || reversing || request * throttle < 0.0) throttle = 0.0
+        if (!reversing) throttle += (request - throttle) * (1.0 - exp(-dt / response))
+        // 制动和熄火时仍允许转动车轮，但不允许水推或履带差速输出动力。
+        val steerTarget = input.steer.coerceIn(-1.0, 1.0)
+        steer += (steerTarget - steer) * (1.0 - exp(-dt / config.steeringResponseSeconds))
+        if (steerTarget == 0.0 && abs(steer) < 0.001) steer = 0.0
+        slope += (input.forwardSlopeSin.coerceIn(-1.0, 1.0) - slope) * (1.0 - exp(-dt / 0.1))
+
+        val dir = throttle.sign
+        val demand = abs(throttle)
+        val speedLimit = if (dir < 0 || (dir == 0.0 && speed < 0.0)) config.maxReverseSpeedMps else config.maxForwardSpeedMps
+        val target = speedLimit * throttle
+        val speedRatio = (abs(speed) / speedLimit).coerceIn(0.0, 1.0)
+        val pivot = if (config.tracked && !input.brake && !reversing && running)
+            config.pivotSpeedMps * (1.0 - 0.45 * smooth(2.5, 12.5, abs(speed))) else 0.0
+        val turn = if (pivot > 0.0) abs(steer) else 0.0
+        val groundCap = min(stallForce, powerW / max(0.5, abs(speed) + pivot * turn))
+        val accel = min(config.acceleration * demand, max(0.0, (target - speed) * dir / 0.65))
+        val rolling = weight * (if (config.tracked) 0.02 else 0.012)
+        val drag = water.dragN * (water.forwardSpeedMps * dir).sign
+        // 仅增加电机可用扭矩；重力、浮力、阻力及其反作用由物理世界结算。
+        val feedForward = (weight * slope * dir + rolling + drag) * demand
+        val forwardForce = max(0.0, mass * accel + feedForward)
+        val forceRequest = forwardForce + turn * stallForce * 0.65
+        val groundForce = min(input.gripLimitN.coerceAtLeast(0.0),
+            min(forceRequest, groundCap) * groundShare * health)
+
+        // 被动水阻独立存在。仅在驾驶方向上补偿阻力，驶上岸时绝不因超过航速而反推。
+        val waterSpeed = water.forwardSpeedMps
+        val waterTarget = throttle * config.maxWaterSpeed * (if (dir < 0.0) 0.55 else 1.0)
+        val waterDemand = (waterTarget - waterSpeed) * dir
+        val waterAccel = min(config.waterAcceleration * demand, max(0.0, waterDemand * 1.5))
+        val waterCap = powerW / max(0.5, abs(waterSpeed))
+        val assist = max(0.0, drag) * demand * smooth(-0.2, 0.0, waterDemand)
+        val propulsion = when {
+            input.brake && support < 0.05 -> -waterSpeed.sign * mass * min(abs(waterSpeed), config.waterAcceleration)
+            reversing -> 0.0
+            else -> dir * max(0.0, mass * waterAccel + assist)
+        }
+        val yaw = if (input.brake || !running || reversing) 0.0 else steer
+        val waterForce = propulsion.coerceIn(-waterCap, waterCap) * waterShare * health * (1.0 - 0.25 * abs(yaw))
+        val waterSteer = yaw * waterShare * health
+        val groundLoad = groundForce / groundCap
+        val waterLoad = abs(waterForce) / min(waterCap, max(1.0, mass * config.waterAcceleration))
+        val load = (groundLoad + waterLoad + 0.25 * abs(waterSteer)).coerceIn(0.0, 1.0)
+        val waterRatio = (abs(waterSpeed) / max(config.maxWaterSpeed, 0.01)).coerceAtMost(1.0)
+        val motion = speedRatio * groundShare + waterRatio * afloat
+        val intensity = 0.55 * motion + 0.45 * load
+        rev = if (running) rev + (intensity - rev) * (1.0 - exp(-dt / 0.18)) else 0.0
+        // 下坡时牵引请求可能已经降至零。只在越过驾驶员请求的极速后平滑制动，
+        // 不按尚在上升的平滑油门限速，否则重新踩油门会反而减速。
+        val overspeed = speed * dir - speedLimit * abs(request)
+        val retard = when {
+            !running || turn > 0.01 || reversing -> 0.0
+            demand == 0.0 -> min(0.55, abs(speed) * 0.35)
+            groundForce <= 0.0 && overspeed > 0.0 -> min(config.brakePower,
+                1.5 * overspeed + max(0.0, -config.gravity * slope * dir) * smooth(0.0, 0.35, overspeed))
+            else -> 0.0
+        }
+        return GroundDriveOutput(
+            targetSpeedMps = target, driveForceN = groundForce, pivotSpeedMps = pivot,
+            brakeDecelMps2 = config.brakePower, effectiveThrottle = throttle, steering = steer, reversingBrake = reversing,
+            engineBrakeForceN = mass * retard * groundShare, steerAgilityScale = 1.0 - 0.4 * speedRatio,
+            engineLoad = load, engineRev = rev, flooding = flooding, flooded = flooded,
+            waterForceN = waterForce, waterSteer = waterSteer,
+        )
+    }
+
+    private fun smooth(lo: Double, hi: Double, value: Double): Double {
+        val t = ((value - lo) / (hi - lo)).coerceIn(0.0, 1.0)
+        return t * t * (3.0 - 2.0 * t)
+    }
+}

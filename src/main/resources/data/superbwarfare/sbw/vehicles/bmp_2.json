@@ -440,7 +440,15 @@
   "HUDColor": "0xFFC700",
   "EngineType": "Track",
   "EngineInfo": {
-    "Buoyancy": 0.047,
+    "MaxForwardSpeed": 22.5,
+    "MaxReverseSpeed": 15.0,
+    "Acceleration": 4.5,
+    "BrakePower": 8.2,
+    "SteeringResponse": 0.19,
+    "PivotSpeed": 4.6,
+    "Buoyancy": 2.1,
+    "WadingDepth": -1,
+    "MaxWaterSpeed": 6.97,
     "EnergyCostRate": 96,
     "IdleEnergyCostRate": 8.1,
     "EngineStartEnergy": 192,
@@ -895,25 +903,6 @@
         ]
       },
       "ChassisOrigin": [0.0, 1.180556, 0.416667]
-    },
-    "Transmission": {
-      "DriveKind": "Tracked",
-      "EnginePowerKw": 700.0,
-      "IdleRpm": 700.0,
-      "PeakTorqueRpm": 1600.0,
-      "RedlineRpm": 2600.0,
-      "ForwardGears": [5.25, 3.45, 2.3, 1.55, 1.05],
-      "ReverseGears": [3.3, 1.38],
-      "Efficiency": 0.85,
-      "TorqueConverterRatio": 1.7,
-      "MaxForwardSpeedMps": 22.5,
-      "MaxReverseSpeedMps": 15.0,
-      "DragAreaM2": 2.8,
-      "RollingResistance": 0.02,
-      "MaxBrakeDecelMps2": 8.2,
-      "PivotSpeedMps": 4.6,
-      "SteeringResponseSeconds": 0.19,
-      "LowSpeedAgilityBoost": 1.28
     }
   }
 }

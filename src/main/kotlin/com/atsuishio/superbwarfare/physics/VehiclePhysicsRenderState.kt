@@ -122,12 +122,13 @@ data class VehiclePhysicsRenderState(
     val articulation: ArticulationRenderState? = null,
     /** Solved air vehicle telemetry and control surfaces; null for ground vehicles. */
     val air: AirRenderState? = null,
-    /** 地面载具通用变速箱当前挡位（>0 前进挡，0 空挡，<0 倒挡）。 */
-    val gear: Int = 0,
-    /** 地面载具发动机当前转速（RPM）。 */
-    val engineRpm: Float = 0f,
+    /** 地面载具发动机负载，范围 0..1。 */
+    val engineLoad: Float = 0f,
+    /** 地面载具发动机运转强度，范围 0..1，不代表实际转速。 */
+    val engineRev: Float = 0f,
 ) {
-    fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce, engineRpm).all(Float::isFinite) &&
+    fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce).all(Float::isFinite) &&
+        engineLoad in 0f..1f && engineRev in 0f..1f &&
         wheels.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
@@ -143,7 +144,8 @@ data class VehiclePhysicsRenderState(
                 side = value.side,
                 suspensionTravel = old.suspensionTravel + (value.suspensionTravel - old.suspensionTravel) * t,
                 steeringAngle = old.steeringAngle + (value.steeringAngle - old.steeringAngle) * t,
-                spin = interpolateAngle(old.spin, value.spin, t),
+                // Ground wheel angles accumulate travel; a snapshot can span more than half a revolution.
+                spin = old.spin + (value.spin - old.spin) * t,
                 grounded = if (t < .5f) old.grounded else value.grounded,
                 steerable = value.steerable,
             )
@@ -167,8 +169,8 @@ data class VehiclePhysicsRenderState(
                 target.air == null -> air
                 else -> air.interpolate(target.air, t)
             },
-            gear = if (t < .5f) gear else target.gear,
-            engineRpm = engineRpm + (target.engineRpm - engineRpm) * t,
+            engineLoad = engineLoad + (target.engineLoad - engineLoad) * t,
+            engineRev = engineRev + (target.engineRev - engineRev) * t,
         )
     }
 
@@ -184,10 +186,5 @@ data class VehiclePhysicsRenderState(
             else -> from.interpolate(to, alpha.coerceIn(0f, 1f))
         }
 
-        private fun interpolateAngle(from: Float, to: Float, alpha: Float): Float {
-            val delta = ((to - from + Math.PI.toFloat()) % (Math.PI.toFloat() * 2f) +
-                Math.PI.toFloat() * 2f) % (Math.PI.toFloat() * 2f) - Math.PI.toFloat()
-            return from + delta * alpha
-        }
     }
 }

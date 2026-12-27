@@ -441,8 +441,8 @@ private fun physicsStatus(context: CommandContext<CommandSourceStack>): Int {
             }
             if (VehiclePhysics.hasGroundDrive(vehicle)) {
                 val r = VehiclePhysics.renderState(vehicle)
-                append(" gear=").append(r.gear)
-                append(" rpm=").append("%.0f".format(java.util.Locale.ROOT, r.engineRpm))
+                append(" engineLoad=").append("%.3f".format(java.util.Locale.ROOT, r.engineLoad))
+                append(" engineRev=").append("%.3f".format(java.util.Locale.ROOT, r.engineRev))
                 append(" wheels=[")
                 r.wheels.forEachIndexed { idx, w ->
                     if (idx > 0) append(",")

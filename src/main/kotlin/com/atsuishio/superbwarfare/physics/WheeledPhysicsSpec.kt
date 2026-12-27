@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.wheeled.SteeringGeometry
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.staticWheelLoads
+import kotlinx.serialization.json.JsonObject
 import org.joml.Vector3d
 import kotlin.math.PI
 import kotlin.math.abs
@@ -101,7 +102,7 @@ internal data class NativeWheeledPlan(
     val hull: NativeHullPlan,
     val wheels: List<NativeWheelPlan>,
     val steeringGeometry: SteeringGeometry?,
-    val transmissionSpec: ResolvedGroundTransmissionSpec,
+    val driveConfig: GroundDriveConfig,
     val hullFriction: Float,
     val wheelFriction: Float,
     val maxSteerRad: Float,
@@ -128,8 +129,9 @@ internal data class NativeWheeledPlan(
             wheelStations: List<WheelStationSpec>,
             referenceRoot: Vector3d,
             settings: VehiclePhysicsSettings = VehiclePhysicsSettings(),
-            defaultMaxForwardSpeedMps: Double = 22.0,
-            defaultMaxReverseSpeedMps: Double = 14.0,
+            engineInfo: JsonObject = JsonObject(emptyMap()),
+            defaultMaxForwardSpeedMps: Double? = null,
+            defaultMaxReverseSpeedMps: Double? = null,
             reservedExtraMassKg: Float = 0f,
             additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
         ): NativeWheeledPlan? {
@@ -271,14 +273,11 @@ internal data class NativeWheeledPlan(
             }
             if (wheels.none { it.driven }) return null
 
-            val driveRadiusM = wheels.filter { it.driven }.map { it.radiusM.toDouble() }.average()
             val isWheelChair = profile.wheelChair || settings.canJump
-            val transmissionSpec = GroundTransmissionResolver.resolve(
-                config = settings.transmission,
-                vehicleMassKg = totalMassKg.toDouble(),
-                driveWheelRadiusM = driveRadiusM,
-                isTracked = false,
-                isElectricDefault = isWheelChair,
+            val driveConfig = GroundDriveConfig.resolve(
+                engineInfo = engineInfo,
+                massKg = totalMassKg.toDouble(),
+                tracked = false,
                 defaultMaxForwardSpeedMps = defaultMaxForwardSpeedMps,
                 defaultMaxReverseSpeedMps = defaultMaxReverseSpeedMps,
                 gravity = gravity,
@@ -288,7 +287,7 @@ internal data class NativeWheeledPlan(
                 hull = hullPlan,
                 wheels = wheels,
                 steeringGeometry = steering,
-                transmissionSpec = transmissionSpec,
+                driveConfig = driveConfig,
                 hullFriction = hullFriction,
                 wheelFriction = wheelFriction,
                 maxSteerRad = maxSteerRad,

@@ -490,7 +490,14 @@
   "HUDColor": "0x00ff66",
   "EngineType": "Track",
   "EngineInfo": {
-    "Buoyancy": 0,
+    "MaxForwardSpeed": 22.5,
+    "MaxReverseSpeed": 14.5,
+    "Acceleration": 4.2,
+    "BrakePower": 7.4,
+    "SteeringResponse": 0.26,
+    "PivotSpeed": 3.8,
+    "Buoyancy": 0.25,
+    "WadingDepth": 1.5,
     "EnergyCostRate": 196,
     "IdleEnergyCostRate": 14.24,
     "EngineStartEnergy": 384,
@@ -917,25 +924,6 @@
         ]
       },
       "ChassisOrigin": [0.0, 1.1504, 0.2248]
-    },
-    "Transmission": {
-      "DriveKind": "Tracked",
-      "EnginePowerKw": 4500.0,
-      "IdleRpm": 650.0,
-      "PeakTorqueRpm": 1400.0,
-      "RedlineRpm": 2200.0,
-      "ForwardGears": [6.0, 4.3, 3.1, 2.25, 1.65, 1.24, 0.96],
-      "ReverseGears": [3.4, 1.42],
-      "Efficiency": 0.85,
-      "TorqueConverterRatio": 2.0,
-      "MaxForwardSpeedMps": 22.5,
-      "MaxReverseSpeedMps": 14.5,
-      "DragAreaM2": 4.2,
-      "RollingResistance": 0.02,
-      "MaxBrakeDecelMps2": 7.4,
-      "PivotSpeedMps": 3.8,
-      "SteeringResponseSeconds": 0.26,
-      "LowSpeedAgilityBoost": 1.15
     }
   }
 }

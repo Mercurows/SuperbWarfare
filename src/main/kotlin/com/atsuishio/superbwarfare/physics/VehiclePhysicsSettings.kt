@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsOverride
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionConfig
 import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
 import com.atsuishio.superbwarfare.physics.ground.WheelDrive
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
@@ -58,8 +57,6 @@ data class VehiclePhysicsSettings(
      * 为 true 时严格禁止并忽略一切逐部位或全局悬挂阻尼/硬度调参。
      */
     @SerialName("RigidSuspension") val rigidSuspension: Boolean = false,
-    /** 地面载具通用物理变速箱配置（轮式与履带共用，留空时按载具质量与极速自动推导）。 */
-    @SerialName("Transmission") val transmission: GroundTransmissionConfig? = null,
     /**
      * 逐悬挂部位调参列表（轮式车轮与履带负重轮通用，支持按骨骼名、左右侧或序号精确调整硬度、阻尼与行程）。
      * 若 [rigidSuspension] 为 true 或单条目 `Rigid` 为 true，则不允许调整。

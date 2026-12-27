@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
+import com.atsuishio.superbwarfare.physics.ground.GroundDriveConfig
 import com.atsuishio.superbwarfare.physics.water.SparkFluidSampler
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -116,7 +117,7 @@ class ShipPhysicsSpecTest {
     }
 
     @Test
-    fun `amphibious plan builds only for vehicles with positive buoyancy from real vehicle jsons`() {
+    fun `all ground vehicles sample water but only equipped models float and propel themselves`() {
         val hull = NativeHullPlan.fromBindBoxes(
             listOf(
                 NativeHullBox(
@@ -148,28 +149,27 @@ class ShipPhysicsSpecTest {
         )) {
             val plan = NativeAmphibiousPlan.build(
                 vehicleId = "superbwarfare:$id",
-                engineInfoJson = readEngineInfo(id),
+                driveConfig = GroundDriveConfig.resolve(readEngineInfo(id), 14600.0, 9.81, tracked),
                 hull = hull,
-                totalMassKg = 14_600f,
-                tracked = tracked,
                 wheelBottomCentersRoot = wheels,
             )
             assertNotNull(plan, "$id should produce an amphibious plan")
             assertEquals(NativeAmphibiousPlan.BUOYANCY_POINT_COUNT, plan!!.buoyancyPointsComLocal.size)
-            assertTrue(plan.designDraftM in 0.48..1.15)
-            assertTrue(plan.maxForwardSpeedMps in 4.8..9.5)
+            assertTrue(plan.heightM / plan.driveConfig.buoyancy in 0.48..1.15)
+            assertTrue(plan.driveConfig.maxWaterSpeed > 0.0)
+            assertEquals(-1.0, plan.driveConfig.wadingDepth)
         }
 
         for (nonAmphib in listOf("sodayo_pick_up", "m_1a_2", "truck")) {
             val plan = NativeAmphibiousPlan.build(
                 vehicleId = "superbwarfare:$nonAmphib",
-                engineInfoJson = readEngineInfo(nonAmphib),
+                driveConfig = GroundDriveConfig.resolve(readEngineInfo(nonAmphib), 14600.0, 9.81, nonAmphib == "m_1a_2"),
                 hull = hull,
-                totalMassKg = 14_600f,
-                tracked = nonAmphib == "m_1a_2",
                 wheelBottomCentersRoot = wheels,
             )
-            assertNull(plan, "$nonAmphib has Buoyancy=0 and must not produce an amphibious plan")
+            assertNotNull(plan, "$nonAmphib must still sample wading and flooding")
+            assertTrue(plan!!.driveConfig.buoyancy <= 1.0)
+            assertEquals(0.0, plan.driveConfig.maxWaterSpeed)
         }
     }
 }
