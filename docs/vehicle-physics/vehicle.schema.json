@@ -3,9 +3,6 @@
   "title": "Superb Warfare 载具物理",
   "type": "object",
   "properties": {
-    "Mass": {
-      "$ref": "#/$defs/tonnes"
-    },
     "EngineType": {
       "enum": [
         "Empty",
@@ -34,10 +31,31 @@
     },
     "OBB": {
       "type": "array",
+      "minItems": 1,
       "items": {
-        "type": "object"
+        "type": "object",
+        "required": [
+          "Mass"
+        ],
+        "properties": {
+          "Mass": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Metric tonnes across all cubes of this entry."
+          },
+          "MassBody": {
+            "type": "string",
+            "pattern": "^(Hull|Wheel:[0-9]+|(Turret|Barrel):.+)$"
+          }
+        }
       },
-      "minItems": 0
+      "contains": {
+        "properties": {
+          "Mass": {
+            "exclusiveMinimum": 0
+          }
+        }
+      }
     },
     "Turrets": {
       "type": "array",
@@ -48,10 +66,11 @@
     },
     "Physics": {
       "$ref": "#/$defs/physics"
-    }
+    },
+    "Mass": false
   },
   "required": [
-    "Mass"
+    "OBB"
   ],
   "$defs": {
     "vec3": {
@@ -61,11 +80,6 @@
       },
       "minItems": 3,
       "maxItems": 3
-    },
-    "tonnes": {
-      "type": "number",
-      "exclusiveMinimum": 0,
-      "description": "质量，公吨。0.4 表示 400 kg。"
     },
     "suspensionPart": {
       "type": "object",
@@ -219,9 +233,6 @@
             "ReturnRoller"
           ]
         },
-        "Mass": {
-          "$ref": "#/$defs/tonnes"
-        },
         "Radius": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -236,7 +247,6 @@
       "required": [
         "Bone",
         "Role",
-        "Mass",
         "Radius",
         "HalfWidth"
       ]
@@ -325,9 +335,6 @@
         "RenderScale": {
           "type": "number",
           "exclusiveMinimum": 0
-        },
-        "ChassisOrigin": {
-          "$ref": "#/$defs/vec3"
         },
         "BarrelRecoil": {
           "type": "object",
@@ -521,9 +528,6 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "ReferenceComFoot": {
-          "$ref": "#/$defs/vec3"
-        },
         "WingSpanM": {
           "type": "number"
         },
@@ -566,9 +570,6 @@
         "OleoFrequencyHz": {
           "type": "number"
         },
-        "GearMassFraction": {
-          "type": "number"
-        },
         "WreckYawRateRadPerS": {
           "type": "number"
         },
@@ -595,18 +596,6 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
-        "TurretMassFraction": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "exclusiveMaximum": 1,
-          "default": 0.08
-        },
-        "BarrelMassFraction": {
-          "type": "number",
-          "exclusiveMinimum": 0,
-          "exclusiveMaximum": 1,
-          "default": 0.02
-        },
         "Recoil": {
           "type": "object",
           "additionalProperties": false,
@@ -614,11 +603,6 @@
             "Bone": {
               "type": "string",
               "minLength": 1
-            },
-            "TrunnionShareOfPitchAssembly": {
-              "type": "number",
-              "exclusiveMinimum": 0,
-              "exclusiveMaximum": 1
             },
             "MaxStrokeM": {
               "type": "number",
@@ -742,12 +726,6 @@
           "default": 0.65,
           "description": "最大转向角，弧度"
         },
-        "WheelMassFraction": {
-          "type": "number",
-          "minimum": 0.04,
-          "default": 0.08,
-          "maximum": 0.35
-        },
         "WheelSuspensionFrequency": {
           "type": "number",
           "minimum": 0,
@@ -809,12 +787,6 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "TurretMass": {
-                "$ref": "#/$defs/tonnes"
-              },
-              "BarrelMass": {
-                "$ref": "#/$defs/tonnes"
-              },
               "YawTorqueNm": {
                 "type": "number",
                 "exclusiveMinimum": 0

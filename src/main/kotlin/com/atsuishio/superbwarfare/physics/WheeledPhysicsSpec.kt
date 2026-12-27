@@ -13,14 +13,6 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 internal object WheeledPhysicsPolicy : NativePhysicsPolicy<WheeledPhysicsProfile>({ it == VehiclePhysicsModel.WHEEL_JOINT }) {
-    /** 车载主武器站/主炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
-    const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
-    const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
-
-    /** 车载副炮塔/遥控武器站占整车质量的比例（偏航座 1% + 俯仰枪械 0.5%）。 */
-    const val SECONDARY_TURRET_MASS_FRACTION: Float = 0.01f
-    const val SECONDARY_BARREL_MASS_FRACTION: Float = 0.005f
-
     override fun build(
         id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
     ) = WheeledPhysicsProfile(
@@ -116,31 +108,30 @@ internal data class NativeWheeledPlan(
          * @param hullBoxes 车体与发动机等非车轮 OBB 盒体（载具根坐标系）
          * @param wheelStations 经 [GroundVehicleLayouts] 解析出的轮位列表，中心坐标位于 `origin + com` 相对系，
          *        此处会用 [referenceRoot] 还原回载具根坐标系，保证与车体盒体及实体脚底原点完全一致
-         * @param referenceRoot 载具根坐标系中的参考质心原点（通常为 `(0, bbHeight/2, 0) + CenterOfMassOffset`）
+         * @param referenceRoot Origin subtracted by GroundVehicleLayouts when resolving wheel hubs.
          */
         fun build(
             profile: WheeledPhysicsProfile,
             hullBoxes: List<NativeHullBox>,
             wheelStations: List<WheelStationSpec>,
             referenceRoot: Vector3d,
+            wheelMasses: List<Float>,
             settings: VehiclePhysicsSettings = VehiclePhysicsSettings(),
             engineInfo: JsonObject = JsonObject(emptyMap()),
             defaultMaxForwardSpeedMps: Double? = null,
             defaultMaxReverseSpeedMps: Double? = null,
-            reservedExtraMassKg: Float = 0f,
             additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
         ): NativeWheeledPlan? {
             val gravity = settings.gravity.takeIf { it.isFinite() && it > 0.1 } ?: 9.81
             if (hullBoxes.isEmpty() || wheelStations.size < 4) return null
             if (!referenceRoot.isFinite) return null
-            if (!reservedExtraMassKg.isFinite() || reservedExtraMassKg < 0f) return null
 
             val totalMassKg = profile.massKg
-            val wheelMassFraction = settings.wheelMassFraction.takeIf { it.isFinite() }?.coerceIn(0.04f, 0.35f) ?: 0.08f
-            val wheelCount = wheelStations.size
-            val perWheelMassKg = (totalMassKg * wheelMassFraction) / wheelCount
-            val hullMassKg = totalMassKg - perWheelMassKg * wheelCount - reservedExtraMassKg
-            if (!(perWheelMassKg > 0f) || !(hullMassKg > 0f)) return null
+            if (wheelMasses.size != wheelStations.size) return null
+            val hullPlan = NativeHullPlan.fromBindBoxes(hullBoxes, settings.hullOffset()) ?: return null
+            val sprung = hullPlan.sprungMass(additionalMassPoints) ?: return null
+            if (wheelMasses.any { !it.isFinite() || it <= 0f } ||
+                !massMatches(totalMassKg, sprung.kg.toFloat() + wheelMasses.sum())) return null
 
             val hullFriction = settings.friction.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(2.5f) ?: 0.7f
             val wheelFriction = settings.wheelTyreFriction.takeIf { it.isFinite() && it > 0f }?.coerceIn(0.4f, 3.0f) ?: 1.18f
@@ -154,23 +145,6 @@ internal data class NativeWheeledPlan(
             val travelUpM = settings.suspensionTravelUp.takeIf { it.isFinite() && it > 0.02f }?.toDouble() ?: 0.18
             val travelDownM = settings.suspensionTravelDown.takeIf { it.isFinite() && it > 0.02f }?.toDouble() ?: 0.24
 
-            val rawHull = NativeHullPlan.fromBindBoxes(hullBoxes, hullMassKg) ?: return null
-            // 使用载具数据声明的低质心位置（在合理包络内），避免高驾驶室盒体把几何质心拉高导致转弯侧翻。
-            val hullCom = if (abs(referenceRoot.x - rawHull.massCenter.x) <= rawHull.boundingRadius &&
-                abs(referenceRoot.y - rawHull.massCenter.y) <= rawHull.boundingRadius &&
-                abs(referenceRoot.z - rawHull.massCenter.z) <= rawHull.boundingRadius
-            ) {
-                Vector3d(referenceRoot)
-            } else {
-                Vector3d(rawHull.massCenter)
-            }
-            val hullRadius = rawHull.boxes.maxOfOrNull { it.center.distance(hullCom) + it.halfExtents.length() }
-                ?.takeIf { it.isFinite() && it > 0.0 } ?: return null
-            val hullPlan = rawHull.copy(
-                massCenter = hullCom,
-                massKg = hullMassKg,
-                boundingRadius = hullRadius,
-            )
 
             // 将轮位中心还原回载具根坐标系（GroundVehicleLayouts 中 center = pos - origin - com）。
             val wheelHubsRoot = wheelStations.map { station ->
@@ -184,23 +158,10 @@ internal data class NativeWheeledPlan(
 
             val planPoints = wheelHubsRoot.map { WheelPlanPoint(it.x, it.z) }
             val steering = SteeringGeometry.of(planPoints)
-            val splitZ = steering?.let { (it.frontZ + it.pivotZ) * 0.5 } ?: hullCom.z
-            val totalWeightN = totalMassKg.toDouble() * gravity
-            // 将车体与车载炮塔等附加部件的水平质心合并后再分配四轮静载，使后斗载炮时后悬挂自然承担附加车重。
-            var loadMassSum = hullMassKg.toDouble()
-            var loadWeightedX = hullCom.x * hullMassKg.toDouble()
-            var loadWeightedZ = hullCom.z * hullMassKg.toDouble()
-            for ((point, extraMass) in additionalMassPoints) {
-                if (point.isFinite && extraMass.isFinite() && extraMass > 0f) {
-                    val m = extraMass.toDouble()
-                    loadMassSum += m
-                    loadWeightedX += point.x * m
-                    loadWeightedZ += point.z * m
-                }
-            }
-            val loadComX = if (loadMassSum > 1.0e-6) loadWeightedX / loadMassSum else hullCom.x
-            val loadComZ = if (loadMassSum > 1.0e-6) loadWeightedZ / loadMassSum else hullCom.z
-            val staticLoads = staticWheelLoads(planPoints, totalWeightN, loadComX, loadComZ)
+            val splitZ = steering?.let { (it.frontZ + it.pivotZ) * 0.5 } ?: hullPlan.massCenter.z
+            val totalWeightN = sprung.kg * gravity
+            checkSupport(profile.vehicleId, planPoints, sprung.center.x, sprung.center.z)
+            val staticLoads = staticWheelLoads(planPoints, totalWeightN, sprung.center.x, sprung.center.z)
 
             val frontBySide = wheelStations.indices.groupBy { wheelStations[it].side }
                 .mapValues { (_, ids) -> ids.maxOf { wheelHubsRoot[it].z } }
@@ -259,7 +220,7 @@ internal data class NativeWheeledPlan(
                     hubLocal = hub,
                     radiusM = radiusM,
                     halfWidthM = halfWidthM,
-                    massKg = perWheelMassKg,
+                    massKg = wheelMasses[idx],
                     steerable = steerable,
                     driven = driven,
                     staticLoadN = staticLoadN,

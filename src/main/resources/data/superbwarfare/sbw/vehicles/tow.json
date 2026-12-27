@@ -5,15 +5,21 @@
   "OBB": [
     {
       "Bone": "obb_turret",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Turret:main",
+      "Mass": 0.004
     },
     {
       "Bone": "obb_barrel",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Barrel:main",
+      "Mass": 0.001
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 0.045
     }
   ],
   "Seats": {
@@ -66,7 +72,6 @@
       "Crosshair": "@Custom"
     }
   },
-  "Mass": 0.05,
   "DamageModifiers": ["minecraft:lava * 2.667", "All * 0.75", "@minecraft:tnt * 3", "@minecraft:tnt_minecart * 3"],
   "EngineType": "Fixed",
   "VehicleContainerType": "Empty",

@@ -232,7 +232,7 @@ object VehiclePhysicsRegistry {
         if (!allowsEntity(entity, data) || entity.physicsRegistrationCancelled) return VehiclePhysicsModel.NONE
         val model = resolveModel(VehicleData.getRegistryId(entity.type), data, entity)
         if (model == VehiclePhysicsModel.NONE) return model
-        return model?.takeIf { data.mass.isFinite() && data.mass > 0f }
+        return model?.takeIf { (data.mass * 1000f).isFinite() && data.mass > 0f }
     }
 
     /** 检查所有注册的准入谓词是否允许该实体接入物理系统。 */

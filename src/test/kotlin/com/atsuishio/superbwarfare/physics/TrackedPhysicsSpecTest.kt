@@ -73,7 +73,8 @@ class TrackedPhysicsSpecTest {
             val jsonText = TrackedVehicleDefinitions.resolveResource(TrackedVehicleDefinitions.definitionPath(spec.id))
             assertNotNull(jsonText, "${spec.id} vehicle json must exist on test classpath")
             val rootObj = JsonParser.parseString(jsonText!!).asJsonObject
-            assertEquals(spec.massTonnes, rootObj.get("Mass").asFloat, 1e-3f, "${spec.id} authored mass mismatch")
+            val entries = rootObj.getAsJsonArray("OBB").map { it.asJsonObject }
+            assertEquals(spec.massTonnes, entries.sumOf { it.get("Mass").asDouble }.toFloat(), 1e-3f)
 
             val physics = rootObj.getAsJsonObject("Physics")
             val settings = Json.decodeFromString(VehiclePhysicsSettings.serializer(), physics.toString())
@@ -98,21 +99,12 @@ class TrackedPhysicsSpecTest {
             assertEquals(spec.expectedReturnSupportsPerSide, leftBones.returnSupportTopYZ.size, "${spec.id} left return support count")
             assertEquals(spec.expectedReturnSupportsPerSide, rightBones.returnSupportTopYZ.size, "${spec.id} right return support count")
 
-            val primaryTurretMass = profile.massKg * TrackedPhysicsPolicy.PRIMARY_TURRET_MASS_FRACTION
-            val primaryBarrelMass = profile.massKg * TrackedPhysicsPolicy.PRIMARY_BARREL_MASS_FRACTION
-            val secondaryCount = spec.physicalTurretCount - 1
-            val (secTurretMass, secBarrelMass) = TrackedPhysicsPolicy.resolveSecondaryTurretMassesKg(profile.massKg)
-            val reservedMass = primaryTurretMass + primaryBarrelMass + secondaryCount * (secTurretMass + secBarrelMass)
-            val massPoints = buildList {
-                add(Vector3d(0.0, 2.2, 0.0) to primaryTurretMass)
-                add(Vector3d(0.0, 2.3, 1.5) to primaryBarrelMass)
-                repeat(secondaryCount) { idx ->
-                    add(Vector3d(0.5 * (idx - 1), 3.1, 0.3) to secTurretMass)
-                    add(Vector3d(0.5 * (idx - 1), 3.2, 0.8) to secBarrelMass)
-                }
+            fun massOf(prefix: String) = entries.filter { it.get("MassBody")?.asString?.startsWith(prefix) == true }
+            val wheelMasses = massOf("Wheel:").map { it.get("Mass").asFloat * 1000f }
+            val massPoints = (massOf("Turret:") + massOf("Barrel:")).map {
+                Vector3d(0.0, 2.2, 0.0) to it.get("Mass").asFloat * 1000f
             }
-            val co = def.chassisOrigin
-            val referenceRoot = Vector3d(co.x, co.y, co.z)
+            val reservedMass = massPoints.sumOf { it.second.toDouble() }.toFloat()
             val hullBoxes = listOf(
                 NativeHullBox(Vector3d(0.0, 1.30, 0.0), Vector3d(1.40, 0.55, 3.20), Quaterniond()),
             )
@@ -122,11 +114,10 @@ class TrackedPhysicsSpecTest {
                 trackedDef = def,
                 settings = settings,
                 engineInfo = Json.parseToJsonElement(engine.toString()).jsonObject,
-                hullBoxes = hullBoxes,
+                hullBoxes = hullBoxes.withMassKg(massOf("Hull").sumOf { it.get("Mass").asDouble * 1000 }),
                 leftBones = leftBones,
                 rightBones = rightBones,
-                referenceRoot = referenceRoot,
-                reservedExtraMassKg = reservedMass,
+                wheelMasses = wheelMasses,
                 additionalMassPoints = massPoints,
             )
             assertNotNull(plan, "${spec.id} NativeTrackedPlan must build")
@@ -156,7 +147,7 @@ class TrackedPhysicsSpecTest {
             assertEquals(spec.roadWheels, roads.size, "${spec.id} road wheel count")
             assertTrue(guides.all { !it.isSprung && it.suspension == null })
             assertTrue(roads.all { it.isSprung && it.suspension != null })
-            assertEquals(profile.massKg.toDouble() * p.gravity, roads.sumOf { it.staticLoadN }, 10.0, "${spec.id} static load sum")
+            assertEquals((profile.massKg - wheelMasses.sum()) * p.gravity, roads.sumOf { it.staticLoadN }, 10.0)
 
             // 所有负重轮绑定态不埋入地下，且与 y=0 贴合误差在合理范围内（YX-100 绑定态自带 ~5.4 cm 离地余量）
             for (r in roads) {
@@ -211,10 +202,10 @@ class TrackedPhysicsSpecTest {
     @Test
     fun `nested turrets heavy tank torque scaling and side-mounted yaw frame offsets are well-conditioned`() {
         // 100t 重坦（YX-100）主炮塔与 3 座副炮塔/近防炮质量与力矩缩放校验
-        val yxMassKg = 100_000f
-        val mainTurretMass = yxMassKg * TrackedPhysicsPolicy.PRIMARY_TURRET_MASS_FRACTION
-        val mainBarrelMass = yxMassKg * TrackedPhysicsPolicy.PRIMARY_BARREL_MASS_FRACTION
-        val (secTurretMass, secBarrelMass) = TrackedPhysicsPolicy.resolveSecondaryTurretMassesKg(yxMassKg)
+        val mainTurretMass = 12000f
+        val mainBarrelMass = 2000f
+        val secTurretMass = 350f
+        val secBarrelMass = 150f
         assertEquals(12_000f, mainTurretMass, 1e-2f)
         assertEquals(2_000f, mainBarrelMass, 1e-2f)
         assertEquals(350f, secTurretMass, 1e-2f)
@@ -229,24 +220,19 @@ class TrackedPhysicsSpecTest {
 
         // 验证炮塔叠炮塔（YX-100 laser_1: [-30°, +210°], initialYaw=+90°）关节零点偏置与初始位姿复合
         val hullPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 1.4, 0.0), Vector3d(2.0, 0.7, 4.0), Quaterniond())),
-            60_000f,
+            listOf(NativeHullBox(Vector3d(0.0, 1.4, 0.0), Vector3d(2.0, 0.7, 4.0), Quaterniond())).withMassKg(60_000f.toDouble()),
         )!!
         val mainTurretPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.6, 0.0), Vector3d(2.0, 0.5, 2.0), Quaterniond())),
-            mainTurretMass,
+            listOf(NativeHullBox(Vector3d(0.0, 2.6, 0.0), Vector3d(2.0, 0.5, 2.0), Quaterniond())).withMassKg(mainTurretMass.toDouble()),
         )!!
         val mainBarrelPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.6, 3.0), Vector3d(0.3, 0.3, 2.8), Quaterniond())),
-            mainBarrelMass,
+            listOf(NativeHullBox(Vector3d(0.0, 2.6, 3.0), Vector3d(0.3, 0.3, 2.8), Quaterniond())).withMassKg(mainBarrelMass.toDouble()),
         )!!
         val laserTurretPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(2.13, 2.85, -1.08), Vector3d(0.16, 0.10, 0.16), Quaterniond())),
-            secTurretMass,
+            listOf(NativeHullBox(Vector3d(2.13, 2.85, -1.08), Vector3d(0.16, 0.10, 0.16), Quaterniond())).withMassKg(secTurretMass.toDouble()),
         )!!
         val laserBarrelPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(2.13, 3.14, -1.08), Vector3d(0.12, 0.12, 0.25), Quaterniond())),
-            secBarrelMass,
+            listOf(NativeHullBox(Vector3d(2.13, 3.14, -1.08), Vector3d(0.12, 0.12, 0.25), Quaterniond())).withMassKg(secBarrelMass.toDouble()),
         )!!
 
         val mainMount = NativeTurretMountPlan.fromResolvedParts(
@@ -314,7 +300,7 @@ class TrackedPhysicsSpecTest {
         assertFalse(freeMount.unmannedLock)
         assertTrue(freeMount.freeYawDampingNmsPerRad > 0f)
         assertTrue(freeMount.freePitchDampingNmsPerRad > 0f)
-        assertEquals(0.0, freeMount.barrel.massCenter.distance(freeMount.pitchPivot), 1e-6)
+        assertEquals(laserBarrelPlan.massCenter, freeMount.barrel.massCenter)
         val freeModule = TurretMountModule(freeMount, tuning, turretId = "lmg", parentModule = mainModule)
         assertEquals(Math.toRadians(45.0).toFloat(), freeModule.yawFrameOffsetRad, 1e-4f)
         assertFalse(freeModule.isServoEngaged)

@@ -21,6 +21,7 @@ data class VehiclePhysicsSettings(
     /** Per-mount overrides keyed by Turrets[].Id. */
     @SerialName("Mounts") val mounts: Map<String, MountedTurretSettings> = emptyMap(),
     @SerialName("StaticTurret") val staticTurret: StaticTurretSettings = StaticTurretSettings(),
+    /** In metres from the OBB-weighted hull center, in vehicle axes. Applied once to the hull only. */
     @SerialName("CenterOfMassOffset") val centerOfMassOffset: SerializedVec3 = Vec3.ZERO,
     @SerialName("Gravity") val gravity: Double = 9.81,
     @SerialName("Friction") val friction: Float = 0.7f,
@@ -35,7 +36,6 @@ data class VehiclePhysicsSettings(
     @SerialName("SuspensionTravelUp") val suspensionTravelUp: Float = 0.18f,
     @SerialName("SuspensionTravelDown") val suspensionTravelDown: Float = 0.24f,
     @SerialName("WheelSteeringAngle") val wheelSteeringAngle: Float = 0.65f,
-    @SerialName("WheelMassFraction") val wheelMassFraction: Float = 0.08f,
     /** Natural frequency of each corner on its spring, Hz; static sag is g / (2 pi f)^2. */
     @SerialName("WheelSuspensionFrequency") val wheelSuspensionFrequency: Float = 1.5f,
     /** Suspension damping as a fraction of critical. */
@@ -70,6 +70,7 @@ data class VehiclePhysicsSettings(
     )
 
     init {
+        require(centerOfMassOffset.finite())
         require(listOfNotNull(restitution, linearDamping, angularDamping).all { it in 0f..1f })
         require(stepHeightM == null || stepHeightM.isFinite() && stepHeightM >= 0f)
         require(listOf(trackFriction, waterFriction, landFriction, airframeFriction).all { it.isFinite() && it >= 0f })
@@ -81,30 +82,21 @@ data class StaticTurretSettings(
     @SerialName("Friction") val friction: Float = 1.2f,
     @SerialName("YawTorqueNm") val yawTorqueNm: Float? = null,
     @SerialName("PitchTorqueNm") val pitchTorqueNm: Float? = null,
-    @SerialName("TurretMassFraction") val turretMassFraction: Float = 0.08f,
-    @SerialName("BarrelMassFraction") val barrelMassFraction: Float = 0.02f,
     @SerialName("Recoil") val recoil: StaticTurretRecoilConfig? = null,
 ) {
     init {
         require(friction.isFinite() && friction >= 0f)
         require(yawTorqueNm == null || yawTorqueNm.isFinite() && yawTorqueNm > 0f)
         require(pitchTorqueNm == null || pitchTorqueNm.isFinite() && pitchTorqueNm > 0f)
-        require(turretMassFraction > 0f && barrelMassFraction > 0f && turretMassFraction + barrelMassFraction < 1f)
     }
 }
 
-/** Mounted turret masses are included in the vehicle total. Both values are in tonnes. */
 @Serializable
 data class MountedTurretSettings(
-    @SerialName("TurretMass") val turretMass: Float? = null,
-    @SerialName("BarrelMass") val barrelMass: Float? = null,
     @SerialName("YawTorqueNm") val yawTorqueNm: Float? = null,
     @SerialName("PitchTorqueNm") val pitchTorqueNm: Float? = null,
 ) {
     init {
-        require(listOfNotNull(turretMass, barrelMass, yawTorqueNm, pitchTorqueNm).all { it.isFinite() && it > 0f })
+        require(listOfNotNull(yawTorqueNm, pitchTorqueNm).all { it.isFinite() && it > 0f })
     }
-
-    internal fun massesKg(defaultTurretKg: Float, defaultBarrelKg: Float): Pair<Float, Float> =
-        (turretMass?.times(1000f) ?: defaultTurretKg) to (barrelMass?.times(1000f) ?: defaultBarrelKg)
 }

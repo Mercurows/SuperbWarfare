@@ -88,8 +88,7 @@ object GroundVehicleLayouts {
         if (!engine.usesGroundMotor) {
             return GroundVehicleLayoutResult(reason = "engine type $engine is outside conventional ground physics")
         }
-        // 履带载具沿用 Physics.Tracked.ChassisOrigin；其余载具以脚底 bbHeight/2 为参考原点，
-        // 质心偏差由既有 Physics.CenterOfMassOffset 表达。
+        // Wheel layout coordinates are relative to the caller-supplied frame.
         val origin: Vec3 = referencePoint
             ?: fallbackOrigin
             ?: return GroundVehicleLayoutResult(reason = "missing physics floor origin")
@@ -102,6 +101,7 @@ object GroundVehicleLayouts {
                         reason = "wheel station $index has unresolved Position '${wheel.position.string ?: wheel.position.vec3}'"
                     )
                 WheelStationSpec(
+                    sourceIndex = index,
                     index = wheel.index ?: wheels.take(index).count { it.side == wheel.side },
                     side = wheel.side,
                     role = wheel.role,

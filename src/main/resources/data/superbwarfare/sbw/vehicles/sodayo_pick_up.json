@@ -5,28 +5,34 @@
     {
       "Part": "WheelLeft",
       "Bone": "obb_wheelL0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 0.06
     },
     {
       "Part": "WheelRight",
       "Bone": "obb_wheelR0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 0.06
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL1"
+      "Bone": "obb_wheelL1",
+      "Mass": 0.06
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR1"
+      "Bone": "obb_wheelR1",
+      "Mass": 0.06
     },
     {
       "Bone": "obb_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "Mass": 0.9276598482
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 1.8323401518
     }
   ],
   "Seats": [
@@ -137,7 +143,6 @@
     "EngineStartTicks": 40,
     "EngineSoundVolume": 0.6
   },
-  "Mass": 3,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",
@@ -187,6 +192,6 @@
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.481, 0.563]
+    "CenterOfMassOffset": [0, -0.453976, -0.432398]
   }
 }

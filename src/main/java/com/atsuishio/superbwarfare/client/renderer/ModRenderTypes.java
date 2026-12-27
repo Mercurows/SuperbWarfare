@@ -314,6 +314,16 @@ public class ModRenderTypes extends RenderType {
                 VertexFormat.Mode.TRIANGLE_STRIP, 256, false, true, state);
     });
 
+    public static final RenderType VEHICLE_MASS_MARKERS = create("vehicle_mass_markers",
+            DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 4096, false, false,
+            CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LINES_SHADER)
+                    .setLineState(new LineStateShard(OptionalDouble.of(2.5)))
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false));
+
     public static final RenderType CONTAINER_OUTLINE = create("container_outline",
             DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 1536, false, false,
             CompositeState.builder()

@@ -1,22 +1,50 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.client.debug.VehicleRenderTransform
+import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB
+import com.mojang.blaze3d.systems.RenderSystem
+import com.mojang.blaze3d.vertex.BufferBuilder
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 import net.minecraft.client.renderer.LevelRenderer
+import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.util.Mth
+import net.minecraftforge.api.distmarker.Dist
+import net.minecraftforge.client.event.RenderLevelStageEvent
+import net.minecraftforge.eventbus.api.SubscribeEvent
+import net.minecraftforge.fml.common.Mod
 import org.joml.Quaterniond
 import org.joml.Quaternionf
 import org.joml.Vector3d
+import org.lwjgl.opengl.GL11
 
 /**
  * Codes based on @AnECanSaiTin's [HitboxAPI](https://github.com/AnECanSaiTin/HitboxAPI)
  */
+@Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
 object OBBRenderer {
+    private val markers = MultiBufferSource.immediate(BufferBuilder(4096))
+    private var markersPending = false
+
+    // Draw after the vehicle meshes have flushed. Vanilla hitbox lines keep their normal depth test.
+    @JvmStatic
+    @SubscribeEvent
+    fun drawMassMarkers(event: RenderLevelStageEvent) {
+        if (event.stage != RenderLevelStageEvent.Stage.AFTER_LEVEL || !markersPending) return
+        markersPending = false
+        val depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
+        try {
+            RenderSystem.disableDepthTest()
+            markers.endBatch()
+        } finally {
+            if (depthEnabled) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
+        }
+    }
+
     fun render(
         entity: VehicleEntity,
         obbList: MutableList<OBB>,
@@ -34,6 +62,16 @@ object OBBRenderer {
             Mth.lerp(partial, entity.yOld, entity.y),
             Mth.lerp(partial, entity.zOld, entity.z),
         )
+        fun marker(x: Double, y: Double, z: Double, size: Double, r: Float, g: Float, b: Float) {
+            val lines = markers.getBuffer(ModRenderTypes.VEHICLE_MASS_MARKERS)
+            renderOBB(poseStack, lines, x, y, z, Quaterniond(), size, size, size, r, g, b, 1f)
+            markersPending = true
+        }
+        VehiclePhysics.renderState(entity, pPartialTicks).massCenters?.let { c ->
+            marker(c.hullX.toDouble(), c.hullY.toDouble(), c.hullZ.toDouble(), 0.09, 0f, 1f, 0f)
+            marker(c.totalX.toDouble(), c.totalY.toDouble(), c.totalZ.toDouble(), 0.06, 1f, 0f, 0f)
+            marker(c.totalX.toDouble(), 0.0, c.totalZ.toDouble(), 0.04, 0.8f, 0f, 1f)
+        }
         val snapshot = VehiclePhysics.renderSnapshot(entity, pPartialTicks)
         val currentTransform = entity.getVehicleTransform(1f)
         val partialVehicleTransform = entity.getVehicleTransform(pPartialTicks)
@@ -61,6 +99,21 @@ object OBBRenderer {
                     val liveBoxes = liveBoneCubes[bone]
                     if (!liveBoxes.isNullOrEmpty()) {
                         val storedObbs = info.getOBBs()
+                        if (info.mass > 0.0) {
+                            val center = Vector3d()
+                            var volume = 0.0
+                            for (box in liveBoxes) {
+                                val weight = box.halfExtents.run { x * y * z }
+                                center.add(weight * box.center.x, weight * box.center.y, weight * box.center.z)
+                                volume += weight
+                            }
+                            if (volume > 0.0) {
+                                center.div(volume).sub(renderOrigin)
+                                val mount = info.massBody?.let { it.startsWith("Turret:") || it.startsWith("Barrel:") } == true
+                                if (mount) marker(center.x, center.y, center.z, 0.045, 0f, 0.5f, 1f)
+                                else marker(center.x, center.y, center.z, 0.03, 1f, 1f, 0f)
+                            }
+                        }
                         for (i in liveBoxes.indices) {
                             val stored = storedObbs.getOrNull(i)
                             if (stored != null && stored.extents.lengthSquared() <= 1.0e-10) continue
@@ -109,6 +162,7 @@ object OBBRenderer {
                 val rotation = if (targetTransform == null) rawRotation else
                     VehicleRenderTransform.rebaseRotation(rawRotation, rebaseFrom, targetTransform)
                 val relative = center.sub(renderOrigin, Vector3d())
+                if (info.mass > 0.0) marker(relative.x, relative.y, relative.z, 0.03, 1f, 1f, 0f)
                 drawColoredOBB(
                     poseStack, buffer, obb.part, relative, rotation,
                     halfExtents.x(), halfExtents.y(), halfExtents.z(),

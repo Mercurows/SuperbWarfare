@@ -1,19 +1,24 @@
 {
   "MaxHealth": 400,
   "MaxEnergy": 0,
-  "Mass": 300,
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "MassBody": "Turret:main",
+      "Mass": 24
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 270
     },
     {
       "Part": "Body",
-      "Bone": "obb_barrel"
+      "Bone": "obb_barrel",
+      "MassBody": "Barrel:main",
+      "Mass": 6
     }
   ],
   "Seats": {

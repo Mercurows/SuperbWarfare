@@ -15,23 +15,52 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 47.8189925272
     },
     {
       "Part": "Body",
-      "Bone": "obb_wheel_1"
+      "Bone": "obb_wheel_1",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_wheel_2"
+      "Bone": "obb_wheel_2",
+      "Mass": 0
     },
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "Mass": 1.5905037364
     },
     {
       "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
+      "Part": "SubEngine",
+      "Mass": 1.5905037364
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 1.5
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 1.5
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 1.5
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 1.5
+    },
+    {
+      "MassBody": "Wheel:4",
+      "Mass": 1.5
+    },
+    {
+      "MassBody": "Wheel:5",
+      "Mass": 1.5
     }
   ],
   "Seats": [
@@ -308,7 +337,6 @@
     }
   },
   "HudType": "@Aircraft",
-  "Mass": 60,
   "AllowFreeCam": true,
   "HasDecoy": true,
   "SmokeDecoy": false,
@@ -455,10 +483,10 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0.005328, 3.264201, -1.682134],
     "Air": {
       "WreckYawRateRadPerS": -0.35,
-      "WreckRollRateRadPerS": 0.42,
-      "ReferenceComFoot": [0.0, 8.219, -3.969]
+      "WreckRollRateRadPerS": 0.42
     }
   }
 }

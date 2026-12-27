@@ -5,7 +5,24 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.0276
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.0006
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.0006
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.0006
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 0.0006
     }
   ],
   "Seats": {
@@ -17,7 +34,6 @@
       "Position": "dismount_1"
     }
   },
-  "Mass": 0.03,
   "SendHitParticles": false,
   "DamageModifiers": [
     "@minecraft:tnt * 3",

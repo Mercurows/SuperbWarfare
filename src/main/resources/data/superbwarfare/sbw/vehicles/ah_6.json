@@ -4,15 +4,18 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 1.1586130474
     },
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "Mass": 0.0302443115
     },
     {
       "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
+      "Part": "SubEngine",
+      "Mass": 0.0111426411
     }
   ],
   "MouseSensitivity": 0.6,
@@ -182,7 +185,6 @@
     }
   },
   "EngineSound": "superbwarfare:ah_6_engine",
-  "Mass": 1.2,
   "AllowFreeCam": true,
   "HasDecoy": true,
   "SmokeDecoy": false,

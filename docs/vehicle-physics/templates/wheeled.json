@@ -1,6 +1,12 @@
 {
   "$schema": "../vehicle.schema.json",
-  "Mass": 3,
+  "OBB": [
+    {"Size": [0.88, 0.55, 1.9], "Position": [0, 0.97, 0], "Mass": 2.76},
+    {"MassBody": "Wheel:0", "Mass": 0.06},
+    {"MassBody": "Wheel:1", "Mass": 0.06},
+    {"MassBody": "Wheel:2", "Mass": 0.06},
+    {"MassBody": "Wheel:3", "Mass": 0.06}
+  ],
   "EngineType": "Wheel",
   "EngineInfo": {
     "Buoyancy": 0,

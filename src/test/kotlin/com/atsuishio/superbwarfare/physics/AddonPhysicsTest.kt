@@ -69,8 +69,8 @@ class AddonPhysicsTest {
             val half = checkNotNull(data.physics.fallbackHullSize)
             val hull = NativeHullBox(Vector3d(center.x, center.y, center.z), Vector3d(half.x, half.y, half.z), Quaterniond())
             val root = origin.add(data.physics.centerOfMassOffset)
-            val plan = checkNotNull(NativeWheeledPlan.build(profile, listOf(hull), layout.stations,
-                Vector3d(root.x, root.y, root.z), data.physics))
+            val plan = checkNotNull(NativeWheeledPlan.build(profile, listOf(hull.copy(massKg = 2760.0)), layout.stations,
+                Vector3d(root.x, root.y, root.z), data.obb.wheelMassesKg(), data.physics))
             assertEquals(5, plan.bodyCount)
             assertEquals(4, plan.jointCount)
             assertEquals(3000f, plan.totalMassKg, 0.01f)
@@ -85,7 +85,7 @@ class AddonPhysicsTest {
         net.minecraft.server.Bootstrap.bootStrap()
         val id = "example:scout"
         val data = Json.decodeFromString(DefaultVehicleData.serializer(),
-            """{"EngineType":"Wheel","Mass":4.2,"Physics":{"StepHeightM":1.25}}""")
+            """{"EngineType":"Wheel","OBB":[{"Mass":4.2}],"Physics":{"StepHeightM":1.25}}""")
         VehiclePhysicsRegistry.updateVehicleData(mapOf(id to data))
         try {
             assertFalse(VehiclePhysicsRegistry.isExplicitlyRegistered(id))
@@ -110,14 +110,12 @@ class AddonPhysicsTest {
         val defaults = VehicleBody.wheeledHullTuning(0.7f)
         assertEquals(defaults, VehiclePhysicsSettings().hullTuning(defaults))
         assertEquals(0.21f, VehiclePhysicsSettings(linearDamping = 0.21f).hullTuning(defaults).linearDamping)
-        val wheel = Json.decodeFromString(TrackWheelDefinition.serializer(), """{"Mass":0.4}""")
-        assertEquals(400.0, wheel.massKg(), 1e-9)
         val settings = Json.decodeFromString(VehiclePhysicsSettings.serializer(), """
             {"StepHeightM":1.3,"TrackFriction":0.95,
-             "Mounts":{"main":{"TurretMass":0.5,"BarrelMass":0.125}},
+             "Mounts":{"main":{"YawTorqueNm":500}},
              "StaticTurret":{"Recoil":{"Bone":"slide"},"YawTorqueNm":1200,"PitchTorqueNm":850}}
         """)
-        assertEquals(500f to 125f, settings.mounts.getValue("main").massesKg(10f, 20f))
+        assertEquals(500f, settings.mounts.getValue("main").yawTorqueNm)
         val tracked = TrackedPhysicsPolicy.profileFor("addon:tank", 23f, VehiclePhysicsModel.TRACK_RUN, settings)!!
         assertEquals(23000f, tracked.massKg)
         assertEquals(1.3f, tracked.stepHeightM)

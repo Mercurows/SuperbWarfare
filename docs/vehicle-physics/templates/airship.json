@@ -1,6 +1,5 @@
 {
   "$schema": "../vehicle.schema.json",
-  "Mass": 0.05,
   "EngineType": "AirShip",
   "EngineInfo": {
     "Buoyancy": 0.1,
@@ -16,10 +15,7 @@
     "FloatHeight": 0.5
   },
   "OBB": [
-    {
-      "Part": "Body",
-      "Bone": "obb_body"
-    }
+    {"Part": "Body", "Bone": "obb_body", "Mass": 0.05}
   ],
   "Physics": {
     "Model": "Airship",

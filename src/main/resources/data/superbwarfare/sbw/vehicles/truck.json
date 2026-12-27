@@ -5,32 +5,39 @@
     {
       "Part": "WheelLeft",
       "Bone": "obb_wheelL0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 1.3333333333
     },
     {
       "Part": "WheelRight",
       "Bone": "obb_wheelR0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 1.3333333333
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL1"
+      "Bone": "obb_wheelL1",
+      "Mass": 1.3333333333
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR1"
+      "Bone": "obb_wheelR1",
+      "Mass": 1.3333333333
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL2"
+      "Bone": "obb_wheelL2",
+      "Mass": 1.3333333333
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR2"
+      "Bone": "obb_wheelR2",
+      "Mass": 1.3333333333
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 92.0000000002
     }
   ],
   "Seats": [
@@ -76,7 +83,6 @@
     "EngineStartTicks": 48,
     "EngineSoundVolume": 0.6
   },
-  "Mass": 100,
   "DamageModifiers": [
     "All - 5",
     "minecraft:lava + 5",
@@ -128,6 +134,6 @@
   "EngineSound": "superbwarfare:truck_engine",
   "HornSound": "superbwarfare:truck_horn",
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.525, 0.71875]
+    "CenterOfMassOffset": [0.00441, -0.746476, -0.703591]
   }
 }

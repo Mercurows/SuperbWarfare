@@ -5,7 +5,8 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.05
     }
   ],
   "Seats": [
@@ -45,7 +46,6 @@
     "EngineSoundVolume": 0.2,
     "FloatHeight": 0.5
   },
-  "Mass": 0.05,
   "DamageModifiers": ["minecraft:lava * 2.667", "All * 0.75", "@minecraft:tnt * 3", "@minecraft:tnt_minecart * 3"],
   "DestroyInfo": {
     "ExplosionDamage": 2,

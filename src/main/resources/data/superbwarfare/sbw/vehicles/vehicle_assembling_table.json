@@ -5,7 +5,24 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.92
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.02
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.02
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.02
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 0.02
     }
   ],
   "Seats": {
@@ -17,7 +34,6 @@
     "MinYaw": -60,
     "MaxYaw": 85
   },
-  "Mass": 1,
   "DamageModifiers": [
     "superbwarfare:vehicle_strike * 0.5",
     "superbwarfare:grapeshot_hit * 0.5",

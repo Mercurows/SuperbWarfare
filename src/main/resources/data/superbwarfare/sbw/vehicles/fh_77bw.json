@@ -218,7 +218,6 @@
       "SoundRadius": 16
     }
   },
-  "Mass": 26,
   "DamageModifiers": [
     "All - 11",
     "minecraft:lava + 11",
@@ -293,57 +292,80 @@
   "OBB": [
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL0Turn"
+      "Bone": "obb_wheelL0Turn",
+      "Mass": 0.3466666667
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR0Turn"
+      "Bone": "obb_wheelR0Turn",
+      "Mass": 0.3466666667
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL1"
+      "Bone": "obb_wheelL1",
+      "Mass": 0.3466666667
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR1"
+      "Bone": "obb_wheelR1",
+      "Mass": 0.3466666667
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL2"
+      "Bone": "obb_wheelL2",
+      "Mass": 0.3466666667
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR2"
+      "Bone": "obb_wheelR2",
+      "Mass": 0.3466666667
     },
     {
       "Bone": "obb_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "MassBody": "Hull",
+      "Mass": 1.0802321976
     },
     {
       "Bone": "obb_turret",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Turret:main",
+      "Mass": 1.04
     },
     {
       "Bone": "obb_barrel",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Barrel:main",
+      "Mass": 0.52
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 10.339562638
     },
     {
       "Bone": "obb_head",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Hull",
+      "Mass": 10.5502051642
     },
     {
       "Bone": "obb_hoe",
-      "Part": "Body"
+      "Part": "Body",
+      "Mass": 0
     },
     {
       "Bone": "obb_hmg",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Turret:hmg",
+      "Mass": 0.26
+    },
+    {
+      "MassBody": "Barrel:hmg",
+      "Mass": 0.13
     }
   ],
   "Turrets": [
@@ -368,6 +390,6 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.7625, 1.0]
+    "CenterOfMassOffset": [0, -0.847392, -1.693984]
   }
 }

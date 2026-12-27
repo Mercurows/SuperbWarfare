@@ -126,7 +126,6 @@ data class AirPhysicsSpec(
     val hasGear: Boolean,
     val gearRotateAngleDeg: Double,
     val gearRetractRatePerS: Double,
-    val gearMassFraction: Float,
     val gearStations: List<GearStationSpec>,
     val skidFeet: List<SkidSpec>,
     val aero: AirCraftAeroSpec,
@@ -134,8 +133,6 @@ data class AirPhysicsSpec(
     val chassisHalfExtents: Vec3,
     /** 最终用于物理树质心对齐的参考偏移（实体地面脚点原点 -> Bullet Base COM）。 */
     val bodyLocalCenter: Vec3,
-    /** 从原始物理参考原点到稳定物理重心的修正偏移量（m），供零件重定基准。 */
-    val comCorrectionFromRaw: Vec3 = Vec3.ZERO,
     /** 飞艇无人自动悬停目标离地高度（m）。 */
     val airshipFloatHeightM: Double = 3.0,
     /** 飞艇倒车极速（m/s）。 */
@@ -153,7 +150,6 @@ data class AirPhysicsSpec(
 data class AirPhysicsOverride(
     @SerialName("WreckYawRateRadPerS") val wreckYawRateRadPerS: Double = -0.85,
     @SerialName("WreckRollRateRadPerS") val wreckRollRateRadPerS: Double = 1.45,
-    @SerialName("ReferenceComFoot") val referenceComFoot: List<Double>? = null,
     @SerialName("WingSpanM") val wingSpanM: Double? = null,
     @SerialName("WingAreaM2") val wingAreaM2: Double? = null,
     @SerialName("StallAngleDeg") val stallAngleDeg: Double? = null,
@@ -168,5 +164,4 @@ data class AirPhysicsOverride(
     @SerialName("MaxPitchRateDegPerS") val maxPitchRateDegPerS: Double? = null,
     @SerialName("HighSpeedPitchFraction") val highSpeedPitchFraction: Double? = null,
     @SerialName("OleoFrequencyHz") val oleoFrequencyHz: Double? = null,
-    @SerialName("GearMassFraction") val gearMassFraction: Float? = null,
 )

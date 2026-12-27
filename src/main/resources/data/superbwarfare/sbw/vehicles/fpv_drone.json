@@ -4,7 +4,8 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.0005
     }
   ],
   "Type": "RC",
@@ -29,7 +30,6 @@
   "CollisionLevel": {
     "Level": 0
   },
-  "Mass": 0.0005,
   "VehicleContainerType": "Empty",
   "MountSlots": [
     {

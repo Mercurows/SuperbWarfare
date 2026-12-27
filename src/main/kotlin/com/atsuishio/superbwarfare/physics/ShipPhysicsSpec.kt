@@ -17,10 +17,6 @@ internal object ShipPhysicsPolicy : NativePhysicsPolicy<ShipPhysicsProfile>({ it
     const val DEFAULT_LAND_FRICTION: Float = 0.75f
     const val DEFAULT_GRAVITY_MPS2: Double = 9.81
 
-    /** 车载主炮塔（如船艏机枪）占整船质量的比例。 */
-    const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
-    const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
-
     override fun build(
         id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
     ) = ShipPhysicsProfile(id, massKg, settings.waterFriction, settings.landFriction)
@@ -166,27 +162,9 @@ internal data class NativeShipPlan(
             if (!mountedMassKg.isFinite() || mountedMassKg < 0f || mountedMassKg >= totalMassKg) return null
             if (!gravityMps2.isFinite() || gravityMps2 <= 0.0) return null
 
-            val hullMassKg = totalMassKg - mountedMassKg
-            if (hullMassKg <= 0f) return null
-
-            val baseHull = NativeHullPlan.fromBindBoxes(hullBoxes, hullMassKg) ?: return null
-            val shiftedMassCenter = Vector3d(baseHull.massCenter).add(centerOfMassOffset)
-            if (!shiftedMassCenter.x.isFinite() || !shiftedMassCenter.y.isFinite() || !shiftedMassCenter.z.isFinite()) {
-                return null
-            }
-            var radius = 0.0
-            for (box in baseHull.boxes) {
-                val reach = box.center.distance(shiftedMassCenter) + box.halfExtents.length()
-                if (!reach.isFinite()) return null
-                if (reach > radius) radius = reach
-            }
-            if (!radius.isFinite() || radius <= 0.0 || abs(radius) > 128.0) return null
-            val hull = NativeHullPlan(
-                boxes = baseHull.boxes,
-                massCenter = shiftedMassCenter,
-                massKg = hullMassKg,
-                boundingRadius = radius,
-            )
+            val hull = NativeHullPlan.fromBindBoxes(hullBoxes, centerOfMassOffset) ?: return null
+            val hullMassKg = hull.massKg
+            if (!massMatches(totalMassKg, hullMassKg + mountedMassKg)) return null
 
             // 按旋转后 OBB 精确 8 顶点计算相对船体 COM 的外包盒，避免斜置盒体或负偏移原点歪曲龙骨高度。
             var minX = Double.POSITIVE_INFINITY

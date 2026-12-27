@@ -5,7 +5,24 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.0168
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.0008
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.0008
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.0008
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 0.0008
     }
   ],
   "Seats": {
@@ -36,7 +53,6 @@
       "ExplosionRadius": 11
     }
   },
-  "Mass": 0.02,
   "AllowFreeCam": true,
   "SendHitParticles": false,
   "DamageModifiers": [
@@ -101,8 +117,8 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0, -0.400608, -0.020789],
     "Air": {
-      "ReferenceComFoot": [0.0, 0.5, 0.0],
       "WingSpanM": 1.28
     }
   }

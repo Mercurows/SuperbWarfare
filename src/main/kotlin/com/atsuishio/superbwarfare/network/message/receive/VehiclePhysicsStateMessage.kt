@@ -33,14 +33,15 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
     val engineRev: Float = 0f,
     /** 0..1 与 `GroundContactMotion.skidGain` 同源的摩擦滑移强度（音效/粒子共用）。 */
     val skidGain: Float = 0f,
-    val mounts: Map<String, ArticulationRenderState> = emptyMap()) : ClientPacketPayload() {
+    val mounts: Map<String, ArticulationRenderState> = emptyMap(),
+    val massCenters: MassCenters? = null) : ClientPacketPayload() {
     @kotlinx.serialization.Transient var receivedNanos: Long = 0
     /** Shape and finiteness of every field; a packet failing this is dropped whole. */
     internal fun isWellFormed(): Boolean = values.size == 13 && values.all { it.isFinite() } &&
         leftSuspension.isFinite() && rightSuspension.isFinite() &&
         wheelValues.size % 7 == 0 && wheelValues.all { it.isFinite() } &&
         tracked?.finite() != false && (tracked == null || tracked.frame == frame) &&
-        mounts.values.all { it.finite() } && articulation?.finite() != false && air?.finite() != false &&
+        massCenters?.finite() != false && mounts.values.all { it.finite() } && articulation?.finite() != false && air?.finite() != false &&
         engineLoad in 0f..1f && engineRev in 0f..1f && skidGain in 0f..1f &&
         (simulationSeconds.isNaN() || simulationSeconds.isFinite())
 
@@ -76,7 +77,7 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
                 },
                 grounded = grounded,
                 tracked = tracked, articulation = articulation, air = air,
-                engineLoad = engineLoad, engineRev = engineRev, mounts = mounts, skidGain = skidGain),
+                engineLoad = engineLoad, engineRev = engineRev, mounts = mounts, skidGain = skidGain, massCenters = massCenters),
             timing, receivedNanos,
             worldEpoch = worldEpoch,
             bodyGeneration = bodyGeneration,
@@ -113,6 +114,6 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
             simulationSeconds = simulationSeconds,
             snapshotSequence = snapshotSequence,
             engineLoad = render.engineLoad,
-            engineRev = render.engineRev, skidGain = render.skidGain, mounts = render.mounts)
+            engineRev = render.engineRev, skidGain = render.skidGain, mounts = render.mounts, massCenters = render.massCenters)
     }
 }

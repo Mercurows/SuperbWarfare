@@ -57,7 +57,17 @@ data class OBBInfo(
     /** 仅轮式车的 WheelLeft/WheelRight：主动轮为 true，从动轮为 false，缺省继承 Physics.WheelDrive。 */
     @SerialName("Driven")
     var driven: Boolean? = null,
+
+    /** Total tonnes across all cubes of this entry. A negative sentinel marks missing data. */
+    @SerialName("Mass")
+    val mass: Double = -1.0,
+
+    /** Optional rigid body binding. Geometry-free entries use the existing physical wheel or joint box. */
+    @SerialName("MassBody")
+    val massBody: String? = null,
 ) {
+    val isBodyReference: Boolean get() = massBody != null && bone == null && size == Vec3.ZERO
+
     /**
      * 与当前生效几何一一对应的可变 [OBB] 实例缓存。
      *

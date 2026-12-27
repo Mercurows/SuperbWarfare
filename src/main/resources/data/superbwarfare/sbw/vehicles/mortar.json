@@ -7,15 +7,25 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "MassBody": "Turret:main",
+      "Mass": 0.004
     },
     {
       "Part": "Body",
-      "Bone": "obb_barrel"
+      "Bone": "obb_barrel",
+      "MassBody": "Barrel:main",
+      "Mass": 0.0008846983
     },
     {
       "Part": "Body",
-      "Bone": "obb_jia"
+      "Bone": "obb_jia",
+      "MassBody": "Barrel:main",
+      "Mass": 0.0001153017
+    },
+    {
+      "MassBody": "Hull",
+      "Mass": 0.045
     }
   ],
   "Weapons": {
@@ -47,7 +57,6 @@
     }
   },
   "EngineType": "Fixed",
-  "Mass": 0.05,
   "Physics": {
     "PreserveEntityAngles": true
   },

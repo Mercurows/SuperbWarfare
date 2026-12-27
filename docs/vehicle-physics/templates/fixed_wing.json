@@ -1,6 +1,5 @@
 {
   "$schema": "../vehicle.schema.json",
-  "Mass": 20,
   "EngineType": "Aircraft",
   "EngineInfo": {
     "EnergyCostRate": 256,
@@ -15,30 +14,15 @@
     "EngineSoundVolume": 0.8
   },
   "OBB": [
-    {
-      "Part": "Body",
-      "Bone": "obb_body"
-    },
-    {
-      "Part": "Body",
-      "Bone": "obb_gear"
-    },
-    {
-      "Part": "Body",
-      "Bone": "obb_gear2"
-    },
-    {
-      "Part": "Body",
-      "Bone": "obb_gear3"
-    },
-    {
-      "Bone": "obb_main_engine",
-      "Part": "MainEngine"
-    },
-    {
-      "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
-    }
+    {"Part": "Body", "Bone": "obb_body", "Mass": 15.782751742},
+    {"Part": "Body", "Bone": "obb_gear", "Mass": 0},
+    {"Part": "Body", "Bone": "obb_gear2", "Mass": 0},
+    {"Part": "Body", "Bone": "obb_gear3", "Mass": 0},
+    {"Bone": "obb_main_engine", "Part": "MainEngine", "Mass": 1.358624129},
+    {"Bone": "obb_sub_engine", "Part": "SubEngine", "Mass": 1.358624129},
+    {"MassBody": "Wheel:0", "Mass": 0.5},
+    {"MassBody": "Wheel:1", "Mass": 0.5},
+    {"MassBody": "Wheel:2", "Mass": 0.5}
   ],
   "Turrets": [
     {
@@ -75,9 +59,9 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0, -0.158716, 0.614829],
     "Model": "FixedWing",
     "Air": {
-      "ReferenceComFoot": [0, 1.78, -0.094],
       "MaxPitchRateDegPerS": 55,
       "HighSpeedPitchFraction": 0.93
     },

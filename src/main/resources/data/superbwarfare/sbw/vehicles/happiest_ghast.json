@@ -7,43 +7,53 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 4
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_0"
+      "Bone": "obb_tentacles_0",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_1"
+      "Bone": "obb_tentacles_1",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_2"
+      "Bone": "obb_tentacles_2",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_3"
+      "Bone": "obb_tentacles_3",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_4"
+      "Bone": "obb_tentacles_4",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_5"
+      "Bone": "obb_tentacles_5",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_6"
+      "Bone": "obb_tentacles_6",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_7"
+      "Bone": "obb_tentacles_7",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_tentacles_8"
+      "Bone": "obb_tentacles_8",
+      "Mass": 0
     }
   ],
   "Seats": [
@@ -317,7 +327,6 @@
     "EngineSoundVolume": 0.3,
     "FloatHeight": 1.0
   },
-  "Mass": 4,
   "HasDecoy": true,
   "SmokeDecoy": false,
   "DamageModifiers": [

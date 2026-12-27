@@ -18,7 +18,7 @@ internal fun Vec3.limited(max: Double): Vec3 = if (lengthSqr() > max * max) norm
 /** Minecraft velocity is blocks/tick; the native world uses metres/second. */
 object VehiclePhysicsUnits {
     const val TICKS_PER_SECOND = 20.0
-    fun massKg(tonnes: Float) = if (tonnes.isFinite()) (tonnes * 1000f).coerceIn(0.1f, 1e8f) else 1000f
+    fun massKg(tonnes: Float) = tonnes * 1000f
     fun velocity(motion: Vec3): Vec3 = motion.scale(TICKS_PER_SECOND)
     fun motion(velocity: Vec3): Vec3 = velocity.scale(1.0 / TICKS_PER_SECOND)
     fun acceleration(deltaMotion: Vec3): Vec3 = deltaMotion.scale(TICKS_PER_SECOND * TICKS_PER_SECOND)

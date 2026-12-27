@@ -27,7 +27,6 @@ import kotlin.math.sqrt
 internal object AirPhysicsPolicy : NativePhysicsPolicy<AirPhysicsProfile>({ it.isAir }) {
     const val DEFAULT_AIRFRAME_FRICTION: Float = 0.45f
     const val DEFAULT_GRAVITY_MPS2: Double = 9.81
-    private const val MIN_DRONE_MASS_KG: Float = 2.0f
 
     fun isDrone(id: String?) = id?.let { VehiclePhysicsRegistry.resolveModel(it) } == VehiclePhysicsModel.DRONE_MULTIBODY
     fun isHelicopter(id: String?) = id?.let { VehiclePhysicsRegistry.resolveModel(it) } == VehiclePhysicsModel.HELICOPTER_MULTIBODY
@@ -37,7 +36,7 @@ internal object AirPhysicsPolicy : NativePhysicsPolicy<AirPhysicsProfile>({ it.i
         id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
     ) = AirPhysicsProfile(
         vehicleId = id,
-        massKg = if (model == VehiclePhysicsModel.DRONE_MULTIBODY) max(massKg, MIN_DRONE_MASS_KG) else massKg,
+        massKg = massKg,
         model = model,
         friction = settings.airframeFriction,
     )
@@ -96,9 +95,6 @@ internal data class NativeAirPlan(
 ) {
     companion object {
         private const val OLEO_DAMPING_RATIO: Double = 0.45
-        private const val MIN_GEAR_WHEEL_MASS_KG: Float = 0.5f
-        private const val MIN_PER_WHEEL_MASS_FRACTION: Float = 0.025f
-        private const val MAX_GEAR_MASS_FRACTION: Float = 0.18f
         // Bullet 60 Hz 弹簧-阻尼稳定性上限：c * dt / m_wheel <= 1.2，避免轻轮/小轮出现周期性阻尼放大振荡。
         private const val MAX_WHEEL_DAMPING_PER_KG: Double = 72.0
 
@@ -108,7 +104,6 @@ internal data class NativeAirPlan(
             hullBoxes: List<NativeHullBox>,
             fallbackHalfWidth: Double,
             fallbackHeight: Double,
-            mountedMassKg: Float = 0f,
             bonePosition: (String) -> Vec3? = { null },
         ): NativeAirPlan? = build(
             profile = profile,
@@ -119,7 +114,7 @@ internal data class NativeAirPlan(
             hullBoxes = hullBoxes,
             fallbackHalfWidth = fallbackHalfWidth,
             fallbackHeight = fallbackHeight,
-            mountedMassKg = mountedMassKg,
+            gearMasses = data.obb.wheelMassesKg(),
             bonePosition = bonePosition,
         )
 
@@ -132,47 +127,14 @@ internal data class NativeAirPlan(
             hullBoxes: List<NativeHullBox>,
             fallbackHalfWidth: Double,
             fallbackHeight: Double,
-            mountedMassKg: Float = 0f,
+            gearMasses: List<Float> = emptyList(),
             bonePosition: (String) -> Vec3? = { null },
         ): NativeAirPlan? {
             if (!profile.massKg.isFinite() || profile.massKg <= 0f) return null
-            if (!mountedMassKg.isFinite() || mountedMassKg < 0f || mountedMassKg >= profile.massKg) return null
-            val availableMassKg = profile.massKg - mountedMassKg
-            if (availableMassKg <= 0f) return null
-
-            val baseHull = NativeHullPlan.fromBindBoxes(hullBoxes, availableMassKg) ?: return null
-            val comOff = settings.centerOfMassOffset
-            val isFixedWingEngine = engineType == EngineType.AIRCRAFT || engineType == EngineType.TOM6
-
-            // 固定翼按 AirVehicleSpecResolver 的基准原点（0, fallbackOriginY, 0）+ comOff 构造原始碰撞件，
-            // 让 ReferenceComFoot、computeSafeComCorrection 与遮轮裁剪与既有标定严格对齐。
-            val rawRefFoot = if (isFixedWingEngine) {
-                Vector3d(comOff.x, fallbackHeight * 0.5 + comOff.y, comOff.z)
-            } else {
-                Vector3d(baseHull.massCenter).add(comOff.x, comOff.y, comOff.z)
-            }
-            if (!rawRefFoot.x.isFinite() || !rawRefFoot.y.isFinite() || !rawRefFoot.z.isFinite()) {
-                return null
-            }
-
-            // 滑撬/支撑点直升机（如 AH-6）：若尾梁将体积质心拖出双滑撬支撑区间，将其拉回滑撬安全区防止停机向后坐地。
-            if (engineType == EngineType.HELICOPTER && wheels.size >= 2) {
-                val resolvedGearPts = wheels.mapNotNull { it.resolvePosition(bonePosition) }
-                if (resolvedGearPts.size >= 2) {
-                    val minZ = resolvedGearPts.minOf { it.z }
-                    val maxZ = resolvedGearPts.maxOf { it.z }
-                    val spanZ = (maxZ - minZ).coerceAtLeast(0.5)
-                    val safeMinZ = minZ + spanZ * 0.22
-                    val safeMaxZ = maxZ - spanZ * 0.22
-                    if (rawRefFoot.z !in safeMinZ..safeMaxZ) {
-                        rawRefFoot.z = (minZ + maxZ) * 0.5
-                    }
-                    val minX = resolvedGearPts.minOf { it.x } * 0.45
-                    val maxX = resolvedGearPts.maxOf { it.x } * 0.45
-                    rawRefFoot.x = rawRefFoot.x.coerceIn(minOf(minX, maxX), maxOf(minX, maxX))
-                }
-            }
-
+            val baseHull = NativeHullPlan.fromBindBoxes(hullBoxes, settings.hullOffset()) ?: return null
+            if (gearMasses.any { it <= 0f || !it.isFinite() } ||
+                !massMatches(profile.massKg, baseHull.massKg + gearMasses.sum())) return null
+            val rawRefFoot = baseHull.massCenter
             val rawParts = baseHull.boxes.map { box ->
                 CollisionPart(
                     center = Vec3(
@@ -214,7 +176,7 @@ internal data class NativeAirPlan(
                     settings = settings,
                     authoredMassKg = profile.massKg,
                     rawHullParts = rawParts,
-                    fallbackOriginY = fallbackHeight * 0.5,
+                    hullCenter = Vec3(rawRefFoot.x, rawRefFoot.y, rawRefFoot.z),
                     hasGear = obj["HasGear"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: true,
                     gearRotateAngleDeg = num("GearRotateAngle", 85.0),
                     pitchSpeed = num("PitchSpeed", 1.0),
@@ -267,30 +229,21 @@ internal data class NativeAirPlan(
                     )
                 }
 
-                val stationCount = airSpec.gearStations.size
-                // 单轮下限取机身可用质量的 2.5%（总起落架质量上限 18%），避免 20t~60t 重型机在 Bullet PGS 下
-                // 出现 60:1~128:1 的悬殊刚体质量比导致小轮滑移震荡，同时严格保持整机总质量守恒。
-                val minTotalGearForStability = (availableMassKg * MIN_PER_WHEEL_MASS_FRACTION * stationCount)
-                    .coerceAtMost(availableMassKg * MAX_GEAR_MASS_FRACTION)
-                val rawGearTotalKg = max(availableMassKg * airSpec.gearMassFraction, minTotalGearForStability).coerceIn(
-                    MIN_GEAR_WHEEL_MASS_KG * stationCount,
-                    availableMassKg * 0.25f,
-                )
-                val perWheelMassKg = (rawGearTotalKg / stationCount.toFloat()).coerceAtLeast(MIN_GEAR_WHEEL_MASS_KG)
-                val totalGearMassKg = perWheelMassKg * stationCount.toFloat()
-                hullMassKg = (availableMassKg - totalGearMassKg).coerceAtLeast(availableMassKg * 0.5f)
+                if (airSpec.gearStations.size != gearMasses.size) return null
+                hullMassKg = baseHull.massKg
                 val gravity = settings.gravity.takeIf { it.isFinite() && it > 0.1 }
                     ?: AirPhysicsPolicy.DEFAULT_GRAVITY_MPS2
                 gearPlans = buildGearWheelPlans(
                     airSpec = airSpec,
-                    totalMassKg = profile.massKg,
-                    perWheelMassKg = perWheelMassKg,
+                    totalMassKg = hullMassKg,
+                    gearMasses = gearMasses,
                     gravity = gravity,
                 )
             } else {
                 finalMassCenter = rawRefFoot
                 finalBoxes = baseHull.boxes
-                hullMassKg = availableMassKg
+                if (gearMasses.isNotEmpty()) return null
+                hullMassKg = baseHull.massKg
                 gearPlans = emptyList()
             }
 
@@ -346,6 +299,7 @@ internal data class NativeAirPlan(
 
             val hull = NativeHullPlan(
                 boxes = finalBoxes,
+                massBoxes = baseHull.boxes,
                 massCenter = finalMassCenter,
                 massKg = hullMassKg,
                 boundingRadius = radius,
@@ -381,7 +335,7 @@ internal data class NativeAirPlan(
         private fun buildGearWheelPlans(
             airSpec: AirPhysicsSpec,
             totalMassKg: Float,
-            perWheelMassKg: Float,
+            gearMasses: List<Float>,
             gravity: Double,
         ): List<NativeGearWheelPlan> {
             val stations = airSpec.gearStations
@@ -405,6 +359,7 @@ internal data class NativeAirPlan(
 
             val omega = 2.0 * PI * airSpec.aero.oleoFrequencyHz.coerceIn(1.6, 4.2)
             return stations.map { st ->
+                val perWheelMassKg = gearMasses[st.index]
                 val staticLoadN = loadByIndex[st.index].coerceAtLeast(totalWeightN * 0.06)
                 val sprungMassKg = (staticLoadN / gravity).coerceAtLeast(0.5)
                 val travelUp = st.travelUp.toFloat().coerceIn(0.05f, 0.45f)
