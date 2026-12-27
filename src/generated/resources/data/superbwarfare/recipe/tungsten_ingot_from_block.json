@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "superbwarfare:tungsten_block"
+      "tag": "c:storage_blocks/tungsten"
     }
   ],
   "result": {

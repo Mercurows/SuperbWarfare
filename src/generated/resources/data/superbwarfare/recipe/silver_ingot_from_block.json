@@ -3,7 +3,7 @@
   "category": "misc",
   "ingredients": [
     {
-      "item": "superbwarfare:silver_block"
+      "tag": "c:storage_blocks/silver"
     }
   ],
   "result": {

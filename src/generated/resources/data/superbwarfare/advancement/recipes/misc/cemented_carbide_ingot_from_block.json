@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "superbwarfare:cemented_carbide_block"
+            "items": "#superbwarfare:storage_blocks/cemented_carbide"
           }
         ]
       },

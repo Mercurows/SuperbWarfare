@@ -5,7 +5,7 @@
       "conditions": {
         "items": [
           {
-            "items": "superbwarfare:silver_block"
+            "items": "#c:storage_blocks/silver"
           }
         ]
       },
