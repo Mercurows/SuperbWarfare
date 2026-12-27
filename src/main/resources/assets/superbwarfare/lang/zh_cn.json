@@ -449,6 +449,7 @@
   "des.superbwarfare.creative_charging_station.charge.success": "成功充能该物品！",
   "des.superbwarfare.creative_charging_station.extract.success": "成功清空该物品的能量！",
   "des.superbwarfare.creative_charging_station.fail": "无法操作该物品！",
+  "block.superbwarfare.nuclear_charging_station": "核能充电站",
   "block.superbwarfare.fumo_25": "FuMO25火控雷达",
   "des.superbwarfare.fumo_25.current_pos": "当前坐标：%1$s",
   "des.superbwarfare.fumo_25.current_target": "目标：%1$s",

@@ -60,6 +60,17 @@ class ModBlockStateProvider(output: PackOutput, exFileHelper: ExistingFileHelper
             ).texture("particle", modLoc("block/creative_charging_station_front"))
         )
         horizontalBlock(
+            ModBlocks.NUCLEAR_CHARGING_STATION.get(), models().cube(
+                "nuclear_charging_station",
+                modLoc("block/nuclear_charging_station_bottom"),
+                modLoc("block/nuclear_charging_station_top"),
+                modLoc("block/nuclear_charging_station_front"),
+                modLoc("block/nuclear_charging_station_side"),
+                modLoc("block/nuclear_charging_station_side"),
+                modLoc("block/nuclear_charging_station_side")
+            ).texture("particle", modLoc("block/nuclear_charging_station_front"))
+        )
+        horizontalBlock(
             ModBlocks.VEHICLE_DEPLOYER.get(), models().cubeBottomTop(
                 "vehicle_deployer", modLoc("block/vehicle_deployer_side"),
                 modLoc("block/vehicle_deployer_bottom"), modLoc("block/vehicle_deployer_top")

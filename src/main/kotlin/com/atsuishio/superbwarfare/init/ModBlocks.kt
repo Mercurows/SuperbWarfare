@@ -54,6 +54,7 @@ object ModBlocks {
     @JvmField val CHARGING_STATION = registerBlock("charging_station") { ChargingStationBlock() }
     @JvmField val WEAPON_REPAIR_STATION = registerBlock("weapon_repair_station") { WeaponRepairStationBlock() }
     @JvmField val CREATIVE_CHARGING_STATION = registerBlock("creative_charging_station") { CreativeChargingStationBlock() }
+    @JvmField val NUCLEAR_CHARGING_STATION = registerBlock("nuclear_charging_station") { NuclearChargingStationBlock() }
     @JvmField val FUMO_25 = registerBlock("fumo_25") { FuMO25Block() }
     @JvmField val SMALL_CONTAINER = registerBlock("small_container") { SmallContainerBlock() }
     @JvmField val VEHICLE_DEPLOYER = registerBlock("vehicle_deployer") { VehicleDeployerBlock() }

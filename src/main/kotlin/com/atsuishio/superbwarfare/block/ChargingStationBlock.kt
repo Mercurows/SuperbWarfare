@@ -75,8 +75,11 @@ open class ChargingStationBlock :
         return RenderShape.MODEL
     }
 
+    protected open val stationType: BlockEntityType<ChargingStationBlockEntity>
+        get() = ModBlockEntities.CHARGING_STATION.get()
+
     override fun newBlockEntity(pPos: BlockPos, pState: BlockState): BlockEntity? {
-        return ChargingStationBlockEntity(pPos, pState)
+        return stationType.create(pPos, pState)
     }
 
     override fun <T : BlockEntity> getTicker(
@@ -87,7 +90,7 @@ open class ChargingStationBlock :
         if (!pLevel.isClientSide) {
             return createTickerHelper(
                 pBlockEntityType,
-                ModBlockEntities.CHARGING_STATION.get(),
+                stationType,
                 ChargingStationBlockEntity::serverTick
             )
         }
@@ -150,7 +153,7 @@ open class ChargingStationBlock :
         player: Player
     ): ItemStack {
         val itemstack = super.getCloneItemStack(state, target, level, pos, player)
-        level.getBlockEntity(pos, ModBlockEntities.CHARGING_STATION.get())
+        level.getBlockEntity(pos, stationType)
             .ifPresent { blockEntity ->
                 blockEntity.saveToItem(itemstack, level.registryAccess())
             }

@@ -28,6 +28,14 @@ object ModRecipes {
     ): DeferredHolder<RecipeSerializer<*>, T> = RECIPE_SERIALIZERS.register(name, Supplier { serializer() })
 
     @JvmField
+    val NUCLEAR_CHARGING_SERIALIZER = register("nuclear_charging_station") { NuclearChargingRecipe.Serializer }
+
+    @JvmField
+    val NUCLEAR_CHARGING_TYPE = RECIPE_TYPES.register("nuclear_charging_station", Supplier {
+        RecipeType.simple<NuclearChargingRecipe>(Mod.loc("nuclear_charging_station"))
+    })
+
+    @JvmField
     val POTION_MORTAR_SHELL_SERIALIZER =
         register("potion_mortar_shell") {
             SimpleCraftingRecipeSerializer(::PotionMortarShellRecipe)

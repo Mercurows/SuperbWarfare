@@ -1,0 +1,9 @@
+{
+  "type": "superbwarfare:nuclear_charging_station",
+  "count": 1,
+  "duration": 6000,
+  "energy": 65536,
+  "ingredient": {
+    "item": "superbwarfare:yellow_cake"
+  }
+}

@@ -104,6 +104,12 @@ class ModBlockLootProvider(val provider: HolderLookup.Provider) :
                 listOf(ModDataComponents.ENERGY.get())
             )
         )
+        this.add(
+            ModBlocks.NUCLEAR_CHARGING_STATION.get(), createCopyComponentsDrops(
+                ModBlocks.NUCLEAR_CHARGING_STATION.get(),
+                listOf(ModDataComponents.ENERGY.get())
+            )
+        )
         this.add(ModBlocks.GALENA_ORE.get(), this.createOreDrop(ModBlocks.GALENA_ORE.get(), ModItems.GALENA.get()))
         this.add(
             ModBlocks.SCHEELITE_ORE.get(),

@@ -16,8 +16,11 @@ import net.neoforged.api.distmarker.OnlyIn
 import java.util.*
 
 @OnlyIn(Dist.CLIENT)
-class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Inventory, pTitle: Component) :
-    AbstractContainerScreen<ChargingStationMenu>(pMenu, pPlayerInventory, pTitle) {
+open class ChargingStationScreen<T : ChargingStationMenu>(pMenu: T, pPlayerInventory: Inventory, pTitle: Component) :
+    AbstractContainerScreen<T>(pMenu, pPlayerInventory, pTitle) {
+    protected open val capacity get() = ChargingStationBlockEntity.MAX_ENERGY
+    protected open val texture get() = TEXTURE
+
     init {
         imageWidth = 176
         imageHeight = 166
@@ -26,7 +29,7 @@ class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Invent
     override fun renderBg(pGuiGraphics: GuiGraphics, pPartialTick: Float, pMouseX: Int, pMouseY: Int) {
         val i = (this.width - this.imageWidth) / 2
         val j = (this.height - this.imageHeight) / 2
-        pGuiGraphics.blit(TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight)
+        pGuiGraphics.blit(texture, i, j, 0, 0, this.imageWidth, this.imageHeight)
 
         val fuelTick = this.menu.fuelTick
         var maxFuelTick = this.menu.maxFuelTick
@@ -39,7 +42,7 @@ class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Invent
         // Fuel
         val fuelRate = fuelTick.toFloat() / maxFuelTick.toFloat()
         pGuiGraphics.blit(
-            TEXTURE,
+            texture,
             i + 45,
             j + 51 - (13 * fuelRate).toInt(),
             177,
@@ -49,9 +52,9 @@ class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Invent
         )
 
         // Energy
-        val energyRate = energy.toFloat() / ChargingStationBlockEntity.MAX_ENERGY.toFloat()
+        val energyRate = energy.toFloat() / capacity.toFloat()
         pGuiGraphics.blit(
-            TEXTURE, i + 80, j + 70 - (54 * energyRate).toInt(),
+            texture, i + 80, j + 70 - (54 * energyRate).toInt(),
             177, 17, 16, (54 * energyRate).toInt()
         )
     }
@@ -72,7 +75,7 @@ class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Invent
         tooltip.add(
             Component.translatable(
                 "des.superbwarfare.charging_station.energy", this.menu.energy,
-                ChargingStationBlockEntity.MAX_ENERGY
+                capacity
             )
         )
 
@@ -116,6 +119,6 @@ class ChargingStationScreen(pMenu: ChargingStationMenu, pPlayerInventory: Invent
     }
 
     companion object {
-        private val TEXTURE = loc("textures/gui/charging_station.png")
+        val TEXTURE = loc("textures/gui/charging_station.png")
     }
 }

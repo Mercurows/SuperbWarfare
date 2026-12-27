@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": {
+      "tag": "c:storage_blocks/lead"
+    },
+    "b": {
+      "item": "superbwarfare:large_battery_pack"
+    },
+    "c": {
+      "item": "superbwarfare:charging_station"
+    },
+    "d": {
+      "item": "minecraft:water_bucket"
+    }
+  },
+  "pattern": [
+    "ada",
+    "bcb",
+    "aaa"
+  ],
+  "result": {
+    "count": 1,
+    "id": "superbwarfare:nuclear_charging_station"
+  }
+}

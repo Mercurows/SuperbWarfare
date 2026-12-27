@@ -36,6 +36,10 @@ object ModMenuTypes {
         register("reforging_table_menu") { windowId, inv, _ -> ReforgingTableMenu(windowId, inv) }
 
     @JvmField
+    val NUCLEAR_CHARGING_STATION_MENU =
+        register("nuclear_charging_station_menu") { windowId, inv, _ -> NuclearChargingStationMenu(windowId, inv) }
+
+    @JvmField
     val CHARGING_STATION_MENU =
         register("charging_station_menu") { windowId, inv, _ -> ChargingStationMenu(windowId, inv) }
 

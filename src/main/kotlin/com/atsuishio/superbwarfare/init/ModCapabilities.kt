@@ -19,25 +19,27 @@ object ModCapabilities {
     @SubscribeEvent
     fun registerCapabilities(event: RegisterCapabilitiesEvent) {
         // 充电站
-        event.registerBlockEntity(
-            Capabilities.EnergyStorage.BLOCK, ModBlockEntities.CHARGING_STATION.value()
-        ) { obj, side -> obj.getEnergyStorage(side) }
+        for (station in listOf(ModBlockEntities.CHARGING_STATION.value(), ModBlockEntities.NUCLEAR_CHARGING_STATION.value())) {
+            event.registerBlockEntity(
+                Capabilities.EnergyStorage.BLOCK, station
+            ) { obj, side -> obj.getEnergyStorage(side) }
 
-        event.registerBlockEntity(
-            Capabilities.ItemHandler.BLOCK, ModBlockEntities.CHARGING_STATION.value()
-        ) { obj, context ->
-            if (context == null || obj.isRemoved) return@registerBlockEntity null
+            event.registerBlockEntity(
+                Capabilities.ItemHandler.BLOCK, station
+            ) { obj, context ->
+                if (context == null || obj.isRemoved) return@registerBlockEntity null
 
-            val itemHandlers = arrayOf(
-                SidedInvWrapper(obj, Direction.UP),
-                SidedInvWrapper(obj, Direction.DOWN),
-                SidedInvWrapper(obj, Direction.NORTH),
-            )
+                val itemHandlers = arrayOf(
+                    SidedInvWrapper(obj, Direction.UP),
+                    SidedInvWrapper(obj, Direction.DOWN),
+                    SidedInvWrapper(obj, Direction.NORTH),
+                )
 
-            when (context) {
-                Direction.UP -> itemHandlers[0]
-                Direction.DOWN -> itemHandlers[1]
-                else -> itemHandlers[2]
+                when (context) {
+                    Direction.UP -> itemHandlers[0]
+                    Direction.DOWN -> itemHandlers[1]
+                    else -> itemHandlers[2]
+                }
             }
         }
 
