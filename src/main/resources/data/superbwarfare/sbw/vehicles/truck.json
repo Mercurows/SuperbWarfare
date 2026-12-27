@@ -35,11 +35,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        5
-      ],
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -52,11 +48,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        1,
-        5
-      ],
+      "ThirdPersonCameraPos": [0, 1, 5],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -73,8 +65,6 @@
   "EngineInfo": {
     "Buoyancy": 0,
     "EnergyCostRate": 64,
-    "WheelRotSpeed": 0.833,
-    "WheelDifferential": 0.5,
     "MaxForwardSpeedRate": 1.25,
     "MaxBackwardSpeedRate": 0.75,
     "Increment": 0.01,
@@ -126,58 +116,24 @@
   "CollisionLevel": {
     "Level": 4,
     "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0.15,
-        0.09,
-        false
-      ],
-      [
-        1,
-        0.3,
-        false
-      ]
+      [0, 0, true],
+      [0, 0, true],
+      [0.15, 0.09, false],
+      [1, 0.3, false]
     ]
   },
   "EngineSound": "superbwarfare:truck_engine",
   "HornSound": "superbwarfare:truck_horn",
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.525,
-      0.71875
-    ],
+    "CenterOfMassOffset": [0.0, -0.525, 0.71875],
     "Transmission": {
       "DriveKind": "Wheeled",
       "EnginePowerKw": 4600.0,
       "IdleRpm": 650.0,
       "PeakTorqueRpm": 1350.0,
       "RedlineRpm": 2200.0,
-      "ForwardGears": [
-        6.2,
-        4.45,
-        3.2,
-        2.3,
-        1.68,
-        1.25,
-        0.96
-      ],
-      "ReverseGears": [
-        3.5,
-        1.46
-      ],
+      "ForwardGears": [6.2, 4.45, 3.2, 2.3, 1.68, 1.25, 0.96],
+      "ReverseGears": [3.5, 1.46],
       "Efficiency": 0.9,
       "TorqueConverterRatio": 1.85,
       "MaxForwardSpeedMps": 28.5,

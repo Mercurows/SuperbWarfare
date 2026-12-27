@@ -1,11 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
-import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
-import com.atsuishio.superbwarfare.physics.ground.ResolvedCornerSuspension
-import com.atsuishio.superbwarfare.physics.ground.ResolvedGroundTransmissionSpec
+import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.tracked.TrackSideDefinition
 import com.atsuishio.superbwarfare.physics.tracked.TrackWheelRole
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
@@ -319,7 +315,7 @@ internal data class NativeTrackedPlan(
                 .average()
                 .takeIf { it.isFinite() && it > 0.1 } ?: 0.42
 
-            val maxFwdDefault = trackedDef.drivetrain.maxSpeed.takeIf { it.isFinite() && it > 2.0 } ?: 18.0
+            val maxFwdDefault = 15.6
             val transmissionSpec = GroundTransmissionResolver.resolve(
                 config = settings.transmission,
                 vehicleMassKg = totalMassKg.toDouble(),
@@ -334,7 +330,6 @@ internal data class NativeTrackedPlan(
                 ?.coerceAtMost(2.0f) ?: DEFAULT_HULL_FRICTION
             val trackFriction = DEFAULT_TRACK_FRICTION
             val pivotSpeedMps = (settings.transmission?.pivotSpeedMps?.takeIf { it.isFinite() && it > 0.5 }
-                ?: trackedDef.drivetrain.pivotSpeedMps?.takeIf { it.isFinite() && it > 0.5 }
                 ?: 4.2).coerceIn(2.0, 9.0)
 
             return NativeTrackedPlan(

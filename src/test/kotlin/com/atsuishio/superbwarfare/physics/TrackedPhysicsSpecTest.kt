@@ -1,24 +1,12 @@
 package com.atsuishio.superbwarfare.physics
 
-import com.atsuishio.superbwarfare.physics.tracked.BedrockModelGeometry
-import com.atsuishio.superbwarfare.physics.tracked.TrackSideDefinition
-import com.atsuishio.superbwarfare.physics.tracked.TrackWheelRole
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltCircle
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltLoopSolver
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltLoopSpec
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltObstacles
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltPoint
-import com.atsuishio.superbwarfare.physics.tracked.belt.BeltVisualBuilder
+import com.atsuishio.superbwarfare.physics.tracked.*
+import com.atsuishio.superbwarfare.physics.tracked.belt.*
 import com.google.gson.JsonParser
+import kotlinx.serialization.json.Json
 import org.joml.Quaterniond
 import org.joml.Vector3d
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import kotlin.math.PI
 import kotlin.math.abs
@@ -86,11 +74,15 @@ class TrackedPhysicsSpecTest {
             val rootObj = JsonParser.parseString(jsonText!!).asJsonObject
             assertEquals(spec.massTonnes, rootObj.get("Mass").asFloat, 1e-3f, "${spec.id} authored mass mismatch")
 
+            val physics = rootObj.getAsJsonObject("Physics")
+            val settings = Json.decodeFromString(VehiclePhysicsSettings.serializer(), physics.toString())
+            val transmission = physics.getAsJsonObject("Transmission")
             val def = TrackedVehicleDefinitions.decodeDefinition(jsonText)
             assertNotNull(def, "${spec.id} Physics.Tracked definition must decode")
             val modelText = TrackedVehicleDefinitions.resolveResource(TrackedVehicleDefinitions.modelPath(def!!))
             assertNotNull(modelText, "${spec.id} geo model must exist")
             val geo = BedrockModelGeometry.parse(modelText!!)
+            TrackedModelMarkers.prepareRenderModel(JsonParser.parseString(modelText).asJsonObject, def)
 
             val profile = TrackedPhysicsPolicy.profileFor(spec.id, spec.massTonnes)!!
             val leftBones = extractSideBonesFromGeo(def, def.left, geo)
@@ -126,6 +118,7 @@ class TrackedPhysicsSpecTest {
             val plan = NativeTrackedPlan.build(
                 profile = profile,
                 trackedDef = def,
+                settings = settings,
                 hullBoxes = hullBoxes,
                 leftBones = leftBones,
                 rightBones = rightBones,
@@ -135,6 +128,9 @@ class TrackedPhysicsSpecTest {
             )
             assertNotNull(plan, "${spec.id} NativeTrackedPlan must build")
             val p = plan!!
+            assertEquals(transmission.get("MaxForwardSpeedMps").asDouble, p.transmissionSpec.maxForwardSpeedMps, 1e-6)
+            assertEquals(transmission.get("MaxReverseSpeedMps").asDouble, p.transmissionSpec.maxReverseSpeedMps, 1e-6)
+            assertEquals(transmission.get("PivotSpeedMps").asDouble, p.pivotSpeedMps, 1e-6)
 
             assertEquals(spec.totalWheels, p.allWheels.size, "${spec.id} total wheels")
             assertEquals(1 + spec.totalWheels, p.bodyCount, "${spec.id} drive+hull bodyCount")

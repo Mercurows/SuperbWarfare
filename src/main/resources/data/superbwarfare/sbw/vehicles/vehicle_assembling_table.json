@@ -9,11 +9,7 @@
     }
   ],
   "Seats": {
-    "ThirdPersonCameraPos": [
-      0,
-      0,
-      1.5
-    ],
+    "ThirdPersonCameraPos": [0, 0, 1.5],
     "IsEnclosed": true,
     "Position": "seat_1",
     "MinPitch": -60,
@@ -45,60 +41,33 @@
   "Wheels": [
     {
       "Side": "Left",
-      "Position": [
-        1,
-        0.22,
-        1
-      ],
+      "Position": [1, 0.22, 1],
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Right",
-      "Position": [
-        -1,
-        0.22,
-        1
-      ],
+      "Position": [-1, 0.22, 1],
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Left",
-      "Position": [
-        1,
-        0.22,
-        -1
-      ],
+      "Position": [1, 0.22, -1],
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Right",
-      "Position": [
-        -1,
-        0.22,
-        -1
-      ],
+      "Position": [-1, 0.22, -1],
       "Radius": 0.22,
       "Width": 0.12
     }
   ],
   "Physics": {
     "CanJump": true,
-    "FallbackHullSize": [
-      0.92,
-      0.74,
-      0.92
-    ],
-    "FallbackHullCenter": [
-      0.0,
-      1.06,
-      0.0
-    ],
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
+    "FallbackHullSize": [0.92, 0.74, 0.92],
+    "FallbackHullCenter": [0.0, 1.06, 0.0],
     "Model": "Wheeled",
     "RigidSuspension": true
   }

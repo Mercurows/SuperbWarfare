@@ -4,15 +4,9 @@ import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.physics.ArticulationRenderState
-import com.atsuishio.superbwarfare.physics.DerivedBarrelRecoil
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.physics.VehiclePhysicsRenderState
-import com.atsuishio.superbwarfare.physics.WeaponBallisticsInput
-import com.atsuishio.superbwarfare.physics.WeaponRecoilFormula
+import com.atsuishio.superbwarfare.physics.*
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.Vec3
 import org.jetbrains.annotations.ApiStatus
@@ -172,11 +166,10 @@ object VehiclePhysicsApi {
         maxStrokeM = maxStrokeM,
     )
 
-    /** 清理已缓存的履带编译规格与空载覆写（附属模组动态重载或替换资源后可调用）。 */
+    /** 清理已缓存的航空物理规格（附属模组动态重载或替换资源后可调用）。 */
     @JvmStatic
     @JvmOverloads
     fun invalidateCaches(vehicleId: String? = null) {
-        TrackedVehicleDefinitions.invalidate(vehicleId)
         AirVehicleSpecResolver.invalidate(vehicleId)
     }
 }

@@ -31,11 +31,7 @@
   ],
   "Seats": [
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Position": "seat_1",
       "RotateWithVehicle": true,
@@ -48,11 +44,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "IsEnclosed": true,
       "Position": "seat_2",
       "RotateWithVehicle": true,
@@ -65,11 +57,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_3",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -79,11 +67,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_4",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -93,11 +77,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_5",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -107,11 +87,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_6",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -121,11 +97,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_7",
       "RotateWithVehicle": true,
       "MinYaw": -70,
@@ -138,11 +110,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_8",
       "RotateWithVehicle": true,
       "MinYaw": -80,
@@ -156,8 +124,6 @@
   "EngineInfo": {
     "Buoyancy": 0,
     "EnergyCostRate": 32,
-    "WheelRotSpeed": 1.1,
-    "WheelDifferential": 0.5,
     "MaxForwardSpeedRate": 1.48,
     "MaxBackwardSpeedRate": 1.1,
     "Increment": 0.024,
@@ -208,47 +174,22 @@
   "CollisionLevel": {
     "Level": 2,
     "PowerLimits": [
-      [
-        0,
-        0,
-        true
-      ],
-      [
-        0,
-        0,
-        true
-      ]
+      [0, 0, true],
+      [0, 0, true]
     ]
   },
   "EngineSound": "superbwarfare:sodayo_pick_up_engine",
   "HornSound": "superbwarfare:car_horn",
   "Physics": {
-    "BulletRamps": {
-      "MaxRun": 3.0
-    },
-    "CenterOfMassOffset": [
-      0.0,
-      -0.481,
-      0.563
-    ],
+    "CenterOfMassOffset": [0.0, -0.481, 0.563],
     "Transmission": {
       "DriveKind": "Wheeled",
       "EnginePowerKw": 280.0,
       "IdleRpm": 750.0,
       "PeakTorqueRpm": 2400.0,
       "RedlineRpm": 5400.0,
-      "ForwardGears": [
-        4.2,
-        2.65,
-        1.8,
-        1.3,
-        1.0,
-        0.78
-      ],
-      "ReverseGears": [
-        2.8,
-        1.15
-      ],
+      "ForwardGears": [4.2, 2.65, 1.8, 1.3, 1.0, 0.78],
+      "ReverseGears": [2.8, 1.15],
       "Efficiency": 0.9,
       "TorqueConverterRatio": 1.55,
       "MaxForwardSpeedMps": 33.0,

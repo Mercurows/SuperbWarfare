@@ -31,11 +31,7 @@
       }
     },
     {
-      "ThirdPersonCameraPos": [
-        0,
-        0.5,
-        3
-      ],
+      "ThirdPersonCameraPos": [0, 0.5, 3],
       "Position": "seat_2",
       "RotateWithVehicle": true,
       "CanRotateHead": false,

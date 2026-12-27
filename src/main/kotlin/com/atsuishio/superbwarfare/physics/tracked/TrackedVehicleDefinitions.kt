@@ -11,12 +11,6 @@ import java.nio.file.Files
 /**
  * Read-only tracked definition loader retained for client model preparation
  * (wheel-reference and legacy track-band marker stripping).
- *
- * M0 removed the old compiled tracked runtime and its compiler. Definition
- * decoding stays pure and is still usable by datapack/resource reloads.
- *
- * MIGRATION-TODO(TRACK-01): add the new compiled/native topology here when B6
- * reintroduces tracked running gear. No runtime spec is produced in M0.
  */
 object TrackedVehicleDefinitions {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -63,13 +57,6 @@ object TrackedVehicleDefinitions {
         val text = loader(definitionPath(vehicleId)) ?: return null
         return runCatching { decodeDefinition(text) }.getOrNull()
     }
-
-    /**
-     * Cache invalidation hook for the public API/data reload. M0 has no compiled
-     * tracked cache; kept so reload callers do not need a migration special case.
-     */
-    @Suppress("UNUSED_PARAMETER")
-    fun invalidate(vehicleId: String? = null) = Unit
 
     /**
      * Multi-source resource read: class loader first, then loaded mod archives,

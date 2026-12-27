@@ -17,7 +17,6 @@ import com.atsuishio.superbwarfare.data.vehicle.VehicleMountDefinition
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkin
 import com.atsuishio.superbwarfare.data.vehicle_skin.VehicleSkinData
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
-import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import com.atsuishio.superbwarfare.resource.gun.DefaultGunResource
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.resource.vehicle.DefaultVehicleResource
@@ -45,7 +44,6 @@ object CustomData {
         // Live entities hold a strong VehicleData reference. Invalidate their computed
         // definitions too, rather than detaching those instances from the weak cache.
         VehicleData.dataCache.asMap().values.forEach { it.update() }
-        TrackedVehicleDefinitions.invalidate()
         AirVehicleSpecResolver.invalidate()
     }
 
