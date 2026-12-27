@@ -1,29 +1,41 @@
-#version 150
+#version 330 core
 
-uniform sampler2D SceneColor;
-uniform sampler2D SceneDepth;
-uniform sampler2D WorldDepth;
-uniform mat4 InverseProjection;
-uniform mat4 Projection;
-uniform mat4 View;
-uniform vec2 TexelSize;
-uniform int ShaderPackMode;
-uniform int Pass;
-uniform vec3 LightPosition;
-uniform vec3 LightDirection;
-uniform float LightRadius;
-uniform float LightStrength;
-uniform vec2 LightCone;
-uniform vec3 LightColor;
-// x = 近端光柱的长度，y = 方块遮挡过渡后的灯头可见度。
-uniform vec2 FlashlightEffect;
-in vec2 texCoord;
+uniform sampler2D SurfaceColor;
+uniform sampler2D SceneDepthSampler;
+uniform sampler2D IrisDepth;
+uniform sampler2D LightData;
+mat4 InverseProjection, InverseView, Projection, View;
+vec4 Frame, positionRadius, directionStrength, colorShadow, coneMaskFlash;
+ivec2 vehicleRange;
+int blockGrid;
+vec2 FlashlightEffect, texCoord;
 out vec4 fragColor;
 
-vec3 viewPosition(vec2 uv, float depth) {
-    vec4 p = InverseProjection * vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
-    return p.xyz / p.w;
+#define TexelSize Frame.xy
+#define LightPosition positionRadius.xyz
+#define LightRadius positionRadius.w
+#define LightDirection directionStrength.xyz
+#define LightStrength directionStrength.w
+#define LightColor colorShadow.rgb
+#define LightShadow colorShadow.w
+#define LightCone coneMaskFlash.xy
+#define LightSelfMask coneMaskFlash.z
+#define MuzzleFlash int(coneMaskFlash.w)
+
+vec4 field(int i) { return texelFetch(LightData, ivec2(i, 0), 0); }
+mat4 matrixAt(int i) { return mat4(field(i), field(i+1), field(i+2), field(i+3)); }
+vec4 vehicleRow(int row) { return field(33 + 65 * 7 + row); }
+float irisDepth(vec2 uv) {
+    ivec2 size = textureSize(IrisDepth, 0);
+    return texelFetch(IrisDepth, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).r;
 }
+float surfaceDepth(vec2 uv) {
+    if (Frame.z > 0.5 && Frame.w < 0.5) return irisDepth(uv);
+    ivec2 size = textureSize(SceneDepthSampler, 0);
+    return texelFetch(SceneDepthSampler, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).r;
+}
+
+#moj_import <superbwarfare:dynamic_light_surface.glsl>
 
 // 先求视线在有限光锥内的区间，再在有效区间内采样。远处较窄的光束也不会漏采。
 vec2 beamInterval(vec3 ray, vec3 lightView, vec3 lightAxis, float sceneDistance) {
@@ -112,7 +124,7 @@ float flareDepthVisibility(vec2 center, float lightZ) {
             float weight = weights.x * weights.y;
             vec2 uv = (nearest + offset + 0.5) * TexelSize;
             if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
-                float depth = texture(WorldDepth, uv).r;
+                float depth = surfaceDepth(uv);
                 float gap = depth < 0.999999 ? viewPosition(uv, depth).z - lightZ : 0.0;
                 visible += weight * (1.0 - smoothstep(0.25, 0.55, gap));
             } else {
@@ -151,20 +163,7 @@ vec3 flashlightFlare(vec3 lightView, float face) {
     return mix(tint * glare, vec3(1.0), white) * visibility * smoothstep(0.0, 0.35, face);
 }
 
-void main() {
-    if (Pass == 2) {
-        fragColor = vec4(texture(SceneColor, texCoord).rgb, 0.0);
-        return;
-    }
-    if (LightStrength <= 0.0) discard;
-    float depth = texture(WorldDepth, texCoord).r;
-    bool hasSurface = depth < 0.999999;
-    // Iris hands use a different projection and are lit through their own material shader.
-    if (ShaderPackMode != 0 && texture(SceneDepth, texCoord).r + 0.000001 < depth) discard;
-
-    vec3 lightView = (View * vec4(LightPosition, 1.0)).xyz;
-    vec3 scene = texture(SceneColor, texCoord).rgb;
-    vec3 p = hasSurface ? viewPosition(texCoord, depth) : vec3(0.0);
+vec3 flashlight(vec3 lightView, vec3 p, bool hasSurface) {
     // 投影矩阵也可能包含视角摇晃的平移。用它还原视线的真实起点。
     vec4 eyePoint = InverseProjection * vec4(0.0, 0.0, 1.0, 0.0);
     vec3 eye = eyePoint.xyz / eyePoint.w;
@@ -178,8 +177,50 @@ void main() {
     float beam = beamFacing > 0.0 ? flashlightBeam(eye, ray, lightView, lightAxis, sceneDistance) * beamFacing : 0.0;
     vec3 scatter = mix(LightColor, vec3(0.72, 0.86, 1.0), 0.42) * beam;
     vec3 glare = flashlightFlare(lightView, face);
-    vec3 light = scatter + (vec3(1.0) - scatter) * glare;
-    if (max(light.r, max(light.g, light.b)) <= 0.0) discard;
-    vec3 headroom = vec3(1.0) - clamp(scene, vec3(0.0), vec3(1.0));
-    fragColor = vec4(light * headroom, 0.0);
+    return scatter + (vec3(1.0) - scatter) * glare;
+}
+
+void main() {
+    vec4 header = field(0);
+    vec2 pixelSize = 1.0 / vec2(textureSize(SceneDepthSampler, 0));
+    texCoord = gl_FragCoord.xy * pixelSize;
+    float depth = texture(SceneDepthSampler, texCoord).r;
+    float world = header.y > 0.5 ? irisDepth(texCoord) : depth;
+    bool hand = depth + 0.000001 < world;
+    Frame = vec4(pixelSize, header.y, hand ? 1.0 : 0.0);
+    if (!hand) depth = world;
+    int m = hand ? 17 : 1;
+    InverseProjection = matrixAt(m);
+    InverseView = matrixAt(m + 4);
+    Projection = matrixAt(m + 8);
+    View = matrixAt(m + 12);
+    bool surface = depth < 0.999999;
+    vec3 p = surface ? viewPosition(texCoord, depth) : vec3(0.0);
+    if (hand && !(p.z < 0.0)) discard;
+    vec3 scene = texelFetch(SurfaceColor, ivec2(gl_FragCoord.xy), 0).rgb;
+    vec3 light = vec3(0.0), glare = vec3(0.0);
+    for (int i = 0; i < min(65, int(header.x)); ++i) {
+        int base = 33 + i * 7;
+        vec4 bounds = field(base + 4);
+        if (any(lessThan(gl_FragCoord.xy, bounds.xy)) || any(greaterThanEqual(gl_FragCoord.xy, bounds.zw))) continue;
+        vec4 meta = field(base + 5);
+        if ((meta.z > 0.5) != hand) continue;
+        FlashlightEffect = field(base + 6).xy;
+        bool beam = FlashlightEffect.x > 0.0 || FlashlightEffect.y > 0.0;
+        if (!surface && !beam) continue;
+        positionRadius = field(base);
+        directionStrength = field(base + 1);
+        colorShadow = field(base + 2);
+        coneMaskFlash = field(base + 3);
+        vehicleRange = ivec2(meta.xy);
+        blockGrid = int(meta.w);
+        vec3 center = (View * vec4(LightPosition, 1.0)).xyz;
+        if (surface) light += surfaceLighting(p, center, scene, LightCone.y > LightCone.x);
+        if (beam) glare = max(glare, flashlight(center, p, surface));
+    }
+    // Compress overlapping flashes together instead of clipping each RGB channel to white.
+    light /= 1.0 + 0.6 * max(light.r, max(light.g, light.b));
+    vec3 lit = light + glare * (1.0 - clamp(light, 0.0, 1.0));
+    if (max(lit.r, max(lit.g, lit.b)) <= 0.0) discard;
+    fragColor = vec4(lit * (1.0 - clamp(scene, 0.0, 1.0)), 1.0);
 }

@@ -59,11 +59,14 @@ object VehicleLightingHandler {
         val dir = shootVec.normalize()
         val muzzlePos = shootPos.add(dir.scale(0.5))
         val strength = (maxLevel / 15f).coerceIn(0.35f, 2f)
-        val radius = (6f + maxLevel * 0.45f).coerceIn(6f, 16f)
+        val radius = (5.5f + maxLevel * 0.40f).coerceIn(5.5f, 13.5f)
         WorldLightHandler.put(
             FlashKey(vehicle, event.index), muzzlePos, Vec3.ZERO,
             strength = strength, radius = radius, durationTicks = duration,
-            color = MuzzleFlashHelper.lightColor(gunData), follow = vehicle,
+            color = MuzzleFlashHelper.lightColor(gunData),
+            shadowThickness = 0.75f,
+            follow = vehicle,
+            muzzleFlash = true,
         )
     }
 
@@ -100,7 +103,7 @@ object VehicleLightingHandler {
                 WorldLightHandler.put(
                     "vehicle_cook_${turret.def.id}_${vehicle.id}", burnPos, Vec3.ZERO,
                     (maxLvlA / 15f).coerceIn(0.2f, 1f), 3.2f, durationTicks = 3,
-                    color = WorldLightHandler.warmColor(), follow = vehicle,
+                    color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = vehicle, muzzleFlash = true,
                 )
             }
 
@@ -110,7 +113,7 @@ object VehicleLightingHandler {
             WorldLightHandler.put(
                 "vehicle_cook_b_${vehicle.id}", hatchPos, Vec3.ZERO,
                 (maxLvlB / 15f).coerceIn(0.2f, 1f), 2.6f, durationTicks = 3,
-                color = WorldLightHandler.warmColor(), follow = vehicle,
+                color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = vehicle, muzzleFlash = true,
             )
 
             // 车体下方泄漏燃油
@@ -119,7 +122,7 @@ object VehicleLightingHandler {
             WorldLightHandler.put(
                 "vehicle_cook_c_${vehicle.id}", groundPos, Vec3.ZERO,
                 (maxLvlC / 15f).coerceIn(0.15f, 1f), 2.0f, durationTicks = 3,
-                color = WorldLightHandler.warmColor(), follow = vehicle,
+                color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = vehicle, muzzleFlash = true,
             )
             return
         }
@@ -138,7 +141,7 @@ object VehicleLightingHandler {
                 WorldLightHandler.put(
                     "vehicle_wreck_${vehicle.id}", pos, Vec3.ZERO,
                     (maxLvl / 15f).coerceIn(0.1f, 1f), 2.8f, durationTicks = 6,
-                    color = WorldLightHandler.warmColor(), follow = vehicle,
+                    color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = vehicle, muzzleFlash = true,
                 )
             }
             return
@@ -152,7 +155,7 @@ object VehicleLightingHandler {
             WorldLightHandler.put(
                 "vehicle_engine_fire_${vehicle.id}", enginePos, Vec3.ZERO,
                 (6 / 15f).coerceIn(0.05f, 1f), 2.2f, durationTicks = 5,
-                color = WorldLightHandler.warmColor(), follow = vehicle,
+                color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = vehicle, muzzleFlash = true,
             )
         }
     }
@@ -176,7 +179,7 @@ object VehicleLightingHandler {
         WorldLightHandler.put(
             "turret_wreck_${wreck.id}", pos, Vec3.ZERO,
             (maxLvl / 15f).coerceIn(0.05f, 1f), 2.4f, durationTicks = 4,
-            color = WorldLightHandler.warmColor(), follow = wreck,
+            color = WorldLightHandler.warmColor(), shadowThickness = 0f, follow = wreck, muzzleFlash = true,
         )
     }
 

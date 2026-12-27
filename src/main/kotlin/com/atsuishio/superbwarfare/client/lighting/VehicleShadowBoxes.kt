@@ -18,7 +18,13 @@ internal object VehicleShadowBoxes {
         val offset = Vector3d()
         val rows = FloatArray(MAX_BOXES * FLOATS_PER_BOX)
         var used = 0
-        val boxes = vehicle.getOBBs().sortedByDescending { it.extents.x * it.extents.y * it.extents.z }
+        val rawBoxes = vehicle.getOBBs()
+        if (rawBoxes.isEmpty()) return null
+        val boxes = if (rawBoxes.size > MAX_BOXES) {
+            rawBoxes.sortedByDescending { it.extents.x * it.extents.y * it.extents.z }
+        } else {
+            rawBoxes
+        }
         for (box in boxes) {
             val size = box.extents
             if (minOf(size.x, size.y, size.z) < 0.025 || !size.isFinite) continue

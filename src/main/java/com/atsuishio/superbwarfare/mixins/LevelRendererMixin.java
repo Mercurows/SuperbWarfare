@@ -32,7 +32,7 @@ public class LevelRendererMixin {
         if (ShaderCompat.isRenderingShadowPass()) return;
         ClientEventHandler.modelViewMatrix = new Matrix4f(matrix4f);
         ClientEventHandler.projectionMatrix = new Matrix4f(matrix4f2);
-        GunMuzzleLightRenderer.captureWorld(ClientEventHandler.modelViewMatrix, ClientEventHandler.projectionMatrix);
+        GunMuzzleLightRenderer.captureWorld(new Matrix4f());
     }
 
     // Capture heat-source geometry without changing normal entity lighting.
