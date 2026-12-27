@@ -4,7 +4,12 @@ import com.atsuishio.superbwarfare.data.StringOrVec3
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.air.AirCraftKind
+import com.atsuishio.superbwarfare.physics.air.AirStepContext
+import com.atsuishio.superbwarfare.physics.air.AirWrenchOutput
 import com.atsuishio.superbwarfare.physics.air.FlightControlScheme
+import com.atsuishio.superbwarfare.physics.air.HelicopterCollective
+import com.atsuishio.superbwarfare.physics.air.HelicopterDynamics
+import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.air.LandingGearLayout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -171,9 +176,143 @@ class AirPhysicsSpecTest {
             assertNotNull(plan, shortId)
             val p = plan!!
             assertEquals(AirCraftKind.HELICOPTER, p.airSpec.kind, shortId)
+            assertEquals(engineInfo.getValue("PitchAutoLevel").jsonPrimitive.doubleOrNull, p.airSpec.aero.pitchAutoLevel)
+            assertEquals(engineInfo.getValue("RollAutoLevel").jsonPrimitive.doubleOrNull, p.airSpec.aero.rollAutoLevel)
             assertEquals(expectedMassKg, p.totalMassKg, 1.0e-2f, shortId)
             assertTrue(p.airSpec.aero.maxSpeedMps >= minMaxSpeed, "$shortId maxSpeed=${p.airSpec.aero.maxSpeedMps}")
             assertTrue(p.airSpec.aero.rotorMaxThrustN > expectedMassKg * 9.81 * 1.8, shortId)
+        }
+    }
+
+    private fun helicopterPlan(json: String): NativeAirPlan {
+        val profile = AirPhysicsPolicy.profileFor("superbwarfare:ah_6", 1.2f)!!
+        val boxes = listOf(NativeHullBox(Vector3d(0.0, 1.3, 0.0), Vector3d(1.4, 1.3, 3.8), Quaterniond()))
+            .withMassKg(profile.massKg.toDouble())
+        return NativeAirPlan.build(
+            profile = profile, engineType = EngineType.HELICOPTER,
+            engineInfo = Json.parseToJsonElement(json).jsonObject, hullBoxes = boxes,
+            fallbackHalfWidth = 1.4, fallbackHeight = 2.6,
+        )!!
+    }
+
+    @Test
+    fun `passive motion cannot drive a helicopter rotor and shutdown reaches zero`() {
+        val dynamics = HelicopterDynamics(helicopterPlan("{}").airSpec)
+        val ctx = AirStepContext()
+        val out = AirWrenchOutput()
+        ctx.worldVelocity.set(0f, -12f, 40f)
+        ctx.localVelocity.set(ctx.worldVelocity)
+        repeat(120) { dynamics.step(ctx, out) }
+        assertEquals(0f, out.rotorRpm)
+        assertEquals(0f, out.rotorPhaseRad)
+        ctx.input.engineActive = true
+        ctx.input.powerNormalized = 1.0
+        repeat(600) { dynamics.step(ctx, out) }
+        assertTrue(out.rotorRpm > 0.99f)
+        ctx.input.engineActive = false
+        ctx.input.powerNormalized = 0.0
+        repeat(60) { dynamics.step(ctx, out) }
+        assertTrue(out.rotorRpm in 0.82f..0.84f)
+        ctx.grounded = true
+        repeat(180) { dynamics.step(ctx, out) }
+        assertEquals(0f, out.rotorRpm)
+        val stopped = out.rotorPhaseRad
+        ctx.grounded = false
+        repeat(120) { dynamics.step(ctx, out) }
+        assertEquals(stopped, out.rotorPhaseRad)
+        assertEquals(0f, out.rotorRpm)
+    }
+
+    @Test
+    fun `helicopter trim uses legacy gains and manual hover throttle has priority`() {
+        val throttle = HelicopterCollective(1.0)
+        fun tick(hover: Boolean, speed: Double, up: Boolean = false, down: Boolean = false) {
+            throttle.update(false, hover, speed, up, down, false, null)
+        }
+        tick(true, 0.0)
+        val initial = throttle.value
+        tick(false, 2.4)
+        assertEquals(initial - 0.002, throttle.value, 1e-8)
+        tick(true, -2.4)
+        assertEquals(initial + 0.008, throttle.value, 1e-8)
+        tick(true, 10.0, up = true)
+        assertEquals(initial + 0.008 + 0.0007 / 0.12, throttle.value, 1e-8)
+        tick(true, -10.0, down = true)
+        assertTrue(throttle.value < initial)
+    }
+
+    @Test
+    fun `passenger hover requires an occupied airborne helicopter with the pilot seat empty`() {
+        assertTrue(HelicopterEngine.shouldAutoHover(pilot = false, occupied = true, grounded = false))
+        assertFalse(HelicopterEngine.shouldAutoHover(pilot = true, occupied = true, grounded = false))
+        assertFalse(HelicopterEngine.shouldAutoHover(pilot = false, occupied = false, grounded = false))
+        assertFalse(HelicopterEngine.shouldAutoHover(pilot = false, occupied = true, grounded = true))
+    }
+
+    @Test
+    fun `hover allows climbs and descents then settles and brakes passenger drift`() {
+        val spec = helicopterPlan("{}").airSpec
+        val dynamics = HelicopterDynamics(spec)
+        val throttle = HelicopterCollective(1.0)
+        val ctx = AirStepContext()
+        val out = AirWrenchOutput()
+        ctx.input.engineActive = true
+        ctx.input.hasPilot = true
+        ctx.input.hoverEngaged = true
+        ctx.input.hasAnyPassenger = true
+        ctx.input.powerNormalized = 0.55
+        repeat(600) { dynamics.step(ctx, out) }
+        fun fly(ticks: Int, up: Boolean = false, down: Boolean = false) {
+            repeat(ticks) {
+                throttle.update(false, true, ctx.worldVelocity.y.toDouble(), up, down, false, null)
+                ctx.input.powerNormalized = throttle.value
+                repeat(3) {
+                    ctx.localVelocity.set(ctx.worldVelocity)
+                    dynamics.step(ctx, out)
+                    ctx.worldVelocity.y += ((out.forceWorld.y / ctx.massKg - ctx.gravity) * ctx.dtSeconds).toFloat()
+                }
+            }
+        }
+        fly(1)
+        fly(20, up = true)
+        assertTrue(ctx.worldVelocity.y > 1f)
+        fly(240)
+        assertEquals(0f, ctx.worldVelocity.y, 0.05f)
+        fly(40, down = true)
+        assertTrue(ctx.worldVelocity.y < -0.5f)
+        ctx.input.hasPilot = false
+        ctx.input.hoverEngaged = HelicopterEngine.shouldAutoHover(ctx.input.hasPilot, ctx.input.hasAnyPassenger, ctx.grounded)
+        fly(240)
+        assertEquals(0f, ctx.worldVelocity.y, 0.05f)
+        ctx.worldVelocity.z = 3f
+        fly(1)
+        assertTrue(out.torqueWorld.x < 0f)
+    }
+
+    @Test
+    fun `helicopter neutral stick levels each axis independently with or without a pilot`() {
+        fun torque(json: String, pilot: Boolean): org.joml.Vector3f {
+            val plan = helicopterPlan(json)
+            val ctx = AirStepContext()
+            ctx.input.hasPilot = pilot
+            ctx.worldRotation.rotateX(0.2f).rotateZ(0.3f)
+            val out = AirWrenchOutput()
+            HelicopterDynamics(plan.airSpec).step(ctx, out)
+            return ctx.worldRotation.transformInverse(out.torqueWorld)
+        }
+        for (pilot in listOf(true, false)) {
+            val original = torque("""{"PitchAutoLevel":1,"RollAutoLevel":1}""", pilot)
+            val defaults = torque("{}", pilot)
+            assertTrue(original.x < 0f && original.z < 0f)
+            assertEquals(original.x * 0.25f, defaults.x, 1e-4f)
+            assertEquals(original.z * 0.25f, defaults.z, 1e-4f)
+            val rollOnly = torque("""{"PitchAutoLevel":0}""", pilot)
+            assertEquals(0f, rollOnly.x, 1e-4f)
+            assertEquals(defaults.z, rollOnly.z, 1e-4f)
+            val pitchOnly = torque("""{"RollAutoLevel":0}""", pilot)
+            assertEquals(defaults.x, pitchOnly.x, 1e-4f)
+            assertEquals(0f, pitchOnly.z, 1e-4f)
+            assertEquals(0f, torque("""{"PitchAutoLevel":0,"RollAutoLevel":0}""", pilot).length(), 1e-4f)
         }
     }
 

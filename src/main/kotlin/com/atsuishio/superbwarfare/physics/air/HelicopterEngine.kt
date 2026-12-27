@@ -9,32 +9,44 @@ import kotlinx.serialization.json.doubleOrNull
 internal fun JsonObject.heliNumber(key: String, fallback: Double) =
     (get(key) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..Int.MAX_VALUE.toDouble() } ?: fallback
 
-/** One update per server tick. The physics solver owns RPM, thrust, autorotation and hover trim. */
+/** One update per server tick. The physics solver owns RPM, thrust and autorotation. */
 internal class HelicopterEngine(info: JsonObject) {
     private val full = info.heliNumber("EnergyCostRate", 256.0)
     private val idle = info.heliNumber("IdleEnergyCostRate", full * 0.12).coerceAtMost(full)
     private val ignition = info.heliNumber("EngineStartEnergy", full * 2)
-    private val rate = info.heliNumber("CollectiveRate", 1.0).coerceIn(0.1, 4.0)
+    private val throttle = HelicopterCollective(info.heliNumber("CollectiveRate", 1.0).coerceIn(0.1, 4.0))
     private val meter = HelicopterEnergyMeter()
     private val sound = HelicopterAudio(info)
     private var running = false
-    private var collective = 0.0
-    private var held = 0
     private var hoverKey = false
+    private var manualHover = false
 
-    fun tick(v: VehicleEntity, air: AirRenderState?, pilot: Boolean) {
+    fun tick(v: VehicleEntity, air: AirRenderState?, pilot: Boolean, occupied: Boolean, verticalSpeed: Double): Boolean {
         val rpm = air?.rotorRpm?.coerceIn(0f, 1f) ?: 0f
         val load = ((air?.powerDisplay ?: 0f) / MAX_POWER).coerceIn(0f, 1f)
         val start = !running
         val stored = v.hasEnergyStorage()
-        val toggle = v.upInputDown && !hoverKey
-        hoverKey = v.upInputDown
-        val operable = pilot && !v.isWreck && v.health > v.getMaxHealth() * 0.1f && !v.isRemoved
-        val canStart = v.forwardInputDown && (!stored || v.energy > ignition + idle)
+        val grounded = v.onGround()
+        // 第一帧还没有接地结果，不能因为乘客登机就点火。
+        val passengerHover = shouldAutoHover(pilot, occupied, grounded) && (running || air != null)
+        // 飞行轴数据包已将按键处理为单次事件，键盘输入仍需检测上升沿。
+        val manualAxes = v.manualFlightAxes
+        val toggle = pilot && v.upInputDown && (manualAxes != null || !hoverKey)
+        hoverKey = pilot && v.upInputDown && manualAxes == null
+        if (manualAxes != null && v.upInputDown) v.upInputDown = false
+        val operable = (pilot || passengerHover) && !v.isWreck && v.health > v.getMaxHealth() * 0.1f && !v.isRemoved
+        val canStart = (passengerHover || v.forwardInputDown) && (!stored || v.energy > ignition + idle)
         if (operable && (!stored || v.energy > 0) && (running || canStart)) {
-            if (v.onGround()) v.hoverMode = false else if (toggle) v.hoverMode = !v.hoverMode
-            adjustCollective(v)
-            running = collective > 0.0
+            if (grounded) manualHover = false else if (toggle) manualHover = !manualHover
+            v.hoverMode = passengerHover || manualHover
+            throttle.update(
+                grounded, v.hoverMode, verticalSpeed,
+                raise = pilot && v.forwardInputDown,
+                lower = pilot && v.backInputDown,
+                descend = pilot && v.downInputDown,
+                travel = manualAxes?.throttleTravel?.toDouble(),
+            )
+            running = throttle.value > 0.0
             if (stored && running) {
                 val cost = meter.charge(full, idle, if (start) ignition else 0.0, load.toDouble(), rpm.toDouble())
                 if (cost > 0) v.consumeEnergy(cost)
@@ -43,40 +55,19 @@ internal class HelicopterEngine(info: JsonObject) {
         } else running = false
 
         if (!running) {
-            collective = 0.0
-            held = 0
+            throttle.reset()
+            manualHover = false
             v.hoverMode = false
         }
-        // Keep the existing synchronized HUD scale, never feed hover corrections back into the stick.
-        v.power = collective.toFloat() * MAX_POWER
+        v.power = throttle.value.toFloat() * MAX_POWER
         sound.tick(v, running, rpm, load)
-    }
-
-    private fun adjustCollective(v: VehicleEntity) {
-        val travel = v.manualFlightAxes?.throttleTravel?.toDouble() ?: 1.0
-        val lower = v.downInputDown || v.backInputDown
-        held = if (lower || v.forwardInputDown) (held + 1).coerceAtMost(10) else 0
-        collective = when {
-            lower -> {
-                val floor = when {
-                    v.onGround() -> 0.0
-                    v.downInputDown || v.manualFlightAxes != null -> 0.29
-                    else -> 0.48
-                }
-                val step = rate * (if (v.downInputDown) 1.0 else travel) * held.coerceAtMost(5) / 120.0
-                (collective - step).coerceAtLeast(minOf(collective, floor))
-            }
-            !running -> 0.01
-            v.forwardInputDown -> collective + rate * travel * held * 0.0058
-            v.onGround() || v.hoverMode -> collective
-            else -> (collective - v.deltaMovement.y / 60.0).coerceAtLeast(0.01)
-        }.coerceIn(0.0, 1.0)
+        return running
     }
 
     fun stop(v: VehicleEntity) {
         running = false
-        collective = 0.0
-        held = 0
+        throttle.reset()
+        manualHover = false
         hoverKey = false
         v.power = 0f
         v.hoverMode = false
@@ -85,9 +76,46 @@ internal class HelicopterEngine(info: JsonObject) {
 
     companion object {
         const val MAX_POWER = 0.12f
-        fun active(v: VehicleEntity, pilot: Boolean, energy: Boolean) =
-            pilot && energy && !v.isWreck && v.health > v.getMaxHealth() * 0.1f &&
-                (if (v.level().isClientSide) v.power > 0f else v.helicopterEngine?.running == true)
+
+        fun shouldAutoHover(pilot: Boolean, occupied: Boolean, grounded: Boolean) =
+            !pilot && occupied && !grounded
+    }
+}
+
+internal class HelicopterCollective(private val rate: Double) {
+    var value = 0.0
+        private set
+    private var held = 0
+
+    fun reset() {
+        value = 0.0
+        held = 0
+    }
+
+    fun update(
+        grounded: Boolean, hover: Boolean, verticalSpeed: Double,
+        raise: Boolean, lower: Boolean, descend: Boolean, travel: Double?,
+    ) {
+        held = if (raise || lower || descend) (held + 1).coerceAtMost(10) else 0
+        value = when {
+            lower || descend -> {
+                val floor = when {
+                    grounded -> 0.0
+                    descend || travel != null -> 0.29
+                    else -> 0.48
+                }
+                val step = rate * (if (descend) 1.0 else travel ?: 1.0) * held.coerceAtMost(5) / 120.0
+                (value - step).coerceAtLeast(minOf(value, floor))
+            }
+            value == 0.0 -> if (hover && !grounded) 0.55 else 0.01
+            raise -> value + rate * (travel ?: 1.0) * held * 0.0007 / 0.12
+            grounded -> value
+            else -> {
+                // 旧版每 tick 按方块/tick 修正 0..0.12 的动力。物理速度为 m/s，总距为 0..1。
+                val gain = if (hover) 0.01 else 0.002
+                (value - gain * verticalSpeed / 20.0 / 0.12).coerceAtLeast(0.01)
+            }
+        }.coerceIn(0.0, 1.0)
     }
 }
 

@@ -16,27 +16,27 @@
       "Bone": "obb_engine",
       "Part": "MainEngine",
       "MassBody": "Hull",
-      "Mass": 0.8539553072
+      "Mass": 0
     },
     {
       "Bone": "obb_turret",
       "Part": "Turret",
       "Turret": "main",
       "MassBody": "Turret:main",
-      "Mass": 1.752
+      "Mass": 1.25
     },
     {
       "Bone": "obb_barrel",
       "Part": "Turret",
       "Turret": "main",
       "MassBody": "Barrel:main",
-      "Mass": 0.292
+      "Mass": 0.1
     },
     {
       "Part": "Body",
       "Bone": "obb_body",
       "MassBody": "Hull",
-      "Mass": 9.0220446928
+      "Mass": 11.5
     },
     {
       "MassBody": "Wheel:0",

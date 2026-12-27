@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.TowEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import com.atsuishio.superbwarfare.tools.options
@@ -32,7 +33,8 @@ object VehicleRenderProxy {
     fun isSeatInFirstPerson(vehicle: VehicleEntity, seat: Int): Boolean =
         vehicle.getNthEntity(seat) === localPlayer && isFirstPersonOrZooming()
 
-    fun getHorizontalSpeed(vehicle: VehicleEntity): Float = vehicle.deltaMovement.horizontalDistance().toFloat()
+    fun getHorizontalSpeed(vehicle: VehicleEntity): Float =
+        VehiclePhysics.worldMotion(vehicle).horizontalDistance().toFloat()
 
     fun hasLoadedMissile(vehicle: TowEntity): Boolean = vehicle.entityData.get(TowEntity.LOADED)
 

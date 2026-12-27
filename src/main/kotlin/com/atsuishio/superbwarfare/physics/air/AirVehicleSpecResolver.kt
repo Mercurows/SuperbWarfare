@@ -33,6 +33,8 @@ import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+internal const val DEFAULT_AUTO_LEVEL = 0.25
+
 /**
  * 纯值输入规范（无 Minecraft Registry 或 Entity 依赖），方便生产逻辑与无服务端单元测试共用统一解析代码。
  */
@@ -60,6 +62,8 @@ data class AirResolverSource(
     val maxDownSpeedRate: Double = 0.5,
     val floatHeightM: Double = 3.0,
     val rotationInertia: Double = 1.0,
+    val pitchAutoLevel: Double = DEFAULT_AUTO_LEVEL,
+    val rollAutoLevel: Double = DEFAULT_AUTO_LEVEL,
     /** 将 `Wheels.Position` 中的骨骼名解析为载具局部坐标（绑定姿态骨骼 pivot）。 */
     val bonePosition: (String) -> Vec3? = { null },
 )
@@ -124,6 +128,8 @@ object AirVehicleSpecResolver {
                 yawSpeed = yawSpeed,
                 rollSpeed = num("RollSpeed", 1.0),
                 rotationInertia = num("RotationInertia", 1.0),
+                pitchAutoLevel = num("PitchAutoLevel", DEFAULT_AUTO_LEVEL),
+                rollAutoLevel = num("RollAutoLevel", DEFAULT_AUTO_LEVEL),
                 liftSpeed = num("LiftSpeed", 1.0),
                 speedRate = speedRate,
                 resistance = num("Resistance", 1.0),
@@ -686,6 +692,8 @@ object AirVehicleSpecResolver {
             rotorRadiusM = rotorRadius,
             rotorMaxThrustN = rotorMaxThrust,
             rotorSpinUpTauSec = 1.45,
+            pitchAutoLevel = source.pitchAutoLevel.coerceAtLeast(0.0),
+            rollAutoLevel = source.rollAutoLevel.coerceAtLeast(0.0),
             rotorResponseScale = if (kind == AirCraftKind.HELICOPTER) {
                 helicopterResponseScale(massKg, source.rotationInertia)
             } else 1.0,

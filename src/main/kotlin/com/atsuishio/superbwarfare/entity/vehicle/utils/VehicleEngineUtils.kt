@@ -1272,7 +1272,7 @@ object VehicleEngineUtils {
         val info = vehicle.engineInfo as? EngineInfo.Aircraft
         if (info != null) {
             val angles = VehicleVecUtils.quatEulerDegrees(vehicle.getCurrentBodyRotation())
-            val velocity = vehicle.deltaMovement
+            val velocity = VehiclePhysics.worldMotion(vehicle)
             val cached = vehicle.validAircraftFlightCache()
             val state = AircraftLoiterController.State(
                 vehicle.x, vehicle.y, vehicle.z, velocity.x, velocity.y, velocity.z,
@@ -1313,7 +1313,7 @@ object VehicleEngineUtils {
             }
         }
 
-        val speed = max(12.0, vehicle.deltaMovement.length() * 20.0)
+        val speed = max(12.0, VehiclePhysics.worldVelocityMps(vehicle).length())
         val baseOrbitYawRate = speed / radius
         val orbitFeedforwardWeight = Mth.clamp(1.0 - distFromOrbit / (radius * 0.65), 0.0, 1.0)
         val yawCorrectionRate = (-Math.toRadians(yawError.toDouble()) * 0.45).coerceIn(-0.45, 0.45)

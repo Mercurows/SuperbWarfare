@@ -115,7 +115,7 @@
       "Damage": 1050,
       "ExplosionDamage": 140,
       "ExplosionRadius": 5,
-      "RecoilForce": 1.1,
+      "RecoilForce": 0.25,
       "ShootShake": [12, 14, 80],
       "Spread": 0.06,
       "ProjectileLife": 800,

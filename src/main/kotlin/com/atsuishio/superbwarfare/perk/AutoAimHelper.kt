@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.data.gun.melee.normalizeProjectileMarker
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.init.ModPerks
 import com.atsuishio.superbwarfare.init.ModTags
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.HitboxHelper
 import com.atsuishio.superbwarfare.tools.RangeTool
 import com.atsuishio.superbwarfare.tools.SeekTool
@@ -74,7 +75,7 @@ object AutoAimHelper {
             val targetVelocity = if (target is ServerPlayer) {
                 HitboxHelper.getVelocity(target, if (usesCompensatedBox) rewind else 0)
             } else {
-                Vec3(target.x - target.xOld, target.y - target.yOld, target.z - target.zOld)
+                VehiclePhysics.worldMotion(target)
             }
             val gravity = if (data.perk.getLevel(ModPerks.MICRO_MISSILE) > 0) 0.0 else data.get(GunProp.GRAVITY)
             RangeTool.calculateFiringSolution(origin, aimPoint, targetVelocity, velocity, gravity).normalize()

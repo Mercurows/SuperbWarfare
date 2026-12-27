@@ -184,9 +184,9 @@ internal class LandingGearModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         val activeRigs = rigs
-        if (activeRigs.isEmpty()) return false
+        if (activeRigs.isEmpty()) return
 
         hull.getPhysicsLocationDp(tmpHullPos)
         hull.getPhysicsRotation(tmpHullRot)
@@ -211,7 +211,6 @@ internal class LandingGearModule(
         anyWheelGrounded = groundedCount > 0
         weightOnWheelsRatio = groundedCount.toDouble() / activeRigs.size.toDouble()
         latestCompressions = compressions
-        return anyWheelGrounded
     }
 
     override fun onCloseOnServerThread(entity: VehicleEntity?) {

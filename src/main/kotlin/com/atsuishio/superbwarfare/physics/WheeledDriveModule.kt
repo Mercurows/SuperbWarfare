@@ -331,9 +331,9 @@ internal class WheeledDriveModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         val activeRigs = rigs
-        if (activeRigs.isEmpty()) return false
+        if (activeRigs.isEmpty()) return
         val hullLoc = hull.getPhysicsLocationDp(Vec3d())
         val hullRotDp = hull.getPhysicsRotationDp(Quatd())
         val hullRot = hullRotDp.toJoml()
@@ -443,7 +443,6 @@ internal class WheeledDriveModule(
             engineLoad = output?.engineLoad?.toFloat() ?: 0f,
             engineRev = output?.engineRev?.toFloat() ?: 0f,
         )
-        return anyWheelGrounded
     }
 
     override fun diagnosticStatusSuffix(): String {

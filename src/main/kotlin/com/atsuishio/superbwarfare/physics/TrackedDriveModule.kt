@@ -302,9 +302,9 @@ internal class TrackedDriveModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         val activeRigs = rigs
-        if (activeRigs.isEmpty()) return false
+        if (activeRigs.isEmpty()) return
         val hullLoc = hull.getPhysicsLocationDp(Vec3d())
         val hullRotDp = hull.getPhysicsRotationDp(Quatd())
         val hullRot = hullRotDp.toJoml()
@@ -467,7 +467,6 @@ internal class TrackedDriveModule(
             engineLoad = output?.engineLoad?.toFloat() ?: 0f,
             engineRev = output?.engineRev?.toFloat() ?: 0f,
         )
-        return anyGrounded
     }
 
     override fun diagnosticStatusSuffix(): String {

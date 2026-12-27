@@ -32,6 +32,7 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.weapon.BeastItem.Companion.beastKill
 import com.atsuishio.superbwarfare.network.message.receive.ClientIndicatorMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.model.ProjectileModelReloadListener
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.tools.VectorTool.isInLiquid
@@ -283,7 +284,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
         val target = homingTarget ?: return
         // Same lead calculation as guided missiles, without their acceleration or chunk loading.
         val desired = RangeTool.calculateFiringSolution(position(), target.boundingBox.center,
-            target.deltaMovement, speed, gravity.toDouble()).normalize()
+            VehiclePhysics.worldMotion(target), speed, gravity.toDouble()).normalize()
         if (!desired.x.isFinite() || !desired.y.isFinite() || !desired.z.isFinite()) return
         val angle = acos(direction.dot(desired).coerceIn(-1.0, 1.0))
         if (angle < 1.0e-6) return

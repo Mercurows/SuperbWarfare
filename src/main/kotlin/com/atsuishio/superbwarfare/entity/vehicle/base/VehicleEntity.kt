@@ -1603,7 +1603,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     private fun releaseFlightControls() {
         val manual = manualFlightAxes != null
-        if (manual || flightToggleHeld || (upInputDown && computed().engineType == EngineType.AIRCRAFT)) {
+        if (manual || flightToggleHeld || computed().engineType == EngineType.HELICOPTER ||
+            (upInputDown && computed().engineType == EngineType.AIRCRAFT)
+        ) {
             manualFlightAxes = null
             flightToggleHeld = false
             processInput(0)
@@ -3885,6 +3887,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     private fun suppressVanillaBodyCollision(): Boolean = physicsBoundsOnly || VehiclePhysics.isManaged(this)
 
+    override fun onGround(): Boolean =
+        if (physicsBoundsOnly || VehiclePhysics.isManaged(this)) VehiclePhysics.isGrounded(this) else super.onGround()
+
     override fun canCollideWith(other: Entity) = !suppressVanillaBodyCollision() && super.canCollideWith(other)
 
     // Prevent vanilla/Create contraption colliders from directly calling setPos() against Bullet-owned vehicles.
@@ -5236,7 +5241,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         positionTransform["VehicleFlat"] = Function { partialTicks -> this.getVehicleFlatTransform(partialTicks) }
         positionTransform["Default"] = Function { ticks -> this.getVehicleTransform(ticks) }
 
-        vectorTransform["DeltaMovement"] = Function { _ -> deltaMovement.normalize() }
+        vectorTransform["DeltaMovement"] = Function { _ -> VehiclePhysics.worldMotion(this).normalize() }
         vectorTransform["Up"] = Function { ticks -> this.getUpVec(ticks) }
         vectorTransform["Default"] = Function { partialTicks -> this.getViewVector(partialTicks) }
 
@@ -5365,7 +5370,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 level(),
                 getShootPosForHud(entity, 1f),
                 getShootVec(entity, 1f),
-                deltaMovement.length() * gunData.get(GunProp.VELOCITY),
+                VehiclePhysics.worldMotion(this).length() * gunData.get(GunProp.VELOCITY),
                 -getProjectileGravity(entity).toDouble()
             )
         } else {
@@ -5487,7 +5492,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getProjectileVelocity(entity: Entity?): Float {
         val gunData = getGunData(getSeatIndex(entity)) ?: return 25f
         if (gunData.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            return (deltaMovement.length() * gunData.get(GunProp.VELOCITY)).toFloat()
+            return (VehiclePhysics.worldMotion(this).length() * gunData.get(GunProp.VELOCITY)).toFloat()
         }
 
         return gunData.get(GunProp.VELOCITY).toFloat()
@@ -5496,7 +5501,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getProjectileVelocity(seatIndex: Int): Float {
         val gunData = getGunData(seatIndex) ?: return 25f
         if (gunData.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            return (deltaMovement.length() * gunData.get(GunProp.VELOCITY)).toFloat()
+            return (VehiclePhysics.worldMotion(this).length() * gunData.get(GunProp.VELOCITY)).toFloat()
         }
 
         return gunData.get(GunProp.VELOCITY).toFloat()
@@ -5505,7 +5510,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getProjectileVelocity(weaponName: String): Float {
         val gunData = getGunData(weaponName) ?: return 25f
         if (gunData.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            return (deltaMovement.length() * gunData.get(GunProp.VELOCITY)).toFloat()
+            return (VehiclePhysics.worldMotion(this).length() * gunData.get(GunProp.VELOCITY)).toFloat()
         }
 
         return gunData.get(GunProp.VELOCITY).toFloat()
@@ -5514,7 +5519,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getProjectileVelocity(gunData: GunData?): Float {
         if (gunData == null) return 25f
         if (gunData.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            return (deltaMovement.length() * gunData.get(GunProp.VELOCITY)).toFloat()
+            return (VehiclePhysics.worldMotion(this).length() * gunData.get(GunProp.VELOCITY)).toFloat()
         }
         return gunData.get(GunProp.VELOCITY).toFloat()
     }
@@ -5549,10 +5554,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /**
      * 客户端射击位置视觉补偿用的载具速度（方块/tick）。
      *
-     * [deltaMovement] 在载具 tick 中已经叠加了 `-Gravity`，这里把重力分量加回来，
+     * 物理托管载具直接读取物理同步的世界速度（已包含重力效果）。
+     * 原版路径的 [deltaMovement] 在 tick 中已经叠加了 `-Gravity`，这里把重力分量加回来，
      * 只保留实际机动带来的位移，避免移动/悬停时被重力额外拉偏。
      */
     open fun getShotVelocityCorrection(): Vec3 {
+        if (VehiclePhysics.currentVelocity(this) != null) {
+            return VehiclePhysics.worldMotion(this)
+        }
         val gravity = computed().gravity
         return Vec3(deltaMovement.x, deltaMovement.y + gravity, deltaMovement.z)
     }
@@ -5980,13 +5989,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     open fun getEjectionMovement(entity: LivingEntity?, index: Int): Vec3 {
-        val dismountInfo = this.computed().seats().getOrNull(index)?.dismountInfo ?: return deltaMovement
+        val motion = VehiclePhysics.worldMotion(this)
+        val dismountInfo = this.computed().seats().getOrNull(index)?.dismountInfo ?: return motion
 
         val direction = dismountInfo.ejectDirection.trim().takeIf { it.isNotEmpty() }
             ?.let { getBoneDirection(it, 1f) }
             ?.takeIf { it.lengthSqr() > 0.0 }
             ?: getUpVec(1f)
-        return deltaMovement.add(direction.scale(dismountInfo.ejectForce))
+        return motion.add(direction.scale(dismountInfo.ejectForce))
     }
 
     open val vehicleIcon: ResourceLocation?

@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleShotPoseValidatio
 import com.atsuishio.superbwarfare.ksp.annotation.RegisterPacket
 import com.atsuishio.superbwarfare.network.PayloadContext
 import com.atsuishio.superbwarfare.network.ServerPacketPayload
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedUUID
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVector3f
@@ -67,17 +68,13 @@ data class VehicleFireMessage(
         fun vector(v: Vec3) = Vector3d(v.x, v.y, v.z)
         if (!VehicleShotPoseValidation.isPlausible(
                 vector(pos), vector(direction), vector(expectedPosition), vector(expectedDirection),
-                vector(vehicle.position()), vehicle.deltaMovement.length()
+                vector(vehicle.position()), VehiclePhysics.worldMotion(vehicle).length()
             )
         ) return null
 
         // Velocity is used only to offset the spawn origin; validate it against the server vehicle
         // so a modified client cannot teleport the projectile origin arbitrarily far.
-        val expectedVelocity = Vec3(
-            vehicle.deltaMovement.x,
-            vehicle.deltaMovement.y + vehicle.computed().gravity,
-            vehicle.deltaMovement.z
-        ).scale(2.0)
+        val expectedVelocity = vehicle.getShotVelocityCorrection().scale(2.0)
         val rawVelocity = shootVelocity?.let {
             Vec3(it.x.toDouble(), it.y.toDouble(), it.z.toDouble())
         }

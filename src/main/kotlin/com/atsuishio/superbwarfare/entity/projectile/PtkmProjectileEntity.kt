@@ -6,6 +6,7 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes.causeCustomExplosionDamag
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.CustomExplosion
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
@@ -92,7 +93,7 @@ open class PtkmProjectileEntity : FastThrowableProjectile, BasicGeoProjectileEnt
 
         if (target != null) {
             if (tickCount == shootTime) {
-                val targetVel = target!!.deltaMovement
+                val targetVel = VehiclePhysics.worldMotion(target!!)
                 val targetVec =
                     calculateFiringSolution(position(), target!!.boundingBox.center, targetVel, 15.0, 0.05)
                 this.deltaMovement = targetVec.scale(15.0)

@@ -137,11 +137,9 @@ internal class AmphibiousBuoyancyModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         latestWetRatio = groundDrive.waterState.immersion
         latestSubmergedPoints = if (latestInWater) solver.wetPoints else 0
-        // Merely touching water cannot support a non-floating vehicle sinking through the water column.
-        return groundDrive.waterState.floatSupport >= 0.85
     }
 
     override fun onDetachedOnPhysicsThread() {

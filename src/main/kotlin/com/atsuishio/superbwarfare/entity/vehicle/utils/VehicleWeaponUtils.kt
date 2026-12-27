@@ -245,7 +245,7 @@ object VehicleWeaponUtils {
         }
 
         val targetPos = target.boundingBox.center
-        var targetVel = target.deltaMovement
+        var targetVel = VehiclePhysics.worldMotion(target)
 
         if (target is LivingEntity) {
             val gravity = target.getAttributeValue(ForgeMod.ENTITY_GRAVITY.get())
@@ -334,13 +334,14 @@ object VehicleWeaponUtils {
     @JvmStatic
     fun shootDecoy(vehicle: VehicleEntity, shootVec: Vec3) {
         val flareDecoyEntity = FlareDecoyEntity(vehicle.level())
+        val vehicleMotion = VehiclePhysics.worldMotion(vehicle)
 
         flareDecoyEntity.setPos(
-            vehicle.x + vehicle.deltaMovement.x,
-            vehicle.y + 0.5 + vehicle.deltaMovement.y,
-            vehicle.z + vehicle.deltaMovement.z
+            vehicle.x + vehicleMotion.x,
+            vehicle.y + 0.5 + vehicleMotion.y,
+            vehicle.z + vehicleMotion.z
         )
-        flareDecoyEntity.decoyShoot(vehicle, shootVec, (vehicle.deltaMovement.length() * 0.3f + 0.7).toFloat(), 8f)
+        flareDecoyEntity.decoyShoot(vehicle, shootVec, (vehicleMotion.length() * 0.3f + 0.7).toFloat(), 8f)
 
         vehicle.level().addFreshEntity(flareDecoyEntity)
         vehicle.level().playSound(
@@ -398,7 +399,7 @@ object VehicleWeaponUtils {
         vehicle.modifyGunData(payload.weapon) { gun ->
             gun.shoot(
                 ShootParameters(
-                    vehicle, passenger, level, Vec3(position.x, position.y, position.z), vehicle.deltaMovement,
+                    vehicle, passenger, level, Vec3(position.x, position.y, position.z), VehiclePhysics.worldMotion(vehicle),
                     gun, 0.0, false, null, null
                 )
             )

@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingCompiler
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TargetingConfig
 import com.atsuishio.superbwarfare.item.container.ContainerBlockItem
 import com.atsuishio.superbwarfare.item.misc.TurretConfiguratorItem
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.serialization.decodeFromCompoundTag
 import com.atsuishio.superbwarfare.serialization.encodeToCompoundTag
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
@@ -333,7 +334,7 @@ class VehicleAutomationController internal constructor(
             val target = tracker.currentTarget() ?: return
 
             val targetPos = target.boundingBox.center
-            val targetVel = target.deltaMovement
+            val targetVel = VehiclePhysics.worldMotion(target)
 
             val rawDirection = if (projectileTypeStr == ProjectileMarker.RAY) {
                 barrelRootPos.vectorTo(targetPos)

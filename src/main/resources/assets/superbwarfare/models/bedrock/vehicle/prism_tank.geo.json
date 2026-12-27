@@ -8145,6 +8145,16 @@
 					]
 				},
 				{
+					"name": "dismount_1",
+					"parent": "root",
+					"pivot": [51.2, 6, 0]
+				},
+				{
+					"name": "dismount_2",
+					"parent": "root",
+					"pivot": [-51.2, 6, -49]
+				},
+				{
 					"name": "TrackL",
 					"parent": "root",
 					"pivot": [30, 24.43117, 54.91481]
@@ -8165,12 +8175,12 @@
 							"pivot": [30, 24.93117, -55.08519],
 							"rotation": [-0.25, 0, 0],
 							"uv": {
-								"north": {"uv": [53, 61], "uv_size": [1, 1]},
-								"east": {"uv": [53, 61], "uv_size": [1, 1]},
-								"south": {"uv": [53, 61], "uv_size": [1, 1]},
-								"west": {"uv": [53, 61], "uv_size": [1, 1]},
-								"up": {"uv": [54, 62], "uv_size": [-1, -1]},
-								"down": {"uv": [54, 62], "uv_size": [-1, -1]}
+								"north": {"uv": [11, 93], "uv_size": [11, 2]},
+								"east": {"uv": [0, 101], "uv_size": [4, 2]},
+								"south": {"uv": [11, 95], "uv_size": [11, 2]},
+								"west": {"uv": [4, 101], "uv_size": [4, 2]},
+								"up": {"uv": [11, 93], "uv_size": [-11, -4]},
+								"down": {"uv": [11, 97], "uv_size": [-11, -4]}
 							}
 						}
 					]
@@ -8196,25 +8206,15 @@
 							"pivot": [-30, 24.93117, -55.08519],
 							"rotation": [-0.25, 0, 0],
 							"uv": {
-								"north": {"uv": [49, 60], "uv_size": [1, 1]},
-								"east": {"uv": [49, 60], "uv_size": [1, 1]},
-								"south": {"uv": [49, 60], "uv_size": [1, 1]},
-								"west": {"uv": [49, 60], "uv_size": [1, 1]},
-								"up": {"uv": [50, 61], "uv_size": [-1, -1]},
-								"down": {"uv": [50, 61], "uv_size": [-1, -1]}
+								"north": {"uv": [11, 97], "uv_size": [11, 2]},
+								"east": {"uv": [8, 101], "uv_size": [4, 2]},
+								"south": {"uv": [11, 99], "uv_size": [11, 2]},
+								"west": {"uv": [12, 101], "uv_size": [4, 2]},
+								"up": {"uv": [11, 101], "uv_size": [-11, -4]},
+								"down": {"uv": [22, 93], "uv_size": [-11, -4]}
 							}
 						}
 					]
-				},
-				{
-					"name": "dismount_1",
-					"parent": "root",
-					"pivot": [51.2, 6, 0]
-				},
-				{
-					"name": "dismount_2",
-					"parent": "root",
-					"pivot": [-51.2, 6, -49]
 				}
 			]
 		}

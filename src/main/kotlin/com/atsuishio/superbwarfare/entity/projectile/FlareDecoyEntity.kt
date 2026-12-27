@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.projectile
 import com.atsuishio.superbwarfare.client.lighting.ClientLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CustomFlareOption
 import com.atsuishio.superbwarfare.init.ModEntities
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ClientGamePacketListener
@@ -86,7 +87,7 @@ open class FlareDecoyEntity : Entity {
             this.random.triangle(0.0, 0.0172275 * pInaccuracy.toDouble()),
             this.random.triangle(0.0, 0.0172275 * pInaccuracy.toDouble())
         ).scale(pVelocity.toDouble())
-        this.deltaMovement = entity.deltaMovement.scale(0.75).add(vec3)
+        this.deltaMovement = VehiclePhysics.worldMotion(entity).scale(0.75).add(vec3)
         val d0 = vec3.horizontalDistance()
         this.yRot = (Mth.atan2(vec3.x, vec3.z) * 57.2957763671875).toFloat()
         this.xRot = (Mth.atan2(vec3.y, d0) * 57.2957763671875).toFloat()

@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
 import com.atsuishio.superbwarfare.tools.angleTo
@@ -67,7 +68,7 @@ open class IglaMissileEntity : MissileProjectile, BasicGeoProjectileEntity {
             val toVec = calculateFiringSolution(
                 position(),
                 targetPos,
-                entity.deltaMovement,
+                VehiclePhysics.worldMotion(entity),
                 deltaMovement.length(),
                 0.0
             )

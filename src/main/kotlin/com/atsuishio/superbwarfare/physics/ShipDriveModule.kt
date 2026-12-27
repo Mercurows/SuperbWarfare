@@ -161,7 +161,7 @@ internal class ShipDriveModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         hull.getLinearVelocity(tmpVel)
         val speedMps = sqrt((tmpVel.x * tmpVel.x + tmpVel.y * tmpVel.y + tmpVel.z * tmpVel.z).toDouble()).toFloat()
         latestInWater = inWater
@@ -183,7 +183,6 @@ internal class ShipDriveModule(
             grounded = inWater || MovingPlatformCompat.grounded(hull, false),
             air = airMirror,
         )
-        return inWater
     }
 
     override fun onCloseOnServerThread(entity: VehicleEntity?) {
