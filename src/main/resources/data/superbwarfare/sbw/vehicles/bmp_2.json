@@ -683,7 +683,7 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [0.013211, -0.360248, 0.449656],
+    "CenterOfMassOffset": [0, -0.4, 0],
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/bmp_2.geo.json",
       "Track": {

@@ -169,14 +169,25 @@
   },
   "EngineType": "Ship",
   "EngineInfo": {
-    "Buoyancy": 0.09,
     "EnergyCostRate": 48,
+    "IdleEnergyCostRate": 3,
+    "EngineStartEnergy": 48,
+    "EngineStartSound": "superbwarfare:speedboat_engine_start",
+    "EngineIdleSound": "superbwarfare:speedboat_engine_idle",
+    "EngineStopSound": "superbwarfare:speedboat_engine_stop",
+    "EngineStartTicks": 22,
+    "EngineSoundVolume": 0.85,
     "MaxForwardSpeedRate": 1.5,
-    "MaxBackwardSpeedRate": 1.0,
-    "Increment": 0.035,
-    "Decrement": 0.022,
-    "SteeringSpeed": 0.15,
-    "BodyRollRate": 0.8
+    "MaxBackwardSpeedRate": 1,
+    "SteeringSpeed": 0.05,
+    "AccelerationMps2": 9,
+    "KeelGrip": 3,
+    "SprintMultiply": 1.3,
+    "PlaningStartMps": 4,
+    "PlaningFullMps": 16,
+    "PlaningLift": 0.32,
+    "PlaningPitchDeg": 7,
+    "TurnBankDeg": 9
   },
   "VehicleContainerType": "Medium",
   "VehicleIcon": "superbwarfare:textures/vehicle_icon/speedboat_icon.png",
@@ -201,6 +212,6 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.094, 1.063]
+    "CenterOfMassOffset": [0.0, -0.4, -0.1]
   }
 }

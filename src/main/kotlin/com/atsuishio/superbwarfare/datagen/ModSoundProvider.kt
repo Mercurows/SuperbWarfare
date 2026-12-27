@@ -767,6 +767,9 @@ class ModSoundProvider(output: PackOutput, existingFileHelper: ExistingFileHelpe
 
         // -------------------- vehicle/speedboat --------------------
         register("speedboat_engine", "vehicle/speedboat/speedboat_engine") { attenuationDistance(48) }
+        for (phase in listOf("start", "idle", "stop")) {
+            register("speedboat_engine_$phase", "vehicle/speedboat/speedboat_engine_$phase") { attenuationDistance(48) }
+        }
 
         // -------------------- vehicle/t_90a --------------------
         group("vehicle/t_90a", "t_90a_reload", "t_90a_fire_1p", "t_90a_fire_3p", "t_90a_far", "t_90a_veryfar")

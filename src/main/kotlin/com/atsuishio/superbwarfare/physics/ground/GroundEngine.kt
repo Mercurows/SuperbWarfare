@@ -20,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /** Server-only, one instance per driven chassis. SpatialSound owns listener sync and Doppler. */
-internal class GroundEngine {
+internal class GroundEngine(private val marine: Boolean = false) {
     var running = false
         private set
     private val meter = GroundEnergyMeter()
@@ -34,13 +34,22 @@ internal class GroundEngine {
         val data = vehicle.computed()
         val info = data.engineInfo
         if (chair != null) tickWheelChair(vehicle, info, storage, chair)
+        tickMotor(vehicle, drive?.engineLoad ?: 0.0, drive?.engineRev ?: 0.0)
+    }
+
+    fun tickMotor(vehicle: VehicleEntity, demand: Double, rpm: Double) {
+        if (!operable(vehicle)) return stop()
+        val data = vehicle.computed()
+        val info = data.engineInfo
+        val storage = vehicle.hasEnergyStorage()
         if (storage && vehicle.energy <= 0) return stopMotor()
         val coldStart = !running && !startup.active
-        val startTicks = (info.number("EngineStartTicks", 38.0) - 10).toInt().coerceAtLeast(0)
-        val load = if (running) drive?.engineLoad ?: 0.0 else 0.0
-        val rev = if (running) drive?.engineRev ?: 0.0 else 0.0
+        val startTicks = if (marine) info.number("EngineStartTicks", 0.0).toInt()
+            else (info.number("EngineStartTicks", 38.0) - 10).toInt().coerceAtLeast(0)
+        val load = if (running) demand else 0.0
+        val rev = if (running) rpm else 0.0
         if (storage) {
-            val full = info.number("EnergyCostRate", 64.0)
+            val full = info.number("EnergyCostRate", if (marine) 0.0 else 64.0)
             val idle = info.number("IdleEnergyCostRate", full * 0.08).coerceAtMost(full)
             val ignition = if (coldStart) info.number("EngineStartEnergy", full * 2.0) else 0.0
             // A trickle charger must be able to accumulate enough energy to restart.
@@ -56,7 +65,7 @@ internal class GroundEngine {
             val sound = data.engineSound
             val volume = info.number("EngineSoundVolume", 1.0).toFloat()
             if (sound.location != SoundEvents.EMPTY.location && volume > 0f) {
-                audio = GroundEngineAudio(vehicle, info, sound, volume, startTicks)
+                audio = GroundEngineAudio(vehicle, info, sound, volume, startTicks, marine)
             }
         }
         // 启动计时结束前 running 保持 false，地面模块因此不会向驱动控制器给油门。
@@ -160,7 +169,7 @@ private fun JsonObject.number(key: String, default: Double) =
 /** Transitions are one-shots. Only the two continuous layers are mixed while driving. */
 private class GroundEngineAudio(
     private val vehicle: VehicleEntity, info: JsonObject, private val loadSound: SoundEvent, private val gain: Float,
-    private val startTicks: Int,
+    private val startTicks: Int, private val marine: Boolean,
 ) {
     private fun JsonObject.clip(key: String, suffix: String): SoundEvent {
         val id = (get(key) as? JsonPrimitive)?.content?.let { ResourceLocation.tryParse(it) }
@@ -176,7 +185,7 @@ private class GroundEngineAudio(
         .source(vehicle.soundSource).range(mix.range).fade(1, 4)
 
     private fun oneShot(sound: SoundEvent, mix: GroundSound.Settings) =
-        if (mix.volume == 0f) null else source(sound, mix).volume(gain * mix.volume).play()
+        if (mix.volume == 0f || sound == SoundEvents.EMPTY) null else source(sound, mix).volume(gain * mix.volume).play()
 
     private val idleSound = info.clip("EngineIdleSound", "idle")
     private val stopSound = info.clip("EngineStopSound", "stop")
@@ -202,7 +211,7 @@ private class GroundEngineAudio(
     }
 
     private fun layer(handle: SoundHandle?, sound: SoundEvent, mix: GroundSound.Settings, level: Float, pitch: Float): SoundHandle? {
-        if (mix.volume == 0f || level < 0.01f) {
+        if (sound == SoundEvents.EMPTY || mix.volume == 0f || level < 0.01f) {
             handle?.stop()
             return null
         }

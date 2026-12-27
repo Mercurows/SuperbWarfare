@@ -5,7 +5,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.airSh
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.droneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.shipEngine
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.shipWake
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.tomEngine
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import kotlinx.serialization.SerialName
@@ -86,7 +86,7 @@ abstract class EngineInfo {
         var maxBackwardSpeedRate: Float = -0.1f
 
         override fun work(vehicle: VehicleEntity) {
-            vehicle.shipEngine(this)
+            vehicle.shipWake()
         }
     }
 

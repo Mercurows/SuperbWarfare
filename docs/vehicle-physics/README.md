@@ -12,7 +12,7 @@
 |---|---|---|
 | [Wheeled](templates/wheeled.json) | Wheel、WheelChair | 至少四个轮位，左右各有前后轮。车体用 OBB 或 FallbackHullSize |
 | [Tracked](templates/tracked.json) | Track | 车体 OBB、Tracked.Model、左右轮组、履带板模板及骨骼 |
-| [Ship](templates/ship.json) | Ship | 船体 OBB、浮力和推力参数 |
+| [Ship](templates/ship.json) | Ship | [船舶引擎、滑行升力和音效](ship.md) |
 | [StaticTurret](templates/static_turret.json) | Fixed | 主炮塔、偏航和俯仰骨骼、炮座与炮管碰撞盒 |
 | [Helicopter](templates/helicopter.json) | Helicopter | 机身、滑橇或起落架、旋翼参数 |
 | [FixedWing](templates/fixed_wing.json) | Aircraft、Tom6 | 机身、重心、起落架轮位、翼展和速度 |
