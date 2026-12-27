@@ -11,7 +11,7 @@
   "Range": 3,
   "EmptyReloadTime": 1,
   "RPM": 1200,
-  "HeatPerShoot": 1,
+  "HeatPerShoot": 0.752,
   "ShootDelay": 4,
   "Projectile": "@ray",
   "DefaultFireMode": "Auto",

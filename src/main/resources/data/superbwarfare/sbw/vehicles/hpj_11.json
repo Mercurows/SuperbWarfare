@@ -71,7 +71,7 @@
       "ExplosionDamage": 5,
       "ExplosionRadius": 2,
       "Spread": 0.35,
-      "HeatPerShoot": 1.2,
+      "HeatPerShoot": 0.7,
       "NaturalCooldown": 0.5,
       "Crosshair": "@VehicleDynamicCross",
       "CrosshairZooming": "@VehicleCnHpjZooming",

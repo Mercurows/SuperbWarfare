@@ -74,7 +74,7 @@
         "Headshot": 3,
         "BypassesArmor": 1.0,
         "RPM": 90,
-        "HeatPerShoot": 10,
+        "HeatPerShoot": 6.67,
         "Range": 384,
         "Velocity": 6000000000,
         "Gravity": 0,

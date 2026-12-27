@@ -33,7 +33,7 @@
   "BypassesArmor": 0.4,
   "SoundRadius": 15,
   "RPM": 360,
-  "HeatPerShoot": 2,
+  "HeatPerShoot": 1.18,
   "GunType": "MachineGun",
   "ArmPose": "MiniGun",
   "Deployable": true,

@@ -26,34 +26,38 @@
       "Mode": "Auto",
       "Name": "RPM1800",
       "Override": {
-        "RPM": 1800
+        "RPM": 1800,
+        "HeatPerShoot": 0.334
       }
     },
     {
       "Mode": "Auto",
       "Name": "RPM2400",
       "Override": {
-        "RPM": 2400
+        "RPM": 2400,
+        "HeatPerShoot": 0.375
       }
     },
     {
       "Mode": "Auto",
       "Name": "RPM600",
       "Override": {
-        "RPM": 600
+        "RPM": 600,
+        "HeatPerShoot": 0
       }
     },
     {
       "Mode": "Auto",
       "Name": "RPM1145",
       "Override": {
-        "RPM": 1145
+        "RPM": 1145,
+        "HeatPerShoot": 0.2385
       }
     }
   ],
   "AmmoType": "@RifleAmmo",
   "ShootDelay": 10,
-  "HeatPerShoot": 0.5,
+  "HeatPerShoot": 0.251,
   "DamageReduce": {
     "Type": "Rifle"
   },
