@@ -70,9 +70,10 @@ object VehicleEntityCollisionUtils {
 
     private fun collect(vehicle: VehicleEntity, area: AABB, parts: MutableList<Obstacle>) {
         if (!solid(vehicle)) return
-        for (obb in vehicle.getOBBs()) {
+        for ((index, obb) in vehicle.getOBBs().withIndex()) {
+            if (obb.extents.lengthSquared() == 0.0) continue
             if (OBB.getWorldAABB(obb).intersects(area)) {
-                parts.add(Obstacle(obb.center, obb.extents, obb.rotation))
+                parts.add(Obstacle(obb.center, obb.extents, obb.rotation, index))
             }
         }
     }
@@ -87,10 +88,13 @@ object VehicleEntityCollisionUtils {
         return Vec3(offset.x, offset.y, offset.z)
     }
 
-    fun supports(vehicle: VehicleEntity, box: AABB, tolerance: Double): Boolean {
+    fun supports(vehicle: VehicleEntity, box: AABB, tolerance: Double) =
+        supportingObstacle(vehicle, box, tolerance) != null
+
+    internal fun supportingObstacle(vehicle: VehicleEntity, box: AABB, tolerance: Double): Obstacle? {
         val parts = ArrayList<Obstacle>()
         collect(vehicle, box.expandTowards(0.0, -tolerance, 0.0).inflate(EPS), parts)
-        return parts.isNotEmpty() && VehicleDeckSpace.supported(box.mid(), box.half(), parts, tolerance)
+        return VehicleDeckSpace.supportingObstacle(box.mid(), box.half(), parts, tolerance)
     }
 
     @JvmStatic

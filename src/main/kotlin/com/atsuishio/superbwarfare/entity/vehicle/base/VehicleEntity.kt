@@ -4623,6 +4623,35 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return h1 to h2
     }
 
+    private fun OBBInfo.customObbRotation(): Quaterniond = Quaterniond()
+        .mul(Quaterniond(Axis.YP.rotationDegrees(customRotate.y.toFloat())))
+        .mul(Quaterniond(Axis.XP.rotationDegrees(customRotate.x.toFloat())))
+        .mul(Quaterniond(Axis.ZP.rotationDegrees(customRotate.z.toFloat())))
+
+    // Resolve the same flattened cube as getOBBs(), using the renderer's partial tick.
+    internal fun deckObbPose(index: Int, partial: Float): Matrix4d? {
+        val box = getOBBs().getOrNull(index) ?: return null
+        if (box.extents.lengthSquared() == 0.0) return null
+        var cube = index
+        for (info in obb) {
+            val count = info.getOBBs().size
+            if (cube >= count) {
+                cube -= count
+                continue
+            }
+            val bone = info.bone
+            if (bone != null) {
+                boneRuntime.worldCubePose(bone, cube, partial)?.let { return it }
+                if (count != 1 || info.size == Vec3.ZERO) return null
+            }
+            val pos = info.position
+            val center = transformPosition(getTransformFromString(info.transform, partial), pos.x, pos.y, pos.z)
+            return Matrix4d().translation(center.x, center.y, center.z)
+                .rotate(getRotationFromString(info.rotation, partial)).rotate(info.customObbRotation())
+        }
+        return null
+    }
+
     open fun updateOBB() {
         val useBaseFastSkip = !hasCustomUpdateObbOverride()
         var sig1 = 0L
@@ -4693,11 +4722,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 this.getRotationFromString(obbInfo.rotation)
             }
 
-            val rotate = obbInfo.customRotate
-            val customRotation = Quaterniond()
-                .mul(Quaterniond(Axis.YP.rotationDegrees(rotate.y.toFloat())))
-                .mul(Quaterniond(Axis.XP.rotationDegrees(rotate.x.toFloat())))
-                .mul(Quaterniond(Axis.ZP.rotationDegrees(rotate.z.toFloat())))
+            val customRotation = obbInfo.customObbRotation()
 
             // 只有载具殉爆/飞炮塔才让炮塔 OBB 失效；普通受损或车体低血不改变 OBB。
             val zeroExtents = hasTurret() && sympatheticDetonated

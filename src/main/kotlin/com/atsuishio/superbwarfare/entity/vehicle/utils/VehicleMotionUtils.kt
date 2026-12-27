@@ -83,13 +83,20 @@ object VehicleMotionUtils {
     @JvmStatic
     fun locksDeckMovement(entity: LivingEntity) = VehicleDeckCarry.locksMovement(entity)
 
+    // VehicleEntity normally refreshes its boxes near the end of the tick, after support.
+    // Carry and hull-relative render anchors must both see the pose after movement.
+    private fun currentDeckBounds(vehicle: VehicleEntity): AABB {
+        vehicle.updateOBB()
+        return calculateCombinedAABBOptimized(vehicle)
+    }
+
     /** Resolve motion of the platform itself. Walking and gravity are clipped in Entity.move. */
     @JvmStatic
     fun supportEntities(vehicle: VehicleEntity) {
         if (vehicle.isRemoved) return
         if (vehicle.enableAABB()) return
 
-        val bounds = calculateCombinedAABBOptimized(vehicle)
+        val bounds = currentDeckBounds(vehicle)
         VehicleEntityCollisionUtils.indexDeck(vehicle, bounds)
         if (vehicle.noPhysics || !vehicle.isAlive) return
         if (vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) return
@@ -119,7 +126,7 @@ object VehicleMotionUtils {
         val box = player.boundingBox
         for (vehicle in VehicleEntityCollisionUtils.nearby(player, box.inflate(8.0))) {
             if (!VehiclePhysics.isManaged(vehicle) || vehicle.enableAABB() || vehicle.noPhysics || !vehicle.isAlive) continue
-            val deck = VehicleDeckCarry(vehicle, calculateCombinedAABBOptimized(vehicle))
+            val deck = VehicleDeckCarry(vehicle, currentDeckBounds(vehicle))
             if (!deck.searchBox().intersects(box)) continue
             deck.carry(player)
             handleEntityObbCollision(vehicle, player, deck)
@@ -139,12 +146,12 @@ object VehicleMotionUtils {
             }
         }
 
-        if (!VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) {
+        val support = VehicleEntityCollisionUtils.supportingObstacle(vehicle, entity.boundingBox, VehicleDeckCarry.CONTACT) ?: run {
             if (!resolvePenetration(vehicle, entity)) return
-            if (!VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) return
+            VehicleEntityCollisionUtils.supportingObstacle(vehicle, entity.boundingBox, VehicleDeckCarry.CONTACT) ?: return
         }
         if (entity is TurretWreckEntity) entity.supportByVehicle = true
-        deck.record(entity)
+        deck.record(entity, support.index)
     }
 
     /** Only actual penetration by a moving hull needs an extra correction. Never turn gravity

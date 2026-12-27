@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.entity.vehicle.utils
 
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleDeckSpace.Obstacle
+import com.atsuishio.superbwarfare.tools.OBB
 import org.joml.Matrix4d
 import org.joml.Quaterniond
 import org.joml.Vector3d
@@ -15,6 +16,32 @@ class VehicleDeckSpaceTest {
     private val body = Vector3d(0.3, 0.9, 0.3)
     private val start = Vector3d(0.0, 0.9, 0.0)
     private val floor = part(0.0, -0.5, 10.0, 0.5)
+
+    @Test fun highestWalkableContactKeepsItsOriginalBoxIndex() {
+        val hull = floor.copy(index = 2)
+        val turret = part(0.0, -0.49, 1.0, 0.5).copy(index = 7)
+        for (boxes in listOf(listOf(hull, turret), listOf(turret, hull))) {
+            assertEquals(7, VehicleDeckSpace.supportingObstacle(start, body, boxes, 0.025)?.index)
+            assertEquals(2, VehicleDeckSpace.supportingObstacle(Vector3d(2.0, 0.9, 0.0), body, boxes, 0.025)?.index)
+        }
+    }
+
+    @Test fun riderFollowsOnlyTheRecordedTurretCube() {
+        val hull = OBB(Vector3d(), Vector3d(2.0), Quaterniond(), OBB.Part.BODY)
+        val turret = OBB(Vector3d(3.0, 1.0, 0.0), Vector3d(1.0), Quaterniond(), OBB.Part.BODY)
+        val boxes = listOf(hull, turret)
+        val contact = VehicleDeckCarry.Contact(1, turret)
+        hull.rotation.rotateY(0.75)
+        assertEquals(contact.pose, contact.current(boxes))
+        turret.center.add(1.0, 0.5, 0.0)
+        turret.rotation.rotateY(Math.PI / 2)
+        val delta = VehicleDeckCarry.relativePose(contact.pose, contact.current(boxes)!!)
+        checkMove(delta.transformPosition(Vector3d(3.5, 2.0, 0.0)), 4.0, 2.5, -0.5)
+        assertEquals(-90f, VehicleDeckCarry.yawChange(delta), 1e-5f)
+        assertEquals(null, contact.current(listOf(turret, hull)))
+        turret.extents.zero()
+        assertEquals(null, contact.current(boxes))
+    }
 
     private fun part(x: Double, y: Double, w: Double, h: Double) =
         Obstacle(Vector3d(x, y, 0.0), Vector3d(w, h, 10.0), Quaterniond())

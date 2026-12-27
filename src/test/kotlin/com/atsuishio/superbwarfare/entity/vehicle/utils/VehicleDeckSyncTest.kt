@@ -4,14 +4,53 @@ import com.atsuishio.superbwarfare.network.decodeFrom
 import com.atsuishio.superbwarfare.network.encodeTo
 import com.atsuishio.superbwarfare.network.message.receive.DeckAnchor
 import com.atsuishio.superbwarfare.network.message.receive.DeckContactsMessage
+import com.atsuishio.superbwarfare.tools.OBB
 import io.netty.buffer.Unpooled
 import net.minecraft.network.FriendlyByteBuf
+import net.minecraft.world.entity.WalkAnimationState
 import org.joml.Matrix4d
+import org.joml.Quaterniond
 import org.joml.Vector3d
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class VehicleDeckSyncTest {
+    @Test fun deckStopsInterpolatedStrideAndAllowsWalkingAfterDetach() {
+        val walk = WalkAnimationState()
+        walk.update(1f, 1f)
+        walk.update(0.5f, 1f)
+        val phase = walk.position()
+        repeat(3) { DeckPresentation.stopWalk(walk) }
+        for (t in listOf(0f, 0.5f, 1f)) {
+            assertEquals(0f, walk.speed(t))
+            assertEquals(phase, walk.position(t))
+        }
+        walk.update(1f, 0.4f)
+        assertEquals(0.4f, walk.speed())
+    }
+
+    @Test fun movingDeckKeepsTheSameRenderAnchorThroughAccelerationAndReversal() {
+        val box = OBB(Vector3d(-2.0, 1.0, 0.0), Vector3d(1.0), Quaterniond(), OBB.Part.BODY)
+        val boxes = listOf(box)
+        val feet = Vector3d(-1.75, 2.0, 0.0)
+        var anchor = Vector3d(feet)
+        var x = 0.0
+        for (step in listOf(0.2, 0.65, 0.65, 0.0, -0.4, 0.0)) {
+            val previous = VehicleDeckCarry.Contact(0, box)
+            x += step
+            box.center.x = x - 2.0
+            VehicleDeckCarry.relativePose(previous.pose, previous.current(boxes)!!).transformPosition(feet)
+            val next = Matrix4d().translation(-x, 0.0, 0.0).transformPosition(Vector3d(feet))
+            for (t in listOf(0.0, 0.5, 1.0)) {
+                val renderedX = x - step * (1.0 - t)
+                val hull = Matrix4d().translation(renderedX, 0.0, 0.0)
+                val point = DeckPresentation.worldFeet(hull, anchor, next, t)
+                assertEquals(-1.75, point.x - renderedX, 1e-9)
+            }
+            anchor = next
+        }
+    }
+
     @Test fun viewOnlyInterpolatesThisTicksDeckTurn() {
         for (sign in listOf(-1f, 1f)) {
             val before = Matrix4d().rotateY(Math.toRadians(-179.0 * sign))
@@ -61,8 +100,25 @@ class VehicleDeckSyncTest {
         }
     }
 
+    @Test fun rotatingCubeFollowsAnArcBetweenPacketsAndResetsOnTransfer() {
+        val anchor = DeckAnchor(52, 0.5f, 1f, 0f, 7)
+        val sample = DeckPresentation.nextSample(null, 12, 10L, anchor)
+        for (i in 0..10) {
+            val t = i / 10.0
+            val angle = t * Math.PI / 2
+            val pose = Matrix4d().translation(20.0 + t, 2.0, 3.0).rotateY(angle).translate(1.5, 0.0, 0.0)
+            val point = DeckPresentation.worldFeet(pose, sample.from, sample.to, 1.0)
+            assertEquals(20.0 + t + 2 * Math.cos(angle), point.x, 1e-9)
+            assertEquals(3.0 - 2 * Math.sin(angle), point.z, 1e-9)
+        }
+        val walk = DeckPresentation.nextSample(sample, 12, 11L, anchor.copy(x = 0.75f))
+        assertEquals(sample.to, walk.from)
+        val transfer = DeckPresentation.nextSample(walk, 12, 12L, anchor.copy(x = -2f, obbIndex = 8))
+        assertEquals(transfer.to, transfer.from)
+    }
+
     @Test fun contactBatchAndDetachRoundTrip() {
-        val contacts = listOf(DeckAnchor(52, -0.5f, 1.875f, 0f), DeckAnchor(23, 0.1f, 1.875f, -2f))
+        val contacts = listOf(DeckAnchor(52, -0.5f, 1.875f, 0f, 7), DeckAnchor(23, 0.1f, 1.875f, -2f, 0))
         val buffer = FriendlyByteBuf(Unpooled.buffer())
         try {
             for (anchors in listOf(contacts, emptyList())) {
