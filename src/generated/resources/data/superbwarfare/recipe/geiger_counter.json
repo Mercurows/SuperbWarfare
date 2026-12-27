@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": {
+      "tag": "c:plates/plastic"
+    },
+    "b": {
+      "item": "minecraft:redstone"
+    },
+    "c": {
+      "tag": "c:glass_panes"
+    },
+    "d": {
+      "item": "minecraft:observer"
+    },
+    "e": {
+      "item": "minecraft:note_block"
+    }
+  },
+  "pattern": [
+    "aca",
+    "bdb",
+    "aea"
+  ],
+  "result": {
+    "count": 1,
+    "id": "superbwarfare:geiger_counter"
+  }
+}

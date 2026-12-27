@@ -1,13 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_seeker": {
+    "has_firing_parameters": {
       "conditions": {
         "items": [
           {
-            "items": [
-              "superbwarfare:seeker"
-            ]
+            "items": "superbwarfare:firing_parameters"
           }
         ]
       },
@@ -22,14 +20,13 @@
   },
   "requirements": [
     [
-      "has_seeker",
-      "has_the_recipe"
+      "has_the_recipe",
+      "has_firing_parameters"
     ]
   ],
   "rewards": {
     "recipes": [
       "superbwarfare:turret_configurator"
     ]
-  },
-  "sends_telemetry_event": false
+  }
 }
