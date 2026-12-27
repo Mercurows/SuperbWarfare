@@ -136,7 +136,7 @@ class ShipPhysicsSpecTest {
         )
 
         fun readEngineInfo(id: String): JsonObject {
-            val file = File("src/main/resources/data/superbwarfare/sbw/vehicles/$id.json")
+            val file = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$id.json")
             return Json.parseToJsonElement(file.readText()).jsonObject["EngineInfo"]!!.jsonObject
         }
 

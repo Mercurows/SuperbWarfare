@@ -43,7 +43,7 @@ class AddonPhysicsTest {
         net.minecraft.SharedConstants.tryDetectVersion()
         net.minecraft.server.Bootstrap.bootStrap()
         val json = Json { ignoreUnknownKeys = true }
-        val files = File("docs/vehicle-physics/templates").listFiles { file -> file.extension == "json" }!!
+        val files = File(System.getProperty("sbw.projectDir", "."), "docs/vehicle-physics/templates").listFiles { file -> file.extension == "json" }!!
         val definitions = files.associate { file ->
             "example:" + file.nameWithoutExtension.lowercase() to
                 json.decodeFromString(DefaultVehicleData.serializer(), file.readText())

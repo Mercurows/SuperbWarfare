@@ -84,7 +84,7 @@ class AirPhysicsSpecTest {
         )
         for (c in cases) {
             val raw = Json.parseToJsonElement(
-                File("src/main/resources/data/superbwarfare/sbw/vehicles/${c.shortId}.json").readText(),
+                File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/${c.shortId}.json").readText(),
             ).jsonObject
             val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
@@ -162,7 +162,7 @@ class AirPhysicsSpecTest {
         )
         for ((shortId, expectedMassKg, minMaxSpeed) in cases) {
             val raw = Json.parseToJsonElement(
-                File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
+                File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
             val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
@@ -203,7 +203,7 @@ class AirPhysicsSpecTest {
         )
         for ((shortId, engineType, expectedKind) in cases) {
             val raw = Json.parseToJsonElement(
-                File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
+                File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
             val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
@@ -249,7 +249,7 @@ class AirPhysicsSpecTest {
         )
         for ((shortId, expectedMassKg, expectedFloatH) in cases) {
             val raw = Json.parseToJsonElement(
-                File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
+                File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
             val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject

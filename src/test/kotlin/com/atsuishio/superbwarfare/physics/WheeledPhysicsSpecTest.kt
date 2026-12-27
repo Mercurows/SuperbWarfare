@@ -606,7 +606,7 @@ class WheeledPhysicsSpecTest {
         assertEquals(1_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 1.0)
 
         // 回归门禁：仓库内全部 43 个内置载具 JSON 均归属五条原生策略之一且互不重叠。
-        val vehicleFiles = java.io.File("src/main/resources/data/superbwarfare/sbw/vehicles")
+        val vehicleFiles = java.io.File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles")
             .listFiles { f -> f.isFile && f.extension == "json" }
             ?.map { "superbwarfare:${it.nameWithoutExtension}" }
             ?.sorted()
