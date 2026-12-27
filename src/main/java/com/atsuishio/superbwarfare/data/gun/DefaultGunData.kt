@@ -147,6 +147,8 @@ data class DefaultGunData(
     val defaultFireMode: String = FireMode.SEMI.typeName,
     @SerialName("AvailableFireModes")
     val availableFireModes: SingleOrList<StringOrObject<FireModeInfo>> = SingleOrList(StringOrObject(FireModeInfo())),
+    @SerialName("FireAction")
+    val fireAction: StringOrObject<FireActionInfo>? = null,
     @SerialName("ReloadTypes")
     val reloadTypes: Set<ReloadType> = setOf(ReloadType.MAGAZINE),
     @SerialName("ReloadTypesWithAttachment")

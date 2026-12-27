@@ -1,6 +1,8 @@
 package com.atsuishio.superbwarfare.event
 
 import com.atsuishio.superbwarfare.block.ShelfBlock
+import com.atsuishio.superbwarfare.client.gun.GunAction
+import com.atsuishio.superbwarfare.client.gun.GunActionLock
 import com.atsuishio.superbwarfare.client.gun.GunChargeHandler
 import com.atsuishio.superbwarfare.client.gun.MeleeClientHandler
 import com.atsuishio.superbwarfare.client.lighting.FlashlightHandler
@@ -62,6 +64,27 @@ import top.theillusivec4.curios.api.CuriosApi
 object ClickEventHandler {
     @JvmField
     var switchZoom: Boolean = false
+
+    private var modifierHeld = false
+    private var continuousRequest = 0
+    private var continuousTrigger: ContinuousFireMessage? = null
+    private var pulse = 0
+
+    fun endContinuousFire(request: Int) {
+        if (continuousTrigger?.request == request) continuousTrigger = null
+    }
+
+    private fun releaseContinuous(): Boolean {
+        val trigger = continuousTrigger ?: return false
+        continuousTrigger = null
+        if (mc.connection != null) sendPacketToServer(trigger.copy(action = ContinuousFireMessage.Action.STOP))
+        return true
+    }
+
+    private fun updateContinuous(scroll: Int = 0) {
+        val trigger = continuousTrigger ?: return
+        sendPacketToServer(trigger.copy(action = ContinuousFireMessage.Action.UPDATE, modifier = modifierHeld, scroll = scroll))
+    }
 
     /** 手柄右扳机上一 tick 是否按下（Controllable，可选依赖）。 */
     private var controllerFireDown: Boolean = false
@@ -224,7 +247,7 @@ object ClickEventHandler {
                 switchZoom = false
             } else if (button == ModKeyMappings.SWITCH_ZOOM.key.value) {
                 handleWeaponUsePress(player, stack)
-                switchZoom = !switchZoom
+                switchZoom = !modifierHeld && !switchZoom
             }
         }
 
@@ -290,6 +313,10 @@ object ClickEventHandler {
     fun handleScroll(scroll: Double, shiftDown: Boolean = Screen.hasShiftDown()): Boolean {
         val player = localPlayer ?: return false
         if (notInGame || player.hasEffect(ModMobEffects.SHOCK)) return false
+        if (continuousTrigger != null && scroll != 0.0) {
+            updateContinuous(if (scroll > 0) 1 else -1)
+            return true
+        }
 
         var handled = false
         val stack = player.mainHandItem
@@ -359,6 +386,28 @@ object ClickEventHandler {
     fun onClientTick(event: ClientTickEvent.Post) {
         val mc = Minecraft.getInstance()
         val inactive = notInGame || mc.screen != null
+        val owner = localPlayer
+        if (inactive || !mc.isWindowActive || owner == null || !owner.isAlive || owner.isSpectator ||
+            owner.hasEffect(ModMobEffects.SHOCK)
+        ) {
+            modifierHeld = false
+            releaseContinuous()
+        } else if (modifierHeld || continuousTrigger != null || ClientEventHandler.zoom) {
+            val gun = ActiveGun.dataOf(owner)
+            if (gun?.get(GunProp.RIGHT_CLICK_ACTION) != RightClickAction.MODIFIER) {
+                modifierHeld = false
+            } else if (ClientEventHandler.zoom) {
+                handleWeaponUseRelease()
+                switchZoom = false
+            }
+            if (continuousTrigger != null) {
+                if (gun?.usesContinuousFire() != true) releaseContinuous()
+                else if (++pulse >= 5) {
+                    pulse = 0
+                    updateContinuous()
+                }
+            }
+        }
         mountedTrigger?.let { trigger ->
             val player = localPlayer
             if (inactive || !mc.isWindowActive || player == null || player.vehicle?.id != trigger.vehicleId ||
@@ -647,7 +696,7 @@ object ClickEventHandler {
 
                 if (matchesKey(ModKeyMappings.SWITCH_ZOOM)) {
                     handleWeaponUsePress(player, stack)
-                    switchZoom = !switchZoom
+                    switchZoom = !modifierHeld && !switchZoom
                 }
             }
 
@@ -805,12 +854,23 @@ object ClickEventHandler {
         if (!GunItem.isOperable(gunStack)) return
 
         // 冲锋窗口里不许开火（近战专属枪械的左键是挥击，不算开火）
-        if (GunChargeHandler.isCharging() && !GunData.from(gunStack).meleeOnly()) return
+        val data = GunData.from(gunStack)
+        if (GunChargeHandler.isCharging() && !data.meleeOnly()) return
+
+        if (data.usesContinuousFire()) {
+            if (notInGame || continuousTrigger != null || ClientEventHandler.drawTime >= 0.01 ||
+                GunActionLock.of(data).blocks(GunAction.FIRING)
+            ) return
+            val trigger = ContinuousFireMessage(++continuousRequest, ContinuousFireMessage.Action.START, modifierHeld)
+            continuousTrigger = trigger
+            pulse = 0
+            sendPacketToServer(trigger)
+            return
+        }
 
         ClientEventHandler.expireBufferedFireInput()
         // 仅在射击周期末尾的短窗口内接收 SEMI 预输入；超时后不再补发。
         if (!notInGame && ClientEventHandler.clientTimer.started()) {
-            val data = GunData.from(gunStack)
             if (data.selectedFireModeInfo().mode == FireMode.SEMI
                 && !data.meleeOnly()
                 && !item.useSpecialFireProcedure(data)
@@ -829,7 +889,6 @@ object ClickEventHandler {
         if (!ClientEventHandler.clientTimer.started()
             && !notInGame
         ) {
-            val data = GunData.from(gunStack)
             val resource = GunResource.compute(gunStack)
             val fireModeInfo = data.selectedFireModeInfo()
             val chargeConfig = fireModeInfo.chargeConfig()
@@ -906,11 +965,13 @@ object ClickEventHandler {
     }
 
     fun handleWeaponFireRelease() {
+        if (releaseContinuous()) return
         val player = localPlayer ?: return
         if (player.isSpectator) return
         releaseMountedTrigger()
 
         val stack = player.mainHandItem
+        if (ActiveGun.dataOf(player)?.usesContinuousFire() == true) return
         val data = if (GunItem.isHeldWeapon(stack)) GunData.from(stack) else null
         val fireModeInfo = data?.selectedFireModeInfo()
         val chargeConfig = fireModeInfo?.chargeConfig()
@@ -1006,6 +1067,10 @@ object ClickEventHandler {
         if (item != null && item.onUseActionPress(player, gunStack, data)) return
 
         when (data.get(GunProp.RIGHT_CLICK_ACTION)) {
+            RightClickAction.MODIFIER -> {
+                modifierHeld = true
+                updateContinuous()
+            }
             RightClickAction.HEAVY_STRIKE -> ClientEventHandler.requestHeavyStrike(player)
             RightClickAction.HEAVY_HOLD -> MeleeClientHandler.beginHeavyHold(player, gunStack)
             RightClickAction.BAYONET_CHARGE -> GunChargeHandler.start(gunStack, data)
@@ -1032,6 +1097,10 @@ object ClickEventHandler {
     }
 
     fun handleWeaponUseRelease() {
+        if (modifierHeld) {
+            modifierHeld = false
+            updateContinuous()
+        }
         val player = Minecraft.getInstance().player
 
         // 右键蓄势：松开即打出重击

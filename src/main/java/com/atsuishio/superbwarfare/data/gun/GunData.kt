@@ -786,6 +786,9 @@ class GunData private constructor(
         return fireModes[this.selectedFireMode.get().coerceIn(fireModes.indices)]
     }
 
+    fun usesContinuousFire(mode: FireMode? = selectedFireModeInfo().mode): Boolean =
+        mode == FireMode.CONTINUOUS || (mode == FireMode.AUTO && get(GunProp.FIRE_ACTION) != null)
+
     // Fire process start
 
     /*

@@ -2,9 +2,12 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
+import com.atsuishio.superbwarfare.tools.OBB
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
+import org.joml.Quaternionf
 import org.joml.Vector3d
 import kotlin.math.abs
 
@@ -551,6 +554,24 @@ internal data class NativeHullPlan(
     /** 围绕 [massCenter] 的保守包围半径，用于地形预热。 */
     val boundingRadius: Double,
 ) {
+    fun clipHull(pose: NativeRootSample, start: Vec3, end: Vec3): Vec3? {
+        val inverse = Quaternionf(pose.rotation).conjugate()
+        val from = OBB.vec3ToVector3d(inverse.rotate(start.subtract(pose.position)))
+        val to = OBB.vec3ToVector3d(inverse.rotate(end.subtract(pose.position)))
+        var nearest: Vector3d? = null
+        var distance = Double.POSITIVE_INFINITY
+        for (box in boxes) {
+            val obb = OBB(box.center, box.halfExtents, box.rotation, OBB.Part.EMPTY)
+            val hit = obb.clip(from, to).orElse(null) ?: continue
+            val d = from.distanceSquared(hit)
+            if (d < distance) {
+                nearest = hit
+                distance = d
+            }
+        }
+        return nearest?.let { pose.position.add(pose.rotation.rotate(OBB.vector3dToVec3(it))) }
+    }
+
     companion object {
         private const val MIN_EXTENT = 1.0e-3
 

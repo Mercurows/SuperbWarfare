@@ -1,0 +1,19 @@
+{
+  "Spread": 0,
+  "RecoilX": 0,
+  "RecoilY": 0,
+  "Weight": 3,
+  "DrawTime": 10,
+  "Projectile": "@empty",
+  "DefaultFireMode": "Auto",
+  "GunType": "Special",
+  "ArmPose": "SingleHand",
+  "AvailableFireModes": [
+    "Auto"
+  ],
+  "FireAction": "superbwarfare:gravity",
+  "RightClickAction": "Modifier",
+  "AmmoType": "Infinity",
+  "AmmoCostPerShoot": 0,
+  "Icon": "superbwarfare:textures/gun_icon/repair_tool_icon.png"
+}

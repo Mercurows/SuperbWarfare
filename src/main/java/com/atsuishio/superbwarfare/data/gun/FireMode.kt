@@ -18,7 +18,10 @@ enum class FireMode(name: String) {
     HOLD("Hold"),
 
     @SerialName("Charge")
-    CHARGE("Charge");
+    CHARGE("Charge"),
+
+    @SerialName("Continuous")
+    CONTINUOUS("Continuous");
 
     val typeName: String = name
 
