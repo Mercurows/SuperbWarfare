@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Aircraft
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
@@ -24,7 +25,8 @@ import kotlin.math.max
 /**
  * GPWS (Ground Proximity Warning System) 近地警告系统
  *
- * 为直升机和固定翼飞行器提供近地警告，在屏幕中央以红色文字显示警告类型，
+ * 仅对使用固定翼飞机引擎（EngineType.AIRCRAFT）的载具生效，直升机和 TOM6 不启用。
+ * 在屏幕中央以红色文字显示警告类型，
  * 并预留对应警告的音效接口。
  * 警告触发条件针对MC短视距特点进行了合理调整。
  */
@@ -37,6 +39,9 @@ object GPWSOverlay : CommonOverlay("gpws") {
 
     /** 前方地形检测距离 */
     private const val FORWARD_LOOK_DISTANCE = 120.0
+
+    /** 前方地形检测的最低速度 (m/s) */
+    private const val FORWARD_MIN_SPEED_MPS = 40.0
 
     /** 前方紧急碰撞距离 */
     private const val FORWARD_CRITICAL_DISTANCE = 70.0
@@ -85,13 +90,13 @@ object GPWSOverlay : CommonOverlay("gpws") {
             resetState()
             return
         }
-        if (!isAircraft(vehicle)) {
+        if (!supportsGpws(vehicle)) {
             resetState()
             return
         }
 
         // --- 起落 / 起飞抑制 ---
-        val onGround = vehicle.onGround()
+        val onGround = isOnGround(vehicle)
         if (onGround) {
             // 在地面时，持续重置抑制计时器
             takeoffGraceTicks = TAKEOFF_GRACE_TICKS
@@ -131,8 +136,8 @@ object GPWSOverlay : CommonOverlay("gpws") {
     override fun RenderContext.render() {
         val vehicle = player.vehicle
         if (vehicle !is VehicleEntity) return
-        if (!isAircraft(vehicle)) return
-        if (vehicle.onGround()) return  // 地面不渲染
+        if (!supportsGpws(vehicle)) return
+        if (isOnGround(vehicle)) return  // 地面不渲染
 
         val warning = evaluateWarning(vehicle, forwardCollisionDistance)
         if (warning == GPWSWarning.NONE) return
@@ -208,16 +213,23 @@ object GPWSOverlay : CommonOverlay("gpws") {
         if (!super.shouldRender()) return false
         val player = localPlayer ?: return false
         val vehicle = player.vehicle ?: return false
-        return vehicle is VehicleEntity && isAircraft(vehicle)
+        return vehicle is VehicleEntity && supportsGpws(vehicle)
     }
 
     /**
-     * 判断是否为飞行器（直升机或固定翼）
+     * 近地警告只对使用固定翼飞机引擎的载具生效，不包含直升机与 TOM6。
      */
-    private fun isAircraft(vehicle: VehicleEntity): Boolean {
-        val engineType = vehicle.computed().engineType
-        return engineType == EngineType.HELICOPTER || engineType == EngineType.AIRCRAFT
+    private fun supportsGpws(vehicle: VehicleEntity): Boolean {
+        return vehicle.computed().engineType == EngineType.AIRCRAFT
     }
+
+    /** 物理托管载具的接地状态以物理同步样本为准，未托管时退回原版状态。 */
+    private fun isOnGround(vehicle: VehicleEntity): Boolean =
+        if (VehiclePhysics.isManaged(vehicle)) VehiclePhysics.isGrounded(vehicle) else vehicle.onGround()
+
+    /** HUD 展示/告警使用的世界速度 (m/s)：优先读物理同步速度，未托管时换算原版每 tick 位移。 */
+    private fun velocityMps(vehicle: VehicleEntity): Vec3 =
+        VehiclePhysics.worldVelocityMps(vehicle)
 
     /**
      * 判断是否为固定翼飞机且有起落架
@@ -249,9 +261,9 @@ object GPWSOverlay : CommonOverlay("gpws") {
      * @return 碰撞距离（米），-1 表示无碰撞
      */
     private fun checkForwardTerrainCollision(vehicle: VehicleEntity): Double {
-        val velocity = vehicle.deltaMovement
+        val velocity = velocityMps(vehicle)
         val speed = velocity.length()
-        if (speed < 2.0) return -1.0  // 速度太低时不检测（如悬停）
+        if (speed < FORWARD_MIN_SPEED_MPS) return -1.0  // 速度太低时不检测
 
         val direction = velocity.normalize()
         // 如果飞行器在爬升，降低灵敏度（通常能飞越地形）
@@ -293,8 +305,8 @@ object GPWSOverlay : CommonOverlay("gpws") {
      * 评估当前应触发的警告
      */
     fun evaluateWarning(vehicle: VehicleEntity, forwardDist: Double = -1.0): GPWSWarning {
-        val onGround = vehicle.onGround()
-        if (onGround) return GPWSWarning.NONE
+        if (!supportsGpws(vehicle)) return GPWSWarning.NONE
+        if (isOnGround(vehicle)) return GPWSWarning.NONE
 
         val agl = getHeightAboveGround(vehicle)
         if (agl > 200) return GPWSWarning.NONE  // 安全高度
@@ -302,9 +314,9 @@ object GPWSOverlay : CommonOverlay("gpws") {
         // 起落架放下且姿态稳定（俯仰、滚转均 ≤15°）时不显示任何警告
         if (isStableLandingApproach(vehicle)) return GPWSWarning.NONE
 
-        val verticalSpeed = vehicle.deltaMovement.y  // 负值 = 下降
-        val isDescending = verticalSpeed < -0.5
-        val isClimbing = verticalSpeed > 0.2
+        val verticalSpeed = velocityMps(vehicle).y  // m/s，负值 = 下降
+        val isDescending = verticalSpeed < -10.0
+        val isClimbing = verticalSpeed > 4.0
         val isLandingConfig = isInLandingConfig(vehicle)
         val inGracePeriod = takeoffGraceTicks > 0
 
@@ -314,12 +326,12 @@ object GPWSOverlay : CommonOverlay("gpws") {
             return GPWSWarning.PULL_UP
         }
         // 条件 B: 极低高度 + 快速下降
-        if ((agl < 120 && verticalSpeed < -1) || (agl < 12 && isDescending)) {
+        if ((agl < 120 && verticalSpeed < -20.0) || (agl < 12 && isDescending)) {
             return GPWSWarning.PULL_UP
         }
 
         // ─── 2. SINK RATE — 下降率过高 ───
-        if (verticalSpeed < -1.5) {
+        if (verticalSpeed < -30.0) {
             return GPWSWarning.SINK_RATE
         }
 
@@ -349,12 +361,10 @@ object GPWSOverlay : CommonOverlay("gpws") {
     /**
      * 判断是否处于着陆构型：
      * - 固定翼：起落架已放下 (gearUp == false)
-     * - 直升机：悬停模式开启 (hoverMode == true)
      */
     fun isInLandingConfig(vehicle: VehicleEntity): Boolean {
         return when (vehicle.computed().engineType) {
             EngineType.AIRCRAFT -> !vehicle.gearUp
-            EngineType.HELICOPTER -> vehicle.hoverMode
             else -> true
         }
     }

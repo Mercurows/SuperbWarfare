@@ -7,6 +7,7 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.VectorTool.calculateAngle
 import com.atsuishio.superbwarfare.tools.angleTo
@@ -102,7 +103,8 @@ open class JavelinMissileEntity : MissileProjectile, BasicGeoProjectileEntity {
                     entity.y + 0.5f * entity.bbHeight + (if (entity is EnderDragon) -3 else 0) + height,
                     entity.z
                 )
-                val targetVec = Vec3(entity.deltaMovement.x, 0.0, entity.deltaMovement.z)
+                val targetMotion = VehiclePhysics.worldMotion(entity)
+                val targetVec = Vec3(targetMotion.x, 0.0, targetMotion.z)
                 val toVec = position().vectorTo(targetPos.add(targetVec)).normalize()
                 if ((!entity.getPassengers().isEmpty() || entity is VehicleEntity)
                     && entity.tickCount % (max(0.04 * this.distanceTo(entity), 2.0).toInt()) == 0

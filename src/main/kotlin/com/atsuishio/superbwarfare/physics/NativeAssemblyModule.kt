@@ -60,13 +60,13 @@ internal interface NativeAssemblyModule {
     /** 服务端游戏 tick 回调（装配就绪后每 tick 调用，例如更新引擎供能或调试驾驶超时）。 */
     fun onServerTick(entity: VehicleEntity, level: ServerLevel) = Unit
 
-    /** 物理步结束后、根位姿回读完成前调用，回读本模块状态并返回本模块是否贡献接地支撑。 */
+    /** 物理步结束后回读模块状态。整车接地由 [AssemblyGroundContacts] 统一判定。 */
     fun onPostPhysicsStep(
         hull: PhysicsRigidBody,
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean = false
+    ) = Unit
 
     /** 会话关闭时在服务端线程做的轻清理（如停掉引擎声音）。 */
     fun onCloseOnServerThread(entity: VehicleEntity?) = Unit

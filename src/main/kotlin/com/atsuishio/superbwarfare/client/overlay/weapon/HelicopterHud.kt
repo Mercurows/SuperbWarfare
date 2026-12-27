@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ClientMouseHandler
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.atsuishio.superbwarfare.tools.MathTool.getGradientColor
 import com.atsuishio.superbwarfare.tools.canBeSeen
@@ -282,9 +283,11 @@ object HelicopterHud {
             val shootPos = vehicle.getShootPosForHud(player, partialTick)
             val pos = shootPos.add(vehicle.getShootDirectionForHud(player, partialTick).scale(dis))
             val screenPos = pos.worldToScreen()
-            val speed = vehicle.deltaMovement.length() * 72
-            lerpVy =
-                Mth.lerp((0.021f * partialTick).toDouble(), lerpVy.toDouble(), vehicle.deltaMovement.y() * 20).toFloat()
+            // 物理托管载具的客户端速度由物理状态包同步，原版 deltaMovement 不再更新；
+            // 优先读取物理同步的 m/s 速度，未托管时再把每 tick 位移换算成 m/s。
+            val velocity = VehiclePhysics.worldVelocityMps(vehicle)
+            val speed = velocity.length() * 3.6
+            lerpVy = Mth.lerp((0.021f * partialTick).toDouble(), lerpVy.toDouble(), velocity.y).toFloat()
 
             val x = screenPos.x.toFloat()
             val y = screenPos.y.toFloat()

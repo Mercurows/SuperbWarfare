@@ -16,27 +16,27 @@
       "Bone": "obb_engine",
       "Part": "MainEngine",
       "MassBody": "Hull",
-      "Mass": 0.1900555472
+      "Mass": 0
     },
     {
       "Bone": "obb_turret",
       "Part": "Turret",
       "Turret": "main",
       "MassBody": "Turret:main",
-      "Mass": 1.752
+      "Mass": 1.25
     },
     {
       "Bone": "obb_barrel",
       "Part": "Turret",
       "Turret": "main",
       "MassBody": "Barrel:main",
-      "Mass": 0.292
+      "Mass": 0.1
     },
     {
       "Part": "Body",
       "Bone": "obb_body",
       "MassBody": "Hull",
-      "Mass": 9.6859444528
+      "Mass": 12
     },
     {
       "MassBody": "Wheel:0",
@@ -44,27 +44,27 @@
     },
     {
       "MassBody": "Wheel:1",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:2",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:3",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:4",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:5",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:6",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:7",
@@ -76,27 +76,27 @@
     },
     {
       "MassBody": "Wheel:9",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:10",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:11",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:12",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:13",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:14",
-      "Mass": 0.19
+      "Mass": 0.2
     },
     {
       "MassBody": "Wheel:15",

@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.air.HelicopterDynamics
 import com.atsuishio.superbwarfare.physics.tracked.render.ClientBeltTrack
 
 /** Client thread only. Only advance() changes the interpolation endpoints. */
@@ -72,13 +73,17 @@ internal class ClientRenderTrack(initial: VehicleSnapshot) {
 
     fun pose(): VehicleSnapshot? = current.takeIf { staleTicks < 4 && latest.simulationSeconds.isFinite() }
 
-    /** Integrate signed speed once per presentation tick, independent of packet count. */
-    fun shipPropellerStep(): Float {
+    /** Integrate speed once per presentation tick, independent of packet count. */
+    private fun meanRotorRpm(): Float {
         if (staleTicks >= 4) return 0f
         val end = current.render.air?.rotorRpm ?: return 0f
         val start = previous.render.air?.rotorRpm ?: end
-        return ((start + end) * .5f).coerceIn(-1f, 1f) * ShipPropellerSpin.CLIENT_TICK_RADIANS
+        return ((start + end) * .5f).coerceIn(-1f, 1f)
     }
+
+    fun shipPropellerStep() = meanRotorRpm() * ShipPropellerSpin.CLIENT_TICK_RADIANS
+
+    fun helicopterRotorStep() = meanRotorRpm().coerceAtLeast(0f) * (HelicopterDynamics.MAX_ROTOR_RAD_PER_S / 20).toFloat()
 
     fun sample(partialTick: Float): VehiclePhysicsRenderState {
         val t = partialTick.coerceIn(0f, 1f)

@@ -4,6 +4,7 @@ import cn.solarmoon.spark_core.api.isChunkTerrainReady
 import cn.solarmoon.spark_core.api.physicsLevelOrNull
 import cn.solarmoon.spark_core.api.scheduleChunkLoad
 import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.body.onCollideProcessed
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.body.owner
@@ -17,6 +18,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.physics.towing.TowHull
+import com.jme3.math.Vector3f
 import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
 import net.minecraft.server.level.ServerLevel
@@ -59,6 +61,7 @@ internal class VehicleBody private constructor(
         val detachOrderBodies: List<PhysicsRigidBody>,
         val attachOrderJoints: List<PhysicsJoint>,
         val detachOrderJoints: List<PhysicsJoint>,
+        val contacts: AssemblyGroundContacts = AssemblyGroundContacts(attachOrderBodies.size),
     )
 
     // Static mounts already include their boxes. Retractable wheels have independent native bodies.
@@ -176,7 +179,7 @@ internal class VehicleBody private constructor(
     fun turretModule(turretId: String = TurretMountModule.DEFAULT_TURRET_ID): TurretMountModule? =
         turretModules.firstOrNull { it.turretId == turretId }
 
-    fun renderStateSnapshot(): VehiclePhysicsRenderState? =
+    private fun renderStateSnapshot(): VehiclePhysicsRenderState? =
         groundModule?.latestRenderState ?: shipModule?.latestRenderState ?: airModule?.latestRenderState
 
     /** 实体保持准入期间，每个服务端 tick 调用一次。 */
@@ -287,6 +290,15 @@ internal class VehicleBody private constructor(
                 for (module in modules) {
                     subscriptions += module.onAttachedOnPhysicsThread(physics, built.hull, hull, stepProvider, wakeAll)
                 }
+                // Observe contacts after wheel/terrain corrections. Deck support is resolved after the solve.
+                for ((index, body) in built.attachOrderBodies.withIndex()) {
+                    val normal = Vector3f()
+                    subscriptions += body.onCollideProcessed { event ->
+                        if (event.o2.owner !== body.owner && !MovingPlatformCompat.isProxy(event.o2)) {
+                            built.contacts.observe(index, event.o2Point.getNormalWorld(normal), event.o1Point.distance)
+                        }
+                    }
+                }
                 subscriptions += built.hull.onPrePhysicsTick {
                     if (!closed) grip?.let {
                         if (!built.hull.isActive) wakeAll()
@@ -299,7 +311,7 @@ internal class VehicleBody private constructor(
                 val attachSample = NativeBodyBuilder.sampleHullRoot(
                     hull = built.hull,
                     hullPlan = hull,
-                    grounded = built.hull.isColliding || !built.hull.isActive,
+                    grounded = false,
                     frame = 0L,
                     fallback = sample,
                 )
@@ -515,15 +527,14 @@ internal class VehicleBody private constructor(
     ) {
         if (closed) return
         MovingPlatformCompat.afterSolve(assembly.hull)
-        var anyModuleGrounded = false
         for (module in modules) {
-            if (module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)) {
-                anyModuleGrounded = true
-            }
+            module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)
         }
-        val grounded = anyModuleGrounded || MovingPlatformCompat.grounded(
-            assembly.hull,
-            assembly.hull.isColliding || !assembly.hull.isActive
+        val bodies = assembly.attachOrderBodies
+        val grounded = assembly.contacts.finishStep(
+            active = { bodies[it].isActive },
+            enabled = { bodies[it].collideWithGroups != 0 },
+            platform = { MovingPlatformCompat.grounded(bodies[it], false) },
         )
         sample = NativeBodyBuilder.sampleHullRoot(
             hull = assembly.hull,
@@ -562,8 +573,8 @@ internal class VehicleBody private constructor(
                 joint.turretYawRad, joint.barrelPitchRad, joint.barrelRecoilM, joint.barrelRecoilVelMps,
             )
         }
-        val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame, grounded = root.grounded))
-            .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
+        val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame))
+            .copy(grounded = root.grounded, skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,
             rigid = RigidState(

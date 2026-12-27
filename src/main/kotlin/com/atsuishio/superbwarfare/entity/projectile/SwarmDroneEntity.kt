@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.projectile
 import com.atsuishio.superbwarfare.client.animation.entity.BasicProjectileAnimationInstance
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import net.minecraft.core.particles.ParticleTypes
@@ -82,7 +83,8 @@ open class SwarmDroneEntity(type: EntityType<out SwarmDroneEntity>, level: Level
         if (tickCount > 10 && owner != null) {
             val targetPos: Vec3?
             if (getGuideType() == 0 && entity != null) {
-                val targetVec = Vec3(entity.deltaMovement.x, 0.0, entity.deltaMovement.z)
+                val targetMotion = VehiclePhysics.worldMotion(entity)
+                val targetVec = Vec3(targetMotion.x, 0.0, targetMotion.z)
                 targetPos = entity.eyePosition.add(targetVec)
                 this.setTargetPos(targetPos)
             } else if (this.getTargetPos() != null) {

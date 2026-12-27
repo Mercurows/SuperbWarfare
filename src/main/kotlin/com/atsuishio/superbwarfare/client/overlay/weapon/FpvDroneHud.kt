@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.overlay.VehicleHudOverlay.renderKillIndicatorDynamic
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.FormatTool.format0D
 import com.mojang.blaze3d.platform.GlStateManager
 import com.mojang.blaze3d.systems.RenderSystem
@@ -72,9 +73,9 @@ object FpvDroneHud {
 
         val pitch = VehicleHudQuat.pitch(vehicle, partialTick)
         val roll = VehicleHudQuat.roll(vehicle, partialTick)
-        val speed = vehicle.deltaMovement.length() * 72
-        lerpVy =
-            Mth.lerp((0.021f * partialTick).toDouble(), lerpVy.toDouble(), vehicle.deltaMovement.y() * 20).toFloat()
+        val velocity = VehiclePhysics.worldVelocityMps(vehicle)
+        val speed = velocity.length() * 3.6
+        lerpVy = Mth.lerp((0.021f * partialTick).toDouble(), lerpVy.toDouble(), velocity.y).toFloat()
 
         val x = screenWidth / 2f
         val y = screenHeight / 2f

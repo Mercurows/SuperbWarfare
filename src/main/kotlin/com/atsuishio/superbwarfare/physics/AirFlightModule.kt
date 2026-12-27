@@ -281,14 +281,13 @@ internal class AirFlightModule(
                 }
             }
             AirCraftKind.HELICOPTER -> {
-                entity.setOnGround(lastGrounded)
                 val heliEngine = entity.helicopterEngine
                     ?: HelicopterEngine(entity.computed().engineInfo).also { entity.helicopterEngine = it }
                 if (!debugDriveActive) {
-                    heliEngine.tick(entity, latestRenderState.air, pilot = hasDriver)
+                    val verticalSpeed = VehiclePhysics.currentVelocity(entity)?.y ?: 0.0
+                    engineActive = heliEngine.tick(entity, latestRenderState.air, hasDriver, hasAny, verticalSpeed)
                     requestedPowerNorm = (entity.power / HelicopterEngine.MAX_POWER).toDouble().coerceIn(0.0, 1.0)
                     hoverEngaged = entity.hoverMode
-                    engineActive = HelicopterEngine.active(entity, pilot = hasDriver, energy = hasEnergy)
                     if (!activeControl) {
                         requestedPitchStick = 0.0
                         requestedYawStick = 0.0
@@ -305,7 +304,6 @@ internal class AirFlightModule(
             }
             AirCraftKind.FIXED_WING -> {
                 val grounded = landingGear?.anyWheelGrounded == true || lastGrounded
-                entity.setOnGround(grounded)
                 ensureAircraftEngineInfo(entity)
 
                 val isTom6 = plan.airSpec.controlScheme == FlightControlScheme.FOLLOW_LOOK
@@ -448,7 +446,7 @@ internal class AirFlightModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
+    ) {
         val colliding = hull.isColliding
         if (colliding) collidedSinceLastTick = true
         val clr = sampledGroundClearanceM
@@ -474,7 +472,6 @@ internal class AirFlightModule(
             grounded = lastGrounded,
             air = airRender,
         )
-        return lastGrounded
     }
 
     override fun onCloseOnServerThread(entity: VehicleEntity?) {
@@ -792,7 +789,7 @@ internal class AirFlightModule(
                     latestRotorRpm > 0.05f
                 )
             AirCraftKind.HELICOPTER -> !wreckedOrCritical && (
-                engineActive || latestRotorRpm > 0.03f
+                engineActive || latestRotorRpm > 0f
                 )
             AirCraftKind.FIXED_WING -> !wreckedOrCritical && (
                 engineActive || loiterActive || latestAirspeedMps > 0.5f

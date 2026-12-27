@@ -24,6 +24,27 @@ class ClientRenderTrackTest {
     )
 
     @Test
+    fun helicopterRotorAdvancesOncePerTickAcrossBatchedAndMissingPackets() {
+        fun helicopter(t: Double, rpm: Float) = state(t, VehiclePhysicsRenderState(air = AirRenderState(rotorRpm = rpm)))
+        val track = ClientRenderTrack(helicopter(0.0, 0f))
+        track.receive(helicopter(.05, 0.5f))
+        track.receive(helicopter(.10, 1f))
+        assertEquals(0f, track.helicopterRotorStep())
+        track.advance()
+        assertEquals(0.45f, track.helicopterRotorStep(), 1e-5f)
+        track.receive(helicopter(.15, 1f))
+        assertEquals(0.45f, track.helicopterRotorStep(), 1e-5f)
+        track.advance()
+        assertEquals(1.35f, track.helicopterRotorStep(), 1e-5f)
+        repeat(3) {
+            track.advance()
+            assertEquals(1.8f, track.helicopterRotorStep(), 1e-5f)
+        }
+        repeat(5) { track.advance() }
+        assertEquals(0f, track.helicopterRotorStep())
+    }
+
+    @Test
     fun shipPropellerKeepsTurningThroughLateAndBatchedPacketsInBothDirections() {
         for (rpm in listOf(-1f, 1f)) {
             fun boat(t: Double) = state(t, VehiclePhysicsRenderState(air = AirRenderState(rotorRpm = rpm)))

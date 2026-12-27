@@ -15,6 +15,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.transfor
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.receive.MountReleaseMessage
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.CustomExplosion
 import com.atsuishio.superbwarfare.tools.DamageHandler
 import com.atsuishio.superbwarfare.tools.sameWith
@@ -274,7 +275,7 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
         val level = vehicle.level() as? ServerLevel ?: return false
         if (releasing) return false
         val point = worldPosition(slot, action.offset)
-        val motion = vehicle.deltaMovement.scale(action.inheritMotion)
+        val motion = VehiclePhysics.worldMotion(vehicle).scale(action.inheritMotion)
         var dropped = false
         releasing = true
         try {
@@ -358,7 +359,7 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
         } else {
             entity.deltaMovement = Vec3.ZERO
         }
-        entity.deltaMovement = entity.deltaMovement.add(vehicle.deltaMovement.scale(action.inheritMotion))
+        entity.deltaMovement = entity.deltaMovement.add(VehiclePhysics.worldMotion(vehicle).scale(action.inheritMotion))
         return level.addFreshEntity(entity)
     }
 
@@ -472,7 +473,8 @@ open class VehicleMounts(protected val vehicle: VehicleEntity) {
                     val point = worldPosition(mount.slot, action.offset)
                     // 无人机被撞毁/碾碎时往往来不及走 onImpact，殉爆时也要把直伤结算给贴身目标。
                     // 这里在 beforeDestroy 内立即结算：destroy() 之后操控者会被传送回假人处，角度减伤会失真。
-                    val hit = lastAttackerImpactTarget() ?: nearbyImpactTarget(maxOf(0.6, vehicle.deltaMovement.length() * 0.5 + 0.4), vehicle.deltaMovement)
+                    val motion = VehiclePhysics.worldMotion(vehicle)
+                    val hit = lastAttackerImpactTarget() ?: nearbyImpactTarget(maxOf(0.6, motion.length() * 0.5 + 0.4), motion)
                     applyDirectHit(action, hit, operator)
                     detonations += Triple(action, point, mount.definition)
                     consume(mount)

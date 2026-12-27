@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.api.targeting
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.SeekTool
 import net.minecraft.core.BlockPos
 import net.minecraft.server.level.ServerLevel
@@ -104,11 +105,11 @@ class CandidateMeasurements(
         return this.forwardAngleValue
     }
 
-    fun speed(): Double? = finiteSpeed(this.candidate.deltaMovement.length() * 20.0)
+    fun speed(): Double? = finiteSpeed(VehiclePhysics.worldVelocityMps(this.candidate).length())
 
-    fun horizontalSpeed(): Double? = finiteSpeed(this.candidate.deltaMovement.horizontalDistance() * 20.0)
+    fun horizontalSpeed(): Double? = finiteSpeed(VehiclePhysics.worldVelocityMps(this.candidate).horizontalDistance())
 
-    fun verticalSpeed(): Double? = finiteSpeed(this.candidate.deltaMovement.y * 20.0)
+    fun verticalSpeed(): Double? = finiteSpeed(VehiclePhysics.worldVelocityMps(this.candidate).y)
 
     fun health(): Double? = this.healthValue
 

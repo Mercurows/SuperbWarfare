@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.client.particle.CustomSmokeOption
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import net.minecraft.core.BlockPos
 import net.minecraft.core.particles.ParticleTypes
@@ -191,7 +192,7 @@ open class SmokeDecoyEntity : Entity {
             this.random.triangle(0.0, 0.0172275 * pInaccuracy.toDouble()),
             this.random.triangle(0.0, 0.0172275 * pInaccuracy.toDouble())
         ).scale(pVelocity.toDouble())
-        this.deltaMovement = entity.deltaMovement.scale(0.75).add(vec3)
+        this.deltaMovement = VehiclePhysics.worldMotion(entity).scale(0.75).add(vec3)
         val d0 = vec3.horizontalDistance()
         this.yRot = (Mth.atan2(vec3.x, vec3.z) * 57.2957763671875).toFloat()
         this.xRot = (Mth.atan2(vec3.y, d0) * 57.2957763671875).toFloat()

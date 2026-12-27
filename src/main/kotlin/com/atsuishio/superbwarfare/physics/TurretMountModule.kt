@@ -343,11 +343,10 @@ internal class TurretMountModule(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
-    ): Boolean {
-        val activeRig = rig ?: return false
+    ) {
+        val activeRig = rig ?: return
         val parentBody = parentModule?.turretBody ?: hull
         currentSample = readMountSample(parentBody, activeRig, frame)
-        return false
     }
 
     override fun onDetachedOnPhysicsThread() {

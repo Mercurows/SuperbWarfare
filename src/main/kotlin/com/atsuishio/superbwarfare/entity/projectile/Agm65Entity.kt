@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.entity.projectile
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
@@ -71,7 +72,7 @@ open class Agm65Entity(type: EntityType<out Agm65Entity>, level: Level) : Missil
                         toVec = calculateFiringSolution(
                             position(),
                             targetPos,
-                            entity.deltaMovement,
+                            VehiclePhysics.worldMotion(entity),
                             deltaMovement.length(),
                             0.0
                         )

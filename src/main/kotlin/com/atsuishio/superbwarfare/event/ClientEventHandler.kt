@@ -40,6 +40,7 @@ import com.atsuishio.superbwarfare.item.attachment.SubWeaponItem
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.send.*
 import com.atsuishio.superbwarfare.perk.Perk
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.world.saveddata.TDMSavedData
@@ -3690,7 +3691,7 @@ object ClientEventHandler {
                         val toVec = RangeTool.calculateFiringSolution(
                             player.getEyePosition(partialTick),
                             target.getEyePosition(partialTick),
-                            target.deltaMovement.scale(0.5),
+                            VehiclePhysics.worldMotion(target).scale(0.5),
                             data.get(GunProp.VELOCITY),
                             if (hasGravity) data.get(GunProp.GRAVITY) else 0.0
                         )

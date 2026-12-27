@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.init.ModKeyMappings
 import com.atsuishio.superbwarfare.init.ModTags
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.*
 import com.atsuishio.superbwarfare.tools.MathTool.getGradientColor
 import com.atsuishio.superbwarfare.tools.RangeTool.calculateFiringSolution
@@ -297,7 +298,7 @@ object VehicleMainWeaponHudOverlay : CommonOverlay("vehicle_main_weapon_hud") {
                             val shootVector = calculateFiringSolution(
                                 vehicle.getShootPos(player, partialTick),
                                 lerpGetEntityBoundingBoxCenter(targetEntity!!, partialTick),
-                                targetEntity.deltaMovement.scale(1.25),
+                                VehiclePhysics.worldMotion(targetEntity).scale(1.25),
                                 vehicle.getProjectileVelocity(player).toDouble(),
                                 vehicle.getProjectileGravity(player).toDouble()
                             ).normalize()

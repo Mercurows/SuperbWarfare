@@ -1147,6 +1147,20 @@ object VehiclePhysics {
         if (entity.level().isClientSide) clientVelocities[entity.id]
         else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.linearVelocity
 
+    /**
+     * 世界速度（m/s）。物理托管载具读取物理同步样本，其余实体把原版每 tick 位移换算为 m/s。
+     * 用于 HUD、GPWS 等以米/秒为单位的读取方，避免物理载具继续读已不再更新的 deltaMovement。
+     */
+    fun worldVelocityMps(entity: Entity): Vec3 =
+        currentVelocity(entity) ?: VehiclePhysicsUnits.velocity(entity.deltaMovement)
+
+    /**
+     * 世界速度（方块/tick）。物理托管载具读取物理同步样本并换算单位，
+     * 其余实体直接使用原版 deltaMovement，便于代入以方块/tick 为单位的弹道公式。
+     */
+    fun worldMotion(entity: Entity): Vec3 =
+        currentVelocity(entity)?.let { VehiclePhysicsUnits.motion(it) } ?: entity.deltaMovement
+
     fun currentAngularVelocity(entity: Entity): Vec3? =
         sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.angularVelocity
 
@@ -1154,7 +1168,7 @@ object VehiclePhysics {
         sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.rotation?.let(::Quaternionf)
 
     fun isGrounded(entity: Entity): Boolean =
-        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.latest?.render?.grounded == true
+        if (entity.level().isClientSide) clientRenderTracks[entity.id]?.latest?.rigid?.grounded == true
         else sessions[entity]?.takeIf { it.ready && !it.closed }?.currentSample?.grounded == true
 
     fun hasGroundDrive(entity: VehicleEntity): Boolean {
@@ -1283,7 +1297,7 @@ object VehiclePhysics {
      */
     fun renderState(entity: Entity, partialTick: Float): VehiclePhysicsRenderState {
         if (!entity.level().isClientSide) {
-            return sessions[entity]?.renderStateSnapshot() ?: VehiclePhysicsRenderState()
+            return sessions[entity]?.publishedSnapshot?.render ?: VehiclePhysicsRenderState()
         }
         val track = clientRenderTracks[entity.id] ?: return VehiclePhysicsRenderState()
         return track.sample(partialTick)
@@ -1326,14 +1340,16 @@ object VehiclePhysics {
 
     internal fun tickPropellerRender(entity: VehicleEntity) {
         val model = VehiclePhysicsRegistry.admittedModel(entity)
-        if (model?.isAir == true && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY) return
+        val helicopter = model == VehiclePhysicsModel.HELICOPTER_MULTIBODY
+        if (!helicopter && model?.isAir == true && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY) return
         entity.propellerRotO = entity.propellerRot
-        if (model?.isShip != true || !entity.level().isClientSide) return
+        if ((!helicopter && model?.isShip != true) || !entity.level().isClientSide) return
         val track = clientRenderTracks[entity.id] ?: return
         // Wrap the starting angle only. Both endpoints stay on the same turn for frame interpolation.
         val start = entity.propellerRot % (2.0 * Math.PI).toFloat()
         entity.propellerRotO = start
-        entity.propellerRot = start + track.shipPropellerStep()
+        entity.propellerRot = start + if (helicopter) track.helicopterRotorStep() else track.shipPropellerStep()
+        if (helicopter) return
         track.sample(1f).air?.let { entity.rudderRot = Math.toRadians(it.flapRudder.toDouble()).toFloat() }
     }
 
@@ -1654,10 +1670,6 @@ object VehiclePhysics {
                         // 无人机旋翼每 tick 转速可能超过 π rad，按转速单调累加避免 ±π 折返引起倒转插值。
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.2f
-                    } else if (model == VehiclePhysicsModel.HELICOPTER_MULTIBODY) {
-                        // 直升机主/尾桨转速按 36 rad/s × 0.05 s 单调推进，消除跨 ±π 插值回跳。
-                        entity.propellerRotO = entity.propellerRot
-                        entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 1.8f
                     } else if (model == VehiclePhysicsModel.FIXED_WING_MULTIBODY) {
                         entity.flap1LRotO = entity.flap1LRot
                         entity.flap1RRotO = entity.flap1RRot
@@ -1676,7 +1688,7 @@ object VehiclePhysics {
                         entity.planeBreak = air.airbrakeDeg
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.1f
-                    } else {
+                    } else if (model == VehiclePhysicsModel.AIRSHIP_MULTIBODY) {
                         entity.propellerRot = air.rotorPhaseRad
                         if (value.velocity.y.isFinite()) {
                             entity.liftSpeed = (value.velocity.y.toFloat() * 0.5f).coerceIn(-2f, 2f)

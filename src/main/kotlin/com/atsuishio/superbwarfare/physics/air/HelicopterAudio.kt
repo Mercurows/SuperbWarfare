@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.physics.air
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.sound.SoundHandle
 import com.atsuishio.superbwarfare.sound.SpatialSound
 import kotlinx.serialization.json.JsonObject
@@ -51,7 +52,7 @@ internal class HelicopterAudio(info: JsonObject) {
 
         // Only the descent beyond 0.3 blocks/tick contributes to the falling sound.
         val fall = if (!v.onGround() && v.health < v.getMaxHealth() * 0.1f)
-            (-v.deltaMovement.y - 0.3).coerceAtLeast(0.0).toFloat() else 0f
+            (-VehiclePhysics.worldMotion(v).y - 0.3).coerceAtLeast(0.0).toFloat() else 0f
         if (fall > 0f) {
             val level = (fall * 0.25f).coerceAtMost(5f)
             val fallPitch = 0.85f + (fall * 0.5f).coerceAtMost(0.5f)

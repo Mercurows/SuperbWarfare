@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirResolverSource
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.air.DEFAULT_AUTO_LEVEL
 import com.atsuishio.superbwarfare.physics.air.GearWheelRole
 import com.atsuishio.superbwarfare.physics.air.LandingGearLayout
 import kotlinx.serialization.json.JsonObject
@@ -192,6 +193,8 @@ internal data class NativeAirPlan(
                     maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
                     floatHeightM = num("FloatHeight", 3.0),
                     rotationInertia = num("RotationInertia", 1.0),
+                    pitchAutoLevel = num("PitchAutoLevel", DEFAULT_AUTO_LEVEL),
+                    rollAutoLevel = num("RollAutoLevel", DEFAULT_AUTO_LEVEL),
                     bonePosition = bonePosition,
                 ),
                 resolvedModel = profile.model,
