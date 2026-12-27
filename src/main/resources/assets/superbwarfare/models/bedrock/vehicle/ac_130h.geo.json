@@ -26303,6 +26303,16 @@
 					"name": "driver_3p_camera",
 					"parent": "root",
 					"pivot": [0, 222.4, 599.2]
+				},
+				{
+					"name": "wheel_nose_l",
+					"parent": "wheel1",
+					"pivot": [9.25, 9.908688, -222.239312]
+				},
+				{
+					"name": "wheel_nose_r",
+					"parent": "wheel1",
+					"pivot": [-9.25, 9.908688, -222.239312]
 				}
 			]
 		}

@@ -233,42 +233,42 @@
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.867, 0.08, 1.406],
+      "Position": "skid_fl",
       "Radius": 0.08,
       "Width": 0.08
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.867, 0.08, 1.406],
+      "Position": "skid_fr",
       "Radius": 0.08,
       "Width": 0.08
     },
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.867, 0.08, 0.656],
+      "Position": "skid_ml",
       "Radius": 0.08,
       "Width": 0.08
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.867, 0.08, 0.656],
+      "Position": "skid_mr",
       "Radius": 0.08,
       "Width": 0.08
     },
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.867, 0.08, -0.656],
+      "Position": "skid_bl",
       "Radius": 0.08,
       "Width": 0.08
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.867, 0.08, -0.656],
+      "Position": "skid_br",
       "Radius": 0.08,
       "Width": 0.08
     }

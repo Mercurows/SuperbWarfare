@@ -4141,9 +4141,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         rightWheelRotO = this.rightWheelRot
 
         rudderRotO = this.rudderRot
-        if (!VehiclePhysics.managesAirRender(this)) {
-            propellerRotO = this.propellerRot
-        }
+        VehiclePhysics.tickPropellerRender(this)
 
         lastTickSpeed =
             Vec3(this.deltaMovement.x, this.deltaMovement.y + 0.06, this.deltaMovement.z).length()

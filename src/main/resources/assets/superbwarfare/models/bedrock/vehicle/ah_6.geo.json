@@ -5804,6 +5804,36 @@
 					"name": "shoot_hud_rocket",
 					"parent": "root",
 					"pivot": [0, 7.7252, -9.6]
+				},
+				{
+					"name": "skid_fl",
+					"parent": "qiluojia",
+					"pivot": [13.872, 1.28, -22.496]
+				},
+				{
+					"name": "skid_fr",
+					"parent": "qiluojia",
+					"pivot": [-13.872, 1.28, -22.496]
+				},
+				{
+					"name": "skid_ml",
+					"parent": "qiluojia",
+					"pivot": [13.872, 1.28, -10.496]
+				},
+				{
+					"name": "skid_mr",
+					"parent": "qiluojia",
+					"pivot": [-13.872, 1.28, -10.496]
+				},
+				{
+					"name": "skid_bl",
+					"parent": "qiluojia",
+					"pivot": [13.872, 1.28, 10.496]
+				},
+				{
+					"name": "skid_br",
+					"parent": "qiluojia",
+					"pivot": [-13.872, 1.28, 10.496]
 				}
 			]
 		}

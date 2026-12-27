@@ -70,19 +70,8 @@ class AirPhysicsSpecTest {
             Case("a_10a", EngineType.AIRCRAFT, 20_000f, 3, true, FlightControlScheme.MANUAL_STICK),
             Case("ac_130h", EngineType.AIRCRAFT, 60_000f, 6, true, FlightControlScheme.MANUAL_STICK),
         )
-        val syntheticBones = mapOf(
-            "wheel_fr" to Vec3(-1.3, 0.36, 1.5),
-            "wheel_fl" to Vec3(1.3, 0.36, 1.5),
-            "wheel_b" to Vec3(0.0, 0.16, -4.5),
-            "bone75" to Vec3(-0.3, 0.17, 4.5),
-            "bone79" to Vec3(-2.1, 0.17, -0.5),
-            "bone77" to Vec3(2.1, 0.17, -0.5),
-            "wl" to Vec3(2.4, 0.62, -1.8),
-            "wl3" to Vec3(-2.4, 0.62, -1.8),
-            "wl2" to Vec3(2.4, 0.62, -3.5),
-            "wl4" to Vec3(-2.4, 0.62, -3.5),
-        )
         for (c in cases) {
+            val skeleton = wheelSkeleton(c.shortId)
             val raw = Json.parseToJsonElement(
                 File("src/main/resources/data/superbwarfare/sbw/vehicles/${c.shortId}.json").readText(),
             ).jsonObject
@@ -92,18 +81,7 @@ class AirPhysicsSpecTest {
             val wheels = rawWheels.map { el ->
                 val obj = el.jsonObject
                 WheelInfo().apply {
-                    val posEl = obj["Position"]!!
-                    position = if (posEl is JsonArray) {
-                        StringOrVec3(
-                            Vec3(
-                                posEl[0].jsonPrimitive.doubleOrNull!!,
-                                posEl[1].jsonPrimitive.doubleOrNull!!,
-                                posEl[2].jsonPrimitive.doubleOrNull!!,
-                            ),
-                        )
-                    } else {
-                        StringOrVec3(posEl.jsonPrimitive.content)
-                    }
+                    position = StringOrVec3(obj.getValue("Position").jsonPrimitive.content)
                     radius = obj["Radius"]?.jsonPrimitive?.doubleOrNull ?: 0.3
                     width = obj["Width"]?.jsonPrimitive?.doubleOrNull ?: 0.15
                 }
@@ -138,7 +116,7 @@ class AirPhysicsSpecTest {
                 hullBoxes = boxes.withMassKg((profile.massKg - gear.sum()).toDouble()),
                 fallbackHalfWidth = half.x,
                 fallbackHeight = half.y * 2.0,
-                bonePosition = { name -> syntheticBones[name] },
+                bonePosition = { name -> skeleton.bindPivot(name)?.let { Vec3(-it.x, it.y, -it.z) } },
             )
             assertNotNull(plan, c.shortId)
             val p = plan!!

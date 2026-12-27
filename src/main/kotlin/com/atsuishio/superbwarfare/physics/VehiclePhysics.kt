@@ -1324,6 +1324,19 @@ object VehiclePhysics {
         return model.isAir && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY
     }
 
+    internal fun tickPropellerRender(entity: VehicleEntity) {
+        val model = VehiclePhysicsRegistry.admittedModel(entity)
+        if (model?.isAir == true && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY) return
+        entity.propellerRotO = entity.propellerRot
+        if (model?.isShip != true || !entity.level().isClientSide) return
+        val track = clientRenderTracks[entity.id] ?: return
+        // Wrap the starting angle only. Both endpoints stay on the same turn for frame interpolation.
+        val start = entity.propellerRot % (2.0 * Math.PI).toFloat()
+        entity.propellerRotO = start
+        entity.propellerRot = start + track.shipPropellerStep()
+        track.sample(1f).air?.let { entity.rudderRot = Math.toRadians(it.flapRudder.toDouble()).toFloat() }
+    }
+
     internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
         while (inboundSnapshots.size >= MAX_QUEUED_INBOUND_SNAPSHOTS) {
             inboundSnapshots.poll() ?: break
@@ -1635,10 +1648,7 @@ object VehiclePhysics {
             val air = render.air
             if (air != null && entity is VehicleEntity) {
                 val model = VehiclePhysicsRegistry.admittedModel(entity)
-                if (model?.isShip == true) {
-                    entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
-                    entity.propellerRot = air.rotorPhaseRad
-                } else if (model?.isAir == true) {
+                if (model?.isAir == true) {
                     entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
                     if (model == VehiclePhysicsModel.DRONE_MULTIBODY) {
                         // 无人机旋翼每 tick 转速可能超过 π rad，按转速单调累加避免 ±π 折返引起倒转插值。

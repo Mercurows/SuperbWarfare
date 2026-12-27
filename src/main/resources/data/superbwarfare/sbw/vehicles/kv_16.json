@@ -202,28 +202,28 @@
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.4375, 0.151658011, 0.625],
+      "Position": "wheel_fl",
       "Radius": 0.151658011,
       "Width": 0.08
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.4375, 0.151658011, 0.625],
+      "Position": "wheel_fr",
       "Radius": 0.151658011,
       "Width": 0.08
     },
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.4375, 0.178421189, -0.625],
+      "Position": "wheel_bl",
       "Radius": 0.178421189,
       "Width": 0.080289535
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.4375, 0.178421189, -0.625],
+      "Position": "wheel_br",
       "Radius": 0.178421189,
       "Width": 0.080289535
     }

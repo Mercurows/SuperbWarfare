@@ -733,6 +733,26 @@
 					"name": "seat_1",
 					"parent": "bone3",
 					"pivot": [-6.4, -4.8, -3.2]
+				},
+				{
+					"name": "wheel_fl",
+					"parent": "bone3",
+					"pivot": [13.44, 3.52, -12.16]
+				},
+				{
+					"name": "wheel_fr",
+					"parent": "bone3",
+					"pivot": [-13.44, 3.52, -12.16]
+				},
+				{
+					"name": "wheel_bl",
+					"parent": "bone3",
+					"pivot": [13.44, 3.52, 12.16]
+				},
+				{
+					"name": "wheel_br",
+					"parent": "bone3",
+					"pivot": [-13.44, 3.52, 12.16]
 				}
 			]
 		}

@@ -442,14 +442,14 @@
     {
       "Side": "Left",
       "Role": "Support",
-      "Position": [0.578125, 0.619293, 13.889957],
+      "Position": "wheel_nose_l",
       "Radius": 0.625,
       "Width": 0.292969
     },
     {
       "Side": "Right",
       "Role": "Support",
-      "Position": [-0.578125, 0.619293, 13.889957],
+      "Position": "wheel_nose_r",
       "Radius": 0.625,
       "Width": 0.292969
     },

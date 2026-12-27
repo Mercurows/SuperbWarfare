@@ -64,25 +64,25 @@
   "Wheels": [
     {
       "Side": "Left",
-      "Position": [0.84, 0.22, 0.76],
+      "Position": "wheel_fl",
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Right",
-      "Position": [-0.84, 0.22, 0.76],
+      "Position": "wheel_fr",
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Left",
-      "Position": [0.84, 0.22, -0.76],
+      "Position": "wheel_bl",
       "Radius": 0.22,
       "Width": 0.12
     },
     {
       "Side": "Right",
-      "Position": [-0.84, 0.22, -0.76],
+      "Position": "wheel_br",
       "Radius": 0.22,
       "Width": 0.12
     }
