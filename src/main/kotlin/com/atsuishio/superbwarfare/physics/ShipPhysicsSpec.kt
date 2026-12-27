@@ -73,6 +73,7 @@ internal data class NativeShipPlan(
     val energyCostRate: Double,
     val waterFriction: Float,
     val landFriction: Float,
+    val handling: ShipHandling = ShipHandling(),
 ) {
     companion object {
         const val BUOYANCY_POINT_COUNT: Int = 5
@@ -100,7 +101,7 @@ internal data class NativeShipPlan(
 
             val pitchRate = num("BodyPitchRate", num("BodyRollRate", 0.8))
             val rollRate = num("BodyRollRate", pitchRate)
-            return build(
+            val base = build(
                 hullBoxes = hullBoxes,
                 centerOfMassOffset = centerOfMassOffset,
                 totalMassKg = totalMassKg,
@@ -114,6 +115,19 @@ internal data class NativeShipPlan(
                 gravityMps2 = gravityMps2,
                 waterFriction = waterFriction,
                 landFriction = landFriction,
+            ) ?: return null
+            val start = num("PlaningStartMps", 3.0).coerceIn(0.0, 80.0)
+            return base.copy(
+                designDraftM = num("DesignDraftM", base.designDraftM).coerceIn(0.08, 10.0),
+                handling = ShipHandling(
+                    start, num("PlaningFullMps", base.maxForwardSpeedMps * .8).coerceIn(start + .5, 100.0),
+                    num("PlaningLift", 0.0).coerceIn(0.0, .65),
+                    num("PlaningPitchDeg", base.bodyPitchRate * 6.5).coerceIn(0.0, 15.0),
+                    num("TurnBankDeg", base.bodyRollRate * 10.0).coerceIn(0.0, 25.0),
+                    num("AccelerationMps2", 8.0).coerceIn(.5, 32.0),
+                    num("KeelGrip", 4.5).coerceIn(.2, 14.0),
+                    num("SprintMultiply", 1.3).coerceIn(1.0, 2.0),
+                ),
             )
         }
 

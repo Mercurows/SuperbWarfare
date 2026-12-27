@@ -3362,6 +3362,30 @@
       }
     ]
   },
+  "speedboat_engine_idle": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "superbwarfare:vehicle/speedboat/speedboat_engine_idle"
+      }
+    ]
+  },
+  "speedboat_engine_start": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "superbwarfare:vehicle/speedboat/speedboat_engine_start"
+      }
+    ]
+  },
+  "speedboat_engine_stop": {
+    "sounds": [
+      {
+        "attenuation_distance": 48,
+        "name": "superbwarfare:vehicle/speedboat/speedboat_engine_stop"
+      }
+    ]
+  },
   "star_recover": {
     "sounds": [
       "superbwarfare:gun/super_star_shooter/star_recover"
