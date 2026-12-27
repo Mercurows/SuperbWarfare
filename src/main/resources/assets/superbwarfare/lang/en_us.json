@@ -1630,6 +1630,8 @@
   "config.superbwarfare.client.display.melee_hitbox_render": "Melee Hitbox Wireframe",
   "config.superbwarfare.client.display.melee_hitbox_render.des": "Always draw the melee hitbox wireframe (F3+B also works)",
   "config.superbwarfare.client.display.anti_flash_mode": "Anti-Flash Mode",
+  "config.superbwarfare.client.display.force_vanilla_font": "Force Vanilla Font",
+  "config.superbwarfare.client.display.force_vanilla_font.des": "Use the game's default font in all mod GUIs.",
   "config.superbwarfare.client.display.anti_flash_mode.des": "Disable intense flashing effects that may trigger photosensitive seizures.",
   "config.superbwarfare.client.control": "Control Config",
   "config.superbwarfare.client.control.invert_aircraft_control": "Invert Aircraft Control",

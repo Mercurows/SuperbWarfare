@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.api.targeting.ConditionFieldKind
 import com.atsuishio.superbwarfare.api.targeting.RuleParamValue
 import com.atsuishio.superbwarfare.api.targeting.TargetParamNames
 import com.atsuishio.superbwarfare.api.targeting.TargetRuleParams
+import com.atsuishio.superbwarfare.client.applyFontConfig
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.*
 import com.atsuishio.superbwarfare.network.message.send.ApplyTurretTargetingMessage
 import com.atsuishio.superbwarfare.network.message.send.CloseTurretTargetingMessage
@@ -156,6 +157,7 @@ class TurretTargetingScreen(private val openData: TurretTargetingOpenData) : Apr
     }
 
     private fun bindStatic(doc: Document) {
+        doc.applyFontConfig()
         doc.getElementById("tt-title")?.textContent = this.openData.towerName
         doc.addEventListener("click", { event ->
             val action = event.composedPath()
