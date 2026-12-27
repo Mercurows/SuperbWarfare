@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.physics.VehicleBody
 import com.atsuishio.superbwarfare.physics.terrain.GroundContactDecision
 import com.atsuishio.superbwarfare.physics.terrain.SupportBottomQuery
+import com.atsuishio.superbwarfare.tools.OBB
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Vec3d
@@ -16,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.MinecraftForge
+import org.joml.Quaterniond
 import org.joml.Vector3d
 import java.util.function.Predicate
 

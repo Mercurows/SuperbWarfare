@@ -62,6 +62,13 @@ internal class DeckBody(val manager: PlatformWorld, val section: CollisionSectio
 /** One server producer, one physics consumer. Only immutable snapshots cross the volatile handoff. */
 internal class PlatformWorld(val physics: PhysicsLevel, private val source: PlatformSource) {
     private val assemblies = ConcurrentHashMap<VehicleBody, PlatformAssembly>()
+
+    private data class Preparation(val bounds: AABB, val tick: Long)
+
+    private val preparing = ConcurrentHashMap<VehicleBody, Preparation>()
+
+    @Volatile
+    private var installedTick = Long.MIN_VALUE
     private val bodies = HashMap<Long, BodySupport>()
     private val reader = ContactReader()
     private val proxies = HashMap<Region, DeckBody>()
@@ -83,8 +90,10 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     }
 
     private val previous = HashMap<PlatformKey, PlatformFrame>()
+
     @Volatile
     private var pending: PlatformSnapshot? = null
+
     @Volatile
     private var disabled = false
     private var current: PlatformSnapshot? = null
@@ -94,10 +103,20 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     private val diagnostics = java.lang.Boolean.getBoolean("sbw.platform.diagnostics")
     private var steps = 0
     private val world get() = physics.world
-    val empty get() = assemblies.isEmpty()
+    val empty get() = assemblies.isEmpty() && preparing.isEmpty()
+
+    // Start collecting while Spark prepares static terrain. A new hull must not
+    // free-fall during the first budgeted geometry builds on a cold deck.
+    fun prepare(session: VehicleBody, bounds: AABB, tick: Long): Boolean {
+        if (disabled) return true
+        val request = preparing.computeIfAbsent(session) { Preparation(bounds, tick) }
+        return installedTick >= request.tick || tick - request.tick >= 10
+    }
 
     fun close() {
+        preparing.clear()
         for (session in assemblies.keys.toList()) detach(session)
+        if (proxies.isNotEmpty()) clearProxies()
     }
 
     fun attach(session: VehicleBody, parts: List<PhysicsRigidBody>, radius: Double) {
@@ -108,6 +127,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             if (part.body.collideWithGroups != 0) part.body.addCollideWithGroup(DECK_GROUP)
         }
         assemblies[session] = assembly
+        preparing.remove(session)
     }
 
     fun detach(session: VehicleBody) {
@@ -132,6 +152,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     fun collect(tick: Long) {
         if (disabled || empty) return
         val sweeps = ArrayList<AABB>()
+        for (request in preparing.values) sweeps.add(request.bounds)
         for (assembly in assemblies.values) {
             if (!assembly.session.ready) continue
             val sample = assembly.session.currentSample
@@ -161,6 +182,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
         previous.clear()
         current = null
         pending = null
+        installedTick = Long.MIN_VALUE
         for (assembly in assemblies.values) {
             assembly.clear()
             assembly.wake()
@@ -169,6 +191,11 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
 
     fun beforeSolve() {
         solved = false
+        if (preparing.isNotEmpty()) preparing.keys.removeIf { it.closed || it.failed || it.ready }
+        if (empty) {
+            if (proxies.isNotEmpty()) clearProxies()
+            return
+        }
         if (disabled || !world.isOverlapFilterEnabled) {
             if (proxies.isNotEmpty()) clearProxies()
             return
@@ -208,7 +235,10 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             if (proxies.isNotEmpty()) clearProxies()
             return
         }
-        if (snapshot.sections.isEmpty() && !changed) return
+        if (snapshot.sections.isEmpty() && !changed) {
+            if (snapshot.complete) installedTick = snapshot.tick
+            return
+        }
         poses = snapshot.frames.mapValues { (key, frame) -> frame.sample(previous[key], elapsed) }
         val removed = changed
         val start = System.nanoTime()
@@ -233,6 +263,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
                 }
             }
         }
+        if (snapshot.complete && proxies.size == snapshot.sections.size) installedTick = snapshot.tick
         if (created > 0 || removed) {
             terrain.clear()
             for ((region, body) in proxies) terrain.getOrPut(region.key) { PlatformTerrain(region.key) }

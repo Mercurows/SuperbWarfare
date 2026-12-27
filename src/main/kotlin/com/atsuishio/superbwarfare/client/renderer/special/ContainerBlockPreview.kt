@@ -4,13 +4,16 @@ import com.atsuishio.superbwarfare.block.ContainerBlock
 import com.atsuishio.superbwarfare.block.ContainerSpace
 import com.atsuishio.superbwarfare.block.entity.ContainerBlockEntity
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.init.ModTags
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.renderer.LevelRenderer
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
@@ -29,12 +32,10 @@ object ContainerBlockPreview {
         if (!item.`is`(ModTags.Items.TOOLS_CROWBAR)) return
 
         val level = player.level()
-        val look = player.lookAngle
 
         // 查找玩家看向方块
-        val distance = 32
-        val start = player.position().add(0.0, player.eyeHeight.toDouble(), 0.0)
-        val end = player.position().add(look.x * distance, look.y * distance + player.eyeHeight, look.z * distance)
+        val start = player.getEyePosition(event.partialTick)
+        val end = start.add(player.getViewVector(event.partialTick).scale(32.0))
         val context = ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)
         val result = player.level().clip(context)
 
