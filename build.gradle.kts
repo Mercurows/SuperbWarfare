@@ -230,7 +230,7 @@ configurations {
 }
 
 fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = null) {
-    val (group, name, version) = dependency.split(":")
+    val (_, _, version) = dependency.split(":")
 
     val maximumVersion = maxVersion ?: run {
         val versions = version.split(".")
@@ -248,8 +248,8 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 
 //    println("$name [$version,$maximumVersion)")
 
-    val dependencyImpl = implementation(group = group, name = name, version = version)
-    jarJar(dependencyImpl) {
+    implementation(dependency)
+    jarJar(dependency) {
         version {
             strictly("[$version,$maximumVersion)")
             prefer(version)
@@ -295,7 +295,7 @@ dependencies {
     jijImplement("me.shedaniel.cloth:cloth-config-neoforge:${project.property("cloth_config_version")}")
 
     // AUI
-    jijImplement("com.sighs:ApricityUI-neoforge-1.21.1:1.3.0")
+    jijImplement("com.sighs:ApricityUI-neoforge-1.21.1:1.3.3-fix.1:lite", maxVersion = "2.0.0")
 
     // LumenFX
     jijImplement("com.kltyton.lumenfx:lumenfx-neoforge-1.21.1:0.4.7")
