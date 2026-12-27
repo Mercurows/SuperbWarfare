@@ -1741,6 +1741,17 @@
   "screen.superbwarfare.weapon_edit.code.error.items": "Missing attachments: %s",
   "screen.superbwarfare.weapon_edit.code.error.changed": "Held gun or configuration changed. Preview again.",
 
+  "hud.superbwarfare.vehicle.ammo": "Switch ammo",
+  "hud.superbwarfare.vehicle.smoke": "Deploy smoke",
+  "hud.superbwarfare.vehicle.flare": "Release flares",
+  "hud.superbwarfare.vehicle.thermal": "Thermal imaging",
+  "hud.superbwarfare.vehicle.keys": "%s + 1–9",
+  "hud.superbwarfare.vehicle.seat": "Change seat",
+  "hud.superbwarfare.vehicle.exit": "Dismount",
+  "hud.superbwarfare.vehicle.gear": "Landing gear",
+  "hud.superbwarfare.vehicle.hover": "Toggle hover",
+  "hud.superbwarfare.vehicle.fine": "Fine control",
+
   "gamerule.sbwDoGenerateLoots": "Generate Superb Warfare Chest Loots",
 
   "superbwarfare.advancement.main.root": "Superb Warfare",

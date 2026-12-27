@@ -1,0 +1,158 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="aui-preload" content="true">
+    <meta name="aui-viewport" content="mode=gui,zoom=1,min-zoom=1,max-zoom=1,user-scalable=false">
+    <style>
+        @font-face {
+            font-family: VehicleUI;
+            src: url("fonts/SourceHanSansCN-Medium.otf");
+        }
+        * { pointer-events: none; user-select: none; }
+        html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+        body { font-family: VehicleUI, sans-serif; font-weight: normal; position: relative; color: #fff; font-size: 9px; }
+        #hud { transform-origin: 0 100%; transform: scale(0.6); position: absolute; left: 6px; bottom: 6px; width: 158px; white-space: nowrap; }
+        .hint, .seat, .strip, .group { display: flex; align-items: center; }
+        .hint { height: 15px; opacity: 0.88; text-shadow: 1px 1px 0px #202020; }
+        .key { display: flex; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.58);
+               height: 12px; box-sizing: border-box; padding: 0 4px; margin-right: 5px; }
+        #roster { height: 0px; overflow: hidden; }
+        .seat { font-size: 11px; height: 15px; padding-left: 4px; color: #ccc; text-shadow: 1px 1px 0px #111; }
+        .current { border-left: 2px solid white; padding-left: 2px; color: white; }
+        .empty { opacity: 0.55; }
+        .name { overflow: hidden; text-overflow: ellipsis; }
+        /* TODO: 替换 textures/overlay/vehicle/info/ 中的临时图标（64×64 透明 PNG，含乘员列表）。 */
+        .icon { flex-shrink: 0; width: 13px; height: 13px; margin-right: 4px; }
+        .seat .icon { width: 11px; height: 11px; margin: 0 5px; }
+        .panel, .weapon-slot {
+            box-sizing: border-box;
+            border-left: 1px solid white;
+            border-right: 1px solid white;
+        }
+        .panel { margin-top: 4px; background-color: rgba(0,0,0,0.55); padding: 0 4px; }
+        .strip { justify-content: space-between; height: 21px; }
+        #driving .group { height: 21px; }
+        #driving span { display: flex; align-items: center; height: 21px; line-height: 21px; }
+        #speed { font-size: 14px; margin-right: 3px; }
+        #people, #battery { border-left: 1px solid #999; margin-left: 4px; padding-left: 6px; }
+        #base, #weapon-main { position: relative; padding-bottom: 5px; }
+        .bracket { position: absolute; top: 0; bottom: 0; width: 6px;
+                   border-top: 1px solid white; border-bottom: 1px solid white; }
+        .bracket-left { left: 0; }
+        .bracket-right { right: 0; }
+        #stats { height: 28px; }
+        #hp, #loaded, #reserve { font-size: 17px; }
+        #life, #charge, #count { font-size: 11px; }
+        #battery .icon, #cross { width: 9px; height: 9px; }
+        #track { height: 6px; background-color: #686868; }
+        #fill { height: 6px; background-color: white; }
+        #weapons { position: absolute; right: 6px; bottom: 6px; width: 158px; transform-origin: 100% 100%;
+                   display: none; flex-direction: column; white-space: nowrap; }
+        #weapons .hint, .weapon-row, #systems { display: flex; justify-content: flex-end; }
+        #weapons .key { margin: 0 0 0 5px; }
+        .weapon-row { width: 158px; height: 20px; margin-top: 3px; overflow: hidden; }
+        .weapon-slot, .preview, .number, .system, #decoy { display: flex; align-items: center;
+            justify-content: center; background-color: rgba(0,0,0,0.55); }
+        .weapon-slot { width: 88px; height: 20px; flex-shrink: 0; }
+        /* 预览与武器槽合计 158px。裁剪层和滑动层单独定宽，避免 AUI 嵌套 flex 百分比宽度塌缩。 */
+        .preview-clip { width: 70px; height: 20px; flex-shrink: 0; overflow: hidden; }
+        /* 预览右侧与武器槽共用一条竖线。 */
+        .preview { position: relative; width: 70px; height: 20px; flex-shrink: 0; box-sizing: border-box;
+                   border-left: 1px solid white; background-color: rgba(0,0,0,0.36); overflow: hidden; }
+        .preview texture { opacity: 0.65; }
+        .weapon-art { position: relative; overflow: hidden; width: 71px; height: 20px; flex-shrink: 0; }
+        /* 300×64 原图等比缩放，外层仅裁剪透明留白和切换动画。 */
+        .weapon-art texture, .preview texture { position: absolute; top: 2px; left: -4px; width: 75px; height: 16px; }
+        .number { width: 14px; height: 14px; margin-right: 1px; font-size: 10px; }
+        #weapon-stats { height: 25px; }
+        #weapon-bars { position: relative; padding-top: 4px; }
+        #heat-track { position: absolute; top: 0; left: 0; width: 100%; height: 2px; background-color: #454545; }
+        #heat-fill { height: 2px; }
+        #weapon-image { position: relative; width: 82px; height: 20px; min-width: 0; flex-shrink: 1; overflow: hidden; }
+        #main-icon { position: absolute; top: 0; left: -9px; width: 93.75px; height: 20px; }
+        #weapon-stats .group { height: 20px; flex-shrink: 0; align-items: center; }
+        #loaded, #reserve { display: flex; align-items: center; height: 20px; line-height: 20px; }
+        #reserve { color: #bbb; margin-left: 3px; }
+        #ammo-track, #ammo-fill { height: 6px; background-color: #686868; }
+        #systems { margin-top: 4px; height: 24px; }
+        .system, #decoy { box-sizing: border-box; border-bottom: 1px solid white; }
+        .system { width: 24px; height: 24px; margin-left: 3px; }
+        .system texture { width: 17px; height: 17px; }
+        #shield-icon { opacity: 0.2; }
+        #decoy { width: 77px; height: 24px; position: relative; }
+        #decoy-icon { width: 19px; height: 19px; margin-right: 9px; }
+        #decoy-count { font-size: 13px; }
+        #decoy-track { position: absolute; left: 4px; bottom: 1px; width: 69px; height: 2px; background-color: #686868; }
+        #ammo-fill, #decoy-fill { background-color: white; }
+        #decoy-fill { height: 2px; }
+    </style>
+</head>
+<body>
+<div id="hud">
+    <div class="hint" id="switch"><span class="key" id="modifier"></span><span id="switch-label"></span></div>
+    <div class="hint"><span class="key" id="exit-key"></span><span id="exit-label"></span></div>
+    <div class="hint" id="action"><span class="key" id="action-key"></span><span id="action-label"></span></div>
+    <div id="roster"></div>
+    <div class="panel strip" id="driving">
+        <div class="group">
+            <texture class="icon" id="speed-icon" src="superbwarfare:textures/overlay/vehicle/info/speed.png"></texture>
+            <span id="speed"></span><span>km/h</span>
+        </div>
+        <div class="group">
+            <texture class="icon" id="hover" src="superbwarfare:textures/overlay/vehicle/info/hover.png"></texture>
+            <texture class="icon" id="fine" src="superbwarfare:textures/overlay/vehicle/info/fine.png"></texture>
+            <texture class="icon" id="gear" src="superbwarfare:textures/overlay/vehicle/info/gear.png"></texture>
+            <div id="people" class="group">
+                <texture class="icon" id="crew-icon" src="superbwarfare:textures/overlay/vehicle/info/crew.png"></texture>
+                <span id="count"></span>
+            </div>
+        </div>
+    </div>
+    <div class="panel" id="base">
+        <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
+        <div class="strip" id="stats">
+            <div class="group">
+                <texture class="icon" id="health-icon" src="superbwarfare:textures/overlay/vehicle/info/durability.png"></texture>
+                <span id="hp"></span>
+            </div>
+            <div class="group">
+                <texture class="icon" id="cross" src="superbwarfare:textures/overlay/vehicle/info/life.png"></texture>
+                <span id="life"></span>
+                <div class="group" id="battery">
+                    <texture class="icon" id="energy-icon" src="superbwarfare:textures/overlay/vehicle/info/energy.png"></texture>
+                    <span id="charge"></span>
+                </div>
+            </div>
+        </div>
+        <div id="track"><div id="fill"></div></div>
+    </div>
+</div>
+<div id="weapons">
+    <div class="hint" id="release-hint"><span id="release-label"></span><span class="key" id="release-key"></span></div>
+    <div class="hint" id="thermal-hint"><span id="thermal-label"></span><span class="key" id="thermal-key"></span></div>
+    <div class="hint" id="ammo-hint"><span id="ammo-label"></span><span class="key" id="ammo-key"></span></div>
+    <div id="weapon-list"></div>
+    <div class="panel" id="weapon-main">
+        <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
+        <div class="strip" id="weapon-stats">
+            <div id="weapon-image"><texture id="main-icon"></texture></div>
+            <div class="group"><span id="loaded"></span><span id="reserve"></span></div>
+        </div>
+        <div id="weapon-bars">
+            <div id="heat-track"><div id="heat-fill"></div></div>
+            <div id="ammo-track"><div id="ammo-fill"></div></div>
+        </div>
+    </div>
+    <div id="systems">
+        <div id="decoy">
+            <texture id="decoy-icon"></texture><span id="decoy-count"></span>
+            <div id="decoy-track"><div id="decoy-fill"></div></div>
+        </div>
+        <div class="system"><texture id="thermal-icon" src="superbwarfare:textures/overlay/vehicle/info/thermal.png"></texture></div>
+        <div class="system"><texture id="turret-icon" src="superbwarfare:textures/overlay/vehicle/info/turret.png"></texture></div>
+        <div class="system"><texture id="shield-icon" src="superbwarfare:textures/overlay/vehicle/info/shield.png"></texture></div>
+    </div>
+</div>
+</body>
+</html>

@@ -923,6 +923,7 @@ object ClientEventHandler {
 
     @SubscribeEvent
     fun clearClientEffects(event: ClientPlayerNetworkEvent.LoggingOut) {
+        VehicleHudOverlay.close()
         if (usingVehiclePerspective) updateCameraPerspective(false)
         linkedMonitorIds = emptySet()
         movementVehicle = null

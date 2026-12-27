@@ -1741,6 +1741,17 @@
   "screen.superbwarfare.weapon_edit.code.error.items": "缺少配件：%s",
   "screen.superbwarfare.weapon_edit.code.error.changed": "手持枪械或配置已改变，请重新预览",
 
+  "hud.superbwarfare.vehicle.ammo": "切换弹种",
+  "hud.superbwarfare.vehicle.smoke": "释放烟雾弹",
+  "hud.superbwarfare.vehicle.flare": "释放热诱弹",
+  "hud.superbwarfare.vehicle.thermal": "热成像",
+  "hud.superbwarfare.vehicle.keys": "%s + 数字",
+  "hud.superbwarfare.vehicle.seat": "切换座位",
+  "hud.superbwarfare.vehicle.exit": "下车",
+  "hud.superbwarfare.vehicle.gear": "收放起落架",
+  "hud.superbwarfare.vehicle.hover": "切换悬停",
+  "hud.superbwarfare.vehicle.fine": "精细操控",
+
   "gamerule.sbwDoGenerateLoots": "生成卓越前线的箱子战利品",
 
   "superbwarfare.advancement.main.root": "卓越前线",
