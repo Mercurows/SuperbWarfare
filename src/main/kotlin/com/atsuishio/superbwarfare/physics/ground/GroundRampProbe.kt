@@ -12,8 +12,21 @@ import org.joml.Vector3d
 import kotlin.math.*
 
 /** Vertical clearance missing at the leading and trailing contact patches, in metres. */
-internal data class RampClearance(val leading: Double, val trailing: Double, val continuous: Boolean) {
+internal data class RampClearance(
+    val leading: Double, val trailing: Double, val continuous: Boolean,
+    val embeddedM: Double = 0.0,
+) {
     val strength get() = ((leading + trailing) / 0.65).coerceIn(0.0, 1.0)
+
+    /** Central support in units of vehicle weight. Never count predicted steps as penetration. */
+    fun recoveryLift(verticalSpeed: Double, uphillSpeed: Double, gravity: Double): Double {
+        if (!continuous || embeddedM <= 0.025 || !gravity.isFinite() || gravity <= 0.0) return 0.0
+        val depth = embeddedM - 0.025
+        val load = (depth / 0.12).coerceAtMost(1.0)
+        // Follow the slope plus a bounded separating speed. Unload as soon as the hull catches up.
+        val target = uphillSpeed.coerceIn(0.0, 3.0) + min(1.85, depth * 8.0)
+        return (load * (1.0 + (target - verticalSpeed) * 9.0 / gravity)).coerceIn(0.0, 2.35)
+    }
 }
 
 /** Scan along the actual wheel lanes on the physics thread, using the same snapshots as collision handling. */
@@ -79,7 +92,8 @@ internal class GroundRampProbe(
             lane.crests = path.crests
             if (result != null) {
                 best = if (best == null) result else RampClearance(max(best.leading, result.leading),
-                    max(best.trailing, result.trailing), best.continuous || result.continuous)
+                    max(best.trailing, result.trailing), best.continuous || result.continuous,
+                    max(best.embeddedM, result.embeddedM))
             }
         }
         return best
@@ -115,6 +129,7 @@ internal class RampPath(
         var front = 0.0
         var rear = 0.0
         var middle = 0.0
+        var embedded = 0.0
         var rising = false
         while (d <= length + extension + lead + 2.2) {
             val cx = floor(x + dx * (d + 1e-6)).toInt()
@@ -143,6 +158,10 @@ internal class RampPath(
                         front = max(front, gap)
                         rear = max(rear, height - bottom - max(0.0, d - 0.16))
                         if (d in 0.0..length) {
+                            // Only real edges between the support wheels. Fade in as the leading
+                            // wheel rolls past the edge to avoid a full impulse at first contact.
+                            val overlap = ((length - d) / 0.35).coerceIn(0.0, 1.0)
+                            embedded = max(embedded, (height - base) * overlap)
                             val t = d / length
                             middle = max(middle, height - base + 0.08 - (front * t + rear * (1.0 - t)))
                         }
@@ -160,6 +179,7 @@ internal class RampPath(
             d = next
         }
         if (!rising) return null
-        return RampClearance((front + middle).coerceAtMost(1.6), (rear + middle).coerceAtMost(1.2), stairs)
+        return RampClearance((front + middle).coerceAtMost(1.6), (rear + middle).coerceAtMost(1.2),
+            stairs, if (stairs) embedded else 0.0)
     }
 }

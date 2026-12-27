@@ -77,6 +77,8 @@ data class GroundContactDecision(
     val zeroFriction: Boolean = false,
     /** 本条接触是否视为有效着地支撑。 */
     val grounded: Boolean = false,
+    /** Uncapped depth below the slope, independent of the solver's impulse limit. */
+    val slopeDepthM: Float = 0f,
 )
 
 /**
@@ -151,7 +153,9 @@ object SmoothTerrainContactMath {
         val n = contact.normalTowardBody ?: return contact
         val closing = -(n.x * velocity.x + n.z * velocity.z)
         if (n.y <= 0f || !closing.isFinite() || closing <= 0f || !velocity.y.isFinite()) return contact
-        val allowed = (maxOf(0f, velocity.y) + 1.65f) * n.y
+        // Keep the soft first impact, then restore more uphill support as sinking progresses.
+        val recovery = ((contact.slopeDepthM - 0.03f) / 0.17f).coerceIn(0f, 1f)
+        val allowed = (maxOf(0f, velocity.y) + 1.65f + 1.45f * recovery) * n.y
         if (closing <= allowed) return contact
         val scale = allowed / closing
         val eased = Vector3f(n.x * scale, n.y, n.z * scale).normalize()
@@ -262,6 +266,12 @@ object SmoothTerrainContactMath {
         )
     }
 
+    // Start supporting the hull and wheels slightly above steep smoothed stair faces.
+    // Fade out on level ground and near vertical faces, which must not become ramps.
+    internal fun slopeClearance(normalY: Float): Float =
+        0.055f * ((0.99f - normalY) / 0.25f).coerceIn(0f, 1f) *
+            ((normalY - 0.35f) / 0.25f).coerceIn(0f, 1f)
+
     internal fun evaluateClimbableFieldResult(
         wheelCenter: Vector3f,
         wheelVelocity: Vector3f,
@@ -276,16 +286,17 @@ object SmoothTerrainContactMath {
     ): GroundContactDecision {
         val isWheel = radiusM > 0f
         val valid = field.penetration.isFinite() && field.normal.isFinite() && field.normal.y > 1.0e-4f
-        val inField = valid && field.penetration > 0f
+        val supportDepth = field.penetration + slopeClearance(field.normal.y)
+        val inField = valid && supportDepth > 0f
         val handoff = inField && climbAssist && isWheel &&
-            field.penetration < WHEEL_HANDOFF_DEPTH_M &&
+            supportDepth < WHEEL_HANDOFF_DEPTH_M &&
             canLiftWheel(field, rawNormalTowardBody, distance, wheelVelocity, wheelCenter.y, erpRate, liftPenetrationM)
 
         if (inField && !handoff) {
             val normalChanged = field.normal.y < 0.999f ||
                 rawNormalTowardBody.y < 0f ||
                 abs(rawNormalTowardBody.x) + abs(rawNormalTowardBody.z) > 0.01f
-            val clampedDepth = min(field.penetration, liftPenetrationM)
+            val clampedDepth = min(supportDepth, liftPenetrationM)
             val supportPoint = if (isWheel) {
                 Vector3f(
                     wheelCenter.x - field.normal.x * radiusM,
@@ -300,6 +311,7 @@ object SmoothTerrainContactMath {
                 normalTowardBody = Vector3f(field.normal),
                 actionPointWorld = supportPoint,
                 distance = -clampedDepth,
+                slopeDepthM = field.penetration.coerceAtLeast(0f),
                 clearImpulses = normalChanged,
                 zeroRestitution = true,
                 grounded = field.normal.y >= WHEEL_GROUNDED_NORMAL_Y,
@@ -717,7 +729,8 @@ class SmoothTerrainContact private constructor(
             val refBottomY = resolveLazyClimbableBottomY(body, samples, blockPos) ?: return true
             ensureHeightField(physicsLevel, samples, locDp.x.toFloat(), locDp.z.toFloat(), refBottomY)
             val result = heightField.solveContact(pos, radiusM, pos)
-            if (result.penetration.isFinite() && result.penetration <= 0f) {
+            if (result.penetration.isFinite() &&
+                result.penetration + SmoothTerrainContactMath.slopeClearance(result.normal.y) <= 0f) {
                 ignoredContacts++
                 return false
             }

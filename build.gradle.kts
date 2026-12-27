@@ -276,6 +276,8 @@ dependencies {
     testImplementation("org.joml:joml:1.10.5")
     testImplementation("com.google.code.gson:gson:2.10.1")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    // Forge loads MAE from SBM's nested jar. Plain JUnit needs it on the runtime classpath.
+    testRuntimeOnly("com.maydaymemory:mae:1.1.2") { isTransitive = false }
 
     ksp(project(path = ":ksp", configuration = "unpackedRuntime"))
     compileOnly(project(path = ":ksp", configuration = "unpackedClasses"))

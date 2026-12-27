@@ -562,8 +562,9 @@ internal class WheeledDriveModule(
         val freeRoll = unattended && underTow
         val parked = unattended && !freeRoll
 
-        val ramp = if (hull.isActive && requestedThrottle != 0.0) {
-            rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
+        val ramp = if (hull.isActive && (requestedThrottle != 0.0 || abs(forward.y) > 0.12)) {
+            val reverse = if (requestedThrottle == 0.0) forward.y < 0.0 else requestedThrottle < 0.0
+            rampProbe?.sample(reverse, forwardSpeedMps)
         } else null
         contacts.prepareClimb(requestedThrottle, forward.y,
             hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)

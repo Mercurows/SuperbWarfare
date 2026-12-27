@@ -254,6 +254,10 @@ class SmoothTerrainContactTest {
         assertEquals(GroundContactResponse.HEIGHT_FIELD, intoRamp.response)
         assertTrue(intoRamp.normalTowardBody!!.y > 0.5f)
         assertEquals(-0.039f, intoRamp.distance, 1e-5f)
+        assertEquals(.45f, intoRamp.slopeDepthM)
+        assertEquals(0f, SmoothTerrainContactMath.slopeClearance(1f))
+        assertEquals(0f, SmoothTerrainContactMath.slopeClearance(0f))
+        assertEquals(.055f, SmoothTerrainContactMath.slopeClearance(.707f), 1e-5f)
 
         // 跨硬软交界（高度场无效）但属于可爬方块侧面：车体走竖直 PAD（保留原接触点），不被侧面卡死
         val emptyField = LocalHeightField(3)

@@ -53,8 +53,8 @@ internal class GroundStepAssist {
                 .coerceIn(-0.58, 0.74)
             val travel = min(limit, max(6.0 * demand, approachSpeed))
             val horizontalTarget = travel * kotlin.math.sqrt(1.0 - grade * grade)
-            val climbSpeed = (travel * grade + 1.8 * preview).coerceIn(0.0, 5.5)
-            val lift = (0.48 * (climbSpeed - verticalSpeed)).coerceIn(0.0, 0.86)
+            val climbSpeed = (travel * grade + 2.2 * preview).coerceIn(0.0, 5.5)
+            val lift = (0.62 * (climbSpeed - verticalSpeed)).coerceIn(0.0, 0.86)
             val push = ((horizontalTarget - speed) * 0.55).coerceIn(0.0, 1.05)
             val strength = demand * preview
             return Effort(-dir * pitch * strength, lift * strength, dir * max(restore, push * strength))

@@ -185,6 +185,9 @@ data class ResolvedCornerSuspension(
  * 统一解析并校验轮式与履带载具的逐部位悬挂配置，同时强制执行“硬性悬挂不可调整”规则。
  */
 object GroundSuspensionResolver {
+    // Apply before computing critical damping and sag, leaving absolute part overrides intact.
+    internal const val BASE_STIFFNESS_SCALE = 1.32
+
     /** 硬性悬挂允许的极小数值柔度行程（m），仅用于 Bullet PGS 数值稳定，视觉与手感等效刚性无避震。 */
     const val RIGID_TRAVEL_LIMIT_M = 0.008
     /** 硬性悬挂等效静沉（m）。 */

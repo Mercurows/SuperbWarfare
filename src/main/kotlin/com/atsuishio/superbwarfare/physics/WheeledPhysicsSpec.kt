@@ -183,7 +183,8 @@ internal data class NativeWheeledPlan(
                 val staticLoadN = staticLoads[idx].coerceAtLeast(5.0)
                 val cornerMassKg = staticLoadN / gravity
                 val omega = 2.0 * PI * suspensionFreqHz
-                val defaultStiffness = (cornerMassKg * omega * omega).coerceIn(200.0, 2.0e7)
+                val defaultStiffness = (cornerMassKg * omega * omega * GroundSuspensionResolver.BASE_STIFFNESS_SCALE)
+                    .coerceIn(200.0, 2.0e7)
                 val criticalDamping = 2.0 * sqrt(defaultStiffness * cornerMassKg)
                 val defaultStaticSag = (staticLoadN / defaultStiffness).coerceIn(0.02, travelDownM * 0.60)
                 val defaults = CornerSuspensionDefaults(

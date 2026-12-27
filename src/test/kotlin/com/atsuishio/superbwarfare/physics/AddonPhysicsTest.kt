@@ -49,6 +49,11 @@ class AddonPhysicsTest {
                 json.decodeFromString(DefaultVehicleData.serializer(), file.readText())
         }
         assertEquals(8, definitions.size)
+        val tracked = definitions.getValue("example:tracked")
+        val rollerMasses = tracked.obb.trackMassesKg(requireNotNull(tracked.physics.tracked))
+        assertEquals(16, rollerMasses.size)
+        assertEquals(8880f, rollerMasses.sum(), .01f)
+        assertEquals(47f, tracked.mass, .001f)
         VehiclePhysicsRegistry.updateVehicleData(definitions)
         try {
             assertEquals(definitions.keys, VehiclePhysicsRegistry.enabledIds())
