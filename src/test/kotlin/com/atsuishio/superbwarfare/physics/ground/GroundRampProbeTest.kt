@@ -20,6 +20,7 @@ class GroundRampProbeTest {
         val ramp = approach.scan(1.2, 7.5, 2.05, ::stairs)!!
         assertTrue(ramp.continuous && ramp.leading > 0.0)
         assertEquals(0.0, ramp.trailing)
+        assertEquals(0.0, ramp.recoveryLift(0.0, 4.0, 9.81))
         val assist = GroundStepAssist()
         val effort = assist.step(.016, 1.0, 18.0, 0.0, true, 0.0, 0.0, 7.5, 0.0, ramp)!!
         assertTrue(effort.pitch < 0.0 && effort.lift in 0.01..0.86)
@@ -65,6 +66,27 @@ class GroundRampProbeTest {
         assertEquals(forward, reverse)
     }
 
+    @Test fun embeddedBellyRecoversEvenAtRestWithoutLaunchingAtTheCrest() {
+        // Leading wheel beyond the landing, middle of the belt 35 cm below the stair edges.
+        val lane = RampPath(.5, .15, -.5, .5, 4.15, 3.5)
+        val ramp = lane.scan(1.0, 0.0, 2.05, ::stairs)!!
+        assertEquals(.35, ramp.embeddedM, 1e-6)
+        assertTrue(ramp.recoveryLift(0.0, 0.0, 9.81) > 1.0)
+        assertEquals(0.0, ramp.recoveryLift(3.0, 0.0, 9.81))
+        assertEquals(0.0, ramp.copy(continuous = false).recoveryLift(0.0, 0.0, 9.81))
+        for (hz in listOf(60, 100, 120)) {
+            var speed = 0.0
+            var depth = ramp.embeddedM
+            repeat(hz / 3) {
+                val lift = ramp.copy(embeddedM = depth).recoveryLift(speed, 0.0, 9.81)
+                speed += (lift - 1.0) * 9.81 / hz
+                depth -= speed / hz
+                assertTrue(speed < 1.85)
+            }
+            assertTrue(depth in 0.0..0.10, "depth at $hz Hz: $depth")
+        }
+    }
+
     @Test fun trailingSupportTakesOverAtTheCrest() {
         val lane = RampPath(.5, 1.5, 1.3, .5, 4.15, 4.5)
         val ramp = lane.scan(1.0, 4.0, 2.05, ::stairs)!!
@@ -82,6 +104,10 @@ class GroundRampProbeTest {
         assertTrue(softened.normalTowardBody!!.dot(approach) >= -1.65f)
         assertEquals(.4f, center.distance(softened.actionPointWorld!!), 1e-5f)
         assertEquals(original.distance, softened.distance)
+        val deep = SmoothTerrainContactMath.rampEntry(original.copy(slopeDepthM = .25f), approach, center, .4f)
+        assertTrue(deep.normalTowardBody!!.dot(approach) < softened.normalTowardBody!!.dot(approach))
+        assertTrue(deep.normalTowardBody!!.dot(approach) >= -3.1f)
+        assertEquals(original.distance, deep.distance)
         val wall = original.copy(response = GroundContactResponse.WALL)
         assertSame(wall, SmoothTerrainContactMath.rampEntry(wall, approach, center, .4f))
         assertSame(original, SmoothTerrainContactMath.rampEntry(original, Vector3f(0f, 4f, 4f), center, .4f))

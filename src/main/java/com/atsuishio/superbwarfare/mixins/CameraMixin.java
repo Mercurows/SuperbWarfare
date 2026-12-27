@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.client.camera.VehicleBoneCamera;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.utils.DeckPresentation;
 import com.atsuishio.superbwarfare.event.ClientEventHandler;
 import com.atsuishio.superbwarfare.item.gun.GunItem;
 import net.minecraft.client.Camera;
@@ -128,6 +129,16 @@ public abstract class CameraMixin {
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setPosition(DDD)V", ordinal = 0, shift = At.Shift.AFTER)
     )
     private void superbWarfare$alignManagedVehiclePassengerEye(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo ci) {
+        if (entity instanceof LocalPlayer player && !player.isPassenger()) {
+            var view = DeckPresentation.localView(player, partialTicks);
+            if (view != null) {
+                double eyeHeight = ((Camera) (Object) this).getPosition().y - Mth.lerp((double) partialTicks, player.yo, player.getY());
+                var feet = view.getFeet();
+                setRotation(view.getYaw(), xRot);
+                setPosition(feet.x, feet.y + eyeHeight, feet.z);
+            }
+            return;
+        }
         if (entity != null && entity.getVehicle() instanceof VehicleEntity vehicle) {
             var smoothEye = vehicle.getInterpolatedPassengerEyePosition(entity, partialTicks);
             if (smoothEye != null) {

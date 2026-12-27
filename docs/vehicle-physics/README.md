@@ -67,7 +67,8 @@
 | Physics.WheelSteeringAngle | 最大转角（弧度） |
 | Physics.WheelSuspensionFrequency、WheelSuspensionDampingRatio | 悬挂频率（Hz）、临界阻尼比 |
 | Physics.Transmission | 发动机功率 kW、峰值扭矩 N·m、转速 rpm、速度 m/s、换挡时间秒。挡位数组为正传动比 |
-| Physics.Tracked.Left / Right | Wheels 按骨骼顺序填写，每侧一个 DriveGuide、一个 IdlerGuide 和多个 Support。单轮需填 Bone、Role、Radius、HalfWidth |
+| Physics.Tracked.Wheels | [履带配置说明](tracked.md)。左右骨骼配对，共用轮径、半宽和悬挂，省略顶层 Wheels |
+| Physics.Tracked.Left / Right | 每侧的履带板模板、可见骨骼前缀和可选托带轮。旧格式可在这里分别填写 Wheels |
 | Physics.Tracked.Track | Pitch、PinInset、AnimatedBelt 下垂量用米。LinkCount 为每侧履带板数 |
 | Physics.TrackFriction、WaterFriction、LandFriction、AirframeFriction | 履带、船体水面、船体陆地、机身的无量纲摩擦系数 |
 | Physics.Air | 速度 m/s、推力 N、翼展 m、翼面积 m²。WreckYawRateRadPerS 和 WreckRollRateRadPerS 为固定翼战损角速度，弧度/秒 |

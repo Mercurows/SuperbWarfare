@@ -265,7 +265,7 @@ object VehiclePhysics {
         val turretMounts: List<PlannedTurretMount>,
     )
 
-    /** 为空中载具解析机身复合盒体（跳过动态同步触手/附属骨骼）与 6-DOF 气动/浮空规格。 */
+    /** Resolve the fixed airframe. VehicleBody adds animated colliders after aerodynamic sizing. */
     private fun planAirAssembly(entity: VehicleEntity, profile: AirPhysicsProfile): NativeAirPlan? {
         val data = entity.computed()
         val hullBoxes = ArrayList<NativeHullBox>()
@@ -496,11 +496,11 @@ object VehiclePhysics {
                     ?.takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
                     ?.let { org.joml.Vector3d(it.x, it.y, it.z) }
             }
-            val tplSize = tplBone?.let { b ->
+            val tplCube = tplBone?.let { b ->
                 runCatching { entity.boneRuntime.bindCubes(b) }.getOrNull()?.firstOrNull()
-                    ?.halfExtents?.takeIf { it.isFinite }
-                    ?.let { org.joml.Vector3d(it.x * 2.0, it.y * 2.0, it.z * 2.0) }
             }
+            val tplSize = tplCube?.halfExtents?.takeIf { it.isFinite }
+                ?.let { org.joml.Vector3d(it.x * 2.0, it.y * 2.0, it.z * 2.0) }
             val supportTops = sideDef.returnSupportBones.flatMap { bone ->
                 val cubes = runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull().orEmpty()
                 if (cubes.isNotEmpty()) {
@@ -519,6 +519,7 @@ object VehiclePhysics {
                 wheelPivots = pivots,
                 templatePivot = tplPivot,
                 templateSize = tplSize,
+                templateCenterY = tplCube?.center?.y,
                 returnSupportTopYZ = supportTops,
                 // 仅隐藏独立的纯标记骨骼；若 WheelReferenceBones 直接复用可见轮骨（如 ZTZ-99A），不可整骨隐藏。
                 hiddenBones = sideDef.wheelReferenceBones.filter { it !in wheelBoneNames },
@@ -832,6 +833,7 @@ object VehiclePhysics {
             if (skipWheels && (info.part == OBB.Part.WHEEL_LEFT || info.part == OBB.Part.WHEEL_RIGHT)) continue
             val bone = info.bone?.takeIf { it.isNotBlank() }
             if (skipSynced && bone != null && synced.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, synced)) {
+                // AnimatedHull owns these children. Never leave a second collider at the bind pose.
                 if (info.mass > 0.0) {
                     Mod.LOGGER.error("[SBW physics] {} OBB[{}] {} excluded by SyncedBones has positive Mass", entity.type, index, bone)
                     return false

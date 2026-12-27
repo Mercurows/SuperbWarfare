@@ -197,14 +197,19 @@ internal class GroundContactBudget(
             dt, throttle, horizontalSpeed, forward.y, pitchRate,
             output.driveForceN, weightN, supported, wallFacing, wheelTreadMps, output.reversingBrake,
         )
-        if (effort == null && wallPitch == 0.0) return
+        val recoveryLift = if (supported && upright && ramp != null) {
+            ramp.recoveryLift(velocity.y, horizontalSpeed * forward.y / horizontal, gravity)
+        } else 0.0
+        val lift = maxOf(effort?.lift ?: 0.0, recoveryLift)
+        if (effort == null && wallPitch == 0.0 && lift == 0.0) return
         if (!hull.isActive) wakeAll()
-        if (effort != null) {
-            val torque = arm * weightN * effort.pitch
+        if (effort != null || lift > 0.0) {
+            val drivePush = effort?.push ?: 0.0
+            val torque = arm * weightN * (effort?.pitch ?: 0.0)
             if (torque != 0.0) hull.applyTorque(Vector3f((axle.x * torque).toFloat(),
                 (axle.y * torque).toFloat(), (axle.z * torque).toFloat()))
-            hull.applyCentralForce(Vector3f((x * weightN * effort.push).toFloat(),
-                (weightN * effort.lift).toFloat(), (z * weightN * effort.push).toFloat()))
+            hull.applyCentralForce(Vector3f((x * weightN * drivePush).toFloat(),
+                (weightN * lift).toFloat(), (z * weightN * drivePush).toFloat()))
         }
         if (wallPitch != 0.0) {
             val torque = arm * weightN * wallPitch

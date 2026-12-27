@@ -106,6 +106,8 @@ internal data class TrackedSideBoneInputs(
     val templatePivot: Vector3d? = null,
     /** 链节模板立方体尺寸 `(widthX, thicknessY, pitchZ)`（米，可空）。 */
     val templateSize: Vector3d? = null,
+    /** Bind-space centre of the same shoe cube used to measure belt thickness. */
+    val templateCenterY: Double? = null,
     /** 托带轮顶面在载具根坐标系中的 `(y, z)` 列表（米）。 */
     val returnSupportTopYZ: List<Pair<Double, Double>> = emptyList(),
     /** 需要隐藏的旧履带/占位骨骼名。 */
@@ -190,6 +192,9 @@ internal data class NativeTrackedPlan(
             if (supportKeys.size < 4) return null
 
             val totalWeightN = sprung.kg * gravity
+            // Use one ride frequency for the chassis. Individual springs still follow
+            // their actual share of the load, including the turret and the barrel.
+            val autoFrequency = 1.9 - 0.1 * ((sprung.kg / supportPoints.size - 1000.0) / 2000.0).coerceIn(0.0, 1.0)
             checkSupport(profile.vehicleId, supportPoints, sprung.center.x, sprung.center.z)
             val supportLoads = staticWheelLoads(supportPoints, totalWeightN, sprung.center.x, sprung.center.z)
             val loadByKey = HashMap<SupportKey, Double>(supportKeys.size)
@@ -209,6 +214,7 @@ internal data class NativeTrackedPlan(
                 masses = wheelMasses.subList(0, leftDef.wheels.size),
                 loadByIndex = { idx -> loadByKey[SupportKey(WheelSide.LEFT, idx)] ?: 0.0 },
                 trackThicknessM = leftThickness,
+                autoFrequency = autoFrequency,
                 gravity = gravity,
             ) ?: return null
 
@@ -221,6 +227,7 @@ internal data class NativeTrackedPlan(
                 masses = wheelMasses.subList(leftDef.wheels.size, wheelMasses.size),
                 loadByIndex = { idx -> loadByKey[SupportKey(WheelSide.RIGHT, idx)] ?: 0.0 },
                 trackThicknessM = rightThickness,
+                autoFrequency = autoFrequency,
                 gravity = gravity,
             ) ?: return null
 
@@ -268,10 +275,11 @@ internal data class NativeTrackedPlan(
             masses: List<Float>,
             loadByIndex: (Int) -> Double,
             trackThicknessM: Double,
+            autoFrequency: Double,
             gravity: Double,
         ): List<NativeTrackedWheelPlan>? {
             val suspDef = sideDef.suspension
-            val freqHz = suspDef.frequency.takeIf { it.isFinite() && it > 0.3 }?.coerceIn(0.6, 5.0) ?: 1.9
+            val freqHz = suspDef.frequency.takeIf { it.isFinite() && it > 0.3 }?.coerceIn(0.6, 5.0) ?: autoFrequency
             val compRatio = suspDef.compressionDampingRatio.takeIf { it.isFinite() && it > 0.1 }
                 ?.coerceIn(0.25, 1.5) ?: 0.65
             val rebRatio = suspDef.reboundDampingRatio.takeIf { it.isFinite() && it > 0.1 }
@@ -306,11 +314,12 @@ internal data class NativeTrackedPlan(
                 val resolvedSusp = if (isSupport) {
                     val cornerMassKg = staticLoadN / gravity
                     val omega = 2.0 * PI * freqHz
-                    val defaultK = (cornerMassKg * omega * omega).coerceIn(2_000.0, 2.0e7)
+                    val defaultK = (cornerMassKg * omega * omega * GroundSuspensionResolver.BASE_STIFFNESS_SCALE)
+                        .coerceIn(2_000.0, 2.0e7)
                     val critC = 2.0 * sqrt(defaultK * cornerMassKg)
                     val defaultSag = (staticLoadN / defaultK).coerceIn(0.015, travelDownM * 0.65)
                     val maxForceN = suspDef.maxForce.takeIf { it.isFinite() && it > staticLoadN * 1.5 }
-                        ?: (staticLoadN * 5.0)
+                        ?: (staticLoadN * 7.5)
                     val defaults = CornerSuspensionDefaults(
                         stiffnessNPerM = defaultK,
                         compressionDampingNsPerM = critC * compRatio,
@@ -434,6 +443,14 @@ internal data class NativeTrackedPlan(
                 )
             } else null
 
+            // A template authored inside the guide envelope (BMP-2) would pull the
+            // whole loop into the wheels. Seat the actual shoe centre on the path.
+            val seatNormal = if (seat != null && seat.normal > halfThick &&
+                bones.templatePivot != null && bones.templateCenterY?.isFinite() == true
+            ) {
+                (bones.templatePivot.y - bones.templateCenterY) * kotlin.math.cos(seat.angle)
+            } else seat?.normal ?: 0.0
+
             return NativeTrackedBeltVisualPlan(
                 planeX = planeX,
                 visibleCount = visibleCount,
@@ -442,7 +459,7 @@ internal data class NativeTrackedPlan(
                 thicknessM = thicknessM,
                 widthM = widthM,
                 seatAlong = seat?.along ?: 0.0,
-                seatNormal = seat?.normal ?: 0.0,
+                seatNormal = seatNormal,
                 seatAngle = seat?.angle ?: 0.0,
                 beltLengthM = beltLengthM,
                 restSagM = restSagM,

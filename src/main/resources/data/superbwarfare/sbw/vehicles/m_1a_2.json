@@ -511,302 +511,43 @@
       "Parent": "main"
     }
   ],
-  "Wheels": [
-    {
-      "Side": "Left",
-      "Role": "IdlerGuide",
-      "Index": 0,
-      "Position": [1.876534, 1.041764, 3.552412],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 1,
-      "Position": [1.876745, 0.47465, 2.246422],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 2,
-      "Position": [1.876745, 0.47465, 1.110847],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 3,
-      "Position": [1.876745, 0.47465, 0.186913],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 4,
-      "Position": [1.876745, 0.47465, -0.737119],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 5,
-      "Position": [1.876534, 0.474764, -1.651978],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 6,
-      "Position": [1.876745, 0.47465, -2.584988],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "Support",
-      "Index": 7,
-      "Position": [1.876745, 0.47465, -3.509021],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Left",
-      "Role": "DriveGuide",
-      "Index": 8,
-      "Position": [1.772458, 1.080371, -4.499657],
-      "Radius": 0.375392,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "IdlerGuide",
-      "Index": 0,
-      "Position": [-1.876534, 1.041764, 3.552412],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 1,
-      "Position": [-1.876745, 0.47465, 2.246422],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 2,
-      "Position": [-1.876745, 0.47465, 1.110847],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 3,
-      "Position": [-1.876744, 0.47465, 0.186913],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 4,
-      "Position": [-1.876744, 0.47465, -0.737119],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 5,
-      "Position": [-1.876534, 0.474764, -1.651978],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 6,
-      "Position": [-1.876744, 0.47465, -2.584988],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "Support",
-      "Index": 7,
-      "Position": [-1.876744, 0.47465, -3.509021],
-      "Radius": 0.419414,
-      "Width": 0.25
-    },
-    {
-      "Side": "Right",
-      "Role": "DriveGuide",
-      "Index": 8,
-      "Position": [-1.772458, 1.080371, -4.499657],
-      "Radius": 0.375392,
-      "Width": 0.25
-    }
-  ],
   "Physics": {
     "CenterOfMassOffset": [0, -0.239809, 0.416496],
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/m_1a_2.geo.json",
-      "RenderScale": 1.0,
       "Track": {
         "Pitch": 0.384,
         "PinInset": 0.080876,
         "LinkCount": 52,
         "AnimatedBelt": {
-          "RestSagM": 0.03,
-          "MaxSagM": 0.15,
-          "ContactHalfWidthM": 0.4051,
-          "CrestContactMarginM": 0.002
+          "ContactHalfWidthM": 0.4051
         }
       },
       "Left": {
         "LinkTemplateBone": "trackRotL0",
-        "VisibleBonePrefix": "trackRotL",
-        "Suspension": {
-          "TravelUp": 0.17,
-          "TravelDown": 0.22,
-          "Frequency": 1.8,
-          "CompressionDampingRatio": 0.65,
-          "ReboundDampingRatio": 0.45,
-          "MaxForce": 366000.0
-        },
-        "Wheels": [
-          {
-            "Bone": "wheelL0",
-            "Role": "IdlerGuide",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL1",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL2",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL3",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL4",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL5",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL6",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL7",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelL8",
-            "Role": "DriveGuide",
-            "Radius": 0.375392,
-            "HalfWidth": 0.3241
-          }
-        ]
+        "VisibleBonePrefix": "trackRotL"
       },
       "Right": {
         "LinkTemplateBone": "trackRotR0",
-        "VisibleBonePrefix": "trackRotR",
+        "VisibleBonePrefix": "trackRotR"
+      },
+      "Wheels": {
+        "SupportRadius": 0.419965,
+        "HalfWidth": 0.3241,
         "Suspension": {
           "TravelUp": 0.17,
-          "TravelDown": 0.22,
-          "Frequency": 1.8,
-          "CompressionDampingRatio": 0.65,
-          "ReboundDampingRatio": 0.45,
-          "MaxForce": 366000.0
+          "TravelDown": 0.22
         },
-        "Wheels": [
-          {
-            "Bone": "wheelR0",
-            "Role": "IdlerGuide",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR1",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR2",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR3",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR4",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR5",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR6",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR7",
-            "Role": "Support",
-            "Radius": 0.419965,
-            "HalfWidth": 0.3241
-          },
-          {
-            "Bone": "wheelR8",
-            "Role": "DriveGuide",
-            "Radius": 0.375392,
-            "HalfWidth": 0.3241
-          }
+        "Pairs": [
+          {"Left": "wheelL0", "Right": "wheelR0", "Role": "IdlerGuide"},
+          {"Left": "wheelL1", "Right": "wheelR1"},
+          {"Left": "wheelL2", "Right": "wheelR2"},
+          {"Left": "wheelL3", "Right": "wheelR3"},
+          {"Left": "wheelL4", "Right": "wheelR4"},
+          {"Left": "wheelL5", "Right": "wheelR5"},
+          {"Left": "wheelL6", "Right": "wheelR6"},
+          {"Left": "wheelL7", "Right": "wheelR7"},
+          {"Left": "wheelL8", "Right": "wheelR8", "Role": "DriveGuide", "Radius": 0.375392}
         ]
       }
     }

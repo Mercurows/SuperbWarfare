@@ -61,6 +61,11 @@ internal class VehicleBody private constructor(
         val detachOrderJoints: List<PhysicsJoint>,
     )
 
+    // Static mounts already include their boxes. Retractable wheels have independent native bodies.
+    private val animatedHull = if (entity != null && hullPlan != null && landingGearModule == null &&
+        (groundModule != null || airModule != null || shipModule != null)
+    ) AnimatedHull.create(entity, hullPlan) else null
+
     private val modules: List<NativeAssemblyModule> = buildList(5 + turretModules.size) {
         if (groundModule != null) add(groundModule)
         if (shipModule != null) add(shipModule)
@@ -158,7 +163,7 @@ internal class VehicleBody private constructor(
         return pose.position.add(pose.rotation.rotate(Vec3(c.x, c.y, c.z)))
     }
 
-    val hullBoxCount: Int get() = hullPlan?.boxes?.size ?: 0
+    val hullBoxCount: Int get() = (hullPlan?.boxes?.size ?: 0) + (animatedHull?.bindBoxes?.size ?: 0)
     val bodyCount: Int get() = if (attached) 1 + modules.sumOf { it.extraBodyCount } else 0
     val jointCount: Int get() = if (attached) modules.sumOf { it.extraJointCount } else 0
     val mainTurretModule: TurretMountModule? get() = turretModules.firstOrNull()
@@ -179,6 +184,7 @@ internal class VehicleBody private constructor(
         if (closed || failed) return
         val veh = entity
         if (veh != null && ready) {
+            animatedHull?.update(veh, this)
             for (module in modules) module.onServerTick(veh, level)
             if (groundModule != null) updateRunningSound(veh)
         }
@@ -200,6 +206,7 @@ internal class VehicleBody private constructor(
         if (probes.isEmpty()) {
             val allBoxes = buildList {
                 addAll(hull.boxes)
+                animatedHull?.let { addAll(it.bindBoxes) }
                 for (m in modules) addAll(m.extraTerrainBoxes())
             }
             val allSpheres = modules.flatMap { it.extraTerrainSpheres() }
@@ -325,7 +332,7 @@ internal class VehicleBody private constructor(
                     built.attachOrderJoints.size,
                     fmt(massKg),
                     localCenter,
-                    hull.boxes.size,
+                    hullBoxCount,
                     moduleDesc,
                 )
             } catch (t: Throwable) {
@@ -449,12 +456,13 @@ internal class VehicleBody private constructor(
         val tag = "${baseTag}_e${entity?.id ?: 0}_${ASSEMBLY_SEQUENCE.incrementAndGet()}"
         val hull = NativeBodyBuilder.buildCompoundBoxBody(
             name = "sbw_${tag}_hull",
-            part = hullPlan,
+            part = animatedHull?.initialPlan(entity, hullPlan) ?: hullPlan,
             host = host,
             tuning = tuning,
             initialRootPosition = initialRootPosition,
             initialRootRotation = initialRootRotation,
         )
+        animatedHull?.bind(hull)
         val bodies = ArrayList<PhysicsRigidBody>(1 + modules.sumOf { it.extraBodyCount })
         val joints = ArrayList<PhysicsJoint>(modules.sumOf { it.extraJointCount })
         bodies += hull

@@ -646,7 +646,8 @@ internal class TrackedDriveModule(
         val parked = unattended && !freeRoll
 
         val ramp = if (hull.isActive) {
-            rampProbe?.sample(requestedThrottle < 0.0, forwardSpeedMps)
+            val reverse = if (requestedThrottle == 0.0) forward.y < 0.0 else requestedThrottle < 0.0
+            rampProbe?.sample(reverse, forwardSpeedMps)
         } else null
         contacts.prepareClimb(requestedThrottle, forward.y,
             hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)

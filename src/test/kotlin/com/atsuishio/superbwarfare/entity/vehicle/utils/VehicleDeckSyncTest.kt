@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.tools.OBB
 import io.netty.buffer.Unpooled
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.world.entity.WalkAnimationState
+import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
 import org.joml.Quaterniond
 import org.joml.Vector3d
@@ -15,6 +16,25 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class VehicleDeckSyncTest {
+    @Test fun localEyeAndYawStayOnTheRenderedCubeForEitherTickOrder() {
+        fun pose(deg: Double) = Matrix4d().translation(4.0, 2.0, 3.0).rotateY(-Math.toRadians(deg))
+        fun feet(deg: Double, x: Double): Vec3 {
+            val point = pose(deg).transformPosition(Vector3d(x, 1.0, 0.0))
+            return Vec3(point.x, point.y, point.z)
+        }
+        for (advance in listOf(0.0, 4.0)) {
+            for (i in 0..10) {
+                val t = i / 10.0
+                val angle = 178.0 + advance + 4.0 * t
+                val mouse = i * 1.25f
+                val view = DeckPresentation.localViewAt(pose(178.0), pose(-178.0), pose(angle),
+                    feet(178.0, 2.0), feet(-178.0, 2.3), 182f + mouse, t)!!
+                assertEquals(0.0, view.feet.distanceTo(feet(angle, 2.0 + 0.3 * t)), 1e-9)
+                assertEquals(angle.toFloat() + mouse, view.yaw, 1e-4f)
+            }
+        }
+    }
+
     @Test fun deckStopsInterpolatedStrideAndAllowsWalkingAfterDetach() {
         val walk = WalkAnimationState()
         walk.update(1f, 1f)

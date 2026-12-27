@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.client.renderer.scope.ScopeLensPostProcessor;
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.ExplosionParticleRenderer;
 import com.atsuishio.superbwarfare.client.renderer.special.NuclearExplosionRenderer;
+import com.atsuishio.superbwarfare.client.renderer.special.OBBRenderer;
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat;
 import com.atsuishio.superbwarfare.config.client.ControlConfig;
 import com.atsuishio.superbwarfare.config.client.DisplayConfig;
@@ -75,6 +76,7 @@ public abstract class GameRendererMixin {
         if (ShaderCompat.isShaderPackActive()) ScopeThermalRenderer.renderFullScreen();
         ScopeLensPostProcessor.render();
         BladeTrailRenderer.renderAfterComposite();
+        OBBRenderer.drawMassMarkers();
     }
 
     // Vanilla renders hands after the world; Iris renders them before its composite.

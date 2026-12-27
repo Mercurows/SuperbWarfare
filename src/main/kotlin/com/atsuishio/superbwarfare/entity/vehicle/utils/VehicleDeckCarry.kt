@@ -24,8 +24,8 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
         // OBBs are updated in place. Freeze the old pose and reject a rebuilt or disabled part.
         val pose = snapshot()
         private fun snapshot() = Matrix4d().translation(box.center).rotate(box.rotation)
-        fun current(boxes: List<OBB>): Matrix4d? =
-            if (boxes.getOrNull(index) === box && box.extents.lengthSquared() > 0.0) snapshot() else null
+        fun active(boxes: List<OBB>) = boxes.getOrNull(index) === box && box.extents.lengthSquared() > 0.0
+        fun current(boxes: List<OBB>): Matrix4d? = if (active(boxes)) snapshot() else null
     }
     private class Rider(val frame: Frame, val contact: Contact)
     private class Support(val hull: Int, val tick: Long, val contact: Contact, val local: Vector3d, var closing: Vec3)
@@ -118,7 +118,11 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
 
         // Transform the *current* feet, not last tick's anchor: this retains independent walking.
         val pose = rider.contact.current(vehicle.getOBBs()) ?: return
-        if (pose == rider.contact.pose) return
+        if (pose == rider.contact.pose) {
+            // The vehicle may still advance later in this client tick.
+            if (entity is Player) DeckPresentation.recordLocal(entity, vehicle, rider.contact, pose, 0f)
+            return
+        }
         val delta = relativePose(rider.contact.pose, pose)
         val feet = delta.transformPosition(Vector3d(entity.x, entity.y, entity.z))
         val move = Vec3(feet.x - entity.x, feet.y - entity.y, feet.z - entity.z)
@@ -136,7 +140,7 @@ internal class VehicleDeckCarry(private val vehicle: VehicleEntity, private val 
 
         val yaw = yawChange(delta)
         entity.yRot += yaw
-        if (entity is Player && entity.isLocalPlayer) DeckPresentation.recordTurn(entity, yaw)
+        if (entity is Player) DeckPresentation.recordLocal(entity, vehicle, rider.contact, pose, yaw)
         if (entity is LivingEntity) {
             entity.yHeadRot += yaw
             entity.yBodyRot += yaw

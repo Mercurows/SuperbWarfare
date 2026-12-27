@@ -148,7 +148,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
                     )
                 }
             }
-            if (!vehicle.level().isClientSide && VehiclePhysics.isManaged(vehicle)) {
+            if (!vehicle.level().isClientSide && VehiclePhysics.supportsPhysics(vehicle)) {
                 // Never let a client's rendered pose move a solid collider.
                 poseServerBones(model, partialTick)
             } else {
@@ -340,6 +340,10 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     /** 绑定姿态下 [name] 骨骼所有 cube 在 OBB/车体空间下的有向盒（供物理引擎静态构建碰撞体）。 */
     fun bindCubes(name: String): List<VehicleSkeleton.BindCube>? =
         ensureLoaded()?.bindCubes(name)
+
+    /** Server tick only. Positions are already in the same root frame as bindCubes. */
+    internal fun collisionCubes(name: String): List<VehicleSkeleton.BindCube>? =
+        pose(1f)?.posedCubesReadOnly(name)
 
     /** Closest attachment ancestor, without evaluating animation or turret state. */
     fun closestBoneAncestor(name: String, ancestors: Collection<String>): String? =

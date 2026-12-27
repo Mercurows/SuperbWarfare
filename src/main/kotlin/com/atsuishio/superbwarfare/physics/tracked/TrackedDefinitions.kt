@@ -1,10 +1,8 @@
 package com.atsuishio.superbwarfare.physics.tracked
 
 import com.atsuishio.superbwarfare.physics.tracked.belt.TrackAnimatedBeltDefinition
-import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-import net.minecraft.world.phys.Vec3
 
 
 @Serializable
@@ -32,12 +30,58 @@ data class TrackedVehicleDefinition(
 
     @SerialName("BarrelRecoil")
     var barrelRecoil: TrackedBarrelRecoilDefinition? = null,
+
+    @SerialName("Wheels")
+    private var pairedWheels: TrackWheelLayout? = null,
 ) {
+    init {
+        // Expand once for both the client model loader and the server. Re-encoding emits
+        // only the canonical per-side arrays, so copying or syncing cannot double the wheels.
+        pairedWheels?.let { layout ->
+            require(left.wheels.isEmpty() && right.wheels.isEmpty()) {
+                "Use either Tracked.Wheels or Left/Right.Wheels, not both"
+            }
+            require(layout.supportRadius.isFinite() && layout.supportRadius > 0.05 &&
+                layout.halfWidth.isFinite() && layout.halfWidth > 0.04 &&
+                layout.pairs.all { it.radius == null || (it.radius.isFinite() && it.radius > 0.05) }) {
+                "Invalid Tracked.Wheels radius or half width"
+            }
+            for (side in TrackedSide.entries) {
+                val data = this.side(side)
+                data.wheels = layout.pairs.mapTo(mutableListOf()) { pair ->
+                    TrackWheelDefinition(
+                        if (side == TrackedSide.LEFT) pair.left else pair.right,
+                        pair.role, pair.radius ?: layout.supportRadius, layout.halfWidth,
+                    )
+                }
+                layout.suspension?.let { data.suspension = it.copy() }
+            }
+            pairedWheels = null
+            TrackedDefinitionValidator.validate(this)
+        }
+    }
+
     fun side(side: TrackedSide): TrackSideDefinition = when (side) {
         TrackedSide.LEFT -> left
         TrackedSide.RIGHT -> right
     }
 }
+
+@Serializable
+data class TrackWheelLayout(
+    @SerialName("SupportRadius") val supportRadius: Double,
+    @SerialName("HalfWidth") val halfWidth: Double,
+    @SerialName("Pairs") val pairs: List<TrackWheelPair>,
+    @SerialName("Suspension") val suspension: TrackSuspensionDefinition? = null,
+)
+
+@Serializable
+data class TrackWheelPair(
+    @SerialName("Left") val left: String,
+    @SerialName("Right") val right: String,
+    @SerialName("Role") val role: TrackWheelRole = TrackWheelRole.SUPPORT,
+    @SerialName("Radius") val radius: Double? = null,
+)
 
 @Serializable
 data class TrackedBarrelRecoilDefinition(
@@ -163,9 +207,9 @@ data class TrackSuspensionDefinition(
     @SerialName("TravelDown")
     var travelDown: Double = 0.24,
 
-    /** Undamped natural frequency in Hz. */
+    /** Zero selects the frequency from average sprung mass per road wheel. */
     @SerialName("Frequency")
-    var frequency: Double = 2.2,
+    var frequency: Double = 0.0,
 
     /** Dimensionless compression damping ratio. */
     @SerialName("CompressionDampingRatio")
@@ -175,7 +219,7 @@ data class TrackSuspensionDefinition(
     @SerialName("ReboundDampingRatio")
     var reboundDampingRatio: Double = 0.45,
 
-    /** Hard limit for one wheel's spring row, in newtons. */
+    /** Nominal force budget in newtons. Zero scales with individual static load. */
     @SerialName("MaxForce")
-    var maxForce: Double = 400_000.0,
+    var maxForce: Double = 0.0,
 )

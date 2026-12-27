@@ -2,6 +2,9 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.physics.tracked.*
 import com.atsuishio.superbwarfare.physics.tracked.belt.*
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
+import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
+import net.minecraft.world.phys.Vec3
 import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -68,6 +71,25 @@ class TrackedPhysicsSpecTest {
     }
 
     @Test
+    fun `paired wheels respect shared tuning and reject ambiguous or duplicate bones`() {
+        val source = requireNotNull(TrackedVehicleDefinitions.resolveResource(
+            TrackedVehicleDefinitions.definitionPath("superbwarfare:bradley")))
+        val tracked = JsonParser.parseString(source).asJsonObject.getAsJsonObject("Physics").getAsJsonObject("Tracked")
+        val layout = tracked.getAsJsonObject("Wheels")
+        layout.getAsJsonObject("Suspension").addProperty("Frequency", 2.4)
+        val decoded = requireNotNull(TrackedVehicleDefinitions.decodeDefinition(tracked.toString()))
+        assertEquals(2.4, decoded.left.suspension.frequency)
+        assertEquals(2.4, decoded.right.suspension.frequency)
+        assertNotSame(decoded.left.suspension, decoded.right.suspension)
+        val expanded = JsonParser.parseString(Json.encodeToString(TrackedVehicleDefinition.serializer(), decoded)).asJsonObject
+        expanded.add("Wheels", layout)
+        assertThrows(IllegalArgumentException::class.java) { TrackedVehicleDefinitions.decodeDefinition(expanded.toString()) }
+        val pair = layout.getAsJsonArray("Pairs")[0].asJsonObject
+        pair.addProperty("Right", pair.get("Left").asString)
+        assertThrows(IllegalArgumentException::class.java) { TrackedVehicleDefinitions.decodeDefinition(tracked.toString()) }
+    }
+
+    @Test
     fun `all 8 built-in tracked vehicles conserve mass distribute loads and calibrate belts from real assets`() {
         for (spec in allBuiltinTracked) {
             val jsonText = TrackedVehicleDefinitions.resolveResource(TrackedVehicleDefinitions.definitionPath(spec.id))
@@ -85,11 +107,29 @@ class TrackedPhysicsSpecTest {
             val modelText = TrackedVehicleDefinitions.resolveResource(TrackedVehicleDefinitions.modelPath(def!!))
             assertNotNull(modelText, "${spec.id} geo model must exist")
             val geo = BedrockModelGeometry.parse(modelText!!)
+            assertFalse(rootObj.has("Wheels"), spec.id)
+            assertEquals(def, settings.tracked)
+            val expanded = Json.encodeToString(TrackedVehicleDefinition.serializer(), def)
+            val legacy = Json.parseToJsonElement(expanded).jsonObject
+            assertFalse("Wheels" in legacy)
+            assertTrue("Wheels" in legacy.getValue("Left").jsonObject)
+            assertEquals(def, TrackedVehicleDefinitions.decodeDefinition(expanded))
+            val stations = def.layoutWheels()
+            assertEquals(spec.totalWheels, stations.size)
+            assertEquals((def.left.wheels + def.right.wheels).map { it.bone }, stations.map { it.position.string })
             TrackedModelMarkers.prepareRenderModel(JsonParser.parseString(modelText).asJsonObject, def)
 
             val profile = TrackedPhysicsPolicy.profileFor(spec.id, spec.massTonnes)!!
             val leftBones = extractSideBonesFromGeo(def, def.left, geo)
             val rightBones = extractSideBonesFromGeo(def, def.right, geo)
+            val resolved = GroundVehicleLayouts.resolve(EngineType.TRACK, Vec3.ZERO, emptyList(), stations,
+                bonePosition = { name ->
+                    val p = geo.toPhysicsLocal(geo.worldPivot(name), def.renderScale)
+                    Vec3(p.x, p.y, p.z)
+                })
+            val generic = requireNotNull(resolved.layout) { "${spec.id} ${resolved.reason}" }
+            assertEquals(leftBones.wheelPivots + rightBones.wheelPivots,
+                generic.stations.map { Vector3d(it.center.x, it.center.y, it.center.z) })
 
             // 确认可见轮骨不会被误列入隐藏骨骼列表（尤其是 ZTZ-99A 的 WheelReferenceBones）
             val leftWheelBoneSet = def.left.wheels.mapTo(HashSet()) { it.bone }
@@ -151,6 +191,14 @@ class TrackedPhysicsSpecTest {
 
             // 所有负重轮绑定态不埋入地下，且与 y=0 贴合误差在合理范围内（YX-100 绑定态自带 ~5.4 cm 离地余量）
             for (r in roads) {
+                val suspension = requireNotNull(r.suspension)
+                val cornerKg = r.staticLoadN / p.gravity
+                val frequency = kotlin.math.sqrt(suspension.stiffnessNPerM /
+                    (cornerKg * GroundSuspensionResolver.BASE_STIFFNESS_SCALE)) / (2 * PI)
+                val averageKg = (profile.massKg - wheelMasses.sum()) / roads.size
+                val expectedHz = 1.9 - 0.1 * ((averageKg - 1000.0) / 2000.0).coerceIn(0.0, 1.0)
+                assertEquals(expectedHz, frequency, 1e-5, spec.id)
+                assertEquals(r.staticLoadN * 7.5, suspension.maxForceN, 1e-3)
                 val bottomY = r.hubLocal.y - r.contactRadiusM
                 assertTrue(bottomY >= -0.002, "${spec.id} ${r.name} embedded below ground: bottomY=$bottomY")
                 assertTrue(bottomY <= 0.065, "${spec.id} ${r.name} floating too high: bottomY=$bottomY")
@@ -172,6 +220,16 @@ class TrackedPhysicsSpecTest {
                 val front = sideGuides.maxBy { it.hubLocal.z }
                 val rear = sideGuides.minBy { it.hubLocal.z }
                 val halfT = visual.thicknessM * 0.5
+                if (spec.id == "superbwarfare:bmp_2") {
+                    val wheel = sideRoads.first()
+                    val sample = com.atsuishio.superbwarfare.physics.tracked.render.TrackedBeltPath.Sample(
+                        wheel.hubLocal.y - wheel.visualRadiusM - halfT, wheel.hubLocal.z, 0.0, -1.0)
+                    val pose = com.atsuishio.superbwarfare.physics.tracked.render.TrackedBeltPath.linkPose(
+                        sample, visual.seatAlong, visual.seatNormal, visual.seatAngle)
+                    // BMP-2 shoe centre sits 0.125 model pixels below the pivot before rotation.
+                    val innerY = pose.y - 0.125 / 16 * kotlin.math.cos(pose.rotationX.toDouble()) + halfT
+                    assertEquals(wheel.hubLocal.y - wheel.visualRadiusM, innerY, 1e-4, sideName)
+                }
                 val anchors = sideRoads.indices.map { i ->
                     BeltPoint(sideRoads[i].hubLocal.y + visual.anchorOffsetY[i], sideRoads[i].hubLocal.z + visual.anchorOffsetZ[i])
                 }
@@ -351,6 +409,12 @@ class TrackedPhysicsSpecTest {
             wheelPivots = pivots,
             templatePivot = tplPivot,
             templateSize = tplSize,
+            templateCenterY = tplBone?.let { name ->
+                geo.bones[name]?.cubes?.firstOrNull()?.let { cube ->
+                    val center = Vector3d(cube.size).mul(0.5).add(cube.origin)
+                    geo.toPhysicsLocal(geo.localTransform(name).transformPosition(center), scale).y
+                }
+            },
             returnSupportTopYZ = supportTops,
             hiddenBones = sideDef.wheelReferenceBones.filter { it !in wheelBoneNames },
         )

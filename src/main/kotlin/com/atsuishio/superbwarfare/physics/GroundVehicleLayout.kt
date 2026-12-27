@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.data.StringOrVec3
+import com.atsuishio.superbwarfare.physics.tracked.TrackWheelRole
+import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinition
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelRole
@@ -17,6 +20,21 @@ import kotlin.math.max
 import kotlin.math.min
 import com.atsuishio.superbwarfare.data.vehicle.subdata.OBBInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
+
+/** Generic layout consumers use the same bone pivots and station indices as the native rig. */
+internal fun TrackedVehicleDefinition.layoutWheels(): List<WheelInfo> = buildList {
+    for ((side, definition) in listOf(WheelSide.LEFT to left, WheelSide.RIGHT to right)) {
+        for ((index, wheel) in definition.wheels.withIndex()) {
+            val role = when (wheel.role) {
+                TrackWheelRole.SUPPORT -> WheelRole.SUPPORT
+                TrackWheelRole.DRIVE_GUIDE -> WheelRole.DRIVE_GUIDE
+                TrackWheelRole.IDLER_GUIDE -> WheelRole.IDLER_GUIDE
+                TrackWheelRole.RETURN_ROLLER -> continue
+            }
+            add(WheelInfo(side, role, StringOrVec3(wheel.bone), wheel.radius, wheel.halfWidth, index))
+        }
+    }
+}
 
 /**
  * Immutable, validated ground-vehicle geometry captured from one vehicle data
@@ -68,7 +86,7 @@ object GroundVehicleLayouts {
         },
         referencePoint = referencePoint,
         obb = data.obb,
-        wheels = data.wheels,
+        wheels = data.wheels.ifEmpty { data.physics.tracked?.layoutWheels().orEmpty() },
         com = data.physics.centerOfMassOffset,
         fallbackOrigin = fallbackOrigin,
         boneCubes = boneCubes,

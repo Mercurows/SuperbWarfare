@@ -16,18 +16,42 @@ object DeckPresentation {
     internal class Sample(val hull: Int, val obbIndex: Int, val tick: Long, val from: Vector3d, val to: Vector3d)
     private val samples = WeakHashMap<Entity, Sample>()
     private val occupants = WeakHashMap<VehicleEntity, Set<Int>>()
-    private class Turn(val tick: Int, val yaw: Float)
-    private val turns = WeakHashMap<Player, Turn>()
+    private class LocalFrame(val tick: Int, val hull: Int, val contact: VehicleDeckCarry.Contact,
+                             val end: Matrix4d, val yaw: Float)
+    private val localFrames = WeakHashMap<Player, LocalFrame>()
 
-    internal fun recordTurn(player: Player, yaw: Float) {
-        turns[player] = Turn(player.tickCount, yaw)
+    internal fun recordLocal(player: Player, vehicle: VehicleEntity, contact: VehicleDeckCarry.Contact,
+                             end: Matrix4d, yaw: Float) {
+        localFrames[player] = LocalFrame(player.tickCount, vehicle.id, contact, end, yaw)
     }
 
+    class LocalView(val feet: Vec3, val yaw: Float)
+
+    // The player can tick before the vehicle. Match the rendered cube to the pose that actually
+    // carried the player, even when the vehicle has since advanced another physics sample.
     @JvmStatic
-    fun viewYaw(player: Player, current: Float, partial: Float): Float {
-        val turn = turns[player] ?: return current
-        if (player.isPassenger || !player.isAlive) return current
-        return interpolateTurn(current, turn.yaw, partial, turn.tick == player.tickCount)
+    fun localView(player: Player, partial: Float): LocalView? {
+        val frame = localFrames[player] ?: return null
+        if (frame.tick != player.tickCount || player.isPassenger || !player.isAlive || player.abilities.flying) return null
+        val vehicle = player.level().getEntity(frame.hull) as? VehicleEntity ?: return null
+        if (!vehicle.isAlive || !frame.contact.active(vehicle.getOBBs())) return null
+        val t = partial.coerceIn(0f, 1f)
+        val start = Vec3(player.xo, player.yo, player.zo)
+        val end = player.position()
+        val pose = vehicle.deckObbPose(frame.contact.index, t)
+            ?: return LocalView(start.lerp(end, t.toDouble()), interpolateTurn(player.yRot, frame.yaw, t, true))
+        return localViewAt(frame.contact.pose, frame.end, pose, start, end, player.yRot, t.toDouble())
+    }
+
+    internal fun localViewAt(before: Matrix4d, after: Matrix4d, rendered: Matrix4d,
+                             start: Vec3, end: Vec3, yaw: Float, t: Double): LocalView? {
+        val from = Matrix4d(before).invertAffine().transformPosition(Vector3d(start.x, start.y, start.z))
+        val to = Matrix4d(after).invertAffine().transformPosition(Vector3d(end.x, end.y, end.z))
+        val point = worldFeet(rendered, from, to, t)
+        val feet = Vec3(point.x, point.y, point.z)
+        if (feet.distanceToSqr(start.lerp(end, t)) !in 0.0..64.0) return null
+        val correction = VehicleDeckCarry.yawChange(VehicleDeckCarry.relativePose(after, rendered))
+        return LocalView(feet, yaw + correction)
     }
 
     // Logic already applied the full shortest-arc deck turn. Remove only its unrendered
@@ -87,6 +111,10 @@ object DeckPresentation {
 
     @JvmStatic
     fun renderOffset(entity: Entity, partial: Float): Vec3? {
+        if (entity is Player && entity.isLocalPlayer) {
+            val view = localView(entity, partial) ?: return null
+            return view.feet.subtract(Vec3(entity.xOld, entity.yOld, entity.zOld).lerp(entity.position(), partial.toDouble()))
+        }
         val sample = samples[entity] ?: return null
         val vehicle = sample.activeVehicle(entity) ?: return null
         val age = entity.level().gameTime - sample.tick

@@ -34,14 +34,14 @@ internal object TrackedDefinitionValidator {
             with(data.suspension) {
                 require(travelUp.isFinite() && travelUp > 0.001) { "$side invalid TravelUp" }
                 require(travelDown.isFinite() && travelDown > 0.001) { "$side invalid TravelDown" }
-                require(frequency.isFinite() && frequency > 0.05) { "$side invalid Frequency" }
+                require(frequency.isFinite() && (frequency == 0.0 || frequency > 0.05)) { "$side invalid Frequency" }
                 require(compressionDampingRatio.isFinite() && compressionDampingRatio >= 0.0) {
                     "$side invalid CompressionDampingRatio"
                 }
                 require(reboundDampingRatio.isFinite() && reboundDampingRatio >= 0.0) {
                     "$side invalid ReboundDampingRatio"
                 }
-                require(maxForce.isFinite() && maxForce > 0.0) { "$side invalid MaxForce" }
+                require(maxForce.isFinite() && maxForce >= 0.0) { "$side invalid MaxForce" }
             }
         }
     }

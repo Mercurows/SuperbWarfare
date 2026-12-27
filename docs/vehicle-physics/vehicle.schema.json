@@ -319,14 +319,54 @@
         }
       },
       "required": [
-        "LinkTemplateBone",
-        "Wheels"
+        "LinkTemplateBone"
       ]
     },
     "tracked": {
       "type": "object",
       "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": ["Wheels"],
+          "properties": {
+            "Left": {"not": {"required": ["Wheels"]}},
+            "Right": {"not": {"required": ["Wheels"]}}
+          }
+        },
+        {
+          "not": {"required": ["Wheels"]},
+          "properties": {
+            "Left": {"required": ["Wheels"]},
+            "Right": {"required": ["Wheels"]}
+          }
+        }
+      ],
       "properties": {
+        "Wheels": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["SupportRadius", "HalfWidth", "Pairs"],
+          "properties": {
+            "SupportRadius": {"type": "number", "exclusiveMinimum": 0.05},
+            "HalfWidth": {"type": "number", "exclusiveMinimum": 0.04},
+            "Suspension": {"$ref": "#/$defs/trackSide/properties/Suspension"},
+            "Pairs": {
+              "type": "array",
+              "minItems": 4,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["Left", "Right"],
+                "properties": {
+                  "Left": {"type": "string", "minLength": 1},
+                  "Right": {"type": "string", "minLength": 1},
+                  "Role": {"$ref": "#/$defs/trackWheel/properties/Role", "default": "Support"},
+                  "Radius": {"type": "number", "exclusiveMinimum": 0.05}
+                }
+              }
+            }
+          }
+        },
         "Model": {
           "type": "string",
           "minLength": 1,
