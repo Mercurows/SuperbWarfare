@@ -59,7 +59,10 @@ internal data class PlatformFrame(
     }
 }
 
-internal data class PlatformSnapshot(val frames: Map<PlatformKey, PlatformFrame>, val sections: List<CollisionSection>)
+internal data class PlatformSnapshot(
+    val frames: Map<PlatformKey, PlatformFrame>, val sections: List<CollisionSection>,
+    val complete: Boolean, val tick: Long,
+)
 
 internal interface PlatformSource {
     fun collect(sequence: Long, sweeps: Collection<AABB>): PlatformSnapshot

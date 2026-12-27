@@ -237,7 +237,8 @@ internal class VehicleBody private constructor(
             }
             lastTerrainScheduleTick = now
         }
-        if (!activeProbes.all { level.isChunkTerrainReady(it.chunk, it.yMin, it.yMax) }) {
+        if (!MovingPlatformCompat.terrainReady(level, physics, this, assemblyRadius) ||
+            !activeProbes.all { level.isChunkTerrainReady(it.chunk, it.yMin, it.yMax) }) {
             status = "waiting-for-terrain"
             return
         }
@@ -295,9 +296,8 @@ internal class VehicleBody private constructor(
                     frame = 0L,
                     fallback = sample,
                 )
-                if (groundModule != null || landingGearModule != null) {
-                    MovingPlatformCompat.attach(level, physics, this, built.attachOrderBodies, assemblyRadius)
-                }
+                // Hulls and articulated parts can rest on terrain even without wheels.
+                MovingPlatformCompat.attach(level, physics, this, built.attachOrderBodies, assemblyRadius)
                 synchronized(lifecycleLock) {
                     if (!closed) {
                         towHull = TowHull(built.hull, world, localCenter, wakeAll) { active ->
@@ -554,7 +554,7 @@ internal class VehicleBody private constructor(
                 joint.turretYawRad, joint.barrelPitchRad, joint.barrelRecoilM, joint.barrelRecoilVelMps,
             )
         }
-        val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame))
+        val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame, grounded = root.grounded))
             .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,

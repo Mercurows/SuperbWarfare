@@ -304,7 +304,7 @@ internal class AirFlightModule(
                 }
             }
             AirCraftKind.FIXED_WING -> {
-                val grounded = landingGear?.anyWheelGrounded ?: lastGrounded
+                val grounded = landingGear?.anyWheelGrounded == true || lastGrounded
                 entity.setOnGround(grounded)
                 ensureAircraftEngineInfo(entity)
 
@@ -454,7 +454,7 @@ internal class AirFlightModule(
         val clr = sampledGroundClearanceM
         val nearGround = !clr.isFinite() || clr <= GROUND_CLEARANCE_THRESHOLD_M
         val gearGrounded = landingGear?.anyWheelGrounded == true
-        lastGrounded = gearGrounded || !hull.isActive || (colliding && nearGround)
+        lastGrounded = gearGrounded || MovingPlatformCompat.grounded(hull, !hull.isActive || (colliding && nearGround))
 
         latestAirspeedMps = wrenchOut.airspeedMps
         latestPowerDisplay = wrenchOut.powerDisplay
@@ -836,7 +836,7 @@ internal class AirFlightModule(
         val clr = sampledGroundClearanceM
         val nearGround = !clr.isFinite() || clr <= GROUND_CLEARANCE_THRESHOLD_M
         val gearGrounded = landingGear?.anyWheelGrounded == true
-        val groundedNow = gearGrounded || (hull.isColliding && nearGround)
+        val groundedNow = gearGrounded || MovingPlatformCompat.grounded(hull, hull.isColliding && nearGround)
 
         stepContext.dtSeconds = dt
         stepContext.massKg = mass
@@ -847,9 +847,9 @@ internal class AirFlightModule(
         stepContext.worldVelocity.set(tmpVel.x, tmpVel.y, tmpVel.z)
         stepContext.worldAngularVelocity.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z)
         stepContext.localVelocity.set(tmpVel.x, tmpVel.y, tmpVel.z).rotate(tmpInvQuat)
-        // Grounded fixed-wing rate control follows the supporting surface. Keep airspeed
+        // Grounded rate control follows the supporting surface. Keep airspeed
         // and world angular velocity intact for aerodynamics and flight telemetry.
-        if (kind == AirCraftKind.FIXED_WING && gearGrounded) {
+        if (groundedNow) {
             val rate = MovingPlatformCompat.relativeAngular(hull, tmpGearAngular)
             stepContext.localAngularVelocity.set(rate.x.toFloat(), rate.y.toFloat(), rate.z.toFloat())
         } else {

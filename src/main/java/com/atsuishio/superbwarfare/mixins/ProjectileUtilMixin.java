@@ -2,10 +2,10 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.OBBEntity;
 import com.atsuishio.superbwarfare.entity.mixin.OBBHitter;
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModParticleTypes;
 import com.atsuishio.superbwarfare.init.ModSounds;
 import com.atsuishio.superbwarfare.tools.OBB;
+import com.atsuishio.superbwarfare.tools.VehicleRayFilter;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -19,9 +19,11 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
@@ -32,14 +34,12 @@ import static com.atsuishio.superbwarfare.tools.ParticleTool.sendParticle;
 @Mixin(ProjectileUtil.class)
 public class ProjectileUtilMixin {
 
-    // Exclude only from vanilla clipping, not from the OBB pass below. Clearing a
-    // false hit afterwards would lose the actual target behind the empty space.
-    @ModifyArg(method = {
+    @ModifyVariable(method = {
             "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
             "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;"
-    }, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;"), index = 2, require = 2)
+    }, at = @At("HEAD"), argsOnly = true, require = 2)
     private static Predicate<Entity> sbw$excludePhysicsBounds(Predicate<Entity> filter) {
-        return entity -> !(entity instanceof VehicleEntity vehicle && vehicle.getPhysicsBoundsOnly()) && filter.test(entity);
+        return new VehicleRayFilter(filter);
     }
 
     @Inject(method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
@@ -54,7 +54,8 @@ public class ProjectileUtilMixin {
         OBB.Part bestPart = null;
         String bestTurretId = null;
 
-        for (var entity : pLevel.getEntities(pProjectile, pBoundingBox.inflate(8), pFilter)) {
+        var original = pFilter instanceof VehicleRayFilter filter ? filter.getOriginal() : pFilter;
+        for (var entity : pLevel.getEntities(pProjectile, pBoundingBox.inflate(8), original)) {
             if (entity instanceof OBBEntity obbEntity && !obbEntity.enableAABB()) {
                 if (pProjectile instanceof Projectile projectile &&
                         (projectile.getOwner() == entity || entity.getPassengers().contains(projectile.getOwner()))) {
@@ -105,15 +106,30 @@ public class ProjectileUtilMixin {
                 sendParticle(serverLevel, ModParticleTypes.FIRE_STAR.get(), hitPos.x, hitPos.y, hitPos.z, 2, 0, 0, 0, 0.2, false);
                 sendParticle(serverLevel, ParticleTypes.SMOKE, hitPos.x, hitPos.y, hitPos.z, 2, 0, 0, 0, 0.01, false);
             }
-            return;
         }
     }
 
-    @Inject(method = "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;",
-            at = @At("RETURN"), cancellable = true)
-    private static void getEntityHitResult(Entity pShooter, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, double pDistance, CallbackInfoReturnable<EntityHitResult> cir) {
+    @Unique
+    private static final String SBW_PICK = "getEntityHitResult(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;D)Lnet/minecraft/world/phys/EntityHitResult;";
+
+    // Resolve a vanilla miss before cancellable RETURN hooks can replace it with an AABB fallback.
+    @Inject(method = SBW_PICK, at = @At(value = "CONSTANT", args = "nullValue=true"),
+            slice = @Slice(from = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;)Ljava/util/List;")),
+            cancellable = true, require = 1, allow = 1)
+    private static void sbw$pickOnMiss(Entity shooter, Vec3 start, Vec3 end, AABB box, Predicate<Entity> filter, double distance, CallbackInfoReturnable<EntityHitResult> cir) {
+        sbw$pickParts(shooter, start, end, box, filter, distance, cir);
+    }
+
+    @Inject(method = SBW_PICK, at = @At("RETURN"), cancellable = true)
+    private static void sbw$pickBeforeHit(Entity shooter, Vec3 start, Vec3 end, AABB box, Predicate<Entity> filter, double distance, CallbackInfoReturnable<EntityHitResult> cir) {
+        if (cir.getReturnValue() != null) sbw$pickParts(shooter, start, end, box, filter, distance, cir);
+    }
+
+    @Unique
+    private static void sbw$pickParts(Entity pShooter, Vec3 pStartVec, Vec3 pEndVec, AABB pBoundingBox, Predicate<Entity> pFilter, double pDistance, CallbackInfoReturnable<EntityHitResult> cir) {
         Level level = pShooter.level();
-        var entities = level.getEntities(pShooter, pBoundingBox.inflate(8), pFilter);
+        var original = pFilter instanceof VehicleRayFilter filter ? filter.getOriginal() : pFilter;
+        var entities = level.getEntities(pShooter, pBoundingBox.inflate(8), original);
         Vector3d startVec = OBB.vec3ToVector3d(pStartVec);
         Vector3d endVec = OBB.vec3ToVector3d(pEndVec);
 
@@ -173,7 +189,6 @@ public class ProjectileUtilMixin {
             acc.sbw$setCurrentHitPart(bestPart);
             acc.sbw$setCurrentHitTurretId(bestTurretId);
             cir.setReturnValue(bestHit);
-            return;
         }
     }
 }

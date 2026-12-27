@@ -4,18 +4,22 @@ import com.atsuishio.superbwarfare.block.ContainerBlock
 import com.atsuishio.superbwarfare.block.ContainerSpace
 import com.atsuishio.superbwarfare.block.entity.ContainerBlockEntity
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.init.ModTags
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.renderer.LevelRenderer
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.client.event.RenderLevelStageEvent
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod.EventBusSubscriber
+import org.joml.Quaternionf
 
 @EventBusSubscriber(bus = EventBusSubscriber.Bus.FORGE, value = [Dist.CLIENT])
 object ContainerBlockPreview {
@@ -29,12 +33,10 @@ object ContainerBlockPreview {
         if (!item.`is`(ModTags.Items.TOOLS_CROWBAR)) return
 
         val level = player.level()
-        val look = player.lookAngle
 
         // 查找玩家看向方块
-        val distance = 32
-        val start = player.position().add(0.0, player.eyeHeight.toDouble(), 0.0)
-        val end = player.position().add(look.x * distance, look.y * distance + player.eyeHeight, look.z * distance)
+        val start = player.getEyePosition(event.partialTick)
+        val end = start.add(player.getViewVector(event.partialTick).scale(32.0))
         val context = ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)
         val result = player.level().clip(context)
 
@@ -53,19 +55,33 @@ object ContainerBlockPreview {
             ?: return
 
         val bounds = space.blockBounds
+        val box = MovingPlatformCompat.renderBlockBounds(level, blockEntity.blockPos, bounds)
         val canOpen = ContainerSpace.hasEnoughSpace(level, blockEntity.blockPos, space)
-        val occupied = canOpen && level.getEntitiesOfClass(LivingEntity::class.java, bounds) {
-            it.isAlive && !it.isSpectator && it !is ArmorStand
+        val search = if (box == null) bounds else OBB.getWorldAABB(box)
+        val occupied = canOpen && level.getEntitiesOfClass(LivingEntity::class.java, search) {
+            it.isAlive && !it.isSpectator && it !is ArmorStand && (box == null || OBB.isColliding(box, it.boundingBox))
         }.isNotEmpty()
 
         val red = if (!canOpen || occupied) 1f else 0f
         val green = if (canOpen) 1f else 0f
 
         val camera = event.camera.position
-        val outline = bounds.inflate(0.002).move(-camera.x, -camera.y, -camera.z)
         val buffers = mc.renderBuffers().bufferSource()
         val lines = ModRenderTypes.CONTAINER_OUTLINE
-        LevelRenderer.renderLineBox(event.poseStack, buffers.getBuffer(lines), outline, red, green, 0f, 1f)
+        val pose = event.poseStack
+        pose.pushPose()
+        try {
+            val outline = if (box == null) bounds.move(-camera.x, -camera.y, -camera.z) else {
+                val c = box.center
+                pose.translate(c.x - camera.x, c.y - camera.y, c.z - camera.z)
+                pose.mulPose(Quaternionf().set(box.rotation))
+                val e = box.extents
+                AABB(-e.x, -e.y, -e.z, e.x, e.y, e.z)
+            }
+            LevelRenderer.renderLineBox(pose, buffers.getBuffer(lines), outline.inflate(0.002), red, green, 0f, 1f)
+        } finally {
+            pose.popPose()
+        }
         buffers.endBatch(lines)
     }
 }

@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.physics.VehicleBody
 import com.atsuishio.superbwarfare.physics.terrain.GroundContactDecision
 import com.atsuishio.superbwarfare.physics.terrain.SupportBottomQuery
+import com.atsuishio.superbwarfare.tools.OBB
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Vec3d
@@ -16,6 +17,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.MinecraftForge
+import org.joml.Quaterniond
 import org.joml.Vector3d
 import java.util.function.Predicate
 import com.atsuishio.superbwarfare.compat.valkyrienskies.ValkyrienSkiesCompat as Platform
@@ -35,6 +37,9 @@ object MovingPlatformCompat {
         }
     }
 
+    internal fun terrainReady(level: ServerLevel, physics: PhysicsLevel, session: VehicleBody, radius: Double): Boolean =
+        runtime?.terrainReady(level, physics, session, radius) ?: true
+
     internal fun attach(level: ServerLevel, physics: PhysicsLevel, session: VehicleBody,
                         parts: List<PhysicsRigidBody>, radius: Double) {
         runtime?.attach(level, physics, session, parts, radius)
@@ -44,7 +49,7 @@ object MovingPlatformCompat {
         val active = runtime ?: return
         val manager = active.worlds[level ?: return] ?: return
         manager.detach(session)
-        if (manager.empty) active.worlds.remove(level, manager)
+        active.retire(level, manager)
     }
 
     internal fun register(part: BodySupport, manager: PlatformWorld) {
@@ -109,6 +114,20 @@ object MovingPlatformCompat {
     }
 
     fun toWorldSpace(level: Level, pos: Vec3): Vec3 = Platform.toWorldSpace(level, pos)
+
+    /** Use the owning block's frame even if the preview extends outside its ship's chunks. */
+    internal fun renderBlockBounds(level: Level, pos: BlockPos, bounds: AABB): OBB? {
+        val api = Platform.api ?: return null
+        val ship = api.managing(level, pos.x shr 4, pos.z shr 4) ?: return null
+        val transform = api.renderToWorld(ship) ?: return null
+        val center = bounds.center
+        return OBB(
+            transform.transformPosition(Vector3d(center.x, center.y, center.z)),
+            transform.getScale(Vector3d()).mul(bounds.xsize * .5, bounds.ysize * .5, bounds.zsize * .5),
+            transform.getUnnormalizedRotation(Quaterniond()).normalize(),
+            OBB.Part.EMPTY
+        )
+    }
 
     fun toWorldSpace(entity: Entity): Vec3 = Platform.toWorldSpace(entity)
 

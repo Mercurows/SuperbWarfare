@@ -70,6 +70,15 @@ internal class VSBindings(
         MinecraftServer::class.java, String::class.java)
     private val dimension = getter("getChunkClaimDimension") { String::class.java }
     private val forward = getter("getShipToWorld") { Matrix4dc::class.java }
+    private val renderForward by lazy {
+        bind("getRenderTransform") {
+            val pose = type("org.valkyrienskies.core.api.ships.properties.ShipTransform")
+            val render = lookup.findVirtual(type("org.valkyrienskies.core.api.ships.ClientShip"),
+                "getRenderTransform", MethodType.methodType(pose))
+            val matrix = lookup.findVirtual(pose, "getShipToWorld", MethodType.methodType(Matrix4dc::class.java))
+            MethodHandles.filterReturnValue(render, matrix)
+        }
+    }
     private val inverse = getter("getWorldToShip") { Matrix4dc::class.java }
     private val id = getter("getId") { java.lang.Long.TYPE }
     private val velocity = getter("getVelocity") { Vector3dc::class.java }
@@ -106,6 +115,7 @@ internal class VSBindings(
     fun managing(level: Level, x: Int, z: Int): Any? = managing?.call { it.invoke(level, x, z) }
     fun intersecting(level: Level, box: AABB) = intersecting?.call { it.invoke(level, box) } as? Iterable<*>
     fun toWorld(ship: Any) = forward?.call { it.invoke(ship) } as? Matrix4dc
+    fun renderToWorld(ship: Any) = renderForward?.call { it.invoke(ship) as Matrix4dc } ?: toWorld(ship)
     fun toLocal(ship: Any) = inverse?.call { it.invoke(ship) } as? Matrix4dc
     fun bounds(ship: Any): Any? = if (contains == null) null else bounds?.call { it.invoke(ship) }
     fun contains(box: Any, x: Double, y: Double, z: Double) = contains?.call { it.invoke(box, x, y, z) } == true

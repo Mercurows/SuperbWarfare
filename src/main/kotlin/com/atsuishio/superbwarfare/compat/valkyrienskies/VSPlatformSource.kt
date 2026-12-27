@@ -104,7 +104,7 @@ internal class VSPlatformSource(private val level: ServerLevel, private val vs: 
             if (geometry.section.boxes.isNotEmpty()) sections.add(geometry.section)
         }
         frames.replaceAll { _, f -> f.copy(revision = revision) }
-        return PlatformSnapshot(frames, sections)
+        return PlatformSnapshot(frames, sections, cache.size == wanted.size, sequence)
     }
 
     override fun dirty(pos: BlockPos) {

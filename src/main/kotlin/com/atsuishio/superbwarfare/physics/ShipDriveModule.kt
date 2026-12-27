@@ -4,6 +4,7 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.water.FluidSampleBuffer
 import com.atsuishio.superbwarfare.physics.water.SparkFluidSampler
@@ -14,12 +15,7 @@ import com.simsilica.mathd.Vec3d
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.exp
-import kotlin.math.hypot
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * 船舰水动力与原生 Spark 浮力子系统模块（挂载在 [VehicleBody] 车体根刚体上）。
@@ -96,6 +92,7 @@ internal class ShipDriveModule(
     private val tmpInvQuat = Quaternionf()
     private val tmpVel = Vector3f()
     private val tmpAngVel = Vector3f()
+    private val tmpDryRate = Vec3d()
     private val tmpInvInertia = Vector3f()
     private val tmpLocalPt = org.joml.Vector3f()
     private val tmpR = org.joml.Vector3f()
@@ -203,7 +200,7 @@ internal class ShipDriveModule(
         )
         latestRenderState = VehiclePhysicsRenderState(
             physicsFrame = frame,
-            grounded = inWater,
+            grounded = inWater || MovingPlatformCompat.grounded(hull, false),
             air = airMirror,
         )
         return inWater
@@ -316,7 +313,6 @@ internal class ShipDriveModule(
         hull.getAngularVelocity(tmpAngVel)
         tmpInvQuat.set(tmpQuat).conjugate()
         tmpLocalVel.set(tmpVel.x, tmpVel.y, tmpVel.z).rotate(tmpInvQuat)
-        tmpLocalAng.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z).rotate(tmpInvQuat)
         tmpFwd.set(0f, 0f, 1f).rotate(tmpQuat).normalize()
         tmpRight.set(-1f, 0f, 0f).rotate(tmpQuat).normalize()
         tmpUp.set(0f, 1f, 0f).rotate(tmpQuat).normalize()
@@ -377,6 +373,15 @@ internal class ShipDriveModule(
         submergedCount = subCount
         wetRatio = (totalSubFraction / pointCount.toDouble()).coerceIn(0.0, 1.0)
         inWater = subCount > 0 || capsizedOnWater
+
+        // Hydrodynamics uses world motion. Dry damping must not fight a rotating deck.
+        if (inWater) {
+            tmpLocalAng.set(tmpAngVel.x, tmpAngVel.y, tmpAngVel.z)
+        } else {
+            val rate = MovingPlatformCompat.relativeAngular(hull, tmpDryRate)
+            tmpLocalAng.set(rate.x.toFloat(), rate.y.toFloat(), rate.z.toFloat())
+        }
+        tmpLocalAng.rotate(tmpInvQuat)
 
         val desiredFriction = if (inWater) plan.waterFriction else plan.landFriction
         if (hull.friction != desiredFriction) {
