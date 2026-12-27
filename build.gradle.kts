@@ -87,6 +87,7 @@ repositories {
         }
     }
     maven {
+        name = "Sighs Maven"
         url = uri("https://maven.sighs.cc/repository/maven-public/")
     }
 }
@@ -288,6 +289,9 @@ dependencies {
 
     // AUI
     jijImplement("com.sighs:ApricityUI-neoforge-1.21.1:1.3.0")
+
+    // LumenFX
+    jijImplement("com.kltyton.lumenfx:lumenfx-neoforge-1.21.1:0.4.7")
 
     // 可选mod依赖
     compileOnly("mezz.jei:jei-1.21.1-common-api:${project.property("jei_version")}")
