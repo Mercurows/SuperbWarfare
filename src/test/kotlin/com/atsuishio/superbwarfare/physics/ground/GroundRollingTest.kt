@@ -77,6 +77,21 @@ class GroundRollingTest {
         assertEquals(GroundRolling.trackLateralScale(-0.8, -0.3), GroundRolling.trackLateralScale(0.8, 0.3))
     }
 
+    @Test fun movingTracksResistSideSlipWithoutBlockingPivotTurns() {
+        assertTrue(GroundRolling.trackLateralScale(1.0, 1.0, 9.0) > 0.5f)
+        assertTrue(GroundRolling.trackLateralScale(0.0, 1.0, -9.0) > 1f)
+        assertEquals(0.0, GroundRolling.lateralAcceleration(2.0, 0.0, 9.81), 1e-8)
+        var slip = 3.0
+        repeat(30) { slip += GroundRolling.lateralAcceleration(slip, 1.0, 9.81) / 60 }
+        assertTrue(slip in 0.0..0.5)
+    }
+
+    @Test fun parkingNeedsNoSpeedThreshold() {
+        assertTrue(GroundRolling.parkingBrake(false, false))
+        assertTrue(!GroundRolling.parkingBrake(true, false))
+        assertTrue(!GroundRolling.parkingBrake(false, true))
+    }
+
     @Test fun `wheel interpolation preserves more than half a revolution`() {
         fun state(spin: Float) = VehiclePhysicsRenderState(wheels = listOf(WheelRenderState(0, WheelSide.LEFT, spin = spin)))
         assertEquals(2f, state(0f).interpolate(state(4f), 0.5f).wheels.single().spin)

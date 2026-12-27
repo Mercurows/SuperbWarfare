@@ -3,6 +3,9 @@ package com.atsuishio.superbwarfare.client.renderer.entity
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.client.debug.VehicleRenderTransform
 import com.atsuishio.superbwarfare.physics.tracked.TrackedRenderState
+import com.atsuishio.superbwarfare.physics.tracked.TrackedSide
+import com.atsuishio.superbwarfare.physics.tracked.render.BeltShape
+import com.atsuishio.superbwarfare.physics.tracked.render.ClientBeltTrack
 import com.atsuishio.superbwarfare.physics.tracked.TrackedSideRenderState
 import com.atsuishio.superbwarfare.physics.tracked.TrackedWheelRenderPose
 import com.atsuishio.superbwarfare.physics.tracked.belt.BeltCircle
@@ -56,14 +59,18 @@ internal object TrackedBeltRenderer {
         texture: ResourceLocation,
         packedLight: Int,
         tracked: TrackedRenderState,
+        history: ClientBeltTrack?,
+        partialTick: Float,
     ) {
+        val left = history?.shape(TrackedSide.LEFT, partialTick) { solveAnimatedLoop(it)?.second?.path }
+        val right = history?.shape(TrackedSide.RIGHT, partialTick) { solveAnimatedLoop(it)?.second?.path }
         val consumer = buffer.getBuffer(RenderType.entityTranslucent(texture))
-        drawSide(instance, poseStack, consumer, packedLight, tracked, tracked.left)
-        drawSide(instance, poseStack, consumer, packedLight, tracked, tracked.right)
+        drawSide(instance, poseStack, consumer, packedLight, tracked, tracked.left, left)
+        drawSide(instance, poseStack, consumer, packedLight, tracked, tracked.right, right)
         if (mc.entityRenderDispatcher.shouldRenderHitBoxes()) {
             val lines = buffer.getBuffer(RenderType.lines())
-            drawPhysicsOverlay(poseStack, lines, tracked, tracked.left)
-            drawPhysicsOverlay(poseStack, lines, tracked, tracked.right)
+            drawPhysicsOverlay(poseStack, lines, tracked, tracked.left, left)
+            drawPhysicsOverlay(poseStack, lines, tracked, tracked.right, right)
         }
     }
 
@@ -114,9 +121,10 @@ internal object TrackedBeltRenderer {
         packedLight: Int,
         tracked: TrackedRenderState,
         side: TrackedSideRenderState,
+        shape: BeltShape? = null,
     ) {
         if (side.visibleCount <= 0 || side.restPitch <= 1.0e-6 || side.templateBone.isBlank() || side.wheels.size < 2) return
-        val animatedPath = side.animated?.let { solveAnimatedLoop(side)?.second?.path }
+        val animatedPath = shape?.current ?: side.animated?.let { solveAnimatedLoop(side)?.second?.path }
         // Articulated material snapshots name both inclines and only publish
         // the open run between the guides. A closed shoe chain uses material_<index>.
         val openMaterialRun = animatedPath == null &&
@@ -152,7 +160,8 @@ internal object TrackedBeltRenderer {
         // road-wheel seat correction.
         val seatNormal = if (physical != null) side.seatNormal else seatOnRoadWheels(path, side)
         for (plate in 0 until side.visibleCount) {
-            val sample = path.at(travel + plate * spacing)
+            val sample = shape?.sample((side.phase + plate) / side.visibleCount, 1.0 / side.visibleCount)
+                ?: path.plateAt(travel + plate * spacing, spacing)
             val pose = TrackedBeltPath.linkPose(sample, side.seatAlong, seatNormal, side.seatAngle)
             place(instance, move, tracked, side.planeX, pose.y, pose.z)
             link.x = definition.bindX()
@@ -210,7 +219,7 @@ internal object TrackedBeltRenderer {
     /** F3+B: same interpolated poses as the shoes, with each pin gap drawn in red. */
     private fun drawPhysicsOverlay(
         stack: PoseStack, lines: com.mojang.blaze3d.vertex.VertexConsumer,
-        tracked: TrackedRenderState, side: TrackedSideRenderState,
+        tracked: TrackedRenderState, side: TrackedSideRenderState, shape: BeltShape?,
     ) {
         fun edge(a: org.joml.Vector3d, b: org.joml.Vector3d, red: Float, green: Float, blue: Float) {
             val p = chassisToPixels(tracked, a.x, a.y, a.z).div(16f)
@@ -227,9 +236,9 @@ internal object TrackedBeltRenderer {
                 val (taut, visual) = solved
                 val path = visual.path
                 val samples = 96
-                var previous = path.at(0.0)
+                var previous = shape?.sample(0.0) ?: path.at(0.0)
                 for (i in 1..samples) {
-                    val current = path.at(path.length * i / samples)
+                    val current = shape?.sample(i.toDouble() / samples) ?: path.at(path.length * i / samples)
                     edge(
                         org.joml.Vector3d(side.planeX, previous.y, previous.z),
                         org.joml.Vector3d(side.planeX, current.y, current.z),

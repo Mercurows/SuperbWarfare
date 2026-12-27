@@ -21,26 +21,62 @@ class GroundDriveControllerTest {
         return controller.step(input)
     }
 
-    @Test fun `power limited climbing converges from both rest and cruise with no shift discontinuity`() {
-        val power = tank.massKg * tank.maxForwardSpeedMps * tank.acceleration * 0.4
-        for (degrees in listOf(10.0, 20.0, 30.0)) {
-            val slope = sin(Math.toRadians(degrees))
-            val resistance = tank.massKg * tank.gravity * (slope + 0.02)
-            for (initial in listOf(0.0, 20.0)) {
-                val controller = GroundDriveController(tank)
-                var speed = initial
-                // The shallowest slope has a ~7.3 s time constant near equilibrium.
-                repeat(6000) {
-                    val out = controller.step(forward.copy(forwardSpeedMps = speed, forwardSlopeSin = slope))
-                    assertTrue(out.driveForceN * speed <= power + 1e-6)
-                    speed = (speed + (out.driveForceN - resistance) / tank.massKg * forward.dt).coerceAtLeast(0.0)
+    @Test fun `uphill reserve holds cruise and permits a standing start on stair grades`() {
+        for (spec in listOf(tank, tank.copy(massKg = 2500.0, tracked = false, traction = .85))) {
+            val weight = spec.massKg * spec.gravity
+            for (degrees in listOf(10.0, 20.0, 30.0, 45.0)) {
+                val grade = sin(Math.toRadians(degrees))
+                val resistance = weight * (grade + if (spec.tracked) .02 else .012)
+                for (initial in listOf(0.0, 20.0)) {
+                    val controller = GroundDriveController(spec)
+                    var speed = initial
+                    if (initial > 0) repeat(300) { controller.step(forward.copy(forwardSpeedMps = speed)) }
+                    repeat(1800) {
+                        val out = controller.step(forward.copy(forwardSpeedMps = speed, forwardSlopeSin = grade,
+                            gripLimitN = weight * 1.2))
+                        assertTrue(out.driveForceN <= weight * 1.2)
+                        assertTrue(out.targetSpeedMps <= spec.maxForwardSpeedMps)
+                        // Model the motor's speed limit and the work needed against grade and rolling drag.
+                        val acceleration = (out.driveForceN - resistance) / spec.massKg
+                        speed = (speed + acceleration * forward.dt).coerceAtMost(out.targetSpeedMps)
+                        if (initial > 0) assertTrue(speed > initial * .95)
+                    }
+                    assertTrue(speed >= spec.maxForwardSpeedMps * .95)
                 }
-                assertEquals(power / resistance, speed, 0.05)
             }
+        }
+    }
+
+    @Test fun `stair contact boosts only supported powered motion in the requested direction`() {
+        val step = forward.copy(stepContact = 1.0)
+        assertTrue(settle(step).driveForceN > settle(forward).driveForceN * 1.7)
+        assertEquals(0.0, settle(step.copy(brake = true)).driveForceN)
+        assertEquals(0.0, settle(step.copy(powered = false)).driveForceN)
+        assertEquals(0.0, settle(step.copy(groundSupport = 0.0)).climb)
+        val reverse = forward.copy(throttle = -1.0, forwardSpeedMps = -7.0, forwardSlopeSin = -.707)
+        assertTrue(settle(reverse).driveForceN > tank.massKg * tank.gravity * .72)
+        assertEquals(0.0, settle(reverse.copy(forwardSlopeSin = .707)).climb)
+    }
+
+    @Test fun `flat road remains power limited`() {
+        for (speed in 1..20) {
+            assertTrue(settle(forward.copy(forwardSpeedMps = speed.toDouble())).driveForceN *
+                speed <= tank.ratedPowerW + 1e-6)
         }
         val launch = settle(forward)
         assertEquals(3.2, launch.driveForceN / tank.massKg - 0.02 * tank.gravity, 1e-5)
         assertTrue(settle(forward.copy(forwardSpeedMps = 20.5)).driveForceN < launch.driveForceN * 0.1)
+    }
+
+    @Test fun releasingThrottleRetardsBothDirectionsAndResistsDownhillRoll() {
+        for (tracked in listOf(true, false)) {
+            val spec = tank.copy(tracked = tracked)
+            val coast = forward.copy(throttle = 0.0, forwardSpeedMps = 8.0)
+            val flat = settle(coast, spec).engineBrakeForceN
+            assertTrue(flat >= spec.massKg * 1.8)
+            assertEquals(flat, settle(coast.copy(forwardSpeedMps = -8.0), spec).engineBrakeForceN)
+            assertTrue(settle(coast.copy(forwardSlopeSin = -0.3), spec).engineBrakeForceN > flat)
+        }
     }
 
     @Test fun `descent limits overspeed through the brakes rather than clipping velocity`() {

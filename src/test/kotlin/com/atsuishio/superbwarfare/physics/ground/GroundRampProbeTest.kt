@@ -1,0 +1,89 @@
+package com.atsuishio.superbwarfare.physics.ground
+
+import com.atsuishio.superbwarfare.physics.terrain.GroundContactDecision
+import com.atsuishio.superbwarfare.physics.terrain.GroundContactResponse
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
+import com.jme3.math.Vector3f
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+
+class GroundRampProbeTest {
+    // A four-block staircase starting at z=0, with a flat landing.
+    private fun stairs(x: Int, y: Int, z: Int): Double =
+        if (y < (z + 1).coerceIn(0, 4)) y + 1.0 else Double.NaN
+
+    private fun path(front: Double) = RampPath(.5, 0.0, front - 4.0, .5, 0.0, front)
+
+    @Test fun speedAndOverhangStartPitchBeforeContact() {
+        val approach = path(-2.5)
+        assertNull(approach.scan(1.2, 0.0, 2.05, ::stairs))
+        val ramp = approach.scan(1.2, 7.5, 2.05, ::stairs)!!
+        assertTrue(ramp.continuous && ramp.leading > 0.0)
+        assertEquals(0.0, ramp.trailing)
+        val assist = GroundStepAssist()
+        val effort = assist.step(.016, 1.0, 18.0, 0.0, true, 0.0, 0.0, 7.5, 0.0, ramp)!!
+        assertTrue(effort.pitch < 0.0 && effort.lift in 0.01..0.86)
+        val slow = assist.step(.016, 1.0, 18.0, 1.0, true, .1, 0.0, 1.0, 0.0, ramp)!!
+        assertTrue(slow.push > .4)
+        assertNull(assist.step(.016, 1.0, 18.0, 1.0, false, .1, 0.0, 7.5, 0.0, ramp))
+    }
+
+    @Test fun curbWallFlatAndDropDoNotEngageContinuousRampMode() {
+        for (rise in listOf(-1, 0, 1, 2, 4)) {
+            val ramp = path(-.6).scan(1.2, 7.5, 2.05) { _, y, z ->
+                if (y < (if (z < 0) 0 else rise)) y.toDouble() + 1 else Double.NaN
+            }
+            if (rise == 1) assertFalse(ramp!!.continuous) else assertNull(ramp)
+        }
+        assertNull(path(-.6).scan(1.2, 7.5, .5, ::stairs))
+    }
+
+    @Test fun isolatedStepDoesNotStartAssistanceBeforeImpact() {
+        val curb = RampClearance(1.0, 0.0, false)
+        val budget = GroundContactBudget(1, 10000.0, 1f)
+        budget.record(0, true, 10000.0, 0.0, 9.0, 9.0)
+        budget.prepareClimb(1.0, 0.0, 0.0, curb)
+        assertEquals(0.0, budget.stepContact)
+        assertNull(GroundStepAssist().step(.016, 1.0, 18.0, 0.0, true, 0.0, 0.0, 9.0, 0.0, curb))
+    }
+
+    @Test fun obliqueApproachKeepsTheCrestOnTheCorrectGridLine() {
+        val lane = RampPath(-3.5, 0.0, -2.0, -1.5, 1.0, 1.0)
+        val ramp = lane.scan(1.2, 6.0, 2.05, ::stairs)!!
+        assertTrue(ramp.continuous)
+        assertEquals(0.0, lane.crests[2])
+        assertEquals(-3.5 + 4.0 / 3.0, lane.crests[0], 1e-8)
+    }
+
+    @Test fun uphillAndReverseProbesPinCrestsToWorldEdges() {
+        val lane = RampPath(.5, 0.0, -1.8, .5, 2.0, 1.2)
+        val forward = lane.scan(1.0, 4.0, 2.05, ::stairs)!!
+        assertTrue(forward.continuous)
+        assertEquals(listOf(.5, 1.0, 0.0, .5, 2.0, 1.0, .5, 3.0, 2.0), lane.crests)
+        val mirrored = RampPath(.5, 0.0, 1.8, .5, 2.0, -1.2)
+        val reverse = mirrored.scan(1.0, -4.0, 2.05) { x, y, z -> stairs(x, y, -1 - z) }
+        assertEquals(forward, reverse)
+    }
+
+    @Test fun trailingSupportTakesOverAtTheCrest() {
+        val lane = RampPath(.5, 1.5, 1.3, .5, 4.15, 4.5)
+        val ramp = lane.scan(1.0, 4.0, 2.05, ::stairs)!!
+        assertTrue(ramp.continuous && ramp.trailing > ramp.leading)
+        val effort = GroundStepAssist().step(.016, 1.0, 18.0, 1.0, true, .64, .3, 3.0, 1.0, ramp)!!
+        assertTrue(effort.pitch > 0.0)
+    }
+
+    @Test fun entryReducesFrontalImpulseAndPreservesWallAndSettledContacts() {
+        val original = GroundContactDecision(GroundContactResponse.HEIGHT_FIELD,
+            Vector3f(0f, 1f, -1f).normalize(), distance = -.03f)
+        val center = Vector3f(0f, 1f, 0f)
+        val approach = Vector3f(0f, 0f, 7.5f)
+        val softened = SmoothTerrainContactMath.rampEntry(original, approach, center, .4f)
+        assertTrue(softened.normalTowardBody!!.dot(approach) >= -1.65f)
+        assertEquals(.4f, center.distance(softened.actionPointWorld!!), 1e-5f)
+        assertEquals(original.distance, softened.distance)
+        val wall = original.copy(response = GroundContactResponse.WALL)
+        assertSame(wall, SmoothTerrainContactMath.rampEntry(wall, approach, center, .4f))
+        assertSame(original, SmoothTerrainContactMath.rampEntry(original, Vector3f(0f, 4f, 4f), center, .4f))
+    }
+}

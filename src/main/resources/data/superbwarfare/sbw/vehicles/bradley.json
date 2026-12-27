@@ -342,7 +342,7 @@
   "EngineInfo": {
     "MaxForwardSpeed": 22.5,
     "MaxReverseSpeed": 15.0,
-    "Acceleration": 4.7,
+    "Acceleration": 7.7,
     "BrakePower": 8.2,
     "SteeringResponse": 0.2,
     "PivotSpeed": 4.5,

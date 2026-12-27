@@ -44,6 +44,26 @@ class GroundContactBudgetTest {
         assertEquals(2000.0, (0..3).sumOf { budget.brakeN(it, 2000.0) })
     }
 
+    @Test fun stairGripUsesLoadedDrivenAxlesAndRespectsDirection() {
+        val budget = GroundContactBudget(3, 10000.0, 1f)
+        budget.record(0, false, 3000.0, 0.0, 0.0, 0.0)
+        budget.record(1, true, 4000.0, 0.0, 0.0, 0.0)
+        budget.record(2, true, 0.0, 0.0, 0.0, 0.0)
+        budget.prepareClimb(-1.0, 0.0, 1.0)
+        assertEquals(0.0, budget.stepContact)
+        assertEquals(4000.0, budget.gripLimitN)
+        budget.prepareClimb(1.0, 0.0, 1.0)
+        assertEquals(1.0, budget.stepContact)
+        assertEquals(0.0, budget.driveN(0, 8000.0))
+        assertEquals(8000.0, budget.driveN(1, 8000.0))
+        assertEquals(0.0, budget.driveN(2, 8000.0))
+        budget.clear()
+        budget.record(1, true, 4000.0, 0.0, 0.0, 0.0)
+        budget.prepareClimb(1.0, .707, 0.0)
+        assertEquals(.707, budget.driveSlope)
+        assertEquals(0.0, budget.stepContact)
+    }
+
     @Test fun freeSpinIsLimitedAndNeverPreservedAfterLanding() {
         val budget = GroundContactBudget(2, 10000.0, 1f)
         repeat(2) { budget.record(it, true, 0.0, 0.0, 0.0, 1.0) }

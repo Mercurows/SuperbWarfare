@@ -14,6 +14,27 @@ import kotlin.math.sin
 
 class TurretStabilizerMathTest {
     @Test
+    fun `unmanned hold writes the same motor angle after multiple revolutions in either direction`() {
+        for (turns in listOf(-10, -2, -1, 0, 1, 2, 10)) {
+            for (heading in listOf(-179.9, -60.0, 0.0, 60.0, 179.9)) {
+                val measured = Math.toRadians(heading + 360.0 * turns).toFloat()
+                val motor = TurretStabilizerMath.nativeYawTargetRad(measured, 0f)
+                assertTrue(abs(motor) <= PI.toFloat())
+                assertEquals(Math.toRadians(-heading), motor.toDouble(), 5e-6)
+            }
+        }
+    }
+
+    @Test
+    fun `offset yaw joint retains both limits across the 180 degree seam`() {
+        val offset = Math.toRadians(90.0).toFloat()
+        for (heading in listOf(-30.0, 90.0, 180.0, 210.0)) {
+            val motor = TurretStabilizerMath.nativeYawTargetRad(Math.toRadians(heading).toFloat(), offset)
+            assertEquals(Math.toRadians(90.0 - heading), motor.toDouble(), 1e-6)
+        }
+    }
+
+    @Test
     fun `servo feedforward converts ERP to lead steps and clamps speed and finite limits`() {
         val lead = ServoFeedforward.leadSteps(0.2f)
         assertEquals(5.0f, lead, 1.0e-5f)

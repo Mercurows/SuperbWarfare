@@ -111,6 +111,13 @@ internal class VehicleBody private constructor(
         frame = 0L,
     )
 
+    // Publish only after all modules have sampled the same physics step.
+    @Volatile
+    var publishedSnapshot: VehicleSnapshot? = null
+        private set
+    private var simulationSeconds = 0.0
+    private val generation = System.nanoTime()
+
     private val initialRootPosition: Vec3 = initialPosition
     private val initialRootRotation: Quaternionf = Quaternionf(initialRotation).normalize()
 
@@ -236,7 +243,7 @@ internal class VehicleBody private constructor(
                     subscriptions += module.onAttachedOnPhysicsThread(physics, built.hull, hull, stepProvider, wakeAll)
                 }
                 subscriptions += built.hull.onPostPhysicsTick {
-                    capture(built, hull, physics.tickCount.toLong(), wakeAll)
+                    capture(built, hull, physics.tickCount.toLong(), wakeAll, stepProvider())
                 }
                 val attachSample = NativeBodyBuilder.sampleHullRoot(
                     hull = built.hull,
@@ -415,6 +422,7 @@ internal class VehicleBody private constructor(
         hullPlan: NativeHullPlan,
         frame: Long,
         wakeAll: () -> Unit,
+        stepSeconds: Float,
     ) {
         if (closed) return
         var anyModuleGrounded = false
@@ -430,6 +438,22 @@ internal class VehicleBody private constructor(
             grounded = grounded,
             frame = frame,
             fallback = sample,
+        )
+        simulationSeconds += stepSeconds
+        val root = sample
+        val mounts = turretModules.associate { module ->
+            val joint = module.currentSample
+            module.turretId to ArticulationRenderState(
+                joint.turretYawRad, joint.barrelPitchRad, joint.barrelRecoilM, joint.barrelRecoilVelMps,
+            )
+        }
+        val render = renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame)
+        publishedSnapshot = VehicleSnapshot(
+            rigid = RigidState(root.frame, 0L, root.position, Quaternionf(root.rotation),
+                root.linearVelocity, root.angularVelocity, root.grounded),
+            render = if (mounts.isEmpty()) render else render.copy(mounts = mounts),
+            bodyGeneration = generation,
+            simulationSeconds = simulationSeconds,
         )
     }
 

@@ -30,14 +30,15 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
     val simulationSeconds: Double = Double.NaN,
     val snapshotSequence: Long = 0L,
     val engineLoad: Float = 0f,
-    val engineRev: Float = 0f) : ClientPacketPayload() {
+    val engineRev: Float = 0f,
+    val mounts: Map<String, ArticulationRenderState> = emptyMap()) : ClientPacketPayload() {
     @kotlinx.serialization.Transient var receivedNanos: Long = 0
     /** Shape and finiteness of every field; a packet failing this is dropped whole. */
     internal fun isWellFormed(): Boolean = values.size == 13 && values.all { it.isFinite() } &&
         leftSuspension.isFinite() && rightSuspension.isFinite() &&
         wheelValues.size % 7 == 0 && wheelValues.all { it.isFinite() } &&
         tracked?.finite() != false && (tracked == null || tracked.frame == frame) &&
-        articulation?.finite() != false && air?.finite() != false &&
+        mounts.values.all { it.finite() } && articulation?.finite() != false && air?.finite() != false &&
         engineLoad in 0f..1f && engineRev in 0f..1f &&
         (simulationSeconds.isNaN() || simulationSeconds.isFinite())
 
@@ -73,7 +74,7 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
                 },
                 grounded = grounded,
                 tracked = tracked, articulation = articulation, air = air,
-                engineLoad = engineLoad, engineRev = engineRev),
+                engineLoad = engineLoad, engineRev = engineRev, mounts = mounts),
             timing, receivedNanos,
             worldEpoch = worldEpoch,
             bodyGeneration = bodyGeneration,
@@ -110,6 +111,6 @@ data class VehiclePhysicsStateMessage(val id: Int, val frame: Long, val sequence
             simulationSeconds = simulationSeconds,
             snapshotSequence = snapshotSequence,
             engineLoad = render.engineLoad,
-            engineRev = render.engineRev)
+            engineRev = render.engineRev, mounts = render.mounts)
     }
 }

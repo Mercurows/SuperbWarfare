@@ -1,0 +1,164 @@
+package com.atsuishio.superbwarfare.physics.ground
+
+import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
+import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
+import com.atsuishio.superbwarfare.physics.NativeHullPlan
+import com.jme3.bullet.objects.PhysicsRigidBody
+import com.simsilica.mathd.Vec3d
+import net.minecraft.core.BlockPos
+import org.joml.Vector3d
+import kotlin.math.abs
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+
+/** Vertical clearance missing at the leading and trailing contact patches, in metres. */
+internal data class RampClearance(val leading: Double, val trailing: Double, val continuous: Boolean) {
+    val strength get() = ((leading + trailing) / 0.65).coerceIn(0.0, 1.0)
+}
+
+/** Scan along the actual wheel lanes on the physics thread, using the same snapshots as collision handling. */
+internal class GroundRampProbe(
+    private val physics: PhysicsLevel, wheels: List<Wheel>, private val stepHeight: Float, hull: NativeHullPlan,
+) {
+    data class Wheel(val body: PhysicsRigidBody, val side: WheelSide, val z: Double, val radius: Float,
+                     val supporting: Boolean = true)
+
+    private class Lane(val front: Wheel, val rear: Wheel, val frontReach: Double, val rearReach: Double) {
+        var crests: List<Double> = emptyList()
+    }
+
+    // Project the low hull corners onto a 45-degree ramp. A low bumper can touch a
+    // second riser before the tyre reaches the first, especially with a long overhang.
+    private fun hullReach(hull: NativeHullPlan, wheel: Wheel, dir: Double): Double {
+        var reach = 0.0
+        for (box in hull.boxes) {
+            val h = box.halfExtents
+            for (i in 0..7) {
+                val corner = Vector3d(if (i and 1 == 0) -h.x else h.x,
+                    if (i and 2 == 0) -h.y else h.y, if (i and 4 == 0) -h.z else h.z)
+                box.rotation.transform(corner).add(box.center)
+                reach = max(reach, dir * (corner.z - wheel.z) - max(0.0, corner.y))
+            }
+        }
+        return reach
+    }
+
+    private val lanes = wheels.groupBy { it.side }.mapNotNull { (side, group) ->
+        val supports = group.filter { it.supporting }
+        val front = supports.maxByOrNull { it.z } ?: return@mapNotNull null
+        val rear = supports.minBy { it.z }
+        if (front.z - rear.z < 0.4) return@mapNotNull null
+        val forward = max(group.maxOf { it.z + it.radius } - front.z, hullReach(hull, front, 1.0))
+        val backward = max(rear.z - group.minOf { it.z - it.radius }, hullReach(hull, rear, -1.0))
+        side to Lane(front, rear, forward, backward)
+    }.toMap()
+    private val block = BlockPos.MutableBlockPos()
+    private val start = Vec3d()
+    private val end = Vec3d()
+
+    fun crests(side: WheelSide): List<Double> = lanes[side]?.crests.orEmpty()
+
+    fun sample(reverse: Boolean, speed: Double): RampClearance? {
+        if (stepHeight <= 0f) return null
+        val samples = TerrainSamples(physics)
+        var best: RampClearance? = null
+        for (lane in lanes.values) {
+            val a = if (reverse) lane.front else lane.rear
+            val b = if (reverse) lane.rear else lane.front
+            val reach = if (reverse) lane.rearReach else lane.frontReach
+            a.body.getPhysicsLocationDp(start)
+            b.body.getPhysicsLocationDp(end)
+            val path = RampPath(start.x, start.y - a.radius, start.z, end.x, end.y - b.radius, end.z)
+            val result = path.scan(reach, speed, stepHeight.toDouble()) { x, y, z ->
+                samples.applyAsDouble(block.set(x, y, z))
+            }
+            lane.crests = path.crests
+            if (result != null) {
+                best = if (best == null) result else RampClearance(max(best.leading, result.leading),
+                    max(best.trailing, result.trailing), best.continuous || result.continuous)
+            }
+        }
+        return best
+    }
+}
+
+/** Traverse exact grid boundaries so a stair edge stays fixed in world space as the vehicle moves. */
+internal class RampPath(
+    private val x: Double, private val bottom: Double, private val z: Double,
+    private val endX: Double, private val endBottom: Double, private val endZ: Double,
+) {
+    val crests = ArrayList<Double>()
+
+    private fun snapBoundary(value: Double): Double {
+        val boundary = kotlin.math.round(value)
+        return if (abs(value - boundary) < 1e-8) boundary else value
+    }
+
+    fun scan(reach: Double, speed: Double, stepHeight: Double,
+             top: (Int, Int, Int) -> Double): RampClearance? {
+        crests.clear()
+        val length = hypot(endX - x, endZ - z)
+        if (!length.isFinite() || length !in 0.3..48.0 || !bottom.isFinite() || !endBottom.isFinite()) return null
+        val dx = (endX - x) / length
+        val dz = (endZ - z) / length
+        val aligned = ((endBottom - bottom) / length).coerceIn(0.0, 1.0)
+        val lead = (abs(speed) * 0.17).coerceAtMost(1.45) * (1.0 - aligned)
+        val extension = (reach - 0.45).coerceIn(0.15, 1.1)
+        var d = -1.25
+        var prev = Double.NaN
+        var lastRise = Double.NEGATIVE_INFINITY
+        var stairs = false
+        var front = 0.0
+        var rear = 0.0
+        var middle = 0.0
+        var rising = false
+        while (d <= length + extension + lead + 2.2) {
+            val cx = floor(x + dx * (d + 1e-6)).toInt()
+            val cz = floor(z + dz * (d + 1e-6)).toInt()
+            val base = bottom + (endBottom - bottom) * d / length
+            val ref = floor(if (prev.isFinite()) prev else base + 0.1).toInt()
+            var height = Double.NaN
+            for (y in ref + 1 downTo ref - 2) {
+                height = top(cx, y, cz)
+                if (height.isFinite()) break
+            }
+            if (prev.isFinite() && height.isFinite()) {
+                val delta = height - prev
+                if (abs(delta) in 0.12..min(1.05, stepHeight + 0.01)) {
+                    if (d <= length + reach && abs(max(height, prev) - base) < 1.1) {
+                        crests.add(snapBoundary(x + dx * d))
+                        crests.add(max(height, prev))
+                        crests.add(snapBoundary(z + dz * d))
+                    }
+                    if (delta > 0.0) {
+                        // A 1:1 tangent through the upper corners clears the risers. Predict only
+                        // the leading axle; use actual geometry under the belly and at the crest.
+                        if (d - lastRise <= 1.65) stairs = true
+                        lastRise = d
+                        val gap = height - endBottom - max(0.0, d - length - extension * (1.0 - aligned) - lead - 0.12)
+                        front = max(front, gap)
+                        rear = max(rear, height - bottom - max(0.0, d - 0.16))
+                        if (d in 0.0..length) {
+                            val t = d / length
+                            middle = max(middle, height - base + 0.08 - (front * t + rear * (1.0 - t)))
+                        }
+                        if (gap > 0.0 || d in 0.0..length) rising = true
+                    }
+                }
+            }
+            prev = height
+            val tx = if (abs(dx) < 1e-9) Double.POSITIVE_INFINITY else
+                (cx + (if (dx > 0) 1 else 0) - x) / dx
+            val tz = if (abs(dz) < 1e-9) Double.POSITIVE_INFINITY else
+                (cz + (if (dz > 0) 1 else 0) - z) / dz
+            val next = min(tx, tz)
+            if (next <= d) break
+            d = next
+        }
+        if (!rising) return null
+        return RampClearance((front + middle).coerceAtMost(1.6), (rear + middle).coerceAtMost(1.2), stairs)
+    }
+}

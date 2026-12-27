@@ -28,6 +28,7 @@ data class GroundDriveInput(
     val water: GroundWaterState = GroundWaterState(),
     val groundSupport: Double = groundedFraction,
     val gripLimitN: Double = Double.POSITIVE_INFINITY,
+    val stepContact: Double = 0.0,
 )
 
 /** driveForceN 是所有地面电机共享的非负力预算，方向由目标速度决定；waterForceN 带符号。 */
@@ -47,6 +48,7 @@ data class GroundDriveOutput(
     val flooded: Boolean,
     val waterForceN: Double,
     val waterSteer: Double,
+    val climb: Double = 0.0,
 )
 
 /** 轮式、履带和水上推进共用一个轮边功率包络。只输出力和执行器目标，不改刚体速度。 */
@@ -113,12 +115,21 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val pivot = if (config.tracked && !input.brake && !reversing && running)
             config.pivotSpeedMps * (1.0 - 0.45 * smooth(2.5, 12.5, abs(speed))) else 0.0
         val turn = if (pivot > 0.0) abs(steer) else 0.0
-        val groundCap = min(stallForce, powerW / max(0.5, abs(speed) + pivot * turn))
+        // Supply the work against gravity separately from the flat-road acceleration budget.
+        // Respond immediately on entry and release quickly when cresting a stair.
+        val grade = max(slope * dir, input.forwardSlopeSin * dir).coerceIn(0.0, 0.82)
+        val step = input.stepContact.coerceIn(0.0, 1.0)
+        val contact = smooth(0.0, 0.25, support) * smooth(0.0, 0.15, input.groundedFraction)
+        val climb = max(smooth(0.025, 0.38, grade), step) * contact * smooth(0.0, 0.25, demand)
+        val resistance = weight * (grade + 0.05 * climb + 0.32 * step * (1.0 - grade)) * contact
+        val reserve = resistance * demand
+        val groundCap = min(stallForce * (1.0 + 0.85 * climb),
+            powerW / max(0.5, abs(speed) + pivot * turn) + reserve)
         val accel = min(config.acceleration * demand, max(0.0, (target - speed) * dir / 0.65))
         val rolling = weight * (if (config.tracked) 0.02 else 0.012)
         val drag = water.dragN * (water.forwardSpeedMps * dir).sign
         // 仅增加电机可用扭矩；重力、浮力、阻力及其反作用由物理世界结算。
-        val feedForward = (weight * slope * dir + rolling + drag) * demand
+        val feedForward = (weight * min(0.0, slope * dir) + rolling + drag) * demand + reserve
         val forwardForce = max(0.0, mass * accel + feedForward)
         val forceRequest = forwardForce + turn * stallForce * 0.65
         val groundForce = min(input.gripLimitN.coerceAtLeast(0.0),
@@ -151,13 +162,14 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val overspeed = speed * dir - speedLimit * abs(request)
         val retard = when {
             !running || turn > 0.01 || reversing -> 0.0
-            demand == 0.0 -> min(0.55, abs(speed) * 0.35)
+            demand == 0.0 -> min(config.brakePower, (if (config.tracked) 2.7 else 1.9) +
+                max(0.0, -config.gravity * slope * speed.sign))
             groundForce <= 0.0 && overspeed > 0.0 -> min(config.brakePower,
                 1.5 * overspeed + max(0.0, -config.gravity * slope * dir) * smooth(0.0, 0.35, overspeed))
             else -> 0.0
         }
         return GroundDriveOutput(
-            targetSpeedMps = target, driveForceN = groundForce, pivotSpeedMps = pivot,
+            climb = climb, targetSpeedMps = target, driveForceN = groundForce, pivotSpeedMps = pivot,
             brakeDecelMps2 = config.brakePower, effectiveThrottle = throttle, steering = steer, reversingBrake = reversing,
             engineBrakeForceN = mass * retard * groundShare, steerAgilityScale = 1.0 - 0.4 * speedRatio,
             engineLoad = load, engineRev = rev, flooding = flooding, flooded = flooded,

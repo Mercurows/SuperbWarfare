@@ -279,6 +279,13 @@ internal object TurretStabilizerMath {
         return rawRate
     }
 
+    /**
+     * 实测偏航保留累计圈数，但 Bullet 的旋转电机只按单圈关节角计算误差。
+     * 多圈角直接用于离座锁定会让电机持续追转。先换到关节参考系，再取等价的单圈目标。
+     */
+    fun nativeYawTargetRad(yawRad: Float, frameOffsetRad: Float): Float =
+        wrapAngleRad(frameOffsetRad.toDouble() - yawRad.toDouble()).toFloat()
+
     fun wrapAngleRad(rad: Double): Double {
         if (!rad.isFinite()) return 0.0
         var a = (rad + PI) % (2.0 * PI)
