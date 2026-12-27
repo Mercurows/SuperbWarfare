@@ -454,4 +454,3 @@ idea {
 kotlin {
     jvmToolchain(21)
 }
-

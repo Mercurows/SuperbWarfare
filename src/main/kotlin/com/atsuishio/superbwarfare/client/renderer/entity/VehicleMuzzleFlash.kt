@@ -10,10 +10,8 @@ import com.atsuishio.superbwarfare.resource.gun.pojo.MuzzleFxInfo
 import com.atsuishio.superbwarfare.tools.mc
 import com.google.common.collect.MapMaker
 import net.minecraft.client.renderer.MultiBufferSource
-import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4f
 import org.joml.Quaternionf
-import org.joml.Vector3f
 import kotlin.random.Random
 
 /**
@@ -27,7 +25,7 @@ import kotlin.random.Random
  * - `MuzzleFlashSize`：火光大小倍率（1.0 约等于手持枪械的 `FlareSize = 1`）。
  *
  * 定位不使用实体渲染的 PoseStack（不同摄像机/透视下的父级姿态难以复用），
- * 而是直接取游戏骨架里骨骼的**世界坐标**，再按摄像机基向量转到视图空间绘制，
+ * 而是直接取游戏骨架里骨骼的**世界坐标**，减去相机位置后按世界轴绘制，
  * 保证火光/粒子始终贴在炮口上。
  *
  * 炮塔被 `HideTurretsInFirstPerson` / `HideTurretsInAiming` 隐藏时，挂在该炮塔上的武器
@@ -94,9 +92,6 @@ object VehicleMuzzleFlash {
 
         val camera = mc.gameRenderer.mainCamera
         val cameraPos = camera.position
-        val left = camera.leftVector
-        val up = camera.upVector
-        val look = camera.lookVector
         val now = shotTime(vehicle, partialTick)
         val iterator = queue.iterator()
         while (iterator.hasNext()) {
@@ -121,8 +116,9 @@ object VehicleMuzzleFlash {
             val worldPos = vehicle.getBonePosition(boneName, partialTick) ?: continue
             val worldDir = vehicle.getBoneDirection(boneName, partialTick)
                 ?: vehicle.getShootVec(shot.weaponName, partialTick)
-            val center = worldToView(worldPos, cameraPos, left, up, look)
-            val forward = directionToView(worldDir, left, up, look)
+            val center = worldPos.subtract(cameraPos).toVector3f()
+            if (worldDir.lengthSqr() < 1e-12) continue
+            val forward = worldDir.toVector3f().normalize()
 
             val age = (ageTicks * 0.05).toFloat()
             if (age > FLASH_DURATION && (shot.presented || age > 0.065f)) continue
@@ -153,33 +149,4 @@ object VehicleMuzzleFlash {
         return turrets.firstOrNull { it.def.yawBone == ancestor || it.def.pitchBone == ancestor }?.def?.id
     }
 
-    /** 世界坐标 → 摄像机视图坐标（摄像机在原点、朝 -Z 看）。 */
-    private fun worldToView(
-        pos: Vec3,
-        cameraPos: Vec3,
-        left: Vector3f,
-        up: Vector3f,
-        look: Vector3f,
-    ): Vector3f {
-        val dx = (pos.x - cameraPos.x).toFloat()
-        val dy = (pos.y - cameraPos.y).toFloat()
-        val dz = (pos.z - cameraPos.z).toFloat()
-        return Vector3f(
-            -(dx * left.x + dy * left.y + dz * left.z),
-            dx * up.x + dy * up.y + dz * up.z,
-            -(dx * look.x + dy * look.y + dz * look.z),
-        )
-    }
-
-    /** 世界方向 → 摄像机视图方向。 */
-    private fun directionToView(
-        dir: Vec3,
-        left: Vector3f,
-        up: Vector3f,
-        look: Vector3f,
-    ): Vector3f = Vector3f(
-        -(dir.x.toFloat() * left.x + dir.y.toFloat() * left.y + dir.z.toFloat() * left.z),
-        dir.x.toFloat() * up.x + dir.y.toFloat() * up.y + dir.z.toFloat() * up.z,
-        -(dir.x.toFloat() * look.x + dir.y.toFloat() * look.y + dir.z.toFloat() * look.z),
-    ).normalize()
 }

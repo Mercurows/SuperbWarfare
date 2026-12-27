@@ -248,13 +248,14 @@ object MuzzleFlashRenderer {
             legacy = false,
             variants = 8,
             lengthScale = 0.85f,
+            billboard = Matrix4f().rotation(Minecraft.getInstance().gameRenderer.mainCamera.rotation()),
         )
     }
 
     private fun drawFlashQuads(
         buffers: MultiBufferSource, matrix: Matrix4f, size: Float,
         variant: Int, angle: Float, phase: Float, firstFrame: Boolean,
-        legacy: Boolean, variants: Int, lengthScale: Float, billboard: Matrix4f? = null,
+        legacy: Boolean, variants: Int, lengthScale: Float, billboard: Matrix4f?,
     ) {
         // 第一帧可能已落在淡出区间，先让玩家看到完整的闪光。
         val remaining = ((1f - phase) / (1f - PEAK_BRIGHTNESS_PHASE)).coerceAtMost(1f)

@@ -264,7 +264,7 @@ class CompiledTargeting private constructor(
     ): Boolean {
         if (types.isNotEmpty()) {
             val key = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type)
-            if (key != null && key in types) return true
+            if (key in types) return true
         }
         for (tag in tags) {
             if (entity.type.`is`(tag)) return true
