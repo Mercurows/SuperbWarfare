@@ -130,7 +130,6 @@
     "SprintMultiply": 3
   },
   "Mass": 400,
-  "TowForceFactor": 10.0,
   "HasDecoy": true,
   "SmokeDecoy": false,
   "DamageModifiers": [

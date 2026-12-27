@@ -360,7 +360,6 @@
   },
   "HasDecoy": true,
   "Mass": 14.6,
-  "TowForceFactor": 2.0,
   "DamageModifiers": [
     "All - 13",
     "minecraft:lava + 13",

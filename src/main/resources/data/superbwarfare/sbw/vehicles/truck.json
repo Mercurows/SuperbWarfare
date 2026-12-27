@@ -77,7 +77,6 @@
     "EngineSoundVolume": 0.6
   },
   "Mass": 100,
-  "TowForceFactor": 5.0,
   "DamageModifiers": [
     "All - 5",
     "minecraft:lava + 5",

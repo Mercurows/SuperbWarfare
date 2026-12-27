@@ -149,9 +149,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         @SerialName("Radius") val radius: Double = 0.45
     )
 
-    @SerialName("TowForceFactor")
-    var towForceFactor: Float = 1f
-
     @SerialName("DecoyMagazineSize")
     var decoyMagazineSize: Int = 8
 

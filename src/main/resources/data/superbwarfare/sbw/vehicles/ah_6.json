@@ -183,7 +183,6 @@
   },
   "EngineSound": "superbwarfare:ah_6_engine",
   "Mass": 1.2,
-  "TowForceFactor": 2.0,
   "AllowFreeCam": true,
   "HasDecoy": true,
   "SmokeDecoy": false,

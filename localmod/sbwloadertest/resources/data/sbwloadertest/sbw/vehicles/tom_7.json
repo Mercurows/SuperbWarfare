@@ -33,7 +33,6 @@
     }
   },
   "Mass": 0.02,
-  "TowForceFactor": 10,
   "AllowFreeCam": true,
   "SendHitParticles": false,
   "DamageModifiers": [

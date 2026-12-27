@@ -223,6 +223,9 @@ internal class WheeledDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        if (wheelChairControl != null && entity.jumpCoolDown > 0) {
+            entity.jumpCoolDown = wheelChairControl.tickJumpCooldown(entity.jumpCoolDown)
+        }
         if (debugDriveActive) {
             if (level.gameTime > debugDriveUntilTick) {
                 debugDriveActive = false

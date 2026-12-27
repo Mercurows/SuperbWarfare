@@ -18,7 +18,6 @@
     }
   },
   "Mass": 0.03,
-  "TowForceFactor": 10.0,
   "SendHitParticles": false,
   "DamageModifiers": [
     "@minecraft:tnt * 3",

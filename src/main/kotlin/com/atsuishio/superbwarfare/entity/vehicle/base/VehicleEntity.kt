@@ -4152,10 +4152,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             propellerRotO = this.propellerRot
         }
 
-        if (jumpCoolDown > 0 && onGround()) {
-            jumpCoolDown--
-        }
-
         lastTickSpeed =
             Vec3(this.deltaMovement.x, this.deltaMovement.y + 0.06, this.deltaMovement.z).length()
         lastTickVerticalSpeed = this.deltaMovement.y + 0.06

@@ -288,7 +288,6 @@
   },
   "HasDecoy": true,
   "Mass": 55,
-  "TowForceFactor": 1.5,
   "DamageModifiers": [
     "minecraft:arrow 0",
     "minecraft:trident 0",

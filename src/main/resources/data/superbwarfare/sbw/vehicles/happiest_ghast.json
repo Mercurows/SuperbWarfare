@@ -318,7 +318,6 @@
     "FloatHeight": 1.0
   },
   "Mass": 4,
-  "TowForceFactor": 8.0,
   "HasDecoy": true,
   "SmokeDecoy": false,
   "DamageModifiers": [

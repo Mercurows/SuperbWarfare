@@ -12,6 +12,10 @@ internal class WheelChairControl {
     private var pendingSpeed = 0.0
     var hullContact = false
 
+    // Count server ticks on the same support signal that authorizes a jump.
+    @Synchronized fun tickJumpCooldown(remaining: Int): Int =
+        if (remaining > 0 && touching && pendingSpeed == 0.0) remaining - 1 else remaining
+
     @Synchronized fun requestJump(speed: Double): Boolean {
         if (!touching || pendingSpeed > 0.0 || !speed.isFinite() || speed <= 0.0) return false
         pendingSpeed = speed
