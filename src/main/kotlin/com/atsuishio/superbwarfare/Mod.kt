@@ -142,6 +142,7 @@ class Mod(bus: IEventBus, container: ModContainer) {
         MouseMovementHandler.init()
         // 加速渲染是可选客户端模组；这里只探一次"它在不在"，不在的话整条兼容路径都不会被走到
         AcceleratedRenderingCompat.init()
+        event.enqueueWork { com.atsuishio.superbwarfare.compat.controllable.ControllableCompatHolder.registerClientBindings() }
         event.enqueueWork { ModSoundInstances.init() }
     }
 

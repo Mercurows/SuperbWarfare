@@ -259,6 +259,8 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 
 dependencies {
     jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.1.3")
+    compileOnly("curse.maven:controllable-317269:7411284")
+    compileOnly("curse.maven:framework-549225:7263629")
     testImplementation(files(sourceSets.main.get().compileClasspath))
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")

@@ -85,5 +85,12 @@ versionRange = "[2.1.3,3)"
 ordering = "AFTER"
 side = "BOTH"
 
+[[dependencies.superbwarfare]]
+modId = "controllable"
+type = "optional"
+versionRange = "[0.25.4,)"
+ordering = "AFTER"
+side = "CLIENT"
+
 [features.superbwarfare]
 openGLVersion = "[3.2,)"

@@ -12,72 +12,72 @@ object ControllableCompatHolder {
     const val TRIGGER_THRESHOLD = 0.5f
 
     @JvmStatic
-    fun isLoaded() = false
+    fun isLoaded() = ModList.get().isLoaded(MOD_ID)
 
     @JvmStatic
     fun registerClientBindings() {
-
+        if (isLoaded()) ControllableCompatHolderInner.registerClientBindings()
     }
 
     @JvmStatic
-    fun isControllerInUse() = false
+    fun isControllerInUse() = isLoaded() && ControllableCompatHolderInner.isControllerInUse()
 
     @JvmStatic
-    fun leftStickX() = 0f
+    fun leftStickX() = if (isLoaded()) ControllableCompatHolderInner.leftStickX() else 0f
 
     @JvmStatic
-    fun leftStickY() = 0f
+    fun leftStickY() = if (isLoaded()) ControllableCompatHolderInner.leftStickY() else 0f
 
     @JvmStatic
-    fun rightStickX() = 0f
+    fun rightStickX() = if (isLoaded()) ControllableCompatHolderInner.rightStickX() else 0f
 
     @JvmStatic
-    fun rightStickY() = 0f
+    fun rightStickY() = if (isLoaded()) ControllableCompatHolderInner.rightStickY() else 0f
 
     @JvmStatic
-    fun rightTrigger() = 0f
+    fun rightTrigger() = if (isLoaded()) ControllableCompatHolderInner.rightTrigger() else 0f
 
     @JvmStatic
-    fun leftTrigger() = 0f
+    fun leftTrigger() = if (isLoaded()) ControllableCompatHolderInner.leftTrigger() else 0f
 
     @JvmStatic
-    fun bulletTerrainDown() = false
+    fun bulletTerrainDown() = isLoaded() && ControllableCompatHolderInner.bulletTerrainDown()
 
     @JvmStatic
-    fun vehicleSpaceDown() = false
+    fun vehicleSpaceDown() = isLoaded() && ControllableCompatHolderInner.vehicleSpaceDown()
 
     @JvmStatic
-    fun vehicleBrakeDown() = false
+    fun vehicleBrakeDown() = isLoaded() && ControllableCompatHolderInner.vehicleBrakeDown()
 
     @JvmStatic
-    fun vehicleBoostDown() = false
+    fun vehicleBoostDown() = isLoaded() && ControllableCompatHolderInner.vehicleBoostDown()
 
     @JvmStatic
-    fun vehicleDismountDown() = false
+    fun vehicleDismountDown() = isLoaded() && ControllableCompatHolderInner.vehicleDismountDown()
 
     @JvmStatic
-    fun vehicleDecoyDown() = false
+    fun vehicleDecoyDown() = isLoaded() && ControllableCompatHolderInner.vehicleDecoyDown()
 
     @JvmStatic
-    fun vehicleFreeCameraDown() = false
+    fun vehicleFreeCameraDown() = isLoaded() && ControllableCompatHolderInner.vehicleFreeCameraDown()
 
     @JvmStatic
-    fun flightFreelookDown() = false
+    fun flightFreelookDown() = isLoaded() && ControllableCompatHolderInner.flightFreelookDown()
 
     @JvmStatic
-    fun flightBrakeDown() = false
+    fun flightBrakeDown() = isLoaded() && ControllableCompatHolderInner.flightBrakeDown()
 
     @JvmStatic
-    fun flightDecoyDown() = false
+    fun flightDecoyDown() = isLoaded() && ControllableCompatHolderInner.flightDecoyDown()
 
     @JvmStatic
-    fun vehiclePrevWeaponDown() = false
+    fun vehiclePrevWeaponDown() = isLoaded() && ControllableCompatHolderInner.vehiclePrevWeaponDown()
 
     @JvmStatic
-    fun vehicleNextWeaponDown() = false
+    fun vehicleNextWeaponDown() = isLoaded() && ControllableCompatHolderInner.vehicleNextWeaponDown()
 
     @JvmStatic
-    fun vehicleThermalDown() = false
+    fun vehicleThermalDown() = isLoaded() && ControllableCompatHolderInner.vehicleThermalDown()
 
     @JvmStatic
     fun shapeFlightAxis(raw: Float, deadZone: Float): Double {
