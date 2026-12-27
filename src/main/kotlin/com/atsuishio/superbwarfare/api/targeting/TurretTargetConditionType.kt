@@ -2,8 +2,8 @@ package com.atsuishio.superbwarfare.api.targeting
 
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
-import net.minecraftforge.eventbus.api.Event
-import net.minecraftforge.fml.event.IModBusEvent
+import net.neoforged.bus.api.Event
+import net.neoforged.fml.event.IModBusEvent
 import org.jetbrains.annotations.ApiStatus
 import java.util.function.Function
 
@@ -33,7 +33,7 @@ class TurretTargetConditionType @JvmOverloads constructor(
             compiler: Function<TargetRuleParams, TurretTargetPredicate>,
             provider: String = "",
         ): TurretTargetConditionType = TurretTargetConditionType(
-            ResourceLocation(id), titleKey, descriptionKey, fields, compiler, provider
+            ResourceLocation.parse(id), titleKey, descriptionKey, fields, compiler, provider
         )
     }
 }

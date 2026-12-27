@@ -19,9 +19,9 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.Vec3
-import net.minecraftforge.event.level.LevelEvent
-import net.minecraftforge.eventbus.api.SubscribeEvent
-import net.minecraftforge.fml.common.Mod
+import net.neoforged.neoforge.event.level.LevelEvent
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
 import java.util.*
 import kotlin.math.sqrt
 
@@ -215,7 +215,7 @@ object TargetSelector {
     private const val HEALTH_SWITCH_MARGIN = 1.0
 }
 
-@Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber
 object EntitySnapshotCache {
     private class Snapshot(val tick: Int, val entities: List<Entity>)
 

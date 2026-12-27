@@ -10,6 +10,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.shapes.CollisionContext
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import org.jetbrains.annotations.ApiStatus
@@ -65,7 +66,7 @@ class CandidateMeasurements(
             return null
         }
         val hit = this.level.clip(
-            ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)
+            ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())
         )
         this.heightValue = if (hit.type == HitResult.Type.BLOCK) start.y - hit.location.y else null
         return this.heightValue

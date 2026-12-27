@@ -14,14 +14,15 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
-import net.minecraft.world.level.Level
+import net.minecraft.core.component.DataComponents
+import net.minecraft.world.item.component.CustomData
 
 @RegistryName("turret_configurator")
 open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
 
     override fun appendHoverText(
         stack: ItemStack,
-        level: Level?,
+        context: TooltipContext,
         tooltip: MutableList<Component>,
         flag: TooltipFlag,
     ) {
@@ -48,15 +49,14 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
 
         @JvmStatic
         fun writeCopiedConfig(stack: ItemStack, config: TargetingConfig) {
-            stack.getOrCreateTag().put(
-                COPIED_CONFIG_KEY,
-                encodeToCompoundTag(TargetingConfig.serializer(), config.deepCopy())
-            )
+            CustomData.update(DataComponents.CUSTOM_DATA, stack) {
+                it.put(COPIED_CONFIG_KEY, encodeToCompoundTag(TargetingConfig.serializer(), config.deepCopy()))
+            }
         }
 
         @JvmStatic
         fun readCopiedConfig(stack: ItemStack): TargetingConfig? {
-            val tag = stack.tag?.getCompound(COPIED_CONFIG_KEY) ?: return null
+            val tag = stack.get(DataComponents.CUSTOM_DATA)?.copyTag()?.getCompound(COPIED_CONFIG_KEY) ?: return null
             if (tag.isEmpty) return null
             return try {
                 decodeFromCompoundTag(TargetingConfig.serializer(), tag)
@@ -67,9 +67,7 @@ open class TurretConfiguratorItem : Item(Properties().stacksTo(1)) {
 
         @JvmStatic
         fun clearCopiedConfig(stack: ItemStack) {
-            val tag = stack.tag ?: return
-            tag.remove(COPIED_CONFIG_KEY)
-            if (tag.isEmpty) stack.tag = null
+            CustomData.update(DataComponents.CUSTOM_DATA, stack) { it.remove(COPIED_CONFIG_KEY) }
         }
 
         @JvmStatic

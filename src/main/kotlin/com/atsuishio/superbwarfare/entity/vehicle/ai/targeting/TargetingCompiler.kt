@@ -6,7 +6,7 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.tags.TagKey
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
-import net.minecraftforge.registries.ForgeRegistries
+import net.minecraft.core.registries.BuiltInRegistries
 
 object TargetingValidation {
     private const val ENTRY_SEPARATOR = ","
@@ -263,7 +263,7 @@ class CompiledTargeting private constructor(
         entity: Entity,
     ): Boolean {
         if (types.isNotEmpty()) {
-            val key = ForgeRegistries.ENTITY_TYPES.getKey(entity.type)
+            val key = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type)
             if (key != null && key in types) return true
         }
         for (tag in tags) {
@@ -334,7 +334,7 @@ object TargetingCompiler {
                         listOf(TargetingError(rule.type, TargetingErrorKeys.INVALID_STRUCTURE))
                     )
                 }
-                CompiledTargetingRule(ResourceLocation(rule.type), rule.negated, predicate)
+                CompiledTargetingRule(ResourceLocation.parse(rule.type), rule.negated, predicate)
             }
         }
         val (whitelistTypes, whitelistTags) = CompiledTargeting.parseEntries(config.whitelist)

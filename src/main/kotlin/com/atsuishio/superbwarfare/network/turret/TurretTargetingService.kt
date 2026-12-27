@@ -16,12 +16,12 @@ import net.minecraft.nbt.CompoundTag
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.InteractionHand
-import net.minecraftforge.event.TickEvent
-import net.minecraftforge.eventbus.api.SubscribeEvent
-import net.minecraftforge.fml.common.Mod
+import net.neoforged.neoforge.event.tick.ServerTickEvent
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
 import java.util.*
 
-@Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber
 object TurretTargetingService {
     const val INTERACT_DISTANCE = 6.0
 
@@ -237,7 +237,7 @@ object TurretTargetingService {
                     TurretTargetingOpenData(
                         sessionId,
                         tower.stringUUID,
-                        tower.displayName.string,
+                        (tower.displayName ?: tower.name).string,
                         limits,
                         config,
                         slice,
@@ -262,8 +262,7 @@ object TurretTargetingService {
 
     @JvmStatic
     @SubscribeEvent
-    fun onServerTick(event: TickEvent.ServerTickEvent) {
-        if (event.phase != TickEvent.Phase.END) return
+    fun onServerTick(event: ServerTickEvent.Post) {
         if (this.sessions.isEmpty()) return
         val now = event.server.tickCount.toLong()
         val expired = this.sessions.values.filter { it.isExpired(now) }

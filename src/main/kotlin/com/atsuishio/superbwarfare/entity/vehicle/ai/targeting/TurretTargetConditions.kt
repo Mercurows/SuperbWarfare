@@ -12,8 +12,8 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.monster.Enemy
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
-import net.minecraftforge.fml.ModLoader
-import net.minecraftforge.registries.ForgeRegistries
+import net.neoforged.fml.ModLoader
+import net.minecraft.core.registries.BuiltInRegistries
 
 object TurretTargetConditionRegistry {
     private val conditions = LinkedHashMap<ResourceLocation, TurretTargetConditionType>()
@@ -28,7 +28,7 @@ object TurretTargetConditionRegistry {
         this.frozen = false
         BuiltinTurretTargetConditions.types().forEach { register(it) }
         val event = RegisterTurretTargetConditionEvent()
-        ModLoader.get().postEvent(event)
+        ModLoader.postEvent(event)
         event.registered.forEach { register(it) }
         this.frozen = true
     }
@@ -197,7 +197,7 @@ object BuiltinTurretTargetConditions {
         id: String,
         predicate: (TargetConditionContext) -> TargetMatch,
     ): TurretTargetConditionType = TurretTargetConditionType(
-        ResourceLocation(id),
+        ResourceLocation.parse(id),
         titleKey(id),
         descriptionKey(id),
         emptyList(),
@@ -222,7 +222,7 @@ object BuiltinTurretTargetConditions {
             "turret_targeting.superbwarfare.unit.$unit",
         )
         return TurretTargetConditionType(
-            ResourceLocation(id),
+            ResourceLocation.parse(id),
             titleKey(id),
             descriptionKey(id),
             listOf(field),
@@ -239,7 +239,7 @@ object BuiltinTurretTargetConditions {
     }
 
     private fun entityType(): TurretTargetConditionType = TurretTargetConditionType(
-        ResourceLocation(ENTITY_TYPE),
+        ResourceLocation.parse(ENTITY_TYPE),
         titleKey(ENTITY_TYPE),
         descriptionKey(ENTITY_TYPE),
         listOf(
@@ -253,10 +253,10 @@ object BuiltinTurretTargetConditions {
             TurretTargetPredicate { context ->
                 if (location == null) {
                     TargetMatch.UNAVAILABLE
-                } else if (!ForgeRegistries.ENTITY_TYPES.containsKey(location)) {
+                } else if (!BuiltInRegistries.ENTITY_TYPE.containsKey(location)) {
                     TargetMatch.UNAVAILABLE
                 } else {
-                    TargetMatch.of(context.candidate.type == ForgeRegistries.ENTITY_TYPES.getValue(location))
+                    TargetMatch.of(context.candidate.type == BuiltInRegistries.ENTITY_TYPE.get(location))
                 }
             }
         },
@@ -264,7 +264,7 @@ object BuiltinTurretTargetConditions {
     )
 
     private fun entityTypeTag(): TurretTargetConditionType = TurretTargetConditionType(
-        ResourceLocation(ENTITY_TYPE_TAG),
+        ResourceLocation.parse(ENTITY_TYPE_TAG),
         titleKey(ENTITY_TYPE_TAG),
         descriptionKey(ENTITY_TYPE_TAG),
         listOf(
@@ -291,7 +291,7 @@ object BuiltinTurretTargetConditions {
     )
 
     private fun titleKey(id: String): String {
-        val location = ResourceLocation(id)
+        val location = ResourceLocation.parse(id)
         return "turret_targeting.${location.namespace}.condition.${location.path}"
     }
 

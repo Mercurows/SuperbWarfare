@@ -4,8 +4,8 @@ import com.atsuishio.superbwarfare.network.turret.TurretTargetingOpenData
 import com.atsuishio.superbwarfare.network.turret.TurretTargetingResult
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.nbt.CompoundTag
-import net.minecraftforge.api.distmarker.Dist
-import net.minecraftforge.api.distmarker.OnlyIn
+import net.neoforged.api.distmarker.Dist
+import net.neoforged.api.distmarker.OnlyIn
 import java.util.*
 
 @OnlyIn(Dist.CLIENT)
@@ -35,7 +35,7 @@ object TurretTargetingClient {
             first.towerUUID,
             first.towerName,
             first.limits,
-            ordered.firstOrNull { !it.config.isEmpty }?.config ?: CompoundTag(),
+            ordered.firstNotNullOfOrNull { (it.config as? CompoundTag)?.takeUnless { tag -> tag.isEmpty } } ?: CompoundTag(),
             ordered.flatMap { it.catalog }.distinctBy { it.id },
             0,
             1,

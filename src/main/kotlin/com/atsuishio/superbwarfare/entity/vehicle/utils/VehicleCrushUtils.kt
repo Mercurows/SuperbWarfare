@@ -18,7 +18,7 @@ object VehicleCrushUtils {
     private fun canBeCrushed(entity: LivingEntity): Boolean {
         if (!entity.isAlive || entity.isDeadOrDying || entity.noPhysics || entity.isPassenger ||
             entity is Player && (entity.isCreative || entity.isSpectator) ||
-            entity.hasEffect(ModMobEffects.STRIKE_PROTECTION.get())) return false
+            entity.hasEffect(ModMobEffects.STRIKE_PROTECTION)) return false
         if (entity.onGround()) return true
         // Player packets can clear onGround without moving. Use actual support as a fallback,
         // otherwise a status-only packet would turn off pressure while still trapped on the floor.
@@ -83,7 +83,7 @@ object VehicleCrushUtils {
         val attribute = entity.getAttribute(Attributes.MOVEMENT_SPEED) ?: return
         val amount = response(entity).movementScale - 1.0
         val previous = attribute.getModifier(SPEED_MODIFIER)
-        if (previous != null && kotlin.math.abs(previous.amount - amount) < 1.0e-6) return
+        if (previous != null && kotlin.math.abs(previous.amount() - amount) < 1.0e-6) return
         if (previous != null) attribute.removeModifier(SPEED_MODIFIER)
         if (amount < -1.0e-6) attribute.addTransientModifier(AttributeModifier(
             SPEED_MODIFIER, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL))

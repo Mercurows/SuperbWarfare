@@ -30,7 +30,7 @@ object MortarInfoOverlay : CommonOverlay("mortar_info") {
     override fun RenderContext.preRender() {
         val mortar = OverlayTraceHandler.playerReachEntity as? MortarEntity ?: return
 
-        val shootVec = mortar.getShootVec("Main", mc.partialTick)
+        val shootVec = mortar.getShootVec("Main", partialTick)
         val xRot = -VehicleVecUtils.getXRotFromVector(shootVec)
         val yRot = -VehicleVecUtils.getYRotFromVector(shootVec)
 

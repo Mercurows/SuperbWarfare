@@ -483,19 +483,19 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
                     entityResults.sortBy { it.hitVec.distanceTo(this.owner!!.position()) }
                 }
 
-            for (entityResult in entityResults) {
-                val hit = ExtendedEntityRayTraceResult(entityResult)
-                val resEntity = hit.entity
-                val shooter = owner
-                val canDamage = resEntity !is Player || shooter !is Player || shooter.canHarmPlayer(resEntity)
-                result = hit.takeIf { canDamage }
+                for (entityResult in entityResults) {
+                    val hit = ExtendedEntityRayTraceResult(entityResult)
+                    val resEntity = hit.entity
+                    val shooter = owner
+                    val canDamage = resEntity !is Player || shooter !is Player || shooter.canHarmPlayer(resEntity)
+                    result = hit.takeIf { canDamage }
 
-                // A protected teammate can still receive healing, subject to the same impact hook.
-                if (canDamage || allyHealingTarget(entityResult) != null) {
-                    if (EventHooks.onProjectileImpact(this, hit)) continue
-                    if (tryHealAlly(entityResult)) return
-                    if (canDamage) onHit(hit)
-                }
+                    // A protected teammate can still receive healing, subject to the same impact hook.
+                    if (canDamage || allyHealingTarget(entityResult) != null) {
+                        if (EventHooks.onProjectileImpact(this, hit)) continue
+                        if (tryHealAlly(entityResult)) return
+                        if (canDamage) onHit(hit)
+                    }
 
                     if (!this.isBeast()) {
                         this.bypassArmorRateValue -= 0.2f

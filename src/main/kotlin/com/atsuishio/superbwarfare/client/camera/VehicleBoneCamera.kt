@@ -333,17 +333,11 @@ object VehicleBoneCamera {
             Quaternionf(boneWorldRotation).mul(CAMERA_TO_MODEL)
         } else {
             val directionBone = VehicleCameraUtils.resolveBoneRotation(instance, directionName)
-            var directionWorld: Quaternionf? = null
-            val forward = if (directionBone != null) {
-                directionWorld = Quaternionf(modelToWorldRotation)
-                    .mul(Quaternionf().setFromUnnormalized(Matrix3f(directionBone)))
-                val f = directionWorld!!.transform(Vector3f(0f, 0f, -1f))
-                Vec3(f.x.toDouble(), f.y.toDouble(), f.z.toDouble())
-            } else {
-                vehicle.getVectorFromString(directionName, partialTicks, seatIndex)
+            val directionTransform = directionBone?.let {
+                Quaternionf(modelToWorldRotation).mul(Quaternionf().setFromUnnormalized(Matrix3f(it)))
             }
             val forward = directionTransform?.transform(Vector3f(0f, 0f, -1f)) ?: run {
-                val vector = vehicle.getVectorFromString(directionSource, partialTicks, seatIndex)
+                val vector = vehicle.getVectorFromString(directionName, partialTicks, seatIndex)
                 Vector3f(vector.x.toFloat(), vector.y.toFloat(), vector.z.toFloat())
             }
             val upHint = boneWorldRotation.transform(Vector3f(0f, 1f, 0f))
