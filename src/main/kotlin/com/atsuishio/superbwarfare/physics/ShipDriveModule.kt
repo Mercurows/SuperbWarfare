@@ -68,18 +68,15 @@ internal class ShipDriveModule(
     @Volatile
     private var latestSteerSmoothed: Double = 0.0
 
-    @Volatile
-    private var latestPropPhaseRad: Double = 0.0
-
     // 物理线程独占状态与零分配 scratch
     private val sampleBuffer = FluidSampleBuffer(plan.buoyancyPointsComLocal.size)
     private val solver = ShipHydrodynamics(plan)
     private val motor = GroundEngine(marine = true)
+    private val propeller = ShipPropellerSpin()
     @Volatile private var flow = Vec3.ZERO
     @Volatile private var flowProbe: BlockPos? = null
     private var throttleSmoothed: Double = 0.0
     private var steerSmoothed: Double = 0.0
-    private var propPhaseRad: Double = 0.0
     private var inWater: Boolean = false
     private var submergedCount: Int = 0
     private var wetRatio: Double = 0.0
@@ -151,11 +148,12 @@ internal class ShipDriveModule(
             requestedSprint = false
         }
 
-        // 将平滑油门、舵角与螺旋桨相角回写到实体字段，保持引擎声效、耗能与客户端舵/方向盘动画同步。
+        // 将平滑油门与舵角回写到实体字段，保持引擎声效、耗能与客户端舵/方向盘动画同步。
+        // 螺旋桨相位由 VehiclePhysicsStateMessage 携带，不再写 synced propellerRot：
+        // 那个字段每服务端 tick 广播会覆盖客户端基于 propellerRotO → propellerRot 的插值。
         val thr = latestThrottleSmoothed.toFloat()
         entity.power = if (abs(thr) < 1.0e-3f) 0f else thr
         entity.rudderRot = (-latestSteerSmoothed * MAX_RUDDER_RAD).toFloat()
-        entity.propellerRot = latestPropPhaseRad.toFloat()
     }
 
     override fun onPostPhysicsStep(
@@ -171,11 +169,10 @@ internal class ShipDriveModule(
         latestWetRatio = wetRatio
         latestThrottleSmoothed = throttleSmoothed
         latestSteerSmoothed = steerSmoothed
-        latestPropPhaseRad = propPhaseRad
 
         val airMirror = AirRenderState(
-            rotorPhaseRad = propPhaseRad.toFloat(),
-            rotorRpm = abs(throttleSmoothed).toFloat(),
+            rotorPhaseRad = propeller.phaseRad.toFloat(),
+            rotorRpm = propeller.signedRpm,
             powerDisplay = throttleSmoothed.toFloat(),
             // 复用 flapRudder 通道把舵角（度）随 VehiclePhysicsStateMessage 同步给客户端渲染器。
             flapRudder = Math.toDegrees(-steerSmoothed * MAX_RUDDER_RAD).toFloat(),
@@ -204,6 +201,7 @@ internal class ShipDriveModule(
         wetRatio = 0.0
         throttleSmoothed = 0.0
         steerSmoothed = 0.0
+        propeller.stop()
     }
 
     override fun diagnosticStatusSuffix(): String =
@@ -272,8 +270,8 @@ internal class ShipDriveModule(
         val drive = powered && wet && water.up.y > .35f
         throttleSmoothed += ((if (drive) requestedThrottle else 0.0) - throttleSmoothed) * (1 - exp(-3.2 * dt))
         steerSmoothed += ((if (drive) requestedSteer else 0.0) - steerSmoothed) * (1 - exp(-5.0 * dt))
-        if (powered) propPhaseRad += (.2 + abs(throttleSmoothed) * 18.0) * dt
-        if (propPhaseRad > 1e5 * PI) propPhaseRad %= 2 * PI
+        // 螺旋桨转速带方向跟随平滑油门：倒车为负转速、相位反向；换向经过一阶惯性平滑过零。
+        propeller.step(throttleSmoothed, powered, dt)
 
         if (wet) {
             val current = flow

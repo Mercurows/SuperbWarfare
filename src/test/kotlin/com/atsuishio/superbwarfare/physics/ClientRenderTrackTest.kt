@@ -24,6 +24,29 @@ class ClientRenderTrackTest {
     )
 
     @Test
+    fun shipPropellerKeepsTurningThroughLateAndBatchedPacketsInBothDirections() {
+        for (rpm in listOf(-1f, 1f)) {
+            fun boat(t: Double) = state(t, VehiclePhysicsRenderState(air = AirRenderState(rotorRpm = rpm)))
+            val track = ClientRenderTrack(boat(0.0))
+            val step = rpm * ShipPropellerSpin.CLIENT_TICK_RADIANS
+            track.advance()
+            assertEquals(step, track.shipPropellerStep())
+            track.receive(boat(.05))
+            track.receive(boat(.10))
+            track.advance()
+            assertEquals(step, track.shipPropellerStep())
+            track.receive(boat(.15))
+            assertEquals(step, track.shipPropellerStep())
+            repeat(3) {
+                track.advance()
+                assertEquals(step, track.shipPropellerStep())
+            }
+            repeat(5) { track.advance() }
+            assertEquals(0f, track.shipPropellerStep())
+        }
+    }
+
+    @Test
     fun midTickPacketDoesNotMoveEndpointsAndMissingPacketDoesNotReplaySpin() {
         val track = ClientRenderTrack(state(0.0))
         track.receive(state(.05))

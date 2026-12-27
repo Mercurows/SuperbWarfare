@@ -8,9 +8,9 @@ import kotlin.math.PI
  */
 @kotlinx.serialization.Serializable
 data class AirRenderState(
-    /** 主旋翼/螺旋桨连续累计弧度相位。 */
+    /** 主旋翼/螺旋桨相位（弧度）；船舶按 [0, 2π) 回绕。 */
     val rotorPhaseRad: Float = 0f,
-    /** 归一化旋翼/发动机转速 [0, 1]（驱动螺旋桨/桨盘视觉速度与引擎音效音量）。 */
+    /** 归一化旋翼/发动机转速：空中载具为 [0, 1]，船舶带方向 [-1, 1]（倒车为负）。 */
     val rotorRpm: Float = 0f,
     /** 兼容原版 HUD 动力条显示的油门/总距值（直升机 [0, 0.12]，固定翼 [-0.2, 3.0]）。 */
     val powerDisplay: Float = 0f,

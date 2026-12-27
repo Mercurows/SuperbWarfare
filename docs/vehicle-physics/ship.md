@@ -23,6 +23,10 @@
 
 旧船的 `BodyPitchRate` 和 `BodyRollRate` 为未填写角度时的兼容值。原有的 `Increment`、`Decrement` 和 `Buoyancy` 不再控制船舶运动，分别改用推进加速度、水阻和设计吃水调校。两栖地面载具的 `Buoyancy` 不受影响。
 
+## 螺旋桨
+
+螺旋桨转向跟随油门方向：前进为正转，倒航（油门为负）为反转。转速经过一阶惯性平滑，换向时会先减速到零再反向，停机也会逐渐降速，不会瞬间翻转。服务端只发布有向转速，客户端按同步快照推进 `propellerRot`，并在相邻快照之间用 `propellerRotO → propellerRot` 配合 `partialTick` 插值，因此旋转在低同步频率下仍保持连续。
+
 ## 启动、耗能和音效
 
 顶层 `EngineSound` 指定航行循环声。以下字段放在 `EngineInfo` 内。

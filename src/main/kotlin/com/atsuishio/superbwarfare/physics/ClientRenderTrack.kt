@@ -72,6 +72,14 @@ internal class ClientRenderTrack(initial: VehicleSnapshot) {
 
     fun pose(): VehicleSnapshot? = current.takeIf { staleTicks < 4 && latest.simulationSeconds.isFinite() }
 
+    /** Integrate signed speed once per presentation tick, independent of packet count. */
+    fun shipPropellerStep(): Float {
+        if (staleTicks >= 4) return 0f
+        val end = current.render.air?.rotorRpm ?: return 0f
+        val start = previous.render.air?.rotorRpm ?: end
+        return ((start + end) * .5f).coerceIn(-1f, 1f) * ShipPropellerSpin.CLIENT_TICK_RADIANS
+    }
+
     fun sample(partialTick: Float): VehiclePhysicsRenderState {
         val t = partialTick.coerceIn(0f, 1f)
         if (previous === current || t == 1f) return current.render

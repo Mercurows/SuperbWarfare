@@ -2578,6 +2578,26 @@
 					"name": "dummy_0_1_1",
 					"pivot": [-3.7499, 2.7765, -6.9694],
 					"rotation": [2.5, 0, 0]
+				},
+				{
+					"name": "wheel_fl",
+					"parent": "body",
+					"pivot": [7, 2.426528176, -10]
+				},
+				{
+					"name": "wheel_fr",
+					"parent": "body",
+					"pivot": [-7, 2.426528176, -10]
+				},
+				{
+					"name": "wheel_bl",
+					"parent": "body",
+					"pivot": [7, 2.854739024, 10]
+				},
+				{
+					"name": "wheel_br",
+					"parent": "body",
+					"pivot": [-7, 2.854739024, 10]
 				}
 			]
 		}
