@@ -353,7 +353,7 @@ object ModItems {
     @JvmField val HANDSOME_GOGGLES = registerItem<HandsomeGogglesItem>()
     @JvmField val TACTICAL_TERMINAL = registerItem<TacticalTerminalItem>()
 
-    @JvmField val SONIC_ABSORBER = registerItem<SonicAbsorberItem>()
+//    @JvmField val SONIC_ABSORBER = registerItem<SonicAbsorberItem>()
 
     @JvmField val CRUST = registerItem<CrustItem>()
 

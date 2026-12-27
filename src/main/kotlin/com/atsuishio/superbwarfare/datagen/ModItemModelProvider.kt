@@ -256,7 +256,7 @@ class ModItemModelProvider(output: PackOutput, existingFileHelper: ExistingFileH
         handheldItem(ModItems.TOWLINE)
         handheldItem(ModItems.TOW_BAR)
         simpleItem(ModItems.CATAPULT_SHUTTLE)
-        handheldItem(ModItems.TURRET_CONFIGURATOR)
+        simpleItem(ModItems.TURRET_CONFIGURATOR)
 
         // cemented carbide tools
         handheldItem(ModItems.CEMENTED_CARBIDE_SWORD)
