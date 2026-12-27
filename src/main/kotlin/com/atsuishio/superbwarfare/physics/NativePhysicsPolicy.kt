@@ -17,7 +17,9 @@ internal abstract class NativePhysicsPolicy<P>(private val accepts: (VehiclePhys
     ): P? {
         if (id.isNullOrBlank() || model == null || !accepts(model)) return null
         if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
-        return build(id, VehiclePhysicsUnits.massKg(authoredMassTonnes), model,
+        val kg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
+        if (!kg.isFinite()) return null
+        return build(id, kg, model,
             settings ?: VehiclePhysicsRegistry.settingsFor(id))
     }
 

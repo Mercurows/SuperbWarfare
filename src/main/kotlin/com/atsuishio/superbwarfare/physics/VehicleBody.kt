@@ -130,6 +130,10 @@ internal class VehicleBody private constructor(
     val attachedNative: Boolean get() = attached
     val currentStatus: String get() = status
     val currentSample: NativeRootSample get() = sample
+    @Volatile
+    var assemblyCenter: Vec3? = null
+        private set
+
     val localCenter: Vec3 = hullPlan?.massCenter?.let { Vec3(it.x, it.y, it.z) } ?: Vec3.ZERO
 
     @Volatile
@@ -314,12 +318,13 @@ internal class VehicleBody private constructor(
                 }
                 val moduleDesc = modules.mapNotNull { it.describeAttachLog().ifBlank { null } }.joinToString("; ")
                 Mod.LOGGER.info(
-                    "[SBW physics] attached native assembly: type={}, entityId={}, bodies={}, joints={}, totalMassKg={}, hullBoxes={}, modules=[{}]",
+                    "[SBW physics] attached native assembly: type={}, entityId={}, bodies={}, joints={}, totalMassKg={}, hullCenter={}, hullBoxes={}, modules=[{}]",
                     vehicleId,
                     entity?.id,
                     built.attachOrderBodies.size,
                     built.attachOrderJoints.size,
                     fmt(massKg),
+                    localCenter,
                     hull.boxes.size,
                     moduleDesc,
                 )
@@ -465,6 +470,8 @@ internal class VehicleBody private constructor(
             bodies.addAll(parts.bodies)
             joints.addAll(parts.joints)
         }
+        val assembledKg = bodies.sumOf { it.mass.toDouble() }.toFloat()
+        require(massMatches(massKg, assembledKg)) { "$vehicleId: OBB total $massKg kg, assembled $assembledKg kg" }
         return NativeAssemblySet(
             hull = hull,
             attachOrderBodies = bodies.toList(),
@@ -517,6 +524,28 @@ internal class VehicleBody private constructor(
             frame = frame,
             fallback = sample,
         )
+        // Sample Bullet only on the physics thread, including independent wheels and moving mounts.
+        val point = com.simsilica.mathd.Vec3d()
+        var x = 0.0
+        var y = 0.0
+        var z = 0.0
+        var kg = 0.0
+        for (body in assembly.attachOrderBodies) {
+            body.getPhysicsLocationDp(point)
+            val m = body.mass.toDouble()
+            x += m * point.x
+            y += m * point.y
+            z += m * point.z
+            kg += m
+        }
+        val combined = Vec3(x / kg, y / kg, z / kg)
+        assemblyCenter = combined
+        val hullOffset = sample.rotation.rotate(localCenter)
+        val totalOffset = combined.subtract(sample.position)
+        val centers = MassCenters(
+            hullOffset.x.toFloat(), hullOffset.y.toFloat(), hullOffset.z.toFloat(),
+            totalOffset.x.toFloat(), totalOffset.y.toFloat(), totalOffset.z.toFloat(),
+        )
         simulationSeconds += stepSeconds
         val root = sample
         val mounts = turretModules.associate { module ->
@@ -526,7 +555,7 @@ internal class VehicleBody private constructor(
             )
         }
         val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame))
-            .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f)
+            .copy(skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,
             rigid = RigidState(

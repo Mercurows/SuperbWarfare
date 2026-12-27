@@ -1,6 +1,5 @@
 {
   "$schema": "../vehicle.schema.json",
-  "Mass": 1.5,
   "EngineType": "Ship",
   "EngineInfo": {
     "Buoyancy": 0.09,
@@ -13,20 +12,9 @@
     "BodyRollRate": 0.8
   },
   "OBB": [
-    {
-      "Bone": "obb_turret",
-      "Part": "Turret",
-      "Turret": "main"
-    },
-    {
-      "Bone": "obb_barrel",
-      "Part": "Turret",
-      "Turret": "main"
-    },
-    {
-      "Part": "Body",
-      "Bone": "obb_body"
-    }
+    {"Bone": "obb_turret", "Part": "Turret", "Turret": "main", "MassBody": "Turret:main", "Mass": 0.06},
+    {"Bone": "obb_barrel", "Part": "Turret", "Turret": "main", "MassBody": "Barrel:main", "Mass": 0.03},
+    {"Part": "Body", "Bone": "obb_body", "MassBody": "Hull", "Mass": 1.41}
   ],
   "Turrets": [
     {

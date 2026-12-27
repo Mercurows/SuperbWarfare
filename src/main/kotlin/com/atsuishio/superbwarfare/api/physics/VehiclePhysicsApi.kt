@@ -21,6 +21,10 @@ import org.joml.Quaternionf
 @ApiStatus.AvailableSince("0.8.10")
 object VehiclePhysicsApi {
 
+    /** World-space center of all assembled bodies at the last server physics step. */
+    @JvmStatic
+    fun centerOfMass(entity: Entity): Vec3? = VehiclePhysics.readyBody(entity)?.assemblyCenter
+
     /** 查询指定实体是否已被物理系统接管（含创建中与就绪态）。 */
     @JvmStatic
     fun isManaged(entity: Entity): Boolean = VehiclePhysics.isManaged(entity)

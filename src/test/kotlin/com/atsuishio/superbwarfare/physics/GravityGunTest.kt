@@ -119,7 +119,7 @@ class GravityGunTest {
     @Test
     fun overturnedHullRemainsSelectableBelowRoot() {
         val box = NativeHullBox(Vector3d(0.0, 1.5, 0.0), Vector3d(1.0, 0.5, 2.0), Quaterniond())
-        val plan = NativeHullPlan.fromBindBoxes(listOf(box), 1000f)!!
+        val plan = NativeHullPlan.fromBindBoxes(listOf(box.copy(massKg = 1000.0)))!!
         val root = Vec3(128.0, 66.0, -50.0)
         val pose = NativeRootSample(root, Quaternionf().rotateZ(Math.PI.toFloat()), zero, zero, true, false, 1)
         val eye = root.add(0.0, -1.5, -5.0)

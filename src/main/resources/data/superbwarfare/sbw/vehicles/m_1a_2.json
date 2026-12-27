@@ -4,34 +4,130 @@
   "OBB": [
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheel_l"
+      "Bone": "obb_wheel_l",
+      "Mass": 0
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheel_r"
+      "Bone": "obb_wheel_r",
+      "Mass": 0
     },
     {
       "Bone": "obb_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "MassBody": "Hull",
+      "Mass": 2.2177589244
     },
     {
       "Bone": "obb_turret",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Turret:main",
+      "Mass": 8.4
     },
     {
       "Bone": "obb_barrel",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Barrel:main",
+      "Mass": 1.4
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 43.8222410756
     },
     {
       "Bone": "obb_hmg",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Turret:passenger",
+      "Mass": 0.35
+    },
+    {
+      "MassBody": "Barrel:passenger",
+      "Mass": 0.15
+    },
+    {
+      "MassBody": "Turret:lmg",
+      "Mass": 0.35
+    },
+    {
+      "MassBody": "Barrel:lmg",
+      "Mass": 0.15
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.49
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:4",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:5",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:6",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:7",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:8",
+      "Mass": 0.49
+    },
+    {
+      "MassBody": "Wheel:9",
+      "Mass": 0.49
+    },
+    {
+      "MassBody": "Wheel:10",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:11",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:12",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:13",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:14",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:15",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:16",
+      "Mass": 0.8
+    },
+    {
+      "MassBody": "Wheel:17",
+      "Mass": 0.49
     }
   ],
   "Seats": [
@@ -326,7 +422,6 @@
   "EngineSound": "superbwarfare:yx_100_engine",
   "HudType": "@Land",
   "HasDecoy": true,
-  "Mass": 70,
   "DamageModifiers": [
     "minecraft:arrow 0",
     "minecraft:trident 0",
@@ -563,6 +658,7 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0, -0.239809, 0.416496],
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/m_1a_2.geo.json",
       "RenderScale": 1.0,
@@ -592,63 +688,54 @@
           {
             "Bone": "wheelL0",
             "Role": "IdlerGuide",
-            "Mass": 0.49,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL1",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL2",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL3",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL4",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL5",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL6",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL7",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelL8",
             "Role": "DriveGuide",
-            "Mass": 0.49,
             "Radius": 0.375392,
             "HalfWidth": 0.3241
           }
@@ -669,69 +756,59 @@
           {
             "Bone": "wheelR0",
             "Role": "IdlerGuide",
-            "Mass": 0.49,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR1",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR2",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR3",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR4",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR5",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR6",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR7",
             "Role": "Support",
-            "Mass": 0.8,
             "Radius": 0.419965,
             "HalfWidth": 0.3241
           },
           {
             "Bone": "wheelR8",
             "Role": "DriveGuide",
-            "Mass": 0.49,
             "Radius": 0.375392,
             "HalfWidth": 0.3241
           }
         ]
-      },
-      "ChassisOrigin": [0.0, 1.03125, -0.53125]
+      }
     }
   }
 }

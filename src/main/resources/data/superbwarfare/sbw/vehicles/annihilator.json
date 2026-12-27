@@ -4,15 +4,21 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_base"
+      "Bone": "obb_base",
+      "MassBody": "Hull",
+      "Mass": 2496.6
     },
     {
       "Part": "Turret",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Turret:main",
+      "Mass": 221.92
     },
     {
       "Part": "Turret",
-      "Bone": "obb_barrel"
+      "Bone": "obb_barrel",
+      "MassBody": "Barrel:main",
+      "Mass": 55.48
     }
   ],
   "Seats": {
@@ -93,7 +99,6 @@
       }
     }
   },
-  "Mass": 2774,
   "DamageModifiers": [
     "All - 20",
     "All * 0.07",

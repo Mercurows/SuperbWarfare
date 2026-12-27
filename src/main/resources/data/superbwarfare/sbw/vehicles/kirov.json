@@ -4,7 +4,8 @@
   "Gravity": 0,
   "OBB": [
     {
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 400
     }
   ],
   "Seats": [
@@ -129,7 +130,6 @@
     "FloatHeight": 3.5,
     "SprintMultiply": 3
   },
-  "Mass": 400,
   "HasDecoy": true,
   "SmokeDecoy": false,
   "DamageModifiers": [

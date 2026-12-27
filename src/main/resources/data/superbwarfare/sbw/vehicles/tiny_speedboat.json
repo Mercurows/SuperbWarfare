@@ -15,10 +15,10 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 0.07
     }
   ],
-  "Mass": 0.07,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",

@@ -5,32 +5,46 @@
     {
       "Part": "WheelLeft",
       "Bone": "obb_wheelL0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 0.06
     },
     {
       "Part": "WheelRight",
       "Bone": "obb_wheelR0Turn",
-      "Driven": false
+      "Driven": false,
+      "Mass": 0.06
     },
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheelL1"
+      "Bone": "obb_wheelL1",
+      "Mass": 0.06
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheelR1"
+      "Bone": "obb_wheelR1",
+      "Mass": 0.06
     },
     {
       "Bone": "obb_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "MassBody": "Hull",
+      "Mass": 0.9200458315
     },
     {
       "Bone": "obb_turret",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Barrel:main",
+      "Mass": 0.06
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 1.6599541685
+    },
+    {
+      "MassBody": "Turret:main",
+      "Mass": 0.12
     }
   ],
   "Seats": [
@@ -141,7 +155,6 @@
     "EngineStartTicks": 40,
     "EngineSoundVolume": 0.6
   },
-  "Mass": 3,
   "DamageModifiers": [
     "All - 2",
     "minecraft:lava + 2",
@@ -201,6 +214,6 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [0.0, -0.481, 0.563]
+    "CenterOfMassOffset": [0, -0.45056, -0.507336]
   }
 }

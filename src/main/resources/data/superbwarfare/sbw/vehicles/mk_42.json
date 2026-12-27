@@ -4,15 +4,21 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "MassBody": "Turret:main",
+      "Mass": 4.912
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 55.26
     },
     {
       "Part": "Body",
-      "Bone": "obb_barrel"
+      "Bone": "obb_barrel",
+      "MassBody": "Barrel:main",
+      "Mass": 1.228
     }
   ],
   "Seats": {
@@ -124,7 +130,6 @@
       }
     }
   },
-  "Mass": 61.4,
   "DamageModifiers": [
     "All - 8",
     "minecraft:lava + 8",

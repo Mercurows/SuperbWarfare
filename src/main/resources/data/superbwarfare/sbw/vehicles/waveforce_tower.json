@@ -4,11 +4,19 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "MassBody": "Barrel:main",
+      "Mass": 0.2
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 9
+    },
+    {
+      "MassBody": "Turret:main",
+      "Mass": 0.8
     }
   ],
   "Automation": {
@@ -71,7 +79,6 @@
       }
     }
   },
-  "Mass": 10,
   "DamageModifiers": [
     "All - 9",
     "minecraft:lava + 9",

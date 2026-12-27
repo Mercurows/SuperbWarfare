@@ -46,15 +46,12 @@ internal object StaticTurretPhysicsPolicy : NativePhysicsPolicy<StaticTurretPhys
  */
 @Serializable
 data class StaticTurretRecoilConfig(
-    /** 俯仰总成质量中分配给耳轴（非后坐段）的比例，其余归后坐炮管。 */
-    @SerialName("TrunnionShareOfPitchAssembly") val trunnionShareOfPitchAssembly: Float = 0.30f,
     @SerialName("Bone") val recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
     @SerialName("MaxStrokeM") val maxStrokeM: Float = 0.55f,
     @SerialName("StiffnessNPerM") val stiffnessNPerM: Float = 360_000f,
     @SerialName("DampingNsPerM") val dampingNsPerM: Float = 38_000f,
 ) {
     init {
-        require(trunnionShareOfPitchAssembly.isFinite() && trunnionShareOfPitchAssembly > 0f && trunnionShareOfPitchAssembly < 1f)
         require(recoilBone.isNotBlank())
         require(maxStrokeM.isFinite() && maxStrokeM > 0f)
         require(stiffnessNPerM.isFinite() && stiffnessNPerM > 0f)
@@ -73,16 +70,6 @@ internal data class StaticTurretPhysicsProfile(
 ) {
     val friction get() = settings.friction
     val recoilConfig get() = settings.recoil
-    val turretMassFraction get() = settings.turretMassFraction
-
-    val trunnionMassFraction: Float
-        get() = recoilConfig?.let {
-            settings.barrelMassFraction * it.trunnionShareOfPitchAssembly
-        } ?: 0f
-
-    val barrelMassFraction: Float
-        get() = settings.barrelMassFraction - trunnionMassFraction
-
     val recoilMaxStrokeM: Float get() = recoilConfig?.maxStrokeM ?: 0f
     val recoilStiffnessNPerM: Float get() = recoilConfig?.stiffnessNPerM ?: 0f
     val recoilDampingNsPerM: Float get() = recoilConfig?.dampingNsPerM ?: 0f
@@ -108,7 +95,7 @@ internal data class NativeRecoilSlidePlan(
  * 固定炮台原生装配的静态计划：车体、偏航炮塔、俯仰炮管（及可选独立耳轴），
  * 偏航、俯仰（及可选后坐滑台）关节的枢轴/限位，以及原生旋转伺服参数。
  *
- * 所有刚体的质量按显式比例拆分，总和与 [StaticTurretPhysicsProfile.massKg] 守恒。
+ * Mass and local centers are resolved from the boxes belonging to each body.
  * 坐标均为载具数据/OBB 坐标系中的绑定姿态位置。
  */
 internal data class NativeTurretMountPlan(
@@ -176,9 +163,7 @@ internal data class NativeTurretMountPlan(
             pitchTurnDegPerTick: Float,
             yawMaxTorqueNm: Float,
             pitchMaxTorqueNm: Float,
-            turretMassFraction: Float = 0.08f,
-            trunnionMassFraction: Float = if (trunnionBoxes != null) 0.006f else 0f,
-            barrelMassFraction: Float = if (trunnionBoxes != null) 0.014f else 0.02f,
+            centerOffset: Vector3d = Vector3d(),
             recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
             recoilMaxStrokeM: Float = 0.55f,
             recoilStiffnessNPerM: Float = 360_000f,
@@ -195,37 +180,22 @@ internal data class NativeTurretMountPlan(
                 !yawMaxTorqueNm.isFinite() || !pitchMaxTorqueNm.isFinite()
             ) return null
             val hasSlide = trunnionBoxes != null
-            if (!(turretMassFraction > 0f) || !(barrelMassFraction > 0f) ||
-                !turretMassFraction.isFinite() || !trunnionMassFraction.isFinite() || !barrelMassFraction.isFinite()
-            ) return null
             if (hasSlide) {
-                if (!(trunnionMassFraction > 0f)) return null
                 if (recoilBone.isBlank() || !recoilMaxStrokeM.isFinite() || recoilMaxStrokeM <= 0f ||
                     !recoilStiffnessNPerM.isFinite() || recoilStiffnessNPerM <= 0f ||
                     !recoilDampingNsPerM.isFinite() || recoilDampingNsPerM < 0f
                 ) return null
-            } else if (trunnionMassFraction != 0f) {
-                return null
             }
-            if (turretMassFraction + trunnionMassFraction + barrelMassFraction >= 1f) return null
             if (pitchRangeDeg.first > pitchRangeDeg.second ||
                 !pitchRangeDeg.first.isFinite() || !pitchRangeDeg.second.isFinite()
             ) return null
 
-            // 先以质量 1 生成只保留可用盒体的布局，再按显式比例把总质量分给各刚体。
-            val hullShape = NativeHullPlan.fromBindBoxes(hullBoxes, 1f) ?: return null
-            val turretShape = NativeHullPlan.fromBindBoxes(turretBoxes, 1f) ?: return null
-            val trunnionShape = if (hasSlide) {
-                NativeHullPlan.fromBindBoxes(trunnionBoxes!!, 1f) ?: return null
-            } else null
-            val barrelShape = NativeHullPlan.fromBindBoxes(barrelBoxes, 1f) ?: return null
-
-            val turretMassKg = totalMassKg * turretMassFraction
-            val trunnionMassKg = if (hasSlide) totalMassKg * trunnionMassFraction else 0f
-            val barrelMassKg = totalMassKg * barrelMassFraction
-            val hullMassKg = totalMassKg - turretMassKg - trunnionMassKg - barrelMassKg
-            if (!(turretMassKg > 0f) || !(barrelMassKg > 0f) || !(hullMassKg > 0f)) return null
-            if (hasSlide && !(trunnionMassKg > 0f)) return null
+            val hullShape = NativeHullPlan.fromBindBoxes(hullBoxes, centerOffset) ?: return null
+            val turretShape = NativeHullPlan.fromBindBoxes(turretBoxes) ?: return null
+            val trunnionShape = if (hasSlide) NativeHullPlan.fromBindBoxes(trunnionBoxes!!) ?: return null else null
+            val barrelShape = NativeHullPlan.fromBindBoxes(barrelBoxes) ?: return null
+            if (!massMatches(totalMassKg, hullShape.massKg + turretShape.massKg +
+                    barrelShape.massKg + (trunnionShape?.massKg ?: 0f))) return null
 
             val yawLower: Float?
             val yawUpper: Float?
@@ -252,7 +222,7 @@ internal data class NativeTurretMountPlan(
 
             val recoilPlan = if (trunnionShape != null) {
                 NativeRecoilSlidePlan(
-                    trunnion = trunnionShape.copy(massKg = trunnionMassKg),
+                    trunnion = trunnionShape,
                     recoilBone = recoilBone,
                     maxStrokeM = recoilMaxStrokeM,
                     stiffnessNPerM = recoilStiffnessNPerM,
@@ -260,13 +230,8 @@ internal data class NativeTurretMountPlan(
                 )
             } else null
 
-            val resolvedTurret = turretShape.copy(massKg = turretMassKg)
-            val rawBarrel = barrelShape.copy(massKg = barrelMassKg)
-            val resolvedBarrel = if (!unmannedLock && recoilPlan == null) {
-                balancePartAtPivot(rawBarrel, pitchPivot)
-            } else {
-                rawBarrel
-            }
+            val resolvedTurret = turretShape
+            val resolvedBarrel = barrelShape
             val (freeYawDamping, freePitchDamping) = if (unmannedLock) {
                 0f to 0f
             } else {
@@ -274,7 +239,7 @@ internal data class NativeTurretMountPlan(
             }
 
             return NativeTurretMountPlan(
-                hull = hullShape.copy(massKg = hullMassKg),
+                hull = hullShape,
                 turret = resolvedTurret,
                 barrel = resolvedBarrel,
                 yawPivot = yawPivot,
@@ -353,11 +318,7 @@ internal data class NativeTurretMountPlan(
                 rawInitialYaw
             }
 
-            val resolvedBarrel = if (!unmannedLock && recoil == null) {
-                balancePartAtPivot(barrel, pitchPivot)
-            } else {
-                barrel
-            }
+            val resolvedBarrel = barrel
             val (freeYawDamping, freePitchDamping) = if (unmannedLock) {
                 0f to 0f
             } else {
@@ -392,17 +353,6 @@ internal data class NativeTurretMountPlan(
         private const val MIN_FREE_JOINT_DAMPING = 0.2f
 
         /**
-         * 将无自锁俯仰炮械的刚体质心配平到耳轴枢轴处，保留全部真实碰撞盒几何与转动惯量，
-         * 避免枪身碰撞盒高出立柱枢轴时在平地静止状态下像倒摆一样自行翘起顶死仰角限位。
-         */
-        internal fun balancePartAtPivot(part: NativeHullPlan, pivot: Vector3d): NativeHullPlan {
-            val balancedCom = Vector3d(pivot)
-            val radius = part.boxes.maxOfOrNull { it.center.distance(balancedCom) + it.halfExtents.length() }
-                ?.takeIf { it.isFinite() && it > 0.0 } ?: part.boundingRadius
-            return part.copy(massCenter = balancedCom, boundingRadius = radius)
-        }
-
-        /**
          * 按偏航/俯仰部件围绕枢轴的等效转动惯量自动标定无人自由态的关节粘性阻尼系数（N·m·s/rad）。
          */
         internal fun computeFreeJointDampingNmsPerRad(
@@ -411,31 +361,9 @@ internal data class NativeTurretMountPlan(
             yawPivot: Vector3d,
             pitchPivot: Vector3d,
         ): Pair<Float, Float> {
-            fun axisInertia(part: NativeHullPlan, pivot: Vector3d, aboutX: Boolean): Double {
-                val volumes = part.boxes.map { 8.0 * it.halfExtents.x * it.halfExtents.y * it.halfExtents.z }
-                val totalVol = volumes.sum()
-                if (!(totalVol > 0.0) || !totalVol.isFinite()) return 1.0
-                var inertia = 0.0
-                for (i in part.boxes.indices) {
-                    val box = part.boxes[i]
-                    val m = part.massKg.toDouble() * (volumes[i] / totalVol)
-                    val hx = box.halfExtents.x
-                    val hy = box.halfExtents.y
-                    val hz = box.halfExtents.z
-                    val dx = box.center.x - pivot.x
-                    val dy = box.center.y - pivot.y
-                    val dz = box.center.z - pivot.z
-                    inertia += if (aboutX) {
-                        m * ((hy * hy + hz * hz) / 3.0 + dy * dy + dz * dz)
-                    } else {
-                        m * ((hx * hx + hz * hz) / 3.0 + dx * dx + dz * dz)
-                    }
-                }
-                return inertia.coerceAtLeast(0.2)
-            }
-            val yawInertia = axisInertia(turret, yawPivot, aboutX = false) +
-                axisInertia(barrel, yawPivot, aboutX = false)
-            val pitchInertia = axisInertia(barrel, pitchPivot, aboutX = true)
+            val yawInertia = turret.massBoxes.inertiaAt(yawPivot).m11() +
+                barrel.massBoxes.inertiaAt(yawPivot).m11()
+            val pitchInertia = barrel.massBoxes.inertiaAt(pitchPivot).m00()
             val yawDamping = (yawInertia * FREE_YAW_DECAY_PER_S).toFloat().coerceAtLeast(MIN_FREE_JOINT_DAMPING)
             val pitchDamping = (pitchInertia * FREE_PITCH_DECAY_PER_S).toFloat().coerceAtLeast(MIN_FREE_JOINT_DAMPING)
             return yawDamping to pitchDamping
@@ -532,6 +460,7 @@ internal data class NativeHullBox(
     val center: Vector3d,
     val halfExtents: Vector3d,
     val rotation: Quaterniond,
+    val massKg: Double = 0.0,
 ) {
     init {
         require(center.isFinite && halfExtents.isFinite && rotation.isFinite)
@@ -542,10 +471,8 @@ internal data class NativeHullBox(
 
 /**
  * 原生壳体复合形状的不可变局部布局。
- *
- * Bullet 将刚体的变换原点视为质心，因此原生原点保持在壳体各盒体的体积加权质心，
- * 而非 Minecraft 实体的脚点。子盒体以 [massCenter] 重新居中；发布/读取位姿时
- * 再应用固定的刚体↔根原点偏移。
+ * Bullet uses the mass-weighted local center plus the authored hull offset.
+ * Child shapes and root transforms compensate for this displacement.
  */
 internal data class NativeHullPlan(
     val boxes: List<NativeHullBox>,
@@ -553,6 +480,7 @@ internal data class NativeHullPlan(
     val massKg: Float,
     /** 围绕 [massCenter] 的保守包围半径，用于地形预热。 */
     val boundingRadius: Double,
+    val massBoxes: List<NativeHullBox> = boxes,
 ) {
     fun clipHull(pose: NativeRootSample, start: Vec3, end: Vec3): Vec3? {
         val inverse = Quaternionf(pose.rotation).conjugate()
@@ -575,27 +503,19 @@ internal data class NativeHullPlan(
     companion object {
         private const val MIN_EXTENT = 1.0e-3
 
-        fun fromBindBoxes(boxes: List<NativeHullBox>, massKg: Float): NativeHullPlan? {
-            if (boxes.isEmpty() || !massKg.isFinite() || massKg <= 0f) return null
+        fun fromBindBoxes(boxes: List<NativeHullBox>, offset: Vector3d = Vector3d()): NativeHullPlan? {
+            if (boxes.isEmpty() || !offset.isFinite) return null
             val usable = boxes.filter {
                 it.halfExtents.x > MIN_EXTENT && it.halfExtents.y > MIN_EXTENT && it.halfExtents.z > MIN_EXTENT
             }
             if (usable.isEmpty()) return null
 
-            var totalVolume = 0.0
-            var cx = 0.0
-            var cy = 0.0
-            var cz = 0.0
-            for (box in usable) {
-                val h = box.halfExtents
-                val volume = 8.0 * h.x * h.y * h.z
-                totalVolume += volume
-                cx += volume * box.center.x
-                cy += volume * box.center.y
-                cz += volume * box.center.z
-            }
-            if (!totalVolume.isFinite() || totalVolume <= 0.0) return null
-            val center = Vector3d(cx / totalVolume, cy / totalVolume, cz / totalVolume)
+            if (usable.size != boxes.size || usable.any { !it.massKg.isFinite() || it.massKg < 0.0 }) return null
+            val massKg = usable.sumOf { it.massKg }
+            if (!massKg.toFloat().isFinite() || massKg.toFloat() <= 0f) return null
+            val center = Vector3d()
+            for (box in usable) center.fma(box.massKg, box.center)
+            center.div(massKg).add(offset)
             if (!center.isFinite) return null
 
             var radius = 0.0
@@ -608,7 +528,7 @@ internal data class NativeHullPlan(
             return NativeHullPlan(
                 boxes = usable,
                 massCenter = center,
-                massKg = massKg,
+                massKg = massKg.toFloat(),
                 boundingRadius = radius,
             )
         }

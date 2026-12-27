@@ -27,7 +27,7 @@ object TrackedModelMarkers {
         // Reject ambiguous direct geometry before removing anything. No descendant
         // mesh, group visibility, transform, wheel radius or configuration changes.
         TrackedWheelCubeReferences.read(BedrockModelGeometry.parse(model.toString()), selected,
-            definition.renderScale, definition.chassisOrigin)
+            definition.renderScale)
         val copy = model.deepCopy()
         val bones = copy.getAsJsonArray("minecraft:geometry")[0].asJsonObject.getAsJsonArray("bones")
         val names = selected.toSet()

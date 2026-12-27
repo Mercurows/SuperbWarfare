@@ -21,15 +21,6 @@ data class TrackedVehicleDefinition(
     @SerialName("RenderScale")
     var renderScale: Double = 1.0,
 
-    /**
-     * Model-space point (metres, physics frame) that the Bullet chassis body
-     * origin corresponds to — normally the `Collision` OBB centre plus the
-     * centre-of-mass offset. Every compiled mechanism point is expressed
-     * relative to it, because that is the frame the physics body uses.
-     */
-    @SerialName("ChassisOrigin")
-    var chassisOrigin: SerializedVec3 = Vec3.ZERO,
-
     @SerialName("Track")
     var track: TrackMechanismDefinition = TrackMechanismDefinition(),
 
@@ -151,10 +142,6 @@ data class TrackWheelDefinition(
     @SerialName("Role")
     var role: TrackWheelRole = TrackWheelRole.SUPPORT,
 
-    /** Wheel mass in metric tonnes before the chassis mass budget is applied. */
-    @SerialName("Mass")
-    var mass: Double = 0.0,
-
     /**
      * Rolling radius in metres. Authored explicitly: a wheel bone's subtree can
      * contain a suspension arm, so deriving the radius from mesh extents would
@@ -166,9 +153,7 @@ data class TrackWheelDefinition(
     /** Lateral half width in metres. */
     @SerialName("HalfWidth")
     var halfWidth: Double = 0.0,
-) {
-    internal fun massKg(): Double = (mass * 1000.0).takeIf { it.isFinite() && it > 0.0 } ?: 120.0
-}
+)
 
 @Serializable
 data class TrackSuspensionDefinition(

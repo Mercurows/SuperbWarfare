@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
@@ -28,7 +29,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 
 /** Server-owned native assemblies and their client presentation. */
 object VehiclePhysics {
-    const val UNAVAILABLE_REASON: String = "missing vehicle physics model or invalid Mass"
+    const val UNAVAILABLE_REASON: String = "missing vehicle physics model or invalid OBB[].Mass"
 
     /** 低于此无量纲后坐系数的主炮只播放原有动画，不推动物理炮管。 */
     private const val MIN_SLIDE_RECOIL_FACTOR = 0.3f
@@ -92,11 +93,12 @@ object VehiclePhysics {
         if (entity.isRemoved) return false
 
         // The same model drives admission, assembly, input and client animation.
-        val turretProfile = StaticTurretPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
-        val wheeledProfile = WheeledPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
-        val trackedProfile = TrackedPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
-        val shipProfile = ShipPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
-        val airProfile = AirPhysicsPolicy.profileFor(id, data.mass, model, data.physics)
+        val tonnes = data.mass
+        val turretProfile = StaticTurretPhysicsPolicy.profileFor(id, tonnes, model, data.physics)
+        val wheeledProfile = WheeledPhysicsPolicy.profileFor(id, tonnes, model, data.physics)
+        val trackedProfile = TrackedPhysicsPolicy.profileFor(id, tonnes, model, data.physics)
+        val shipProfile = ShipPhysicsPolicy.profileFor(id, tonnes, model, data.physics)
+        val airProfile = AirPhysicsPolicy.profileFor(id, tonnes, model, data.physics)
         val initialRotation = rootRotation(entity)
         val session: VehicleBody
         val vehicleId: String
@@ -266,23 +268,8 @@ object VehiclePhysics {
     /** 为空中载具解析机身复合盒体（跳过动态同步触手/附属骨骼）与 6-DOF 气动/浮空规格。 */
     private fun planAirAssembly(entity: VehicleEntity, profile: AirPhysicsProfile): NativeAirPlan? {
         val data = entity.computed()
-        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
         val hullBoxes = ArrayList<NativeHullBox>()
-        for (info in data.obb) {
-            val bone = info.bone?.takeIf { it.isNotBlank() } ?: continue
-            if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
-            val cubes = bindBoxes(entity, bone) ?: continue
-            hullBoxes.addAll(cubes)
-        }
-        if (hullBoxes.isEmpty()) {
-            val hw = (entity.bbWidth.toDouble() * 0.5).coerceIn(0.35, 32.0)
-            val hh = (entity.bbHeight.toDouble() * 0.5).coerceIn(0.35, 32.0)
-            hullBoxes += NativeHullBox(
-                center = org.joml.Vector3d(0.0, hh, 0.0),
-                halfExtents = org.joml.Vector3d(hw, hh, hw),
-                rotation = org.joml.Quaterniond(),
-            )
-        }
+        if (!collectBoxes(entity, emptyList(), hullBoxes)) return null
         return NativeAirPlan.build(
             profile = profile,
             data = data,
@@ -327,61 +314,14 @@ object VehiclePhysics {
             barrelBoxMap[prep.runtime.def.id] = ArrayList()
         }
 
-        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
-        val matchOrder = turretPreps.asReversed()
-        for (info in data.obb) {
-            val bone = info.bone?.takeIf { it.isNotBlank() } ?: continue
-            if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
-            val cubes = bindBoxes(entity, bone) ?: continue
-            var assigned = false
-            for (prep in matchOrder) {
-                val pitchBone = prep.runtime.def.pitchBone.takeIf { it.isNotBlank() }
-                if (pitchBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(pitchBone))) {
-                    barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                    assigned = true
-                    break
-                }
-            }
-            if (!assigned) {
-                for (prep in matchOrder) {
-                    val yawBone = prep.runtime.def.yawBone.takeIf { it.isNotBlank() }
-                    if (yawBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(yawBone))) {
-                        if (bone.contains("barrel", ignoreCase = true)) {
-                            barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                        } else {
-                            turretBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                        }
-                        assigned = true
-                        break
-                    }
-                }
-            }
-            if (!assigned) {
-                if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET) {
-                    val explicitId = info.turretId?.takeIf { it in turretBoxMap } ?: mainTurret?.def?.id
-                    if (explicitId != null && explicitId in turretBoxMap) {
-                        if (bone.contains("barrel", ignoreCase = true)) {
-                            barrelBoxMap[explicitId]!!.addAll(cubes)
-                        } else {
-                            turretBoxMap[explicitId]!!.addAll(cubes)
-                        }
-                    } else {
-                        hullBoxes.addAll(cubes)
-                    }
-                } else {
-                    hullBoxes.addAll(cubes)
-                }
-            }
-        }
+        if (!collectBoxes(entity, turretPreps.map { it.runtime }, hullBoxes, turretBoxMap, barrelBoxMap,
+                skipWheels = false)) return null
         if (hullBoxes.isEmpty()) return null
 
         val turretPlans = LinkedHashMap<String, Pair<NativeHullPlan, NativeHullPlan>>(turretPreps.size)
         var totalMountedMassKg = 0f
         for (prep in turretPreps) {
             val id = prep.runtime.def.id
-            val defaults = (profile.massKg * ShipPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION) to
-                (profile.massKg * ShipPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION)
-            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaults.first, defaults.second) ?: defaults
             val tBoxes = turretBoxMap[id]!!.ifEmpty {
                 listOf(
                     NativeHullBox(
@@ -400,10 +340,10 @@ object VehiclePhysics {
                     ),
                 )
             }
-            val tPlan = NativeHullPlan.fromBindBoxes(tBoxes, tMass) ?: return null
-            val bPlan = NativeHullPlan.fromBindBoxes(bBoxes, bMass) ?: return null
+            val tPlan = tBoxes.jointPlan(data.obb, "Turret:$id") ?: return null
+            val bPlan = bBoxes.jointPlan(data.obb, "Barrel:$id") ?: return null
             turretPlans[id] = tPlan to bPlan
-            totalMountedMassKg += tMass + bMass
+            totalMountedMassKg += tPlan.massKg + bPlan.massKg
         }
 
         val comOff = data.physics.centerOfMassOffset
@@ -495,98 +435,11 @@ object VehiclePhysics {
             barrelBoxMap[prep.runtime.def.id] = ArrayList()
         }
 
-        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
-        val matchOrder = turretPreps.asReversed()
-        for (info in data.obb) {
-            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
-                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT
-            ) continue
-            val bone = info.bone
-            if (bone != null) {
-                if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
-                val cubes = bindBoxes(entity, bone) ?: continue
-                var assigned = false
-                for (prep in matchOrder) {
-                    val pitchBone = prep.runtime.def.pitchBone.takeIf { it.isNotBlank() }
-                    if (pitchBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(pitchBone))) {
-                        barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                        assigned = true
-                        break
-                    }
-                }
-                if (!assigned) {
-                    for (prep in matchOrder) {
-                        val yawBone = prep.runtime.def.yawBone.takeIf { it.isNotBlank() }
-                        if (yawBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(yawBone))) {
-                            if (bone.contains("barrel", ignoreCase = true)) {
-                                barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                            } else {
-                                turretBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                            }
-                            assigned = true
-                            break
-                        }
-                    }
-                }
-                if (!assigned) {
-                    if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET) {
-                        val explicitId = info.turretId?.takeIf { it in turretBoxMap } ?: mainTurret?.def?.id
-                        if (explicitId != null && explicitId in turretBoxMap) {
-                            if (bone.contains("barrel", ignoreCase = true)) {
-                                barrelBoxMap[explicitId]!!.addAll(cubes)
-                            } else {
-                                turretBoxMap[explicitId]!!.addAll(cubes)
-                            }
-                        } else {
-                            hullBoxes.addAll(cubes)
-                        }
-                    } else {
-                        hullBoxes.addAll(cubes)
-                    }
-                }
-                continue
-            }
-            val half = info.size
-            val pos = info.position
-            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
-                !pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
-                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
-            ) continue
-            val rot = org.joml.Quaterniond()
-                .rotateY(Math.toRadians(info.customRotate.y.toDouble()))
-                .rotateX(Math.toRadians(info.customRotate.x.toDouble()))
-                .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
-                .normalize()
-            val tr = info.transform?.trim()
-            val primaryPrep = turretPreps.firstOrNull { it.isPrimary }
-            when {
-                primaryPrep != null && tr != null && tr.startsWith("Barrel", ignoreCase = true) -> {
-                    barrelBoxMap[primaryPrep.runtime.def.id]!! += NativeHullBox(
-                        center = org.joml.Vector3d(primaryPrep.pitchPivot.x + pos.x, primaryPrep.pitchPivot.y + pos.y, primaryPrep.pitchPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                primaryPrep != null && tr != null && tr.startsWith("Turret", ignoreCase = true) -> {
-                    turretBoxMap[primaryPrep.runtime.def.id]!! += NativeHullBox(
-                        center = org.joml.Vector3d(primaryPrep.yawPivot.x + pos.x, primaryPrep.yawPivot.y + pos.y, primaryPrep.yawPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                else -> {
-                    hullBoxes += NativeHullBox(
-                        center = org.joml.Vector3d(pos.x, pos.y, pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-            }
-        }
+        if (!collectBoxes(entity, turretPreps.map { it.runtime }, hullBoxes, turretBoxMap, barrelBoxMap,
+                skipWheels = true)) return null
         if (hullBoxes.isEmpty()) return null
 
         val turretPlansById = LinkedHashMap<String, Pair<NativeHullPlan, NativeHullPlan>>(turretPreps.size)
-        var reservedExtraMassKg = 0f
         val additionalMassPoints = ArrayList<Pair<org.joml.Vector3d, Float>>(turretPreps.size * 2)
         for (prep in turretPreps) {
             val id = prep.runtime.def.id
@@ -608,17 +461,9 @@ object VehiclePhysics {
                     rotation = org.joml.Quaterniond(),
                 )
             }
-            val defaults = if (prep.isPrimary) {
-                (profile.massKg * TrackedPhysicsPolicy.PRIMARY_TURRET_MASS_FRACTION) to
-                    (profile.massKg * TrackedPhysicsPolicy.PRIMARY_BARREL_MASS_FRACTION)
-            } else {
-                TrackedPhysicsPolicy.resolveSecondaryTurretMassesKg(profile.massKg)
-            }
-            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaults.first, defaults.second) ?: defaults
-            val tPlan = NativeHullPlan.fromBindBoxes(tBoxes, tMass) ?: return null
-            val bPlan = NativeHullPlan.fromBindBoxes(bBoxes, bMass) ?: return null
+            val tPlan = tBoxes.jointPlan(data.obb, "Turret:$id") ?: return null
+            val bPlan = bBoxes.jointPlan(data.obb, "Barrel:$id") ?: return null
             turretPlansById[id] = tPlan to bPlan
-            reservedExtraMassKg += tMass + bMass
             additionalMassPoints += tPlan.massCenter to tPlan.massKg
             additionalMassPoints += bPlan.massCenter to bPlan.massKg
         }
@@ -685,27 +530,15 @@ object VehiclePhysics {
         val rightBones = extractSideBones(trackedDef.right, com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.RIGHT)
             ?: return null
 
-        val co = trackedDef.chassisOrigin
-        val comOffset = data.physics.centerOfMassOffset
-        val referenceRoot = if (co.x.isFinite() && co.y.isFinite() && co.z.isFinite() && co.lengthSqr() > 1e-6) {
-            org.joml.Vector3d(co.x, co.y, co.z)
-        } else {
-            org.joml.Vector3d(
-                comOffset.x,
-                entity.bbHeight.toDouble() * 0.45 + comOffset.y,
-                comOffset.z,
-            )
-        }
         val trackedPlan = NativeTrackedPlan.build(
             profile = profile,
             trackedDef = trackedDef,
             hullBoxes = hullBoxes,
             leftBones = leftBones,
             rightBones = rightBones,
-            referenceRoot = referenceRoot,
+            wheelMasses = data.obb.trackMassesKg(trackedDef),
             settings = data.physics,
             engineInfo = data.engineInfo,
-            reservedExtraMassKg = reservedExtraMassKg,
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
 
@@ -828,96 +661,8 @@ object VehiclePhysics {
             barrelBoxMap[prep.runtime.def.id] = ArrayList()
         }
 
-        // 跳过同步动画伸缩件（如 FH-77BW 驻锄 `hoe`）的静态接地 OBB，避免行驶时绑定态接地盒体拖刮地面。
-        val syncedBones = data.syncedBones.map { it.trim() }.filter { it.isNotEmpty() }
-        // 子炮塔优先匹配，保证嵌套炮塔下的 OBB 不会误归父炮塔。
-        val matchOrder = turretPreps.asReversed()
-
-        for (info in data.obb) {
-            if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
-                info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT
-            ) continue
-            val bone = info.bone
-            if (bone != null) {
-                if (syncedBones.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, syncedBones)) continue
-                val cubes = bindBoxes(entity, bone) ?: continue
-                var assigned = false
-                // 优先按骨骼子树归属到对应炮塔的俯仰炮械或偏航炮塔。
-                for (prep in matchOrder) {
-                    val pitchBone = prep.runtime.def.pitchBone.takeIf { it.isNotBlank() }
-                    if (pitchBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(pitchBone))) {
-                        barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                        assigned = true
-                        break
-                    }
-                }
-                if (!assigned) {
-                    for (prep in matchOrder) {
-                        val yawBone = prep.runtime.def.yawBone.takeIf { it.isNotBlank() }
-                        if (yawBone != null && entity.boneRuntime.isBoneUnder(bone, listOf(yawBone))) {
-                            if (bone.contains("barrel", ignoreCase = true)) {
-                                barrelBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                            } else {
-                                turretBoxMap[prep.runtime.def.id]!!.addAll(cubes)
-                            }
-                            assigned = true
-                            break
-                        }
-                    }
-                }
-                if (!assigned) {
-                    val explicitTurretId = info.turretId?.trim()?.takeIf { it.isNotEmpty() }
-                    val explicitMatch = explicitTurretId?.let { id -> turretPreps.firstOrNull { it.runtime.def.id == id } }
-                        ?: if (info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET) turretPreps.firstOrNull { it.isPrimary } else null
-                    if (explicitMatch != null) {
-                        if (bone.contains("barrel", ignoreCase = true)) {
-                            barrelBoxMap[explicitMatch.runtime.def.id]!!.addAll(cubes)
-                        } else {
-                            turretBoxMap[explicitMatch.runtime.def.id]!!.addAll(cubes)
-                        }
-                    } else {
-                        hullBoxes.addAll(cubes)
-                    }
-                }
-                continue
-            }
-            val half = info.size
-            val pos = info.position
-            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
-                !pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
-                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
-            ) continue
-            val rot = org.joml.Quaterniond()
-                .rotateY(Math.toRadians(info.customRotate.y.toDouble()))
-                .rotateX(Math.toRadians(info.customRotate.x.toDouble()))
-                .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
-                .normalize()
-            val tr = info.transform?.trim()
-            val primaryPrep = turretPreps.firstOrNull { it.isPrimary }
-            when {
-                primaryPrep != null && tr != null && tr.startsWith("Barrel", ignoreCase = true) -> {
-                    barrelBoxMap[primaryPrep.runtime.def.id]!! += NativeHullBox(
-                        center = org.joml.Vector3d(primaryPrep.pitchPivot.x + pos.x, primaryPrep.pitchPivot.y + pos.y, primaryPrep.pitchPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                primaryPrep != null && tr != null && tr.startsWith("Turret", ignoreCase = true) -> {
-                    turretBoxMap[primaryPrep.runtime.def.id]!! += NativeHullBox(
-                        center = org.joml.Vector3d(primaryPrep.yawPivot.x + pos.x, primaryPrep.yawPivot.y + pos.y, primaryPrep.yawPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                else -> {
-                    hullBoxes += NativeHullBox(
-                        center = org.joml.Vector3d(pos.x, pos.y, pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-            }
-        }
+        if (!collectBoxes(entity, turretPreps.map { it.runtime }, hullBoxes, turretBoxMap, barrelBoxMap,
+                skipWheels = true)) return null
         if (hullBoxes.isEmpty()) {
             // 无显式 OBB 的轮式载具（如载具组装台）：回退至 Physics.FallbackHullSize/Center 或实体兜底盒。
             val entityFallback = entity.getFallbackHullBox()
@@ -968,36 +713,21 @@ object VehiclePhysics {
         )
 
         val builtShapes = ArrayList<BuiltTurretShapes>(turretPreps.size)
-        var reservedTurretMassKg = 0f
         val additionalMassPoints = ArrayList<Pair<org.joml.Vector3d, Float>>(turretPreps.size * 2)
         for (prep in turretPreps) {
             val id = prep.runtime.def.id
-            val defaultTurret = profile.massKg * if (prep.isPrimary) {
-                WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
-            } else {
-                WheeledPhysicsPolicy.SECONDARY_TURRET_MASS_FRACTION
-            }
-            val defaultBarrel = profile.massKg * if (prep.isPrimary) {
-                WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
-            } else {
-                WheeledPhysicsPolicy.SECONDARY_BARREL_MASS_FRACTION
-            }
-            val (tMass, bMass) = data.physics.mounts[id]?.massesKg(defaultTurret, defaultBarrel)
-                ?: (defaultTurret to defaultBarrel)
-            val tPlan = NativeHullPlan.fromBindBoxes(turretBoxMap[id]!!, tMass) ?: return null
-            val bPlan = NativeHullPlan.fromBindBoxes(barrelBoxMap[id]!!, bMass) ?: return null
-            reservedTurretMassKg += tMass + bMass
+            val tPlan = turretBoxMap.getValue(id).jointPlan(data.obb, "Turret:$id") ?: return null
+            val bPlan = barrelBoxMap.getValue(id).jointPlan(data.obb, "Barrel:$id") ?: return null
             additionalMassPoints += tPlan.massCenter to tPlan.massKg
             additionalMassPoints += bPlan.massCenter to bPlan.massKg
             builtShapes += BuiltTurretShapes(prep, tPlan, bPlan)
         }
 
-        val fallbackOrigin = Vec3(0.0, entity.bbHeight.toDouble() * 0.5, 0.0)
+        val hull = hullBoxes.jointPlan(data.obb, "Hull") ?: return null
         val layoutResult = GroundVehicleLayouts.resolve(
             data = data,
             model = VehiclePhysicsModel.WHEEL_JOINT,
-            referencePoint = null,
-            fallbackOrigin = fallbackOrigin,
+            referencePoint = Vec3.ZERO,
             boneCubes = { bone -> runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull() },
             bonePosition = { bone -> runCatching { entity.boneRuntime.bindPivotData(bone) }.getOrNull() },
         )
@@ -1005,22 +735,20 @@ object VehiclePhysics {
             Mod.LOGGER.error("[SBW physics] {} invalid wheel layout: {}", profile.vehicleId, layoutResult.reason)
             return null
         }
-        val comOffset = data.physics.centerOfMassOffset
-        val referenceRoot = org.joml.Vector3d(
-            fallbackOrigin.x + comOffset.x,
-            fallbackOrigin.y + comOffset.y,
-            fallbackOrigin.z + comOffset.z,
-        )
+        val indexedMasses = data.obb.wheelMassesKg()
         val wheeledPlan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hull.boxes,
             wheelStations = layout.stations,
-            referenceRoot = referenceRoot,
+            referenceRoot = data.physics.hullOffset(),
+            wheelMasses = layout.stations.map { station ->
+                if (data.wheels.isEmpty()) (data.obb[station.sourceIndex].mass * 1000.0).toFloat()
+                else indexedMasses.getOrNull(station.sourceIndex) ?: return null
+            },
             settings = data.physics,
             engineInfo = data.engineInfo,
             defaultMaxForwardSpeedMps = entity.getGroundTargetSpeedMps(false),
             defaultMaxReverseSpeedMps = entity.getGroundTargetSpeedMps(true),
-            reservedExtraMassKg = reservedTurretMassKg,
             additionalMassPoints = additionalMassPoints,
         ) ?: return null
 
@@ -1086,6 +814,75 @@ object VehiclePhysics {
         )
     }
 
+    /** Resolve each bind box once. Hitbox semantics are independent of the rigid body binding. */
+    private fun collectBoxes(
+        entity: VehicleEntity,
+        mounts: List<com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime>,
+        hull: MutableList<NativeHullBox>,
+        turrets: Map<String, MutableList<NativeHullBox>> = emptyMap(),
+        barrels: Map<String, MutableList<NativeHullBox>> = emptyMap(),
+        skipWheels: Boolean = false,
+        skipSynced: Boolean = true,
+    ): Boolean {
+        val data = entity.computed()
+        val synced = data.syncedBones.filter { it.isNotBlank() }
+        for ((index, info) in data.obb.withIndex()) {
+            val key = info.massBody
+            if (info.isBodyReference || key?.startsWith("Wheel:") == true) continue
+            if (skipWheels && (info.part == OBB.Part.WHEEL_LEFT || info.part == OBB.Part.WHEEL_RIGHT)) continue
+            val bone = info.bone?.takeIf { it.isNotBlank() }
+            if (skipSynced && bone != null && synced.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, synced)) {
+                if (info.mass > 0.0) {
+                    Mod.LOGGER.error("[SBW physics] {} OBB[{}] {} excluded by SyncedBones has positive Mass", entity.type, index, bone)
+                    return false
+                }
+                continue
+            }
+            fun under(name: String) = bone != null && name.isNotBlank() &&
+                entity.boneRuntime.isBoneUnder(bone, listOf(name))
+            val transform = info.transform.orEmpty()
+            val mount = key?.substringAfter(':', "")?.let { id -> mounts.firstOrNull { it.def.id == id } }
+                ?: mounts.asReversed().firstOrNull { under(it.def.pitchBone) || under(it.def.yawBone) }
+                ?: mounts.firstOrNull { it.def.id == info.turretId }
+                ?: entity.mainTurretRuntime()?.takeIf { it in mounts }
+            val pitch = transform.startsWith("Barrel", true) || bone?.contains("barrel", true) == true ||
+                (mount != null && under(mount.def.pitchBone))
+            val yaw = transform.startsWith("Turret", true) || info.part == OBB.Part.TURRET ||
+                (mount != null && under(mount.def.yawBone))
+            val target = when {
+                key == "Hull" -> hull
+                key?.startsWith("Turret:") == true -> turrets[key.substringAfter(':')] ?: return false
+                key?.startsWith("Barrel:") == true -> barrels[key.substringAfter(':')] ?: return false
+                key != null -> return false
+                mount != null && pitch -> barrels.getValue(mount.def.id)
+                mount != null && yaw -> turrets.getValue(mount.def.id)
+                else -> hull
+            }
+            val boxes = if (bone != null) bindBoxes(entity, bone) else {
+                val half = info.size
+                var pos = info.position
+                if (mount != null && target !== hull) {
+                    pos = pos.add(mount.pivot)
+                    if (target === barrels[mount.def.id]) pos = pos.add(mount.barrelPos ?: Vec3.ZERO)
+                }
+                if (!half.finite() || !pos.finite() || !info.customRotate.finite() ||
+                    minOf(half.x, half.y, half.z) <= 1e-3) null else listOf(
+                    NativeHullBox(org.joml.Vector3d(pos.x, pos.y, pos.z),
+                        org.joml.Vector3d(half.x, half.y, half.z),
+                        org.joml.Quaterniond().rotateYXZ(Math.toRadians(info.customRotate.y),
+                            Math.toRadians(info.customRotate.x), Math.toRadians(info.customRotate.z)))
+                )
+            }
+            if (boxes.isNullOrEmpty()) {
+                if (info.mass == 0.0) continue
+                Mod.LOGGER.error("[SBW physics] {} OBB[{}] missing geometry for {}", entity.type, index, bone)
+                return false
+            }
+            target.addAll(boxes.withMassKg(info.mass * 1000.0))
+        }
+        return true
+    }
+
     private fun bindBoxes(entity: VehicleEntity, bone: String): List<NativeHullBox>? {
         val cubes = runCatching { entity.boneRuntime.bindCubes(bone) }.getOrNull() ?: return null
         return cubes.mapNotNull { cube ->
@@ -1123,7 +920,7 @@ object VehiclePhysics {
             pitchPivot = pitchPivot,
             excludeWheels = false,
             allowFallbackHull = true,
-        )
+        ) ?: return null
         val recoilConfig = profile.recoilConfig
         val trunnionBoxes: List<NativeHullBox>?
         val barrelBoxes: List<NativeHullBox>
@@ -1167,9 +964,7 @@ object VehiclePhysics {
             pitchTurnDegPerTick = turretRuntime.pitchSpeed,
             yawMaxTorqueNm = yawTorqueNm,
             pitchMaxTorqueNm = pitchTorqueNm,
-            turretMassFraction = profile.turretMassFraction,
-            trunnionMassFraction = profile.trunnionMassFraction,
-            barrelMassFraction = profile.barrelMassFraction,
+            centerOffset = entity.computed().physics.hullOffset(),
             recoilBone = recoilConfig?.recoilBone ?: StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
             recoilMaxStrokeM = recoilConfig?.maxStrokeM ?: 0.55f,
             recoilStiffnessNPerM = recoilConfig?.stiffnessNPerM ?: 360_000f,
@@ -1195,82 +990,15 @@ object VehiclePhysics {
         pitchPivot: org.joml.Vector3d?,
         excludeWheels: Boolean,
         allowFallbackHull: Boolean,
-    ): ClassifiedAssemblyBoxes {
+    ): ClassifiedAssemblyBoxes? {
         val hullBoxes = ArrayList<NativeHullBox>()
         val turretBoxes = ArrayList<NativeHullBox>()
         val barrelBoxes = ArrayList<NativeHullBox>()
-
         val data = entity.computed()
-        val yawBone = turretRuntime?.def?.yawBone?.takeIf { it.isNotBlank() }
-        val pitchBone = turretRuntime?.def?.pitchBone?.takeIf { it.isNotBlank() }
-        val yawAncestors = yawBone?.let(::listOf).orEmpty()
-        val pitchAncestors = pitchBone?.let(::listOf).orEmpty()
-
-        for (info in data.obb) {
-            if (excludeWheels && (
-                    info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_LEFT ||
-                        info.part == com.atsuishio.superbwarfare.tools.OBB.Part.WHEEL_RIGHT
-                    )
-            ) continue
-            val bone = info.bone
-            if (bone != null) {
-                val cubes = bindBoxes(entity, bone) ?: continue
-                if (turretRuntime != null) {
-                    val isBarrel = (pitchAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, pitchAncestors)) ||
-                        bone.contains("barrel", ignoreCase = true)
-                    val isTurret = !isBarrel && (
-                        (yawAncestors.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, yawAncestors)) ||
-                            info.part == com.atsuishio.superbwarfare.tools.OBB.Part.TURRET
-                        )
-                    when {
-                        isBarrel -> barrelBoxes.addAll(cubes)
-                        isTurret -> turretBoxes.addAll(cubes)
-                        else -> hullBoxes.addAll(cubes)
-                    }
-                } else {
-                    hullBoxes.addAll(cubes)
-                }
-                continue
-            }
-
-            // 显式数值 OBB 按变换归入车体、炮塔或炮管刚体。
-            val tr = info.transform?.trim()
-            val half = info.size
-            val pos = info.position
-            if (!half.x.isFinite() || !half.y.isFinite() || !half.z.isFinite() ||
-                !pos.x.isFinite() || !pos.y.isFinite() || !pos.z.isFinite() ||
-                half.x <= 1.0e-3 || half.y <= 1.0e-3 || half.z <= 1.0e-3
-            ) continue
-            val rot = org.joml.Quaterniond()
-                .rotateY(Math.toRadians(info.customRotate.y.toDouble()))
-                .rotateX(Math.toRadians(info.customRotate.x.toDouble()))
-                .rotateZ(Math.toRadians(info.customRotate.z.toDouble()))
-                .normalize()
-            when {
-                pitchPivot != null && tr != null && tr.startsWith("Barrel", ignoreCase = true) -> {
-                    barrelBoxes += NativeHullBox(
-                        center = org.joml.Vector3d(pitchPivot.x + pos.x, pitchPivot.y + pos.y, pitchPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                yawPivot != null && tr != null && tr.startsWith("Turret", ignoreCase = true) -> {
-                    turretBoxes += NativeHullBox(
-                        center = org.joml.Vector3d(yawPivot.x + pos.x, yawPivot.y + pos.y, yawPivot.z + pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-                else -> {
-                    hullBoxes += NativeHullBox(
-                        center = org.joml.Vector3d(pos.x, pos.y, pos.z),
-                        halfExtents = org.joml.Vector3d(half.x, half.y, half.z),
-                        rotation = rot,
-                    )
-                }
-            }
-        }
-
+        val id = turretRuntime?.def?.id ?: return null
+        if (!collectBoxes(entity, listOf(turretRuntime), hullBoxes,
+                mapOf(id to turretBoxes), mapOf(id to barrelBoxes), skipWheels = excludeWheels,
+                skipSynced = false)) return null
         if (hullBoxes.isEmpty() && allowFallbackHull && yawPivot != null) {
             val fbSize = data.physics.fallbackHullSize
             val fbCenter = data.physics.fallbackHullCenter
@@ -1312,7 +1040,10 @@ object VehiclePhysics {
                 rotation = org.joml.Quaterniond(),
             )
         }
-        return ClassifiedAssemblyBoxes(hullBoxes, turretBoxes, barrelBoxes)
+        val turret = turretBoxes.jointPlan(data.obb, "Turret:$id") ?: return null
+        val barrel = barrelBoxes.jointPlan(data.obb, "Barrel:$id") ?: return null
+        val hull = hullBoxes.jointPlan(data.obb, "Hull") ?: return null
+        return ClassifiedAssemblyBoxes(hull.boxes, turret.boxes, barrel.boxes)
     }
 
     /** 与既有载具/OBB 代码共用的根朝向约定。 */
@@ -1331,8 +1062,16 @@ object VehiclePhysics {
         if (server) {
             val id = VehicleData.getRegistryId(entity.type)
             if (reportedTypes.add(id)) {
+                if (entity is VehicleEntity) {
+                    entity.computed().obb.forEachIndexed { i, obb ->
+                        if (!obb.mass.isFinite() || obb.mass < 0.0) {
+                            Mod.LOGGER.error("[SBW physics] {} OBB[{}] ({}) requires a finite non-negative Mass",
+                                id, i, obb.bone ?: obb.massBody)
+                        }
+                    }
+                }
                 Mod.LOGGER.warn(
-                    "[SBW physics] {} is unavailable: {}. Check EngineType, Physics.Model and Mass in the vehicle JSON.",
+                    "[SBW physics] {} is unavailable: {}. Check EngineType, Physics.Model and OBB[].Mass in the vehicle JSON.",
                     id,
                     UNAVAILABLE_REASON,
                 )

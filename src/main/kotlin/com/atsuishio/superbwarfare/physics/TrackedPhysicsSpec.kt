@@ -19,23 +19,9 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 internal object TrackedPhysicsPolicy : NativePhysicsPolicy<TrackedPhysicsProfile>({ it == VehiclePhysicsModel.TRACK_RUN }) {
-    const val PRIMARY_TURRET_MASS_FRACTION: Float = 0.12f
-    const val PRIMARY_BARREL_MASS_FRACTION: Float = 0.02f
-    const val SECONDARY_TURRET_MASS_FRACTION: Float = 0.01f
-    const val SECONDARY_BARREL_MASS_FRACTION: Float = 0.005f
-    const val MAX_SECONDARY_TURRET_MASS_KG: Float = 350f
-    const val MAX_SECONDARY_BARREL_MASS_KG: Float = 150f
-
     override fun build(
         id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
     ) = TrackedPhysicsProfile(id, massKg, settings.stepHeightM ?: TrackedPhysicsProfile.DEFAULT_STEP_HEIGHT_M)
-
-    /** 计算副炮塔/遥控武器站/近防模块的偏航座与俯仰械质量，避免重型主战坦克上轻型顶置武器站质量过大干扰主炮塔。 */
-    fun resolveSecondaryTurretMassesKg(vehicleMassKg: Float): Pair<Float, Float> {
-        val tMass = (vehicleMassKg * SECONDARY_TURRET_MASS_FRACTION).coerceIn(20f, MAX_SECONDARY_TURRET_MASS_KG)
-        val bMass = (vehicleMassKg * SECONDARY_BARREL_MASS_FRACTION).coerceIn(10f, MAX_SECONDARY_BARREL_MASS_KG)
-        return tMass to bMass
-    }
 
     /** 按装甲炮塔/炮械质量与力臂换算旋转伺服力矩上限（N·m）。 */
     fun resolveMountedTurretServoTorquesNm(
@@ -149,7 +135,6 @@ internal data class NativeTrackedPlan(
     val totalMassKg: Float get() = hull.massKg + allWheels.sumOf { it.massKg.toDouble() }.toFloat()
 
     companion object {
-        private const val MAX_WHEEL_MASS_SHARE = 0.28f
         private const val DEFAULT_HULL_FRICTION = 0.65f
         private const val DEFAULT_THICKNESS_M = 0.08
         private const val DEFAULT_WIDTH_M = 0.45
@@ -160,14 +145,12 @@ internal data class NativeTrackedPlan(
             hullBoxes: List<NativeHullBox>,
             leftBones: TrackedSideBoneInputs,
             rightBones: TrackedSideBoneInputs,
-            referenceRoot: Vector3d,
+            wheelMasses: List<Float>,
             settings: VehiclePhysicsSettings = VehiclePhysicsSettings(),
             engineInfo: JsonObject = JsonObject(emptyMap()),
-            reservedExtraMassKg: Float = 0f,
             additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
         ): NativeTrackedPlan? {
-            if (hullBoxes.isEmpty() || !referenceRoot.isFinite) return null
-            if (!reservedExtraMassKg.isFinite() || reservedExtraMassKg < 0f) return null
+            if (hullBoxes.isEmpty()) return null
             val gravity = settings.gravity.takeIf { it.isFinite() && it > 0.1 } ?: 9.81
             val renderScale = trackedDef.renderScale.takeIf { it.isFinite() && it > 0.05 } ?: 1.0
 
@@ -180,47 +163,12 @@ internal data class NativeTrackedPlan(
             if (leftBones.wheelPivots.any { !it.isFinite } || rightBones.wheelPivots.any { !it.isFinite }) return null
 
             val totalMassKg = profile.massKg
-            val rawWheelMasses = (leftDef.wheels + rightDef.wheels).map { w ->
-                w.massKg()
-            }
-            val rawWheelSum = rawWheelMasses.sum()
-            val maxAllowedWheelMass = ((totalMassKg - reservedExtraMassKg) * MAX_WHEEL_MASS_SHARE).toDouble()
-                .coerceAtLeast(rawWheelMasses.size * 10.0)
-            val wheelMassScale = if (rawWheelSum > maxAllowedWheelMass && rawWheelSum > 0.0) {
-                maxAllowedWheelMass / rawWheelSum
-            } else 1.0
-            val scaledWheelMasses = rawWheelMasses.map { (it * wheelMassScale).toFloat() }
-            val totalWheelMassKg = scaledWheelMasses.sum()
-            val hullMassKg = totalMassKg - totalWheelMassKg - reservedExtraMassKg
-            if (!(hullMassKg > 0f)) return null
+            if (wheelMasses.size != leftDef.wheels.size + rightDef.wheels.size) return null
+            val hullPlan = NativeHullPlan.fromBindBoxes(hullBoxes, settings.hullOffset()) ?: return null
+            val sprung = hullPlan.sprungMass(additionalMassPoints) ?: return null
+            if (wheelMasses.any { !it.isFinite() || it <= 0f } ||
+                !massMatches(totalMassKg, sprung.kg.toFloat() + wheelMasses.sum())) return null
 
-            val rawHull = NativeHullPlan.fromBindBoxes(hullBoxes, hullMassKg) ?: return null
-            val hullCom = if (abs(referenceRoot.x - rawHull.massCenter.x) <= rawHull.boundingRadius &&
-                abs(referenceRoot.y - rawHull.massCenter.y) <= rawHull.boundingRadius &&
-                abs(referenceRoot.z - rawHull.massCenter.z) <= rawHull.boundingRadius
-            ) {
-                Vector3d(referenceRoot)
-            } else {
-                Vector3d(rawHull.massCenter)
-            }
-            val hullRadius = rawHull.boxes.maxOfOrNull { it.center.distance(hullCom) + it.halfExtents.length() }
-                ?.takeIf { it.isFinite() && it > 0.0 } ?: return null
-            val hullPlan = rawHull.copy(massCenter = hullCom, massKg = hullMassKg, boundingRadius = hullRadius)
-
-            // 合并车体与所有炮塔/炮管质心，按平面静力平衡分摊到左右全部负重轮。
-            var loadMassSum = hullMassKg.toDouble()
-            var loadWeightedX = hullCom.x * hullMassKg.toDouble()
-            var loadWeightedZ = hullCom.z * hullMassKg.toDouble()
-            for ((pt, m) in additionalMassPoints) {
-                if (pt.isFinite && m.isFinite() && m > 0f) {
-                    val md = m.toDouble()
-                    loadMassSum += md
-                    loadWeightedX += pt.x * md
-                    loadWeightedZ += pt.z * md
-                }
-            }
-            val loadComX = if (loadMassSum > 1.0e-6) loadWeightedX / loadMassSum else hullCom.x
-            val loadComZ = if (loadMassSum > 1.0e-6) loadWeightedZ / loadMassSum else hullCom.z
 
             data class SupportKey(val side: WheelSide, val idx: Int)
             val supportKeys = ArrayList<SupportKey>()
@@ -241,8 +189,9 @@ internal data class NativeTrackedPlan(
             }
             if (supportKeys.size < 4) return null
 
-            val totalWeightN = totalMassKg.toDouble() * gravity
-            val supportLoads = staticWheelLoads(supportPoints, totalWeightN, loadComX, loadComZ)
+            val totalWeightN = sprung.kg * gravity
+            checkSupport(profile.vehicleId, supportPoints, sprung.center.x, sprung.center.z)
+            val supportLoads = staticWheelLoads(supportPoints, totalWeightN, sprung.center.x, sprung.center.z)
             val loadByKey = HashMap<SupportKey, Double>(supportKeys.size)
             for (k in supportKeys.indices) {
                 loadByKey[supportKeys[k]] = supportLoads[k].coerceAtLeast(100.0)
@@ -257,7 +206,7 @@ internal data class NativeTrackedPlan(
                 sideDef = leftDef,
                 trackedDef = trackedDef,
                 pivots = leftBones.wheelPivots,
-                masses = scaledWheelMasses.subList(0, leftDef.wheels.size),
+                masses = wheelMasses.subList(0, leftDef.wheels.size),
                 loadByIndex = { idx -> loadByKey[SupportKey(WheelSide.LEFT, idx)] ?: 0.0 },
                 trackThicknessM = leftThickness,
                 gravity = gravity,
@@ -269,7 +218,7 @@ internal data class NativeTrackedPlan(
                 sideDef = rightDef,
                 trackedDef = trackedDef,
                 pivots = rightBones.wheelPivots,
-                masses = scaledWheelMasses.subList(leftDef.wheels.size, scaledWheelMasses.size),
+                masses = wheelMasses.subList(leftDef.wheels.size, wheelMasses.size),
                 loadByIndex = { idx -> loadByKey[SupportKey(WheelSide.RIGHT, idx)] ?: 0.0 },
                 trackThicknessM = rightThickness,
                 gravity = gravity,

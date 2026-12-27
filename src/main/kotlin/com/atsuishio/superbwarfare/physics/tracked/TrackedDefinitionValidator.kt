@@ -5,8 +5,6 @@ internal object TrackedDefinitionValidator {
     fun validate(definition: TrackedVehicleDefinition) {
         require(definition.model.isNotBlank()) { "Missing tracked model path" }
         require(definition.renderScale in 0.25..4.0) { "RenderScale must be within 0.25..4.0" }
-        val origin = definition.chassisOrigin
-        require(origin.x.isFinite() && origin.y.isFinite() && origin.z.isFinite()) { "Invalid ChassisOrigin" }
         val track = definition.track
         require(track.pitch.isFinite() && track.pitch > 0.001) { "Invalid Track.Pitch" }
         require(track.pinInset.isFinite() && track.pinInset >= 0.0) { "Invalid Track.PinInset" }
@@ -24,7 +22,6 @@ internal object TrackedDefinitionValidator {
             for (wheel in wheels) {
                 val bone = wheel.bone
                 require(bone.isNotBlank() && bones.add(bone)) { "$side missing or duplicate wheel bone '$bone'" }
-                require(wheel.mass.isFinite() && wheel.mass > 0.0) { "$bone invalid Mass" }
                 require(wheel.radius.isFinite() && wheel.radius > 0.01) { "$bone invalid Radius" }
                 require(wheel.halfWidth.isFinite() && wheel.halfWidth > 0.01) { "$bone invalid HalfWidth" }
             }

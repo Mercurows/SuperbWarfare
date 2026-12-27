@@ -4,83 +4,109 @@
   "OBB": [
     {
       "Bone": "obb_wheel_left",
-      "Part": "WheelLeft"
+      "Part": "WheelLeft",
+      "MassBody": "Hull",
+      "Mass": 0.1222073361
     },
     {
       "Bone": "obb_wheel_right",
-      "Part": "WheelRight"
+      "Part": "WheelRight",
+      "MassBody": "Hull",
+      "Mass": 0.1222073361
     },
     {
       "Bone": "obb_body",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Hull",
+      "Mass": 0.1605853278
     },
     {
       "Bone": "obb_barrel",
-      "Part": "Body"
+      "Part": "Body",
+      "MassBody": "Barrel:main",
+      "Mass": 0.009
     },
     {
       "Bone": "obb_tube_0",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_1",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_2",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_3",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_4",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_5",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_6",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_7",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_8",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_9",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_10",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_tube_11",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_pitch_control",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "MassBody": "Turret:main",
+      "Mass": 0.0285436893
     },
     {
       "Bone": "obb_yaw_control",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "MassBody": "Turret:main",
+      "Mass": 0.0074563107
     },
     {
       "Bone": "obb_hoe_left",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     },
     {
       "Bone": "obb_hoe_right",
-      "Part": "Interactive"
+      "Part": "Interactive",
+      "Mass": 0
     }
   ],
   "Physics": {
@@ -89,7 +115,6 @@
       "Friction": 0.72
     }
   },
-  "Mass": 0.45,
   "KeepChunkLoaded": false,
   "Weapons": {
     "Main": {

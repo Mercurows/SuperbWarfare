@@ -88,7 +88,7 @@ class ShipPhysicsSpecTest {
             bodyPitchRate = 1.0
         }
         val plan = NativeShipPlan.build(
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(70.0),
             centerOfMassOffset = Vector3d(0.0, -0.05, 0.10),
             totalMassKg = 70f,
             mountedMassKg = 0f,
@@ -125,8 +125,7 @@ class ShipPhysicsSpecTest {
                     halfExtents = Vector3d(1.5, 0.7, 3.0),
                     rotation = Quaterniond(),
                 ),
-            ),
-            14_600f,
+            ).withMassKg(14600.0),
         )!!
         val wheels = listOf(
             Vector3d(-1.4, 0.45, 2.2) to 0.45,

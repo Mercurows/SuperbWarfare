@@ -13,27 +13,45 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 15.782751742
     },
     {
       "Part": "Body",
-      "Bone": "obb_gear"
+      "Bone": "obb_gear",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_gear2"
+      "Bone": "obb_gear2",
+      "Mass": 0
     },
     {
       "Part": "Body",
-      "Bone": "obb_gear3"
+      "Bone": "obb_gear3",
+      "Mass": 0
     },
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "Mass": 1.358624129
     },
     {
       "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
+      "Part": "SubEngine",
+      "Mass": 1.358624129
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.5
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.5
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.5
     }
   ],
   "MouseSensitivity": 0.25,
@@ -322,7 +340,6 @@
       "SoundRadius": 8
     }
   },
-  "Mass": 20,
   "AllowFreeCam": true,
   "HasDecoy": true,
   "SmokeDecoy": false,
@@ -415,8 +432,8 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0, -0.158716, 0.614829],
     "Air": {
-      "ReferenceComFoot": [0.0, 1.78, -0.094],
       "MaxPitchRateDegPerS": 55.0,
       "HighSpeedPitchFraction": 0.93
     }

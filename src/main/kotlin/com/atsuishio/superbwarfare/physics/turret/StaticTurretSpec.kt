@@ -91,7 +91,7 @@ object StaticTurretSpecResolver {
             )
         }
 
-        val massKg = authoredMassKg.toDouble().coerceAtLeast(35.0)
+        val massKg = authoredMassKg.toDouble()
         return StaticTurretSpec(
             vehicleId = vehicleId,
             massKg = massKg,

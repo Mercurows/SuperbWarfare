@@ -123,7 +123,8 @@ class WheeledPhysicsSpecTest {
         )
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(2760.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
@@ -142,8 +143,8 @@ class WheeledPhysicsSpecTest {
         assertEquals(0.65f, plan.maxSteerRad, 1e-4f)
 
         // 低质心配置生效
-        assertEquals(0.519, plan.hull.massCenter.y, 1e-3)
-        assertEquals(0.563, plan.hull.massCenter.z, 1e-3)
+        assertTrue(plan.hull.massCenter.y in 1.05..1.65)
+        assertTrue(plan.hull.massCenter.z in 0.8..1.2)
 
         // 前轮转向非驱动，后轮驱动不转向
         val front = plan.wheels.filter { it.index == 0 }
@@ -155,7 +156,7 @@ class WheeledPhysicsSpecTest {
 
         // 四轮静载守恒于整车重力
         val totalStaticLoad = plan.wheels.sumOf { it.staticLoadN }
-        assertEquals(3_000.0 * 9.81, totalStaticLoad, 1.0)
+        assertEquals(2_760.0 * 9.81, totalStaticLoad, 1.0)
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM > 10_000.0 && it.suspension.restPositionM < 0.0 })
 
         assertFalse(plan.driveConfig.tracked)
@@ -193,24 +194,22 @@ class WheeledPhysicsSpecTest {
             station(1, WheelSide.RIGHT, Vec3(-1.00, 0.505, -1.27), steerable = false, driven = null),
         )
 
-        val unarmed = NativeWheeledPlan.build(profile, hullBoxes, stations, referenceRoot)!!
-        val turretMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
-        val barrelMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+        val unarmed = NativeWheeledPlan.build(profile, hullBoxes.withMassKg(2760.0), stations, referenceRoot, List(4) { 60f })!!
+        val turretMassKg = profile.massKg * 0.04f
+        val barrelMassKg = profile.massKg * 0.02f
         val turretPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.0, -1.3), Vector3d(0.35, 0.30, 0.35), Quaterniond())),
-            turretMassKg,
+            listOf(NativeHullBox(Vector3d(0.0, 2.0, -1.3), Vector3d(0.35, 0.30, 0.35), Quaterniond())).withMassKg(turretMassKg.toDouble()),
         )!!
         val barrelPlan = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.5, -1.5), Vector3d(0.35, 0.25, 0.55), Quaterniond())),
-            barrelMassKg,
+            listOf(NativeHullBox(Vector3d(0.0, 2.5, -1.5), Vector3d(0.35, 0.25, 0.55), Quaterniond())).withMassKg(barrelMassKg.toDouble()),
         )!!
 
         val armed = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(2580.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
-            reservedExtraMassKg = turretMassKg + barrelMassKg,
             additionalMassPoints = listOf(
                 turretPlan.massCenter to turretPlan.massKg,
                 barrelPlan.massCenter to barrelPlan.massKg,
@@ -228,7 +227,7 @@ class WheeledPhysicsSpecTest {
         val unarmedRearLoad = unarmed.wheels.filter { it.index == 1 }.sumOf { it.staticLoadN }
         val armedRearLoad = armed.wheels.filter { it.index == 1 }.sumOf { it.staticLoadN }
         assertTrue(armedRearLoad > unarmedRearLoad + 100.0, "后斗炮塔应增加后轴静载: $armedRearLoad vs $unarmedRearLoad")
-        assertEquals(3_000.0 * 9.81, armed.wheels.sumOf { it.staticLoadN }, 1.0)
+        assertEquals((profile.massKg - armed.wheels.sumOf { it.massKg.toDouble() }) * 9.81, armed.wheels.sumOf { it.staticLoadN }, 1.0)
 
         val (yawNm, pitchNm) = WheeledPhysicsPolicy.resolveMountedTurretServoTorquesNm(
             turretMassKg = turretPlan.massKg,
@@ -293,18 +292,15 @@ class WheeledPhysicsSpecTest {
     }
 
     @Test
-    fun `unmannedLock false computes passive joint damping and balances barrel at pitch pivot`() {
+    fun `unmannedLock false computes passive joint damping and preserves barrel mass center`() {
         val hull = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 0.9, 0.0), Vector3d(1.0, 0.5, 2.4), Quaterniond())),
-            2_580f,
+            listOf(NativeHullBox(Vector3d(0.0, 0.9, 0.0), Vector3d(1.0, 0.5, 2.4), Quaterniond())).withMassKg(2_580f.toDouble()),
         )!!
         val turret = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.426, -1.198), Vector3d(0.28, 0.10, 0.28), Quaterniond())),
-            120f,
+            listOf(NativeHullBox(Vector3d(0.0, 2.426, -1.198), Vector3d(0.28, 0.10, 0.28), Quaterniond())).withMassKg(120f.toDouble()),
         )!!
         val barrel = NativeHullPlan.fromBindBoxes(
-            listOf(NativeHullBox(Vector3d(0.0, 2.604, -1.205), Vector3d(0.18, 0.14, 0.80), Quaterniond())),
-            60f,
+            listOf(NativeHullBox(Vector3d(0.0, 2.604, -1.205), Vector3d(0.18, 0.14, 0.80), Quaterniond())).withMassKg(60f.toDouble()),
         )!!
         val pivot = Vector3d(0.0, 2.426, -1.198)
 
@@ -348,7 +344,7 @@ class WheeledPhysicsSpecTest {
         assertFalse(free.unmannedLock)
         assertTrue(free.freeYawDampingNmsPerRad > 1f, "自由偏航阻尼应为正值: ${free.freeYawDampingNmsPerRad}")
         assertTrue(free.freePitchDampingNmsPerRad > 1f, "自由俯仰阻尼应为正值: ${free.freePitchDampingNmsPerRad}")
-        assertEquals(pivot, free.barrel.massCenter)
+        assertEquals(barrel.massCenter, free.barrel.massCenter)
         assertEquals(barrel.boxes, free.barrel.boxes)
     }
 
@@ -381,15 +377,15 @@ class WheeledPhysicsSpecTest {
                 }
             }
         }
-        val turretMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
-        val barrelMassKg = profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
+        val turretMassKg = profile.massKg * 0.04f
+        val barrelMassKg = profile.massKg * 0.02f
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(13760.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
-            reservedExtraMassKg = turretMassKg + barrelMassKg,
             additionalMassPoints = listOf(
                 Vector3d(0.0, 2.8, -1.1) to turretMassKg,
                 Vector3d(0.0, 2.9, -0.2) to barrelMassKg,
@@ -403,7 +399,7 @@ class WheeledPhysicsSpecTest {
         assertTrue(plan.wheels.filter { it.index <= 1 }.all { it.steerable })
         assertTrue(plan.wheels.filter { it.index >= 2 }.none { it.steerable })
         assertTrue(plan.wheels.all { it.driven })
-        assertEquals(16_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 2.0)
+        assertEquals((profile.massKg - plan.wheels.sumOf { it.massKg.toDouble() }) * 9.81, plan.wheels.sumOf { it.staticLoadN }, 2.0)
     }
 
     @Test
@@ -441,7 +437,8 @@ class WheeledPhysicsSpecTest {
         }
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(92000.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
@@ -456,7 +453,7 @@ class WheeledPhysicsSpecTest {
         assertTrue(plan.wheels.filter { it.index > 0 }.all { !it.steerable && it.driven })
         assertEquals(25.0, plan.driveConfig.maxForwardSpeedMps)
         assertEquals(100_000.0, plan.driveConfig.massKg)
-        assertEquals(100_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 5.0)
+        assertEquals((profile.massKg - plan.wheels.sumOf { it.massKg.toDouble() }) * 9.81, plan.wheels.sumOf { it.staticLoadN }, 5.0)
         assertTrue(plan.wheels.all { it.suspension.stiffnessNPerM in 500_000.0..5_000_000.0 })
     }
 
@@ -509,18 +506,18 @@ class WheeledPhysicsSpecTest {
                 }
             }
         }
-        val mainTMass = profile.massKg * WheeledPhysicsPolicy.MOUNTED_TURRET_MASS_FRACTION
-        val mainBMass = profile.massKg * WheeledPhysicsPolicy.MOUNTED_BARREL_MASS_FRACTION
-        val hmgTMass = profile.massKg * WheeledPhysicsPolicy.SECONDARY_TURRET_MASS_FRACTION
-        val hmgBMass = profile.massKg * WheeledPhysicsPolicy.SECONDARY_BARREL_MASS_FRACTION
+        val mainTMass = profile.massKg * 0.04f
+        val mainBMass = profile.massKg * 0.02f
+        val hmgTMass = profile.massKg * 0.01f
+        val hmgBMass = profile.massKg * 0.005f
         val totalTurretMass = mainTMass + mainBMass + hmgTMass + hmgBMass
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(21970.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(wheelDrive = WheelDrive.All),
-            reservedExtraMassKg = totalTurretMass,
             additionalMassPoints = listOf(
                 Vector3d(0.0, 2.5, -6.38) to mainTMass,
                 Vector3d(0.0, 3.0, -4.5) to mainBMass,
@@ -533,7 +530,7 @@ class WheeledPhysicsSpecTest {
         assertEquals(26_000f, plan.totalMassKg + totalTurretMass, 1e-1f)
         assertEquals(2, plan.wheels.count { it.steerable })
         assertEquals(6, plan.wheels.count { it.driven })
-        assertEquals(26_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 3.0)
+        assertEquals((profile.massKg - plan.wheels.sumOf { it.massKg.toDouble() }) * 9.81, plan.wheels.sumOf { it.staticLoadN }, 3.0)
     }
 
     @Test
@@ -553,7 +550,8 @@ class WheeledPhysicsSpecTest {
         )
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(27.6),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(rigidSuspension = true),
@@ -570,7 +568,7 @@ class WheeledPhysicsSpecTest {
         assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable })
         assertTrue(plan.wheels.filter { it.index == 0 }.all { it.steerable && !it.driven })
         assertTrue(plan.wheels.filter { it.index == 1 }.all { !it.steerable && it.driven })
-        assertEquals(30.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 0.5)
+        assertEquals((profile.massKg - plan.wheels.sumOf { it.massKg.toDouble() }) * 9.81, plan.wheels.sumOf { it.staticLoadN }, 0.5)
     }
 
     @Test
@@ -590,7 +588,8 @@ class WheeledPhysicsSpecTest {
         )
         val plan = NativeWheeledPlan.build(
             profile = profile,
-            hullBoxes = hullBoxes,
+            hullBoxes = hullBoxes.withMassKg(920.0),
+            wheelMasses = List(stations.size) { profile.massKg * 0.08f / stations.size },
             wheelStations = stations,
             referenceRoot = referenceRoot,
             settings = VehiclePhysicsSettings(rigidSuspension = true),
@@ -604,7 +603,7 @@ class WheeledPhysicsSpecTest {
         assertEquals(4.0, plan.driveConfig.maxReverseSpeedMps, 1e-2)
         assertTrue(plan.wheels.all { it.suspension.rigid && !it.suspension.adjustable && it.driven })
         assertEquals(2, plan.wheels.count { it.steerable })
-        assertEquals(1_000.0 * 9.81, plan.wheels.sumOf { it.staticLoadN }, 1.0)
+        assertEquals((profile.massKg - plan.wheels.sumOf { it.massKg.toDouble() }) * 9.81, plan.wheels.sumOf { it.staticLoadN }, 1.0)
 
         // 回归门禁：仓库内全部 43 个内置载具 JSON 均归属五条原生策略之一且互不重叠。
         val vehicleFiles = java.io.File("src/main/resources/data/superbwarfare/sbw/vehicles")

@@ -98,6 +98,12 @@ internal object NativeBodyBuilder {
         }
 
         val native = PhysicsRigidBody(compound, part.massKg)
+        // Bullet exposes local diagonal inertia. Preserve the model axes used by joints and render poses.
+        val tensor = part.massBoxes.inertiaAt(centerLocal)
+        val inverse = Vector3f((1.0 / tensor.m00()).toFloat(), (1.0 / tensor.m11()).toFloat(), (1.0 / tensor.m22()).toFloat())
+        require(inverse.x.isFinite() && inverse.y.isFinite() && inverse.z.isFinite() &&
+            minOf(inverse.x, inverse.y, inverse.z) > 0f) { "Invalid OBB inertia for $name" }
+        native.setInverseInertiaLocal(inverse)
         configureCommonRigidBody(native, name, host, tuning)
         val safeRadius = if (minHalfExtent.isFinite() && minHalfExtent > 0.0) {
             minOf(tuning.ccdSweptSphereRadius, (minHalfExtent * 0.5).toFloat().coerceAtLeast(0.01f))

@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.float
 import kotlinx.serialization.json.jsonObject
@@ -57,7 +59,7 @@ class StaticTurretPhysicsSpecTest {
     private fun authoredMassTonnes(vehiclePath: String): Float {
         val path = "/data/superbwarfare/sbw/vehicles/$vehiclePath.json"
         val text = checkNotNull(javaClass.getResourceAsStream(path)).bufferedReader().use { it.readText() }
-        return Json.parseToJsonElement(text).jsonObject.getValue("Mass").jsonPrimitive.float
+        return Json.parseToJsonElement(text).jsonObject.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.double }.toFloat()
     }
 
     @Test
@@ -122,7 +124,7 @@ class StaticTurretPhysicsSpecTest {
             halfExtents = Vector3d(2.0, 0.25, 1.0),
             rotation = Quaterniond(),
         )
-        val plan = NativeHullPlan.fromBindBoxes(listOf(low, high, wide), 61_400f)
+        val plan = NativeHullPlan.fromBindBoxes(listOf(low, high, wide).withMassKg(61400.0))
         assertNotNull(plan)
         // 体积：2、2、4。加权质心 = ((0+0+8)/8, (2+6+4)/8, 0) = (1, 1.5, 0)。
         assertEquals(1.0, plan!!.massCenter.x, 1.0e-9)
@@ -135,30 +137,23 @@ class StaticTurretPhysicsSpecTest {
 
     @Test
     fun hullPlanRejectsEmptyDegenerateOrNonFiniteInput() {
-        assertNull(NativeHullPlan.fromBindBoxes(emptyList(), 61_400f))
+        assertNull(NativeHullPlan.fromBindBoxes(emptyList()))
         val good = NativeHullBox(
             center = Vector3d(0.0, 0.2, 0.0),
             halfExtents = Vector3d(0.8, 0.2, 2.0),
             rotation = Quaterniond(),
         )
-        assertNull(NativeHullPlan.fromBindBoxes(listOf(good), 0f))
-        assertNull(NativeHullPlan.fromBindBoxes(listOf(good), Float.NaN))
-        assertNull(NativeHullPlan.fromBindBoxes(listOf(good), Float.POSITIVE_INFINITY))
+        for (kg in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY))
+            assertNull(NativeHullPlan.fromBindBoxes(listOf(good.copy(massKg = kg))))
 
         val tiny = NativeHullBox(
             center = Vector3d(0.0, 0.2, 0.0),
             halfExtents = Vector3d(0.0001, 0.2, 2.0),
             rotation = Quaterniond(),
         )
-        assertNull(NativeHullPlan.fromBindBoxes(listOf(tiny), 100f))
+        assertNull(NativeHullPlan.fromBindBoxes(listOf(tiny).withMassKg(100.0)))
 
-        // 正常盒体旁的亚毫米薄片会被过滤，只保留可用盒体。
-        val filtered = NativeHullPlan.fromBindBoxes(listOf(good, tiny), 100f)
-        assertNotNull(filtered)
-        assertEquals(1, filtered!!.boxes.size)
-        assertEquals(0.0, filtered.massCenter.x, 1.0e-9)
-        assertEquals(0.2, filtered.massCenter.y, 1.0e-9)
-        assertEquals(0.0, filtered.massCenter.z, 1.0e-9)
+        assertNull(NativeHullPlan.fromBindBoxes(listOf(good, tiny).withMassKg(100.0)))
     }
 
     @Test
@@ -184,10 +179,10 @@ class StaticTurretPhysicsSpecTest {
             rotation = Quaterniond(),
         )
         val plan = NativeTurretMountPlan.fromBindBoxes(
-            hullBoxes = listOf(hullBox),
-            turretBoxes = listOf(turretBox),
-            trunnionBoxes = listOf(trunnionBox),
-            barrelBoxes = listOf(barrelBox),
+            hullBoxes = listOf(hullBox.copy(massKg = 55260.0)),
+            turretBoxes = listOf(turretBox.copy(massKg = 4912.0)),
+            trunnionBoxes = listOf(trunnionBox.copy(massKg = 368.4)),
+            barrelBoxes = listOf(barrelBox.copy(massKg = 859.6)),
             totalMassKg = 61_400f,
             yawPivot = Vector3d(0.0, 1.1, 0.0),
             pitchPivot = Vector3d(0.0, 1.4, 0.8),
@@ -246,10 +241,10 @@ class StaticTurretPhysicsSpecTest {
             rotation = Quaterniond(),
         )
         val plan = NativeTurretMountPlan.fromBindBoxes(
-            hullBoxes = listOf(hullBox),
-            turretBoxes = listOf(turretBox),
+            hullBoxes = listOf(hullBox.copy(massKg = 45.0)),
+            turretBoxes = listOf(turretBox.copy(massKg = 4.0)),
             trunnionBoxes = null,
-            barrelBoxes = listOf(barrelBox),
+            barrelBoxes = listOf(barrelBox.copy(massKg = 1.0)),
             totalMassKg = 50f,
             yawPivot = Vector3d(0.0, 0.0, 0.0),
             pitchPivot = Vector3d(0.0, 0.20, 0.0),
@@ -311,16 +306,16 @@ class StaticTurretPhysicsSpecTest {
             recoilStiffnessNPerM: Float = 360_000f,
             recoilDampingNsPerM: Float = 38_000f,
         ) = NativeTurretMountPlan.fromBindBoxes(
-            hullBoxes = hull, turretBoxes = turret,
-            trunnionBoxes = trunnion, barrelBoxes = barrel, totalMassKg = 61_400f,
+            hullBoxes = hull.withMassKg(55260.0),
+            turretBoxes = turret.withMassKg(61400.0 * turretMassFraction),
+            trunnionBoxes = trunnion.withMassKg(61400.0 * trunnionMassFraction),
+            barrelBoxes = barrel.withMassKg(61400.0 * barrelMassFraction),
+            totalMassKg = 61400f,
             yawPivot = Vector3d(), pitchPivot = Vector3d(0.0, 1.0, 0.0),
             yawRangeDeg = yaw, pitchRangeDeg = pitch,
             initialYawDeg = 0f, initialPitchDeg = 0f,
             yawTurnDegPerTick = yawRate, pitchTurnDegPerTick = 2f,
             yawMaxTorqueNm = 200_000f, pitchMaxTorqueNm = 200_000f,
-            turretMassFraction = turretMassFraction,
-            trunnionMassFraction = trunnionMassFraction,
-            barrelMassFraction = barrelMassFraction,
             recoilBone = recoilBone,
             recoilMaxStrokeM = recoilMaxStrokeM,
             recoilStiffnessNPerM = recoilStiffnessNPerM,

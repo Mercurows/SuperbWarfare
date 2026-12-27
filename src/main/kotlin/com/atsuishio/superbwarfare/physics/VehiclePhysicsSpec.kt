@@ -63,6 +63,7 @@ data class WheelStationSpec(
     /** 来自 `Wheels[*].Suspension` 的单轮内联悬挂调参。 */
     val suspensionOverride: SuspensionPartConfig? = null,
     val driven: Boolean? = null,
+    val sourceIndex: Int = index,
 )
 
 /** Immutable wheel projection sent to the render thread. */

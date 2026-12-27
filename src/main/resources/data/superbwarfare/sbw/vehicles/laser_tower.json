@@ -2,19 +2,24 @@
   "MaxHealth": 100,
   "MaxEnergy": 500000,
   "KeepChunkLoaded": false,
-  "Mass": 0.5,
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "MassBody": "Turret:main",
+      "Mass": 0.04
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 0.45
     },
     {
       "Part": "Body",
-      "Bone": "obb_barrel"
+      "Bone": "obb_barrel",
+      "MassBody": "Barrel:main",
+      "Mass": 0.01
     }
   ],
   "Automation": {

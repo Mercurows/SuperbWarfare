@@ -114,7 +114,7 @@ object ShipPhysicsSpecResolver {
 
         return ShipPhysicsSpec(
             vehicleId = vehicleId,
-            massKg = authoredMassKg.toDouble().coerceAtLeast(25.0),
+            massKg = authoredMassKg.toDouble(),
             gravity = settings.gravity.coerceAtLeast(1.0),
             buoyancyPointsLocal = points,
             designDraftM = designDraft,

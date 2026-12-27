@@ -4,19 +4,23 @@
   "OBB": [
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "Mass": 10.349531299
     },
     {
       "Part": "Body",
-      "Bone": "obb_turret"
+      "Bone": "obb_turret",
+      "Mass": 0.2305657022
     },
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "Mass": 1.1963798101
     },
     {
       "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
+      "Part": "SubEngine",
+      "Mass": 0.2235231887
     }
   ],
   "PassengerRenderScale": 0.75,
@@ -385,7 +389,6 @@
     }
   },
   "EngineSound": "superbwarfare:mi_28_engine",
-  "Mass": 12,
   "AllowFreeCam": true,
   "HasDecoy": true,
   "SmokeDecoy": false,

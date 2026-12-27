@@ -86,7 +86,7 @@ class AirPhysicsSpecTest {
             val raw = Json.parseToJsonElement(
                 File("src/main/resources/data/superbwarfare/sbw/vehicles/${c.shortId}.json").readText(),
             ).jsonObject
-            val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
+            val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
             val rawWheels: JsonArray = raw["Wheels"]!!.jsonArray
             val wheels = rawWheels.map { el ->
@@ -126,12 +126,16 @@ class AirPhysicsSpecTest {
                     rotation = Quaterniond(),
                 ),
             )
+            val gear = raw.getValue("OBB").jsonArray.map { it.jsonObject }
+                .filter { it["MassBody"]?.jsonPrimitive?.content?.startsWith("Wheel:") == true }
+                .map { it.getValue("Mass").jsonPrimitive.content.toFloat() * 1000f }
             val plan = NativeAirPlan.build(
                 profile = profile,
                 engineType = c.engineType,
                 engineInfo = engineInfo,
                 wheels = wheels,
-                hullBoxes = boxes,
+                gearMasses = gear,
+                hullBoxes = boxes.withMassKg((profile.massKg - gear.sum()).toDouble()),
                 fallbackHalfWidth = half.x,
                 fallbackHeight = half.y * 2.0,
                 bonePosition = { name -> syntheticBones[name] },
@@ -164,7 +168,7 @@ class AirPhysicsSpecTest {
             val raw = Json.parseToJsonElement(
                 File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
-            val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
+            val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
             val profile = AirPhysicsPolicy.profileFor("superbwarfare:$shortId", authoredMassT)
             assertNotNull(profile, shortId)
@@ -182,7 +186,7 @@ class AirPhysicsSpecTest {
                 profile = profile,
                 engineType = EngineType.HELICOPTER,
                 engineInfo = engineInfo,
-                hullBoxes = boxes,
+                hullBoxes = boxes.withMassKg(profile.massKg.toDouble()),
                 fallbackHalfWidth = half.x,
                 fallbackHeight = half.y * 2.0,
             )
@@ -196,7 +200,7 @@ class AirPhysicsSpecTest {
     }
 
     @Test
-    fun `native air plan resolves both drones from real json specs with 2kg mass floor`() {
+    fun `native air plan resolves both drones from real json specs with authored mass`() {
         val cases = listOf(
             Triple("drone", EngineType.DRONE, AirCraftKind.DRONE),
             Triple("fpv_drone", EngineType.FPV_DRONE, AirCraftKind.FPV_DRONE),
@@ -205,11 +209,11 @@ class AirPhysicsSpecTest {
             val raw = Json.parseToJsonElement(
                 File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
-            val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
+            val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
             val profile = AirPhysicsPolicy.profileFor("superbwarfare:$shortId", authoredMassT)
             assertNotNull(profile, shortId)
-            assertEquals(2.0f, profile!!.massKg, 1.0e-3f, shortId)
+            assertEquals(0.5f, profile!!.massKg, 1.0e-3f, shortId)
 
             val boxes = listOf(
                 NativeHullBox(
@@ -222,15 +226,15 @@ class AirPhysicsSpecTest {
                 profile = profile,
                 engineType = engineType,
                 engineInfo = engineInfo,
-                hullBoxes = boxes,
+                hullBoxes = boxes.withMassKg(profile.massKg.toDouble()),
                 fallbackHalfWidth = 0.25,
                 fallbackHeight = 0.24,
             )
             assertNotNull(plan, shortId)
             val p = plan!!
             assertEquals(expectedKind, p.airSpec.kind, shortId)
-            assertEquals(2.0f, p.totalMassKg, 1.0e-3f, shortId)
-            assertTrue(p.airSpec.aero.rotorMaxThrustN > 2.0 * 9.81 * 2.5, shortId)
+            assertEquals(0.5f, p.totalMassKg, 1.0e-3f, shortId)
+            assertTrue(p.airSpec.aero.rotorMaxThrustN > p.totalMassKg * 9.81 * 2.5, shortId)
             if (expectedKind == AirCraftKind.DRONE) {
                 assertEquals(30.0, p.airSpec.aero.clampPitchDeg, 1.0e-3, shortId)
                 assertEquals(1.5, p.sprintMultiplier, 1.0e-3, shortId)
@@ -251,7 +255,7 @@ class AirPhysicsSpecTest {
             val raw = Json.parseToJsonElement(
                 File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
-            val authoredMassT = raw["Mass"]!!.jsonPrimitive.floatOrNull!!
+            val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject
             val profile = AirPhysicsPolicy.profileFor("superbwarfare:$shortId", authoredMassT)
             assertNotNull(profile, shortId)
@@ -269,7 +273,7 @@ class AirPhysicsSpecTest {
                 profile = profile,
                 engineType = EngineType.AIRSHIP,
                 engineInfo = engineInfo,
-                hullBoxes = boxes,
+                hullBoxes = boxes.withMassKg(profile.massKg.toDouble()),
                 fallbackHalfWidth = half.x,
                 fallbackHeight = half.y * 2.0,
             )

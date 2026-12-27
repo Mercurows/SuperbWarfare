@@ -1,6 +1,5 @@
 {
   "$schema": "../vehicle.schema.json",
-  "Mass": 1.2,
   "EngineType": "Helicopter",
   "EngineInfo": {
     "EnergyCostRate": 256,
@@ -40,18 +39,9 @@
     }
   },
   "OBB": [
-    {
-      "Part": "Body",
-      "Bone": "obb_body"
-    },
-    {
-      "Bone": "obb_main_engine",
-      "Part": "MainEngine"
-    },
-    {
-      "Bone": "obb_sub_engine",
-      "Part": "SubEngine"
-    }
+    {"Part": "Body", "Bone": "obb_body", "Mass": 1.1586130474},
+    {"Bone": "obb_main_engine", "Part": "MainEngine", "Mass": 0.0302443115},
+    {"Bone": "obb_sub_engine", "Part": "SubEngine", "Mass": 0.0111426411}
   ],
   "Wheels": [
     {

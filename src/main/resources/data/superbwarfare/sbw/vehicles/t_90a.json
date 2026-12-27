@@ -4,29 +4,111 @@
   "OBB": [
     {
       "Part": "WheelLeft",
-      "Bone": "obb_wheel_l"
+      "Bone": "obb_wheel_l",
+      "Mass": 0
     },
     {
       "Part": "WheelRight",
-      "Bone": "obb_wheel_r"
+      "Bone": "obb_wheel_r",
+      "Mass": 0
     },
     {
       "Bone": "obb_engine",
-      "Part": "MainEngine"
+      "Part": "MainEngine",
+      "MassBody": "Hull",
+      "Mass": 1.7221686813
     },
     {
       "Bone": "obb_turret",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Turret:main",
+      "Mass": 5.64
     },
     {
       "Bone": "obb_barrel",
       "Part": "Turret",
-      "Turret": "main"
+      "Turret": "main",
+      "MassBody": "Barrel:main",
+      "Mass": 0.94
     },
     {
       "Part": "Body",
-      "Bone": "obb_body"
+      "Bone": "obb_body",
+      "MassBody": "Hull",
+      "Mass": 29.3178313187
+    },
+    {
+      "MassBody": "Turret:passenger",
+      "Mass": 0.35
+    },
+    {
+      "MassBody": "Barrel:passenger",
+      "Mass": 0.15
+    },
+    {
+      "MassBody": "Wheel:0",
+      "Mass": 0.33
+    },
+    {
+      "MassBody": "Wheel:1",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:2",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:3",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:4",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:5",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:6",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:7",
+      "Mass": 0.33
+    },
+    {
+      "MassBody": "Wheel:8",
+      "Mass": 0.33
+    },
+    {
+      "MassBody": "Wheel:9",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:10",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:11",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:12",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:13",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:14",
+      "Mass": 0.63
+    },
+    {
+      "MassBody": "Wheel:15",
+      "Mass": 0.33
     }
   ],
   "Seats": [
@@ -273,7 +355,6 @@
     "EngineSoundVolume": 0.6
   },
   "HasDecoy": true,
-  "Mass": 47,
   "DamageModifiers": [
     "minecraft:arrow 0",
     "minecraft:trident 0",
@@ -487,6 +568,7 @@
     }
   ],
   "Physics": {
+    "CenterOfMassOffset": [0, -0.287769, 0.234278],
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/t_90a.geo.json",
       "RenderScale": 1.0,
@@ -516,56 +598,48 @@
           {
             "Bone": "wheelL0",
             "Role": "IdlerGuide",
-            "Mass": 0.33,
             "Radius": 0.32,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL1",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL2",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL3",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL4",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL5",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL6",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelL7",
             "Role": "DriveGuide",
-            "Mass": 0.33,
             "Radius": 0.375896,
             "HalfWidth": 0.32
           }
@@ -586,62 +660,53 @@
           {
             "Bone": "wheelR0",
             "Role": "IdlerGuide",
-            "Mass": 0.33,
             "Radius": 0.32,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR1",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR2",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR3",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR4",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR5",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR6",
             "Role": "Support",
-            "Mass": 0.63,
             "Radius": 0.4595,
             "HalfWidth": 0.32
           },
           {
             "Bone": "wheelR7",
             "Role": "DriveGuide",
-            "Mass": 0.33,
             "Radius": 0.375896,
             "HalfWidth": 0.32
           }
         ]
-      },
-      "ChassisOrigin": [0.0, 0.880909, 0.141818]
+      }
     }
   }
 }

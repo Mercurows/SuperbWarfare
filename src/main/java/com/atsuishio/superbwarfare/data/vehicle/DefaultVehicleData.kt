@@ -136,8 +136,15 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("DamageModifiers")
     var damageModifiers: SingleOrList<StringOrObject<DamageModify>> = SingleOrList()
 
-    @SerialName("Mass")
-    var mass: Float = 1f
+    /** Tonnes, derived from the same entries used by the physics assembly. */
+    val mass: Float
+        get() = resolvedMass ?: calculateMass()
+
+    @Transient
+    @kotlinx.serialization.Transient
+    private var resolvedMass: Float? = null
+
+    private fun calculateMass() = obb.sumOf { if (it.mass >= 0.0) it.mass else Double.NaN }.toFloat()
 
     @SerialName("TowPoints")
     var towPoints: List<TowPoint> = emptyList()
@@ -351,6 +358,7 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         this.repairCooldown = max(this.repairCooldown, 0)
         this.maxEnergy = max(this.maxEnergy, 0)
         // In-place: this runs on the shared datapack default, so avoid re-allocating the list.
+        resolvedMass = calculateMass()
         for (info in this.obb) {
             info.limit()
         }
