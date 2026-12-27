@@ -71,7 +71,7 @@ internal inline fun <reified T : ClientPacketPayload> playToClient() {
 internal var registrar: PayloadRegistrar? = null
 
 fun initializeNetwork(event: RegisterPayloadHandlersEvent) {
-    registrar = event.registrar("3")
+    registrar = event.registrar("4")
     registerPayloads()
 }
 

@@ -59,7 +59,7 @@ data class TrackedWheelRenderPose(
     val boneOffsetX: Double = 0.0,
     val boneOffsetY: Double = 0.0,
     val boneOffsetZ: Double = 0.0,
-    /** Native cylinder half-width, metres, for the same-snapshot collision view. */
+    /** Native cylinder half-width, metres, for the belt overlay. */
     val halfWidth: Double = 0.0,
     val qx: Double = 0.0, val qy: Double = 0.0, val qz: Double = 0.0, val qw: Double = 1.0,
 ) {
@@ -211,12 +211,9 @@ data class TrackedRenderState(
     val simulationSeconds: Double = 0.0,
     /** Changes when the assembly is reset, even if the chassis stays in place. */
     val revision: Long = 0L,
-    /** Hull/articulation edges captured atomically with this pose, only for debug subscribers. */
-    val collision: TrackedCollisionDebug.Snapshot? = null,
 ) {
     fun finite(): Boolean = listOf(originX, originY, originZ, renderScale).all(Double::isFinite) &&
-        renderScale > 0.0 && simulationSeconds.isFinite() && left.finite() && right.finite() &&
-        (collision == null || collision.finite() && collision.update == update)
+        renderScale > 0.0 && simulationSeconds.isFinite() && left.finite() && right.finite()
 
     fun side(side: TrackedSide): TrackedSideRenderState = when (side) {
         TrackedSide.LEFT -> left
@@ -236,11 +233,6 @@ data class TrackedRenderState(
             renderScale = target.renderScale,
             left = left.interpolate(target.left, t),
             right = right.interpolate(target.right, t),
-            collision = when {
-                collision == null -> target.collision
-                target.collision == null -> null
-                else -> collision.interpolate(target.collision, t)
-            },
         )
     }
 

@@ -41,9 +41,6 @@ object ControllableCompatHolder {
     fun leftTrigger() = if (isLoaded()) ControllableCompatHolderInner.leftTrigger() else 0f
 
     @JvmStatic
-    fun bulletTerrainDown() = isLoaded() && ControllableCompatHolderInner.bulletTerrainDown()
-
-    @JvmStatic
     fun vehicleSpaceDown() = isLoaded() && ControllableCompatHolderInner.vehicleSpaceDown()
 
     @JvmStatic
