@@ -6,6 +6,8 @@ import com.atsuishio.superbwarfare.data.StringOrObjectFactory
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * 弹射物信息（`Projectile` 字段 / `sbw/launchable` 数据集）。
@@ -27,6 +29,8 @@ data class ProjectileInfo(
     @JvmField
     @SerialName("Type")
     var itemId: String = "superbwarfare:projectile"
+
+    val color: Int? get() = (data?.get("Color") as? JsonPrimitive)?.intOrNull
 
     override fun getId() = itemId
 

@@ -10,8 +10,6 @@ import com.atsuishio.superbwarfare.data.gun.value.AttachmentType
 import com.atsuishio.superbwarfare.init.ModEntities
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.item.gun.GunItem
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
@@ -55,7 +53,7 @@ object MuzzleFlashHelper {
             data.get(GunProp.LASER_EFFECT)?.let { return Vec3.fromRGB24(it.color) }
         } else {
             // Entity beams take their color from the active fire mode's projectile NBT.
-            val color = (projectile.data?.get("Color") as? JsonPrimitive)?.intOrNull
+            val color = projectile.color
             if (color != null && (projectile.itemId == ModEntities.HIGH_ENERGY_LASER.id.toString() ||
                     projectile.itemId == ModEntities.REFORGING_LASER.id.toString())) {
                 return Vec3.fromRGB24(color and 0xFFFFFF)

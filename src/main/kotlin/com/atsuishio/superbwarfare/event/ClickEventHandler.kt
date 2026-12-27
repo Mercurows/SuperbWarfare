@@ -74,10 +74,11 @@ object ClickEventHandler {
         if (continuousTrigger?.request == request) continuousTrigger = null
     }
 
-    private fun releaseContinuous(): Boolean {
+    private fun releaseContinuous(released: Boolean = false): Boolean {
         val trigger = continuousTrigger ?: return false
         continuousTrigger = null
-        if (mc.connection != null) sendPacketToServer(trigger.copy(action = ContinuousFireMessage.Action.STOP))
+        val action = if (released) ContinuousFireMessage.Action.STOP else ContinuousFireMessage.Action.CANCEL
+        if (mc.connection != null) sendPacketToServer(trigger.copy(action = action))
         return true
     }
 
@@ -964,8 +965,20 @@ object ClickEventHandler {
         }
     }
 
+    fun cancelWeaponFire() {
+        ClientEventHandler.holdingFireKey = false
+        ClientEventHandler.holdFireVehicle = false
+        ClientEventHandler.holdingFireKeyTicks = 0
+        ClientEventHandler.holdingFireKeyTicks0 = 0f
+        ClientEventHandler.chargeActive = false
+        ClientEventHandler.chargeProgress = 0.0
+        ClientEventHandler.chargePower = 0.0
+        ClientEventHandler.burstFireAmount = 0
+        if (!releaseContinuous()) handleWeaponFireRelease()
+    }
+
     fun handleWeaponFireRelease() {
-        if (releaseContinuous()) return
+        if (releaseContinuous(true)) return
         val player = localPlayer ?: return
         if (player.isSpectator) return
         releaseMountedTrigger()

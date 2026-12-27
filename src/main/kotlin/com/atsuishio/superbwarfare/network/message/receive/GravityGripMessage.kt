@@ -13,9 +13,9 @@ import net.minecraft.world.phys.Vec3
 data class GravityGripMessage(
     val playerId: Int,
     val request: Int,
-    val vehicleId: Int = -1,
+    val targetId: Int = -1,
     val anchor: SerializedVec3 = Vec3.ZERO,
-    val secondary: Boolean = false,
+    val color: Int = 0xFFFFFF,
 ) : ClientPacketPayload() {
     override fun PayloadContext.handler() = GravityBeam.receive(this@GravityGripMessage)
 }

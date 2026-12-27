@@ -1,0 +1,15 @@
+{
+  "SlotIcon": "superbwarfare:textures/item/repair_tool_icon.png",
+  "Model": {
+    "Animation": "superbwarfare:animations/bedrock/gun/repair_tool.animation.json",
+    "Model": "superbwarfare:models/bedrock/gun/repair_tool.geo.json",
+    "Texture": "superbwarfare:textures/bedrock/gun/repair_tool.png"
+  },
+  "Script": "superbwarfare:scripts/guns/repair_tool.js",
+  "Animation": {
+    "Idle": "animation.repair_tool.idle",
+    "Edit": "animation.repair_tool.edit"
+  },
+  "SprintOffset": [0, 2, 0],
+  "CanZoom": false
+}

@@ -1,0 +1,36 @@
+{
+  "Spread": 0,
+  "RecoilX": 0,
+  "RecoilY": 0,
+  "Weight": 3,
+  "DrawTime": 10,
+  "Projectile": {
+    "Type": "@empty",
+    "Data": {
+      "Color": 11827455
+    }
+  },
+  "DefaultFireMode": "Auto",
+  "GunType": "Special",
+  "ArmPose": "SingleHand",
+  "AvailableFireModes": [
+    "Auto"
+  ],
+  "FireAction": {
+    "Type": "superbwarfare:gravity",
+    "Motion": "Auto",
+    "Target": {
+      "Types": ["PhysicsVehicle", "Living"]
+    },
+    "Impact": {
+      "Enabled": true,
+      "MinSpeed": 0.8,
+      "DamageMultiplier": 4,
+      "MaxDamage": 100
+    }
+  },
+  "RightClickAction": "Modifier",
+  "AmmoType": "Infinity",
+  "AmmoCostPerShoot": 0,
+  "Icon": "superbwarfare:textures/gun_icon/repair_tool_icon.png"
+}

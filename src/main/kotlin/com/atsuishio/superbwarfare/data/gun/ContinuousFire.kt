@@ -9,15 +9,17 @@ import com.atsuishio.superbwarfare.network.message.send.ContinuousFireMessage.Ac
 import com.atsuishio.superbwarfare.tools.sendPacket
 import net.minecraft.server.level.ServerPlayer
 import net.neoforged.neoforge.event.tick.ServerTickEvent
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent
 import net.neoforged.neoforge.event.entity.player.PlayerEvent
 import net.neoforged.neoforge.event.server.ServerStoppingEvent
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 
 interface ContinuousFireAction {
     fun update(modifier: Boolean, scroll: Int)
     fun tick(): Boolean
-    fun stop()
+    fun stop(released: Boolean = false)
 }
 
 @EventBusSubscriber(modid = Mod.MODID)
@@ -82,18 +84,26 @@ object ContinuousFire {
                 session.action.update(message.modifier && data.get(GunProp.RIGHT_CLICK_ACTION) == RightClickAction.MODIFIER,
                     message.scroll.coerceIn(-1, 1))
             }
-            Action.STOP -> sessions.remove(player)?.action?.stop()
+            Action.STOP, Action.CANCEL -> sessions.remove(player)?.let {
+                it.action.stop(message.action == Action.STOP && it.valid(activeGun(player)))
+            }
         }
     }
 
     @SubscribeEvent
     fun tick(event: ServerTickEvent.Post) {
+        GravityImpact.tick()
         if (sessions.isEmpty()) return
         sessions.entries.removeIf { (player, session) ->
             val stop = !session.valid(activeGun(player)) || !session.action.tick()
             if (stop) session.action.stop()
             stop
         }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    fun fall(event: LivingFallEvent) {
+        if (!event.entity.level().isClientSide) GravityImpact.fall(event)
     }
 
     @SubscribeEvent
@@ -106,5 +116,6 @@ object ContinuousFire {
     fun shutdown(event: ServerStoppingEvent) {
         sessions.values.forEach { it.action.stop() }
         sessions.clear()
+        GravityImpact.clear()
     }
 }
