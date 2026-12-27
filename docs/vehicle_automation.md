@@ -96,7 +96,7 @@
 可选的生产代码探针（不会启动世界或服务器）：
 
 ```powershell
-./gradlew -I gradle/probeAutomation.init.gradle probeAutomation
+./gradlew --no-configuration-cache -I gradle/probeAutomation.init.gradle probeAutomation
 ```
 
 探针依赖 `classes`，测试实际序列化默认值/PascalCase/往返、缺失/禁用/缺少 `SeekInfo` 门控、空白/不存在引用、重复控制权、当前数据重校验，以及三套内置配置的真实绑定。它不替代游戏内操作测试：还需验证空手潜行开关与所有者权限、保存/加载、配置器/雷达开关、各控制器独立索敌/射击、乘员接管和炮塔损伤。

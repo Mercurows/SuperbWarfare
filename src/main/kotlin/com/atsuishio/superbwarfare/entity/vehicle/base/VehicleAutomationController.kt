@@ -59,7 +59,7 @@ class VehicleAutomationController internal constructor(
         if (interactive.isEmpty()) return scopes[""]
         val eye = player.getEyePosition(1f)
         val start = OBB.vec3ToVector3d(eye)
-        val end = OBB.vec3ToVector3d(eye.add(player.getViewVector(1f).scale(player.getEntityReach())))
+        val end = OBB.vec3ToVector3d(eye.add(player.getViewVector(1f).scale(player.entityInteractionRange())))
         val hit = AutomationHit.closest(vehicle.getOBBs(), start, end) ?: return null
         return if (hit.part == OBB.Part.INTERACTIVE && !hit.turretId.isNullOrBlank()) scopes[hit.turretId]
         else scopes[""]

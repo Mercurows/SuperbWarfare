@@ -61,8 +61,8 @@ gradle.projectsEvaluated {
     def vertices = []
     def consumer = cl.loadClass('com.mojang.blaze3d.vertex.VertexConsumer')
     def sink = java.lang.reflect.Proxy.newProxyInstance(cl, [consumer] as Class[], { proxy, method, args ->
-        if (method.name == 'vertex') vertices << args.toList().takeRight(3)
-        if (method.name == 'color') vertices.last().addAll(args.toList())
+        if (method.name == 'addVertex') vertices << args.toList().takeRight(3)
+        if (method.name == 'setColor') vertices.last().addAll(args.toList())
         method.returnType == consumer ? proxy : null
     } as java.lang.reflect.InvocationHandler)
     def mesh = sbw('client.renderer.laser.LaserBeamGeometry').newInstance(sink,cl.loadClass('org.joml.Matrix4f').newInstance())

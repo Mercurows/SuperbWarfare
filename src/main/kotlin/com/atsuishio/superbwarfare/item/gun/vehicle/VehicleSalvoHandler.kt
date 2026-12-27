@@ -61,7 +61,7 @@ internal object VehicleSalvoHandler {
         for ((name, extras) in sources) {
             val source = extras.firstOrNull() ?: primary
             val available = if (source.type == AmmoConsumeType.ENERGY) {
-                val fe = data.getEnergyProvider(vehicle).map { it.energyStored }.orElseGet { 0 }
+                val fe = data.getEnergyProvider(vehicle)?.energyStored ?: 0
                 (fe - chargeCost.coerceAtLeast(0)).coerceAtLeast(0) / data.get(GunProp.FUEL_PER_AMMO).coerceAtLeast(1)
             } else source.count(data, vehicle)
             val extraCost = extras.sumOf { it.loadAmount.toLong() }

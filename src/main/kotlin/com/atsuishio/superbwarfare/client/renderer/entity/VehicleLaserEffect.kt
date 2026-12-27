@@ -62,7 +62,7 @@ object VehicleLaserEffect {
         switchWorld(level)
         val source = level.getEntity(shot.vehicleId) as? VehicleEntity ?: return
         if (!shot.effect.enabled || !shot.start.distanceToSqr(shot.end).isFinite()) return
-        val now = level.gameTime + mc.frameTime.toDouble()
+        val now = level.gameTime + mc.timer.getGameTimeDeltaPartialTick(false).toDouble()
         if (shot.effect.mode == "Continuous") {
             val previous = beams.lastOrNull {
                 it.source === source && it.shot.weapon == shot.weapon && it.shot.slot == shot.slot &&

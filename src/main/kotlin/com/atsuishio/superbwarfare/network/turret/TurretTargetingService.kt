@@ -284,7 +284,6 @@ object TurretTargetingService {
         )
     }
 
-    @JvmStatic
     @SubscribeEvent
     fun onServerTick(event: ServerTickEvent.Post) {
         if (this.sessions.isEmpty()) return
