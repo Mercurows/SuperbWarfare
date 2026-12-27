@@ -1,0 +1,107 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 1.2,
+  "EngineType": "Helicopter",
+  "EngineInfo": {
+    "EnergyCostRate": 256,
+    "IdleEnergyCostRate": 30.72,
+    "EngineStartEnergy": 512,
+    "CollectiveRate": 1,
+    "RotationInertia": 1,
+    "PitchSpeed": 1,
+    "YawSpeed": 1,
+    "RollSpeed": 1,
+    "LiftSpeed": 1,
+    "Speed": 1,
+    "EngineStartSound": "superbwarfare:ah_6_engine_start",
+    "EngineStartTicks": 106,
+    "EngineSoundVolume": 1,
+    "HelicopterSounds": {
+      "EngineStart": {
+        "Range": 96,
+        "Volume": 0.65
+      },
+      "EngineIdle": {
+        "Range": 256,
+        "Volume": 0.68
+      },
+      "EngineRun": {
+        "Range": 256,
+        "Volume": 1
+      },
+      "EngineStop": {
+        "Range": 256,
+        "Volume": 0.26
+      },
+      "HeliCrash": {
+        "Range": 256,
+        "Volume": 0.6
+      }
+    }
+  },
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    },
+    {
+      "Bone": "obb_main_engine",
+      "Part": "MainEngine"
+    },
+    {
+      "Bone": "obb_sub_engine",
+      "Part": "SubEngine"
+    }
+  ],
+  "Wheels": [
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 1.406],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, 0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Left",
+      "Role": "Support",
+      "Position": [0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    },
+    {
+      "Side": "Right",
+      "Role": "Support",
+      "Position": [-0.867, 0.08, -0.656],
+      "Radius": 0.08,
+      "Width": 0.08
+    }
+  ],
+  "Physics": {
+    "Model": "Helicopter",
+    "Air": {
+      "MaxSpeedMps": 46
+    },
+    "AirframeFriction": 0.45
+  }
+}

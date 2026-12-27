@@ -111,6 +111,19 @@
       }
     }
   },
+  "Physics": {
+    "Model": "StaticTurret",
+    "StaticTurret": {
+      "YawTorqueNm": 200000,
+      "PitchTorqueNm": 350000,
+      "Recoil": {
+        "Bone": "barrel",
+        "MaxStrokeM": 0.55,
+        "StiffnessNPerM": 360000,
+        "DampingNsPerM": 38000
+      }
+    }
+  },
   "Mass": 61.4,
   "DamageModifiers": [
     "All - 8",

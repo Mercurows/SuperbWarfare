@@ -1,0 +1,28 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 0.05,
+  "EngineType": "AirShip",
+  "EngineInfo": {
+    "Buoyancy": 0.1,
+    "EnergyCostRate": 2,
+    "MaxForwardSpeedRate": 0.5,
+    "MaxBackwardSpeedRate": 0.5,
+    "MaxUpSpeedRate": 0.2,
+    "MaxDownSpeedRate": 0.2,
+    "Increment": 0.7,
+    "Decrement": 0.6,
+    "SteeringSpeed": 2,
+    "EngineSoundVolume": 0.2,
+    "FloatHeight": 0.5
+  },
+  "OBB": [
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
+  "Physics": {
+    "Model": "Airship",
+    "AirframeFriction": 0.45
+  }
+}

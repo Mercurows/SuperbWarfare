@@ -83,6 +83,12 @@
       "Part": "Interactive"
     }
   ],
+  "Physics": {
+    "Model": "StaticTurret",
+    "StaticTurret": {
+      "Friction": 0.72
+    }
+  },
   "Mass": 0.45,
   "KeepChunkLoaded": false,
   "Weapons": {

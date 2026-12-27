@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.tracked.TrackSideDefinition
@@ -16,22 +17,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/**
- * 履带载具的原生 Spark 准入白名单与高层标定策略。
- *
- * 覆盖全部 8 款内置履带载具（BMP-2、Bradley、光棱坦克、T-90A、M1A2、PLZ-05、ZTZ-99A、YX-100），
- * 统一使用独立负重轮/主动轮/诱导轮多体悬挂、差速与原地中心转向、动画履带渲染及组合式主/副炮塔装配。
- */
-internal object TrackedPhysicsPolicy {
-    const val BRADLEY_ID: String = "superbwarfare:bradley"
-    const val BMP_2_ID: String = "superbwarfare:bmp_2"
-    const val PRISM_TANK_ID: String = "superbwarfare:prism_tank"
-    const val T_90A_ID: String = "superbwarfare:t_90a"
-    const val M_1A_2_ID: String = "superbwarfare:m_1a_2"
-    const val PLZ_05_ID: String = "superbwarfare:plz_05"
-    const val ZTZ_99A_ID: String = "superbwarfare:ztz_99a"
-    const val YX_100_ID: String = "superbwarfare:yx_100"
-
+internal object TrackedPhysicsPolicy : NativePhysicsPolicy<TrackedPhysicsProfile>({ it == VehiclePhysicsModel.TRACK_RUN }) {
     const val PRIMARY_TURRET_MASS_FRACTION: Float = 0.12f
     const val PRIMARY_BARREL_MASS_FRACTION: Float = 0.02f
     const val SECONDARY_TURRET_MASS_FRACTION: Float = 0.01f
@@ -39,27 +25,9 @@ internal object TrackedPhysicsPolicy {
     const val MAX_SECONDARY_TURRET_MASS_KG: Float = 350f
     const val MAX_SECONDARY_BARREL_MASS_KG: Float = 150f
 
-    private val ADMITTED_IDS: Set<String> = setOf(
-        BRADLEY_ID,
-        BMP_2_ID,
-        PRISM_TANK_ID,
-        T_90A_ID,
-        M_1A_2_ID,
-        PLZ_05_ID,
-        ZTZ_99A_ID,
-        YX_100_ID,
-    )
-
-    fun admittedIds(): Set<String> = ADMITTED_IDS
-
-    fun admits(registryId: String?): Boolean = registryId != null && registryId in ADMITTED_IDS
-
-    fun profileFor(registryId: String?, authoredMassTonnes: Float): TrackedPhysicsProfile? {
-        if (registryId == null || !admits(registryId)) return null
-        if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
-        val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
-        return TrackedPhysicsProfile(vehicleId = registryId, massKg = massKg)
-    }
+    override fun build(
+        id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
+    ) = TrackedPhysicsProfile(id, massKg, settings.stepHeightM ?: TrackedPhysicsProfile.DEFAULT_STEP_HEIGHT_M)
 
     /** 计算副炮塔/遥控武器站/近防模块的偏航座与俯仰械质量，避免重型主战坦克上轻型顶置武器站质量过大干扰主炮塔。 */
     fun resolveSecondaryTurretMassesKg(vehicleMassKg: Float): Pair<Float, Float> {
@@ -181,7 +149,6 @@ internal data class NativeTrackedPlan(
 
     companion object {
         private const val MAX_WHEEL_MASS_SHARE = 0.28f
-        private const val DEFAULT_TRACK_FRICTION = 1.15f
         private const val DEFAULT_HULL_FRICTION = 0.65f
         private const val DEFAULT_THICKNESS_M = 0.08
         private const val DEFAULT_WIDTH_M = 0.45
@@ -212,7 +179,7 @@ internal data class NativeTrackedPlan(
 
             val totalMassKg = profile.massKg
             val rawWheelMasses = (leftDef.wheels + rightDef.wheels).map { w ->
-                w.mass.takeIf { it.isFinite() && it > 1.0 } ?: 120.0
+                w.massKg()
             }
             val rawWheelSum = rawWheelMasses.sum()
             val maxAllowedWheelMass = ((totalMassKg - reservedExtraMassKg) * MAX_WHEEL_MASS_SHARE).toDouble()
@@ -328,7 +295,7 @@ internal data class NativeTrackedPlan(
 
             val hullFriction = settings.friction.takeIf { it.isFinite() && it >= 0f }
                 ?.coerceAtMost(2.0f) ?: DEFAULT_HULL_FRICTION
-            val trackFriction = DEFAULT_TRACK_FRICTION
+            val trackFriction = settings.trackFriction
             val pivotSpeedMps = (settings.transmission?.pivotSpeedMps?.takeIf { it.isFinite() && it > 0.5 }
                 ?: 4.2).coerceIn(2.0, 9.0)
 

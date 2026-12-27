@@ -30,7 +30,7 @@ import org.joml.Quaternionf
  *
  * 具体子系统能力通过组合挂载：[groundModule]（轮式或履带行走）、[shipModule]（水面浮力与水动力推进）
  * 与 [turretModules]（单炮塔、多炮塔及炮塔叠炮塔/遥控武器站，按父先子后顺序排列）。客户端实例不持有任何
- * Bullet 对象；[CLIENT_VIEW] 仅作为 tick/渲染准入哨兵。
+ * Bullet 对象。
  */
 internal class VehicleBody private constructor(
     val entity: VehicleEntity?,
@@ -507,23 +507,6 @@ internal class VehicleBody private constructor(
         private const val WHEELED_CCD_MOTION_THRESHOLD = 0.25f
         private const val WHEELED_CCD_SWEPT_SPHERE_RADIUS = 0.10f
 
-        /** 非空的客户端 tick/渲染准入哨兵，不持有任何原生状态。 */
-        val CLIENT_VIEW: VehicleBody = VehicleBody(
-            entity = null,
-            ownedLevel = null,
-            vehicleId = "client",
-            massKg = 0f,
-            hullPlan = null,
-            hullTuning = null,
-            groundModule = null,
-            shipModule = null,
-            airModule = null,
-            amphibiousModule = null,
-            turretModules = emptyList(),
-            initialPosition = Vec3.ZERO,
-            initialRotation = Quaternionf(),
-        )
-
         fun turretBodyTuning(friction: Float): RigidBodyTuning = RigidBodyTuning(
             friction = friction,
             restitution = TURRET_BODY_RESTITUTION,
@@ -574,7 +557,7 @@ internal class VehicleBody private constructor(
                 vehicleId = profile.vehicleId,
                 massKg = profile.massKg,
                 hullPlan = mountPlan.hull,
-                hullTuning = tuning,
+                hullTuning = entity.computed().physics.hullTuning(tuning),
                 groundModule = null,
                 shipModule = null,
                 airModule = null,
@@ -603,7 +586,7 @@ internal class VehicleBody private constructor(
                 vehicleId = profile.vehicleId,
                 massKg = profile.massKg,
                 hullPlan = wheeledPlan.hull,
-                hullTuning = wheeledHullTuning(wheeledPlan.hullFriction),
+                hullTuning = entity.computed().physics.hullTuning(wheeledHullTuning(wheeledPlan.hullFriction)),
                 groundModule = ground,
                 shipModule = null,
                 airModule = null,
@@ -632,7 +615,7 @@ internal class VehicleBody private constructor(
                 vehicleId = profile.vehicleId,
                 massKg = profile.massKg,
                 hullPlan = trackedPlan.hull,
-                hullTuning = wheeledHullTuning(trackedPlan.hullFriction),
+                hullTuning = entity.computed().physics.hullTuning(wheeledHullTuning(trackedPlan.hullFriction)),
                 groundModule = ground,
                 shipModule = null,
                 airModule = null,
@@ -658,7 +641,7 @@ internal class VehicleBody private constructor(
             vehicleId = profile.vehicleId,
             massKg = profile.massKg,
             hullPlan = shipPlan.hull,
-            hullTuning = wheeledHullTuning(shipPlan.landFriction),
+            hullTuning = entity.computed().physics.hullTuning(wheeledHullTuning(shipPlan.landFriction)),
             groundModule = null,
             shipModule = ShipDriveModule(shipPlan),
             airModule = null,
@@ -685,7 +668,7 @@ internal class VehicleBody private constructor(
                 vehicleId = profile.vehicleId,
                 massKg = profile.massKg,
                 hullPlan = airPlan.hull,
-                hullTuning = airHullTuning(airPlan.friction),
+                hullTuning = entity.computed().physics.hullTuning(airHullTuning(airPlan.friction)),
                 groundModule = null,
                 shipModule = null,
                 airModule = AirFlightModule(airPlan, landingGear = gearModule),

@@ -1,14 +1,8 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
-import com.atsuishio.superbwarfare.physics.ground.CornerSuspensionDefaults
-import com.atsuishio.superbwarfare.physics.ground.GroundSuspensionResolver
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionConfig
-import com.atsuishio.superbwarfare.physics.ground.GroundTransmissionResolver
-import com.atsuishio.superbwarfare.physics.ground.ResolvedCornerSuspension
-import com.atsuishio.superbwarfare.physics.ground.ResolvedGroundTransmissionSpec
-import com.atsuishio.superbwarfare.physics.ground.SuspensionPartConfig
-import com.atsuishio.superbwarfare.physics.ground.WheelDrive
+import com.atsuishio.superbwarfare.physics.ground.*
 import com.atsuishio.superbwarfare.physics.wheeled.SteeringGeometry
 import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.physics.wheeled.staticWheelLoads
@@ -17,24 +11,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-/**
- * 轮式载具的原生 Spark 准入白名单与材质标定。
- *
- * 已覆盖全部内置轮式载具（民用/武装皮卡、LAV-150/LAV-25/LAV-AD、卡车、FH-77BW、轮椅与载具组装台）。
- */
-internal object WheeledPhysicsPolicy {
-    const val SODAYO_PICK_UP_ID: String = "superbwarfare:sodayo_pick_up"
-    const val SODAYO_PICK_UP_HMG_ID: String = "superbwarfare:sodayo_pick_up_hmg"
-    const val SODAYO_PICK_UP_ROCKET_ID: String = "superbwarfare:sodayo_pick_up_rocket"
-    const val SODAYO_PICK_UP_TOW_ID: String = "superbwarfare:sodayo_pick_up_tow"
-    const val LAV_150_ID: String = "superbwarfare:lav_150"
-    const val LAV_25_ID: String = "superbwarfare:lav_25"
-    const val LAV_AD_ID: String = "superbwarfare:lav_ad"
-    const val TRUCK_ID: String = "superbwarfare:truck"
-    const val FH_77BW_ID: String = "superbwarfare:fh_77bw"
-    const val WHEEL_CHAIR_ID: String = "superbwarfare:wheel_chair"
-    const val VEHICLE_ASSEMBLING_TABLE_ID: String = "superbwarfare:vehicle_assembling_table"
-
+internal object WheeledPhysicsPolicy : NativePhysicsPolicy<WheeledPhysicsProfile>({ it == VehiclePhysicsModel.WHEEL_JOINT }) {
     /** 车载主武器站/主炮塔总成占整车质量的比例（偏航座 4% + 俯仰炮械 2%）。 */
     const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
     const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
@@ -43,38 +20,15 @@ internal object WheeledPhysicsPolicy {
     const val SECONDARY_TURRET_MASS_FRACTION: Float = 0.01f
     const val SECONDARY_BARREL_MASS_FRACTION: Float = 0.005f
 
-    private val ADMITTED_IDS: Set<String> = setOf(
-        SODAYO_PICK_UP_ID,
-        SODAYO_PICK_UP_HMG_ID,
-        SODAYO_PICK_UP_ROCKET_ID,
-        SODAYO_PICK_UP_TOW_ID,
-        LAV_150_ID,
-        LAV_25_ID,
-        LAV_AD_ID,
-        TRUCK_ID,
-        FH_77BW_ID,
-        WHEEL_CHAIR_ID,
-        VEHICLE_ASSEMBLING_TABLE_ID,
+    override fun build(
+        id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
+    ) = WheeledPhysicsProfile(
+        vehicleId = id,
+        massKg = massKg,
+        stepHeightM = settings.stepHeightM ?: if (settings.canJump) WheeledPhysicsProfile.WHEEL_CHAIR_STEP_HEIGHT_M
+            else WheeledPhysicsProfile.DEFAULT_STEP_HEIGHT_M,
+        wheelChair = settings.canJump,
     )
-
-    fun admittedIds(): Set<String> = ADMITTED_IDS
-
-    fun admits(registryId: String?): Boolean = registryId != null && registryId in ADMITTED_IDS
-
-    fun profileFor(registryId: String?, authoredMassTonnes: Float): WheeledPhysicsProfile? {
-        if (registryId == null || !admits(registryId)) return null
-        if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
-        val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
-        return when (registryId) {
-            WHEEL_CHAIR_ID, VEHICLE_ASSEMBLING_TABLE_ID -> WheeledPhysicsProfile(
-                vehicleId = registryId,
-                massKg = massKg,
-                stepHeightM = WheeledPhysicsProfile.WHEEL_CHAIR_STEP_HEIGHT_M,
-                wheelChair = true,
-            )
-            else -> WheeledPhysicsProfile.standard(registryId, massKg)
-        }
-    }
 
     /**
      * 按车载炮塔/炮械刚体质量与力臂换算旋转伺服最大力矩（N·m）。
@@ -117,17 +71,6 @@ internal data class WheeledPhysicsProfile(
     companion object {
         const val DEFAULT_STEP_HEIGHT_M: Float = 2.05f
         const val WHEEL_CHAIR_STEP_HEIGHT_M: Float = 1.05f
-
-        fun standard(vehicleId: String, massKg: Float): WheeledPhysicsProfile? {
-            if (vehicleId.isBlank() || !massKg.isFinite() || massKg <= 0f) return null
-            return WheeledPhysicsProfile(
-                vehicleId = vehicleId,
-                massKg = massKg,
-            )
-        }
-
-        fun sodayoPickUp(massKg: Float): WheeledPhysicsProfile? =
-            standard(WheeledPhysicsPolicy.SODAYO_PICK_UP_ID, massKg)
     }
 }
 

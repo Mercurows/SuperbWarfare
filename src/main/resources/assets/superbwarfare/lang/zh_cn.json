@@ -482,7 +482,7 @@
   "block.superbwarfare.aircraft_catapult": "飞行器弹射装置",
   "block.superbwarfare.catapult_controller": "弹射器控制器",
   "message.superbwarfare.catapult_power": "弹射力度：%1$s",
-  "message.superbwarfare.vehicle_physics_unavailable": "载具物理暂不可用（M0 迁移检查点）",
+  "message.superbwarfare.vehicle_physics_unavailable": "载具物理不可用，请检查载具数据和服务端日志。",
   "block.superbwarfare.superb_item_interface": "卓越物品接口",
   "des.superbwarfare.superb_item_interface": "可快速给指向实体传输物品的全方向漏斗",
   "block.superbwarfare.creative_superb_item_interface": "创造模式卓越物品接口",

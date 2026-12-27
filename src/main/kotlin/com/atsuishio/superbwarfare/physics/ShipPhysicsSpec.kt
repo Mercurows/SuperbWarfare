@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -10,17 +11,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/**
- * 内置水面船舰的原生 Spark 物理准入白名单与高层标定策略。
- */
-internal object ShipPhysicsPolicy {
-    const val TINY_SPEEDBOAT_ID: String = "superbwarfare:tiny_speedboat"
-    const val SPEEDBOAT_ID: String = "superbwarfare:speedboat"
-
-    private val ADMITTED_IDS: Set<String> = setOf(
-        TINY_SPEEDBOAT_ID,
-        SPEEDBOAT_ID,
-    )
+internal object ShipPhysicsPolicy : NativePhysicsPolicy<ShipPhysicsProfile>({ it.isShip }) {
 
     const val DEFAULT_WATER_FRICTION: Float = 0.15f
     const val DEFAULT_LAND_FRICTION: Float = 0.75f
@@ -30,17 +21,9 @@ internal object ShipPhysicsPolicy {
     const val MOUNTED_TURRET_MASS_FRACTION: Float = 0.04f
     const val MOUNTED_BARREL_MASS_FRACTION: Float = 0.02f
 
-    fun admits(vehicleId: String?): Boolean = vehicleId != null && vehicleId in ADMITTED_IDS
-
-    fun profileFor(vehicleId: String?, authoredMassTonnes: Float): ShipPhysicsProfile? {
-        if (vehicleId == null || !admits(vehicleId)) return null
-        val massKg = authoredMassTonnes * 1000f
-        if (!massKg.isFinite() || massKg <= 0f) return null
-        return ShipPhysicsProfile(
-            vehicleId = vehicleId,
-            massKg = massKg,
-        )
-    }
+    override fun build(
+        id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
+    ) = ShipPhysicsProfile(id, massKg, settings.waterFriction, settings.landFriction)
 
     /** 根据整船与炮塔质量缩放船载机枪/武器站伺服力矩上限（N·m）。 */
     fun resolveMountedTurretServoTorquesNm(

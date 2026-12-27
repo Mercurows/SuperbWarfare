@@ -456,6 +456,8 @@
   ],
   "Physics": {
     "Air": {
+      "WreckYawRateRadPerS": -0.35,
+      "WreckRollRateRadPerS": 0.42,
       "ReferenceComFoot": [0.0, 8.219, -3.969]
     }
   }

@@ -4,9 +4,6 @@ import cn.solarmoon.spark_core.api.physicsLevel
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.jme3.bullet.collision.PhysicsCollisionObject
-import java.util.concurrent.ConcurrentHashMap
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
@@ -21,8 +18,10 @@ import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.CustomExplosion
 import com.atsuishio.superbwarfare.tools.ParticleTool
+import com.jme3.bullet.collision.PhysicsCollisionObject
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.core.particles.ParticleOptions
@@ -55,6 +54,7 @@ import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Quaternionf
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
 open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) : Entity(type, level), PhysicsHost {
@@ -199,7 +199,7 @@ open class TurretWreckEntity(type: EntityType<TurretWreckEntity>, level: Level) 
     override fun tick() {
         // M0: turret wreck shells are part of the removed vehicle runtime; never
         // let the legacy free-body fallback run for them.
-        if (VehiclePhysics.begin(this) == null) return
+        if (!VehiclePhysics.begin(this)) return
         super.tick()
     }
 

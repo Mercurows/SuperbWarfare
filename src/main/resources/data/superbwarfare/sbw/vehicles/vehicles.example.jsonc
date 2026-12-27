@@ -19,7 +19,7 @@
   "AllowFreeCam": false,
   // apply default damage modifiers defined in DamageModifier.createDefaultModifier()
   "ApplyDefaultDamageModifiers": true,
-  // Mass, used to calculate crash damage and knockback
+  // Total mass in metric tonnes (including wheels and turrets). Track wheel Mass also uses tonnes.
   "Mass": 20,
   // Damage modifiers, check out DamageModify.java for more info
   "DamageModifiers": [

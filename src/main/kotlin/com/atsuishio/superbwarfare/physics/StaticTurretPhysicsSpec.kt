@@ -1,80 +1,24 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import org.joml.Quaterniond
 import org.joml.Vector3d
 import kotlin.math.abs
 
-/**
- * 固定炮台与牵引火炮的准入规则与原生材质硬编码标定。
- *
- * 采用精确白名单覆盖全部 10 款内置固定炮台/防空塔/牵引炮；其余轮式、履带、空中、
- * 舰船、残骸和附加模组载具仍走明确的拒绝路径，直到各自完成原生接入。
- * 除整车质量读取载具数据、角速度/限位与初始指向读取炮塔数据、碰撞盒读取 OBB/模型外，
- * 其余物理标定暂留在本文件；是否接入数据驱动及字段形态留待仓库所有者决定。
- */
-internal object StaticTurretPhysicsPolicy {
-    const val MK42_ID: String = "superbwarfare:mk_42"
-    const val BL132_ID: String = "superbwarfare:bl_132"
-    const val MLE1934_ID: String = "superbwarfare:mle_1934"
-    const val HPJ11_ID: String = "superbwarfare:hpj_11"
-    const val LASER_TOWER_ID: String = "superbwarfare:laser_tower"
-    const val ANNIHILATOR_ID: String = "superbwarfare:annihilator"
-    const val WAVEFORCE_TOWER_ID: String = "superbwarfare:waveforce_tower"
-    const val TOW_ID: String = "superbwarfare:tow"
-    const val MORTAR_ID: String = "superbwarfare:mortar"
-    const val TYPE63_ID: String = "superbwarfare:type_63"
-
-    const val HULL_BONE: String = "obb_body"
-    const val TURRET_BONE: String = "obb_turret"
-    const val CRADLE_BONE: String = "obb_barrel"
+internal object StaticTurretPhysicsPolicy : NativePhysicsPolicy<StaticTurretPhysicsProfile>({ it.isStaticTurret }) {
     const val RECOIL_RENDER_BONE: String = "barrel"
 
-    private val ADMITTED_IDS: Set<String> = setOf(
-        MK42_ID,
-        BL132_ID,
-        MLE1934_ID,
-        HPJ11_ID,
-        LASER_TOWER_ID,
-        ANNIHILATOR_ID,
-        WAVEFORCE_TOWER_ID,
-        TOW_ID,
-        MORTAR_ID,
-        TYPE63_ID,
-    )
+    override fun build(
+        id: String, massKg: Float, model: VehiclePhysicsModel, settings: VehiclePhysicsSettings,
+    ) = StaticTurretPhysicsProfile(id, massKg, settings.staticTurret)
 
-    fun admittedIds(): Set<String> = ADMITTED_IDS
-
-    fun admits(registryId: String?): Boolean = registryId != null && registryId in ADMITTED_IDS
-
-    /** 仅单管滑动后坐火炮启用独立的耳轴—炮管滑台关节；多管交替或无后坐武器走三刚体两关节。 */
-    fun hasPhysicalRecoilSlide(registryId: String?): Boolean = registryId == MK42_ID
-
-    fun profileFor(registryId: String?, authoredMassTonnes: Float): StaticTurretPhysicsProfile? {
-        if (registryId == null || !admits(registryId)) return null
-        if (!authoredMassTonnes.isFinite() || authoredMassTonnes <= 0f) return null
-        val massKg = VehiclePhysicsUnits.massKg(authoredMassTonnes)
-        return when (registryId) {
-            MK42_ID -> StaticTurretPhysicsProfile.mk42(massKg)
-            TYPE63_ID -> StaticTurretPhysicsProfile.generic(
-                vehicleId = registryId,
-                massKg = massKg,
-                friction = 0.72f,
-            )
-            else -> StaticTurretPhysicsProfile.generic(
-                vehicleId = registryId,
-                massKg = massKg,
-            )
-        }
-    }
+    fun hasPhysicalRecoilSlide(id: String) = admits(id) && VehiclePhysicsRegistry.settingsFor(id).staticTurret.recoil != null
 
     private const val BASE_YAW_TORQUE_PER_KG = 200_000f / 61_400f
     private const val BASE_PITCH_TORQUE_PER_KG = 350_000f / 61_400f
-    private const val MK42_YAW_TORQUE_NM = 200_000f
-    private const val MK42_PITCH_TORQUE_NM = 350_000f
-
-    const val DEFAULT_TURRET_MASS_FRACTION: Float = 0.08f
-    const val DEFAULT_BARREL_ASSEMBLY_MASS_FRACTION: Float = 0.02f
-
     /**
      * 按整车质量与可动件尺度换算偏航/俯仰伺服的最大力矩（N·m）。
      * Mk42 沿用已标定的 200,000 / 350,000 N·m；其余 50 kg～2,774 t 炮台按质量与力臂等比缩放，
@@ -85,27 +29,26 @@ internal object StaticTurretPhysicsPolicy {
         turretReachM: Double,
         barrelReachM: Double,
     ): Pair<Float, Float> {
-        if (profile.vehicleId == MK42_ID) {
-            return MK42_YAW_TORQUE_NM to MK42_PITCH_TORQUE_NM
-        }
         val baseYaw = maxOf(250f, profile.massKg * BASE_YAW_TORQUE_PER_KG)
         val basePitch = maxOf(400f, profile.massKg * BASE_PITCH_TORQUE_PER_KG)
         val turretScale = (turretReachM.coerceAtLeast(0.0) / 2.5).coerceAtLeast(1.0).toFloat()
         val barrelScale = (barrelReachM.coerceAtLeast(0.0) / 2.5).coerceAtLeast(1.0).toFloat()
-        return maxOf(250f, baseYaw * turretScale) to maxOf(400f, basePitch * barrelScale)
+        return (profile.settings.yawTorqueNm ?: maxOf(250f, baseYaw * turretScale)) to
+            (profile.settings.pitchTorqueNm ?: maxOf(400f, basePitch * barrelScale))
     }
 }
 
 /**
  * 独立耳轴—炮管后坐滑台的静态参数配置；为 null 时表示三刚体两关节装配（无滑台）。
  */
-internal data class StaticTurretRecoilConfig(
+@Serializable
+data class StaticTurretRecoilConfig(
     /** 俯仰总成质量中分配给耳轴（非后坐段）的比例，其余归后坐炮管。 */
-    val trunnionShareOfPitchAssembly: Float = 0.30f,
-    val recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
-    val maxStrokeM: Float = 0.55f,
-    val stiffnessNPerM: Float = 360_000f,
-    val dampingNsPerM: Float = 38_000f,
+    @SerialName("TrunnionShareOfPitchAssembly") val trunnionShareOfPitchAssembly: Float = 0.30f,
+    @SerialName("Bone") val recoilBone: String = StaticTurretPhysicsPolicy.RECOIL_RENDER_BONE,
+    @SerialName("MaxStrokeM") val maxStrokeM: Float = 0.55f,
+    @SerialName("StiffnessNPerM") val stiffnessNPerM: Float = 360_000f,
+    @SerialName("DampingNsPerM") val dampingNsPerM: Float = 38_000f,
 ) {
     init {
         require(trunnionShareOfPitchAssembly.isFinite() && trunnionShareOfPitchAssembly > 0f && trunnionShareOfPitchAssembly < 1f)
@@ -123,19 +66,19 @@ internal data class StaticTurretRecoilConfig(
 internal data class StaticTurretPhysicsProfile(
     val vehicleId: String,
     val massKg: Float,
-    val friction: Float = DEFAULT_FRICTION,
-    /** 非空时启用四刚体三关节独立后坐滑台。 */
-    val recoilConfig: StaticTurretRecoilConfig? = null,
+    val settings: StaticTurretSettings,
 ) {
-    val turretMassFraction: Float get() = StaticTurretPhysicsPolicy.DEFAULT_TURRET_MASS_FRACTION
+    val friction get() = settings.friction
+    val recoilConfig get() = settings.recoil
+    val turretMassFraction get() = settings.turretMassFraction
 
     val trunnionMassFraction: Float
         get() = recoilConfig?.let {
-            StaticTurretPhysicsPolicy.DEFAULT_BARREL_ASSEMBLY_MASS_FRACTION * it.trunnionShareOfPitchAssembly
+            settings.barrelMassFraction * it.trunnionShareOfPitchAssembly
         } ?: 0f
 
     val barrelMassFraction: Float
-        get() = StaticTurretPhysicsPolicy.DEFAULT_BARREL_ASSEMBLY_MASS_FRACTION - trunnionMassFraction
+        get() = settings.barrelMassFraction - trunnionMassFraction
 
     val recoilMaxStrokeM: Float get() = recoilConfig?.maxStrokeM ?: 0f
     val recoilStiffnessNPerM: Float get() = recoilConfig?.stiffnessNPerM ?: 0f
@@ -147,35 +90,6 @@ internal data class StaticTurretPhysicsProfile(
         require(friction.isFinite() && friction >= 0f)
     }
 
-    companion object {
-        const val DEFAULT_FRICTION: Float = 1.2f
-
-        fun mk42(massKg: Float): StaticTurretPhysicsProfile? {
-            if (!massKg.isFinite() || massKg <= 0f) return null
-            return StaticTurretPhysicsProfile(
-                vehicleId = StaticTurretPhysicsPolicy.MK42_ID,
-                massKg = massKg,
-                friction = DEFAULT_FRICTION,
-                recoilConfig = StaticTurretRecoilConfig(),
-            )
-        }
-
-        /** 其余固定炮台/防空塔/牵引炮的通用三刚体规格。 */
-        fun generic(
-            vehicleId: String,
-            massKg: Float,
-            friction: Float = DEFAULT_FRICTION,
-        ): StaticTurretPhysicsProfile? {
-            if (vehicleId.isBlank() || !massKg.isFinite() || massKg <= 0f) return null
-            if (!friction.isFinite() || friction < 0f) return null
-            return StaticTurretPhysicsProfile(
-                vehicleId = vehicleId,
-                massKg = massKg,
-                friction = friction,
-                recoilConfig = null,
-            )
-        }
-    }
 }
 
 /** 独立耳轴与滑台计划；仅在四刚体后坐滑台装配中存在。 */

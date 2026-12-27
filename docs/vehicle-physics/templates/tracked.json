@@ -1,0 +1,243 @@
+{
+  "$schema": "../vehicle.schema.json",
+  "Mass": 47,
+  "EngineType": "Track",
+  "EngineInfo": {
+    "Buoyancy": 0,
+    "EnergyCostRate": 128,
+    "IdleEnergyCostRate": 10.24,
+    "EngineStartEnergy": 256,
+    "EngineStartSound": "superbwarfare:t_90a_engine_start",
+    "EngineIdleSound": "superbwarfare:t_90a_engine_idle",
+    "EngineStopSound": "superbwarfare:t_90a_engine_stop",
+    "EngineStartTicks": 27,
+    "EngineSoundVolume": 0.6
+  },
+  "OBB": [
+    {
+      "Part": "WheelLeft",
+      "Bone": "obb_wheel_l"
+    },
+    {
+      "Part": "WheelRight",
+      "Bone": "obb_wheel_r"
+    },
+    {
+      "Bone": "obb_engine",
+      "Part": "MainEngine"
+    },
+    {
+      "Bone": "obb_turret",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Bone": "obb_barrel",
+      "Part": "Turret",
+      "Turret": "main"
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_body"
+    }
+  ],
+  "Turrets": [
+    {
+      "Id": "main",
+      "MaxHealth": 100,
+      "YawBone": "turret",
+      "PitchBone": "barrel",
+      "TurnSpeed": [5.5, 5.5],
+      "BarrelPitchRange": [-5, 20],
+      "HasTurnSounds": true,
+      "CanBurn": true
+    },
+    {
+      "Id": "passenger",
+      "MaxHealth": 100,
+      "TurnSpeed": [15, 15],
+      "BarrelPitchRange": [-10, 66],
+      "YawBone": "passengerWeaponStationYaw",
+      "PitchBone": "passengerWeaponStationPitch",
+      "Parent": "main"
+    }
+  ],
+  "Physics": {
+    "Model": "Tracked",
+    "Tracked": {
+      "Model": "example:models/bedrock/vehicle/scout.geo.json",
+      "RenderScale": 1,
+      "Track": {
+        "Pitch": 0.350636,
+        "PinInset": 0.075763,
+        "LinkCount": 49,
+        "AnimatedBelt": {
+          "RestSagM": 0.03,
+          "MaxSagM": 0.15,
+          "ContactHalfWidthM": 0.4,
+          "CrestContactMarginM": 0.002
+        }
+      },
+      "Left": {
+        "LinkTemplateBone": "trackRotL0",
+        "VisibleBonePrefix": "trackRotL",
+        "Suspension": {
+          "TravelUp": 0.18,
+          "TravelDown": 0.24,
+          "Frequency": 1.8,
+          "CompressionDampingRatio": 0.65,
+          "ReboundDampingRatio": 0.45,
+          "MaxForce": 287000
+        },
+        "Wheels": [
+          {
+            "Bone": "wheelL0",
+            "Role": "IdlerGuide",
+            "Mass": 0.33,
+            "Radius": 0.32,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL1",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL2",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL3",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL4",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL5",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL6",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelL7",
+            "Role": "DriveGuide",
+            "Mass": 0.33,
+            "Radius": 0.375896,
+            "HalfWidth": 0.32
+          }
+        ]
+      },
+      "Right": {
+        "LinkTemplateBone": "trackRotR0",
+        "VisibleBonePrefix": "trackRotR",
+        "Suspension": {
+          "TravelUp": 0.18,
+          "TravelDown": 0.24,
+          "Frequency": 1.8,
+          "CompressionDampingRatio": 0.65,
+          "ReboundDampingRatio": 0.45,
+          "MaxForce": 287000
+        },
+        "Wheels": [
+          {
+            "Bone": "wheelR0",
+            "Role": "IdlerGuide",
+            "Mass": 0.33,
+            "Radius": 0.32,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR1",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR2",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR3",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR4",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR5",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR6",
+            "Role": "Support",
+            "Mass": 0.63,
+            "Radius": 0.4595,
+            "HalfWidth": 0.32
+          },
+          {
+            "Bone": "wheelR7",
+            "Role": "DriveGuide",
+            "Mass": 0.33,
+            "Radius": 0.375896,
+            "HalfWidth": 0.32
+          }
+        ]
+      },
+      "ChassisOrigin": [0, 0.880909, 0.141818]
+    },
+    "Transmission": {
+      "DriveKind": "Tracked",
+      "EnginePowerKw": 2050,
+      "IdleRpm": 700,
+      "PeakTorqueRpm": 1400,
+      "RedlineRpm": 2000,
+      "ForwardGears": [5.6, 4.1, 3, 2.2, 1.62, 1.22, 0.94],
+      "ReverseGears": [3.8, 2.32],
+      "Efficiency": 0.85,
+      "TorqueConverterRatio": 1.75,
+      "MaxForwardSpeedMps": 20.5,
+      "MaxReverseSpeedMps": 8,
+      "DragAreaM2": 3.4,
+      "RollingResistance": 0.02,
+      "MaxBrakeDecelMps2": 7.4,
+      "PivotSpeedMps": 2.7,
+      "SteeringResponseSeconds": 0.26,
+      "LowSpeedAgilityBoost": 1.12
+    }
+  }
+}

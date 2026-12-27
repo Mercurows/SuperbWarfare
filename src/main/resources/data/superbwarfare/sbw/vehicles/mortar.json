@@ -48,6 +48,9 @@
   },
   "EngineType": "Fixed",
   "Mass": 0.05,
+  "Physics": {
+    "PreserveEntityAngles": true
+  },
   "HasLowHealthWarning": false,
   "SelfHurtPercent": 0,
   "VehicleContainerType": "One",

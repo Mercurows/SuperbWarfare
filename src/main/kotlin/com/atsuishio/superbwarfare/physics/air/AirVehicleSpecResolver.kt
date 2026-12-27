@@ -285,6 +285,8 @@ object AirVehicleSpecResolver {
             gearStations = gearStations,
             skidFeet = skidFeet,
             aero = aero,
+            wreckYawRateRadPerS = override?.wreckYawRateRadPerS?.takeIf { it.isFinite() } ?: -0.85,
+            wreckRollRateRadPerS = override?.wreckRollRateRadPerS?.takeIf { it.isFinite() } ?: 1.45,
             chassisHalfExtents = geometryBounds,
             bodyLocalCenter = bodyLocalCenter,
             comCorrectionFromRaw = comCorrection,

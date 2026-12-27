@@ -1,17 +1,7 @@
 package com.atsuishio.superbwarfare.physics.air
 
 import org.joml.Vector3f
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.asin
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.hypot
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
-import kotlin.math.sqrt
+import kotlin.math.*
 
 /**
  * 固定翼（含常规喷气、螺旋桨攻击机、重型炮艇机及超轻飞翼 `tom_6`）全包线 6-DOF 气动与电传模型。
@@ -202,8 +192,8 @@ internal class FixedWingDynamics(
             inp.wreckedOrCritical -> {
                 // 战损坠落：失控剧烈滚转低头螺旋
                 cmdWx = 0.55
-                cmdWy = if (spec.vehicleId.endsWith("ac_130h")) -0.35 else -0.85
-                cmdWz = if (spec.vehicleId.endsWith("ac_130h")) 0.42 else 1.45
+                cmdWy = spec.wreckYawRateRadPerS
+                cmdWz = spec.wreckRollRateRadPerS
             }
             inp.loiterActive && !ctx.grounded -> {
                 // 自动盘旋制导目标（AC-130H 等）：稳定压坡度盘旋、保持指定巡航俯仰与协调偏航
