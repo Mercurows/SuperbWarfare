@@ -5,12 +5,16 @@ import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
+import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.air.AirPhysicsSpec
 import com.atsuishio.superbwarfare.physics.air.AirResolverSource
 import com.atsuishio.superbwarfare.physics.air.AirVehicleSpecResolver
+import com.atsuishio.superbwarfare.physics.air.AircraftThrottle
 import com.atsuishio.superbwarfare.physics.air.DEFAULT_AUTO_LEVEL
 import com.atsuishio.superbwarfare.physics.air.GearWheelRole
 import com.atsuishio.superbwarfare.physics.air.LandingGearLayout
+import com.atsuishio.superbwarfare.physics.air.aircraftPropulsion
+import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -90,8 +94,7 @@ internal data class NativeAirPlan(
     val hullHalfExtents: Vector3d,
     val energyCostRate: Double,
     val sprintMultiplier: Double,
-    val powerIncrement: Double,
-    val powerDecrement: Double,
+    val aircraftThrottle: AircraftThrottle?,
     val friction: Float,
 ) {
     companion object {
@@ -178,7 +181,7 @@ internal data class NativeAirPlan(
                     authoredMassKg = profile.massKg,
                     rawHullParts = rawParts,
                     hullCenter = Vec3(rawRefFoot.x, rawRefFoot.y, rawRefFoot.z),
-                    hasGear = obj["HasGear"]?.jsonPrimitive?.content?.toBooleanStrictOrNull() ?: true,
+                    hasGear = obj.hasAircraftGear(),
                     gearRotateAngleDeg = num("GearRotateAngle", 85.0),
                     pitchSpeed = num("PitchSpeed", 1.0),
                     yawSpeed = yawSpeed,
@@ -195,6 +198,7 @@ internal data class NativeAirPlan(
                     rotationInertia = num("RotationInertia", 1.0),
                     pitchAutoLevel = num("PitchAutoLevel", DEFAULT_AUTO_LEVEL),
                     rollAutoLevel = num("RollAutoLevel", DEFAULT_AUTO_LEVEL),
+                    aircraftPropulsion = obj.aircraftPropulsion(),
                     bonePosition = bonePosition,
                 ),
                 resolvedModel = profile.model,
@@ -311,8 +315,6 @@ internal data class NativeAirPlan(
             val energyCost = num("EnergyCostRate", 0.0).coerceAtLeast(0.0)
             val defaultSprint = if (engineType == EngineType.DRONE) 1.5 else 1.0
             val sprintMul = num("SprintMultiply", defaultSprint).coerceAtLeast(1.0)
-            val powerInc = num("Increment", 1.0).coerceIn(0.1, 4.0)
-            val powerDec = num("Decrement", 1.0).coerceIn(0.1, 4.0)
 
             return NativeAirPlan(
                 hull = hull,
@@ -328,8 +330,9 @@ internal data class NativeAirPlan(
                 ),
                 energyCostRate = energyCost,
                 sprintMultiplier = sprintMul,
-                powerIncrement = powerInc,
-                powerDecrement = powerDec,
+                aircraftThrottle = if (airSpec.kind == AirCraftKind.FIXED_WING) {
+                    AircraftThrottle(obj, engineType == EngineType.TOM6)
+                } else null,
                 friction = profile.friction,
             )
         }

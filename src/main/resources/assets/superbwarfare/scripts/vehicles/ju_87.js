@@ -9,8 +9,8 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
 
     const math = this.JsMath
     const radians = Math.PI / 180
-    const left = math.lerp(partialTicks, vehicle.flap2LRotO, vehicle.flap2LRot) * radians
-    const right = math.lerp(partialTicks, vehicle.flap2RRotO, vehicle.flap2RRot) * radians
+    const left = -math.lerp(partialTicks, vehicle.flap2LRotO, vehicle.flap2LRot) * radians
+    const right = -math.lerp(partialTicks, vehicle.flap2RRotO, vehicle.flap2RRot) * radians
     rotateX(model, "move_wingLR", 1.5 * left)
     rotateX(model, "move_wingLR2", 1.5 * left)
     rotateX(model, "move_wingLR3", 1.5 * left)
@@ -19,8 +19,9 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
     rotateX(model, "move_wingRR3", 1.5 * right)
     rotateX(model, "move_wingLB", left)
     rotateX(model, "move_wingRB", right)
-    rotateX(model, "move_breakerL", 2 * vehicle.planeBreak * radians)
-    rotateX(model, "move_breakerR", 2 * vehicle.planeBreak * radians)
+    const brake = 2 * math.lerp(partialTicks, vehicle.airbrakeRotO, vehicle.airbrakeRot) * radians
+    rotateX(model, "move_breakerL", brake)
+    rotateX(model, "move_breakerR", brake)
 
     const tail = model.getBone("move_tailWing")
     if (tail != null) {

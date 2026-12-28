@@ -39,6 +39,12 @@ internal class HelicopterDynamics(
     private val localTorque = Vector3f()
     private val bodyForward = Vector3f()
     private val bodyLeft = Vector3f()
+    private val bodyUp = Vector3f()
+
+    override fun restoreRotor(rpm: Float, phase: Float) {
+        rotorRpm = rpm.toDouble()
+        rotorPhaseRad = phase.toDouble()
+    }
 
     override fun reset() {
         rotorRpm = 0.0
@@ -89,7 +95,8 @@ internal class HelicopterDynamics(
 
         // 2. 手动升降和松杆配平均由服务器统一更新，悬停只接管水平姿态。
         val effectiveCollective = if (powered) collectiveRaw else 0.0
-        val hover = powered && !ctx.grounded && inp.hoverEngaged
+        val emptyFlight = !inp.hasPilot && !inp.hasAnyPassenger && !ctx.grounded
+        val hover = powered && !ctx.grounded && (inp.hoverEngaged || emptyFlight)
 
         // 将总距 [0, 1] 映射到推重倍数：0.0->0.06g（地面怠速贴实），0.5->1.0g（悬停平衡），1.0->1.95g
         val baseTwRatio = if (effectiveCollective <= 0.5) {
@@ -193,7 +200,8 @@ internal class HelicopterDynamics(
                 val hrZ = hfX
                 val vFwd = ctx.worldVelocity.x * hfX + ctx.worldVelocity.z * hfZ
                 val vRight = ctx.worldVelocity.x * hrX + ctx.worldVelocity.z * hrZ
-                val maxBrakeTiltRad = Math.toRadians(24.0)
+                // 空机先消除水平漂移，近地时收平桨盘，独立于手动回正参数。
+                val maxBrakeTiltRad = Math.toRadians(if (emptyFlight) min(10.0, agl * 2.0) else 24.0)
                 val stickTiltPitch = (inp.pitchStick * Math.toRadians(14.0)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
                 val stickTiltRoll = (inp.rollStick * Math.toRadians(14.0)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
                 // 前滑 (+vFwd) 需抬头 (-pitch)，右滑 (+vRight) 需左倾 (-roll)
@@ -201,7 +209,11 @@ internal class HelicopterDynamics(
                 val desiredRoll = (stickTiltRoll - (vRight * 0.14)).coerceIn(-maxBrakeTiltRad, maxBrakeTiltRad)
 
                 val pRate = ((desiredPitch - currentPitchRad) * 4.2).coerceIn(-0.8 * maxPitchRad, 0.8 * maxPitchRad)
-                val rRate = ((desiredRoll - currentRollRad) * 4.5).coerceIn(-0.8 * maxRollRad, 0.8 * maxRollRad)
+                val roll = if (emptyFlight) {
+                    ctx.worldRotation.transformPositiveY(bodyUp)
+                    atan2(bodyLeft.y.toDouble(), bodyUp.y.toDouble())
+                } else currentRollRad
+                val rRate = ((desiredRoll - roll) * 4.5).coerceIn(-0.8 * maxRollRad, 0.8 * maxRollRad)
                 val yRate = (-inp.yawStick * 0.55 * maxYawRad * max(0.35, rotorRpm))
                 Triple(pRate, yRate, rRate)
             }

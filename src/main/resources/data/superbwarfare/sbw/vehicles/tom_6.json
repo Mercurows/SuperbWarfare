@@ -119,7 +119,8 @@
   "Physics": {
     "CenterOfMassOffset": [0, -0.400608, -0.020789],
     "Air": {
-      "WingSpanM": 1.28
+      "WingSpanM": 1.28,
+      "MaxSpeedMps": 36.0
     }
   }
 }

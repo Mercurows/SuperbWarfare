@@ -83,6 +83,8 @@ internal class ClientRenderTrack(initial: VehicleSnapshot) {
 
     fun shipPropellerStep() = meanRotorRpm() * ShipPropellerSpin.CLIENT_TICK_RADIANS
 
+    fun aircraftPropellerStep() = meanRotorRpm().coerceAtLeast(0f) * (42f / 20f)
+
     fun helicopterRotorStep() = meanRotorRpm().coerceAtLeast(0f) * (HelicopterDynamics.MAX_ROTOR_RAD_PER_S / 20).toFloat()
 
     fun sample(partialTick: Float): VehiclePhysicsRenderState {

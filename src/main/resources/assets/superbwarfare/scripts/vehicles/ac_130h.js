@@ -3,12 +3,16 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
 
     const math = this.JsMath
     const radians = Math.PI / 180
-    const pitchLeft = math.lerp(partialTicks, vehicle.flap2LRotO, vehicle.flap2LRot) * radians
-    const pitchRight = math.lerp(partialTicks, vehicle.flap2RRotO, vehicle.flap2RRot) * radians
-    rotateX(model, "move_wingFL", -1.5 * pitchRight)
-    rotateX(model, "move_wingFR", -1.5 * pitchRight)
-    rotateX(model, "move_tailWingHL", pitchLeft)
-    rotateX(model, "move_tailWingHR", pitchRight)
+    const pitchLeft = math.lerp(partialTicks, vehicle.flap1LRotO, vehicle.flap1LRot) * radians
+    const pitchRight = math.lerp(partialTicks, vehicle.flap1RRotO, vehicle.flap1RRot) * radians
+
+    const pitchLeft2 = math.lerp(partialTicks, vehicle.flap2LRotO, vehicle.flap2LRot) * radians
+    const pitchRight2 = math.lerp(partialTicks, vehicle.flap2RRotO, vehicle.flap2RRot) * radians
+
+    rotateX(model, "move_wingFL", 1.5 * pitchLeft)
+    rotateX(model, "move_wingFR", 1.5 * pitchRight)
+    rotateX(model, "move_tailWingHL", pitchLeft2)
+    rotateX(model, "move_tailWingHR", pitchRight2)
 
     const tail = model.getBone("move_tailWingV")
     if (tail != null) {

@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.client.map.context.MapMarker
 import com.atsuishio.superbwarfare.client.map.context.MarkerPersistence
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.gun.GunProp
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModKeyMappings
 import com.atsuishio.superbwarfare.network.message.send.EntityAreaClearMessage
@@ -1615,7 +1614,7 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
             // ── Cruise here setup (same as empty ground) ──
             contextMenu.canCruiseHere = false
             contextMenu.onCruiseHere = null
-            if (riddenVehicle != null && riddenVehicle.computed().engineType == EngineType.AIRCRAFT) {
+            if (riddenVehicle != null && riddenVehicle.supportsLoiter) {
                 contextMenu.canCruiseHere = true
                 contextMenu.onCruiseHere = { worldX, worldZ ->
                     val cachedH = TacticalMapCache.getCachedHeight(worldX, worldZ)
@@ -1920,7 +1919,7 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
             // ── Cruise here setup ──
             contextMenu.canCruiseHere = false
             contextMenu.onCruiseHere = null
-            if (riddenVehicle != null && riddenVehicle.computed().engineType == EngineType.AIRCRAFT) {
+            if (riddenVehicle != null && riddenVehicle.supportsLoiter) {
                 contextMenu.canCruiseHere = true
                 contextMenu.onCruiseHere = { worldX, worldZ ->
                     val cachedH = TacticalMapCache.getCachedHeight(worldX, worldZ)
@@ -2082,7 +2081,7 @@ class TacticalMapScreen : Screen(Component.translatable("container.superbwarfare
     private fun hitTestLoiterPoint(mx: Double, my: Double): Boolean {
         val player = localPlayer ?: return false
         val vehicle = player.vehicle as? VehicleEntity ?: return false
-        if (!vehicle.loiterActive || vehicle.computed().engineType != EngineType.AIRCRAFT) return false
+        if (!vehicle.loiterActive || !vehicle.supportsLoiter) return false
         val scale = scaleFromZoom(zoom)
         val ax = mapCenterX + (vehicle.loiterCenterX - viewBlockX) * scale
         val ay = mapCenterY + (vehicle.loiterCenterZ - viewBlockZ) * scale

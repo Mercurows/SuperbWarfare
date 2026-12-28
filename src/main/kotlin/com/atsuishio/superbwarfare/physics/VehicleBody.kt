@@ -21,6 +21,7 @@ import com.atsuishio.superbwarfare.physics.towing.TowHull
 import com.jme3.math.Vector3f
 import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
+import com.simsilica.mathd.Vec3d
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
@@ -138,6 +139,8 @@ internal class VehicleBody private constructor(
     val attachedNative: Boolean get() = attached
     val currentStatus: String get() = status
     val currentSample: NativeRootSample get() = sample
+
+    fun savedFlight(): SavedFlight? = publishedSnapshot?.let { airModule?.saveFlight(it) }
     @Volatile
     var assemblyCenter: Vec3? = null
         private set
@@ -187,6 +190,7 @@ internal class VehicleBody private constructor(
         if (closed || failed) return
         val veh = entity
         if (veh != null && ready) {
+            if (publishedSnapshot != null) veh.pendingFlight = null
             animatedHull?.update(veh, this)
             for (module in modules) module.onServerTick(veh, level)
             if (groundModule != null) updateRunningSound(veh)
@@ -283,6 +287,16 @@ internal class VehicleBody private constructor(
                 }
                 val world = physics.world
                 for (body in built.attachOrderBodies) world.attachBody(body)
+                airModule?.initialFlight?.let { flight ->
+                    val center = built.hull.getPhysicsLocationDp(Vec3d())
+                    val omega = flight.angularVelocity
+                    for (body in built.attachOrderBodies) {
+                        val p = body.getPhysicsLocationDp(Vec3d())
+                        val v = flight.velocityAt(Vec3(p.x - center.x, p.y - center.y, p.z - center.z))
+                        body.setLinearVelocityDp(Vec3d(v.x, v.y, v.z))
+                        body.setAngularVelocityDp(Vec3d(omega.x, omega.y, omega.z))
+                    }
+                }
                 for (joint in built.attachOrderJoints) world.addJoint(joint)
 
                 val stepProvider = { currentStepSeconds(physics) }
@@ -295,7 +309,16 @@ internal class VehicleBody private constructor(
                     val normal = Vector3f()
                     subscriptions += body.onCollideProcessed { event ->
                         if (event.o2.owner !== body.owner && !MovingPlatformCompat.isProxy(event.o2)) {
-                            built.contacts.observe(index, event.o2Point.getNormalWorld(normal), event.o1Point.distance)
+                            val n = event.o2Point.getNormalWorld(normal)
+                            val point = event.o1Point
+                            built.contacts.observe(index, n, point.distance)
+                            if (point.distance <= 0.01f && DeckMotion.isSupport(n.y)) {
+                                val carrier = if (event.o2.owner is VehicleEntity) event.o2 as? PhysicsRigidBody else null
+                                if (carrier != null) {
+                                    point.setCombinedFriction(DeckMotion.supportFriction(body.friction * carrier.friction))
+                                }
+                                groundModule?.deckSupport?.observe(point.appliedImpulse.toDouble(), carrier)
+                            }
                         }
                     }
                 }
@@ -527,6 +550,7 @@ internal class VehicleBody private constructor(
     ) {
         if (closed) return
         MovingPlatformCompat.afterSolve(assembly.hull)
+        groundModule?.deckSupport?.finishStep()
         for (module in modules) {
             module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)
         }
@@ -824,6 +848,9 @@ internal class VehicleBody private constructor(
             turretModules: List<TurretMountModule> = emptyList(),
         ): VehicleBody {
             val gearModule = if (airPlan.gearWheels.isNotEmpty()) LandingGearModule(airPlan) else null
+            val saved = entity.pendingFlight?.takeIf { it.kind == airPlan.airSpec.kind }
+            val flight = AirFlightModule(airPlan, landingGear = gearModule, initialFlight = saved)
+            if (saved != null) flight.restoreFlight(entity, saved)
             return VehicleBody(
                 entity = entity,
                 ownedLevel = level,
@@ -833,7 +860,7 @@ internal class VehicleBody private constructor(
                 hullTuning = entity.computed().physics.hullTuning(airHullTuning(airPlan.friction)),
                 groundModule = null,
                 shipModule = null,
-                airModule = AirFlightModule(airPlan, landingGear = gearModule),
+                airModule = flight,
                 amphibiousModule = null,
                 landingGearModule = gearModule,
                 turretModules = turretModules,

@@ -11,21 +11,27 @@ import net.minecraft.resources.ResourceLocation
 import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
 
-/** EngineInfo.HelicopterSounds 下按名称覆盖 Range（方块）和 Volume（线性增益，0 静音）。 */
-internal class HelicopterAudio(info: JsonObject) {
-    private val master = info.heliNumber("EngineSoundVolume", 1.0).toFloat()
-    private val settings = info["HelicopterSounds"] as? JsonObject
+/** EngineInfo 下按机种和声层覆盖 Range（方块）和 Volume（线性增益，0 静音）。 */
+internal class AirEngineAudio(info: JsonObject, private val helicopter: Boolean) {
+    private val master = info.airNumber("EngineSoundVolume", 1.0).toFloat()
+    private val settings = info[if (helicopter) "HelicopterSounds" else "AircraftSounds"] as? JsonObject
     private val start = Layer("EngineStart", 96, 0.65f)
     private val idle = Layer("EngineIdle", 256, 0.68f)
     private val run = Layer("EngineRun", 256, 1.0f)
     private val coast = Layer("EngineStop", 256, 0.26f)
     // 坠机声与引擎开关和引擎总音量无关。
-    private val crash = Layer("HeliCrash", 256, 1f, groupGain = 0.6f)
+    private val crash = if (helicopter) Layer("HeliCrash", 256, 1f, groupGain = 0.6f) else null
     private val startSound = (info["EngineStartSound"] as? JsonPrimitive)?.content
         ?.let { ResourceLocation.tryParse(it) }?.let { SoundEvent.createVariableRangeEvent(it) }
-    private val duration = info.heliNumber("EngineStartTicks", 100.0).toInt()
+    private val duration = info.airNumber("EngineStartTicks", 100.0).toInt()
     private var age = 0
     private var powered = false
+
+    /** 读档时直接接续运转音，避免触发点火音。 */
+    fun resume() {
+        powered = true
+        age = duration
+    }
 
     fun tick(v: VehicleEntity, running: Boolean, rpm: Float, load: Float) {
         if (v.isRemoved) return stop()
@@ -41,15 +47,15 @@ internal class HelicopterAudio(info: JsonObject) {
             cranking = ((duration - age) / 16f).coerceIn(0f, 1f)
             if (age == duration) start.stop() else start.mix(cranking, 1f)
         }
-        // One rotor recording per model. Never restart it just because the pilot changes pitch.
-        val rotor = v.computed().engineSound
+        val engine = v.computed().engineSound
         val pitch = 0.48f + 0.5f * rpm + 0.07f * load
         val blend = ((load - 0.1f) / 0.55f).coerceIn(0f, 1f)
         val level = if (running) rpm * (1f - 0.4f * cranking) else 0f
-        idle.loop(v, rotor, level * (1f - blend), pitch * 0.93f)
-        run.loop(v, rotor, level * blend, pitch)
-        coast.loop(v, rotor, if (running) 0f else rpm * rpm, pitch)
+        idle.loop(v, engine, level * (1f - blend), pitch * 0.93f)
+        run.loop(v, engine, level * blend, pitch)
+        coast.loop(v, engine, if (running) 0f else rpm * rpm, pitch)
 
+        if (crash == null) return
         // Only the descent beyond 0.3 blocks/tick contributes to the falling sound.
         val fall = if (!v.onGround() && v.health < v.getMaxHealth() * 0.1f)
             (-VehiclePhysics.worldMotion(v).y - 0.3).coerceAtLeast(0.0).toFloat() else 0f
@@ -66,13 +72,13 @@ internal class HelicopterAudio(info: JsonObject) {
         idle.stop()
         run.stop()
         coast.stop()
-        crash.stop()
+        crash?.stop()
     }
 
     private inner class Layer(key: String, radius: Int, volume: Float, groupGain: Float = master) {
         private val config = settings?.get(key) as? JsonObject
-        private val range = config?.heliNumber("Range", radius.toDouble())?.takeIf { it.toFloat() > 0f } ?: radius.toDouble()
-        private val gain = groupGain * (config?.heliNumber("Volume", volume.toDouble())?.toFloat() ?: volume)
+        private val range = config?.airNumber("Range", radius.toDouble())?.takeIf { it.toFloat() > 0f } ?: radius.toDouble()
+        private val gain = groupGain * (config?.airNumber("Volume", volume.toDouble())?.toFloat() ?: volume)
         private var handle: SoundHandle? = null
         val active get() = handle != null
 

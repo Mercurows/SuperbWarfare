@@ -44,6 +44,7 @@ internal class TrackedDriveModule(
     private val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
 ) : GroundDriveModule {
+    override val deckSupport = VehicleDeckSupport()
     @Volatile override var underTow = false
 
     private data class TrackWheelRig(
@@ -394,7 +395,7 @@ internal class TrackedDriveModule(
             freeLeftSpeed / leftTravelCount.coerceAtLeast(1), output, -differential, handbrake.locked(WheelSide.LEFT))
         val dr = rightSpin.advance(stepDt, rightGrip.contacts > 0, rightRoad,
             freeRightSpeed / rightTravelCount.coerceAtLeast(1), output, differential, handbrake.locked(WheelSide.RIGHT))
-        val velocity = MovingPlatformCompat.relativeLinear(hull, Vec3d())
+        val velocity = deckSupport.relativeLinear(hull, Vec3d())
         val lateral = abs(velocity.x * hullRight.x + velocity.y * hullRight.y + velocity.z * hullRight.z)
         val rolling = if (stepDt > 0.0) (abs(leftRoad) + abs(rightRoad)) * 0.5 / stepDt else 0.0
         contactMotion = GroundContactMotion(rolling, lateral, braking, waterState.immersion,
@@ -628,7 +629,7 @@ internal class TrackedDriveModule(
     ) {
         val dtD = dt.toDouble().coerceIn(1.0 / 240.0, 1.0 / 15.0)
         val hullRot = hull.getPhysicsRotationDp(Quatd()).toJoml()
-        val hullLinVel = MovingPlatformCompat.relativeLinear(hull, Vec3d())
+        val hullLinVel = deckSupport.relativeLinear(hull, Vec3d())
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
@@ -678,7 +679,7 @@ internal class TrackedDriveModule(
         var treadCount = 0
         for (rig in activeRigs) {
             if (!rig.plan.isSprung) continue
-            val w = MovingPlatformCompat.relativeAngular(rig.body, Vec3d())
+            val w = deckSupport.relativeAngular(rig.body, Vec3d())
             val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.contactRadiusM
             if (tread.isFinite()) {
                 treadSum += tread
@@ -723,7 +724,7 @@ internal class TrackedDriveModule(
         val turnDiff = output.steering * output.pivotSpeedMps
         if (activeDrive && !activeBrake && !parked && contacts.support > 0.0 && output.pivotSpeedMps > 0.0) {
             val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
-            val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
+            val omega = deckSupport.relativeAngular(hull, Vec3d())
             val yawSpeed = (omega.x * up.x + omega.y * up.y + omega.z * up.z) * halfTrackWidth
             val push = GroundRolling.trackTransitionAcceleration(plan.driveConfig, output, forwardSpeedMps,
                 yawSpeed, steerCmd)
@@ -798,7 +799,7 @@ internal class TrackedDriveModule(
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
-                    spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * 1.65 * wPlan.contactRadiusM).toFloat())
+                    spinMotor.set(MotorParam.MaxMotorForce, (effectiveLoadN * deckSupport.parkingGrip * wPlan.contactRadiusM).toFloat())
                 }
                 output.reversingBrake -> {
                     val brakeForce = contacts.brakeN(i, totalVehicleMassKg * output.brakeDecelMps2)

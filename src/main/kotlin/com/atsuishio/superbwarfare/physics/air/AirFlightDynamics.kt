@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics.air
 
+import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController
 import com.atsuishio.superbwarfare.physics.AirRenderState
 import org.joml.Quaternionf
 import org.joml.Vector3f
@@ -33,11 +34,7 @@ internal data class AirControlInput(
     var mainEngineDamaged: Boolean = false,
     var subEngineDamaged: Boolean = false,
     var wreckedOrCritical: Boolean = false,
-    var loiterActive: Boolean = false,
-    var loiterRollTargetDeg: Double = 0.0,
-    var loiterPitchTargetDeg: Double = 0.0,
-    var loiterYawRateRadPerS: Double = 0.0,
-    var loiterSpeedRatio: Double = 1.0,
+    var loiter: AircraftLoiterController.Command? = null,
 ) {
     fun clear() {
         engineActive = false
@@ -65,11 +62,7 @@ internal data class AirControlInput(
         mainEngineDamaged = false
         subEngineDamaged = false
         wreckedOrCritical = false
-        loiterActive = false
-        loiterRollTargetDeg = 0.0
-        loiterPitchTargetDeg = 0.0
-        loiterYawRateRadPerS = 0.0
-        loiterSpeedRatio = 1.0
+        loiter = null
     }
 }
 
@@ -155,5 +148,6 @@ internal class AirWrenchOutput {
  */
 internal interface AirFlightDynamics {
     fun reset()
+    fun restoreRotor(rpm: Float, phase: Float) = Unit
     fun step(ctx: AirStepContext, out: AirWrenchOutput)
 }

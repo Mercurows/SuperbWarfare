@@ -21,7 +21,6 @@ import com.atsuishio.superbwarfare.config.client.ReloadConfig
 import com.atsuishio.superbwarfare.config.server.MapConfig
 import com.atsuishio.superbwarfare.data.attachment.AttachmentSlots
 import com.atsuishio.superbwarfare.data.gun.*
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -625,7 +624,7 @@ object ClickEventHandler {
                 }
 
                 if (matchesKey(ModKeyMappings.LOITER_CONFIG)) {
-                    if (vehicle.computed().engineType == EngineType.AIRCRAFT && mc.screen == null) {
+                    if (vehicle.supportsLoiter && mc.screen == null) {
                         mc.setScreen(LoiterConfigScreen(vehicle))
                     }
                 }

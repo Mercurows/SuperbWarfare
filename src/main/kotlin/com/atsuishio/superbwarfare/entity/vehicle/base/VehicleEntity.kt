@@ -69,7 +69,9 @@ import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMes
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.SavedFlight
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
+import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
 import com.atsuishio.superbwarfare.physics.ground.canJump
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
@@ -470,6 +472,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 盘旋功能开关 */
     open var loiterActive by LOITER_ACTIVE
+
+    val supportsLoiter: Boolean
+        get() = when (computed().engineType) {
+            EngineType.AIRCRAFT, EngineType.TOM6 -> true
+            else -> false
+        }
+
+    val loiterControlsFlight: Boolean
+        get() = loiterActive && supportsLoiter && !VehiclePhysics.isGrounded(this)
 
     /** Local flight-control memory; client/server entities with the same ID must never share it. */
     internal var aircraftTerrainAvoidanceCache: AircraftTerrainAvoidance.Cache? = null
@@ -1410,6 +1421,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     internal var groundEngine: GroundEngine? = null
     internal var helicopterEngine: HelicopterEngine? = null
+    internal var pendingFlight: SavedFlight? = null
     internal var groundRunningSound: GroundRunningSound? = null
     private val firingSounds = mutableSetOf<String>()
 
@@ -1436,6 +1448,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open var flap2RRotO = 0f
     open var flap3Rot = 0f
     open var flap3RotO = 0f
+    // 客户端渲染使用同一物理快照的减速板端点，避免同步字段在帧间覆盖。
+    var airbrakeRot = 0f
+    var airbrakeRotO = 0f
 
     open var engineStart = false
     open var engineStartOver = false
@@ -1447,7 +1462,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     open var liftSpeed = 0f
     open var destroyRot = 0f
-    open var liftOffset by LIFT_OFFSET
 
     open var jumpCoolDown = 0
     open var deltaMovementO: Vec3 = deltaMovement
@@ -1593,7 +1607,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
         // Keyboard packets have no axes. Keep the physical key latch separate from the
         // one-shot input consumed by the engine, even when switching control modes.
-        val gear = engine == EngineType.AIRCRAFT && (engineInfo as? Aircraft)?.hasGear == true
+        val gear = engine == EngineType.AIRCRAFT && computed().engineInfo.hasAircraftGear()
         val toggle = gear || (heli && aircraft != null)
         val pending = (gear || wasManual) && upInputDown
         val effectiveKeys = if (toggle) VehicleMovementMessage.toggleKeys(keys, flightToggleHeld, pending) else keys
@@ -2479,7 +2493,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
             define(HORN_VOLUME, 0f)
             define(CHARGE_PROGRESS, 0f)
-            define(LIFT_OFFSET, 0f)
             define(IS_WRECK, false)
             define(SYMPATHETIC_DETONATED, false)
             define(HOVER_MODE, false)
@@ -3205,7 +3218,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     override fun readAdditionalSaveData(compound: CompoundTag) {
-        VehiclePhysics.load(this, compound)
         if (!entityData.get(MOUNT_STATE).isEmpty) mounts.resetGuns()
         entityData.set(MOUNT_STATE, compound.getCompound("MountState").copy())
         VehicleData.from(this).update()
@@ -3369,6 +3381,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         if (!level().isClientSide && compound.contains("Automation", Tag.TAG_COMPOUND.toInt())) {
             automation?.load(compound.getCompound("Automation"))
         }
+        VehiclePhysics.load(this, compound)
     }
 
     public override fun addAdditionalSaveData(compound: CompoundTag) {
@@ -3497,7 +3510,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
      * @param tag destination compound tag.
      */
     override fun buildBvrSyncNbt(tag: CompoundTag) {
-        VehiclePhysics.save(this, tag)
         val encodeId = this.encodeId ?: return
         tag.putString("id", encodeId)
         tag.putInt("EntityId", this.id)
@@ -4137,6 +4149,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         rightWheelRotO = this.rightWheelRot
 
         rudderRotO = this.rudderRot
+        flap1LRotO = this.flap1LRot
+        flap1RRotO = this.flap1RRot
+        flap1L2RotO = this.flap1L2Rot
+        flap1R2RotO = this.flap1R2Rot
+        flap2LRotO = this.flap2LRot
+        flap2RRotO = this.flap2RRot
+        flap3RotO = this.flap3Rot
+        airbrakeRotO = airbrakeRot
         VehiclePhysics.tickPropellerRender(this)
 
         lastTickSpeed =
@@ -4146,15 +4166,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             collisionCoolDown--
         }
 
-        if (!VehiclePhysics.managesAirRender(this)) {
-            flap1LRotO = this.flap1LRot
-            flap1RRotO = this.flap1RRot
-            flap1L2RotO = this.flap1L2Rot
-            flap1R2RotO = this.flap1R2Rot
-            flap2LRotO = this.flap2LRot
-            flap2RRotO = this.flap2RRot
-            flap3RotO = this.flap3Rot
-        }
         deltaMovementO = deltaMovement
         positionO = position()
         absoluteSpeedO = absoluteSpeed
@@ -4281,8 +4292,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         VehiclePhysics.control(this) { this.travel() }
 
         vehicleRadar()
-
-        // Fixed-wing loiter runs inside aircraftEngine, before aerodynamic forces, not afterwards.
 
         if (this.health <= computed.selfHurtPercent * this.getMaxHealth()) {
             // 血量过低时自动扣血
@@ -5637,7 +5646,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 val serializer = when (engineType) {
                     EngineType.DRONE -> Drone.serializer()
                     EngineType.FPV_DRONE -> FpvDrone.serializer()
-                    EngineType.AIRCRAFT -> Aircraft.serializer()
                     EngineType.TOM6 -> Tom6.serializer()
                     EngineType.AIRSHIP -> AirShip.serializer()
 
@@ -6415,7 +6423,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     private fun usesGroundAudio() = computed().engineType.usesGroundMotor
 
-    private fun usesPhysicsAudio() = usesGroundAudio() || computed().engineType == EngineType.HELICOPTER
+    private fun usesPhysicsAudio() = usesGroundAudio() || when (computed().engineType) {
+        EngineType.HELICOPTER, EngineType.AIRCRAFT -> true
+        else -> false
+    }
 
     /**
      * 撬棍shift+右键收回载具时返还的物品
@@ -6943,11 +6954,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val TOWED_BY_UUID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.STRING)
-
-        /** LIFT_OFFSET */
-        @JvmField
-        val LIFT_OFFSET: EntityDataAccessor<Float> =
-            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
 
         private val CUSTOM_UPDATE_OBB_CACHE = java.util.concurrent.ConcurrentHashMap<Class<*>, Boolean>()
 

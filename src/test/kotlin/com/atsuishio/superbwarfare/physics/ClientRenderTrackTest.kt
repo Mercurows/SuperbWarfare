@@ -24,6 +24,32 @@ class ClientRenderTrackTest {
     )
 
     @Test
+    fun aircraftSurfacesAndPropellerUseTickEndpointsAcrossPacketBursts() {
+        fun plane(t: Double, angle: Float) = state(t, VehiclePhysicsRenderState(air = AirRenderState(
+            rotorRpm = 1f, flapAileronL = angle, flapElevatorR = -angle,
+            flapRudder = angle, airbrakeDeg = angle * 2,
+        )))
+        val track = ClientRenderTrack(plane(0.0, 0f))
+        track.receive(plane(.05, 10f))
+        track.receive(plane(.10, 20f))
+        track.advance()
+        assertEquals(2.1f, track.aircraftPropellerStep())
+        val air = track.sample(.5f).air!!
+        assertEquals(5f, air.flapAileronL)
+        assertEquals(-5f, air.flapElevatorR)
+        assertEquals(5f, air.flapRudder)
+        assertEquals(10f, air.airbrakeDeg)
+        track.receive(plane(.15, 25f))
+        assertEquals(10f, track.sample(1f).air!!.flapAileronL)
+        repeat(4) {
+            track.advance()
+            assertEquals(2.1f, track.aircraftPropellerStep())
+        }
+        repeat(5) { track.advance() }
+        assertEquals(0f, track.aircraftPropellerStep())
+    }
+
+    @Test
     fun helicopterRotorAdvancesOncePerTickAcrossBatchedAndMissingPackets() {
         fun helicopter(t: Double, rpm: Float) = state(t, VehiclePhysicsRenderState(air = AirRenderState(rotorRpm = rpm)))
         val track = ClientRenderTrack(helicopter(0.0, 0f))

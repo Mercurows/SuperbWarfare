@@ -11,7 +11,7 @@ import kotlin.math.*
  *   支持正/负迎角持续倒飞、失速后升力塌陷+阻力暴增及自然低头改出（无人工欧拉阈值跳变）；
  * - 纵横航向静稳定矩（攻角风标俯仰平衡 + 垂尾偏航对风）与按转动惯量归一化的动压调度电传增稳；
  * - 无缝衔接 `AirRenderState` 五组舵面与空气减速板角度、[LandingGearAssembly] 阻力、
- *   `FOLLOW_LOOK` 视线跟随模式（`tom_6`）及 [AirControlInput.loiterActive] 盘旋制导模式。
+ *   `FOLLOW_LOOK` 视线跟随模式（`tom_6`）及 [AirControlInput.loiter] 盘旋制导模式。
  */
 internal class FixedWingDynamics(
     private val spec: AirPhysicsSpec,
@@ -24,6 +24,7 @@ internal class FixedWingDynamics(
     private var smoothedElevatorDeg = 0.0
     private var smoothedRudderDeg = 0.0
     private var stallTrimBias = 0.0
+    private var secondsSinceGround = Double.POSITIVE_INFINITY
 
     // 预分配每步零 GC 工作向量
     private val localForce = Vector3f()
@@ -34,6 +35,11 @@ internal class FixedWingDynamics(
     private val desiredDirWorld = Vector3f()
     private val desiredDirLocal = Vector3f()
 
+    override fun restoreRotor(rpm: Float, phase: Float) {
+        propRpm = rpm.toDouble()
+        propPhaseRad = phase.toDouble()
+    }
+
     override fun reset() {
         propPhaseRad = 0.0
         propRpm = 0.0
@@ -42,6 +48,7 @@ internal class FixedWingDynamics(
         smoothedElevatorDeg = 0.0
         smoothedRudderDeg = 0.0
         stallTrimBias = 0.0
+        secondsSinceGround = Double.POSITIVE_INFINITY
     }
 
     override fun step(ctx: AirStepContext, out: AirWrenchOutput) {
@@ -54,22 +61,24 @@ internal class FixedWingDynamics(
         val weightN = ctx.massKg * ctx.gravity
 
         // 1. 推进系统 RPM、油门与空气减速板动态过渡
+        val engine = aero.aircraftPropulsion
         val rawPower = inp.powerNormalized.coerceIn(-0.25, 3.0)
         val hasFuelAndPilot = inp.engineActive && !inp.wreckedOrCritical
         val targetRpm = when {
             !hasFuelAndPilot -> 0.0
-            rawPower >= 0.0 -> (0.28 + 0.72 * min(1.0, rawPower)).coerceIn(0.28, 1.0)
-            else -> 0.35
+            rawPower >= 0.0 -> engine.idleRpm + (1.0 - engine.idleRpm) * min(1.0, rawPower)
+            else -> engine.reverseRpm
         }
-        val rpmTau = if (targetRpm >= propRpm) 0.85 else 1.8
-        propRpm += ((targetRpm - propRpm) / rpmTau * dt).coerceIn(-1.0, 1.0)
-        propRpm = propRpm.coerceIn(0.0, 1.05)
+        val rpmTau = if (targetRpm >= propRpm) engine.spinUpSeconds else engine.spinDownSeconds
+        propRpm += (targetRpm - propRpm) * (dt / rpmTau).coerceAtMost(1.0)
+        if (!hasFuelAndPilot && propRpm < 0.005) propRpm = 0.0
 
         val propSpeed = 42.0 * max(0.05, abs(rawPower).coerceAtMost(1.8)) * propRpm
         propPhaseRad = ((propPhaseRad + propSpeed * dt + PI) % (2.0 * PI) + 2.0 * PI) % (2.0 * PI) - PI
 
-        val brakeTarget = if (inp.airbrakeInput && !ctx.grounded) 1.0 else 0.0
+        val brakeTarget = if (inp.airbrakeInput) 1.0 else 0.0
         airbrakeState += ((brakeTarget - airbrakeState) * min(1.0, 6.5 * dt))
+        if (abs(brakeTarget - airbrakeState) < 0.001) airbrakeState = brakeTarget
 
         // 引擎损坏对推力的阶梯衰减；单侧失效同时附加真实偏航推力力矩
         val (thrustScale, asymYawFactor) = when {
@@ -79,14 +88,13 @@ internal class FixedWingDynamics(
             inp.subEngineDamaged -> 0.56 to 0.18
             else -> 1.0 to 0.0
         }
-        val throttleCmd = if (hasFuelAndPilot) rawPower else 0.0
+        val throttleCmd = if (hasFuelAndPilot && !(ctx.grounded && inp.brakeInput)) rawPower else 0.0
         val forwardThrustN = if (throttleCmd >= 0.0) {
-            // 加力段（power ∈ (1, 3]）再推高约 +45% 推力
-            val effectiveRatio = if (throttleCmd <= 1.0) throttleCmd else 1.0 + (throttleCmd - 1.0) * 0.24
+            val effectiveRatio = if (throttleCmd <= 1.0) throttleCmd else 1.0 + (throttleCmd - 1.0) * engine.boostThrust
             aero.maxThrustN * effectiveRatio * propRpm * thrustScale
         } else {
             // 仅地面可开启轻度反推滑退
-            if (ctx.grounded) aero.maxThrustN * throttleCmd * 0.35 else 0.0
+            if (ctx.grounded) aero.maxThrustN * throttleCmd * engine.reverseThrust else 0.0
         }
 
         // 2. 局部气流速度分解（+X左, +Y上, +Z前）
@@ -97,6 +105,16 @@ internal class FixedWingDynamics(
         val yzSpeed = hypot(vy, vz)
         val qDyn = 0.5 * AIR_DENSITY * totalSpeed * totalSpeed
         val qYz = 0.5 * AIR_DENSITY * yzSpeed * yzSpeed
+
+        // 用机头水平投影上的前进速度判定滑跑，侧滑、倒车和弹跳均不计入。
+        ctx.worldRotation.transformPositiveZ(bodyForward)
+        val horizForwardLen = hypot(bodyForward.x.toDouble(), bodyForward.z.toDouble()).coerceAtLeast(1e-3)
+        val runwaySpeed = (ctx.worldVelocity.x * bodyForward.x + ctx.worldVelocity.z * bodyForward.z) / horizForwardLen
+        val takeoffRatio = max(0.0, runwaySpeed) / MIN_TAKEOFF_SPEED_MPS
+        secondsSinceGround = if (ctx.grounded) 0.0 else secondsSinceGround + dt
+        // 短暂离地时保留限制，正常起飞后平滑恢复完整气动响应。
+        val runwayBlend = (1.0 - smoothstep(secondsSinceGround, 0.25, 0.75)) *
+            (1.0 - smoothstep(takeoffRatio, 1.0, 1.15))
 
         // 仅在有效迎风（机头方向明显前进或有显著速度）下计算完整机翼升力与迎角
         // 含 +3.8° 真实机翼正安装角，使平放四轮起落架机在滑跑达速时也能平稳积累离地升力与爬升趋势
@@ -115,7 +133,10 @@ internal class FixedWingDynamics(
             aero.liftSlopePerRad * sin(alphaRad) * cos(alphaRad))
             .coerceIn(-aero.clMax * 0.85, aero.clMax * 1.25)
         val clPostStall = aero.postStallClMax * sin(2.0 * alphaRad)
-        val cl = (clLinear * (1.0 - stallBlend) + clPostStall * stallBlend) * attachRatio
+        val freeCl = (clLinear * (1.0 - stallBlend) + clPostStall * stallBlend) * attachRatio
+        // 滑跑时限制正升力系数，同时按实际升力计算诱导阻力，避免小型机加速不到离地速度。
+        val runwayCl = RUNWAY_LIFT_FRACTION * weightN / (MIN_TAKEOFF_PRESSURE * aero.wingAreaM2)
+        val cl = freeCl - runwayBlend * max(0.0, freeCl - runwayCl)
 
         // 寄生阻力（校准标定最高平飞空速） + 起落架阻力 + 减速板阻力 + 诱导/失速大阻力
         val gearCd = if (spec.hasGear) 0.026 * ctx.gearDeploy else 0.0
@@ -124,47 +145,40 @@ internal class FixedWingDynamics(
         val postStallCd = stallBlend * aero.postStallCdMax * sin(alphaRad) * sin(alphaRad)
         val cd = aero.cd0 + gearCd + airbrakeCd + inducedCd + postStallCd
 
-        val liftMag = qYz * aero.wingAreaM2 * cl
+        // 机轮接地后展开减速板卸升力，让轮胎获得足够的法向载荷。
+        val liftDump = if (ctx.grounded && ctx.weightOnWheelsRatio > 0.0 && cl > 0.0) 0.75 * airbrakeState else 0.0
+        val liftMag = qYz * aero.wingAreaM2 * cl * (1.0 - liftDump)
         val dragMag = qYz * aero.wingAreaM2 * cd
 
-        // 在相对气流 YZ 平面严格正交分解，确保无永动机假向前分量：
-        // 气流方向 dirFlow_yz = (vy, vz) / yzSpeed；阻力沿 (-vy, -vz)/yzSpeed，升力沿 (vz, -vy)/yzSpeed
-        val liftFy: Double
-        val liftFz: Double
-        val dragFy: Double
-        val dragFz: Double
+        // 先扣除阻力，再让升力旋转 YZ 平面内的速度。直接叠加垂直于速度的冲量
+        // 会额外增加 |Δv|²，尤其在高速负迎角机动时。将本步速度差换回刚体所需的力。
+        val massPerStep = ctx.massKg / dt
+        val wingFy: Double
+        val wingFz: Double
         if (yzSpeed > 0.35) {
-            val invYz = 1.0 / yzSpeed
-            val cosFlow = vz * invYz
-            val sinFlow = vy * invYz
-            liftFy = liftMag * cosFlow
-            liftFz = -liftMag * sinFlow
-            dragFy = -dragMag * sinFlow
-            dragFz = -dragMag * cosFlow
+            val momentumPerStep = massPerStep * yzSpeed
+            val retained = (1.0 - dragMag / momentumPerStep).coerceIn(0.0, 1.0)
+            val turn = liftMag / momentumPerStep
+            val along = retained * cos(turn) - 1.0
+            val normal = retained * sin(turn)
+            wingFy = (vy * along + vz * normal) * massPerStep
+            wingFz = (vz * along - vy * normal) * massPerStep
         } else {
-            liftFy = 0.0
-            liftFz = 0.0
-            dragFy = 0.0
-            dragFz = 0.0
+            wingFy = 0.0
+            wingFz = 0.0
         }
 
-        // 机身侧滑产生侧向阻力与极温和的低速线性安定阻力，避免极慢停机后永久漂移
-        val sideDragFx = -0.5 * AIR_DENSITY * aero.fuselageDragCoeff.x * vx * abs(vx) - ctx.massKg * 0.18 * vx
-        val safeUpwardFloorN = if (ctx.unloadedChunkAhead && ctx.worldVelocity.y < -3.0f) {
-            weightN * 1.1 - ctx.worldVelocity.y.toDouble() * ctx.massKg * 2.0
-        } else 0.0
-
+        // 侧向阻力单步最多消除侧滑，不能反向加速。
+        val sideDrag = 0.5 * AIR_DENSITY * aero.fuselageDragCoeff.x * abs(vx) + ctx.massKg * 0.18
         localForce.set(
-            sideDragFx.toFloat(),
-            max(liftFy + dragFy, safeUpwardFloorN).toFloat(),
-            (forwardThrustN + liftFz + dragFz).toFloat(),
+            (-vx * min(sideDrag, massPerStep)).toFloat(),
+            wingFy.toFloat(),
+            (forwardThrustN + wingFz).toFloat(),
         )
 
         // 3. 纵/横/航向静稳定力矩 + 电传操控律（手动杆 / 视线跟随 / 盘旋制导）
-        ctx.worldRotation.transformPositiveZ(bodyForward)
         ctx.worldRotation.transformPositiveX(bodyLeft)
         ctx.worldRotation.transformPositiveY(bodyUp)
-        val horizForwardLen = hypot(bodyForward.x.toDouble(), bodyForward.z.toDouble()).coerceAtLeast(1e-3)
         val currentPitchRad = atan2(-bodyForward.y.toDouble(), horizForwardLen)
         val currentRollRad = asin(bodyLeft.y.toDouble().coerceIn(-1.0, 1.0))
 
@@ -173,7 +187,7 @@ internal class FixedWingDynamics(
         val qControlAuth = ((totalSpeed * totalSpeed) / (totalSpeed * totalSpeed + takeOffAuthoritySpeed * takeOffAuthoritySpeed))
             .coerceIn(0.06, 1.0)
         val controlScale = if (ctx.grounded) {
-            // 滑跑时允许中高速段拉杆抬前轮（提供充足升降舵抬鼻效率，保证四点式双翼小机也可抬起滑飞）
+            // 保留地面转向和角速度阻尼，抬头指令单独按滑跑速度限制。
             val speedGain = (max(0.0, vz) / takeOffAuthoritySpeed).coerceIn(0.0, 1.5)
             speedGain * speedGain * 1.8
         } else {
@@ -188,6 +202,7 @@ internal class FixedWingDynamics(
         var cmdWy: Double
         var cmdWz: Double
 
+        val loiter = inp.loiter
         when {
             inp.wreckedOrCritical -> {
                 // 战损坠落：失控剧烈滚转低头螺旋
@@ -195,15 +210,15 @@ internal class FixedWingDynamics(
                 cmdWy = spec.wreckYawRateRadPerS
                 cmdWz = spec.wreckRollRateRadPerS
             }
-            inp.loiterActive && !ctx.grounded -> {
-                // 自动盘旋制导目标（AC-130H 等）：稳定压坡度盘旋、保持指定巡航俯仰与协调偏航
-                val targetRollRad = Math.toRadians(inp.loiterRollTargetDeg)
-                val targetPitchRad = Math.toRadians(inp.loiterPitchTargetDeg)
-                val rollErr = wrapRad(targetRollRad - currentRollRad)
-                val pitchErr = (targetPitchRad - currentPitchRad).coerceIn(-0.6, 0.6)
-                cmdWx = (pitchErr * 2.4).coerceIn(-0.45 * maxPitchRad, 0.45 * maxPitchRad)
-                cmdWz = (rollErr * 2.8).coerceIn(-0.50 * maxRollRad, 0.50 * maxRollRad)
-                cmdWy = inp.loiterYawRateRadPerS.coerceIn(-maxYawRad, maxYawRad)
+            loiter != null && !ctx.grounded -> {
+                // Ry(航向) Rx(俯仰) Rz(滚转) 的角速度投影到机体系。坡度转弯同时需要升降舵和方向舵。
+                val bank = atan2(bodyLeft.y.toDouble(), bodyUp.y.toDouble())
+                val pitchRate = (loiter.pitch - currentPitchRad) * 2.6
+                val yawRate = loiter.turnRate * cos(currentPitchRad)
+                cmdWx = (pitchRate * cos(bank) + yawRate * sin(bank)).coerceIn(-maxPitchRad, maxPitchRad)
+                cmdWy = (yawRate * cos(bank) - pitchRate * sin(bank)).coerceIn(-maxYawRad, maxYawRad)
+                cmdWz = (wrapRad(loiter.bank - bank) * 2.8 - loiter.turnRate * sin(currentPitchRad))
+                    .coerceIn(-maxRollRad, maxRollRad)
             }
             spec.controlScheme == FlightControlScheme.FOLLOW_LOOK && inp.hasPilot && !inp.manualFlightLayout -> {
                 // TOM-6 第一人称视线追踪模式（保留 A/D 滚转，否则自动顺滑协调坡度与对准视线方向）
@@ -234,8 +249,8 @@ internal class FixedWingDynamics(
                 }
             }
             !inp.hasPilot -> {
-                // 无人驾驶：轻度姿态阻尼与自然低头下滑趋势
-                cmdWx = if (ctx.grounded) 0.0 else 0.08
+                // 自动飞控指令尚未到达时也不能持续压低机头。
+                cmdWx = if (ctx.grounded) 0.0 else (-currentPitchRad * 1.5).coerceIn(-maxPitchRad, maxPitchRad)
                 cmdWy = 0.0
                 cmdWz = if (ctx.grounded) 0.0 else (-currentRollRad * 0.85).coerceIn(-0.6, 0.6)
             }
@@ -266,6 +281,19 @@ internal class FixedWingDynamics(
                     }
                 }
             }
+        }
+
+        if (cmdWx < 0.0 && !inp.wreckedOrCritical) {
+            cmdWx *= 1.0 - runwayBlend * (1.0 - smoothstep(takeoffRatio, 0.85, 1.0))
+        }
+
+        // 只降低驾驶员的目标角速度，保留角速度反馈阻尼，避免低速持续打满杆仍能快速转向。
+        // 手动操控与视线跟随共用同一条曲线，到本机机动速度时恢复原有舵效。
+        if (!ctx.grounded && inp.hasPilot && !inp.wreckedOrCritical && loiter == null) {
+            val authority = smoothstep(totalSpeed, 0.0, aero.maneuverSpeedMps)
+            cmdWx *= authority
+            cmdWy *= authority
+            cmdWz *= authority
         }
 
         // ClampPitch / ClampRoll 包线软保护（如 AC-130H ClampPitch=40°, ClampRoll=45°）
@@ -329,12 +357,31 @@ internal class FixedWingDynamics(
 
         localTorque.set(torqueX.toFloat(), torqueY.toFloat(), torqueZ.toFloat())
         ctx.worldRotation.transform(localForce, out.forceWorld)
+        // 两侧机翼接近竖直时补偿部分掉高。只抵消本步预计的下沉，不给爬升或水平速度加能。
+        if (!ctx.grounded && !inp.wreckedOrCritical && ctx.worldVelocity.y <= 0f) {
+            val bankFactor = smoothstep(abs(currentRollRad), Math.toRadians(55.0), PI / 2.0)
+            val speedFactor = smoothstep(vz, 0.35 * aero.maneuverSpeedMps, aero.maneuverSpeedMps)
+            val support = weightN * 0.55 * bankFactor * speedFactor * (1.0 - stallBlend)
+            val stopDescent = weightN - out.forceWorld.y - ctx.worldVelocity.y * massPerStep
+            out.forceWorld.y += min(support, max(0.0, stopDescent)).toFloat()
+        }
+        // 尾轮式飞机静止时已有仰角，须将推力的竖直分量也计入离地限制。
+        if (runwayBlend > 0.0) {
+            val limit = weightN * RUNWAY_LIFT_FRACTION * takeoffRatio * takeoffRatio
+            val excess = max(0.0, out.forceWorld.y - limit)
+            out.forceWorld.y -= (runwayBlend * excess).toFloat()
+        }
+        // 未加载区块的防坠保护只沿世界竖直方向施加，侧飞时不能转成水平推力。
+        if (ctx.unloadedChunkAhead && ctx.worldVelocity.y < -3.0f) {
+            val floorN = weightN * 1.1 - ctx.worldVelocity.y.toDouble() * ctx.massKg * 2.0
+            out.forceWorld.y = max(out.forceWorld.y, floorN.toFloat())
+        }
         ctx.worldRotation.transform(localTorque, out.torqueWorld)
 
         // 5. 舵面与遥测输出（平滑响应）
-        val targetAileron = (inp.rollStick * 18.0).coerceIn(-20.0, 20.0)
-        val targetElevator = (inp.pitchStick * 18.0).coerceIn(-20.0, 20.0)
-        val targetRudder = (inp.yawStick * 22.0).coerceIn(-25.0, 25.0)
+        val targetAileron = ((if (loiter != null) cmdWz / maxRollRad else inp.rollStick) * 18.0).coerceIn(-20.0, 20.0)
+        val targetElevator = ((if (loiter != null) cmdWx / maxPitchRad else inp.pitchStick) * 18.0).coerceIn(-20.0, 20.0)
+        val targetRudder = ((if (loiter != null) -cmdWy / maxYawRad else inp.yawStick) * 22.0).coerceIn(-25.0, 25.0)
         val surfAlpha = min(1.0, 14.0 * dt)
         smoothedAileronDeg += (targetAileron - smoothedAileronDeg) * surfAlpha
         smoothedElevatorDeg += (targetElevator - smoothedElevatorDeg) * surfAlpha
@@ -368,5 +415,8 @@ internal class FixedWingDynamics(
 
     private companion object {
         const val AIR_DENSITY = 1.225
+        const val MIN_TAKEOFF_SPEED_MPS = 100.0 / 3.6
+        const val MIN_TAKEOFF_PRESSURE = 0.5 * AIR_DENSITY * MIN_TAKEOFF_SPEED_MPS * MIN_TAKEOFF_SPEED_MPS
+        const val RUNWAY_LIFT_FRACTION = 0.9
     }
 }

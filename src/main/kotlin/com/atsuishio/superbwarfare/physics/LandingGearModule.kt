@@ -28,7 +28,7 @@ import kotlin.math.abs
  * 为每个起落架轮位构造独立圆柱刚体 + `New6Dof(XZY)` 油气缓冲支柱 + [SmoothTerrainContact] 平滑滑跑接触：
  * - 固定式起落架（`tom_6` / `kv_16` / `ju_87`）保持常展；
  * - 可收放起落架（`a_10a` / `ac_130h`）按 `gearRetractRatePerS` 平滑收放，收起时自动关闭轮体地形碰撞与上收行程，避免低空或机腹迫降刮蹭；
- * - 前/尾轮按地面滑行速度动态缩减转向角，主轮支持刹车与停机驻车制动。
+ * - 前/尾轮按滑行速度缩减转向角，接地机轮提供滚阻，主轮由减速板键制动。
  */
 internal class LandingGearModule(
     val plan: NativeAirPlan,
@@ -41,6 +41,7 @@ internal class LandingGearModule(
         val terrainContact: SmoothTerrainContact,
         val steerTorqueNm: Float,
         var collisionEnabled: Boolean = true,
+        var grounded: Boolean = false,
     )
 
     @Volatile
@@ -57,7 +58,7 @@ internal class LandingGearModule(
     private var brakeCmd: Boolean = false
 
     @Volatile
-    private var parkingBrakeRequested: Boolean = true
+    private var parked: Boolean = true
 
     // 物理线程维护、供 AirFlightModule 读取的起落架实时状态
     @Volatile
@@ -77,6 +78,7 @@ internal class LandingGearModule(
         private set
 
     private val tmpVel = Vec3d()
+    private val tmpBrakeForce = Vector3f()
     private val tmpHullPos = Vec3d()
     private val tmpWheelPos = Vec3d()
     private val tmpHullRot = com.jme3.math.Quaternion()
@@ -97,16 +99,22 @@ internal class LandingGearModule(
     override fun terrainPadXZ(): Double = 1.0
     override fun terrainPadY(): Double = 1.5
 
+    fun restoreGear(up: Boolean, deploy: Float) {
+        if (!plan.airSpec.hasGear) return
+        gearUpCommanded = up
+        gearDeploy = deploy.toDouble()
+    }
+
     fun setGroundControls(
         gearUp: Boolean,
         steerRight: Double,
         brake: Boolean,
-        parkingBrake: Boolean,
+        parked: Boolean,
     ) {
         gearUpCommanded = if (plan.airSpec.hasGear) gearUp else false
         steerRightCmd = if (steerRight.isFinite()) steerRight.coerceIn(-1.0, 1.0) else 0.0
         brakeCmd = brake
-        parkingBrakeRequested = parkingBrake
+        this.parked = parked
     }
 
     override fun constructOnServerThread(
@@ -149,7 +157,6 @@ internal class LandingGearModule(
             GearWheelRig(gPlan, body, joint, terrainContact, steerTorque)
         }
         rigs = builtRigs
-        gearDeploy = 1.0
         return ModuleParts(
             bodies = builtRigs.map { it.body },
             joints = builtRigs.map { it.joint },
@@ -198,6 +205,7 @@ internal class LandingGearModule(
             val wheelGrounded = rig.collisionEnabled && MovingPlatformCompat.grounded(rig.body,
                 rig.terrainContact.grounded || rig.body.isColliding || (!rig.body.isActive && gearDeploy >= 0.5)
                 )
+            rig.grounded = wheelGrounded
             if (wheelGrounded) groundedCount++
             rig.body.getPhysicsLocationDp(tmpWheelPos)
             tmpRel.set(
@@ -217,7 +225,7 @@ internal class LandingGearModule(
         gearUpCommanded = false
         steerRightCmd = 0.0
         brakeCmd = false
-        parkingBrakeRequested = true
+        parked = true
     }
 
     override fun onDetachedOnPhysicsThread() {
@@ -275,18 +283,21 @@ internal class LandingGearModule(
 
         MovingPlatformCompat.relativeLinear(hull, tmpVel)
         val speedMps = tmpVel.length().toDouble()
-        // Use the same support-relative speed for both the steering lock and wheel brakes.
-        val parkingBrakeActive = parkingBrakeRequested && anyWheelGrounded && speedMps < 0.5
-        if (!hull.isActive && parkingBrakeActive) return
+        // 停机时只锁定转向，不锁轮轴。反推经过零油门时也不应触发轮刹。
+        val steeringLock = parked && anyWheelGrounded && speedMps < 0.5
+        if (!hull.isActive && steeringLock) return
         // 高速滑跑自动衰减前/尾轮转向角，保证跑道加速方向稳定不甩尾。
         val speedSteerScale = (1.0 / (1.0 + speedMps * 0.085)).coerceIn(0.18, 1.0)
         val baseSteerRad = (steerRightCmd * MAX_GROUND_STEER_RAD * speedSteerScale).toFloat()
 
+        val braking = brakeCmd
+        var rollingLoadN = 0.0
+        var brakedLoadN = 0.0
         for (rig in activeRigs) {
             val gPlan = rig.plan
             if (gPlan.steerable) {
                 val steerMotor = rig.joint.getRotationMotor(1)
-                if (parkingBrakeActive && abs(steerRightCmd) < 1.0e-3) {
+                if (steeringLock && abs(steerRightCmd) < 1.0e-3) {
                     // 停机驻车时切回零速被动锁止，避免伺服电机对静摩擦轮胎来回过冲阻碍整机岛休眠。
                     steerMotor.setServoEnabled(false)
                     steerMotor.set(MotorParam.TargetVelocity, 0f)
@@ -303,10 +314,12 @@ internal class LandingGearModule(
             }
 
             val spinMotor = rig.joint.getRotationMotor(0)
-            val applyBrake = rig.collisionEnabled && (parkingBrakeActive || (gPlan.braked && brakeCmd))
+            val applyBrake = rig.collisionEnabled && gPlan.braked && braking
+            if (rig.collisionEnabled && rig.grounded) {
+                if (applyBrake) brakedLoadN += gPlan.staticLoadN else rollingLoadN += gPlan.staticLoadN
+            }
             if (applyBrake) {
-                val brakeScale = if (brakeCmd) 0.90f else 0.55f
-                val maxTorque = (gPlan.staticLoadN * gPlan.radiusM * brakeScale).coerceAtLeast(1.0f)
+                val maxTorque = (gPlan.staticLoadN * gPlan.radiusM * 1.25f).coerceAtLeast(1.0f)
                 spinMotor.set(MotorParam.TargetVelocity, 0f)
                 spinMotor.set(MotorParam.MaxMotorForce, maxTorque)
             } else {
@@ -314,6 +327,14 @@ internal class LandingGearModule(
                 val bearingDrag = (gPlan.staticLoadN * gPlan.radiusM * 0.008f).coerceIn(0.02f, 25f)
                 spinMotor.set(MotorParam.TargetVelocity, 0f)
                 spinMotor.set(MotorParam.MaxMotorForce, if (rig.collisionEnabled) bearingDrag else 0f)
+            }
+        }
+
+        // 滚阻和制动力均与相对支撑面的水平速度反向，随甲板静止时不施力。
+        if (rollingLoadN + brakedLoadN > 0.0) {
+            val scale = groundResistanceScale(tmpVel.x, tmpVel.z, rollingLoadN, brakedLoadN, plan.totalMassKg.toDouble(), dt)
+            if (scale > 0.0) {
+                hull.applyCentralForce(tmpBrakeForce.set((-tmpVel.x * scale).toFloat(), 0f, (-tmpVel.z * scale).toFloat()))
             }
         }
     }
@@ -393,6 +414,18 @@ internal class LandingGearModule(
     }
 
     companion object {
+        internal fun groundResistanceScale(
+            vx: Double, vz: Double, rollingLoadN: Double, brakedLoadN: Double, massKg: Double, dt: Double,
+        ): Double {
+            val speed = kotlin.math.hypot(vx, vz)
+            if (speed < 0.01 || dt <= 0.0) return 0.0
+            // 正常滑行滚阻为轮载的 2.5%，低速线性减弱，避免微油门起步时反复卡停。
+            val rolling = 0.025 * rollingLoadN / maxOf(speed, 0.25)
+            val braking = 0.65 * brakedLoadN / speed
+            // 给轮胎自身的摩擦留出余量，低速时单步至多消除一半水平动量。
+            return minOf(rolling + braking, 0.5 * massKg / dt)
+        }
+
         private const val GEAR_TYRE_FRICTION: Float = 0.95f
         private const val GEAR_LINEAR_DAMPING: Float = 0.02f
         private const val GEAR_ANGULAR_DAMPING: Float = 0.06f

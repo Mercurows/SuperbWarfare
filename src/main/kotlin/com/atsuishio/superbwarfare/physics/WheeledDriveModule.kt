@@ -47,6 +47,7 @@ internal class WheeledDriveModule(
     val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
 ) : GroundDriveModule {
+    override val deckSupport = VehicleDeckSupport()
     @Volatile override var underTow = false
 
     private data class WheelRig(
@@ -541,7 +542,7 @@ internal class WheeledDriveModule(
     ) {
         val dtD = dt.toDouble().coerceIn(1.0 / 240.0, 1.0 / 15.0)
         val hullRot = hull.getPhysicsRotationDp(Quatd()).toJoml()
-        val hullLinVel = MovingPlatformCompat.relativeLinear(hull, Vec3d())
+        val hullLinVel = deckSupport.relativeLinear(hull, Vec3d())
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
@@ -597,7 +598,7 @@ internal class WheeledDriveModule(
         var treadCount = 0
         for (rig in activeRigs) {
             if (!rig.plan.driven) continue
-            val w = MovingPlatformCompat.relativeAngular(rig.body, Vec3d())
+            val w = deckSupport.relativeAngular(rig.body, Vec3d())
             val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.radiusM
             if (tread.isFinite()) {
                 treadSum += tread
@@ -656,7 +657,7 @@ internal class WheeledDriveModule(
 
         if (handbrake && support > 0.1 && abs(forwardSpeedMps) > 3.0) {
             val up = rotateVector(hullRot, 0.0, 1.0, 0.0)
-            val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
+            val omega = deckSupport.relativeAngular(hull, Vec3d())
             val yawRate = omega.x * up.x + omega.y * up.y + omega.z * up.z
             val lateral = hullLinVel.x * axle.x + hullLinVel.y * axle.y + hullLinVel.z * axle.z
             val acceleration = drift.yawAcceleration(forwardSpeedMps, lateral, steer, yawRate)
@@ -704,7 +705,7 @@ internal class WheeledDriveModule(
             when {
                 parked -> {
                     spinMotor.set(MotorParam.TargetVelocity, 0f)
-                    spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * 1.65 * wPlan.radiusM).toFloat())
+                    spinMotor.set(MotorParam.MaxMotorForce, (wPlan.staticLoadN * deckSupport.parkingGrip * wPlan.radiusM).toFloat())
                 }
                 output.reversingBrake -> {
                     // Follow each wheel's own arc through a turn, leaving grip for steering.
@@ -782,7 +783,7 @@ internal class WheeledDriveModule(
             wakeAll()
             // Match the requested launch velocity relative to the support. Apply the
             // same delta to every body so the wheel joints do not absorb the jump.
-            val v = MovingPlatformCompat.relativeLinear(hull, Vec3d())
+            val v = deckSupport.relativeLinear(hull, Vec3d())
             val directed = jump.horizontalDistanceSqr() > 0.0
             val dx = if (directed) jump.x - v.x else 0.0
             val dz = if (directed) jump.z - v.z else 0.0
@@ -800,7 +801,7 @@ internal class WheeledDriveModule(
         if (!driverSeated && !debugDriveActive && anyGrounded && up.y > 0.96) return
         val leftV = rotateVector(hullRot, 1.0, 0.0, 0.0)
         val fwdV = rotateVector(hullRot, 0.0, 0.0, 1.0)
-        val omega = MovingPlatformCompat.relativeAngular(hull, Vec3d())
+        val omega = deckSupport.relativeAngular(hull, Vec3d())
         val invI = hull.getInverseInertiaLocal(Vector3f())
         val view = tableView?.takeIf { driverSeated && !debugDriveActive &&
             (jump != null || (!anyGrounded && hullTerrainContact?.grounded != true && waterState.floatSupport < .5)) }

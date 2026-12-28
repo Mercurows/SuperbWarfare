@@ -118,6 +118,7 @@ data class AirCraftAeroSpec(
     /** 空中松杆及无人驾驶的回正倍率，0 关闭，1 保持原强度。 */
     val pitchAutoLevel: Double = DEFAULT_AUTO_LEVEL,
     val rollAutoLevel: Double = DEFAULT_AUTO_LEVEL,
+    val aircraftPropulsion: AircraftPropulsion = AircraftPropulsion(),
 )
 
 /** 单个空中载具进入 Bullet MultiBody 所需的完整不可变规范。 */

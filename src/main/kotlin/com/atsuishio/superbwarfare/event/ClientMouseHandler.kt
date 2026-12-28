@@ -192,7 +192,7 @@ object ClientMouseHandler {
                 if (standardFlight) return
 
                 // 盘旋模式下禁止操控
-                if (vehicle.loiterActive && engineType == EngineType.AIRCRAFT) {
+                if (vehicle.loiterControlsFlight) {
                     return
                 }
                 if (player != vehicle.firstPassenger || vehicle.getSeatIndex(player) != 0) return
@@ -244,7 +244,7 @@ object ClientMouseHandler {
             if (standardFlight) return
 
             // 盘旋模式下禁止操控
-            if (vehicle.loiterActive && vehicle.computed().engineType == EngineType.AIRCRAFT) {
+            if (vehicle.loiterControlsFlight) {
                 return
             }
 
