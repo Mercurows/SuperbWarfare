@@ -53,11 +53,6 @@
 							"uv": {}
 						},
 						{
-							"origin": [-11, 0, -11],
-							"size": [22, 8, 22],
-							"uv": {}
-						},
-						{
 							"origin": [-20, 28, -20.25],
 							"size": [8, 8, 8],
 							"uv": {}
@@ -301,9 +296,9 @@
 					]
 				},
 				{
-					"name": "bone",
+					"name": "move_basket",
 					"parent": "root",
-					"pivot": [2, 2, -7],
+					"pivot": [0, 7.5, 0],
 					"cubes": [
 						{
 							"origin": [-10, 0, -10],
@@ -364,63 +359,88 @@
 					]
 				},
 				{
-					"name": "bone2",
-					"parent": "root",
-					"pivot": [-12.5, 28, -12.75],
+					"name": "obb_basket",
+					"parent": "move_basket",
+					"pivot": [0, 7.5, 0],
 					"cubes": [
 						{
-							"origin": [-13, 7.5, -13.25],
-							"size": [0.5, 25, 0.5],
-							"pivot": [-12.5, 28, -12.75],
-							"rotation": [6.48707, 0.3368, -5.77242],
+							"origin": [-11, 0, -11],
+							"size": [22, 8, 22],
+							"uv": {}
+						}
+					]
+				},
+				{
+					"name": "move_rope_0",
+					"parent": "root",
+					"pivot": [-13.5, 28, -13.5],
+					"cubes": [
+						{
+							"origin": [-13.75, 7.5, -13.75],
+							"size": [0.5, 20.5, 0.5],
 							"uv": {
 								"north": {"uv": [43, 20], "uv_size": [1, 21]},
 								"east": {"uv": [44, 20], "uv_size": [1, 21]},
 								"south": {"uv": [45, 20], "uv_size": [1, 21]},
 								"west": {"uv": [46, 20], "uv_size": [1, 21]}
 							}
-						},
+						}
+					]
+				},
+				{
+					"name": "move_rope_1",
+					"parent": "root",
+					"pivot": [-13.5, 28, 13.5],
+					"cubes": [
 						{
-							"origin": [-13, 7.5, 12.75],
-							"size": [0.5, 25, 0.5],
-							"pivot": [-12.5, 28, 12.75],
-							"rotation": [-6.48707, -0.3368, -5.77242],
+							"origin": [-13.75, 7.5, 13.25],
+							"size": [0.5, 20.5, 0.5],
 							"uv": {
-								"north": {"uv": [46, 20], "uv_size": [-1, 21]},
-								"east": {"uv": [45, 20], "uv_size": [-1, 21]},
-								"south": {"uv": [44, 20], "uv_size": [-1, 21]},
-								"west": {"uv": [47, 20], "uv_size": [-1, 21]}
+								"north": {"uv": [43, 20], "uv_size": [1, 21]},
+								"east": {"uv": [44, 20], "uv_size": [1, 21]},
+								"south": {"uv": [45, 20], "uv_size": [1, 21]},
+								"west": {"uv": [46, 20], "uv_size": [1, 21]}
 							}
-						},
+						}
+					]
+				},
+				{
+					"name": "move_rope_2",
+					"parent": "root",
+					"pivot": [13.5, 28, -13.5],
+					"cubes": [
 						{
-							"origin": [12.5, 7.5, 12.75],
-							"size": [0.5, 25, 0.5],
-							"pivot": [12.5, 28, 12.75],
-							"rotation": [-6.48707, 0.3368, 5.77242],
+							"origin": [13.25, 7.5, -13.75],
+							"size": [0.5, 20.5, 0.5],
 							"uv": {
-								"north": {"uv": [45, 20], "uv_size": [1, 21]},
-								"east": {"uv": [46, 20], "uv_size": [1, 21]},
-								"south": {"uv": [43, 20], "uv_size": [1, 21]},
-								"west": {"uv": [44, 20], "uv_size": [1, 21]}
+								"north": {"uv": [43, 20], "uv_size": [1, 21]},
+								"east": {"uv": [44, 20], "uv_size": [1, 21]},
+								"south": {"uv": [45, 20], "uv_size": [1, 21]},
+								"west": {"uv": [46, 20], "uv_size": [1, 21]}
 							}
-						},
+						}
+					]
+				},
+				{
+					"name": "move_rope_3",
+					"parent": "root",
+					"pivot": [13.5, 28, 13.5],
+					"cubes": [
 						{
-							"origin": [12.5, 7.5, -13.25],
-							"size": [0.5, 25, 0.5],
-							"pivot": [12.5, 28, -12.75],
-							"rotation": [6.48707, -0.3368, 5.77242],
+							"origin": [13.25, 7.5, 13.25],
+							"size": [0.5, 20.5, 0.5],
 							"uv": {
-								"north": {"uv": [44, 20], "uv_size": [-1, 21]},
-								"east": {"uv": [47, 20], "uv_size": [-1, 21]},
-								"south": {"uv": [46, 20], "uv_size": [-1, 21]},
-								"west": {"uv": [45, 20], "uv_size": [-1, 21]}
+								"north": {"uv": [43, 20], "uv_size": [1, 21]},
+								"east": {"uv": [44, 20], "uv_size": [1, 21]},
+								"south": {"uv": [45, 20], "uv_size": [1, 21]},
+								"west": {"uv": [46, 20], "uv_size": [1, 21]}
 							}
 						}
 					]
 				},
 				{
 					"name": "seat_1",
-					"parent": "root",
+					"parent": "move_basket",
 					"pivot": [0, -7.2, 4.8]
 				},
 				{
@@ -430,7 +450,7 @@
 				},
 				{
 					"name": "dismount_1",
-					"parent": "root",
+					"parent": "move_basket",
 					"pivot": [32, 8, 0]
 				},
 				{

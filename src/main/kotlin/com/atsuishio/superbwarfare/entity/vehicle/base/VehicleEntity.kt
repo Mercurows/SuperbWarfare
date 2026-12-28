@@ -65,6 +65,9 @@ import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.SavedFlight
+import com.atsuishio.superbwarfare.physics.ChassisRotation
+import com.atsuishio.superbwarfare.physics.chassisOwner
+import com.atsuishio.superbwarfare.physics.chassisTransform
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
@@ -190,6 +193,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** Logical-side independent skeleton for authoritative attachment points. */
     val boneRuntime = VehicleBoneRuntime(this)
+
+    // Server-driven parts can carry seats and solid colliders. Never accept client poses for them.
+    internal open val movingHullBones: Set<String> get() = emptySet()
+    internal open fun tickMovingHull() {}
+    internal open fun poseMovingHull(model: com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton, partialTick: Float) {}
 
     @JvmOverloads
     fun getBoneTransform(name: String, partialTick: Float = 1f): Matrix4d? = boneRuntime.transform(name, partialTick)
@@ -592,6 +600,11 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
      * 子炮塔的运行时 yaw 是相对父炮塔的，HUD/罗盘等需要车体基准时应使用这个值。
      */
     open fun getTurretBodyYaw(turret: VehicleTurretRuntime, partialTicks: Float): Float {
+        if (computed().physics.joints.isNotEmpty()) {
+            val relative = Matrix4d(getVehicleTransformWithCustomPitch(partialTicks)).invert()
+                .mul(getTurretTransformById(turret.def.id, partialTicks))
+            return Math.toDegrees(Math.atan2(relative.m20(), relative.m22())).toFloat()
+        }
         var yaw = Mth.lerp(partialTicks, turret.yawO, turret.yaw)
         val visited = HashSet<String>()
         var parentId = turret.def.parent.trim()
@@ -974,7 +987,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val controller = getNthEntity(seatIndex)
             if (controller != null) {
                 val centerDir = getTransformDirection(1f, controller)
-                val hullRot = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                val hullRot = if (computed().physics.joints.isEmpty()) Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                    else getTurretMountTransformById(turret.def.id, 1f)
                 hullRot.setTranslation(0.0, 0.0, 0.0)
                 val invHull = Matrix4d(hullRot).invert()
                 val local = invHull.transformDirection(Vector3d(centerDir.x, centerDir.y, centerDir.z))
@@ -1422,6 +1436,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     internal var groundEngine: GroundEngine? = null
     internal var helicopterEngine: HelicopterEngine? = null
     internal var pendingFlight: SavedFlight? = null
+    internal var pendingChassis: Map<String, ChassisRotation> = emptyMap()
     internal var groundRunningSound: GroundRunningSound? = null
     private val firingSounds = mutableSetOf<String>()
 
@@ -4027,6 +4042,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 }
             }
         }
+        if (movingHullBones.isNotEmpty()) {
+            tickMovingHull()
+            boneRuntime.invalidatePoseCache()
+        }
         refreshBoundsMode()
         if (!level().isClientSide) vehicleRays.tick()
         if (level().isClientSide) tickWeaponSwitchAnimations()
@@ -5042,7 +5061,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             val controller = getNthEntity(controllerSeat)
             if (controller != null) {
                 val centerDir = getTransformDirection(1f, controller)
-                val hullRot = Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                val hullRot = if (computed().physics.joints.isEmpty()) Matrix4d(getVehicleTransformWithCustomPitch(1f))
+                    else getTurretMountTransformById(getTurretId(0).orEmpty(), 1f)
                 hullRot.setTranslation(0.0, 0.0, 0.0)
                 val invHull = Matrix4d(hullRot).invert()
                 val local = invHull.transformDirection(Vector3d(centerDir.x, centerDir.y, centerDir.z))
@@ -5776,10 +5796,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         if (!visiting.add(id)) return getVehicleTransformWithCustomPitch(partialTicks)
         try {
             val parentId = turret.def.parent.trim()
-            val transform = if (parentId.isNotEmpty() && parentId != id) {
+            val transform = if (parentId.isNotEmpty() && parentId != id && turretRuntime(parentId) != null) {
                 turretTransformRecursive(parentId, partialTicks, visiting, includeYaw = true, usePhysical = usePhysical)
             } else {
-                getVehicleTransformWithCustomPitch(partialTicks)
+                chassisTransform(getVehicleTransformWithCustomPitch(partialTicks),
+                    turret.def.body.ifBlank { chassisOwner(turret.def.yawBone) }, partialTicks)
             }
             val yawPivot = turret.pivot
             transform.translate(yawPivot.x, yawPivot.y, yawPivot.z)
@@ -5792,8 +5813,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             }
             // Turret 只应用 yaw；pitch 属于 Barrel，保持旧 API 语义
             if (includeYaw) {
-                val physicalYawDeg = if (usePhysical && id == mainTurretIdOrNull()) {
-                    VehiclePhysics.articulationState(this, partialTicks)?.let { it.turretYawRad * Mth.RAD_TO_DEG }
+                val physicalYawDeg = if (usePhysical && (id == mainTurretIdOrNull() || computed().physics.joints.isNotEmpty())) {
+                    VehiclePhysics.articulationState(this, id, partialTicks)?.let { it.turretYawRad * Mth.RAD_TO_DEG }
                 } else null
                 val yawDeg = physicalYawDeg ?: Mth.lerp(partialTicks, turret.yawO, turret.yaw)
                 transform.rotate(Axis.YP.rotationDegrees(yawDeg))
@@ -5816,8 +5837,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val turret = turretRuntime(id) ?: return getVehicleTransformWithCustomPitch(partialTicks)
         val transform = getTurretTransformById(id, partialTicks)
         turret.barrelPos?.let { transform.translate(it.x, it.y, it.z) }
-        val physicalMount = if (id == mainTurretIdOrNull()) {
-            VehiclePhysics.articulationState(this, partialTicks)
+        val physicalMount = if (id == mainTurretIdOrNull() || computed().physics.joints.isNotEmpty()) {
+            VehiclePhysics.articulationState(this, id, partialTicks)
         } else null
         val pitchDeg = physicalMount?.let { it.barrelPitchRad * Mth.RAD_TO_DEG }
             ?: Mth.lerp(partialTicks, turret.pitchO, turret.pitch)

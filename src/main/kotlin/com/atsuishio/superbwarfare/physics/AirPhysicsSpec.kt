@@ -306,8 +306,10 @@ internal data class NativeAirPlan(
             if (!radius.isFinite() || radius <= 0.0 || abs(radius) > 128.0) return null
             if (!minX.isFinite() || !minY.isFinite() || !minZ.isFinite()) return null
 
+            // Keep suspended parts in the inertia tensor and ground clearance, but never
+            // install a second, fixed collision shape at their resting position.
             val hull = NativeHullPlan(
-                boxes = finalBoxes,
+                boxes = finalBoxes.filterNot { it.animated },
                 massBoxes = baseHull.boxes,
                 massCenter = finalMassCenter,
                 massKg = hullMassKg,

@@ -26,7 +26,7 @@ object VehicleLODModelReloadListener : BasicModelReloadListener("vehicle_lod") {
                 BakerOptions.ofAnimationFile(anim)
             } else {
                 BakerOptions.defaults()
-            }.withPreservedBoneRegexes(VehicleModelReloadListener.PATTERNS)
+            }.withPreservedBoneRegexes(VehicleModelReloadListener.PATTERNS + VehicleModelReloadListener.physicalBonePatterns(id))
 
             this.models[location] = BakedBedrockModel.bake(pojo, options)
         }

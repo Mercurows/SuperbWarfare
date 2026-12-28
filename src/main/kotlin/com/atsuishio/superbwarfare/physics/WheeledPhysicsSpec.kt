@@ -77,7 +77,12 @@ internal data class NativeWheelPlan(
     val driven: Boolean,
     val staticLoadN: Double,
     val suspension: ResolvedCornerSuspension,
-)
+    val chassisId: String = "Hull",
+    val wheelSteeringRatio: Double = 0.0,
+) {
+    fun localSteering(leadRad: Double, rotations: Map<String, ChassisRotation>): Double =
+        if (wheelSteeringRatio == 0.0) leadRad else (rotations[chassisId]?.yaw() ?: 0f) * wheelSteeringRatio
+}
 
 /**
  * 单个轮式载具的原生多体装配规划：1 个车体刚体 + N 个独立车轮刚体 + N 个原生 `New6Dof` 悬挂/转向/滚动关节。
@@ -95,10 +100,11 @@ internal data class NativeWheeledPlan(
     val maxSteerRad: Float,
     val gravity: Double = 9.81,
     val wheelChair: Boolean = false,
+    val sections: List<ChassisSection> = emptyList(),
 ) {
-    val bodyCount: Int get() = 1 + wheels.size
-    val jointCount: Int get() = wheels.size
-    val totalMassKg: Float get() = hull.massKg + wheels.sumOf { it.massKg.toDouble() }.toFloat()
+    val bodyCount: Int get() = 1 + wheels.size + sections.size
+    val jointCount: Int get() = wheels.size + sections.size
+    val totalMassKg: Float get() = hull.massKg + sections.sumOf { it.hull.massKg.toDouble() }.toFloat() + wheels.sumOf { it.massKg.toDouble() }.toFloat()
 
     companion object {
         /**
@@ -121,6 +127,8 @@ internal data class NativeWheeledPlan(
             defaultMaxForwardSpeedMps: Double? = null,
             defaultMaxReverseSpeedMps: Double? = null,
             additionalMassPoints: List<Pair<Vector3d, Float>> = emptyList(),
+            sections: List<ChassisSection> = emptyList(),
+            wheelOwner: (Int) -> String = { "Hull" },
         ): NativeWheeledPlan? {
             val gravity = settings.gravity.takeIf { it.isFinite() && it > 0.1 } ?: 9.81
             if (hullBoxes.isEmpty() || wheelStations.size < 4) return null
@@ -129,7 +137,9 @@ internal data class NativeWheeledPlan(
             val totalMassKg = profile.massKg
             if (wheelMasses.size != wheelStations.size) return null
             val hullPlan = NativeHullPlan.fromBindBoxes(hullBoxes, settings.hullOffset()) ?: return null
-            val sprung = hullPlan.sprungMass(additionalMassPoints) ?: return null
+            val articulatedSteering = sections.any { it.joint.yaw.mode == "Steering" }
+            val sectionMasses = sections.map { it.hull.massCenter to it.hull.massKg }
+            val sprung = hullPlan.sprungMass(additionalMassPoints + sectionMasses) ?: return null
             if (wheelMasses.any { !it.isFinite() || it <= 0f } ||
                 !massMatches(totalMassKg, sprung.kg.toFloat() + wheelMasses.sum())) return null
 
@@ -177,7 +187,11 @@ internal data class NativeWheeledPlan(
                 }
                 val isFront = hub.z >= (frontBySide[station.side] ?: Double.POSITIVE_INFINITY) - 0.05
                 val isRear = hub.z <= (rearBySide[station.side] ?: Double.NEGATIVE_INFINITY) + 0.05
-                val steerable = steering?.steered?.contains(idx) ?: station.steerable
+                val owner = if (sections.isEmpty()) "Hull" else wheelOwner(station.sourceIndex)
+                if (owner != "Hull" && sections.none { it.joint.child == owner }) return null
+                val ratio = sections.firstOrNull { it.joint.child == owner }?.joint?.wheelSteeringRatio ?: 0.0
+                val steerable = (!articulatedSteering || ratio > 0.0) &&
+                    (steering?.steered?.contains(idx) ?: station.steerable)
                 val driven = settings.wheelDrive.drives(hub.z >= splitZ, station.driven)
 
                 val staticLoadN = staticLoads[idx].coerceAtLeast(5.0)
@@ -223,6 +237,8 @@ internal data class NativeWheeledPlan(
                     halfWidthM = halfWidthM,
                     massKg = wheelMasses[idx],
                     steerable = steerable,
+                    chassisId = owner,
+                    wheelSteeringRatio = ratio,
                     driven = driven,
                     staticLoadN = staticLoadN,
                     suspension = resolvedSuspension,
@@ -250,6 +266,7 @@ internal data class NativeWheeledPlan(
                 maxSteerRad = maxSteerRad,
                 gravity = gravity,
                 wheelChair = isWheelChair,
+                sections = sections,
             )
         }
     }

@@ -36,17 +36,23 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
     private var lastPosedPartialTick = Float.NaN
     private var lastPosedSignature = Long.MIN_VALUE
 
-    private fun invalidatePoseCache() {
+    internal fun invalidatePoseCache() {
         poseMutationSerial++
         lastPosedTickCount = Int.MIN_VALUE
     }
 
     internal fun hasDynamicChassisMotion(): Boolean =
-        fireTimes.isNotEmpty() || weights?.isNotEmpty() == true || allowedSyncedBones().isNotEmpty()
+        fireTimes.isNotEmpty() || weights?.isNotEmpty() == true || vehicle.movingHullBones.isNotEmpty() ||
+            vehicle.computed().physics.joints.isNotEmpty() || allowedSyncedBones().isNotEmpty()
 
     internal fun currentPoseSignature(partialTick: Float): Long {
         var h = 1125899906842597L
         h = h * 31L + poseMutationSerial
+        if (vehicle.computed().physics.joints.isNotEmpty()) {
+            val state = VehiclePhysics.renderState(vehicle, partialTick)
+            h = h * 31L + state.chassis.hashCode()
+            h = h * 31L + state.wheels.hashCode()
+        }
         h = h * 31L + java.lang.Float.floatToRawIntBits(vehicle.synchedGearRot).toLong()
         h = h * 31L + if (vehicle.gearUp) 1L else 0L
         val syncedTick = if (vehicle.level().isClientSide) vehicle.clientSyncedBoneTick else vehicle.serverSyncedBoneTick
@@ -121,6 +127,19 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         }
         try {
             model.pose(age(partialTick), fireTimes)
+            if (vehicle.computed().physics.joints.isNotEmpty()) {
+                val state = VehiclePhysics.renderState(vehicle, partialTick)
+                for (body in vehicle.computed().physics.bodies) {
+                    val q = state.chassis[body.id] ?: continue
+                    model.setChassisRotation(body.bone, q.modelRotation())
+                }
+                for (wheel in state.wheels) {
+                    val side = if (wheel.side == com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide.LEFT) "L" else "R"
+                    val name = "wheel" + side + wheel.index
+                    model.poseWheel(name + "Turn", wheel.steeringAngle, wheel.suspensionTravel)
+                    model.poseWheel(name, 0f, wheel.suspensionTravel)
+                }
+            }
             for (turret in vehicle.turrets) {
                 val physicalMount = com.atsuishio.superbwarfare.physics.VehiclePhysics.articulationState(vehicle, turret.def.id, partialTick)
                 val yawDeg = if (physicalMount != null) {
@@ -154,6 +173,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
             } else {
                 applySyncedBoneOverrides(model)
             }
+            vehicle.poseMovingHull(model, partialTick)
             lastPosedGeneration = generation
             lastPosedTickCount = vehicle.tickCount
             lastPosedPartialTick = partialTick

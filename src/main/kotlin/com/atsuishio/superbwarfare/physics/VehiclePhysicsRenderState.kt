@@ -148,10 +148,11 @@ data class VehiclePhysicsRenderState(
      */
     val skidGain: Float = 0f,
     val massCenters: MassCenters? = null,
+    val chassis: Map<String, ChassisRotation> = emptyMap(),
 ) {
     fun finite(): Boolean = listOf(leftTravel, rightTravel, leftForce, rightForce).all(Float::isFinite) &&
         engineLoad in 0f..1f && engineRev in 0f..1f && skidGain in 0f..1f &&
-        massCenters?.finite() != false && wheels.all { it.finite() } && mounts.values.all { it.finite() } &&
+        chassis.values.all { it.finite() } && massCenters?.finite() != false && wheels.all { it.finite() } && mounts.values.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
     /** Interpolates immutable server projections on the client render thread. */
@@ -179,6 +180,7 @@ data class VehiclePhysicsRenderState(
             leftForce = leftForce + (target.leftForce - leftForce) * t,
             rightForce = rightForce + (target.rightForce - rightForce) * t,
             wheels = interpolated,
+            chassis = target.chassis.mapValues { (id, q) -> chassis[id]?.interpolate(q, t) ?: q },
             grounded = if (t < .5f) grounded else target.grounded,
             mounts = target.mounts.mapValues { (id, pose) -> mounts[id]?.interpolate(pose, t) ?: pose },
             articulation = interpolateArticulation(articulation, target.articulation, t),

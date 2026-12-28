@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.client.renderer.entity
 
 import com.atsuishio.superbwarfare.client.model.entity.VehicleModelInstance
 import com.atsuishio.superbwarfare.entity.vehicle.AirSheepEntity
+import com.atsuishio.superbwarfare.entity.vehicle.AirSheepBasket
 import com.github.mcmodderanchor.simplebedrockmodel.v1.client.renderer.BedrockModelRenderTypes
 import com.mojang.blaze3d.vertex.PoseStack
 import net.minecraft.client.renderer.LightTexture
@@ -10,9 +11,19 @@ import net.minecraft.client.renderer.RenderType
 import net.minecraft.client.renderer.entity.EntityRendererProvider
 import net.minecraft.client.renderer.texture.OverlayTexture
 import net.minecraft.world.item.DyeColor
+import org.joml.Quaternionf
+import org.joml.Vector3f
 
 class AirSheepRenderer(manager: EntityRendererProvider.Context) :
     GeoVehicleRenderer<AirSheepEntity>(manager) {
+
+    override fun transformCustomModelPart(
+        entity: AirSheepEntity, instance: VehicleModelInstance, poseStack: PoseStack,
+        entityYaw: Float, partialTicks: Float
+    ) {
+        super.transformCustomModelPart(entity, instance, poseStack, entityYaw, partialTicks)
+        poseAirSheepBasket(instance, entity.basketOffset(partialTicks), entity.basketOrientation(partialTicks))
+    }
 
     override fun renderCustomPart(
         entity: AirSheepEntity,
@@ -102,5 +113,23 @@ class AirSheepRenderer(manager: EntityRendererProvider.Context) :
         }
 
         return floatArrayOf(r, g, b, 1.0f)
+    }
+}
+
+internal fun poseAirSheepBasket(instance: VehicleModelInstance, offset: Vector3f, orientation: Quaternionf) {
+    instance.getBone("move_basket")?.let {
+        it.x = it.definition().bindX() + offset.x * 16
+        it.y = it.definition().bindY() + offset.y * 16
+        it.z = it.definition().bindZ() + offset.z * 16
+        it.rotation.set(orientation)
+    }
+    // Reconnect both ends after interpolation, including while the basket is tilted.
+    for (i in 0..3) {
+        val rope = instance.getBone("move_rope_$i") ?: continue
+        val line = AirSheepBasket.corner(i).get(Vector3f()).rotate(orientation)
+            .add(offset).add(0f, AirSheepBasket.RIM_Y.toFloat(), 0f)
+            .sub(AirSheepBasket.anchor(i).get(Vector3f()))
+        rope.yScale = line.length() / AirSheepBasket.DROP.toFloat()
+        rope.rotation.rotationTo(0f, -1f, 0f, line.x, line.y, line.z)
     }
 }

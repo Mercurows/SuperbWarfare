@@ -45,7 +45,7 @@
           },
           "MassBody": {
             "type": "string",
-            "pattern": "^(Hull|Wheel:[0-9]+|(Turret|Barrel):.+)$"
+            "pattern": "^(Hull|Wheel:[0-9]+|(Turret|Barrel|Body):.+)$"
           }
         }
       },
@@ -60,7 +60,11 @@
     "Turrets": {
       "type": "array",
       "items": {
-        "type": "object"
+        "type": "object",
+        "properties": {
+          "Body": { "type": "string", "description": "炮塔所在车体 ID，默认从 YawBone 推断。" },
+          "Parent": { "type": "string", "description": "父炮塔 ID，body 或 hull 表示直接挂载在车体上。" }
+        }
       },
       "minItems": 0
     },
@@ -73,6 +77,21 @@
     "OBB"
   ],
   "$defs": {
+    "chassisAxis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "Mode": { "enum": ["Locked", "Passive", "Steering"] },
+        "Range": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": { "type": "number", "minimum": -89, "maximum": 89 }
+        },
+        "RateDegPerSec": { "type": "number", "exclusiveMinimum": 0 },
+        "TorqueNm": { "type": "number", "minimum": 0 }
+      }
+    },
     "vec3": {
       "type": "array",
       "items": {
@@ -683,6 +702,34 @@
           "type": "number",
           "minimum": 0,
           "description": "轮式和履带车辆的越障高度，米"
+        },
+        "Bodies": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["Id", "Bone"],
+            "properties": {
+              "Id": { "type": "string", "minLength": 1 },
+              "Bone": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "Joints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["Id", "Parent", "Child"],
+            "properties": {
+              "Id": { "type": "string", "minLength": 1 },
+              "Parent": { "type": "string", "minLength": 1 },
+              "Child": { "type": "string", "minLength": 1 },
+              "WheelSteeringRatio": { "type": "number", "minimum": 0, "maximum": 1, "default": 0 },
+              "Yaw": { "$ref": "#/$defs/chassisAxis" },
+              "Pitch": { "$ref": "#/$defs/chassisAxis" },
+              "Roll": { "$ref": "#/$defs/chassisAxis" }
+            }
+          }
         },
         "CenterOfMassOffset": {
           "$ref": "#/$defs/vec3"

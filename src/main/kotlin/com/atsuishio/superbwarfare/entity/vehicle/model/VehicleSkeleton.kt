@@ -230,6 +230,21 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     /** Model-relative animation uses the authored pivot axes. Absolute overrides omit the bind rotation. */
+    internal fun setChassisRotation(name: String, rotation: org.joml.Quaternionf) {
+        val bone = bones[indices[name] ?: return]
+        bone.overrideRotation = Quaterniond().rotationZYX(bone.bind.z, bone.bind.y, bone.bind.x)
+            .mul(Quaterniond(rotation))
+        bone.dirtyFromBind = true
+    }
+
+    /** A rolling tyre's collision proxy follows the axle, without spinning the box corners. */
+    internal fun poseWheel(name: String, steering: Float, travel: Float) {
+        val bone = bones[indices[name] ?: return]
+        setLocalRotation(name, yaw = steering, relativeToBind = true)
+        bone.translation.y += travel.toDouble()
+        bone.dirtyFromBind = true
+    }
+
     internal fun setLocalRotation(name: String?, yaw: Float = 0f, pitch: Float = 0f, relativeToBind: Boolean = false) {
         require(yaw.isFinite() && pitch.isFinite()) { "Non-finite bone rotation" }
         val bone = bones[indices[name] ?: return]

@@ -11,7 +11,7 @@ import org.joml.Quaterniond
 import org.joml.Vector3d
 import kotlin.math.abs
 
-/** Massless moving children of the existing hull. Only the server thread reads the skeleton. */
+/** Moving collision children. Any authored mass is accounted for once in the hull's bind pose. */
 internal class AnimatedHull private constructor(
     private val sources: List<Source>,
     private val center: Vector3d,
@@ -60,13 +60,14 @@ internal class AnimatedHull private constructor(
     companion object {
         fun create(entity: VehicleEntity, plan: NativeHullPlan): AnimatedHull? {
             val data = entity.computed()
-            if (data.syncedBones.isEmpty()) return null
+            if (data.syncedBones.isEmpty() && entity.movingHullBones.isEmpty()) return null
             val runtime = entity.boneRuntime
             val allowed = runtime.allowedSyncedBones()
             val sources = buildList {
                 for (info in data.obb) {
                     val bone = info.bone ?: continue
-                    if (info.mass != 0.0 || !runtime.isBoneUnder(bone, allowed)) continue
+                    val moving = entity.movingHullBones.isNotEmpty() && runtime.isBoneUnder(bone, entity.movingHullBones)
+                    if (!moving && (info.mass != 0.0 || !runtime.isBoneUnder(bone, allowed))) continue
                     runtime.bindCubes(bone)?.forEachIndexed { index, cube ->
                         posedBox(cube)?.let { add(Source(bone, index, it)) }
                     }

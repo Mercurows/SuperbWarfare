@@ -6,7 +6,12 @@
     {
       "Part": "Body",
       "Bone": "obb_body",
-      "Mass": 0.05
+      "Mass": 0.5
+    },
+    {
+      "Part": "Body",
+      "Bone": "obb_basket",
+      "Mass": 0.1
     }
   ],
   "Seats": [

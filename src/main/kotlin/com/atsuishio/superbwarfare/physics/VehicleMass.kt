@@ -16,10 +16,10 @@ internal fun massMatches(expected: Float, actual: Float): Boolean =
     expected.isFinite() && expected > 0f && abs(expected - actual) <= expected * 1e-5f
 
 /** A bone's authored mass is shared among its usable bind cubes exactly once. */
-internal fun List<NativeHullBox>.withMassKg(kg: Double): List<NativeHullBox> {
+internal fun List<NativeHullBox>.withMassKg(kg: Double, animated: Boolean = false): List<NativeHullBox> {
     fun NativeHullBox.volume() = halfExtents.run { x * y * z * 8.0 }
     val volume = sumOf { it.volume() }
-    return map { it.copy(massKg = kg * it.volume() / volume) }
+    return map { it.copy(massKg = kg * it.volume() / volume, animated = animated || it.animated) }
 }
 
 /** Indexed wheel bodies follow Wheels order, or left then right for tracked assemblies. */

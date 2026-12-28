@@ -49,6 +49,9 @@ class TurretInfo {
     @SerialName("Parent")
     var parent: String = ""
 
+    @SerialName("Body")
+    var body: String = ""
+
     /** [pitchSpeed, yawSpeed]，度/tick */
     @SerialName("TurnSpeed")
     var turnSpeed: SerializedVec2 = Vec2(5f, 5f)

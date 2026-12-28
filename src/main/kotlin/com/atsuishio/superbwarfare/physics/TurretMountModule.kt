@@ -160,8 +160,11 @@ internal class TurretMountModule(
     private fun partSuffix(part: String): String =
         if (turretId == DEFAULT_TURRET_ID) part else "${turretId}_$part"
 
+    var chassis: ChassisJointModule? = null
+    var chassisId = "Hull"
+
     private fun resolveParent(hull: PhysicsRigidBody, hullPlan: NativeHullPlan): Pair<PhysicsRigidBody, NativeHullPlan> {
-        val parent = parentModule ?: return hull to hullPlan
+        val parent = parentModule ?: return chassis?.let { it.body(chassisId) to it.plan(chassisId, hullPlan) } ?: (hull to hullPlan)
         val parentBody = requireNotNull(parent.turretBody) {
             "parent turret '${parent.turretId}' must be constructed before child turret '$turretId'"
         }
@@ -345,7 +348,7 @@ internal class TurretMountModule(
         wakeAll: () -> Unit,
     ) {
         val activeRig = rig ?: return
-        val parentBody = parentModule?.turretBody ?: hull
+        val parentBody = parentModule?.turretBody ?: chassis?.body(chassisId) ?: hull
         currentSample = readMountSample(parentBody, activeRig, frame)
     }
 
@@ -609,7 +612,7 @@ internal class TurretMountModule(
         } else {
             "unmanned=free(damp=(${fmt(plan.freeYawDampingNmsPerRad)},${fmt(plan.freePitchDampingNmsPerRad)}))"
         }
-        val parentName = parentModule?.turretId ?: "hull"
+        val parentName = parentModule?.turretId ?: chassisId
         return "turret[$turretId->$parentName](massesKg=(${fmt(plan.hull.massKg)}, ${fmt(plan.turret.massKg)}, ${fmt(recoil?.trunnion?.massKg ?: 0f)}, ${fmt(plan.barrel.massKg)}), " +
             "boxes=(${plan.hull.boxes.size}, ${plan.turret.boxes.size}, ${recoil?.trunnion?.boxes?.size ?: 0}, ${plan.barrel.boxes.size}), " +
             "yawLimitDeg=$yawLimit, pitchLimitDeg=(${fmt(Math.toDegrees(plan.pitchLowerRad.toDouble()).toFloat())}, ${fmt(Math.toDegrees(plan.pitchUpperRad.toDouble()).toFloat())}), " +

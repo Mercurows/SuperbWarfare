@@ -7,6 +7,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.physics.GroundVehicleLayouts
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.wheelChassisOwner
+import com.atsuishio.superbwarfare.physics.chassisTransform
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.tools.SpritePixelHelper
 import net.minecraft.client.Minecraft
@@ -17,6 +19,8 @@ import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
+import org.joml.Matrix4d
+import org.joml.Vector3d
 import org.joml.Quaternionf
 import org.joml.Vector3f
 import java.util.WeakHashMap
@@ -28,7 +32,7 @@ import kotlin.math.min
  * 数据全部来自客户端已有的 [VehiclePhysics] 快照与载具静态数据，不向服务端发任何请求：
  * - 车轮接地/悬挂位移：`VehiclePhysicsRenderState.wheels`；
  * - 履带轮心/半径/是否负重轮：`TrackedRenderState.wheels`（根坐标系，y 已含悬挂）；
- * - 轮式轮心：与服务端 `GroundVehicleLayouts` 同源的静态轮位 + 同步的悬挂行程；
+ * - 轮式轮心：与服务端 `GroundVehicleLayouts` 同源的静态轮位 + 所属车体姿态 + 同步的悬挂行程；
  * - 车辆速度：`VehicleSnapshot.rigid.velocity`。
  *
  * 因此这里没有精确的接触法线/逐轮载荷/`DriveSpin.slipGain`：沙雪/方块碎屑按旧版规则只依赖
@@ -41,12 +45,19 @@ object ClientGroundDust {
     private const val SURFACE_SEARCH_STEP = 0.05
     private const val SURFACE_SEARCH_DEPTH = 0.35
 
-    private data class WheelAnchor(
+    internal data class WheelAnchor(
         val hubX: Double,
         val hubY: Double,
         val hubZ: Double,
         val radius: Double,
-    )
+        val chassisId: String,
+    ) {
+        fun contact(transform: Matrix4d, travel: Float): Vec3 {
+            // Suspension and tyre radius are measured along this section's local up axis.
+            val p = transform.transformPosition(Vector3d(hubX, hubY + travel - radius - SAMPLE_INSET, hubZ))
+            return Vec3(p.x, p.y, p.z)
+        }
+    }
 
     /** 客户端主线程独占；实体卸载后自动释放。 */
     private val anchorCache = WeakHashMap<VehicleEntity, Map<Long, WheelAnchor>>()
@@ -109,12 +120,15 @@ object ClientGroundDust {
 
         // 轮式：复用与服务端同源的静态轮位，避免多同步一份 hubLocal。
         val anchors = wheelAnchors(entity, data) ?: return
+        val root = Matrix4d().translation(rigid.position.x, rigid.position.y, rigid.position.z).rotate(rotation)
+        val frames = if (render.chassis.isEmpty()) null else HashMap<String, Matrix4d>()
         for (state in render.wheels) {
             if (!state.grounded) continue
             val anchor = anchors[wheelKey(state.side, state.index)] ?: continue
-            val hub = rigid.position.add(rotate(rotation, anchor.hubX, anchor.hubY, anchor.hubZ))
-            val center = hub.add(up.scale(state.suspensionTravel.toDouble()))
-            val sample = center.subtract(up.scale(anchor.radius + SAMPLE_INSET))
+            val frame = if (anchor.chassisId == "Hull") root else frames?.getOrPut(anchor.chassisId) {
+                entity.chassisTransform(Matrix4d(root), anchor.chassisId, render.chassis)
+            } ?: continue
+            val sample = anchor.contact(frame, state.suspensionTravel)
             emitAt(entity, level, sample, velocity, speed, isTracked = false,
                 skidActive = skidActive, emitDust = moving)
         }
@@ -149,6 +163,7 @@ object ClientGroundDust {
                 hubY = station.center.y + referenceRootY,
                 hubZ = station.center.z + referenceRootZ,
                 radius = station.contactRadius,
+                chassisId = entity.wheelChassisOwner(station.sourceIndex),
             )
         }
         anchorCache[entity] = anchors
