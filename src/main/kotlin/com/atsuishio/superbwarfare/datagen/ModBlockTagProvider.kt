@@ -144,7 +144,7 @@ class ModBlockTagProvider(
                 ModBlocks.NUCLEAR_CHARGING_STATION.get()
             )
         this.tag(ModTags.Blocks.VEHICLE_PASS_THROUGH)
-            .addTag(BlockTags.SWORD_EFFICIENT)
+            .addTags(BlockTags.SWORD_EFFICIENT, BlockTags.LEAVES)
 
         this.tag(Tags.Blocks.ORES)
             .addTags(

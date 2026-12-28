@@ -18,7 +18,6 @@ import kotlin.math.floor
 
 /** Owned by the server tick. Neither ship handles nor chunk references cross the snapshot boundary. */
 internal class VSPlatformSource(private val level: ServerLevel, private val vs: VSBindings) : PlatformSource {
-    private val dimension = level.dimension().location().toString()
     private data class Life(val ship: WeakReference<Any>, val key: PlatformKey)
     private val lives = HashMap<Long, Life>()
     private val cache = HashMap<Region, Geometry>()
@@ -51,7 +50,7 @@ internal class VSPlatformSource(private val level: ServerLevel, private val vs: 
                 Math.toDegrees(kotlin.math.atan2(forward.x, forward.z)), omega.y())
         }
         val life = lives[id]?.takeIf { it.ship.get() === ship } ?: Life(WeakReference(ship),
-            PlatformKey(dimension, id, ++generation)).also { lives[id] = it }
+            PlatformKey(vs.dimension(ship) ?: level.dimension().location().toString(), id, ++generation)).also { lives[id] = it }
         return PlatformFrame(life.key, sequence, sequence * 0.05, false, pivot.mc(), center.mc(),
             Rotation(q), velocity.mc(), omega.mc(), revision)
     }

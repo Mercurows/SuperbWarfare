@@ -108,6 +108,12 @@ object VehicleDeckSpace {
         return first
     }
 
+    /** Sweep in the target's axes. The normal points from the striking part to the target. */
+    internal fun impactSweep(start: Vector3d, end: Vector3d, half: Vector3d, part: Obstacle): Pair<Double, Vector3d>? {
+        val hit = sweep(start, Vector3d(end).sub(start), parts(half, listOf(part))) ?: return null
+        return hit.time to hit.normal
+    }
+
     private fun floor(pos: Vector3d, depth: Double, parts: List<Part>): Double? {
         val down = Vector3d(0.0, -depth - EPS, 0.0)
         val hit = sweep(pos, down, parts, probe = true) ?: return null

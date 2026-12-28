@@ -62,10 +62,9 @@ object VehicleCrushUtils {
             val mtv = OBB.computeObbAabbMtv(obb, entity.boundingBox) ?: continue
             val vertical = mtv.y / mtv.length()
             if (vertical <= -0.6) continue
-            // A side rail intersecting the footprint of a walker on this deck is not a
-            // zero-clearance ceiling. Keep true overhead compression, even at rest.
-            if (vertical < 0.6 && (VehicleDeckCarry.relativeImpact(vehicle, entity) != null ||
-                    VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT))) continue
+            // Neither rails nor moving overhead parts should crush this hull's own riders.
+            if (VehicleDeckCarry.relativeImpact(vehicle, entity) != null ||
+                VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) return null
             clearance = kotlin.math.min(clearance, remainingClearance(entity, obb, required))
         }
         if (clearance >= required) return null

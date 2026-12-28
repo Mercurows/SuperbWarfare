@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.advancement.CriteriaRegister
 import com.atsuishio.superbwarfare.annotation.ExcludeBvrSync
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
+import com.atsuishio.superbwarfare.block.JumpPadBlock
 import com.atsuishio.superbwarfare.capability.energy.SyncedEntityEnergyStorage
 import com.atsuishio.superbwarfare.capability.energy.VehicleEnergyStorage
 import com.atsuishio.superbwarfare.client.animation.AnimationPlayType
@@ -63,6 +64,7 @@ import com.atsuishio.superbwarfare.network.message.receive.EntityRelationSyncMes
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
+import com.atsuishio.superbwarfare.physics.TerrainImpacts
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.physics.SavedFlight
 import com.atsuishio.superbwarfare.physics.ChassisRotation
@@ -1503,6 +1505,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     var physicsBoundsOnly = false
         private set
     private var relativePhysicsBounds: AABB? = null
+    private var touchingJumpPad = false
     private var boundsOrigin = Vec3.ZERO
 
     override fun makeBoundingBox(): AABB = relativePhysicsBounds?.move(position()) ?: super.makeBoundingBox()
@@ -4411,15 +4414,17 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             this.clearArrow()
             this.preventStacking()
             this.moveOnDragonTeeth()
-            this.collideBlocks()
         }
 
         if (!VehiclePhysics.isManaged(this)) {
             this.setDeltaMovement(this.deltaMovement.add(0.0, -computed.gravity, 0.0))
             this.move(MoverType.SELF, this.deltaMovement)
         }
-        this.supportEntities()
+        // Resolve strikes before deck support pushes intersecting entities out of the hull.
+        if (!level().isClientSide && !enableAABB()) updateOBB()
         this.crushEntities()
+        if (!level().isClientSide) this.collideBlocks()
+        this.supportEntities()
 
         if (!level().isClientSide && isAlive) {
             if (onGround() && isWreck) {
@@ -4522,7 +4527,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             if (!VehiclePhysics.isCapturing(this)) {
                 this.updateOBB()
                 // Publish after the virtual call so subclasses can finish adjusting their boxes.
-                if (!level().isClientSide) VehiclePhysics.publishHullObbs(this)
+                if (!level().isClientSide) {
+                    VehiclePhysics.publishHullObbs(this)
+                    touchingJumpPad = VehiclePhysics.hasBody(this) && !isRemoved &&
+                            JumpPadBlock.checkVehicleContact(this, touchingJumpPad)
+                }
             }
         }
 
@@ -6339,14 +6348,29 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     open fun collideBlocks() {
-        if (tickCount % 4 != 0) return
         if (computed().engineType == EngineType.FIXED) return
-        if (deltaMovement.lengthSqr() < 0.01) return
         VehicleMotionUtils.collideBlocks(this)
     }
 
     open val lastAttacker: Entity?
         get() = EntityFindUtil.findEntity(level(), lastAttackerUUID)
+
+    private fun unsafeLanding() = vehicleType == VehicleType.AIRPLANE &&
+            ((synchedGearRot > 0.15 && computed().engineType != EngineType.TOM6) ||
+                    Mth.abs(roll) > 20 || Mth.abs(xRot) > 30)
+
+    /** Server thread only. Bullet already resolved the bounce and suspension response. */
+    internal fun applyTerrainImpact(impacts: TerrainImpacts) {
+        val unsafe = unsafeLanding()
+        val hit = impacts.drain(unsafe, roll) ?: return
+        if (collisionCoolDown > 0 || isRemoved || isWreck || !isAlive || isPassenger) return
+        val damage = hit.damage(unsafe, roll)
+        if (!damage.isFinite() || damage <= 0f) return
+        collisionCoolDown = 4
+        if (hit.verticalSpeed == null) power *= 0.8f
+        hurt(ModDamageTypes.causeVehicleStrikeDamage(level().registryAccess(), this, lastDriver ?: this), damage)
+        level().playSound(null, this, ModSounds.VEHICLE_STRIKE.get(), soundSource, 1f, 1f)
+    }
 
     override fun move(movementType: MoverType, movement: Vec3) {
         if (VehiclePhysics.isManaged(this)) return
@@ -6363,17 +6387,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         val driver = this.lastDriver
 
         if (verticalCollision) {
-            if (this.vehicleType == VehicleType.AIRPLANE
-                && ((synchedGearRot > 0.15 && computed().engineType != EngineType.TOM6) ||
-                        Mth.abs(this.roll) > 20 || Mth.abs(xRot) > 30)
-            ) {
+            if (unsafeLanding()) {
                 this.hurt(
                     ModDamageTypes.causeVehicleStrikeDamage(
                         this.level().registryAccess(),
                         this,
                         driver ?: this
                     ),
-                    if (isWreck) 0f else ((8 + Mth.abs(this.roll * 0.2f)) * (lastTickSpeed - 0.4) * (lastTickSpeed - 0.4)).toFloat()
+                    if (isWreck) 0f else TerrainImpacts.landingDamage(lastTickSpeed, lastTickVerticalSpeed, true, roll)
                 )
                 this.bounceVertical(
                     Direction.getNearest(
@@ -6389,7 +6410,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                         this,
                         driver ?: this
                     ),
-                    if (isWreck) 0f else (24 * ((Mth.abs(lastTickVerticalSpeed.toFloat()) - 0.4) * (lastTickSpeed - 0.4) * (lastTickSpeed - 0.4))).toFloat()
+                    if (isWreck) 0f else TerrainImpacts.landingDamage(lastTickSpeed, lastTickVerticalSpeed, false, roll)
                 )
                 if (!this.level().isClientSide) {
                     this.level().playSound(null, this, ModSounds.VEHICLE_STRIKE.get(), this.soundSource, 1f, 1f)
@@ -6410,7 +6431,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                     this.level().registryAccess(),
                     this,
                     driver ?: this
-                ), (18 * ((lastTickSpeed - 0.2) * (lastTickSpeed - 0.2))).toFloat()
+                ), TerrainImpacts.wallDamage(lastTickSpeed)
             )
             this.bounceHorizontal(
                 Direction.getNearest(

@@ -26,22 +26,22 @@ object VehicleConfig {
 
     @JvmField
     val COLLISION_DESTROY_NORMAL_BLOCKS = buildServerConfig {
-        comment("Allows vehicles to destroy normal blocks via collision")
-        comment("是否允许载具撞坏普通方块")
+        comment("Allows vehicles to destroy normal and soft blocks via collision")
+        comment("是否允许载具撞坏普通及柔软方块")
         define("collision_destroy_normal_blocks", false)
     }
 
     @JvmField
     val COLLISION_DESTROY_HARD_BLOCKS = buildServerConfig {
-        comment("Allows vehicles to destroy hard blocks via collision")
-        comment("是否允许载具撞坏坚硬方块")
+        comment("Allows vehicles to destroy hard, normal and soft blocks via collision")
+        comment("是否允许载具撞坏坚硬、普通及柔软方块")
         define("collision_destroy_hard_blocks", false)
     }
 
     @JvmField
     val COLLISION_DESTROY_BLOCKS_BEASTLY = buildServerConfig {
-        comment("Allows vehicles to destroy blocks via collision like a beast")
-        comment("是否开启载具野兽撞击模式（只看方块硬度）")
+        comment("Enables all lower tiers and allows level 4 vehicles to break blocks with hardness above 0 and up to 4")
+        comment("是否开启野兽撞击模式，包含所有低档，并允许四级载具撞坏硬度大于 0 且不超过 4 的方块")
         define("collision_destroy_blocks_beastly", false)
     }
 

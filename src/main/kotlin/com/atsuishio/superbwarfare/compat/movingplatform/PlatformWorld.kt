@@ -70,7 +70,8 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     @Volatile
     private var installedTick = Long.MIN_VALUE
     private val bodies = HashMap<Long, BodySupport>()
-    private val reader = ContactReader()
+    val reactions = PlatformReactions()
+    private val reader = ContactReader(reactions)
     private val proxies = HashMap<Region, DeckBody>()
     private val terrain = HashMap<PlatformKey, PlatformTerrain>()
     private var poses: Map<PlatformKey, PlatformFrame> = emptyMap()
@@ -163,7 +164,9 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             if (index < 0) sweeps.add(sweep) else sweeps[index] = sweeps[index].minmax(sweep)
         }
         try {
-            pending = source.collect(tick, sweeps)
+            val snapshot = source.collect(tick, sweeps)
+            reactions.retain(snapshot.frames.keys)
+            pending = snapshot
         } catch (e: Exception) {
             disable(e)
         }
@@ -175,6 +178,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
     }
 
     private fun clearProxies() {
+        reactions.clear()
         for (proxy in proxies.values) if (proxy.isInWorld) world.detachBody(proxy)
         proxies.clear()
         terrain.clear()
@@ -292,6 +296,7 @@ internal class PlatformWorld(val physics: PhysicsLevel, private val source: Plat
             val other = PhysicsCollisionObject.findInstance(if (isA) b else a) ?: continue
             reader.read(id, part, other, isA)
         }
+        reactions.publish()
         if (diagnostics && ++steps % physics.tps.coerceAtLeast(20) == 0) {
             for (assembly in assemblies.values) {
                 LogUtils.getLogger().info(

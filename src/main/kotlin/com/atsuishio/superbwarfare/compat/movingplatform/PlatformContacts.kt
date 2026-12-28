@@ -86,8 +86,9 @@ internal class PlatformAssembly(
     }
 }
 
-internal class ContactReader {
+internal class ContactReader(private val reactions: PlatformReactions) {
     private val normal = Vector3f()
+    private val lateral = Vector3f()
     private val point = Vec3d()
 
     fun read(manifold: Long, part: BodySupport, other: PhysicsCollisionObject, isA: Boolean) {
@@ -100,15 +101,34 @@ internal class ContactReader {
             if (deck != null) part.platformContact = true
             ManifoldPoints.getNormalWorldOnB(id, normal)
             val sign = if (isA) 1.0 else -1.0
-            if (normal.y * sign < 0.5) continue
+            if (frame == null && normal.y * sign < 0.5) continue
             val impulse = ManifoldPoints.getAppliedImpulse(id).toDouble()
             if (!impulse.isFinite() || impulse <= 0.0) continue
             if (isA) ManifoldPoints.getPositionWorldOnBDp(id, point)
             else ManifoldPoints.getPositionWorldOnADp(id, point)
             val p = Vec3(point.x, point.y, point.z)
             val n = Vec3(normal.x * sign, normal.y * sign, normal.z * sign)
+            // Bullet reports impulses on A. Include side/ceiling hits before filtering support.
+            if (frame != null) {
+                var vehicleImpulse = n.scale(impulse)
+                val first = ManifoldPoints.getAppliedImpulseLateral1(id)
+                if (first != 0f && first.isFinite()) {
+                    ManifoldPoints.getLateralFrictionDir1(id, lateral)
+                    vehicleImpulse = vehicleImpulse.addFriction(sign * first)
+                }
+                val second = ManifoldPoints.getAppliedImpulseLateral2(id)
+                if (second != 0f && second.isFinite()) {
+                    ManifoldPoints.getLateralFrictionDir2(id, lateral)
+                    vehicleImpulse = vehicleImpulse.addFriction(sign * second)
+                }
+                reactions.add(frame.key, p.subtract(frame.worldPivot), vehicleImpulse)
+            }
+            if (n.y < 0.5) continue
             part.add(SupportSample(part.station, frame?.key, p, n, impulse,
                 frame?.motion?.velocityAt(p) ?: Vec3.ZERO, frame?.omega ?: Vec3.ZERO), frame)
         }
     }
+
+    private fun Vec3.addFriction(amount: Double) =
+        add(lateral.x * amount, lateral.y * amount, lateral.z * amount)
 }

@@ -6,6 +6,7 @@ import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.PPhase
 import com.atsuishio.superbwarfare.compat.valkyrienskies.VSBindings
 import com.atsuishio.superbwarfare.compat.valkyrienskies.VSPlatformSource
+import com.atsuishio.superbwarfare.compat.valkyrienskies.VSReactions
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehicleBody
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
@@ -28,6 +29,15 @@ internal class PlatformRuntime(private val api: VSBindings) {
     val supports = ConcurrentHashMap<PhysicsRigidBody, BodySupport>()
     val managers = ConcurrentHashMap<PhysicsRigidBody, PlatformWorld>()
     private var warned = false
+    private val reactions by lazy {
+        try {
+            VSReactions(worlds.values).register()
+        } catch (error: LinkageError) {
+            LogUtils.getLogger().warn("VS vehicle forces unavailable", error)
+        } catch (error: Exception) {
+            LogUtils.getLogger().warn("VS vehicle forces unavailable", error)
+        }
+    }
 
     // A container can place its vehicle at a shipyard block. Convert before section
     // indexing and before the physics session and OBBs capture their initial pose.
@@ -103,7 +113,9 @@ internal class PlatformRuntime(private val api: VSBindings) {
     fun tick(event: TickEvent.LevelTickEvent) {
         if (event.phase != TickEvent.Phase.END) return
         val level = event.level as? ServerLevel ?: return
-        worlds[level]?.collect(level.gameTime)
+        val manager = worlds[level] ?: return
+        reactions
+        manager.collect(level.gameTime)
     }
 
     @SubscribeEvent

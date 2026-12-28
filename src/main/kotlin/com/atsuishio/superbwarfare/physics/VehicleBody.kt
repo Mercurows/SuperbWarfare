@@ -4,6 +4,7 @@ import cn.solarmoon.spark_core.api.isChunkTerrainReady
 import cn.solarmoon.spark_core.api.physicsLevelOrNull
 import cn.solarmoon.spark_core.api.scheduleChunkLoad
 import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.onCollideProcessed
 import cn.solarmoon.spark_core.physics.body.onCollidePre
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
@@ -16,10 +17,11 @@ import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleBlockCollision
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
-import com.atsuishio.superbwarfare.physics.terrain.isPassThroughContact
+import com.atsuishio.superbwarfare.physics.terrain.passThroughBlock
 import com.atsuishio.superbwarfare.physics.towing.TowHull
 import com.jme3.math.Vector3f
 import com.jme3.bullet.joints.PhysicsJoint
@@ -73,6 +75,9 @@ internal class VehicleBody private constructor(
     private val animatedHull = if (entity != null && hullPlan != null && landingGearModule == null &&
         (groundModule != null || airModule != null || shipModule != null)
     ) AnimatedHull.create(entity, hullPlan) else null
+
+    private val terrainImpacts = TerrainImpacts()
+    val blockContacts = BlockContacts()
 
     private val modules: List<NativeAssemblyModule> = buildList(5 + turretModules.size) {
         if (chassis != null) add(chassis)
@@ -195,9 +200,11 @@ internal class VehicleBody private constructor(
         if (closed || failed) return
         val veh = entity
         if (veh != null && ready) {
+            blockContacts.beginTick(VehicleBlockCollision.enabled(veh))
             if (publishedSnapshot != null) veh.pendingFlight = null
             animatedHull?.update(veh, this)
             for (module in modules) module.onServerTick(veh, level)
+            veh.applyTerrainImpact(terrainImpacts)
             if (groundModule != null) updateRunningSound(veh)
         }
         if (ready || attachQueued) return
@@ -308,9 +315,20 @@ internal class VehicleBody private constructor(
                 val wakeAll = { wakeAssembly(built) }
                 // Filter every part before suspension, ground sensing and deck support.
                 for (body in built.attachOrderBodies) {
-                    subscriptions += body.onCollidePre { !it.isPassThroughContact() }
+                    subscriptions += body.onCollidePre { event ->
+                        val pos = event.passThroughBlock() ?: return@onCollidePre true
+                        // A rejected manifold never reaches the ordinary solid-block collector.
+                        if (blockContacts.enabled) {
+                            blockContacts.observe(sample.linearVelocity, event.o2Point.getNormalWorld(Vector3f()), pos)
+                        }
+                        false
+                    }
                     subscriptions += body.onCollideProcessed { event ->
-                        if (event.isPassThroughContact()) {
+                        val pos = event.passThroughBlock()
+                        if (pos != null) {
+                            if (blockContacts.enabled && event.o1Point.distance <= 0.01f) {
+                                blockContacts.observe(sample.linearVelocity, event.o2Point.getNormalWorld(Vector3f()), pos)
+                            }
                             event.o1Point.setDistance(SmoothTerrainContactMath.DISABLED_CONTACT_DISTANCE)
                             SmoothTerrainContactMath.clearImpulses(event.o1Point)
                         }
@@ -322,11 +340,19 @@ internal class VehicleBody private constructor(
                 // Observe contacts after wheel/terrain corrections. Deck support is resolved after the solve.
                 for ((index, body) in built.attachOrderBodies.withIndex()) {
                     val normal = Vector3f()
+                    val terrainPoint = Vector3f()
                     subscriptions += body.onCollideProcessed { event ->
                         if (event.o2.owner !== body.owner && !MovingPlatformCompat.isProxy(event.o2)) {
                             val n = event.o2Point.getNormalWorld(normal)
                             val point = event.o1Point
                             built.contacts.observe(index, n, point.distance)
+                            if (entity != null && (event.o2.collisionGroup and CollisionGroups.TERRAIN) != 0) {
+                                // sample still holds the velocity from before this solve.
+                                terrainImpacts.observe(sample.linearVelocity, n, point.distance, airModule != null)
+                                if (blockContacts.enabled && point.distance <= 0.01f) {
+                                    blockContacts.observe(sample.linearVelocity, n, event.o2Point.getPositionWorld(terrainPoint))
+                                }
+                            }
                             if (point.distance <= 0.01f && DeckMotion.isSupport(n.y)) {
                                 val carrier = if (event.o2.owner is VehicleEntity) event.o2 as? PhysicsRigidBody else null
                                 if (carrier != null) {

@@ -120,8 +120,10 @@ internal class VSBindings(
     fun bounds(ship: Any): Any? = if (contains == null) null else bounds?.call { it.invoke(ship) }
     fun contains(box: Any, x: Double, y: Double, z: Double) = contains?.call { it.invoke(box, x, y, z) } == true
 
+    fun dimension(ship: Any) = dimension?.call { it.invoke(ship) } as? String
+
     fun level(server: MinecraftServer, ship: Any): ServerLevel? {
-        val id = dimension?.call { it.invoke(ship) } as? String ?: return null
+        val id = dimension(ship) ?: return null
         return levelFor?.call { it.invoke(server, id) } as? ServerLevel
     }
 
