@@ -1491,7 +1491,29 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         private set
     private var relativePhysicsBounds: AABB? = null
     private var touchingJumpPad = false
+    private var jumpPadLaunchTick = 0
+    internal var canJumpFromPad by CAN_JUMP_FROM_PAD
     private var boundsOrigin = Vec3.ZERO
+
+    internal fun onJumpPadLaunch() {
+        jumpPadLaunchTick = tickCount
+        canJumpFromPad = true
+    }
+
+    private fun updateJumpPadContact() {
+        if (isRemoved || !VehiclePhysics.hasBody(this)) {
+            touchingJumpPad = false
+            if (canJumpFromPad) canJumpFromPad = false
+            return
+        }
+        touchingJumpPad = JumpPadBlock.checkVehicleContact(this, touchingJumpPad)
+        if (!canJumpFromPad || tickCount - jumpPadLaunchTick <= 2) return
+
+        // 冲量在物理线程执行，车身离开弹射台时车轮仍可能接地。上升阶段不判定为落地。
+        if (onGround() && VehiclePhysics.worldVelocityMps(this).y <= 0.5) {
+            canJumpFromPad = false
+        }
+    }
 
     override fun makeBoundingBox(): AABB = relativePhysicsBounds?.move(position()) ?: super.makeBoundingBox()
 
@@ -2463,7 +2485,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(SUB_ENGINE_DAMAGED, false)
 
             define(POWER, 0f)
-            define(PHYSICS_CANCELLED, false)
             define(BODY_QX, 0f)
             define(BODY_QY, 0f)
             define(BODY_QZ, 0f)
@@ -2502,6 +2523,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(AUTOMATION_STATE, CompoundTag())
             define(TOWING_UUIDS, CompoundTag())
             define(TOWED_BY_UUID, "")
+            define(PHYSICS_CANCELLED, false)
+            define(CAN_JUMP_FROM_PAD, false)
         }
     }
 
@@ -3976,9 +3999,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return controller
     }
 
-    internal var physicsRegistrationCancelled: Boolean
-        get() = entityData.get(PHYSICS_CANCELLED)
-        set(value) { entityData.set(PHYSICS_CANCELLED, value) }
+    internal var physicsRegistrationCancelled by PHYSICS_CANCELLED
 
     override fun tick() {
         if (!VehiclePhysics.begin(this)) return
@@ -4506,8 +4527,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 // Publish after the virtual call so subclasses can finish adjusting their boxes.
                 if (!level().isClientSide) {
                     VehiclePhysics.publishHullObbs(this)
-                    touchingJumpPad = VehiclePhysics.hasBody(this) && !isRemoved &&
-                            JumpPadBlock.checkVehicleContact(this, touchingJumpPad)
+                    updateJumpPadContact()
                 }
             }
         }
@@ -6688,8 +6708,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun usePlayerEyeForArtilleryRangefinder(): Boolean = false
 
     companion object {
-        private val PHYSICS_CANCELLED = SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
-
         const val TAG_SEAT_INDEX: String = "SBWSeatIndex"
 
         /**
@@ -6965,6 +6983,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val TOWED_BY_UUID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.STRING)
+
+        @JvmField
+        val PHYSICS_CANCELLED: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @JvmField
+        val CAN_JUMP_FROM_PAD: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         private val CUSTOM_UPDATE_OBB_CACHE = java.util.concurrent.ConcurrentHashMap<Class<*>, Boolean>()
 

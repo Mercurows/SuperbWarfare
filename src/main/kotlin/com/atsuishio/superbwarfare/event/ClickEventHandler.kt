@@ -33,6 +33,7 @@ import com.atsuishio.superbwarfare.item.curio.TacticalTerminalItem
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.network.message.send.*
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
 import com.mojang.blaze3d.platform.InputConstants
@@ -768,7 +769,7 @@ object ClickEventHandler {
         // 手柄下车：支持专属 B 键绑定及手动绑定至 ModKeyMappings.DISMOUNT 的按键。
         val controllerActive = ControllableCompatHolder.isControllerInUse()
         val dismount = controllerActive &&
-            (com.atsuishio.superbwarfare.init.ModKeyMappings.DISMOUNT.isDown || ControllableCompatHolder.vehicleDismountDown())
+            (ModKeyMappings.DISMOUNT.isDown || ControllableCompatHolder.vehicleDismountDown())
         if (dismount != controllerDismountDown) {
             controllerDismountDown = dismount
             if (dismount) {
@@ -881,7 +882,7 @@ object ClickEventHandler {
             ) {
                 ClientEventHandler.noSprintTicks = 3f
                 ClientEventHandler.holdingFireKey = true
-                player.setSprinting(false)
+                player.isSprinting = false
             }
             return
         }
@@ -1144,7 +1145,10 @@ object ClickEventHandler {
             return
         }
 
-        if (ClientEventHandler.canDoubleJump) {
+        val vehicle = player.rootVehicle as? VehicleEntity
+        if (vehicle != null && VehiclePhysics.isManaged(vehicle)) {
+            sendPacketToServer(DoubleJumpMessage)
+        } else if (ClientEventHandler.canDoubleJump) {
             player.deltaMovement = Vec3(player.lookAngle.x, 0.8, player.lookAngle.z)
             level.playLocalSound(x, y, z, ModSounds.DOUBLE_JUMP.get(), SoundSource.BLOCKS, 1f, 1f, false)
             sendPacketToServer(DoubleJumpMessage)

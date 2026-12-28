@@ -12,8 +12,8 @@ import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.server.level.ServerLevel
 import net.minecraft.sounds.SoundSource
-import net.minecraft.util.RandomSource
 import net.minecraft.util.Mth
+import net.minecraft.util.RandomSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.context.BlockPlaceContext
@@ -285,6 +285,7 @@ open class JumpPadBlock : Block(
                         val delta = LAUNCH_SPEED * VehiclePhysicsUnits.TICKS_PER_SECOND - speed
                         if (delta > 0.0) {
                             VehiclePhysics.impulse(vehicle, Vec3(0.0, body.massKg * delta, 0.0), point)
+                            vehicle.onJumpPadLaunch()
                             pad.activate(level, state, pos.immutable())
                         }
                         return true
