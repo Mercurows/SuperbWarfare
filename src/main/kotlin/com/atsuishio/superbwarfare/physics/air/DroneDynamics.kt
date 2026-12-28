@@ -108,7 +108,8 @@ internal class DroneDynamics(
             } else {
                 altVelIntegral *= exp(-4.0 * dt)
             }
-            val vertAccel = (vyErr * 5.2 + altVelIntegral * 1.4).coerceIn(-ctx.gravity * 0.85, ctx.gravity * 1.45)
+            val vertAccel = (vyErr * 5.2 * inp.droneVerticalResponse + altVelIntegral * 1.4)
+                .coerceIn(-ctx.gravity * 0.85, ctx.gravity * 1.45)
             val worldUpForce = (weightN + ctx.massKg * vertAccel).coerceAtLeast(0.0)
             val rawThrust = (worldUpForce / uprightCos) * (rotorRpm * rotorRpm)
             totalLiftN = rawThrust.coerceIn(0.0, aero.rotorMaxThrustN)

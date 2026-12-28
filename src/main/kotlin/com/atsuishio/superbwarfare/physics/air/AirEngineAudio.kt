@@ -12,15 +12,21 @@ import net.minecraft.sounds.SoundEvent
 import net.minecraft.sounds.SoundEvents
 
 /** EngineInfo 下按机种和声层覆盖 Range（方块）和 Volume（线性增益，0 静音）。 */
-internal class AirEngineAudio(info: JsonObject, private val helicopter: Boolean) {
+internal class AirEngineAudio(info: JsonObject, kind: AirCraftKind) {
     private val master = info.airNumber("EngineSoundVolume", 1.0).toFloat()
-    private val settings = info[if (helicopter) "HelicopterSounds" else "AircraftSounds"] as? JsonObject
-    private val start = Layer("EngineStart", 96, 0.65f)
-    private val idle = Layer("EngineIdle", 256, 0.68f)
-    private val run = Layer("EngineRun", 256, 1.0f)
-    private val coast = Layer("EngineStop", 256, 0.26f)
+    private val drone = kind == AirCraftKind.DRONE || kind == AirCraftKind.FPV_DRONE
+    private val settings = info[when {
+        drone -> "DroneSounds"
+        kind == AirCraftKind.HELICOPTER -> "HelicopterSounds"
+        else -> "AircraftSounds"
+    }] as? JsonObject
+    private val range = if (drone) 48 else 256
+    private val start = Layer("EngineStart", if (drone) 48 else 96, 0.65f)
+    private val idle = Layer("EngineIdle", range, 0.68f)
+    private val run = Layer("EngineRun", range, 1.0f)
+    private val coast = Layer("EngineStop", range, 0.26f)
     // 坠机声与引擎开关和引擎总音量无关。
-    private val crash = if (helicopter) Layer("HeliCrash", 256, 1f, groupGain = 0.6f) else null
+    private val crash = if (kind == AirCraftKind.HELICOPTER) Layer("HeliCrash", 256, 1f, groupGain = 0.6f) else null
     private val startSound = (info["EngineStartSound"] as? JsonPrimitive)?.content
         ?.let { ResourceLocation.tryParse(it) }?.let { SoundEvent.createVariableRangeEvent(it) }
     private val duration = info.airNumber("EngineStartTicks", 100.0).toInt()

@@ -13,6 +13,7 @@ internal data class AirControlInput(
     var hasPilot: Boolean = false,
     var hasAnyPassenger: Boolean = false,
     var airshipGroundClearanceM: Double = Double.NaN,
+    var airshipSubmergedM: Double = 0.0,
     var powerNormalized: Double = 0.0,
     var throttleDeltaCommand: Double = 0.0,
     var collectiveInput: Double = 0.0,
@@ -22,6 +23,7 @@ internal data class AirControlInput(
     var moveForwardInput: Double = 0.0,
     var moveStrafeInput: Double = 0.0,
     var verticalInput: Double = 0.0,
+    var droneVerticalResponse: Double = 1.0,
     var sprintMultiplier: Double = 1.0,
     var brakeInput: Boolean = false,
     var airbrakeInput: Boolean = false,
@@ -41,6 +43,7 @@ internal data class AirControlInput(
         hasPilot = false
         hasAnyPassenger = false
         airshipGroundClearanceM = Double.NaN
+        airshipSubmergedM = 0.0
         powerNormalized = 0.0
         throttleDeltaCommand = 0.0
         collectiveInput = 0.0
@@ -50,6 +53,7 @@ internal data class AirControlInput(
         moveForwardInput = 0.0
         moveStrafeInput = 0.0
         verticalInput = 0.0
+        droneVerticalResponse = 1.0
         sprintMultiplier = 1.0
         brakeInput = false
         airbrakeInput = false

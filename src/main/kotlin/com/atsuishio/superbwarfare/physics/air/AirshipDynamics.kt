@@ -56,30 +56,29 @@ internal class AirshipDynamics(
 
         // 1. 操纵命令平滑响应（兼顾 400 吨基洛夫的吨位惯性与小气球羊的轻巧手感）
         val powered = !inp.wreckedOrCritical
-        val targetThrottle = if (powered && inp.hasPilot && inp.engineActive) {
-            inp.moveForwardInput.coerceIn(-1.0, 1.0)
-        } else {
-            0.0
-        }
-        val targetLift = if (powered && inp.hasPilot && inp.engineActive) {
-            inp.verticalInput.coerceIn(-1.0, 1.0)
-        } else {
-            0.0
-        }
-        val targetYaw = if (powered && inp.hasPilot && inp.engineActive) {
-            inp.moveStrafeInput.coerceIn(-1.0, 1.0)
-        } else {
-            0.0
-        }
+        val driving = powered && inp.hasPilot && inp.engineActive
+        val targetThrottle = if (driving) inp.moveForwardInput.coerceIn(-1.0, 1.0) else 0.0
+        val targetLift = if (driving) inp.verticalInput.coerceIn(-1.0, 1.0) else 0.0
+        val targetYaw = if (driving) inp.moveStrafeInput.coerceIn(-1.0, 1.0) else 0.0
 
-        val throttleRate = (1.6 * aero.speedRate).coerceIn(1.2, 3.5)
+        // 原版每 tick 为 0.05 倍，换算成每秒响应率。反向操作先快速收油，松键每 tick 保留 96%。
+        val engine = spec.airshipPropulsion
+        val throttleRate = when {
+            targetThrottle > 0.0 -> engine.increment * (if (throttleSmoothed < 0.0) 2.0 else 1.0)
+            targetThrottle < 0.0 -> engine.decrement * (if (throttleSmoothed > 0.0) 4.0 else 1.0)
+            else -> -20.0 * kotlin.math.ln(0.96)
+        }
+        if (!driving) throttleSmoothed = 0.0
         throttleSmoothed += (targetThrottle - throttleSmoothed) * (1.0 - exp(-throttleRate * dt))
+        if (targetThrottle == 0.0 && abs(throttleSmoothed) < 0.001) throttleSmoothed = 0.0
         liftCmdSmoothed += (targetLift - liftCmdSmoothed) * (1.0 - exp(-4.0 * dt))
         yawCmdSmoothed += (targetYaw - yawCmdSmoothed) * (1.0 - exp(-4.5 * dt))
 
         // 2. 静浮力（健康状态精确平衡重力；残骸/血量耗尽丧失 75% 浮力缓缓下坠）
         val buoyancyRatio = if (powered) 1.0 else 0.25
-        val buoyancyForceY = weightN * buoyancyRatio
+        // Buoyancy 只影响浸入液体的部分，原单位为方块/tick²。
+        val waterAccel = (engine.buoyancy * inp.airshipSubmergedM * 400.0).coerceIn(0.0, 2.0 * ctx.gravity)
+        val buoyancyForceY = weightN * buoyancyRatio + mass * waterAccel
 
         // 3. 垂直通道：有人时按 Space/Shift 控制目标升降速度；完全空艇时自动保持 FloatHeight 悬停高度
         val vy = ctx.worldVelocity.y.toDouble()
@@ -135,7 +134,7 @@ internal class AirshipDynamics(
         val desiredRollRad = if (powered) (yawCmdSmoothed * Math.toRadians(3.5)) else 0.0
 
         val maxYawRateRad = Math.toRadians(aero.fbwMaxYawRateDegPerS)
-        val targetWy = if (powered) -yawCmdSmoothed * maxYawRateRad else 0.0
+        val targetWy = if (powered) -yawCmdSmoothed * maxYawRateRad * (if (inp.airshipSubmergedM > 0.0) 0.5 else 1.0) else 0.0
 
         val wx = ctx.localAngularVelocity.x.toDouble()
         val wy = ctx.localAngularVelocity.y.toDouble()

@@ -7,6 +7,8 @@ import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
+import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.air.*
@@ -106,6 +108,9 @@ internal class AirFlightModule(
     private var sampledGroundClearanceM: Double = Double.NaN
 
     @Volatile
+    private var airshipSubmergedM = 0.0
+
+    @Volatile
     private var debugDriveActive: Boolean = false
 
     @Volatile
@@ -118,6 +123,10 @@ internal class AirFlightModule(
     private var fpvHoverKeyPrev: Boolean = false
     private var fixedWingGearKeyPrev: Boolean = false
     private var aircraftEngine: AircraftEngine? = null
+    private var droneEngine: DroneEngine? = null
+    @Volatile
+    private var droneVerticalResponse = 1.0
+    private val airshipEngine = if (plan.airSpec.kind == AirCraftKind.AIRSHIP) AirshipEngine(plan.energyCostRate) else null
     private var pilotRestoreTicks = 0
     private var mouseStickTick: Long = Long.MIN_VALUE
     private var prevImpactPos: Vec3? = null
@@ -210,7 +219,7 @@ internal class AirFlightModule(
         } else if (!heli) {
             entity.engineStart = engineActive
             entity.engineStartOver = engineActive
-            if (engineActive && plan.airSpec.controlScheme != FlightControlScheme.FOLLOW_LOOK) {
+            if (engineActive) {
                 aircraftEngine = AircraftEngine(entity.computed().engineInfo).also { it.resume() }
             }
         }
@@ -258,6 +267,9 @@ internal class AirFlightModule(
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
         val kind = plan.airSpec.kind
+        if (entity.tickCount % 4 == 0 && !entity.isWreck && !debugDriveActive) {
+            applyWaterImpact(entity)
+        }
         val driverPresent = entity.getActiveDriver() != null
         if (driverPresent || lastGrounded) pilotRestoreTicks = 0
         val hasDriver = driverPresent || pilotRestoreTicks > 0
@@ -295,45 +307,34 @@ internal class AirFlightModule(
         val activeControl = debugDriveActive || (hasDriver && !isWreck)
         when (kind) {
             AirCraftKind.AIRSHIP -> {
-                engineActive = activeControl && (debugDriveActive || hasEnergy)
+                airshipSubmergedM = if (entity.isInFluidType) VehicleVecUtils.getSubmergedHeight(entity) else 0.0
+                engineActive = checkNotNull(airshipEngine).tick(entity, activeControl, latestPowerDisplay, debugDriveActive)
                 if (!activeControl) {
                     clearPilotControls(resetThrottle = true)
                 }
             }
-            AirCraftKind.DRONE -> {
-                if (!activeControl) {
-                    clearPilotControls(resetThrottle = true)
-                    // 普通侦察无人机在空中离座且有电时维持悬停，落地后自动停桨休眠。
-                    engineActive = !isWreck && hasEnergy && !lastGrounded
-                } else {
-                    engineActive = debugDriveActive || hasEnergy
-                }
-            }
-            AirCraftKind.FPV_DRONE -> {
-                if (!debugDriveActive) {
-                    if (lastGrounded) {
-                        hoverEngaged = false
-                    }
-                    if (activeControl && hasEnergy) {
-                        val dtTick = 0.05
-                        if (fpvThrottleUpHeld) {
-                            requestedPowerNorm = (requestedPowerNorm + FPV_THROTTLE_UP_PER_S * fpvThrottleTravel * dtTick)
-                                .coerceIn(0.0, 1.0)
-                        } else if (fpvThrottleDownHeld) {
-                            val floor = if (lastGrounded) 0.0 else FPV_AIRBORNE_MIN_THROTTLE
-                            requestedPowerNorm = (requestedPowerNorm - FPV_THROTTLE_DOWN_PER_S * fpvThrottleTravel * dtTick)
-                                .coerceIn(floor, 1.0)
-                        } else if (lastGrounded && requestedPowerNorm < 0.08) {
-                            requestedPowerNorm = 0.0
-                        }
-                        engineActive = !lastGrounded || requestedPowerNorm > 0.01
-                    } else {
-                        clearPilotControls(resetThrottle = lastGrounded)
-                        // FPV 穿越机在空中离座且有电时交由 DroneDynamics 触发离座悬停保护；落地后彻底熄火休眠。
-                        engineActive = !isWreck && hasEnergy && !lastGrounded
-                    }
-                } else {
+            AirCraftKind.DRONE, AirCraftKind.FPV_DRONE -> {
+                if (debugDriveActive) {
+                    droneEngine?.stop(entity)
+                    droneVerticalResponse = 1.0
                     engineActive = !isWreck
+                } else {
+                    val engine = droneEngine ?: DroneEngine(entity.computed().engineInfo, kind).also { droneEngine = it }
+                    val fpv = kind == AirCraftKind.FPV_DRONE
+                    if (lastGrounded) hoverEngaged = false
+                    if (!activeControl || !hasEnergy) {
+                        clearPilotControls(resetThrottle = lastGrounded || !hasEnergy)
+                    } else if (fpv) {
+                        requestedPowerNorm = engine.fpvThrottle(requestedPowerNorm, lastGrounded,
+                            fpvThrottleUpHeld, fpvThrottleDownHeld, fpvThrottleTravel)
+                    }
+                    droneVerticalResponse = engine.verticalResponse(requestedVertical)
+                    // 离座保护仍由物理求解器定高，地面静止时不启动电机。
+                    val takeoff = if (fpv) requestedPowerNorm > 0.01 else requestedVertical > 0.05
+                    val airborne = !lastGrounded && latestRenderState.air != null
+                    val requested = hasEnergy && !isWreck && (airborne || (activeControl && takeoff))
+                    val load = if (fpv) latestPowerDisplay / 0.18f else latestRotorRpm
+                    engineActive = engine.tick(entity, requested, latestRotorRpm, load)
                 }
             }
             AirCraftKind.HELICOPTER -> {
@@ -410,14 +411,16 @@ internal class AirFlightModule(
                     }
                 }
 
-                if (!isTom6) {
-                    if (debugDriveActive) {
-                        aircraftEngine?.stop(entity)
-                    } else {
-                        val engine = aircraftEngine ?: AircraftEngine(entity.computed().engineInfo).also { aircraftEngine = it }
-                        engineActive = engine.tick(entity, engineActive, requestedPowerNorm, latestRotorRpm)
-                        if (!engineActive) requestedPowerNorm = 0.0
-                    }
+                if (isTom6 && entity.isInFluidType && !debugDriveActive) {
+                    engineActive = false
+                    requestedPowerNorm = 0.0
+                }
+                if (debugDriveActive) {
+                    aircraftEngine?.stop(entity)
+                } else {
+                    val engine = aircraftEngine ?: AircraftEngine(entity.computed().engineInfo).also { aircraftEngine = it }
+                    engineActive = engine.tick(entity, engineActive, requestedPowerNorm, latestRotorRpm)
+                    if (!engineActive) requestedPowerNorm = 0.0
                 }
 
                 if (plan.airSpec.hasGear) {
@@ -452,7 +455,7 @@ internal class AirFlightModule(
         }
         if (kind == AirCraftKind.AIRSHIP) {
             entity.rudderRot = Math.toRadians(latestFlapRudderDeg.toDouble()).toFloat()
-            entity.deltaRot = (-requestedStrafeRight * 0.6).toFloat()
+            entity.deltaRot = latestFlapRudderDeg * (0.6f / 28f)
             entity.liftSpeed = latestLiftCmd
         }
 
@@ -475,19 +478,32 @@ internal class AirFlightModule(
             prevImpactPos = curPos
             prevImpactVelMps = curVel
         }
+    }
 
-        // 直升机和常规固定翼由各自的引擎计费，TOM-6 仍使用通用能耗。
-        val genericEnergy = kind != AirCraftKind.HELICOPTER &&
-            (kind != AirCraftKind.FIXED_WING || plan.airSpec.controlScheme == FlightControlScheme.FOLLOW_LOOK)
-        if (!debugDriveActive && genericEnergy && entity.hasEnergyStorage() &&
-            engineActive && !isWreck && plan.energyCostRate > 0.0
-        ) {
-            val load = if (isDroneKind()) latestRotorRpm.toDouble() else abs(latestPowerDisplay.toDouble())
-            val energyCost = (plan.energyCostRate * load).toInt()
-            if (energyCost > 0) {
-                entity.consumeEnergy(energyCost)
-            }
+    /** 小型飞行器沿用原触水伤害阈值，速度由刚体换算为方块/tick。 */
+    private fun applyWaterImpact(entity: VehicleEntity) {
+        val drone = isDroneKind()
+        if (!drone && plan.airSpec.controlScheme != FlightControlScheme.FOLLOW_LOOK) return
+        if (VehiclePhysics.handlesAirImpacts(entity)) return
+        val wet = when (plan.airSpec.kind) {
+            AirCraftKind.DRONE -> entity.isInWater
+            AirCraftKind.FPV_DRONE -> entity.isInFluidType && VehicleVecUtils.getSubmergedHeight(entity) > 0.5 * entity.bbHeight
+            else -> entity.isInFluidType
         }
+        if (!wet) return
+        val delta = VehiclePhysics.worldMotion(entity).length() - 0.4
+        if (!drone && delta <= 0.0) return
+        val damage = when (plan.airSpec.kind) {
+            AirCraftKind.DRONE -> {
+                entity.crash = true
+                26.0 + 60.0 * delta * delta
+            }
+            AirCraftKind.FPV_DRONE -> 6.0 + 20.0 * delta * delta
+            else -> 20.0 * delta * delta
+        }
+        val source = if (drone) entity.vehicle else entity
+        entity.hurt(ModDamageTypes.causeVehicleStrikeDamage(entity.level().registryAccess(), source,
+            entity.getActiveDriver() ?: source), damage.toFloat())
     }
 
     override fun onPostPhysicsStep(
@@ -529,7 +545,9 @@ internal class AirFlightModule(
         prevImpactPos = null
         prevImpactVelMps = Vec3.ZERO
         aircraftEngine?.stop(entity)
+        droneEngine?.stop(entity)
         if (entity != null) {
+            airshipEngine?.stop(entity)
             entity.helicopterEngine?.stop(entity)
             entity.power = 0f
             entity.synchedPropellerRot = 0f
@@ -916,6 +934,7 @@ internal class AirFlightModule(
         inp.hasPilot = driverSeated
         inp.hasAnyPassenger = anyPassenger
         inp.airshipGroundClearanceM = clr
+        inp.airshipSubmergedM = airshipSubmergedM
         inp.powerNormalized = requestedPowerNorm
         inp.pitchStick = requestedPitchStick
         inp.yawStick = requestedYawStick
@@ -923,6 +942,7 @@ internal class AirFlightModule(
         inp.moveForwardInput = requestedForward
         inp.moveStrafeInput = requestedStrafeRight
         inp.verticalInput = requestedVertical
+        inp.droneVerticalResponse = droneVerticalResponse
         inp.sprintInput = requestedSprint
         inp.sprintMultiplier = if (requestedSprint) plan.sprintMultiplier else 1.0
         inp.brakeInput = requestedBrake
@@ -997,14 +1017,12 @@ internal class AirFlightModule(
                 }
             }
         }
-        return Double.NaN
+        // 已加载区域内未碰到地形表示仍高于扫描深度，空艇应继续下降至 FloatHeight。
+        return if (plan.airSpec.kind == AirCraftKind.AIRSHIP) scanDepth else Double.NaN
     }
 
     companion object {
         private const val GROUND_CLEARANCE_THRESHOLD_M: Double = 0.22
-        private const val FPV_THROTTLE_UP_PER_S: Double = 0.95
-        private const val FPV_THROTTLE_DOWN_PER_S: Double = 1.15
-        private const val FPV_AIRBORNE_MIN_THROTTLE: Double = 0.04
         private const val DRONE_MOUSE_YAW_GAIN: Double = 1.0
         private const val FPV_MOUSE_STICK_GAIN: Double = 1.0
 

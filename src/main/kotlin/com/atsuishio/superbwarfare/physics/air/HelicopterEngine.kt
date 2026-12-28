@@ -11,7 +11,7 @@ internal class HelicopterEngine(info: JsonObject) {
     private val ignition = info.airNumber("EngineStartEnergy", full * 2)
     private val throttle = HelicopterCollective(info.airNumber("CollectiveRate", 1.0).coerceIn(0.1, 4.0))
     private val meter = HelicopterEnergyMeter()
-    private val sound = AirEngineAudio(info, helicopter = true)
+    private val sound = AirEngineAudio(info, AirCraftKind.HELICOPTER)
     private var running = false
     private var hoverKey = false
     private var manualHover = false

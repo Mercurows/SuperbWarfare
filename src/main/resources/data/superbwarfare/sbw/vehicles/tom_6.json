@@ -77,6 +77,8 @@
   "EngineType": "Tom6",
   "EngineInfo": {
     "EnergyCostRate": 8,
+    "IdleEnergyCostRate": 0,
+    "EngineStartEnergy": 0,
     "Increment": 1,
     "Decrement": 1,
     "PitchSpeed": 1,

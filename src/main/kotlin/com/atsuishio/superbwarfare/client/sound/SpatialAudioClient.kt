@@ -171,7 +171,7 @@ internal object SpatialAudioClient {
                 return 0.0
             }
             val uuid = settings.entityUUID
-            val entity = if (waves.active || uuid == null) null else level.getEntity(settings.entityId)?.takeIf {
+            val entity = if (waves.active || !settings.followsEntityPosition || uuid == null) null else level.getEntity(settings.entityId)?.takeIf {
                 !it.isRemoved && it.uuid == uuid
             }
             val raw = entity?.position() ?: snapshot(age)

@@ -145,6 +145,7 @@ data class AirPhysicsSpec(
     val airshipMaxUpMps: Double = 4.0,
     /** 飞艇最大下降速度（m/s）。 */
     val airshipMaxDownMps: Double = 4.0,
+    val airshipPropulsion: AirshipPropulsion = AirshipPropulsion(),
     val wreckYawRateRadPerS: Double = -0.85,
     val wreckRollRateRadPerS: Double = 1.45,
 )

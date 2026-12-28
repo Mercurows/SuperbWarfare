@@ -14,6 +14,7 @@ import com.atsuishio.superbwarfare.physics.air.DEFAULT_AUTO_LEVEL
 import com.atsuishio.superbwarfare.physics.air.GearWheelRole
 import com.atsuishio.superbwarfare.physics.air.LandingGearLayout
 import com.atsuishio.superbwarfare.physics.air.aircraftPropulsion
+import com.atsuishio.superbwarfare.physics.air.airshipPropulsion
 import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.doubleOrNull
@@ -195,6 +196,7 @@ internal data class NativeAirPlan(
                     maxUpSpeedRate = num("MaxUpSpeedRate", 0.5),
                     maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
                     floatHeightM = num("FloatHeight", 3.0),
+                    airshipPropulsion = obj.airshipPropulsion(),
                     rotationInertia = num("RotationInertia", 1.0),
                     pitchAutoLevel = num("PitchAutoLevel", DEFAULT_AUTO_LEVEL),
                     rollAutoLevel = num("RollAutoLevel", DEFAULT_AUTO_LEVEL),

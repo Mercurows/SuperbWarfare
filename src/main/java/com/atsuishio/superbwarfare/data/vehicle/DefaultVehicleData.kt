@@ -246,6 +246,16 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("LoopAnimation")
     var loopAnimation: String = ""
 
+    /** 常驻循环音效，残骸不播放。 */
+    @SerialName("LoopSound")
+    var loopSound: SerializedSoundEvent = SoundEvents.EMPTY
+
+    @SerialName("LoopSoundRange")
+    var loopSoundRange: Float = 64f
+
+    @SerialName("LoopSoundVolume")
+    var loopSoundVolume: Float = 1f
+
     // 引擎音效
     @SerialName("EngineSound")
     var engineSound: SerializedSoundEvent = SoundEvents.EMPTY
