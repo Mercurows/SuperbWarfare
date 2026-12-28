@@ -5,7 +5,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController
 import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController.Config
 import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController.State
 import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftTerrainAvoidance
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.terrainAvoidanceGuidance
+import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftTerrainScanner.terrainAvoidanceGuidance
 import com.atsuishio.superbwarfare.physics.NativeAirPlan
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import org.joml.Vector3f

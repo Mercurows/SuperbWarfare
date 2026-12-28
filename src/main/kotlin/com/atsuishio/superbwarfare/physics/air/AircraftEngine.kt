@@ -6,7 +6,7 @@ import kotlin.math.abs
 
 /** 每个固定翼物理会话持有一份，仅在服务端 tick 更新，转速和推力由 FixedWingDynamics 求解。 */
 internal class AircraftEngine(info: JsonObject) {
-    private val audio = AirEngineAudio(info, helicopter = false)
+    private val audio = AirEngineAudio(info, AirCraftKind.FIXED_WING)
     private val meter = AircraftEnergyMeter(info)
 
     fun resume() {

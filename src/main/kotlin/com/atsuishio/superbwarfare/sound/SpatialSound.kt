@@ -54,15 +54,15 @@ class SpatialSound private constructor(
 
     fun play(): SoundHandle = start(null)
 
-    private fun start(slot: String?): SoundHandle {
+    private fun start(slot: String?, position: Vec3? = null): SoundHandle {
         require(!relative || level.isClientSide || only != null) { "Relative server audio requires only(player)" }
         val radius = range
         require(radius.isFinite() && radius > 0)
         val bound = entity.takeUnless { relative }
         val settings = AudioSettings(event.location, category, seed ?: level.random.nextLong(), radius.coerceAtMost(4096f),
             strength, loop, gap, relative, delay, distanceDelay, fadeIn ?: if (loop) 3 else 0,
-            fadeOut ?: if (loop) 4 else 0, bound?.id ?: -1, bound?.uuid)
-        val emitter = Emitter(settings, entity, entity?.position() ?: pos, volume, pitch, only, except, followTicks, slot)
+            fadeOut ?: if (loop) 4 else 0, if (position == null) bound?.id ?: -1 else -1, bound?.uuid)
+        val emitter = Emitter(settings, entity, position ?: entity?.position() ?: pos, volume, pitch, only, except, followTicks, slot)
         SpatialAudio.add(level, emitter)
         return SoundHandle(emitter)
     }
@@ -78,19 +78,22 @@ class SpatialSound private constructor(
             SpatialAudio.slot(entity, slot)?.stopped = true
         }
 
-        /** Safe to call every tick. A slot belongs to one entity, not to the sound resource. */
+        /** Supply [position] in world coordinates each tick to move the source independently of its owner. */
         @JvmStatic @JvmOverloads
         fun loopWhile(entity: Entity, slot: String, sound: SoundEvent, active: Boolean, range: Number? = null,
-                      category: SoundSource = SoundSource.AMBIENT, volume: Float = 1f, pitch: Float = 1f) {
+                      category: SoundSource = SoundSource.AMBIENT, volume: Float = 1f, pitch: Float = 1f,
+                      position: Vec3? = null) {
             val current = SpatialAudio.slot(entity, slot)
             if (active && current != null && !current.stopped && current.settings.sound == sound.location &&
+                current.settings.followsEntityPosition == (position == null) &&
                 current.settings.category == category && (range == null || current.settings.range == range.toFloat().coerceAtMost(4096f))) {
+                if (position != null) current.position = position
                 current.updateMix(volume, pitch)
                 return
             }
             current?.stopped = true
             if (active) follow(entity, sound).range(range ?: SpatialAudio.loopRange(entity, sound))
-                .volume(volume).pitch(pitch).source(category).loop().start(slot)
+                .volume(volume).pitch(pitch).source(category).loop().start(slot, position)
         }
     }
 }

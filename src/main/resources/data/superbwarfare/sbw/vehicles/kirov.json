@@ -115,7 +115,9 @@
     }
   },
   "EngineType": "AirShip",
-  "EngineSound": "superbwarfare:kirov_engine",
+  "LoopSound": "superbwarfare:kirov_engine",
+  "LoopSoundRange": 128,
+  "LoopSoundVolume": 1.2,
   "EngineInfo": {
     "Buoyancy": 0.1,
     "EnergyCostRate": 128,
@@ -126,7 +128,6 @@
     "Increment": 0.4,
     "Decrement": 0.3,
     "SteeringSpeed": 0.3,
-    "EngineSoundVolume": 0.4,
     "FloatHeight": 3.5,
     "SprintMultiply": 3
   },
@@ -171,5 +172,10 @@
   "VehicleContainerType": "Huge",
   "Type": "AirShip",
   "HudType": "@Kirov",
-  "HUDColor": "0xFFC700"
+  "HUDColor": "0xFFC700",
+  "Physics": {
+    "CenterOfMassOffset": [0, -5, 0],
+    "Air": {
+    }
+  }
 }

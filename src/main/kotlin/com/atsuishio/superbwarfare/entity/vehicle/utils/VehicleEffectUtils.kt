@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModParticleTypes
 import com.atsuishio.superbwarfare.init.ModSounds
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB.Part.*
 import com.atsuishio.superbwarfare.tools.ParticleTool
 import com.atsuishio.superbwarfare.tools.toVec3
@@ -22,6 +23,15 @@ import net.minecraft.world.phys.Vec3
  * 处理载具特效、粒子、低血量警告等方法的工具类
  */
 object VehicleEffectUtils {
+
+    fun airshipWake(vehicle: VehicleEntity) {
+        val motion = VehiclePhysics.worldMotion(vehicle)
+        if (motion.horizontalDistanceSqr() <= 0.3162) return
+        val pos = vehicle.position().add(0.0, VehicleVecUtils.getSubmergedHeight(vehicle) - 0.2, 0.0)
+        val speed = motion.length()
+        vehicle.addRandomParticle(ParticleTypes.CLOUD, pos, 1f, vehicle.level(), 0f, (2 + 4 * speed).toInt())
+        vehicle.addRandomParticle(ParticleTypes.BUBBLE_COLUMN_UP, pos, 1f, vehicle.level(), 0f, (2 + 10 * speed).toInt())
+    }
 
     /**
      * 在载具位置添加随机粒子

@@ -25,7 +25,10 @@ internal data class AudioSettings(
     val range: Float, val doppler: Float, val loop: Boolean, val gap: Int,
     val relative: Boolean, val delay: Int, val distanceDelay: Boolean,
     val fadeIn: Int, val fadeOut: Int, val entityId: Int, val entityUUID: SerializedUUID?,
-)
+) {
+    // A positioned loop keeps its owner's UUID for passenger Doppler suppression.
+    val followsEntityPosition get() = entityId != -1
+}
 
 // A new subscription always gets a fresh id, even when returning to the same source.
 @Serializable
@@ -121,7 +124,7 @@ internal object SpatialAudio {
             val entity = e.entity
             if (entity != null) {
                 if (entity.isRemoved || entity.level() !== level) e.stopped = true
-                e.position = entity.position()
+                if (e.settings.followsEntityPosition) e.position = entity.position()
             }
             update(e, players, batches, level.isClientSide)
             e.age++
@@ -148,7 +151,8 @@ internal object SpatialAudio {
         e.previous = pos
         val moving = velocity.lengthSqr() > 1e-10
         val full = s.loop && e.age % 100 == 0L
-        val send = e.dirty || moving != e.moving || (moving && e.age % 2 == 0L) || (s.loop && e.age % 20 == 0L)
+        val updatePosition = moving && (e.age % 2 == 0L || (local && e.slot != null && !s.followsEntityPosition))
+        val send = e.dirty || moving != e.moving || updatePosition || (s.loop && e.age % 20 == 0L)
         e.moving = moving
         e.dirty = false
         e.listeners.keys.removeIf { it.isRemoved || it !in players }

@@ -6,7 +6,6 @@ import com.atsuishio.superbwarfare.physics.wheeled.WheelPlanPoint
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.vehicle.DefaultVehicleData
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.CollisionPart
@@ -60,6 +59,7 @@ data class AirResolverSource(
     val maxUpSpeedRate: Double = 0.5,
     val maxDownSpeedRate: Double = 0.5,
     val floatHeightM: Double = 3.0,
+    val airshipPropulsion: AirshipPropulsion = AirshipPropulsion(),
     val rotationInertia: Double = 1.0,
     val pitchAutoLevel: Double = DEFAULT_AUTO_LEVEL,
     val rollAutoLevel: Double = DEFAULT_AUTO_LEVEL,
@@ -73,7 +73,7 @@ private data class ResolvedAirWheel(val wheel: WheelInfo, val position: Vec3)
 /**
  * 空中载具物理参数、起落架站位及机身复合碰撞形状通用解析器。
  *
- * 所有 8 款空中载具均从其现有的 [DefaultVehicleData]、[EngineInfo]、`Wheels` 与
+ * 空中载具均从其现有的 [DefaultVehicleData]、`EngineInfo`、`Wheels` 与
  * `OBB` 几何尺寸直接导出物理参数，不硬编码任何单一机型 ID；若在 `sbw/vehicles/<id>.json`
  * 中声明了 `Physics.Air` 可选覆盖块，则在自动基准之上叠加微调项。
  */
@@ -138,6 +138,7 @@ object AirVehicleSpecResolver {
                 maxUpSpeedRate = num("MaxUpSpeedRate", 0.5),
                 maxDownSpeedRate = num("MaxDownSpeedRate", 0.5),
                 floatHeightM = num("FloatHeight", 3.0),
+                airshipPropulsion = obj.airshipPropulsion(),
                 bonePosition = bonePosition,
             ),
             model,
@@ -269,6 +270,7 @@ object AirVehicleSpecResolver {
             chassisHalfExtents = geometryBounds,
             bodyLocalCenter = bodyLocalCenter,
             airshipFloatHeightM = source.floatHeightM.coerceIn(0.2, 24.0),
+            airshipPropulsion = source.airshipPropulsion,
             airshipMaxBackwardMps = (10.0 * source.maxBackwardSpeedRate.coerceIn(0.1, 3.0)).coerceIn(2.5, 22.0),
             airshipMaxUpMps = (8.0 * source.maxUpSpeedRate.coerceIn(0.1, 3.0)).coerceIn(1.5, 16.0),
             airshipMaxDownMps = (8.0 * source.maxDownSpeedRate.coerceIn(0.1, 3.0)).coerceIn(1.5, 16.0),

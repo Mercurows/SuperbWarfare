@@ -313,7 +313,9 @@
     }
   },
   "EngineType": "AirShip",
-  "EngineSound": "superbwarfare:happiest_ghast_engine",
+  "LoopSound": "superbwarfare:happiest_ghast_engine",
+  "LoopSoundRange": 24,
+  "LoopSoundVolume": 0.9,
   "EngineInfo": {
     "Buoyancy": 0.1,
     "EnergyCostRate": 64,
@@ -324,7 +326,6 @@
     "Increment": 1.0,
     "Decrement": 1.0,
     "SteeringSpeed": 2.0,
-    "EngineSoundVolume": 0.3,
     "FloatHeight": 1.0
   },
   "HasDecoy": true,

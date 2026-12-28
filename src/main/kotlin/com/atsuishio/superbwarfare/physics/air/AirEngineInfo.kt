@@ -10,6 +10,18 @@ internal fun JsonObject.airNumber(key: String, fallback: Double) =
 
 internal fun JsonObject.hasAircraftGear() = (get("HasGear") as? JsonPrimitive)?.booleanOrNull ?: true
 
+data class AirshipPropulsion(
+    val increment: Double = 1.0,
+    val decrement: Double = 1.0,
+    val buoyancy: Double = 0.0,
+)
+
+internal fun JsonObject.airshipPropulsion() = AirshipPropulsion(
+    airNumber("Increment", 1.0),
+    airNumber("Decrement", 1.0),
+    airNumber("Buoyancy", 0.0),
+)
+
 /** 转速以额定转速为 1，升降转速时间常数单位为秒。 */
 data class AircraftPropulsion(
     val idleRpm: Double = 0.28,
