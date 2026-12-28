@@ -1,16 +1,21 @@
 package com.atsuishio.superbwarfare.client.map
 
+import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.client.screens.TacticalMapScreen
 import com.atsuishio.superbwarfare.config.server.MapConfig
+import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.level.chunk.LevelChunk
 import net.neoforged.api.distmarker.Dist
-import net.neoforged.bus.api.SubscribeEvent
-import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.neoforge.client.event.ClientTickEvent
 import net.neoforged.neoforge.event.level.ChunkEvent
 import net.neoforged.neoforge.event.level.LevelEvent
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
 
 @EventBusSubscriber(value = [Dist.CLIENT])
 object TacticalMapChunkListener {
+    private var suspended = false
 
     fun isEnabled(): Boolean {
         return try {
@@ -22,7 +27,6 @@ object TacticalMapChunkListener {
 
     @SubscribeEvent
     fun onChunkLoad(event: ChunkEvent.Load) {
-        if (!isEnabled()) return
         if (event.level !is ClientLevel) return
         val chunk = event.chunk
         if (chunk is LevelChunk) {
@@ -31,21 +35,29 @@ object TacticalMapChunkListener {
     }
 
     @SubscribeEvent
-    fun onLevelLoad(event: LevelEvent.Load) {
-        if (!isEnabled()) return
-        if (event.level is ClientLevel) {
-            val worldId = TacticalMapCache.getWorldIdentifier()
-            val dim = (event.level as ClientLevel).dimension().location().toString()
-            TacticalMapCache.initForDimension(dim, worldId)
+    fun onChunkUnload(event: ChunkEvent.Unload) {
+        if (event.level is ClientLevel) TacticalMapCache.forget(event.chunk as? LevelChunk ?: return)
+    }
+
+    @SubscribeEvent
+    fun onClientTick(event: ClientTickEvent.Post) {
+        val level = mc.level ?: return
+        if (suspended) return
+        if (!isEnabled()) return TacticalMapCache.clear()
+        // A cache failure must not prevent joining a world. Invalid individual files
+        // are isolated in TacticalMapIo, this is the last resort for the session.
+        try {
+            TacticalMapCache.tick(level, mc.screen is TacticalMapScreen)
+        } catch (e: Exception) {
+            suspended = true
+            Mod.LOGGER.error("Suspending tactical map cache until the next world load", e)
+            TacticalMapCache.clear()
         }
     }
 
     @SubscribeEvent
     fun onLevelUnload(event: LevelEvent.Unload) {
-        // Always clear — config may already be inaccessible during world
-        // teardown, and stale data bleeds into the next world otherwise.
-        if (event.level is ClientLevel) {
-            TacticalMapCache.clear()
-        }
+        TacticalMapCache.unload(event.level as? ClientLevel ?: return)
+        suspended = false
     }
 }
