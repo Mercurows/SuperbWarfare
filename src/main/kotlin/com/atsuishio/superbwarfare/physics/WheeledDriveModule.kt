@@ -582,8 +582,26 @@ internal class WheeledDriveModule(
         for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
         val brakeStrength = output.brakeStrength
         val fullBrake = output.brakeLocked && !parked
+        // 实际轮速方向 + 墙体接触：给 GroundWallClimbAssist 用，和传动目标/油门键无关。
+        var treadSum = 0.0
+        var treadCount = 0
+        for (rig in activeRigs) {
+            if (!rig.plan.driven) continue
+            val w = rig.body.getAngularVelocityDp(Vec3d())
+            val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.radiusM
+            if (tread.isFinite()) {
+                treadSum += tread
+                treadCount++
+            }
+        }
+        val wheelTreadMps = if (treadCount > 0) treadSum / treadCount else 0.0
+        val wallFacing = maxOf(
+            contacts.wallFacing,
+            hullTerrainContact?.pushFaceAgainst(forward.x, forward.z) ?: 0.0,
+        ).coerceIn(0.0, 1.0)
         contacts.applyTerrainAssist(hull, axle, forward, hullLinVel, halfContactLength, output,
-            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity)
+            dtD, hullTerrainContact?.grounded == true, wakeAll, ramp, plan.gravity,
+            wallFacing, wheelTreadMps)
         val speedAuthority = min(steeringAuthority(abs(forwardSpeedMps)), output.steerAgilityScale)
         val geom = plan.steeringGeometry
         val handbrake = brakeCmd && !parked && !plan.wheelChair && geom != null
