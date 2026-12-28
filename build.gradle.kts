@@ -308,8 +308,8 @@ dependencies {
     }
 
     // SBM
-    jijImplement("com.github.mcmodderanchor:simplebedrockmodel:2.6.0-forge-mc1.20.1")
-    compileOnly("com.maydaymemory:mae:1.1.2") {
+    jijImplement("com.github.mcmodderanchor:simplebedrockmodel:2.6.3-forge-mc1.20.1")
+    compileOnly("com.maydaymemory:mae:1.1.4") {
         exclude("com.google.code.findbugs", "jsr305")
         exclude("it.unimi.dsi", "fastutil")
         exclude("org.joml", "joml")
