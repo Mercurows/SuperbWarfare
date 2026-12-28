@@ -90,8 +90,10 @@ object PlayerEventHandler {
         val player = event.entity ?: return
 
         if (player is ServerPlayer && !event.isEndConquered) {
-            player.persistentData.putLong(MELEE_RESPAWN_UNTIL,
-                player.server.overworld().gameTime + MELEE_RESPAWN_GRACE_TICKS)
+            player.persistentData.putLong(
+                MELEE_RESPAWN_UNTIL,
+                player.server.overworld().gameTime + MELEE_RESPAWN_GRACE_TICKS
+            )
         }
 
         handleRespawnReload(player)
@@ -149,13 +151,13 @@ object PlayerEventHandler {
         val armor = player.getItemBySlot(EquipmentSlot.CHEST)
         if (armor == ItemStack.EMPTY) return
 
-        val armorPlate = armor.getOrCreateTag().getDouble("ArmorPlate")
-
-        var armorLevel = MiscConfig.DEFAULT_ARMOR_LEVEL.get()
-        if (armor.`is`(ModTags.Items.MILITARY_ARMOR)) {
-            armorLevel = MiscConfig.MILITARY_ARMOR_LEVEL.get()
+        val armorPlate = armor.tag?.getDouble("ArmorPlate") ?: 0.0
+        val armorLevel = if (armor.`is`(ModTags.Items.MILITARY_ARMOR)) {
+            MiscConfig.MILITARY_ARMOR_LEVEL.get()
         } else if (armor.`is`(ModTags.Items.MILITARY_ARMOR_HEAVY)) {
-            armorLevel = MiscConfig.HEAVY_MILITARY_ARMOR_LEVEL.get()
+            MiscConfig.HEAVY_MILITARY_ARMOR_LEVEL.get()
+        } else {
+            MiscConfig.DEFAULT_ARMOR_LEVEL.get()
         }
 
         if (armorPlate < armorLevel * MiscConfig.ARMOR_POINT_PER_LEVEL.get()) {
