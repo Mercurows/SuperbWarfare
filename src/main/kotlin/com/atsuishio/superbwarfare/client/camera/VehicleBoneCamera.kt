@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.camera
 
+import com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer
 import com.atsuishio.superbwarfare.client.renderer.entity.GeoVehicleRenderer
 import com.atsuishio.superbwarfare.config.client.ControlConfig
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
@@ -50,7 +51,9 @@ object VehicleBoneCamera {
     private val TMP_LEFT = Vector3f()
     private val TMP_UP = Vector3f()
 
-    data class RigidView(val position: Vec3, val orientation: Quaternionf)
+    data class RigidView(val position: Vec3, val orientation: Quaternionf) {
+        fun writeCameraRotation(target: Quaternionf): Quaternionf = orientation.mul(0f, 1f, 0f, 0f, target)
+    }
 
     private fun validatedRigidView(position: Vec3, orientation: Quaternionf): RigidView? {
         val lengthSquared = orientation.lengthSquared()
@@ -84,7 +87,7 @@ object VehicleBoneCamera {
         data: GunData? = vehicle.getGunData(vehicle.getSeatIndex(player))
     ): ShotPose? {
         if (!partialTicks.isFinite() || data == null) return null
-        val frameId = com.atsuishio.superbwarfare.client.lighting.GunMuzzleLightRenderer.renderFrameId
+        val frameId = GunMuzzleLightRenderer.renderFrameId
         val fireIndex = data.fireIndex.get()
         val ammo = data.ammo.get()
         if (frameId > 0L) {
@@ -482,11 +485,11 @@ object VehicleBoneCamera {
             }
             val upHint = boneWorldRotation.transform(Vector3f(0f, 1f, 0f))
             if (directionTransform != null && forward.lengthSquared() > 1e-8f &&
-                kotlin.math.abs(Vector3f(forward).normalize().dot(upHint)) > 0.9999f
+                abs(Vector3f(forward).normalize().dot(upHint)) > 0.9999f
             ) {
                 directionTransform.transform(upHint.set(0f, 1f, 0f)).normalize()
             }
-            lookRotation(forward, upHint) ?: boneWorldRotation
+            lookRotation(forward, upHint) ?: boneWorldRotation.mul(CAMERA_TO_MODEL)
         }
 
         // 主驾飞行员第一人称/瞄准也保留自由视角（基于骨骼基础朝向；第三人称由 resolveThirdPerson 处理）。
@@ -512,7 +515,7 @@ object VehicleBoneCamera {
         activeThisFrame = false
     }
 
-    private fun lookRotation(forward: Vector3f, upHint: Vector3f): Quaternionf? {
+    internal fun lookRotation(forward: Vector3f, upHint: Vector3f): Quaternionf? {
         if (!forward.isFinite || forward.lengthSquared() < 1e-8f) return null
         forward.normalize()
 
@@ -528,7 +531,7 @@ object VehicleBoneCamera {
         TMP_LEFT.normalize()
         TMP_UP.set(forward).cross(TMP_LEFT).normalize()
 
-        val basis = Matrix3f().set(TMP_LEFT.negate(), TMP_UP, forward.negate())
+        val basis = Matrix3f().set(TMP_LEFT, TMP_UP, forward)
         return Quaternionf().setFromNormalized(basis)
     }
 }
