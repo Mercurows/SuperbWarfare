@@ -6,9 +6,8 @@
   "plugin": "com.atsuishio.superbwarfare.mixins.plugin.MixinPlugin",
   "mixins": [
     "BeastMixin",
-    "BlockStateMixin",
     "BlockShapeManagerMixin",
-    "TerrainSamplesMixin",
+    "BlockStateMixin",
     "ClientboundSetPassengersPacketMixin",
     "EntityMixin",
     "EntityOnGroundAccessor",
@@ -24,6 +23,7 @@
     "ServerGamePacketListenerMixin",
     "ServerPlayerMixin",
     "SteelPipeFallMixin",
+    "TerrainSamplesMixin",
     "VillagerMixin",
     "WanderingTraderMixin",
     "tacz.EntityUtilMixin"
@@ -36,10 +36,9 @@
     "EntityRenderDispatcherMixin",
     "GameRendererMixin",
     "HumanoidModelMixin",
-    "ItemInHandLayerMixin",
     "InventoryMixin",
+    "ItemInHandLayerMixin",
     "ItemInHandRendererMixin",
-    "JadeRayTracingMixin",
     "KeyboardInputMixin",
     "KeymappingMixin",
     "LevelRendererMixin",
@@ -58,7 +57,8 @@
     "PlayerHandThermalMixin",
     "PlayerItemInHandLayerMixin",
     "PostPassMixin",
-    "SoundEngineMixin"
+    "SoundEngineMixin",
+    "jade.RayTracingMixin"
   ],
   "minVersion": "0.8",
   "injectors": {
