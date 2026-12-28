@@ -52,6 +52,7 @@ internal class TrackedDriveModule(
         val body: PhysicsRigidBody,
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
+        val stepDamper: StepDamper = StepDamper(),
         var longitudinalScale: Float = 1f,
         var lateralScale: Float = 1f,
     )
@@ -651,6 +652,10 @@ internal class TrackedDriveModule(
         } else null
         contacts.prepareClimb(requestedThrottle, forward.y,
             hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)
+        val onSteps = ramp != null || contacts.stepContact > 0.1
+        for ((i, rig) in activeRigs.withIndex()) {
+            rig.stepDamper.apply(rig.joint, rig.plan.suspension, lastWheelTravelM[i], dtD, onSteps)
+        }
         val output = drive.step(
             GroundDriveInput(
                 throttle = requestedThrottle,

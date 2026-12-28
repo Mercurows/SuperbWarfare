@@ -19,6 +19,10 @@ import org.joml.Matrix4d
 import org.joml.Quaterniond
 import org.joml.Quaternionf
 import org.joml.Vector3d
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.sin
+import kotlin.math.cos
 
 @Serializable
 data class ChassisBody(@SerialName("Id") val id: String, @SerialName("Bone") val bone: String)
@@ -180,17 +184,44 @@ internal fun ChassisAxis.nativeTarget(input: Double): Float {
     return -Math.toRadians(angle).toFloat()
 }
 
-/** Direction input operates the joint at a bounded rate. A released valve holds the
- * measured articulation, including when the joint was blocked before reaching the limit. */
+/** Heading of local +Z on the world horizontal plane. Roll about +Z does not affect it. */
+internal fun PhysicsRigidBody.chassisHeading(): Double {
+    val forward = getPhysicsRotationDp(Quatd()).toJoml().transform(Vector3d(0.0, 0.0, 1.0))
+    return atan2(forward.x, forward.z)
+}
+
+/** After release, keep the cab on its original course as the rolling rear axle catches up.
+ * Recompute the relative servo target from the world heading, never from a timer. */
 internal class ChassisSteering(private val axis: ChassisAxis, private val link: New6Dof) {
     private val rate = Math.toRadians(axis.rate.toDouble()).toFloat()
     private var hold: Float? = null
 
-    fun step(input: Double, speedMps: Double, authority: Double, measuredYaw: Float) {
-        val travel = ((kotlin.math.abs(speedMps) - .10) / .90).coerceIn(0.0, 1.0)
+    private var course: Double? = null
+    var wheelCorrection: Double? = null
+        private set
+
+    fun step(input: Double, speedMps: Double, authority: Double, measuredYaw: Float, cabHeading: Double) {
+        val travel = ((abs(speedMps) - .10) / .90).coerceIn(0.0, 1.0)
         val command = input.coerceIn(-1.0, 1.0) * travel * authority.coerceIn(0.0, 1.0)
         val motor = link.getRotationMotor(1)
-        if (kotlin.math.abs(command) < .001) {
+        if (speedMps > .10 && abs(input) < .001) {
+            hold = null
+            val heading = course ?: cabHeading
+            val error = atan2(sin(heading - cabHeading), cos(heading - cabHeading))
+            val desired = measuredYaw + error
+            // Tyres now track the course instead of continuing to steer into the bend.
+            val aligned = abs(desired) < .003 && abs(measuredYaw) < .003
+            // Once straight, release the world heading so external forces can redirect the vehicle.
+            course = if (aligned) null else heading
+            wheelCorrection = if (aligned) 0.0 else (error * 1.5).coerceIn(-.25, .25)
+            val target = if (aligned) 0f else (-desired).toFloat()
+            motor.set(MotorParam.TargetVelocity, rate * travel.toFloat())
+            motor.set(MotorParam.ServoTarget, target.coerceIn(axis.nativeTarget(1.0), axis.nativeTarget(-1.0)))
+            return
+        }
+        course = null
+        wheelCorrection = null
+        if (abs(command) < .001) {
             if (hold != null) return
             val target = (-measuredYaw).coerceIn(axis.nativeTarget(1.0), axis.nativeTarget(-1.0))
             hold = target
@@ -198,7 +229,7 @@ internal class ChassisSteering(private val axis: ChassisAxis, private val link: 
             motor.set(MotorParam.ServoTarget, target)
         } else {
             hold = null
-            motor.set(MotorParam.TargetVelocity, rate * kotlin.math.abs(command).toFloat())
+            motor.set(MotorParam.TargetVelocity, rate * abs(command).toFloat())
             motor.set(MotorParam.ServoTarget, axis.nativeTarget(kotlin.math.sign(command)))
         }
     }
@@ -243,7 +274,7 @@ internal class ChassisJointModule(
             if (joint.yaw.mode == "Steering") {
                 val controller = ChassisSteering(joint.yaw, link)
                 steering[joint.child] = controller
-                controller.step(0.0, 0.0, 0.0, rotations[joint.child]?.yaw() ?: 0f)
+                controller.step(0.0, 0.0, 0.0, rotations[joint.child]?.yaw() ?: 0f, 0.0)
             }
         }
         return ModuleParts(sections.map { body(it.joint.child) }, joints.toList())
@@ -254,11 +285,13 @@ internal class ChassisJointModule(
         var lead: Double? = null
         for ((child, controller) in steering) {
             val yaw = rotations[child]?.yaw() ?: 0f
-            controller.step(input, speedMps, authority, yaw)
+            controller.step(input, speedMps, authority, yaw, body(child).chassisHeading())
             if (lead == null) lead = yaw.toDouble()
         }
         return lead
     }
+
+    fun wheelCorrection(id: String): Double? = steering[id]?.wheelCorrection
 
     override fun onAttachedOnPhysicsThread(physics: PhysicsLevel, hull: PhysicsRigidBody, hullPlan: NativeHullPlan,
         stepSecondsProvider: () -> Float, wakeAll: () -> Unit) = emptyList<Subscription>()

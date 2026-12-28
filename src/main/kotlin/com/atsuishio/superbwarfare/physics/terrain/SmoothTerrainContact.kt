@@ -146,13 +146,21 @@ object SmoothTerrainContactMath {
     internal fun rampEntry(
         contact: GroundContactDecision, velocity: Vector3f, center: Vector3f, radius: Float,
     ): GroundContactDecision {
+        // A pad already points straight up. Reduce its ERP lift once the wheel is rising.
+        if (contact.response == GroundContactResponse.PAD && velocity.y > 0f) {
+            val rise = (velocity.y / 1.5f).coerceAtMost(1f)
+            return contact.copy(distance = contact.distance * (1f - .65f * rise))
+        }
         if (contact.response != GroundContactResponse.HEIGHT_FIELD) return contact
         val n = contact.normalTowardBody ?: return contact
         val closing = -(n.x * velocity.x + n.z * velocity.z)
         if (n.y <= 0f || !closing.isFinite() || closing <= 0f || !velocity.y.isFinite()) return contact
         // Keep the soft first impact, then restore more uphill support as sinking progresses.
         val recovery = ((contact.slopeDepthM - 0.03f) / 0.17f).coerceIn(0f, 1f)
-        val allowed = (maxOf(0f, velocity.y) + 1.65f + 1.45f * recovery) * n.y
+        // Taper the extra normal velocity instead of adding a full kick on every substep.
+        val rising = maxOf(0f, velocity.y)
+        val initial = 1.25f - .95f * (rising / 1.8f).coerceAtMost(1f)
+        val allowed = (rising + initial + (3.1f - initial) * recovery) * n.y
         if (closing <= allowed) return contact
         val scale = allowed / closing
         val eased = Vector3f(n.x * scale, n.y, n.z * scale).normalize()
@@ -266,7 +274,7 @@ object SmoothTerrainContactMath {
     // Start supporting the hull and wheels slightly above steep smoothed stair faces.
     // Fade out on level ground and near vertical faces, which must not become ramps.
     internal fun slopeClearance(normalY: Float): Float =
-        0.055f * ((0.99f - normalY) / 0.25f).coerceIn(0f, 1f) *
+        0.025f * ((0.99f - normalY) / 0.25f).coerceIn(0f, 1f) *
             ((normalY - 0.35f) / 0.25f).coerceIn(0f, 1f)
 
     internal fun evaluateClimbableFieldResult(
@@ -293,7 +301,10 @@ object SmoothTerrainContactMath {
             val normalChanged = field.normal.y < 0.999f ||
                 rawNormalTowardBody.y < 0f ||
                 abs(rawNormalTowardBody.x) + abs(rawNormalTowardBody.z) > 0.01f
-            val clampedDepth = min(supportDepth, liftPenetrationM)
+            // Soften shallow ramp corrections only. Preserve flat contacts and full deep recovery.
+            val shallow = (1f - field.penetration / .10f).coerceIn(0f, 1f)
+            val slope = ((.99f - field.normal.y) / .25f).coerceIn(0f, 1f)
+            val clampedDepth = min(supportDepth, liftPenetrationM) * (1f - .4f * shallow * slope)
             val supportPoint = if (isWheel) {
                 Vector3f(
                     wheelCenter.x - field.normal.x * radiusM,

@@ -58,7 +58,11 @@ class NativeChassisTest {
                 .conjugate().mul(cab.getPhysicsRotationDp(Quatd()).toJoml()))).yaw()
             fun drive(input: Double, speed: Double, steps: Int): Double {
                 repeat(steps) {
-                    steering.step(input, speed, 1.0, yaw())
+                    if (input != 0.0 && speed != 0.0) {
+                        rear.activate(true)
+                        cab.activate(true)
+                    }
+                    steering.step(input, speed, 1.0, yaw(), cab.chassisHeading())
                     space.update(1f / 60f)
                     assertTrue(anchor(rear, 4.0).distance(anchor(cab, -2.0)) < .02)
                 }
@@ -67,13 +71,52 @@ class NativeChassisTest {
             assertEquals(0.0, drive(1.0, 0.0, 90), .1)
             val partial = drive(1.0, 3.0, 35)
             assertTrue(partial in 5.0..20.0)
-            assertEquals(partial, drive(0.0, 3.0, 120), .5)
+            assertEquals(partial, drive(0.0, 0.0, 120), .5)
             assertEquals(partial, drive(-1.0, .03, 120), .5)
             rear.activate()
             cab.activate()
             val reverse = drive(-1.0, -2.0, 60)
             assertTrue(reverse < partial - 10.0)
             assertEquals(reverse, drive(-1.0, 0.0, 120), .5)
+            assertEquals(reverse, drive(0.0, -2.0, 60), .5)
+            // Crossing the world yaw seam must use the short turn. A fresh input cancels follow.
+            steering.step(0.0, 3.0, 1.0, .2f, Math.PI - .01)
+            steering.step(0.0, 3.0, 1.0, .18f, -Math.PI + .01)
+            assertEquals(-.03, steering.wheelCorrection!!, 1e-6)
+            steering.step(1.0, 3.0, 1.0, .18f, 0.0)
+            assertTrue(steering.wheelCorrection == null)
+            steering.step(0.0, 3.0, 1.0, .1f, 1.0)
+            steering.step(0.0, 3.0, 1.0, 0f, 1.0)
+            steering.step(0.0, 3.0, 1.0, 0f, 1.3)
+            assertEquals(0.0, steering.wheelCorrection!!, 1e-6)
+            // Model two rolling axles by driving each centre along its local tyre direction.
+            // The native hinge, not the test, determines both bodies' angular velocities.
+            for (direction in listOf(1.0, -1.0)) {
+                rear.activate()
+                cab.activate()
+                drive(direction, 3.0, 240)
+                val course = cab.chassisHeading()
+                fun error(body: PhysicsRigidBody): Double {
+                    val delta = course - body.chassisHeading()
+                    return Math.toDegrees(kotlin.math.atan2(kotlin.math.sin(delta), kotlin.math.cos(delta)))
+                }
+                val initialError = kotlin.math.abs(error(rear))
+                assertEquals(kotlin.math.abs(Math.toDegrees(joint.yaw.nativeTarget(direction).toDouble())), initialError, 1.0)
+                repeat(600) { step ->
+                    steering.step(0.0, 4.0, 1.0, yaw(), cab.chassisHeading())
+                    for (body in listOf(rear, cab)) {
+                        val angle = body.chassisHeading() + if (body == cab) steering.wheelCorrection!! else 0.0
+                        body.setLinearVelocityDp(Vec3d(4.0 * kotlin.math.sin(angle), 0.0, 4.0 * kotlin.math.cos(angle)))
+                    }
+                    space.update(1f / 60f)
+                    assertTrue(anchor(rear, 4.0).distance(anchor(cab, -2.0)) < .02)
+                    assertEquals(0.0, error(cab), 2.0, "cab at step " + step)
+                    if (step == 45) assertTrue(kotlin.math.abs(error(rear)) in 2.0..(initialError - 2.0))
+                }
+                assertEquals(0.0, error(rear), .5)
+                assertEquals(0.0, error(cab), .5)
+                for (body in listOf(rear, cab)) body.setLinearVelocityDp(Vec3d())
+            }
             for (direction in listOf(1.0, -1.0)) {
                 rear.activate()
                 cab.activate()
@@ -81,7 +124,7 @@ class NativeChassisTest {
                 drive(direction, 3.0, 240)
                 val relative = rear.getPhysicsRotationDp(Quatd()).toJoml().conjugate()
                     .mul(cab.getPhysicsRotationDp(Quatd()).toJoml()).getEulerAnglesYXZ(Vector3d())
-                assertEquals(35.0 * direction, Math.toDegrees(relative.y), 1.0, relative.toString())
+                assertEquals(-Math.toDegrees(joint.yaw.nativeTarget(direction).toDouble()), Math.toDegrees(relative.y), 1.0, relative.toString())
                 assertEquals(0.0, Math.toDegrees(relative.x), 1.0)
                 assertTrue(kotlin.math.abs(Math.toDegrees(relative.z)) <= 13.0)
             }

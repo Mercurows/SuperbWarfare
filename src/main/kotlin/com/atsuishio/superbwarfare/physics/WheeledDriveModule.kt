@@ -77,6 +77,7 @@ internal class WheeledDriveModule(
         val body: PhysicsRigidBody,
         val joint: New6Dof,
         val terrainContact: SmoothTerrainContact,
+        val stepDamper: StepDamper = StepDamper(),
         var longitudinalScale: Float = 1f,
         var lateralScale: Float = 1.35f,
     )
@@ -597,6 +598,10 @@ internal class WheeledDriveModule(
         } else null
         contacts.prepareClimb(requestedThrottle, forward.y,
             hullTerrainContact?.riserAgainst(forward.x, forward.z) ?: 0.0, ramp)
+        val onSteps = ramp != null || contacts.stepContact > 0.1
+        for ((i, rig) in activeRigs.withIndex()) {
+            rig.stepDamper.apply(rig.joint, rig.plan.suspension, lastWheelTravelM[i], dtD, onSteps)
+        }
         val output = drive.step(
             GroundDriveInput(
                 throttle = requestedThrottle,
@@ -666,7 +671,8 @@ internal class WheeledDriveModule(
             corneringSteerLimit(abs(forwardSpeedMps), geom.baseM, LATERAL_ACCEL_LIMIT_MPS2)
         } else maxSteerRad
         val maxAllowedLead = min(maxSteerRad * speedAuthority, latLimit)
-        val articulation = chassis?.steer(steerCmd, forwardSpeedMps, maxAllowedLead / maxSteerRad)
+        val rollingSpeed = if (support > .05 && !parked && !underTow) forwardSpeedMps else 0.0
+        val articulation = chassis?.steer(steerCmd, rollingSpeed, maxAllowedLead / maxSteerRad)
         val leadSteerRad = articulation ?: if (gaze != null && geom != null) {
             gaze.gazeSteer(turnRate, forwardSpeedMps, geom.baseM).coerceIn(-maxAllowedLead, maxAllowedLead)
         } else {
@@ -719,7 +725,8 @@ internal class WheeledDriveModule(
             }
             if (wPlan.steerable) {
                 // The hub already inherits cab yaw. Only steer the tyre by its additional local angle.
-                val localLead = wPlan.localSteering(leadSteerRad, chassis?.rotations.orEmpty())
+                val localLead = chassis?.wheelCorrection(wPlan.chassisId)
+                    ?: wPlan.localSteering(leadSteerRad, chassis?.rotations.orEmpty())
                 val wheelSteer = (geom?.wheelAngle(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), localLead)
                     ?: localLead).coerceIn(-maxSteerRad, maxSteerRad)
                 wheel.joint.getRotationMotor(1).set(MotorParam.ServoTarget, (-wheelSteer).toFloat())

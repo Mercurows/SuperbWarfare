@@ -20,11 +20,11 @@ internal data class RampClearance(
 
     /** Central support in units of vehicle weight. Never count predicted steps as penetration. */
     fun recoveryLift(verticalSpeed: Double, uphillSpeed: Double, gravity: Double): Double {
-        if (!continuous || embeddedM <= 0.025 || !gravity.isFinite() || gravity <= 0.0) return 0.0
-        val depth = embeddedM - 0.025
+        if (!continuous || embeddedM <= 0.045 || !gravity.isFinite() || gravity <= 0.0) return 0.0
+        val depth = embeddedM - 0.045
         val load = (depth / 0.12).coerceAtMost(1.0)
         // Follow the slope plus a bounded separating speed. Unload as soon as the hull catches up.
-        val target = uphillSpeed.coerceIn(0.0, 3.0) + min(1.85, depth * 8.0)
+        val target = uphillSpeed.coerceIn(0.0, 3.0) + min(1.55, depth * 7.5)
         return (load * (1.0 + (target - verticalSpeed) * 9.0 / gravity)).coerceIn(0.0, 2.35)
     }
 }

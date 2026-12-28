@@ -155,6 +155,18 @@ data class VehiclePhysicsRenderState(
         chassis.values.all { it.finite() } && massCenters?.finite() != false && wheels.all { it.finite() } && mounts.values.all { it.finite() } &&
         (tracked?.finite() != false) && (articulation?.finite() != false) && (air?.finite() != false)
 
+    /** Mean front-axle yaw in radians. Rear axles and free-rolling wheels do not drive the cab controls. */
+    fun frontSteeringAngle(): Float {
+        var sum = 0f
+        var count = 0
+        for (wheel in wheels) {
+            if (wheel.index != 0 || !wheel.steerable || !wheel.steeringAngle.isFinite()) continue
+            sum += wheel.steeringAngle
+            count++
+        }
+        return if (count == 0) 0f else sum / count
+    }
+
     /** Interpolates immutable server projections on the client render thread. */
     fun interpolate(target: VehiclePhysicsRenderState, alpha: Float): VehiclePhysicsRenderState {
         val t = alpha.coerceIn(0f, 1f)

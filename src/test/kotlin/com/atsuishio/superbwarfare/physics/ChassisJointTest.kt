@@ -24,6 +24,7 @@ import org.joml.Quaternionf
 import org.joml.Vector3d
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.mozillaa.javascript.Context
 import java.io.File
 
 class ChassisJointTest {
@@ -132,6 +133,35 @@ class ChassisJointTest {
                     world.transformPosition(expected)
                     assertEquals(0.0, expected.distance(actual.x, actual.y, actual.z), 1e-5, wheel.name)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun fh77SteeringWheelUsesInterpolatedCabYawEvenWithZeroRudder() {
+        val assets = File("src/main/resources/assets/superbwarfare")
+        val source = assets.resolve("models/bedrock/vehicle/fh_77bw.geo.json").readText()
+        val pojo = GsonUtil.CLIENT_GSON.fromJson(source, BedrockModelPOJO::class.java)
+        val options = BakerOptions.defaults().withPreservedBoneRegexes(VehicleModelReloadListener.PATTERNS)
+        val instance = BakedModelInstance(BakedBedrockModel.bake(pojo, options))
+        val wheel = requireNotNull(instance.getBone("move_control"))
+        val script = assets.resolve("scripts/vehicles/fh_77bw.js").readText()
+        Context.enter().use { cx ->
+            val scope = cx.initStandardObjects()
+            cx.evaluateString(scope, """
+                var JsMath = {clamp: function(x) { return x; }};
+                var vehicle = {
+                    rudderRotO: 0, rudderRot: 0, lockTurret: false,
+                    getTurretPitch: function() { return 0; },
+                    getCabYaw: function(t) { return t * 0.4 - 0.2; }
+                };
+            """, "fixture", 1, null)
+            cx.evaluateString(scope, script, "fh_77bw.js", 1, null)
+            val transform = scope.get("transformCustomModelPart", scope) as org.mozillaa.javascript.Function
+            for (partial in listOf(0f, .5f, 1f, 1f, .5f)) {
+                transform.call(cx, scope, scope, arrayOf(scope.get("vehicle", scope), instance, null, 0f, partial, null))
+                val expected = Quaternionf().rotationY(12f * (partial * .4f - .2f))
+                assertTrue(expected.equals(wheel.rotation, 1e-5f), wheel.rotation.toString())
             }
         }
     }

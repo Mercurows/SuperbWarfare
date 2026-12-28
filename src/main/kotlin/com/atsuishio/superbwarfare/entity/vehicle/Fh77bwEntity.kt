@@ -38,6 +38,10 @@ open class Fh77bwEntity(type: EntityType<Fh77bwEntity>, world: Level) : SpArtill
     private fun currentMotionPerTick(): Vec3 =
         VehiclePhysics.currentVelocity(this)?.scale(1.0 / VehiclePhysicsUnits.TICKS_PER_SECOND) ?: deltaMovement
 
+    /** The cab and steering wheel share the same interpolated joint sample, in radians. */
+    fun getCabYaw(partialTicks: Float): Float =
+        VehiclePhysics.renderState(this, partialTicks).chassis["cab"]?.yaw() ?: 0f
+
     override fun baseTick() {
         if (!level().isClientSide) {
             hoeUp = forwardInputDown || backInputDown || currentMotionPerTick().horizontalDistanceSqr() > 0.004
