@@ -10,6 +10,7 @@ import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.compat.acceleratedrendering.AcceleratedRenderingCompat
 import com.atsuishio.superbwarfare.compat.clothconfig.ClothConfigHelper
 import com.atsuishio.superbwarfare.compat.coldsweat.ColdSweatCompatHandler
+import com.atsuishio.superbwarfare.client.sound.SpatialAudioClient
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.compat.tacz.TACZGunEventHandler
 import com.atsuishio.superbwarfare.config.CLIENT_CONFIG

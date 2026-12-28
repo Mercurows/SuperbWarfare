@@ -221,52 +221,6 @@ object ClientSyncedEntityHandler {
                 entity, time, syncedEntity.targetPos, syncedEntity.heightAboveGround, vel,
                 shouldWorldRender = true
             )
-            // 为超视距载具假实体管理引擎音效和斯图卡音效
-            // 若真实实体已存在，只停止残留的假实体音效（真实实体会通过 baseTick 自行创建音效）
-            if (entity is VehicleEntity) {
-                if (realEntityExists) {
-                    phantomEngineSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                    phantomStukaSounds.remove(syncedEntity.id)?.let { mc.soundManager.stop(it) }
-                } else {
-                    managePhantomEngineSound(entity, syncedEntity.id)
-                    managePhantomStukaSound(entity, syncedEntity.id)
-                }
-            }
-        }
-    }
-
-    /** 为超视距载具假实体创建或移除引擎音效 */
-    private fun managePhantomEngineSound(vehicle: VehicleEntity, id: Int) {
-        val existingSound = phantomEngineSounds[id]
-        val shouldPlay = vehicle.engineRunning()
-
-        if (shouldPlay && existingSound == null) {
-            val sound = VehicleSoundInstance.EngineSound(vehicle)
-            phantomEngineSounds[id] = sound
-            mc.soundManager.play(sound)
-        } else if (!shouldPlay && existingSound != null) {
-            mc.soundManager.stop(existingSound)
-            phantomEngineSounds.remove(id)
-        }
-    }
-
-    /** 为超视距载具假实体创建或移除斯图卡尖啸音效 */
-    private fun managePhantomStukaSound(vehicle: VehicleEntity, id: Int) {
-        val hasStukaConfig = vehicle.computed().engineInfo["HasStukaSound"]?.jsonPrimitive?.booleanOrNull ?: false
-        if (!hasStukaConfig) {
-            phantomStukaSounds.remove(id)?.let { mc.soundManager.stop(it) }
-            return
-        }
-        val existingSound = phantomStukaSounds[id]
-        val shouldPlay = vehicle.engineRunning() && vehicle.stuka()
-
-        if (shouldPlay && existingSound == null) {
-            val sound = VehicleSoundInstance.StukaSound(vehicle)
-            phantomStukaSounds[id] = sound
-            mc.soundManager.play(sound)
-        } else if (!shouldPlay && existingSound != null) {
-            mc.soundManager.stop(existingSound)
-            phantomStukaSounds.remove(id)
         }
     }
 

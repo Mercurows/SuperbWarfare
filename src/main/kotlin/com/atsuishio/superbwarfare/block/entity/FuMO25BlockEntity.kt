@@ -347,7 +347,7 @@ open class FuMO25BlockEntity(pPos: BlockPos, pBlockState: BlockState) :
             )
             val shipYaw = MovingPlatformCompat.platformYaw(level, Vec3.atCenterOf(pos)) ?: 0.0
 
-            val scanYaw = blockEntity.facingYaw.toDouble() + blockEntity.tick
+            val scanYaw = blockEntity.facingYaw.toDouble() + blockEntity.tick + shipYaw
             val sourceId = "block_${pos.x}_${pos.y}_${pos.z}"
             val config = RadarScanner.RadarConfig(
                 owner = player,
