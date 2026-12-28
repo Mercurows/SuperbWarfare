@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
 import com.atsuishio.superbwarfare.init.ModBlocks;
 import com.atsuishio.superbwarfare.init.ModTags;
+import com.atsuishio.superbwarfare.physics.VehiclePhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
@@ -38,8 +39,10 @@ public abstract class BlockStateMixin {
 		if (entity instanceof VehicleEntity vehicle) {
 			BlockState state = vehicle.level().getBlockState(pos);
 
-			if (state.is(ModTags.Blocks.VEHICLE_PASS_THROUGH) && !state.is(BlockTags.MINEABLE_WITH_AXE)) {
+			if (state.is(ModTags.Blocks.VEHICLE_PASS_THROUGH)
+					&& (!state.is(BlockTags.MINEABLE_WITH_AXE) || VehiclePhysics.INSTANCE.supportsPhysics(vehicle))) {
 				ci.setReturnValue(Shapes.empty());
+				return;
 			}
 
 			if (state.is(ModBlocks.DRAGON_TEETH.get())) {

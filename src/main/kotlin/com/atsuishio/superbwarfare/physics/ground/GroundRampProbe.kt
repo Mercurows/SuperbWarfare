@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.physics.ground
 
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
-import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
+import com.atsuishio.superbwarfare.physics.terrain.vehicleTerrainSamples
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.physics.NativeHullPlan
@@ -15,6 +15,8 @@ import kotlin.math.*
 internal data class RampClearance(
     val leading: Double, val trailing: Double, val continuous: Boolean,
     val embeddedM: Double = 0.0,
+    /** Normalized local rise, independent of the accumulated height of the staircase. */
+    val riseScale: Double = 1.0,
 ) {
     val strength get() = ((leading + trailing) / 0.65).coerceIn(0.0, 1.0)
 
@@ -24,7 +26,9 @@ internal data class RampClearance(
         val depth = embeddedM - 0.045
         val load = (depth / 0.12).coerceAtMost(1.0)
         // Follow the slope plus a bounded separating speed. Unload as soon as the hull catches up.
-        val target = uphillSpeed.coerceIn(0.0, 3.0) + min(1.55, depth * 7.5)
+        // Ease shallow corrections on slabs, but retain full recovery for a buried chassis.
+        val correction = max(riseScale, (depth / 0.24).coerceAtMost(1.0))
+        val target = uphillSpeed.coerceIn(0.0, 3.0) + min(1.55, depth * 7.5) * correction
         return (load * (1.0 + (target - verticalSpeed) * 9.0 / gravity)).coerceIn(0.0, 2.35)
     }
 }
@@ -73,7 +77,7 @@ internal class GroundRampProbe(
 
     fun sample(reverse: Boolean, speed: Double): RampClearance? {
         if (stepHeight <= 0f) return null
-        val samples = TerrainSamples(physics)
+        val samples = vehicleTerrainSamples(physics)
         var best: RampClearance? = null
         for (lane in lanes.values) {
             val a = if (reverse) lane.front else lane.rear
@@ -93,7 +97,7 @@ internal class GroundRampProbe(
             if (result != null) {
                 best = if (best == null) result else RampClearance(max(best.leading, result.leading),
                     max(best.trailing, result.trailing), best.continuous || result.continuous,
-                    max(best.embeddedM, result.embeddedM))
+                    max(best.embeddedM, result.embeddedM), max(best.riseScale, result.riseScale))
             }
         }
         return best
@@ -131,6 +135,7 @@ internal class RampPath(
         var middle = 0.0
         var embedded = 0.0
         var rising = false
+        var riseScale = 0.0
         while (d <= length + extension + lead + 2.2) {
             val cx = floor(x + dx * (d + 1e-6)).toInt()
             val cz = floor(z + dz * (d + 1e-6)).toInt()
@@ -152,7 +157,8 @@ internal class RampPath(
                     if (delta > 0.0) {
                         // A 1:1 tangent through the upper corners clears the risers. Predict only
                         // the leading axle; use actual geometry under the belly and at the crest.
-                        if (d - lastRise <= 1.65) stairs = true
+                        val spacing = d - lastRise
+                        if (spacing <= 1.65) stairs = true
                         lastRise = d
                         val gap = height - endBottom - max(0.0, d - length - extension * (1.0 - aligned) - lead - 0.12)
                         front = max(front, gap)
@@ -165,7 +171,13 @@ internal class RampPath(
                             val t = d / length
                             middle = max(middle, height - base + 0.08 - (front * t + rear * (1.0 - t)))
                         }
-                        if (gap > 0.0 || d in 0.0..length) rising = true
+                        if (gap > 0.0 || d in 0.0..length) {
+                            rising = true
+                            // A tall edge still needs clearance even on widely spaced steps.
+                            // Ignore distant edges outside the active preview and short diagonal grid slivers.
+                            val slope = delta / max(1.0, spacing)
+                            riseScale = max(riseScale, (0.75 * delta + 0.25 * slope).coerceIn(0.2, 1.0))
+                        }
                     }
                 }
             }
@@ -180,6 +192,6 @@ internal class RampPath(
         }
         if (!rising) return null
         return RampClearance((front + middle).coerceAtMost(1.6), (rear + middle).coerceAtMost(1.2),
-            stairs, if (stairs) embedded else 0.0)
+            stairs, if (stairs) embedded else 0.0, riseScale)
     }
 }

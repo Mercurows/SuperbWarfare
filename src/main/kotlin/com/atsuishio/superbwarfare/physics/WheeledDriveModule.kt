@@ -621,10 +621,11 @@ internal class WheeledDriveModule(
         )
         driveOutput = output
         MovingPlatformCompat.drive(hull, forward, output.effectiveThrottle, contacts.support > 0.0)
-        val entering = ramp != null && output.effectiveThrottle != 0.0 &&
+        val entryScale = if (ramp != null && output.effectiveThrottle != 0.0 &&
             (ramp.continuous || forwardSpeedMps * output.effectiveThrottle > 2.5)
-        hullTerrainContact?.approachingStairs = entering
-        for (rig in activeRigs) rig.terrainContact.approachingStairs = entering
+        ) ramp.riseScale.toFloat() else 0f
+        hullTerrainContact?.stairEntryScale = entryScale
+        for (rig in activeRigs) rig.terrainContact.stairEntryScale = entryScale
         val brakeStrength = output.brakeStrength
         val fullBrake = output.brakeLocked && !parked
         // 实际轮速方向 + 墙体接触：给 GroundWallClimbAssist 用，和传动目标/油门键无关。

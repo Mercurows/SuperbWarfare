@@ -18,6 +18,20 @@ import kotlin.math.sin
 
 class SmoothTerrainContactTest {
     @Test
+    fun `terrain face probe distinguishes adjacent blocks on section boundaries`() {
+        val point = Vector3f(-16f, 64.5f, 0.5f)
+        assertEquals(BlockPos(-17, 64, 0), terrainFaceBlock(point, Vector3f(1f, 0f, 0f)))
+        assertEquals(BlockPos(-16, 64, 0), terrainFaceBlock(point, Vector3f(-1f, 0f, 0f)))
+    }
+
+    @Test
+    fun `terrain face probe selects the supporting block under a wheel`() {
+        val point = Vector3f(0.5f, 64f, -0.5f)
+        assertEquals(BlockPos(0, 63, -1), terrainFaceBlock(point, Vector3f(0f, 1f, 0f)))
+        assertEquals(BlockPos(0, 64, -1), terrainFaceBlock(point, Vector3f(0f, -1f, 0f)))
+    }
+
+    @Test
     fun `computeManifoldRewrite flips normalWorldOnB based on A vs B object order`() {
         val actionPoint = Vector3f(10f, 64f, -5f)
         val normalTowardWheel = Vector3f(0f, 1f, 0f)

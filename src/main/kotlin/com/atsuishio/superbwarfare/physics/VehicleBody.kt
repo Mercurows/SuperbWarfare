@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.api.physicsLevelOrNull
 import cn.solarmoon.spark_core.api.scheduleChunkLoad
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onCollideProcessed
+import cn.solarmoon.spark_core.physics.body.onCollidePre
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.body.owner
@@ -17,6 +18,8 @@ import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
+import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
+import com.atsuishio.superbwarfare.physics.terrain.isPassThroughContact
 import com.atsuishio.superbwarfare.physics.towing.TowHull
 import com.jme3.math.Vector3f
 import com.jme3.bullet.joints.PhysicsJoint
@@ -303,6 +306,16 @@ internal class VehicleBody private constructor(
 
                 val stepProvider = { currentStepSeconds(physics) }
                 val wakeAll = { wakeAssembly(built) }
+                // Filter every part before suspension, ground sensing and deck support.
+                for (body in built.attachOrderBodies) {
+                    subscriptions += body.onCollidePre { !it.isPassThroughContact() }
+                    subscriptions += body.onCollideProcessed { event ->
+                        if (event.isPassThroughContact()) {
+                            event.o1Point.setDistance(SmoothTerrainContactMath.DISABLED_CONTACT_DISTANCE)
+                            SmoothTerrainContactMath.clearImpulses(event.o1Point)
+                        }
+                    }
+                }
                 for (module in modules) {
                     subscriptions += module.onAttachedOnPhysicsThread(physics, built.hull, hull, stepProvider, wakeAll)
                 }
