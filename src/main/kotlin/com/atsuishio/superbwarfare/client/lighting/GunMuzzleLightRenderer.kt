@@ -217,7 +217,8 @@ object GunMuzzleLightRenderer {
 
     internal fun beginModel(source: MultiBufferSource, light: GunMuzzleLightHandler.Light): (() -> Unit)? {
         if (modelFailed || !GL.getCapabilities().OpenGL33) return null
-        val pass = ModelPass(light, Matrix4f(RenderSystem.getModelViewMatrix()), Matrix4f(RenderSystem.getProjectionMatrix()))
+        // The muzzle is already centered in view space. Both hand paths must project it directly.
+        val pass = ModelPass(light, Matrix4f(), Matrix4f(RenderSystem.getProjectionMatrix()))
         if (ShaderCompat.isShaderPackActive()) {
             // Do not flush Iris's wrapped buffers or draw into its G-buffer. Keep one submission per frame.
             return { if (!rendered) pendingHand = pass }
