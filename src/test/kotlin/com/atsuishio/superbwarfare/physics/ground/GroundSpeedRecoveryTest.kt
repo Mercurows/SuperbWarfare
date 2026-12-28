@@ -5,6 +5,39 @@ import org.junit.jupiter.api.Test
 import kotlin.math.abs
 
 class GroundSpeedRecoveryTest {
+    @Test fun slowEntryAcceleratesBetweenSpacedStepsInBothDirections() {
+        for (hz in listOf(30, 60, 120)) for (dir in listOf(-1.0, 1.0)) {
+            val assist = GroundStepAssist()
+            val dt = 1.0 / hz
+            var speed = 1.0
+            repeat(3 * hz) { i ->
+                // One probe hit every quarter second, with a loss at each edge.
+                val hit = i % (hz / 4) == 0
+                if (hit) speed -= 0.45
+                val ramp = if (hit) RampClearance(.3, .0, false) else null
+                val effort = assist.step(dt, dir, dir * 18.0, 0.0, true, dir * .25, 0.0,
+                    dir * speed, 0.0, ramp)!!
+                assertEquals(0.0, effort.lift)
+                assertEquals(0.0, effort.pitch)
+                speed += dir * effort.push * 9.81 * dt
+                assertTrue(speed <= 11.0)
+            }
+            assertTrue(speed > 9.0, "speed=$speed at $hz Hz")
+        }
+    }
+
+    @Test fun climbBoostRequiresSupportAndRespectsCrestAndSpeedLimit() {
+        val recovery = GroundSpeedRecovery()
+        fun tick(speed: Double, grade: Double, grounded: Boolean = true, ramp: Boolean = true) =
+            recovery.step(.016, 1.0, 8.0, speed, grade, grounded, false, 0.0, 9.81, ramp)
+        assertEquals(0.0, tick(1.0, .7, ramp = false))
+        assertTrue(tick(1.0, .7) > 0.0)
+        assertEquals(0.0, tick(1.0, .7, grounded = false))
+        assertEquals(0.0, tick(1.0, .0, ramp = false))
+        assertEquals(0.0, tick(6.0, .7))
+        assertEquals(0.0, tick(8.0, .7))
+    }
+
     @Test fun repeatedImpactsPreserveEntrySpeedAcrossPhysicsRates() {
         for (hz in listOf(30, 60, 120)) {
             val assist = GroundStepAssist()

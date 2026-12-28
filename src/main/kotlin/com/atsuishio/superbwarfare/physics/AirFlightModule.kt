@@ -1,5 +1,7 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.init.ModTags
+
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
@@ -1007,7 +1009,7 @@ internal class AirFlightModule(
                 }
             }
             val state = level.getBlockState(pos)
-            if (!state.isAir) {
+            if (!state.isAir && !state.`is`(ModTags.Blocks.VEHICLE_PASS_THROUGH)) {
                 val shape = state.getCollisionShape(level, pos)
                 if (!shape.isEmpty) {
                     val topY = by.toDouble() + shape.max(net.minecraft.core.Direction.Axis.Y)

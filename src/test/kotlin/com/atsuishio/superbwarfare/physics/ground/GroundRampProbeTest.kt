@@ -14,6 +14,30 @@ class GroundRampProbeTest {
 
     private fun path(front: Double) = RampPath(.5, 0.0, front - 4.0, .5, 0.0, front)
 
+    @Test fun slabStairsReduceVerticalAssistWithoutReducingDrive() {
+        fun scan(rise: Double, spacing: Int) = path(.2).scan(1.2, 7.5, 2.05) { _, y, z ->
+            val top = if (z < 0) 0.0 else (1 + z / spacing) * rise
+            if (y < top) minOf(y + 1.0, top) else Double.NaN
+        }!!
+        val slabs = scan(.5, 1)
+        val blocks = scan(1.0, 1)
+        assertTrue(slabs.continuous && blocks.continuous)
+        assertEquals(.5, slabs.riseScale)
+        assertEquals(1.0, blocks.riseScale)
+        assertTrue(scan(.5, 2).riseScale < slabs.riseScale)
+        fun effort(ramp: RampClearance) = GroundStepAssist().step(.016, 1.0, 18.0, 1.0,
+            true, 0.0, 0.0, 5.0, 0.0, ramp)!!
+        val gentle = effort(slabs)
+        val steep = effort(blocks)
+        assertTrue(gentle.lift in 0.01..steep.lift * .5)
+        assertTrue(gentle.pitch > steep.pitch && gentle.pitch < 0.0)
+        assertEquals(steep.push, gentle.push, 1e-6)
+        fun recovery(scale: Double, depth: Double) =
+            slabs.copy(riseScale = scale, embeddedM = depth).recoveryLift(0.0, 0.0, 9.81)
+        assertTrue(recovery(.5, .12) < recovery(1.0, .12))
+        assertEquals(recovery(1.0, .35), recovery(.5, .35))
+    }
+
     @Test fun speedAndOverhangStartPitchBeforeContact() {
         val approach = path(-2.5)
         assertNull(approach.scan(1.2, 0.0, 2.05, ::stairs))
@@ -116,6 +140,8 @@ class GroundRampProbeTest {
         val approach = Vector3f(0f, 0f, 7.5f)
         val softened = SmoothTerrainContactMath.rampEntry(original, approach, center, .4f)
         assertTrue(softened.normalTowardBody!!.dot(approach) >= -1.65f)
+        val slab = SmoothTerrainContactMath.rampEntry(original, approach, center, .4f, .5f)
+        assertTrue(slab.normalTowardBody!!.dot(approach) > softened.normalTowardBody!!.dot(approach))
         assertEquals(.4f, center.distance(softened.actionPointWorld!!), 1e-5f)
         assertEquals(original.distance, softened.distance)
         val deep = SmoothTerrainContactMath.rampEntry(original.copy(slopeDepthM = .25f), approach, center, .4f)

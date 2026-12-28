@@ -9,6 +9,7 @@ import cn.solarmoon.spark_core.physics.terrain.climb.LocalHeightField
 import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forHull
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forWheel
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath.MAX_EXTRAPOLATED_LIFT_M
@@ -145,10 +146,11 @@ object SmoothTerrainContactMath {
      */
     internal fun rampEntry(
         contact: GroundContactDecision, velocity: Vector3f, center: Vector3f, radius: Float,
+        riseScale: Float = 1f,
     ): GroundContactDecision {
         // A pad already points straight up. Reduce its ERP lift once the wheel is rising.
         if (contact.response == GroundContactResponse.PAD && velocity.y > 0f) {
-            val rise = (velocity.y / 1.5f).coerceAtMost(1f)
+            val rise = (velocity.y / (1.5f * riseScale)).coerceAtMost(1f)
             return contact.copy(distance = contact.distance * (1f - .65f * rise))
         }
         if (contact.response != GroundContactResponse.HEIGHT_FIELD) return contact
@@ -159,7 +161,7 @@ object SmoothTerrainContactMath {
         val recovery = ((contact.slopeDepthM - 0.03f) / 0.17f).coerceIn(0f, 1f)
         // Taper the extra normal velocity instead of adding a full kick on every substep.
         val rising = maxOf(0f, velocity.y)
-        val initial = 1.25f - .95f * (rising / 1.8f).coerceAtMost(1f)
+        val initial = (1.25f - .95f * (rising / 1.8f).coerceAtMost(1f)) * riseScale
         val allowed = (rising + initial + (3.1f - initial) * recovery) * n.y
         if (closing <= allowed) return contact
         val scale = allowed / closing
@@ -571,7 +573,7 @@ class SmoothTerrainContact private constructor(
     private var cachedBottomY = Float.NaN
 
     // 本物理步内累计的接触观测（物理线程独占写）
-    internal var approachingStairs = false
+    internal var stairEntryScale = 0f
     private var stepGrounded = false
     internal var supportImpulseNs = 0.0
         private set
@@ -726,12 +728,13 @@ class SmoothTerrainContact private constructor(
     ): Boolean {
         if (MovingPlatformCompat.isProxy(event.o2) || !isTerrainObject(event.o2)) return true
         val terrain = event.o2.owner as? PhysicsChunkSection ?: return true
+        if (event.canceled) return false
         val pos = event.o1Point.getPositionWorld(Vector3f())
         val blockPos = BlockPos.containing(pos.x.toDouble(), pos.y.toDouble(), pos.z.toDouble())
         if (event.o1Point.distance < 0f && terrain.isRemoved(blockPos)) return false
         observeTerrainFace(physicsLevel, event.o2Point, event.o2Point.getNormalWorld(Vector3f()), event.o1Point.distance)
         if (!climbAssist) {
-            val samples = TerrainSamples(physicsLevel)
+            val samples = vehicleTerrainSamples(physicsLevel)
             val locDp = body.getPhysicsLocationDp(Vec3d())
             if (!locDp.x.isFinite() || !locDp.y.isFinite() || !locDp.z.isFinite()) return true
             val refBottomY = resolveLazyClimbableBottomY(body, samples, blockPos) ?: return true
@@ -755,6 +758,7 @@ class SmoothTerrainContact private constructor(
         event: PhysicsBodyEvent.Collide.Processed,
         stepSeconds: Float,
     ) {
+        if (event.o1Point.distance >= SmoothTerrainContactMath.DISABLED_CONTACT_DISTANCE) return
         if (MovingPlatformCompat.isProxy(event.o2)) {
             val n = event.o2Point.getNormalWorld(Vector3f())
             val step = MovingPlatformCompat.stepContact(body, event, n, radiusM, stepHeightM,
@@ -818,7 +822,7 @@ class SmoothTerrainContact private constructor(
 
         observeTerrainFace(physicsLevel, terrainPoint, normal, distance)
         val liftPen = effectiveLiftPenetration(physicsLevel)
-        val samples = TerrainSamples(physicsLevel)
+        val samples = vehicleTerrainSamples(physicsLevel)
         val wall = if (radiusM > 0f && climbAssist && blockPos != null) {
             findBlockingWall(physicsLevel, samples, center, velocity, blockPos, stepSeconds, liftPen)
         } else null
@@ -855,8 +859,8 @@ class SmoothTerrainContact private constructor(
             climbAssist = climbAssist,
         )
 
-        val response = if (approachingStairs) {
-            SmoothTerrainContactMath.rampEntry(decision, velocity, center, radiusM)
+        val response = if (stairEntryScale > 0f) {
+            SmoothTerrainContactMath.rampEntry(decision, velocity, center, radiusM, stairEntryScale)
         } else decision
         applyDecision(body, event.o2, bodyPoint, terrainPoint, partIsA, normal, response)
     }
@@ -997,6 +1001,7 @@ class SmoothTerrainContact private constructor(
         for (dy in 1 downTo -1) {
             val pos = BlockPos(x, refY + dy, z)
             val snapshot = manager.getBlockSnapshotAt(pos) ?: continue
+            if (snapshot.state.`is`(ModTags.Blocks.VEHICLE_PASS_THROUGH)) continue
             val shape = snapshot.state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)
             if (shape.isEmpty) continue
             val worldTop = pos.y + shape.max(Direction.Axis.Y).toFloat()
@@ -1040,6 +1045,7 @@ class SmoothTerrainContact private constructor(
         center: Vector3f,
     ): Boolean {
         val block = physicsLevel.terrainManager.getBlockSnapshotAt(pos) ?: return false
+        if (block.state.`is`(ModTags.Blocks.VEHICLE_PASS_THROUGH)) return false
         if (!LocalHeightField.isHeightFieldSurface(block.state)) return false
         val localX = center.x - pos.x
         val localY = center.y - pos.y
@@ -1110,7 +1116,7 @@ class SmoothTerrainContact private constructor(
         cachedBottomY = bottomY
         if (advanceCounter) stepsSinceRebuild++
 
-        val samples = TerrainSamples(physicsLevel)
+        val samples = vehicleTerrainSamples(physicsLevel)
         ensureHeightField(physicsLevel, samples, cx, cz, bottomY)
 
         // 每步刷新轮周与前向速度扩展范围内的可爬方块集合（供 ClimbWall 查邻列）
