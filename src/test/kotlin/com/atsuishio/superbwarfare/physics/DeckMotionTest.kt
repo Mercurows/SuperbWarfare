@@ -57,9 +57,27 @@ class DeckMotionTest {
     }
 
     @Test fun supportGripDoesNotChangeTerrainOrWeakenHighGripTyres() {
-        assertEquals(0.75, DeckMotion.grip(0.75, 0.0))
-        assertEquals(1.05, DeckMotion.grip(0.75, 0.5), 1e-9)
-        assertEquals(1.35, DeckMotion.grip(0.75, 1.0))
-        assertEquals(1.8, DeckMotion.grip(1.8, 1.0))
+        assertEquals(false, DeckMotion.isSupport(0f))
+        assertEquals(false, DeckMotion.isSupport(-1f))
+        assertEquals(true, DeckMotion.isSupport(0.9f))
+        assertEquals(3.5f, DeckMotion.supportFriction(0.15f * 0.7f))
+        assertEquals(4f, DeckMotion.supportFriction(4f))
+    }
+
+    @Test fun turningCarrierChangesDriveReferenceAndParkingBrakeOnlyWhileSupported() {
+        val support = VehicleDeckSupport()
+        val axle = center.add(4.0, 0.0, 2.0)
+        support.add(3.0, null)
+        support.add(1.0, deck)
+        support.finishStep()
+        assertEquals(Vec3(8.5, 0.5, 2.0).scale(0.25), support.velocityAt(axle))
+        assertEquals(2.1125, support.parkingGrip, 1e-9)
+        support.add(4.0, deck)
+        support.finishStep()
+        assertEquals(Vec3(8.5, 0.5, 2.0), support.velocityAt(axle))
+        assertEquals(3.5, support.parkingGrip)
+        support.finishStep()
+        assertEquals(Vec3.ZERO, support.velocityAt(axle))
+        assertEquals(1.65, support.parkingGrip)
     }
 }

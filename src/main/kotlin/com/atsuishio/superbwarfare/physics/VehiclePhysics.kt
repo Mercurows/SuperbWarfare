@@ -8,6 +8,8 @@ import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
+import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
+import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -1340,17 +1342,35 @@ object VehiclePhysics {
 
     internal fun tickPropellerRender(entity: VehicleEntity) {
         val model = VehiclePhysicsRegistry.admittedModel(entity)
-        val helicopter = model == VehiclePhysicsModel.HELICOPTER_MULTIBODY
-        if (!helicopter && model?.isAir == true && model != VehiclePhysicsModel.AIRSHIP_MULTIBODY) return
+        if (model == VehiclePhysicsModel.DRONE_MULTIBODY) return
         entity.propellerRotO = entity.propellerRot
-        if ((!helicopter && model?.isShip != true) || !entity.level().isClientSide) return
+        if (!entity.level().isClientSide) return
         val track = clientRenderTracks[entity.id] ?: return
-        // Wrap the starting angle only. Both endpoints stay on the same turn for frame interpolation.
+        val step = when {
+            model == VehiclePhysicsModel.FIXED_WING_MULTIBODY -> {
+                val air = track.sample(1f).air ?: return
+                entity.flap1LRot = air.flapAileronL
+                entity.flap1RRot = air.flapAileronR
+                entity.flap1L2Rot = air.flapAileronL + air.airbrakeDeg * 0.4f
+                entity.flap1R2Rot = air.flapAileronR + air.airbrakeDeg * 0.4f
+                entity.flap2LRot = air.flapElevatorL
+                entity.flap2RRot = air.flapElevatorR
+                entity.flap3Rot = air.flapRudder
+                entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
+                entity.airbrakeRot = air.airbrakeDeg
+                track.aircraftPropellerStep()
+            }
+            model == VehiclePhysicsModel.HELICOPTER_MULTIBODY -> track.helicopterRotorStep()
+            model?.isShip == true -> {
+                track.sample(1f).air?.let { entity.rudderRot = Math.toRadians(it.flapRudder.toDouble()).toFloat() }
+                track.shipPropellerStep()
+            }
+            else -> return
+        }
+        // 只回绕起始角，确保渲染帧跨越整圈时仍按同一方向插值。
         val start = entity.propellerRot % (2.0 * Math.PI).toFloat()
         entity.propellerRotO = start
-        entity.propellerRot = start + if (helicopter) track.helicopterRotorStep() else track.shipPropellerStep()
-        if (helicopter) return
-        track.sample(1f).air?.let { entity.rudderRot = Math.toRadians(it.flapRudder.toDouble()).toFloat() }
+        entity.propellerRot = start + step
     }
 
     internal fun enqueueInboundSnapshot(message: VehiclePhysicsStateMessage) {
@@ -1664,30 +1684,12 @@ object VehiclePhysics {
             val air = render.air
             if (air != null && entity is VehicleEntity) {
                 val model = VehiclePhysicsRegistry.admittedModel(entity)
-                if (model?.isAir == true) {
+                if (model == VehiclePhysicsModel.DRONE_MULTIBODY || model == VehiclePhysicsModel.AIRSHIP_MULTIBODY) {
                     entity.rudderRot = Math.toRadians(air.flapRudder.toDouble()).toFloat()
                     if (model == VehiclePhysicsModel.DRONE_MULTIBODY) {
                         // 无人机旋翼每 tick 转速可能超过 π rad，按转速单调累加避免 ±π 折返引起倒转插值。
                         entity.propellerRotO = entity.propellerRot
                         entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.2f
-                    } else if (model == VehiclePhysicsModel.FIXED_WING_MULTIBODY) {
-                        entity.flap1LRotO = entity.flap1LRot
-                        entity.flap1RRotO = entity.flap1RRot
-                        entity.flap1L2RotO = entity.flap1L2Rot
-                        entity.flap1R2RotO = entity.flap1R2Rot
-                        entity.flap2LRotO = entity.flap2LRot
-                        entity.flap2RRotO = entity.flap2RRot
-                        entity.flap3RotO = entity.flap3Rot
-                        entity.flap1LRot = air.flapAileronL
-                        entity.flap1RRot = air.flapAileronR
-                        entity.flap1L2Rot = air.flapAileronL + air.airbrakeDeg * 0.4f
-                        entity.flap1R2Rot = air.flapAileronR + air.airbrakeDeg * 0.4f
-                        entity.flap2LRot = air.flapElevatorL
-                        entity.flap2RRot = air.flapElevatorR
-                        entity.flap3Rot = air.flapRudder
-                        entity.planeBreak = air.airbrakeDeg
-                        entity.propellerRotO = entity.propellerRot
-                        entity.propellerRot = entity.propellerRot + air.rotorRpm.coerceAtLeast(0f) * 2.1f
                     } else if (model == VehiclePhysicsModel.AIRSHIP_MULTIBODY) {
                         entity.propellerRot = air.rotorPhaseRad
                         if (value.velocity.y.isFinite()) {
@@ -1831,10 +1833,20 @@ object VehiclePhysics {
         impulse(entity, recoilImpulse, point)
     }
 
-    /** 从保存的实体位姿重建原生刚体；不序列化任何 Bullet 对象。 */
-    fun save(entity: Entity, tag: net.minecraft.nbt.CompoundTag) = Unit
+    /** 等待地形和刚体挂接期间也可能再次存档，保留尚未消费的快照。 */
+    fun save(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
+        if (entity !is VehicleEntity || entity.level().isClientSide) return
+        (sessions[entity]?.savedFlight() ?: entity.pendingFlight)?.write(tag)
+    }
 
-    fun load(entity: Entity, tag: net.minecraft.nbt.CompoundTag) = Unit
+    fun load(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
+        if (entity !is VehicleEntity || entity.level().isClientSide) return
+        entity.pendingFlight = SavedFlight.read(tag) ?: when (entity.computed().engineType) {
+            EngineType.HELICOPTER -> SavedFlight.legacy(tag, AirCraftKind.HELICOPTER)
+            EngineType.AIRCRAFT, EngineType.TOM6 -> SavedFlight.legacy(tag, AirCraftKind.FIXED_WING)
+            else -> null
+        }
+    }
 
     /** 请求摘除 [level] 拥有的全部会话；可安全重复调用。 */
     fun closeVehicles(level: Level): CompletableFuture<Void> {
@@ -1862,6 +1874,8 @@ object VehiclePhysics {
         clientVelocities.remove(entity.id)
         if (entity is VehicleEntity && !entity.level().isClientSide) entity.physicsRegistrationCancelled = false
         val body = sessions.remove(entity) ?: return
+        // 区块卸载可能先关闭引擎再序列化实体。
+        if (entity is VehicleEntity) body.savedFlight()?.let { entity.pendingFlight = it }
         body.close()
         MinecraftForge.EVENT_BUS.post(VehiclePhysicsEvent.RemoveBody(entity))
     }

@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.command
 import com.atsuishio.superbwarfare.command.builder.boolArg
 import com.atsuishio.superbwarfare.command.builder.buildCommand
 import com.atsuishio.superbwarfare.command.builder.intArg
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -21,7 +20,7 @@ val LOITER_COMMAND = buildCommand("loiter") {
             val player = source.player ?: fail { Component.translatable("commands.superbwarfare.loiter.player_only") }
 
             val vehicle = player.vehicle as? VehicleEntity
-            if (vehicle == null || vehicle.computed().engineType != EngineType.AIRCRAFT) {
+            if (vehicle == null || !vehicle.supportsLoiter) {
                 fail { Component.translatable("commands.superbwarfare.loiter.not_aircraft") }
             }
 
@@ -72,7 +71,7 @@ val LOITER_COMMAND = buildCommand("loiter") {
                                 Component.translatable("commands.superbwarfare.loiter.player_only")
                             }
                             val vehicle = player.vehicle as? VehicleEntity
-                            if (vehicle == null || vehicle.computed().engineType != EngineType.AIRCRAFT) {
+                            if (vehicle == null || !vehicle.supportsLoiter) {
                                 fail { Component.translatable("commands.superbwarfare.loiter.not_aircraft") }
                             }
 
@@ -101,7 +100,7 @@ val LOITER_COMMAND = buildCommand("loiter") {
                                     Component.translatable("commands.superbwarfare.loiter.player_only")
                                 }
                                 val vehicle = player.vehicle as? VehicleEntity
-                                if (vehicle == null || vehicle.computed().engineType != EngineType.AIRCRAFT) {
+                                if (vehicle == null || !vehicle.supportsLoiter) {
                                     fail { Component.translatable("commands.superbwarfare.loiter.not_aircraft") }
                                 }
 
@@ -132,7 +131,7 @@ val LOITER_COMMAND = buildCommand("loiter") {
         execute {
             val player = source.player ?: fail { Component.translatable("commands.superbwarfare.loiter.player_only") }
             val vehicle = player.vehicle as? VehicleEntity
-            if (vehicle == null || vehicle.computed().engineType != EngineType.AIRCRAFT) {
+            if (vehicle == null || !vehicle.supportsLoiter) {
                 fail { Component.translatable("commands.superbwarfare.loiter.not_aircraft") }
             }
             success(1) {
@@ -223,7 +222,7 @@ private fun editLoiterParam(
     }
 
     val vehicle = player.vehicle as? VehicleEntity
-    if (vehicle == null || vehicle.computed().engineType != EngineType.AIRCRAFT) {
+    if (vehicle == null || !vehicle.supportsLoiter) {
         failCb(Component.translatable("commands.superbwarfare.loiter.not_aircraft"))
         return 0
     }

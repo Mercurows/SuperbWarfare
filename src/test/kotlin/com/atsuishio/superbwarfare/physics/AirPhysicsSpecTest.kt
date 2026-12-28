@@ -6,12 +6,14 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelInfo
 import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.air.AirStepContext
 import com.atsuishio.superbwarfare.physics.air.AirWrenchOutput
+import com.atsuishio.superbwarfare.physics.air.FixedWingDynamics
 import com.atsuishio.superbwarfare.physics.air.AirshipDynamics
 import com.atsuishio.superbwarfare.physics.air.FlightControlScheme
 import com.atsuishio.superbwarfare.physics.air.HelicopterCollective
 import com.atsuishio.superbwarfare.physics.air.HelicopterDynamics
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.air.LandingGearLayout
+import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -23,6 +25,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaterniond
 import org.joml.Vector3d
+import org.joml.Vector3f
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -130,16 +133,172 @@ class AirPhysicsSpecTest {
             assertEquals(c.expectedScheme, p.airSpec.controlScheme, c.shortId)
             assertEquals(c.expectedWheels, p.gearWheels.size, c.shortId)
             assertEquals(c.expectedRetractable, p.airSpec.hasGear, c.shortId)
+            if (c.engineType == EngineType.AIRCRAFT) {
+                assertEquals(p.airSpec.hasGear, engineInfo.hasAircraftGear())
+                assertNotNull(p.aircraftThrottle)
+                val sounds = engineInfo.getValue("AircraftSounds").jsonObject
+                for (key in listOf("EngineStart", "EngineIdle", "EngineRun", "EngineStop")) {
+                    val layer = sounds.getValue(key).jsonObject
+                    assertTrue(layer.getValue("Range").jsonPrimitive.content.toDouble() > 0)
+                    assertTrue(layer.getValue("Volume").jsonPrimitive.content.toDouble() >= 0)
+                }
+                assertTrue(engineInfo.getValue("EngineStartTicks").jsonPrimitive.content.toInt() > 0)
+            }
             val expectedLayout = if (c.expectedRetractable) {
                 LandingGearLayout.RETRACTABLE_WHEEL
             } else {
                 LandingGearLayout.FIXED_WHEEL
             }
             assertEquals(expectedLayout, p.airSpec.gearLayout, c.shortId)
+            assertTrue(p.gearWheels.count { it.braked } >= 2, c.shortId)
+            if (c.shortId == "ju_87") {
+                assertEquals(2, p.gearWheels.count { it.braked && !it.steerable })
+                assertEquals(1, p.gearWheels.count { it.steerable && !it.braked })
+            }
+            checkGroundAirbrake(p)
+            checkGroundReverse(p, c.shortId)
+            checkBankedPushOver(p, c.shortId)
+            checkRestoredThrust(p)
             val gearMassSum = p.gearWheels.sumOf { it.massKg.toDouble() }.toFloat()
             assertEquals(c.expectedMassKg, p.hullMassKg + gearMassSum, 1.0e-1f, c.shortId)
             assertTrue(p.airSpec.aero.maxThrustN > c.expectedMassKg * 9.81 * 0.45, c.shortId)
         }
+    }
+
+    private fun checkRestoredThrust(plan: NativeAirPlan) {
+        val heli = plan.airSpec.kind == AirCraftKind.HELICOPTER
+        val dynamics = if (heli) HelicopterDynamics(plan.airSpec) else FixedWingDynamics(plan.airSpec)
+        val ctx = AirStepContext()
+        ctx.massKg = plan.totalMassKg.toDouble()
+        ctx.input.engineActive = true
+        ctx.input.hasPilot = true
+        ctx.input.powerNormalized = if (heli) 0.56 else 1.0
+        val out = AirWrenchOutput()
+        repeat(500) { dynamics.step(ctx, out) }
+        val rpm = out.rotorRpm
+        val phase = out.rotorPhaseRad
+        dynamics.step(ctx, out)
+        val expectedForce = Vector3f(out.forceWorld)
+        val expectedPhase = out.rotorPhaseRad
+        dynamics.reset()
+        dynamics.restoreRotor(rpm, phase)
+        dynamics.step(ctx, out)
+        assertEquals(expectedPhase, out.rotorPhaseRad, 1e-5f)
+        assertTrue(expectedForce.length() > 0f)
+        assertTrue(out.forceWorld.distance(expectedForce) < expectedForce.length() * 1e-5f)
+    }
+
+    private fun checkBankedPushOver(plan: NativeAirPlan, id: String) {
+        val ctx = AirStepContext()
+        val dynamics = FixedWingDynamics(plan.airSpec)
+        val out = AirWrenchOutput()
+        ctx.massKg = plan.totalMassKg.toDouble()
+        ctx.input.hasPilot = true
+        ctx.input.pitchStick = 1.0
+        ctx.gearDeploy = 0.0
+        fun nextSpeedSquared() = Vector3f(ctx.worldVelocity)
+            .fma((ctx.dtSeconds / ctx.massKg).toFloat(), out.forceWorld).lengthSquared()
+        // 侧立压机头时，惯性使航迹位于机头的局部 +Y 一侧，形成负迎角。
+        for (bank in listOf(-90.0, 90.0)) {
+            ctx.worldRotation.rotationZ(Math.toRadians(bank).toFloat())
+            ctx.input.engineActive = false
+            ctx.input.powerNormalized = 0.0
+            for (speed in listOf(65f, 145f, 365f)) {
+                ctx.localVelocity.set(0f, 0.38f, 1f).normalize(speed)
+                ctx.worldRotation.transform(ctx.localVelocity, ctx.worldVelocity)
+                dynamics.step(ctx, out)
+                val power = out.forceWorld.dot(ctx.worldVelocity)
+                assertTrue(power < 0f, "$id bank=$bank speed=$speed unpowered aerodynamic power=$power")
+                assertTrue(nextSpeedSquared() < ctx.worldVelocity.lengthSquared(), "$id bank=$bank speed=$speed")
+            }
+            // 满油门也应在远高于设计速度时减速。检查积分后的动能，覆盖录屏末段的速度。
+            ctx.input.engineActive = true
+            ctx.input.powerNormalized = 1.0
+            repeat(360) { dynamics.step(ctx, out) }
+            assertTrue(nextSpeedSquared() < ctx.worldVelocity.lengthSquared(), "$id bank=$bank full throttle")
+        }
+    }
+
+    @Test
+    fun `wheel braking scales with grounded load and cannot reverse slow taxi motion`() {
+        val dt = 1.0 / 60
+        val mass = 5000.0
+        fun force(v: Double, load: Double) =
+            -v * LandingGearModule.groundResistanceScale(0.0, v, 0.0, load, mass, dt)
+        assertEquals(0.0, force(20.0, 0.0), 1e-6)
+        assertEquals(0.0, force(0.0, 45000.0), 1e-6)
+        assertTrue(force(30.0, 45000.0) / mass < -5.0)
+        assertEquals(force(30.0, 45000.0) * 0.5, force(30.0, 22500.0), 1e-6)
+        assertTrue(-0.02 + force(-0.02, 45000.0) * dt / mass in -0.019..0.0)
+    }
+
+    @Test
+    fun `unpowered rolling slows to rest in either direction without braking or reversing`() {
+        val dt = 1.0 / 60
+        val mass = 5000.0
+        for (initial in listOf(4.0, -4.0)) {
+            var speed = initial
+            repeat(60 * 22) {
+                val scale = LandingGearModule.groundResistanceScale(speed, 0.0, mass * 9.81, 0.0, mass, dt)
+                speed -= speed * scale * dt / mass
+                assertTrue(speed * initial >= 0.0)
+            }
+            assertEquals(0.0, speed, 0.01)
+        }
+        assertEquals(0.0, LandingGearModule.groundResistanceScale(0.0, 5.0, 0.0, 0.0, mass, dt))
+    }
+
+    private fun checkGroundReverse(plan: NativeAirPlan, id: String) {
+        val ctx = AirStepContext()
+        ctx.grounded = true
+        ctx.weightOnWheelsRatio = 1.0
+        ctx.massKg = plan.totalMassKg.toDouble()
+        ctx.input.hasPilot = true
+        ctx.input.engineActive = true
+        val throttle = checkNotNull(plan.aircraftThrottle)
+        repeat(60) {
+            ctx.input.powerNormalized = throttle.update(
+                ctx.input.powerNormalized, grounded = true, raise = false, lower = true,
+                boost = false, brake = false, travel = 1.0,
+            )
+        }
+        assertTrue(ctx.input.powerNormalized < 0.0, id)
+        val dynamics = FixedWingDynamics(plan.airSpec)
+        val out = AirWrenchOutput()
+        dynamics.step(ctx, out)
+        val load = plan.gearWheels.sumOf { it.staticLoadN.toDouble() }
+        val rolling = LandingGearModule.groundResistanceScale(0.0, -1.0, load, 0.0, ctx.massKg, ctx.dtSeconds)
+        assertTrue(-out.forceWorld.z > rolling + 0.008 * load, "$id reverse thrust must overcome rolling and bearing drag")
+        ctx.input.brakeInput = true
+        ctx.input.airbrakeInput = true
+        dynamics.step(ctx, out)
+        assertEquals(0f, out.forceWorld.z, 1e-5f, id)
+    }
+
+    private fun checkGroundAirbrake(plan: NativeAirPlan) {
+        val dynamics = FixedWingDynamics(plan.airSpec)
+        val ctx = AirStepContext()
+        val out = AirWrenchOutput()
+        ctx.grounded = true
+        ctx.weightOnWheelsRatio = 1.0
+        ctx.input.airbrakeInput = true
+        ctx.input.brakeInput = true
+        dynamics.step(ctx, out)
+        assertTrue(out.airbrakeDeg > 0f && out.airbrakeDeg < 55f)
+        repeat(90) { dynamics.step(ctx, out) }
+        assertEquals(55f, out.airbrakeDeg)
+        ctx.localVelocity.z = 30f
+        ctx.worldVelocity.z = 30f
+        ctx.input.engineActive = true
+        ctx.input.powerNormalized = 1.0
+        repeat(90) { dynamics.step(ctx, out) }
+        assertTrue(out.forceWorld.z < 0f)
+        val brakingLift = out.forceWorld.y
+        ctx.input.airbrakeInput = false
+        ctx.input.brakeInput = false
+        repeat(90) { dynamics.step(ctx, out) }
+        assertEquals(0f, out.airbrakeDeg)
+        assertTrue(out.forceWorld.y >= brakingLift)
     }
 
     @Test
@@ -177,6 +336,7 @@ class AirPhysicsSpecTest {
             assertNotNull(plan, shortId)
             val p = plan!!
             assertEquals(AirCraftKind.HELICOPTER, p.airSpec.kind, shortId)
+            checkRestoredThrust(p)
             assertEquals(engineInfo.getValue("PitchAutoLevel").jsonPrimitive.doubleOrNull, p.airSpec.aero.pitchAutoLevel)
             assertEquals(engineInfo.getValue("RollAutoLevel").jsonPrimitive.doubleOrNull, p.airSpec.aero.rollAutoLevel)
             assertEquals(expectedMassKg, p.totalMassKg, 1.0e-2f, shortId)

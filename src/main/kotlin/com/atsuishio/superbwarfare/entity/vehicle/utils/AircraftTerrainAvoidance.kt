@@ -47,7 +47,6 @@ object AircraftTerrainAvoidance {
     data class Cache(
         val guidance: Guidance?, val lastTick: Int, val lastScanTick: Int, val dimension: String,
         val lastX: Double, val lastY: Double, val lastZ: Double,
-        val motion: AircraftLoiterController.Motion = AircraftLoiterController.Motion(),
     )
 
     /**
@@ -216,10 +215,12 @@ object AircraftTerrainAvoidance {
      * or descent must not promote currently rear/low terrain back into a climb demand.
      * [corridorHalfWidth] is an origin-centred body bounding radius; widths above 128m are unsupported.
      */
-    fun scanFlightPath(
+    internal fun scanFlightPath(
         state: AircraftLoiterController.State, config: AircraftLoiterController.Config,
         guidance: Guidance?, safetyMargin: Double, range: Double = 360.0,
-        corridorHalfWidth: Double = 20.0, terrainHeight: (Int, Int) -> Double?,
+        corridorHalfWidth: Double = 20.0,
+        predict: (AircraftLoiterController.State, Guidance?) -> AircraftLoiterController.State,
+        terrainHeight: (Int, Int) -> Double?,
     ): List<Obstacle> {
         val heights = HashMap<Long, Double?>()
         fun height(x: Int, z: Int): Double? {
@@ -243,27 +244,27 @@ object AircraftTerrainAvoidance {
             // Future hits are observations only: never invent anticipatory controller overrides.
             val prior = virtualGuidance
             if (prior != null) {
-                val tail = max(20.0, corridorHalfWidth.coerceAtLeast(0.0) + hypot(virtual.vx, virtual.vz) * 5.0)
+                val tail = max(20.0, corridorHalfWidth.coerceAtLeast(0.0) + hypot(virtual.vx, virtual.vz) * 0.25)
                 virtualGuidance = update(prior, virtual, emptyList(), tail) {
                     isPassageClear(virtual, prior, corridorHalfWidth, ::height)
                 }
             }
-            val command = AircraftLoiterController.step(virtual, config, virtualGuidance)
-            val actuated = command.applyTo(virtual)
-            val velocity = AircraftLoiterController.predictVelocity(actuated, config,
-                actuated.yaw, actuated.pitch, actuated.bank, actuated.power)
-            val length = hypot(velocity.x, velocity.z)
+            val next = predict(virtual, virtualGuidance)
+            val dx = next.x - virtual.x
+            val dy = next.y - virtual.y
+            val dz = next.z - virtual.z
+            val length = hypot(dx, dz)
             if (!length.isFinite() || length < 0.01) break
             val fraction = min(1.0, (range - travelled) / length)
             if (fraction <= 0.0) break
-            val nx = velocity.z / length
-            val nz = -velocity.x / length
+            val nx = dz / length
+            val nz = -dx / length
             val alongSamples = ceil(length * fraction).toInt().coerceAtLeast(1)
             for (along in 0..alongSamples) {
                 val t = fraction * along / alongSamples
-                val cx = virtual.x + velocity.x * t
-                val cz = virtual.z + velocity.z * t
-                val altitude = min(config.altitude, virtual.y + velocity.y * t)
+                val cx = virtual.x + dx * t
+                val cz = virtual.z + dz * t
+                val altitude = min(config.altitude, virtual.y + dy * t)
                 var unknown = false
                 for (cross in 0..crossSamples) {
                     val offset = -width + 2.0 * width * cross / crossSamples
@@ -288,9 +289,7 @@ object AircraftTerrainAvoidance {
                 if (unknown) break@forecast
             }
             travelled += length * fraction
-            virtual = actuated.copy(x = virtual.x + velocity.x, y = virtual.y + velocity.y,
-                z = virtual.z + velocity.z, vx = velocity.x, vy = velocity.y, vz = velocity.z,
-                power = (actuated.power * config.damageMultiplier).toFloat().toDouble())
+            virtual = next
             if (travelled >= range) break
         }
         if (highest != null) result.add(highest)

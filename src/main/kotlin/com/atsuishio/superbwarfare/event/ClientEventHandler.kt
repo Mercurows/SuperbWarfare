@@ -1323,7 +1323,7 @@ object ClientEventHandler {
 
         if (keys != keysCache || drivenVehicle != null || drivenVehicle !== movementVehicle) {
             // 盘旋模式下阻止操控包发往服务端，但检测双击前进键夺回操控权
-            val blockLoiter = drivenVehicle?.loiterActive == true && drivenVehicle.computed().engineType == EngineType.AIRCRAFT
+            val blockLoiter = drivenVehicle?.loiterControlsFlight == true
             if (!blockLoiter) {
                 if (drivenVehicle != null) {
                     val sampledNanos = System.nanoTime()

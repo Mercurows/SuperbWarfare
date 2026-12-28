@@ -78,7 +78,7 @@ internal object ManualAircraftControls {
         }
         val cameraOnly = ClientEventHandler.isFreeCam(player) || ClientEventHandler.isNacelleCam(player)
         val followLook = followsLook(vehicle)
-        val useMouse = !followLook && !pad && !cameraOnly && !notInGame && !vehicle.loiterActive
+        val useMouse = !followLook && !pad && !cameraOnly && !notInGame && !vehicle.loiterControlsFlight
         val continuousMouse = useMouse && mouseVehicle === vehicle
         mouseVehicle = vehicle.takeIf { useMouse }
         if (notInGame) return Sample(0, AircraftAxes(0, 0, 0, followLook))

@@ -86,6 +86,7 @@ internal interface NativeAssemblyModule {
 
 /** 地面行走模块（轮式/履带共用）：接收驾驶输入、调试驱动并输出部件渲染态。 */
 internal interface GroundDriveModule : NativeAssemblyModule {
+    val deckSupport: VehicleDeckSupport
     var underTow: Boolean
     val contactMotion: GroundContactMotion
     var waterState: GroundWaterState

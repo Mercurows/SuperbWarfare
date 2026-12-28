@@ -3,30 +3,34 @@ package com.atsuishio.superbwarfare.physics.air
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.AirRenderState
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
-
-internal fun JsonObject.heliNumber(key: String, fallback: Double) =
-    (get(key) as? JsonPrimitive)?.doubleOrNull?.takeIf { it.isFinite() && it in 0.0..Int.MAX_VALUE.toDouble() } ?: fallback
 
 /** One update per server tick. The physics solver owns RPM, thrust and autorotation. */
 internal class HelicopterEngine(info: JsonObject) {
-    private val full = info.heliNumber("EnergyCostRate", 256.0)
-    private val idle = info.heliNumber("IdleEnergyCostRate", full * 0.12).coerceAtMost(full)
-    private val ignition = info.heliNumber("EngineStartEnergy", full * 2)
-    private val throttle = HelicopterCollective(info.heliNumber("CollectiveRate", 1.0).coerceIn(0.1, 4.0))
+    private val full = info.airNumber("EnergyCostRate", 256.0)
+    private val idle = info.airNumber("IdleEnergyCostRate", full * 0.12).coerceAtMost(full)
+    private val ignition = info.airNumber("EngineStartEnergy", full * 2)
+    private val throttle = HelicopterCollective(info.airNumber("CollectiveRate", 1.0).coerceIn(0.1, 4.0))
     private val meter = HelicopterEnergyMeter()
-    private val sound = HelicopterAudio(info)
+    private val sound = AirEngineAudio(info, helicopter = true)
     private var running = false
     private var hoverKey = false
     private var manualHover = false
 
-    fun tick(v: VehicleEntity, air: AirRenderState?, pilot: Boolean, occupied: Boolean, verticalSpeed: Double): Boolean {
+    fun resume(collective: Double, hover: Boolean) {
+        throttle.reset(collective)
+        manualHover = hover
+        running = true
+        sound.resume()
+    }
+
+    fun tick(
+        v: VehicleEntity, air: AirRenderState?, pilot: Boolean, occupied: Boolean, verticalSpeed: Double,
+        grounded: Boolean, emptyFlight: Boolean, clearance: Double,
+    ): Boolean {
         val rpm = air?.rotorRpm?.coerceIn(0f, 1f) ?: 0f
         val load = ((air?.powerDisplay ?: 0f) / MAX_POWER).coerceIn(0f, 1f)
         val start = !running
         val stored = v.hasEnergyStorage()
-        val grounded = v.onGround()
         // 第一帧还没有接地结果，不能因为乘客登机就点火。
         val passengerHover = shouldAutoHover(pilot, occupied, grounded) && (running || air != null)
         // 飞行轴数据包已将按键处理为单次事件，键盘输入仍需检测上升沿。
@@ -34,13 +38,19 @@ internal class HelicopterEngine(info: JsonObject) {
         val toggle = pilot && v.upInputDown && (manualAxes != null || !hoverKey)
         hoverKey = pilot && v.upInputDown && manualAxes == null
         if (manualAxes != null && v.upInputDown) v.upInputDown = false
-        val operable = (pilot || passengerHover) && !v.isWreck && v.health > v.getMaxHealth() * 0.1f && !v.isRemoved
-        val canStart = (passengerHover || v.forwardInputDown) && (!stored || v.energy > ignition + idle)
+        val auto = passengerHover || emptyFlight
+        val operable = (pilot || auto) && !v.isWreck && v.health > v.getMaxHealth() * 0.1f && !v.isRemoved
+        val canStart = (auto || v.forwardInputDown) && (!stored || v.energy > ignition + idle)
         if (operable && (!stored || v.energy > 0) && (running || canStart)) {
             if (grounded) manualHover = false else if (toggle) manualHover = !manualHover
+            if (emptyFlight) manualHover = false
             v.hoverMode = passengerHover || manualHover
+            // 空机复用悬停总距闭环，目标下降 1.5 m/s，近地逐渐减至 0.55 m/s。
+            val sink = if (emptyFlight) {
+                if (clearance.isFinite()) (0.55 + 0.2 * clearance).coerceIn(0.55, 1.5) else 1.5
+            } else 0.0
             throttle.update(
-                grounded, v.hoverMode, verticalSpeed,
+                grounded, v.hoverMode || emptyFlight, verticalSpeed + sink,
                 raise = pilot && v.forwardInputDown,
                 lower = pilot && v.backInputDown,
                 descend = pilot && v.downInputDown,
@@ -87,8 +97,8 @@ internal class HelicopterCollective(private val rate: Double) {
         private set
     private var held = 0
 
-    fun reset() {
-        value = 0.0
+    fun reset(collective: Double = 0.0) {
+        value = collective.coerceIn(0.0, 1.0)
         held = 0
     }
 

@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.data.vehicle.subdata
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.airShipEngine
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.aircraftEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.droneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.fpvDroneEngine
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils.tomEngine
@@ -68,7 +67,7 @@ abstract class EngineInfo {
     }
 
     @Serializable
-    open class Aircraft : EngineInfo() {
+    class Tom6 : EngineInfo() {
         @SerialName("PitchSpeed")
         var pitchSpeed: Float = 1f
 
@@ -81,30 +80,11 @@ abstract class EngineInfo {
         @SerialName("LiftSpeed")
         var liftSpeed: Float = 1f
 
-        @SerialName("Speed")
-        var speed: Float = 1f
-
-        @SerialName("ClampPitch")
-        var clampPitch: Float = 514f
-
-        @SerialName("ClampRoll")
-        var clampRoll: Float = 514f
-
-        // 引擎启动音效
-        @SerialName("EngineStartSound")
-        var engineStartSound: SerializedSoundEvent = SoundEvents.EMPTY
-
         @SerialName("SpeedRate")
         var speedRate: Float = 1f
 
-        @SerialName("HasGear")
-        var hasGear: Boolean = true
-
-        @SerialName("Resistance")
-        var resistance: Float = 1f
-
         override fun work(vehicle: VehicleEntity) {
-            vehicle.aircraftEngine(this)
+            vehicle.tomEngine(this)
         }
     }
 
@@ -178,13 +158,6 @@ abstract class EngineInfo {
 
         override fun work(vehicle: VehicleEntity) {
             vehicle.droneEngine(this)
-        }
-    }
-
-    @Serializable
-    class Tom6 : Aircraft() {
-        override fun work(vehicle: VehicleEntity) {
-            vehicle.tomEngine(this)
         }
     }
 }

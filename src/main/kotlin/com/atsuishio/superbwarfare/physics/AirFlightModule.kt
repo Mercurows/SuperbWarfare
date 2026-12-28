@@ -5,11 +5,8 @@ import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
-import com.atsuishio.superbwarfare.data.DataLoader
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEngineUtils
+import com.atsuishio.superbwarfare.entity.vehicle.utils.AircraftLoiterController
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
 import com.atsuishio.superbwarfare.physics.air.*
@@ -36,6 +33,7 @@ internal class AirFlightModule(
     val plan: NativeAirPlan,
     private val landingGear: LandingGearModule? = null,
     private val dynamics: AirFlightDynamics = createDynamics(plan),
+    val initialFlight: SavedFlight? = null,
 ) : NativeAssemblyModule {
 
     // 服务端线程写、物理线程读的挥发控制输入快照（零锁交换）
@@ -82,16 +80,9 @@ internal class AirFlightModule(
     private var followTargetPitchDeg: Float = 0f
 
     @Volatile
-    private var loiterActive: Boolean = false
-
-    @Volatile
-    private var loiterRollTargetDeg: Double = 0.0
-
-    @Volatile
-    private var loiterPitchTargetDeg: Double = 0.0
-
-    @Volatile
-    private var loiterYawRateRadPerS: Double = 0.0
+    private var loiterCommand: AircraftLoiterController.Command? = null
+    private var loiterController: FixedWingLoiter? = null
+    private var passengerHoldY: Double? = null
 
     @Volatile
     private var driverSeated: Boolean = false
@@ -126,7 +117,8 @@ internal class AirFlightModule(
     private var fpvThrottleTravel: Double = 1.0
     private var fpvHoverKeyPrev: Boolean = false
     private var fixedWingGearKeyPrev: Boolean = false
-    private var fixedWingStartSoundPlayed: Boolean = false
+    private var aircraftEngine: AircraftEngine? = null
+    private var pilotRestoreTicks = 0
     private var mouseStickTick: Long = Long.MIN_VALUE
     private var prevImpactPos: Vec3? = null
     private var prevImpactVelMps: Vec3 = Vec3.ZERO
@@ -178,6 +170,62 @@ internal class AirFlightModule(
     override val extraBodyCount: Int get() = 0
     override val extraJointCount: Int get() = 0
 
+    fun saveFlight(snapshot: VehicleSnapshot): SavedFlight? {
+        val kind = plan.airSpec.kind
+        if (kind != AirCraftKind.HELICOPTER && kind != AirCraftKind.FIXED_WING) return null
+        val rigid = snapshot.rigid
+        val air = snapshot.render.air ?: return null
+        return SavedFlight(
+            kind, rigid.velocity, rigid.angularVelocity, rigid.grounded,
+            driverSeated && !debugDriveActive, engineActive && !debugDriveActive,
+            requestedPowerNorm, air.rotorRpm, air.rotorPhaseRad, hoverEngaged, gearUpCommanded, air.gearDeploy,
+        )
+    }
+
+    /** 在服务端创建会话时恢复控制状态，物理线程挂接前不读取任何按键。 */
+    fun restoreFlight(entity: VehicleEntity, saved: SavedFlight) {
+        val heli = saved.kind == AirCraftKind.HELICOPTER
+        wreckedOrCritical = entity.isWreck || entity.health <= 0f
+        mainEngineDamaged = entity.mainEngineDamaged
+        subEngineDamaged = entity.subEngineDamaged
+        engineActive = saved.running && !wreckedOrCritical && (!entity.hasEnergyStorage() || entity.energy > 0) &&
+            (!heli || entity.health > entity.getMaxHealth() * 0.1f)
+        requestedPowerNorm = if (engineActive) saved.throttle else 0.0
+        hoverEngaged = heli && engineActive && saved.hover && !saved.grounded
+        gearUpCommanded = plan.airSpec.hasGear && saved.gearUp
+        landingGear?.restoreGear(gearUpCommanded, saved.gearDeploy)
+        lastGrounded = saved.grounded
+        latestRotorRpm = saved.rpm
+        latestAirspeedMps = saved.velocity.length().toFloat()
+        latestPowerDisplay = requestedPowerNorm.toFloat() * if (heli) HelicopterEngine.MAX_POWER else 1f
+        entity.power = latestPowerDisplay
+        entity.synchedPropellerRot = saved.rpm
+        entity.hoverMode = hoverEngaged
+        entity.gearUp = gearUpCommanded
+        entity.synchedGearRot = 1f - saved.gearDeploy
+        if (heli && engineActive) {
+            entity.helicopterEngine = HelicopterEngine(entity.computed().engineInfo).also {
+                it.resume(requestedPowerNorm, hoverEngaged && saved.piloted)
+            }
+        } else if (!heli) {
+            entity.engineStart = engineActive
+            entity.engineStartOver = engineActive
+            if (engineActive && plan.airSpec.controlScheme != FlightControlScheme.FOLLOW_LOOK) {
+                aircraftEngine = AircraftEngine(entity.computed().engineInfo).also { it.resume() }
+            }
+        }
+        // 玩家可能晚于根载具挂载。仅给存档时有驾驶员的飞行器短暂保留操纵权。
+        pilotRestoreTicks = if (saved.piloted && engineActive && !saved.grounded) 20 else 0
+        driverSeated = entity.getActiveDriver() != null || pilotRestoreTicks > 0
+        anyPassenger = driverSeated || entity.passengers.isNotEmpty()
+        followTargetYawDeg = entity.yRot
+        followTargetPitchDeg = entity.xRot
+        latestRenderState = VehiclePhysicsRenderState(grounded = saved.grounded, air = AirRenderState(
+            rotorRpm = saved.rpm, rotorPhaseRad = saved.phase, powerDisplay = latestPowerDisplay,
+            hoverEngaged = hoverEngaged, gearUpCommanded = gearUpCommanded, gearDeploy = saved.gearDeploy,
+        ))
+    }
+
     override fun terrainPadXZ(): Double = if (isDroneKind()) 0.75 else 1.0
     override fun terrainPadY(): Double = if (isDroneKind()) 1.5 else 2.0
 
@@ -198,6 +246,7 @@ internal class AirFlightModule(
         wakeAll: () -> Unit,
     ): List<Subscription> {
         dynamics.reset()
+        initialFlight?.let { dynamics.restoreRotor(it.rpm, it.phase) }
         val sub = hull.onPrePhysicsTick {
             val dt = stepSecondsProvider().toDouble()
             if (dt.isFinite() && dt > 0.0) {
@@ -209,10 +258,13 @@ internal class AirFlightModule(
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
         val kind = plan.airSpec.kind
-        val hasDriver = entity.getActiveDriver() != null
+        val driverPresent = entity.getActiveDriver() != null
+        if (driverPresent || lastGrounded) pilotRestoreTicks = 0
+        val hasDriver = driverPresent || pilotRestoreTicks > 0
+        if (pilotRestoreTicks > 0) pilotRestoreTicks--
         val hasAny = entity.passengers.isNotEmpty()
         val isWreck = entity.isWreck || entity.health <= 0f
-        val hasEnergy = entity.maxEnergy <= 0 || entity.energy > 0
+        val hasEnergy = !entity.hasEnergyStorage() || entity.energy > 0
 
         if (debugDriveActive && level.gameTime >= debugDriveUntilTick) {
             debugDriveActive = false
@@ -221,6 +273,10 @@ internal class AirFlightModule(
 
         // 每 tick 采样机身底面到下方地面/水面的净空高度：飞艇用于定高闭环，无人机用于区分落地停桨与空中撞墙。
         sampledGroundClearanceM = sampleGroundClearance(level, entity)
+        // 首帧或停放时悬架短暂离地不能触发空机自动点火。
+        val emptyFlight = !hasDriver && !hasAny && !debugDriveActive && !lastGrounded &&
+            latestRenderState.air != null && (engineActive || sampledGroundClearanceM > 3.0 ||
+                !sampledGroundClearanceM.isFinite() || latestAirspeedMps > 6f)
 
         driverSeated = hasDriver || debugDriveActive
         anyPassenger = hasAny || debugDriveActive
@@ -285,7 +341,8 @@ internal class AirFlightModule(
                     ?: HelicopterEngine(entity.computed().engineInfo).also { entity.helicopterEngine = it }
                 if (!debugDriveActive) {
                     val verticalSpeed = VehiclePhysics.currentVelocity(entity)?.y ?: 0.0
-                    engineActive = heliEngine.tick(entity, latestRenderState.air, hasDriver, hasAny, verticalSpeed)
+                    engineActive = heliEngine.tick(entity, latestRenderState.air, hasDriver, hasAny, verticalSpeed,
+                        lastGrounded, emptyFlight, sampledGroundClearanceM)
                     requestedPowerNorm = (entity.power / HelicopterEngine.MAX_POWER).toDouble().coerceIn(0.0, 1.0)
                     hoverEngaged = entity.hoverMode
                     if (!activeControl) {
@@ -304,7 +361,6 @@ internal class AirFlightModule(
             }
             AirCraftKind.FIXED_WING -> {
                 val grounded = landingGear?.anyWheelGrounded == true || lastGrounded
-                ensureAircraftEngineInfo(entity)
 
                 val isTom6 = plan.airSpec.controlScheme == FlightControlScheme.FOLLOW_LOOK
                 val driver = entity.getActiveDriver()
@@ -313,65 +369,54 @@ internal class AirFlightModule(
                     followTargetPitchDeg = driver.xRot
                 }
 
-                // 自动盘旋制导（AC-130H 等）：复用既有 VehicleEngineUtils.computeLoiterGuidance 与避障扫描。
-                val canLoiter = !debugDriveActive && entity.loiterActive && !grounded && !isWreck &&
-                    hasEnergy && entity.passengers.isNotEmpty() && entity.health > entity.getMaxHealth() * 0.1f
-                if (canLoiter) {
-                    val guidance = VehicleEngineUtils.computeLoiterGuidance(entity)
-                    loiterActive = true
-                    loiterRollTargetDeg = guidance.targetRollDeg
-                    loiterPitchTargetDeg = guidance.targetPitchDeg
-                    loiterYawRateRadPerS = guidance.targetYawRateRadPerS
-                    requestedPowerNorm = guidance.recommendedPower.toDouble().coerceIn(0.35, 1.5)
-                    engineActive = true
+                val empty = !hasDriver && !hasAny && !debugDriveActive
+                if (entity.loiterActive && (empty || !hasEnergy || isWreck || entity.health <= entity.getMaxHealth() * 0.1f ||
+                        !entity.loiterParams.isFinite)) {
+                    entity.loiterActive = false
+                }
+                val passengerFlight = !hasDriver && hasAny && !entity.loiterActive
+                val automatic = !debugDriveActive && !grounded && !isWreck &&
+                    (entity.loiterActive || passengerFlight || emptyFlight)
+                if (!automatic || !passengerFlight) passengerHoldY = null
+                if (automatic) {
+                    clearPilotControls(resetThrottle = false)
+                    if (passengerFlight && passengerHoldY == null) passengerHoldY = entity.y
+                    if (empty && plan.airSpec.hasGear) gearUpCommanded = false
+                    val controller = loiterController ?: FixedWingLoiter(plan).also { loiterController = it }
+                    val command = controller.update(entity, requestedPowerNorm, latestRotorRpm,
+                        landingGear?.gearDeploy ?: 0.0, passengerHoldY,
+                        sampledGroundClearanceM.takeIf { it.isFinite() } ?: 100.0)
+                    requestedPowerNorm = if (hasEnergy) command.power else 0.0
+                    loiterCommand = command
+                    engineActive = hasEnergy
                 } else {
-                    loiterActive = false
+                    loiterCommand = null
                     if (!debugDriveActive) {
-                        val maxBoost = if (isTom6) 2.2 else 3.0
                         if (activeControl && hasEnergy) {
-                            val maxPower = if (requestedSprint || grounded) {
-                                maxBoost
-                            } else if (requestedPowerNorm > 1.0) {
-                                (requestedPowerNorm - 0.012).coerceAtLeast(1.0)
-                            } else {
-                                1.0
-                            }
-                            if (fpvThrottleUpHeld) {
-                                val step = (if (isTom6) 0.020 else 0.010) * plan.powerIncrement *
-                                    (if (requestedSprint || grounded) 1.5 else 1.0) * fpvThrottleTravel
-                                requestedPowerNorm = (requestedPowerNorm + step).coerceIn(-0.2, maxPower)
-                                if (!fixedWingStartSoundPlayed && requestedPowerNorm > 0.05) {
-                                    fixedWingStartSoundPlayed = true
-                                    entity.engineStart = true
-                                    entity.engineStartOver = true
-                                    (entity.engineInfo as? EngineInfo.Aircraft)?.engineStartSound?.let { sound ->
-                                        level.playSound(null, entity, sound, entity.soundSource, 3f, 1f)
-                                    }
-                                }
-                            }
-                            if (fpvThrottleDownHeld) {
-                                val minP = if (grounded) -0.2 else 0.025
-                                val step = (if (isTom6) 0.014 else 0.008) * plan.powerDecrement * fpvThrottleTravel
-                                requestedPowerNorm = (requestedPowerNorm - step).coerceIn(minP, maxBoost)
-                            }
-                            if (requestedBrake) {
-                                requestedPowerNorm = if (grounded) {
-                                    (requestedPowerNorm * 0.90).let { if (abs(it) < 0.02) 0.0 else it }
-                                } else {
-                                    (requestedPowerNorm * 0.97).coerceAtLeast(0.025)
-                                }
-                            }
-                            if (grounded && !fpvThrottleUpHeld && !fpvThrottleDownHeld && abs(requestedPowerNorm) < 0.03) {
-                                requestedPowerNorm = 0.0
-                            }
-                            engineActive = abs(requestedPowerNorm) > 0.005 || !grounded
+                            requestedPowerNorm = checkNotNull(plan.aircraftThrottle).update(
+                                requestedPowerNorm, grounded, fpvThrottleUpHeld, fpvThrottleDownHeld,
+                                requestedSprint, requestedBrake, fpvThrottleTravel,
+                            )
+                            engineActive = if (isTom6) abs(requestedPowerNorm) > 0.005 || !grounded
+                            else requestedPowerNorm != 0.0 || (!grounded && entity.engineStart)
                         } else {
                             clearPilotControls(resetThrottle = grounded)
-                            requestedPowerNorm = if (grounded) 0.0 else (requestedPowerNorm * 0.985).coerceAtLeast(0.0)
-                            engineActive = !isWreck && hasEnergy && requestedPowerNorm > 0.01
+                            requestedPowerNorm = 0.0
+                            engineActive = false
+                            requestedBrake = empty && grounded && latestAirspeedMps > 0.3f
                         }
                     } else {
                         engineActive = !isWreck && (abs(requestedPowerNorm) > 0.005 || !grounded)
+                    }
+                }
+
+                if (!isTom6) {
+                    if (debugDriveActive) {
+                        aircraftEngine?.stop(entity)
+                    } else {
+                        val engine = aircraftEngine ?: AircraftEngine(entity.computed().engineInfo).also { aircraftEngine = it }
+                        engineActive = engine.tick(entity, engineActive, requestedPowerNorm, latestRotorRpm)
+                        if (!engineActive) requestedPowerNorm = 0.0
                     }
                 }
 
@@ -384,8 +429,8 @@ internal class AirFlightModule(
                 landingGear?.setGroundControls(
                     gearUp = gearUpCommanded,
                     steerRight = if (manualFlightLayout) requestedYawStick else requestedStrafeRight + requestedYawStick * 0.5,
-                    brake = requestedBrake || (grounded && fpvThrottleDownHeld && requestedPowerNorm <= 0.05),
-                    parkingBrake = grounded && !engineActive,
+                    brake = requestedBrake,
+                    parked = grounded && !engineActive,
                 )
             }
             else -> {
@@ -431,8 +476,12 @@ internal class AirFlightModule(
             prevImpactVelMps = curVel
         }
 
-        // 消耗电池电量（直升机由 HelicopterEngine 独立按涡轴功率积分扣电，避免重复计费）。
-        if (!debugDriveActive && kind != AirCraftKind.HELICOPTER && engineActive && !isWreck && plan.energyCostRate > 0.0) {
+        // 直升机和常规固定翼由各自的引擎计费，TOM-6 仍使用通用能耗。
+        val genericEnergy = kind != AirCraftKind.HELICOPTER &&
+            (kind != AirCraftKind.FIXED_WING || plan.airSpec.controlScheme == FlightControlScheme.FOLLOW_LOOK)
+        if (!debugDriveActive && genericEnergy && entity.hasEnergyStorage() &&
+            engineActive && !isWreck && plan.energyCostRate > 0.0
+        ) {
             val load = if (isDroneKind()) latestRotorRpm.toDouble() else abs(latestPowerDisplay.toDouble())
             val energyCost = (plan.energyCostRate * load).toInt()
             if (energyCost > 0) {
@@ -479,6 +528,7 @@ internal class AirFlightModule(
         debugDriveActive = false
         prevImpactPos = null
         prevImpactVelMps = Vec3.ZERO
+        aircraftEngine?.stop(entity)
         if (entity != null) {
             entity.helicopterEngine?.stop(entity)
             entity.power = 0f
@@ -792,7 +842,8 @@ internal class AirFlightModule(
                 engineActive || latestRotorRpm > 0f
                 )
             AirCraftKind.FIXED_WING -> !wreckedOrCritical && (
-                engineActive || loiterActive || latestAirspeedMps > 0.5f
+                engineActive || loiterCommand != null || latestAirspeedMps > 0.5f || latestRotorRpm > 0f ||
+                    requestedBrake || latestAirbrakeDeg > 0f
                 )
             else -> !wreckedOrCritical && (engineActive && (
                 !lastGrounded || abs(requestedForward) > 1.0e-3 ||
@@ -884,10 +935,12 @@ internal class AirFlightModule(
         inp.mainEngineDamaged = mainEngineDamaged
         inp.subEngineDamaged = subEngineDamaged
         inp.wreckedOrCritical = wreckedOrCritical
-        inp.loiterActive = loiterActive
-        inp.loiterRollTargetDeg = loiterRollTargetDeg
-        inp.loiterPitchTargetDeg = loiterPitchTargetDeg
-        inp.loiterYawRateRadPerS = loiterYawRateRadPerS
+        inp.loiter = loiterCommand
+        inp.loiter?.let {
+            inp.powerNormalized = if (engineActive) it.power else 0.0
+            inp.brakeInput = false
+            inp.airbrakeInput = false
+        }
 
         dynamics.step(stepContext, wrenchOut)
 
@@ -905,19 +958,6 @@ internal class AirFlightModule(
                 tmpJmeTorque.set(t.x, t.y, t.z)
                 hull.applyTorque(tmpJmeTorque)
             }
-        }
-    }
-
-    private fun ensureAircraftEngineInfo(entity: VehicleEntity) {
-        if (entity.engineInfo != null) return
-        val computed = entity.computed()
-        val serializer = when (computed.engineType) {
-            EngineType.AIRCRAFT -> EngineInfo.Aircraft.serializer()
-            EngineType.TOM6 -> EngineInfo.Tom6.serializer()
-            else -> return
-        }
-        runCatching {
-            entity.engineInfo = DataLoader.JSON.decodeFromJsonElement(serializer, computed.engineInfo)
         }
     }
 

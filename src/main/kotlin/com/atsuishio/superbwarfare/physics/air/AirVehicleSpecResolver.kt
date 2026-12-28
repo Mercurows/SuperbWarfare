@@ -15,7 +15,6 @@ import com.atsuishio.superbwarfare.physics.VehiclePhysicsUnits
 import com.atsuishio.superbwarfare.physics.tracked.TrackedVehicleDefinitions
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -64,6 +63,7 @@ data class AirResolverSource(
     val rotationInertia: Double = 1.0,
     val pitchAutoLevel: Double = DEFAULT_AUTO_LEVEL,
     val rollAutoLevel: Double = DEFAULT_AUTO_LEVEL,
+    val aircraftPropulsion: AircraftPropulsion = AircraftPropulsion(),
     /** 将 `Wheels.Position` 中的骨骼名解析为载具局部坐标（绑定姿态骨骼 pivot）。 */
     val bonePosition: (String) -> Vec3? = { null },
 )
@@ -99,8 +99,6 @@ object AirVehicleSpecResolver {
         val obj: JsonObject = data.engineInfo
         fun num(key: String, default: Double): Double =
             obj[key]?.jsonPrimitive?.doubleOrNull?.takeIf { it.isFinite() } ?: default
-        fun bool(key: String, default: Boolean): Boolean =
-            obj[key]?.jsonPrimitive?.booleanOrNull ?: default
         val engine = model.controlEngine(data.engineType)
         val defaultClamp = if (engine == EngineType.DRONE) 30.0 else 514.0
         val speedRate = if (engine == EngineType.AIRSHIP) {
@@ -122,7 +120,7 @@ object AirVehicleSpecResolver {
                 authoredMassKg = authoredMassKg,
                 rawHullParts = rawHullParts,
                 hullCenter = hullCenter,
-                hasGear = bool("HasGear", true),
+                hasGear = obj.hasAircraftGear(),
                 gearRotateAngleDeg = 85.0,
                 pitchSpeed = num("PitchSpeed", 1.0),
                 yawSpeed = yawSpeed,
@@ -130,6 +128,7 @@ object AirVehicleSpecResolver {
                 rotationInertia = num("RotationInertia", 1.0),
                 pitchAutoLevel = num("PitchAutoLevel", DEFAULT_AUTO_LEVEL),
                 rollAutoLevel = num("RollAutoLevel", DEFAULT_AUTO_LEVEL),
+                aircraftPropulsion = obj.aircraftPropulsion(),
                 liftSpeed = num("LiftSpeed", 1.0),
                 speedRate = speedRate,
                 resistance = num("Resistance", 1.0),
@@ -487,6 +486,8 @@ object AirVehicleSpecResolver {
             val role = when {
                 isFrontCenterSingle -> GearWheelRole.NOSE
                 isRearCenterSingle -> GearWheelRole.TAIL
+                // 尾轮式飞机的前排是承重主轮，不能被三点式布局的前轮规则误判。
+                rearCount == 1 && frontCount > 1 -> GearWheelRole.MAIN
                 z > midZ + 0.15 * spanZ -> GearWheelRole.NOSE
                 else -> GearWheelRole.MAIN
             }
@@ -694,6 +695,7 @@ object AirVehicleSpecResolver {
             rotorSpinUpTauSec = 1.45,
             pitchAutoLevel = source.pitchAutoLevel.coerceAtLeast(0.0),
             rollAutoLevel = source.rollAutoLevel.coerceAtLeast(0.0),
+            aircraftPropulsion = source.aircraftPropulsion,
             rotorResponseScale = if (kind == AirCraftKind.HELICOPTER) {
                 helicopterResponseScale(massKg, source.rotationInertia)
             } else 1.0,

@@ -1,7 +1,7 @@
 package com.atsuishio.superbwarfare.client.overlay
 
 import com.atsuishio.superbwarfare.client.overlay.GPWSOverlay.FORWARD_LOOK_DISTANCE
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineInfo.Aircraft
+import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModSounds
@@ -238,8 +238,7 @@ object GPWSOverlay : CommonOverlay("gpws") {
      */
     private fun isFixedWingWithGear(vehicle: VehicleEntity): Boolean {
         if (vehicle.computed().engineType != EngineType.AIRCRAFT) return false
-        val engineInfo = vehicle.engineInfo ?: return false
-        return engineInfo is Aircraft && engineInfo.hasGear
+        return vehicle.computed().engineInfo.hasAircraftGear()
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.network.message.send
 
 import com.atsuishio.superbwarfare.command.resolveSafeY
-import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.ksp.annotation.RegisterPacket
 import com.atsuishio.superbwarfare.network.PayloadContext
@@ -24,7 +23,8 @@ data class LoiterConfigMessage(
     override fun PayloadContext.handler() {
         val player = sender()
         val vehicle = player.vehicle as? VehicleEntity ?: return
-        if (vehicle.computed().engineType != EngineType.AIRCRAFT) return
+        if (!vehicle.supportsLoiter) return
+        if (!centerX.isFinite() || !centerY.isFinite() || !centerZ.isFinite() || !radius.isFinite()) return
 
         // Clamp radius to valid range [200, 10000]
         val clampedRadius = min(10000f, max(200f, radius))
