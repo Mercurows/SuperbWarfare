@@ -46,6 +46,20 @@ internal object VehicleWeaponHud {
         nameStarted = 0L
     }
 
+    fun prepareRows(doc: Document) {
+        val rows = doc.getElementById("weapon-list") ?: return
+        if (rows.childElementCount == 0) {
+            rows.innerHTML = (0 until SLOTS).joinToString("") { i ->
+                """<div class="weapon-row" id="row-$i">
+                   <div class="preview-clip" id="preview-$i">
+                       <div class="preview" id="slide-$i"><texture id="leaving-$i" /><texture id="next-$i" /></div>
+                   </div>
+                   <div class="weapon-slot"><div class="weapon-art"><texture id="previous-$i" /><texture id="gun-$i" /></div>
+                   <span class="number" id="num-$i">${i + 1}</span></div></div>"""
+            }
+        }
+    }
+
     fun update(doc: Document, player: Player, vehicle: VehicleEntity, width: Int, offset: Int) = with(doc) {
         val seatIndex = vehicle.getSeatIndex(player)
         val seat = vehicle.getSeat(seatIndex)
@@ -57,17 +71,6 @@ internal object VehicleWeaponHud {
             return@with
         }
 
-        val rows = getElementById("weapon-list") ?: return@with
-        if (rows.childElementCount == 0) {
-            rows.innerHTML = (0 until SLOTS).joinToString("") { i ->
-                """<div class="weapon-row" id="row-$i">
-                   <div class="preview-clip" id="preview-$i">
-                       <div class="preview" id="slide-$i"><texture id="leaving-$i"></texture><texture id="next-$i"></texture></div>
-                   </div>
-                   <div class="weapon-slot"><div class="weapon-art"><texture id="previous-$i"></texture><texture id="gun-$i"></texture></div>
-                   <span class="number" id="num-$i">${i + 1}</span></div></div>"""
-            }
-        }
         visible("weapons", true)
         val consumers = gun.get(GunProp.AMMO_CONSUMER)
         val multiple = consumers.size > 1

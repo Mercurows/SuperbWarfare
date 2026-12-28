@@ -46,44 +46,85 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
     private val KILL_MARKER_3 = loc("textures/overlay/crosshair/kill_marker_3.png")
     private val KILL_MARKER_4 = loc("textures/overlay/crosshair/kill_marker_4.png")
 
-    internal val isActive get() = document?.isActive == true
+    private var visible = false
+    private var needsWarmUp = false
+    internal val isActive get() = visible && document?.isActive == true
+
+    private fun hide() {
+        visible = false
+        VehicleWeaponHud.reset()
+        rosterTimer.endBackward(0L)
+    }
 
     internal fun close() {
         document?.remove()
         document = null
         generation = -1L
-        VehicleWeaponHud.reset()
-        rosterTimer.endBackward(0L)
+        needsWarmUp = false
+        hide()
         values.clear()
     }
 
     override fun shouldRender(): Boolean {
         val visible = super.shouldRender() && localPlayer?.vehicle is VehicleEntity
-        if (!visible && document != null) close()
+        if (!visible && this.visible) hide()
         return visible
     }
 
-    override fun RenderContext.render() {
-        val vehicle = player.vehicle as? VehicleEntity ?: return
-        val compatHeight = getArmorPlateCompatHeight(player)
+    private fun ensureDocument(): Document? {
         val doc = document?.takeIf { it.isActive } ?: run {
             close()
-            ApricityUI.createDocument(PATH)?.also { document = it } ?: return
+            ApricityUI.createDocument(PATH)?.also { document = it } ?: return null
         }
         if (generation != doc.refreshGeneration) {
             // 禁止 AUI 在 RenderGuiEvent.Post 再画一次，否则会盖住原版聊天。
             doc.isManuallyRendered = true
             values.clear()
             VehicleWeaponHud.reset()
+            Document.runWithContext(doc) {
+                doc.applyFontConfig()
+                VehicleWeaponHud.prepareRows(doc)
+            }
             generation = doc.refreshGeneration
         }
+        return doc
+    }
+
+    internal fun preload() {
+        needsWarmUp = ensureDocument() != null
+    }
+
+    // 仅在加载地形时预绘一次。若没有加载画面，正常 HUD 绘制会直接接管。
+    internal fun warmUp(graphics: GuiGraphics) {
+        if (!needsWarmUp) return
+        needsWarmUp = false
+        val doc = document?.takeIf { it.isActive } ?: return
+        val pose = graphics.pose()
+        pose.pushPose()
+        try {
+            pose.translate(0f, graphics.guiHeight() * 2f, 0f)
+            draw(graphics, doc)
+        } finally {
+            pose.popPose()
+        }
+    }
+
+    override fun RenderContext.render() {
+        val vehicle = player.vehicle as? VehicleEntity ?: return
+        val compatHeight = getArmorPlateCompatHeight(player)
+        val doc = ensureDocument() ?: return
+        needsWarmUp = false
+        visible = true
         Document.runWithContext(doc) {
             doc.applyFontConfig()
             doc.update(player, vehicle, compatHeight)
             VehicleWeaponHud.update(doc, player, vehicle, screenWidth, compatHeight)
         }
 
-        // 在载具瞄具之后、原版聊天之前绘制，不写深度。
+        draw(guiGraphics, doc)
+    }
+
+    private fun draw(guiGraphics: GuiGraphics, doc: Document) {
         guiGraphics.flush()
         Base.pushDepthTest(false)
         try {
@@ -176,7 +217,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
             if (roster.childElementCount != seats.size) {
                 roster.innerHTML = seats.indices.joinToString("") { index ->
                     val role = if (index == 0) "driver" else "passenger"
-                    """<div class="seat"><span>[${index + 1}]</span><texture class="icon" src="superbwarfare:textures/overlay/vehicle/info/$role.png"></texture><span class="name"></span></div>"""
+                    """<div class="seat"><span>[${index + 1}]</span><texture class="icon" src="superbwarfare:textures/overlay/vehicle/info/$role.png" /><span class="name"></span></div>"""
                 }
             }
             roster.children.forEachIndexed { index, row ->

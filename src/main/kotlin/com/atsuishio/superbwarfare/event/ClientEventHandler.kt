@@ -30,8 +30,8 @@ import com.atsuishio.superbwarfare.data.attachment.SubWeaponInfo
 import com.atsuishio.superbwarfare.data.gun.*
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.item.LungeMine
@@ -49,6 +49,7 @@ import com.mojang.math.Axis
 import net.minecraft.ChatFormatting
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.ReceivingLevelScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
@@ -922,6 +923,16 @@ object ClientEventHandler {
             ReforgingBallRenderer.endFrame(Minecraft.getInstance().level)
         }
         VehicleCameraShaderHandler.renderHiddenGui(event)
+    }
+
+    @SubscribeEvent
+    fun preloadVehicleHud(event: ClientPlayerNetworkEvent.LoggingIn) {
+        VehicleHudOverlay.preload()
+    }
+
+    @SubscribeEvent
+    fun warmVehicleHud(event: ScreenEvent.Render.Pre) {
+        if (event.screen is ReceivingLevelScreen) VehicleHudOverlay.warmUp(event.guiGraphics)
     }
 
     @SubscribeEvent
