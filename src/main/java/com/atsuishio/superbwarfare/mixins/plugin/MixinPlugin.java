@@ -22,6 +22,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.contains("tacz")) return getClass("com.tacz.guns.GunMod");
+        if (mixinClassName.contains(".mixins.jade.")) {
+            return getClass().getClassLoader().getResource(targetClassName.replace('.', '/') + ".class") != null;
+        }
         return true;
     }
 

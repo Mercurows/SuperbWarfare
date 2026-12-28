@@ -39,7 +39,6 @@
     "HumanoidModelMixin",
     "ItemInHandLayerMixin",
     "ItemInHandRendererMixin",
-    "JadeRayTracingMixin",
     "KeyboardInputMixin",
     "KeymappingMixin",
     "LevelRendererMixin",
@@ -58,7 +57,8 @@
     "PlayerHandThermalMixin",
     "PlayerItemInHandLayerMixin",
     "PostPassMixin",
-    "SoundEngineMixin"
+    "SoundEngineMixin",
+    "jade.RayTracingMixin"
   ],
   "minVersion": "0.8",
   "injectors": {
