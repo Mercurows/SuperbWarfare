@@ -747,7 +747,10 @@ class SmoothTerrainContact private constructor(
         // Keep Bullet's original contact manifold for moving platforms.
         val terrainSection = event.o2.owner as? PhysicsChunkSection
         if (terrainSection == null) {
-            if (SmoothTerrainContactMath.isRawTerrainGrounded(normal, distance)) recordGroundContact(normal)
+            if (SmoothTerrainContactMath.isRawTerrainGrounded(normal, distance)) {
+                supportImpulseNs += bodyPoint.appliedImpulse.coerceAtLeast(0f)
+                recordGroundContact(normal)
+            }
             return
         }
 
