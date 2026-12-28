@@ -6316,14 +6316,17 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** Server thread only. Bullet already resolved the bounce and suspension response. */
     internal fun applyTerrainImpact(impacts: TerrainImpacts) {
         val unsafe = unsafeLanding()
-        val hit = impacts.drain(unsafe, roll) ?: return
-        if (collisionCoolDown > 0 || isRemoved || isWreck || !isAlive || isPassenger) return
-        val damage = hit.damage(unsafe, roll)
+        val hit = impacts.drain(unsafe, roll)?.takeIf { collisionCoolDown <= 0 }
+        val scrape = impacts.drainScrape(tickCount)
+        if (isRemoved || isWreck || !isAlive || isPassenger) return
+        val damage = maxOf(hit?.damage(unsafe, roll) ?: 0f, scrape)
         if (!damage.isFinite() || damage <= 0f) return
-        collisionCoolDown = 4
-        if (hit.verticalSpeed == null) power *= 0.8f
-        hurt(ModDamageTypes.causeVehicleStrikeDamage(level().registryAccess(), this, lastDriver ?: this), damage)
-        level().playSound(null, this, ModSounds.VEHICLE_STRIKE.get(), soundSource, 1f, 1f)
+        if (hit != null) {
+            collisionCoolDown = 4
+            if (hit.verticalSpeed == null) power *= 0.8f
+        }
+        hurt(ModDamageTypes.causeVehicleStrikeDamage(level().registryAccess(), this, lastDriver ?: this, scrape), damage)
+        if (hit != null) level().playSound(null, this, ModSounds.VEHICLE_STRIKE.get(), soundSource, 1f, 1f)
     }
 
     override fun move(movementType: MoverType, movement: Vec3) {

@@ -1,7 +1,9 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
 import com.jme3.math.Vector3f
 import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -10,6 +12,44 @@ class TerrainImpactsTest {
     private val wall = Vector3f(-1f, 0f, 0f)
     private val floor = Vector3f(0f, 1f, 0f)
     private val impacts = TerrainImpacts()
+
+    @Test fun scrapeSurvivesFlatArmorWithoutBoostingOtherHits() {
+        val scrape = 0.6f
+        val afterDefault = DamageModify.reduceDamage(scrape, 5f, scrape)
+        assertEquals(scrape, DamageModify.reduceDamage(afterDefault, 10f, scrape))
+        assertEquals(0f, DamageModify.reduceDamage(scrape, 5f, 0f))
+        assertEquals(0f, DamageModify.reduceDamage(0f, 5f, scrape))
+        assertEquals(0.3f, DamageModify.reduceDamage(0.3f, 5f, scrape))
+        assertEquals(15f, DamageModify.reduceDamage(20f, 5f, scrape))
+    }
+
+    @Test fun overturnedHelicopterScrapesOncePerIntervalWithoutConsumingWallHit() {
+        val sideways = Quaternionf().rotateZ(1.57f)
+        val inverted = Quaternionf().rotateX(3.14f)
+        repeat(6) { impacts.observe(Vec3(5.0, 0.0, 0.0), floor, 0f, true, sideways) }
+        impacts.observe(Vec3(11.0, 0.0, 0.0), floor, 0f, true, sideways)
+        assertEquals(1.5f, impacts.drainScrape(10), 1e-5f)
+        impacts.observe(Vec3(8.0, 0.0, 0.0), floor, 0f, true, inverted)
+        impacts.observe(Vec3(8.0, 0.0, 0.0), wall, 0f, true, inverted)
+        assertEquals(0f, impacts.drainScrape(11))
+        assertEquals(0.4, impacts.drain(false, 0f)!!.speed)
+        assertEquals(0f, impacts.drainScrape(20))
+        impacts.observe(Vec3(5.0, 0.0, 0.0), floor, 0f, true, inverted)
+        assertEquals(0.6f, impacts.drainScrape(21), 1e-5f)
+    }
+
+    @Test fun scrapeRequiresGroundTiltAndTangentialMotion() {
+        val tipped = Quaternionf().rotateZ(1.57f)
+        val velocity = Vec3(10.0, 0.0, 0.0)
+        impacts.observe(velocity, floor, 0f, true)
+        impacts.observe(velocity, floor, 0f, true, Quaternionf().rotateZ(0.7f))
+        impacts.observe(velocity, floor, 0.5f, true, tipped)
+        impacts.observe(velocity, wall, 0f, true, tipped)
+        impacts.observe(Vec3.ZERO, floor, 0f, true, tipped)
+        impacts.observe(Vec3(0.0, -20.0, 0.0), floor, 0f, true, tipped)
+        impacts.observe(Vec3(0.0, 0.0, 0.8), floor, 0f, true, tipped)
+        assertEquals(0f, impacts.drainScrape(10))
+    }
 
     @Test fun wallUsesWholeHullSpeedBeforeStopping() {
         impacts.observe(Vec3(12.0, 0.0, 16.0), wall, 0f, false)
