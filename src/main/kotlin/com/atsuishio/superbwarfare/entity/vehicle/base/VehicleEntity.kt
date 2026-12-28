@@ -40,10 +40,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBinding
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RCOperatorBodyEntity
-import com.atsuishio.superbwarfare.entity.vehicle.turret.DirectAimMath
-import com.atsuishio.superbwarfare.entity.vehicle.turret.PhysicalTurretMount
-import com.atsuishio.superbwarfare.entity.vehicle.turret.TurretGeometry
-import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
+import com.atsuishio.superbwarfare.entity.vehicle.turret.*
 import com.atsuishio.superbwarfare.entity.vehicle.utils.*
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getXRotFromVector
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getYRotFromVector
@@ -738,8 +735,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         }
         // 单 tick 鼠标增量限制在 (-180,180)，否则高灵敏度下一次移动超过半圈时，
         // 方向向量/最短角差会把“向左”解成“向右”。
-        val yawInput = Mth.clamp(turret.directYawInput, -179f, 179f)
-        val pitchInput = Mth.clamp(turret.directPitchInput, -89f, 89f)
+        val tracking = if (isAerialVehicle) ClientEventHandler.nacelleTrackingDirection(this) else null
+        val yawInput = if (tracking == null) Mth.clamp(turret.directYawInput, -179f, 179f) else 0f
+        val pitchInput = if (tracking == null) Mth.clamp(turret.directPitchInput, -89f, 89f) else 0f
         turret.directYawInput = 0f
         turret.directPitchInput = 0f
 
@@ -796,7 +794,15 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // - TWO_PLANE：directAimRotation 锁定在世界系，天然双向稳像；
         // - VERTICAL：偏航随车体旋转，俯仰保留世界仰角；
         // - NONE：双轴随车体整转。
-        if (turret.directAimInitialized) {
+        if (tracking != null) {
+            // 吊舱随载具移动，每 tick 重新计算目标在炮塔坐标系中的方向，沿用下方的限位和转速。
+            val (yaw, pitch) = TurretFireControl.worldDirectionToLocalAngles(
+                Vector3d(tracking.x, tracking.y, tracking.z), Matrix4d(hullRot).invert(), actualYaw
+            )
+            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, yaw, pitch))
+            turret.directTargetAngles = DirectAimMath.Angles(yaw, pitch)
+            turret.directAimInitialized = true
+        } else if (turret.directAimInitialized) {
             val previousHull = turret.directPreviousRotation
             if (previousHull != null && !hasYawStab) {
                 if (!hasPitchStab) {

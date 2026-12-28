@@ -1460,6 +1460,9 @@ object ClientEventHandler {
     }
 
     fun lockWeaponSeeking(player: Player, stack: ItemStack) {
+        // 手持武器的 seekFailure 也会清空载具目标，跟踪期间只处理吊舱武器
+        if (isNacelleTrackingActive(player)) return
+
         // 当前操控的枪（部署中的副武器也算）—— 锁定参数读的是**正在操作那把**的数据
         if (GunItem.isOperable(stack)) {
             val data = GunData.from(stack)
@@ -1681,6 +1684,24 @@ object ClientEventHandler {
                 }
             }
         }
+    }
+
+    private fun isNacelleTrackingActive(player: Player): Boolean =
+        zoomVehicle && ControlConfig.NACELLE_TARGET_TRACKING.get() && ModKeyMappings.VEHICLE_SEEK.isDown &&
+                !notInGame && isNacelleControl(player)
+
+    fun nacelleTrackingDirection(vehicle: VehicleEntity): Vec3? {
+        val player = localPlayer ?: return null
+        if (player.vehicle !== vehicle || !isNacelleTrackingActive(player)) return null
+
+        val seek = vehicle.getGunData(player)?.get(GunProp.SEEK_WEAPON_INFO) ?: return null
+        val target = when {
+            seek.onlyLockBlock -> lockingPosVehicle
+            seek.onlyLockEntity -> seekingEntityVehicle?.takeIf { it.isAlive && it.level() === player.level() }
+                ?.let { VectorTool.lerpGetEntityBoundingBoxCenter(it, 1f) }
+            else -> null
+        } ?: return null
+        return vehicle.getZoomPos(player, 1f).vectorTo(target).takeIf { it.lengthSqr() > 1.0e-10 }
     }
 
     fun vehicleWeaponSeeking(player: Player) {
