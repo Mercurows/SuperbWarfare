@@ -34,7 +34,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.init.*
-import com.atsuishio.superbwarfare.item.LungeMine
+import com.atsuishio.superbwarfare.item.LungeMineItem
 import com.atsuishio.superbwarfare.item.attachment.SubWeaponItem
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.network.message.send.*
@@ -91,6 +91,7 @@ import kotlin.math.*
 )
 object ClientEventHandler {
     internal var activeHandwheel: Int? = null
+
     @JvmField
     var zoomTime: Double = 0.0
 
@@ -529,7 +530,8 @@ object ClientEventHandler {
     fun queueBufferedSemiFireInput(player: Player, data: GunData): Boolean {
         if (!pendingFireInput.queueBuffered(
                 sprintBlocksFire(player), effectiveRpm(data), clientTimer.progress, System.nanoTime() / 1_000_000L
-            )) return false
+            )
+        ) return false
         burstFireAmount = 1
         return true
     }
@@ -848,8 +850,8 @@ object ClientEventHandler {
         val standard = ManualAircraftControls.active(player)
         val key = if (standard) ModKeyMappings.FLIGHT_FREELOOK else ModKeyMappings.FREE_CAMERA
         val pressed = key.isDown ||
-            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
-                if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
+                (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
+                        if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
         if (!pressed) return false
         val seatIndex = vehicle.getSeatIndex(player)
         if (seatIndex < 0) return true
@@ -873,8 +875,8 @@ object ClientEventHandler {
         val standard = ManualAircraftControls.active(player)
         val key = if (standard) ModKeyMappings.FLIGHT_FREELOOK else ModKeyMappings.FREE_CAMERA
         val pressed = key.isDown ||
-            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
-                if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
+                (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() &&
+                        if (standard) ControllableCompatHolder.flightFreelookDown() else ControllableCompatHolder.vehicleFreeCameraDown())
         if (!pressed) return false
         return if (!vehicle.allowFreeCam()) true else isFreeCam(player)
     }
@@ -1022,7 +1024,7 @@ object ClientEventHandler {
         activeHandwheel?.let { id ->
             val launcher = player.level().getEntity(id) as? Type63Entity
             val held = mc.screen == null && mc.options.keyUse.isDown && player.mainHandItem.isEmpty &&
-                launcher != null && launcher.lookingAtHandwheel(player)
+                    launcher != null && launcher.lookingAtHandwheel(player)
             sendPacketToServer(HandwheelInputMessage(id, held))
             if (!held) activeHandwheel = null
         }
@@ -1256,17 +1258,16 @@ object ClientEventHandler {
         if (!ControllableCompatHolder.isControllerInUse()) return 0
 
         val isAirVehicle = vehicle is VehicleEntity &&
-            (vehicle.vehicleType == VehicleType.AIRPLANE ||
-                vehicle.vehicleType == VehicleType.HELICOPTER ||
-                vehicle.computed().engineType == EngineType.FPV_DRONE)
+                (vehicle.vehicleType == VehicleType.AIRPLANE ||
+                        vehicle.vehicleType == VehicleType.HELICOPTER ||
+                        vehicle.computed().engineType == EngineType.FPV_DRONE)
         val isTomFirstPerson = vehicle is VehicleEntity &&
-            vehicle.computed().engineType == EngineType.TOM6 &&
-            mc.options.cameraType == CameraType.FIRST_PERSON
+                vehicle.computed().engineType == EngineType.TOM6 &&
+                mc.options.cameraType == CameraType.FIRST_PERSON
         val airLayoutA = isAirVehicle && !isTomFirstPerson
         val cameraOnlyRightStick = isFreeCam(player) || isNacelleCam(player)
 
-        val managedRoll = airLayoutA && vehicle is VehicleEntity &&
-            com.atsuishio.superbwarfare.physics.VehiclePhysics.managesAirRender(vehicle)
+        val managedRoll = airLayoutA && VehiclePhysics.managesAirRender(vehicle)
         val rightStickX = ControllableCompatHolder.rightStickX()
         val bits = ControllableCompatHolder.computeVehicleInputBits(
             ControllableCompatHolder.leftStickX(),
@@ -1338,8 +1339,16 @@ object ClientEventHandler {
             if (!blockLoiter) {
                 if (drivenVehicle != null) {
                     val sampledNanos = System.nanoTime()
-                    val sequence = com.atsuishio.superbwarfare.physics.VehiclePhysics.localInput(drivenVehicle, keys, sampledNanos, flight?.axes)
-                    sendPacketToServer(VehicleMovementMessage(keys, drivenVehicle.id, sequence, sampledNanos, flight?.axes))
+                    val sequence = VehiclePhysics.localInput(drivenVehicle, keys, sampledNanos, flight?.axes)
+                    sendPacketToServer(
+                        VehicleMovementMessage(
+                            keys,
+                            drivenVehicle.id,
+                            sequence,
+                            sampledNanos,
+                            flight?.axes
+                        )
+                    )
                 } else {
                     sendPacketToServer(VehicleMovementMessage(keys, 0))
                 }
@@ -1370,7 +1379,7 @@ object ClientEventHandler {
         }
 
         val dismountHeld = ModKeyMappings.DISMOUNT.isDown() ||
-            (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() && ControllableCompatHolder.vehicleDismountDown())
+                (ControlConfig.CONTROLLABLE_COMPAT.get() && ControllableCompatHolder.isControllerInUse() && ControllableCompatHolder.vehicleDismountDown())
         if (vehicle is VehicleEntity && vehicle.allowEjection(vehicle.getSeatIndex(player)) && dismountHeld) {
             holdToEjection = (holdToEjection + 1).coerceIn(0, 10)
             if (holdToEjection >= 10) {
@@ -1928,7 +1937,7 @@ object ClientEventHandler {
         }
 
         if (zoom || holdingFireKey) {
-            player.setSprinting(false)
+            player.isSprinting = false
         }
     }
 
@@ -2065,7 +2074,9 @@ object ClientEventHandler {
             stack = stack,
             // 冲锋窗口里 V 不再挥击。标准飞控模式下避免与自由视角热键冲突。
             meleeKeyDown = ModKeyMappings.MELEE.isDown() && !GunChargeHandler.isCharging() &&
-                !(ModKeyMappings.MELEE.key == ModKeyMappings.FLIGHT_FREELOOK.key && ManualAircraftControls.active(player)),
+                    !(ModKeyMappings.MELEE.key == ModKeyMappings.FLIGHT_FREELOOK.key && ManualAircraftControls.active(
+                        player
+                    )),
             subWeaponFireKeyDown = ModKeyMappings.SUBWEAPON_SWITCH.isDown(),
             holdingFireKey = holdingFireKey,
             drawTime = drawTime,
@@ -2085,7 +2096,8 @@ object ClientEventHandler {
 
         // 缓冲的重击只消费一次，截止 tick 仍允许尝试出招。
         if (heavyStrike) {
-            actionState.heavyStrikeBufferTicks = if (swung) 0 else (actionState.heavyStrikeBufferTicks - 1).coerceAtLeast(0)
+            actionState.heavyStrikeBufferTicks =
+                if (swung) 0 else (actionState.heavyStrikeBufferTicks - 1).coerceAtLeast(0)
         }
 
         // 把新状态同步给 YSM 读取的兼容字段
@@ -2107,7 +2119,7 @@ object ClientEventHandler {
             lungeDraw--
         }
 
-        if (stack.item !is LungeMine) {
+        if (stack.item !is LungeMineItem) {
             lungeSprint = 0
             lungeDraw = 0
             lungeAttack = 0
@@ -2879,8 +2891,6 @@ object ClientEventHandler {
             }
         }
 
-        val stack = player.mainHandItem
-
         val vehicle = player.vehicle
         if (vehicle is VehicleEntity && (vehicle.banHand(player) ||
                     (!zoom && mc.options.cameraType == CameraType.FIRST_PERSON && isFreeCam(player)))
@@ -2947,7 +2957,10 @@ object ClientEventHandler {
         sprintHandgun = handling.get(GunProp.GUN_TYPE) == GunType.HANDGUN
 
         moveRotZ =
-            if (!entity.isSprinting && mc.options.keyUp.isDown && firePosTimer == 0.0 && resource.movingTilt && !isProne(player) && !DeployedWeaponHandler.isDeployed(player) && !isEditing) {
+            if (!entity.isSprinting && mc.options.keyUp.isDown && firePosTimer == 0.0 && resource.movingTilt && !isProne(
+                    player
+                ) && !DeployedWeaponHandler.isDeployed(player) && !isEditing
+            ) {
                 Mth.lerp(0.1 * times, moveRotZ, 0.14) * (1 - zoomTime)
             } else {
                 Mth.lerp(0.1 * times, moveRotZ, 0.0) * (1 - zoomTime)
@@ -3135,13 +3148,13 @@ object ClientEventHandler {
 
         // 自定义偏移按权重淡：过渡期间 [sprintPosFade] 是 1（姿势在片段里），照它乘会在起跑那一帧整块挪过去
         val sprintCustomFade = (sprintPosWeight * i).toFloat()
-        val sprintPosX = (sprintPoseSample.x * sprintPosFade + customX * sprintCustomFade).toFloat()
-        val sprintPosY = (sprintPoseSample.y * sprintPosFade + customY * sprintCustomFade).toFloat()
-        val sprintPosZ = (sprintPoseSample.z * sprintPosFade + customZ * sprintCustomFade).toFloat()
+        val sprintPosX = sprintPoseSample.x * sprintPosFade + customX * sprintCustomFade
+        val sprintPosY = sprintPoseSample.y * sprintPosFade + customY * sprintCustomFade
+        val sprintPosZ = sprintPoseSample.z * sprintPosFade + customZ * sprintCustomFade
 
-        val sprintRotX = (sprintPoseRotation.x * sprintRotFade).toFloat()
-        val sprintRotY = (sprintPoseRotation.y * sprintRotFade).toFloat()
-        val sprintRotZ = (sprintPoseRotation.z * sprintRotFade).toFloat()
+        val sprintRotX = sprintPoseRotation.x * sprintRotFade
+        val sprintRotY = sprintPoseRotation.y * sprintRotFade
+        val sprintRotZ = sprintPoseRotation.z * sprintRotFade
 
         val drawAnimT = GunDrawAnimation.timeAt(drawTime)
         GunDrawAnimation.rotationAt(drawAnimT, drawAnimRotation)
@@ -3360,7 +3373,8 @@ object ClientEventHandler {
         val zoom = (1 - (1 - zoomMultiply) * zt) * pose
 
         val gunPosX = zoom * x * (recoilHorizon * (0.5f * firePosZ)).toFloat()
-        val gunPosY = zoom * y * ((getBoneMoveY(firePosTimer.toFloat()) * 0.1 + 0.07f * firePosZ) * (1 - 0.25 * zt)).toFloat()
+        val gunPosY =
+            zoom * y * ((getBoneMoveY(firePosTimer.toFloat()) * 0.1 + 0.07f * firePosZ) * (1 - 0.25 * zt)).toFloat()
         val gunPosZ =
             zoom * z * (getBoneMoveZ(firePosTimer.toFloat()) * 0.03 + 1.1f * firePosZ).toFloat() * (1 - 0.75 * zt).toFloat()
 
@@ -3661,7 +3675,11 @@ object ClientEventHandler {
             val baseZoom = zoomData.zoom()
             val movingZoom = zoomData.movingZoom()
 
-            this.movingZoom = if (movingZoom != null && !player.isShiftKeyDown) Mth.lerp(0.1 * times, this.movingZoom, if (isMoving() || abs(turnRot[1]) > 0.1 || abs(turnRot[0]) > 0.1) movingZoom else baseZoom) else baseZoom
+            this.movingZoom = if (movingZoom != null && !player.isShiftKeyDown) Mth.lerp(
+                0.1 * times,
+                this.movingZoom,
+                if (isMoving() || abs(turnRot[1]) > 0.1 || abs(turnRot[0]) > 0.1) movingZoom else baseZoom
+            ) else baseZoom
             customZoom = Mth.lerp(0.6 * times, customZoom, this.movingZoom + if (breath) 0.75 else 0.0)
 
             if (mc.options.cameraType.isFirstPerson) {

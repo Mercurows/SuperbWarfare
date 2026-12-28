@@ -11,6 +11,13 @@ class DismountInfo {
     @Serializable(with = BoneNameSerializer::class)
     var position: String = ""
 
+    @SerialName("CanFastRope")
+    var canFastRope: Boolean = true
+
+    @SerialName("FastRopePosition")
+    @Serializable(with = BoneNameSerializer::class)
+    var fastRopePosition: String = ""
+
     // 能否弹射成员
     @SerialName("CanEject")
     var canEject: Boolean = false
