@@ -1,7 +1,5 @@
 package com.atsuishio.superbwarfare.client.overlay
 
-import com.atsuishio.superbwarfare.tools.getOrCreateTag
-
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.animation.AnimationTimer
@@ -15,6 +13,7 @@ import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModKeyMappings
 import com.atsuishio.superbwarfare.tools.localPlayer
 import com.atsuishio.superbwarfare.tools.mc
+import com.atsuishio.superbwarfare.tools.tag
 import com.sighs.apricityui.ApricityUI
 import com.sighs.apricityui.init.Document
 import com.sighs.apricityui.render.Base
@@ -25,7 +24,6 @@ import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.resources.language.I18n
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.ItemStack
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
 import top.theillusivec4.curios.api.CuriosApi
@@ -196,8 +194,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
 
     private fun getArmorPlateCompatHeight(player: Player): Int {
         val stack = player.getItemBySlot(EquipmentSlot.CHEST)
-        if (stack == ItemStack.EMPTY) return 0
-        if (!stack.getOrCreateTag().contains("ArmorPlate")) return 0
+        if (stack.isEmpty || stack.tag?.contains("ArmorPlate") != true) return 0
         if (!DisplayConfig.ARMOR_PLATE_HUD.get()) return 0
         return 9
     }
