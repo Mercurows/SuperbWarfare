@@ -21,6 +21,16 @@ object ControlClothConfig {
         )
 
         category.addEntry(
+            entryBuilder.startBooleanToggle(
+                Component.translatable("config.superbwarfare.client.control.nacelle_target_tracking"),
+                ControlConfig.NACELLE_TARGET_TRACKING.get()
+            ).setDefaultValue(false)
+                .setSaveConsumer { ControlConfig.NACELLE_TARGET_TRACKING.set(it) }
+                .setTooltip(Component.translatable("config.superbwarfare.client.control.nacelle_target_tracking.des"))
+                .build()
+        )
+
+        category.addEntry(
             entryBuilder
                 .startBooleanToggle(
                     Component.translatable("config.superbwarfare.client.control.invert_aircraft_control"),

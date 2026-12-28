@@ -21,6 +21,13 @@ object ControlConfig {
     }
 
     @JvmField
+    val NACELLE_TARGET_TRACKING = buildClientConfig {
+        comment("Keep the targeting pod camera on the target while holding the vehicle lock key")
+        comment("瞄准时按住载具锁定键，让吊舱视角持续跟踪目标")
+        define("nacelle_target_tracking", false)
+    }
+
+    @JvmField
     val CONTROLLABLE_COMPAT = buildClientConfig {
         comment("Let a connected game controller (Controllable) drive vehicles and fire weapons")
         comment("是否允许手柄（Controllable）操控载具与开火")
