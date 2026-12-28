@@ -62,14 +62,11 @@ internal class BounceModelPose(val model: BakedBedrockModel) {
 
     private class PositionCollector : VertexConsumer {
         val points = mutableSetOf<Vec3>()
-        override fun vertex(x: Double, y: Double, z: Double) = apply { points.add(Vec3(x, y, z)) }
-        override fun color(r: Int, g: Int, b: Int, a: Int) = this
-        override fun uv(u: Float, v: Float) = this
-        override fun overlayCoords(u: Int, v: Int) = this
-        override fun uv2(u: Int, v: Int) = this
-        override fun normal(x: Float, y: Float, z: Float) = this
-        override fun endVertex() = Unit
-        override fun defaultColor(r: Int, g: Int, b: Int, a: Int) = Unit
-        override fun unsetDefaultColor() = Unit
+        override fun addVertex(x: Float, y: Float, z: Float) = apply { points.add(Vec3(x.toDouble(), y.toDouble(), z.toDouble())) }
+        override fun setColor(r: Int, g: Int, b: Int, a: Int) = this
+        override fun setUv(u: Float, v: Float) = this
+        override fun setUv1(u: Int, v: Int) = this
+        override fun setUv2(u: Int, v: Int) = this
+        override fun setNormal(x: Float, y: Float, z: Float) = this
     }
 }
