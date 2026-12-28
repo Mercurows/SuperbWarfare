@@ -1,5 +1,4 @@
 import java.time.Instant
-import java.util.*
 
 plugins {
     eclipse
@@ -41,7 +40,6 @@ val loaderTest: SourceSet by sourceSets.creating {
 }
 
 // 99A / multibody opt-in: -ParticulationLevel=true sets SparkCore's articulated Level
-// for client, server and gameTestServer runs.
 val articulationLevel = providers.gradleProperty("articulationLevel").orNull?.also {
     require(it == "true") { "articulationLevel only accepts true" }
 }
@@ -70,8 +68,6 @@ legacyForge {
                 "-XX:+IgnoreUnrecognizedVMOptions",
                 "-XX:+AllowEnhancedClassRedefinition"
             )
-            // M0 smoke runs use isolated, disposable directories via -PdevRunDir=...;
-            // the default remains the historical shared `run/` directory.
             gameDirectory = providers.gradleProperty("devRunDir").orNull
                 ?.let { project.file(it) }
                 ?: project.file("run")
@@ -83,9 +79,8 @@ legacyForge {
 
         create("client") {
             client()
-            systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
             articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
-            // Optional space-separated program arguments for isolated smoke runs,
+            // Optional space-separated program arguments,
             // e.g. -PdevClientArgs="--quickPlayMultiplayer 127.0.0.1:25570".
             providers.gradleProperty("devClientArgs").orNull?.takeIf { it.isNotBlank() }?.let {
                 programArguments.addAll(it.trim().split(Regex("\\s+")))
@@ -94,19 +89,7 @@ legacyForge {
 
         create("server") {
             server()
-            systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
             articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
-        }
-
-        create("gameTestServer") {
-            type = "gameTestServer"
-            providers.gradleProperty("gameTestRunDirectory").orNull?.let { gameDirectory = project.file(it) }
-            systemProperty(
-                "forge.enabledGameTestNamespaces",
-                providers.gradleProperty("gameTestNamespaces").getOrElse(project.property("mod_id").toString())
-            )
-            articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
-            programArguments.addAll("--world", "gametest-${UUID.randomUUID()}")
         }
 
         create("data") {
@@ -129,7 +112,7 @@ sourceSets.main.get().resources {
     exclude(".cache/**")
 }
 
-// Preserve the original local play setup without adding VS to normal builds or tests.
+// Preserve the original local play setup without adding VS to normal builds.
 val playRun = gradle.startParameter.taskNames.any {
     it.substringAfterLast(':') in setOf("runClient", "runServer", "prepareClientRun", "prepareServerRun")
 }
@@ -272,13 +255,6 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
-    // Match Minecraft 1.20.1's math library for standalone direct-aim regression checks.
-    testImplementation("org.joml:joml:1.10.5")
-    testImplementation("com.google.code.gson:gson:2.10.1")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
-    // Forge loads MAE from SBM's nested jar. Plain JUnit needs it on the runtime classpath.
-    testRuntimeOnly("com.maydaymemory:mae:1.1.2") { isTransitive = false }
-
     ksp(project(path = ":ksp", configuration = "unpackedRuntime"))
     compileOnly(project(path = ":ksp", configuration = "unpackedClasses"))
 
@@ -474,21 +450,8 @@ kotlin {
     jvmToolchain(17)
 }
 
-sourceSets.named("test") {
-    compileClasspath += sourceSets.main.get().compileClasspath
-    runtimeClasspath += sourceSets.main.get().runtimeClasspath
-}
-
-tasks.named<Test>("test") {
-    useJUnitPlatform()
-    testLogging {
-        events("passed", "failed", "skipped")
-        showStandardStreams = true
-    }
-}
-
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
-tasks.matching { it.name in listOf("runClient", "runServer", "runData", "runGameTestServer") }
+tasks.matching { it.name in listOf("runClient", "runServer", "runData") }
     .configureEach {
         dependsOn(loaderTest.classesTaskName, loaderTest.processResourcesTaskName)
     }

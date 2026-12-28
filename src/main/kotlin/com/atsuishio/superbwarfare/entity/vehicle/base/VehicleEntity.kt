@@ -64,17 +64,12 @@ import com.atsuishio.superbwarfare.network.message.receive.EntityRelationSyncMes
 import com.atsuishio.superbwarfare.network.message.receive.VehicleShootClientMessage
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.network.message.send.VehicleMovementMessage
-import com.atsuishio.superbwarfare.physics.TerrainImpacts
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.physics.SavedFlight
-import com.atsuishio.superbwarfare.physics.ChassisRotation
-import com.atsuishio.superbwarfare.physics.chassisOwner
-import com.atsuishio.superbwarfare.physics.chassisTransform
+import com.atsuishio.superbwarfare.physics.*
 import com.atsuishio.superbwarfare.physics.air.HelicopterEngine
 import com.atsuishio.superbwarfare.physics.air.hasAircraftGear
 import com.atsuishio.superbwarfare.physics.ground.GroundEngine
-import com.atsuishio.superbwarfare.physics.ground.canJump
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
+import com.atsuishio.superbwarfare.physics.ground.canJump
 import com.atsuishio.superbwarfare.physics.towing.TowRegistry
 import com.atsuishio.superbwarfare.resource.model.VehicleLODModelReloadListener
 import com.atsuishio.superbwarfare.resource.model.VehicleModelReloadListener
@@ -90,7 +85,6 @@ import com.mojang.math.Axis
 import net.minecraft.ChatFormatting
 import net.minecraft.client.CameraType
 import net.minecraft.core.BlockPos
-import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.core.Direction
 import net.minecraft.core.Holder
 import net.minecraft.core.NonNullList
@@ -1500,13 +1494,33 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** 兼容物理桥接（如 VS 代理区域计算）：返回载具全部 OBB 并集包围盒（无 OBB 时退回 entity.boundingBox）。 */
     open fun getCombinedAABB(): AABB = VehicleMotionUtils.calculateCombinedAABBOptimized(this)
 
-    // 物理载具的外框只供空间索引和渲染粗筛。setPos 会重建 bb，保留相对原点的偏移，
-    // 不能用外框中心反推载具坐标，也不能在 Entity 构造期间访问尚未初始化的骨架。
     var physicsBoundsOnly = false
         private set
     private var relativePhysicsBounds: AABB? = null
     private var touchingJumpPad = false
+    private var jumpPadLaunchTick = 0
+    internal var canJumpFromPad by CAN_JUMP_FROM_PAD
     private var boundsOrigin = Vec3.ZERO
+
+    internal fun onJumpPadLaunch() {
+        jumpPadLaunchTick = tickCount
+        canJumpFromPad = true
+    }
+
+    private fun updateJumpPadContact() {
+        if (isRemoved || !VehiclePhysics.hasBody(this)) {
+            touchingJumpPad = false
+            if (canJumpFromPad) canJumpFromPad = false
+            return
+        }
+        touchingJumpPad = JumpPadBlock.checkVehicleContact(this, touchingJumpPad)
+        if (!canJumpFromPad || tickCount - jumpPadLaunchTick <= 2) return
+
+        // 冲量在物理线程执行，车身离开弹射台时车轮仍可能接地。上升阶段不判定为落地。
+        if (onGround() && VehiclePhysics.worldVelocityMps(this).y <= 0.5) {
+            canJumpFromPad = false
+        }
+    }
 
     override fun makeBoundingBox(): AABB = relativePhysicsBounds?.move(position()) ?: super.makeBoundingBox()
 
@@ -2473,7 +2487,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(SUB_ENGINE_DAMAGED, false)
 
             define(POWER, 0f)
-            define(PHYSICS_CANCELLED, false)
             define(BODY_QX, 0f)
             define(BODY_QY, 0f)
             define(BODY_QZ, 0f)
@@ -2512,6 +2525,8 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(AUTOMATION_STATE, CompoundTag())
             define(TOWING_UUIDS, CompoundTag())
             define(TOWED_BY_UUID, "")
+            define(PHYSICS_CANCELLED, false)
+            define(CAN_JUMP_FROM_PAD, false)
         }
     }
 
@@ -3997,9 +4012,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         return controller
     }
 
-    internal var physicsRegistrationCancelled: Boolean
-        get() = entityData.get(PHYSICS_CANCELLED)
-        set(value) { entityData.set(PHYSICS_CANCELLED, value) }
+    internal var physicsRegistrationCancelled by PHYSICS_CANCELLED
 
     override fun tick() {
         if (!VehiclePhysics.begin(this)) return
@@ -4529,8 +4542,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
                 // Publish after the virtual call so subclasses can finish adjusting their boxes.
                 if (!level().isClientSide) {
                     VehiclePhysics.publishHullObbs(this)
-                    touchingJumpPad = VehiclePhysics.hasBody(this) && !isRemoved &&
-                            JumpPadBlock.checkVehicleContact(this, touchingJumpPad)
+                    updateJumpPadContact()
                 }
             }
         }
@@ -6745,8 +6757,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun usePlayerEyeForArtilleryRangefinder(): Boolean = false
 
     companion object {
-        private val PHYSICS_CANCELLED = SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
-
         const val TAG_SEAT_INDEX: String = "SBWSeatIndex"
 
         /**
@@ -7023,6 +7033,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val TOWED_BY_UUID: EntityDataAccessor<String> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.STRING)
+
+        @JvmField
+        val PHYSICS_CANCELLED: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @JvmField
+        val CAN_JUMP_FROM_PAD: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         private val CUSTOM_UPDATE_OBB_CACHE = java.util.concurrent.ConcurrentHashMap<Class<*>, Boolean>()
 

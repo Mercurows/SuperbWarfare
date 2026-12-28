@@ -33,6 +33,7 @@ import com.atsuishio.superbwarfare.item.curio.TacticalTerminalItem
 import com.atsuishio.superbwarfare.item.gun.GunItem
 import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.network.message.send.*
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
 import com.mojang.blaze3d.platform.InputConstants
@@ -766,7 +767,7 @@ object ClickEventHandler {
         // 手柄下车：支持专属 B 键绑定及手动绑定至 ModKeyMappings.DISMOUNT 的按键。
         val controllerActive = ControllableCompatHolder.isControllerInUse()
         val dismount = controllerActive &&
-            (com.atsuishio.superbwarfare.init.ModKeyMappings.DISMOUNT.isDown || ControllableCompatHolder.vehicleDismountDown())
+            (ModKeyMappings.DISMOUNT.isDown || ControllableCompatHolder.vehicleDismountDown())
         if (dismount != controllerDismountDown) {
             controllerDismountDown = dismount
             if (dismount) {
@@ -879,7 +880,7 @@ object ClickEventHandler {
             ) {
                 ClientEventHandler.noSprintTicks = 3f
                 ClientEventHandler.holdingFireKey = true
-                player.setSprinting(false)
+                player.isSprinting = false
             }
             return
         }
@@ -903,7 +904,7 @@ object ClickEventHandler {
                     ClientEventHandler.shouldPlayDischargeSound = true
                     if (ClientEventHandler.drawTime < 0.01) {
                         ClientEventHandler.holdingFireKey = true
-                        player.setSprinting(false)
+                        player.isSprinting = false
                     }
 
                     val chargeSound = resource.chargeSound
@@ -923,7 +924,7 @@ object ClickEventHandler {
             // `meleeOnly() && holdingFireKey` 分支负责。
             if (data.meleeOnly()) {
                 ClientEventHandler.holdingFireKey = true
-                player.setSprinting(false)
+                player.isSprinting = false
                 return
             }
 
@@ -945,18 +946,18 @@ object ClickEventHandler {
                         if (ClientEventHandler.burstFireAmount == 0) {
                             ClientEventHandler.noSprintTicks = 8f
                             ClientEventHandler.queueFireInput(player, data.get(GunProp.BURST_AMOUNT))
-                            player.setSprinting(false)
+                            player.isSprinting = false
                         }
                     } else if (fireMode == FireMode.SEMI) {
                         if (ClientEventHandler.burstFireAmount == 0) {
                             ClientEventHandler.noSprintTicks = 3f
                             ClientEventHandler.queueFireInput(player, 1)
-                            player.setSprinting(false)
+                            player.isSprinting = false
                         }
                     }
 
                     ClientEventHandler.holdingFireKey = true
-                    player.setSprinting(false)
+                    player.isSprinting = false
                 }
             }
         }
@@ -1146,7 +1147,10 @@ object ClickEventHandler {
             return
         }
 
-        if (ClientEventHandler.canDoubleJump) {
+        val vehicle = player.rootVehicle as? VehicleEntity
+        if (vehicle != null && VehiclePhysics.isManaged(vehicle)) {
+            sendPacketToServer(DoubleJumpMessage)
+        } else if (ClientEventHandler.canDoubleJump) {
             player.deltaMovement = Vec3(player.lookAngle.x, 0.8, player.lookAngle.z)
             level.playLocalSound(x, y, z, ModSounds.DOUBLE_JUMP.get(), SoundSource.BLOCKS, 1f, 1f, false)
             sendPacketToServer(DoubleJumpMessage)
