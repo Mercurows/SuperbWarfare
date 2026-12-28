@@ -4,6 +4,12 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.google.gson.JsonParser
 import com.jme3.bullet.PhysicsSpace
 import com.jme3.bullet.collision.shapes.BoxCollisionShape
+import com.jme3.bullet.collision.shapes.CompoundCollisionShape
+import com.jme3.bullet.collision.PhysicsCollisionObject
+import cn.solarmoon.spark_core.physics.body.ManifoldPoint
+import com.atsuishio.superbwarfare.physics.terrain.terrainChildBlock
+import net.minecraft.core.BlockPos
+import net.minecraft.world.phys.Vec3
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Quatd
@@ -17,19 +23,64 @@ import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
 import java.io.File
 
+@EnabledOnOs(OS.WINDOWS, OS.LINUX)
 class NativeChassisTest {
+    companion object {
+        @JvmStatic
+        @org.junit.jupiter.api.BeforeAll
+        fun loadBullet() {
+            val windows = File.separatorChar == '\\'
+            val platform = if (windows) "windows" else "linux"
+            val name = System.mapLibraryName("bulletjme")
+            val library = PhysicsSpace::class.java.getResourceAsStream("/natives/bullet_dp/$platform/x86_64/$name")
+            org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.arch") in setOf("amd64", "x86_64") && library != null)
+            val file = File.createTempFile("sbw-chassis-", name)
+            file.deleteOnExit()
+            library!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+            System.load(file.absolutePath)
+        }
+    }
+
     @Test
-    @EnabledOnOs(OS.WINDOWS, OS.LINUX)
+    fun passThroughChildDoesNotBlockTheVehicleOrHideTheWallBehindIt() {
+        val terrain = CompoundCollisionShape()
+        terrain.addChildShape(BoxCollisionShape(0.5f), 0f, 0f, 0f)
+        terrain.addChildShape(BoxCollisionShape(0.5f), 2f, 0f, 0f)
+        val wall = PhysicsRigidBody(terrain, 0f)
+        val vehicle = PhysicsRigidBody(BoxCollisionShape(0.2f), 5f)
+        val origin = BlockPos(-32, 64, 16)
+        val leaves = origin.offset(8, 8, 8)
+        val contacts = mutableSetOf<BlockPos>()
+        val breaks = BlockContacts()
+        breaks.beginTick(true)
+        val space = object : PhysicsSpace(BroadphaseType.DBVT) {
+            override fun onContactConceived(id: Long, manifold: Long, a: PhysicsCollisionObject, b: PhysicsCollisionObject): Boolean {
+                val point = ManifoldPoint(id, if (a === wall) 0 else 1)
+                val pos = terrainChildBlock(terrain, point.triangleIndex, origin) ?: return true
+                contacts.add(pos)
+                if (pos != leaves) return true
+                breaks.observe(Vec3(4.0, 0.0, 0.0), point.getNormalWorld(Vector3f()), pos)
+                return false
+            }
+        }
+        try {
+            space.setGravity(Vector3f.ZERO)
+            vehicle.setPhysicsLocation(Vector3f(-1f, 0f, 0f))
+            vehicle.setLinearVelocity(Vector3f(4f, 0f, 0f))
+            space.addCollisionObject(wall)
+            space.addCollisionObject(vehicle)
+            repeat(120) { space.update(1f / 120f, 0, false, true, false, true) }
+            breaks.beginTick(true)
+            assertEquals(setOf(leaves, leaves.east(2)), contacts)
+            assertEquals(setOf(leaves), breaks.current.keys)
+            assertTrue(vehicle.getPhysicsLocation(Vector3f()).x in 0.8f..1.4f)
+        } finally {
+            space.destroy()
+        }
+    }
+
+    @Test
     fun nativeServoTurnsBothWaysAndHoldsPivotUnderRollImpulse() {
-        val windows = File.separatorChar == '\\'
-        val platform = if (windows) "windows" else "linux"
-        val name = System.mapLibraryName("bulletjme")
-        val library = PhysicsSpace::class.java.getResourceAsStream("/natives/bullet_dp/$platform/x86_64/$name")
-        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.arch") in setOf("amd64", "x86_64") && library != null)
-        val file = File.createTempFile("sbw-chassis-", name)
-        file.deleteOnExit()
-        library!!.use { input -> file.outputStream().use { input.copyTo(it) } }
-        System.load(file.absolutePath)
 
         val data = File("src/main/resources/data/superbwarfare/sbw/vehicles/fh_77bw.json").readText()
         val physics = JsonParser.parseString(data).asJsonObject["Physics"]

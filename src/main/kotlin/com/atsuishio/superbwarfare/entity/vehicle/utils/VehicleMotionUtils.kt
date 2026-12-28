@@ -9,7 +9,6 @@ import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.OBB
-import com.atsuishio.superbwarfare.tools.angleTo
 import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
@@ -194,8 +193,7 @@ object VehicleMotionUtils {
         )
     }
 
-    private fun isCrushingImpact(vehicle: VehicleEntity, target: LivingEntity): Boolean {
-        val movement = vehicle.deltaMovement
+    private fun isCrushingImpact(vehicle: VehicleEntity, target: LivingEntity, movement: Vec3): Boolean {
         val speed = movement.length()
         if (speed <= 1.0e-6) return false
 
@@ -207,58 +205,15 @@ object VehicleMotionUtils {
         return (withinOverheadCone || divingDown) && movement.dot(toTarget) > 0.0
     }
 
-    /**
-     * Tests nearby entities for vehicle-crush collisions and applies damage and
-     * impulse to entities that are struck.
-     *
-     * **Performance notes:**
-     * - The previous implementation used `stream().filter(...).toList()`, which
-     *   allocates a `SpinedNodeBuilder` intermediate buffer, a terminal array, and
-     *   a wrapping list — all for a collection that is almost always empty or
-     *   contains 1–3 elements.
-     * - Replaced with an explicit `ArrayList` pre-sized to `getEntities` result
-     *   count and an indexed loop, eliminating all stream-pipeline allocations.
-     *
-     * @param vehicle the vehicle performing the crush check
-     */
+    /** Resolve a single strike per target before penetration recovery moves it. */
     @JvmStatic
     fun crushEntities(vehicle: VehicleEntity) {
-        if (vehicle.level().isClientSide) return
-        if (!vehicle.canCrushEntities()) return
-        if (vehicle.isRemoved) return
-
-        val vec3 = vehicle.deltaMovement
-
-        // Broad-phase: collect raw candidates from the level's entity sections.
-        val candidates: List<Entity> = if (!vehicle.enableAABB()) {
-            vehicle.level().getEntities(
-                EntityTypeTest.forClass(Entity::class.java),
-                vehicle.boundingBox
-            ) { entity ->
-                entity !== vehicle
-                        && entity !== vehicle.getFirstPassenger()
-                        && entity.vehicle == null
-            }
-        } else {
-            vehicle.level().getEntities(
-                EntityTypeTest.forClass(Entity::class.java),
-                vehicle.boundingBox.move(vec3)
-            ) { entity ->
-                entity !== vehicle
-                        && entity !== vehicle.getFirstPassenger()
-                        && entity.vehicle == null
-            }
+        if (vehicle.level().isClientSide || vehicle.isRemoved || vehicle.isPassenger || !vehicle.canCrushEntities()) return
+        val frame = VehicleImpact.capture(vehicle, VehiclePhysics.worldMotion(vehicle))
+        val candidates = vehicle.level().getEntities(vehicle, frame.bounds) {
+            it.isAlive && !it.isPassenger && !it.isPassengerOfSameVehicle(vehicle)
         }
-
-        if (candidates.isEmpty()) return
-
-        // Narrow-phase filter: build result list without stream allocation.
-        // Pre-size to candidate count — the real result is almost always smaller.
-        val entities = ArrayList<Entity>(candidates.size)
         for (entity in candidates) {
-            if (!entity.isAlive) continue
-            // OBB 黑名单里的实体完全无视载具 OBB：既不被顶起/支撑，也不受 OBB 撞击与推挤。
-            // AABB 载具仍走原有包围盒碰撞逻辑，不受此名单影响。
             if (!vehicle.enableAABB() && VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) continue
 
             val type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type)
@@ -291,11 +246,6 @@ object VehicleMotionUtils {
             val f: Double
             val f1: Double
 
-            val v0 = VehicleDeckCarry.relativeImpact(vehicle, entity) ?: vec3.subtract(entity.deltaMovement)
-            if (v0.angleTo(vehicle.position().vectorTo(entity.position())) > 90) continue
-
-            if (vehicle.deltaMovement.lengthSqr() < 0.09) return
-
             if (entity is VehicleEntity) {
                 f = Mth.clamp((entity.mass / vehicle.mass).toDouble(), 0.25, 4.0)
                 f1 = Mth.clamp((vehicle.mass / entity.mass).toDouble(), 0.25, 4.0)
@@ -304,11 +254,14 @@ object VehicleMotionUtils {
                 f1 = Mth.clamp(thisSize / entitySize, 0.25, 4.0)
             }
 
-            val length = v0.length().toFloat()
-            var velAdd = v0.normalize().scale(0.8 * length)
-
-            if (length <= 0.3) continue
-
+            // The faster approaching part is the striker, independent of entity tick order.
+            val targetScale = when {
+                entity !is VehicleEntity || hit.firstApproach > hit.secondApproach -> 60.0
+                hit.firstApproach < hit.secondApproach -> 40.0
+                else -> 50.0
+            }
+            val excess = hit.speed - VehicleImpact.MIN_SPEED
+            val damage = excess * excess
             vehicle.level().playSound(
                 null, vehicle, ModSounds.VEHICLE_STRIKE.get(), vehicle.soundSource, 1f, 1f
             )
@@ -316,14 +269,14 @@ object VehicleMotionUtils {
             if (entity is LivingEntity) {
                 val registryAccess = vehicle.level().registryAccess()
                 val attacker = vehicle.getFirstPassenger() ?: vehicle
-                val source = if (isCrushingImpact(vehicle, entity)) {
+                val source = if (isCrushingImpact(vehicle, entity, impact)) {
                     ModDamageTypes.causeVehicleCrushDamage(registryAccess, vehicle, attacker)
                 } else {
                     ModDamageTypes.causeVehicleStrikeDamage(registryAccess, vehicle, attacker)
                 }
                 entity.forceHurt(
                     source,
-                    (f1 * 80 * (Mth.abs(length) - 0.3) * (Mth.abs(length) - 0.3)).toFloat()
+                    (f1 * 80 * damage).toFloat()
                 )
             } else {
                 entity.hurt(
@@ -331,11 +284,12 @@ object VehicleMotionUtils {
                         vehicle.level().registryAccess(), vehicle,
                         vehicle.getFirstPassenger() ?: vehicle
                     ),
-                    (f1 * 60 * (Mth.abs(length) - 0.3) * (Mth.abs(length) - 0.3)).toFloat()
+                    (f1 * targetScale * damage).toFloat()
                 )
             }
 
-            if (entity !is TargetEntity) {
+            val velAdd = impact.scale(0.8)
+            if (entity !is TargetEntity && !VehiclePhysics.isManaged(vehicle)) {
                 vehicle.pushNew(-0.3f * f * velAdd.x, -0.3f * f * velAdd.y, -0.3f * f * velAdd.z)
             }
 
@@ -345,42 +299,13 @@ object VehicleMotionUtils {
                         vehicle.level().registryAccess(), entity,
                         entity.getFirstPassenger() ?: entity
                     ),
-                    (f * 40 * (Mth.abs(length) - 0.3) * (Mth.abs(length) - 0.3)).toFloat()
+                    (f * (100.0 - targetScale) * damage).toFloat()
                 )
 
-                if (!vehicle.enableAABB() && vehicle.isInObb(entity, Vec3.ZERO)) {
-                    var thisPos = vehicle.position()
-                    var otherPos = entity.position()
-
-                    for (obb in vehicle.getOBBs()) {
-                        if (!entity.enableAABB()) {
-                            for (obb2 in entity.getOBBs()) {
-                                if (OBB.isColliding(obb, obb2)) {
-                                    thisPos = OBB.vector3dToVec3(obb.center)
-                                    otherPos = OBB.vector3dToVec3(obb2.center)
-                                }
-                            }
-                        } else {
-                            if (OBB.isColliding(obb, entity.boundingBox)) {
-                                thisPos = OBB.vector3dToVec3(obb.center)
-                            }
-                        }
-                    }
-
-                    val toVec = thisPos
-                        .add(Vec3(1.0, 1.0, 1.0).scale((vehicle.getRandom().nextFloat() * 0.01f + 1f).toDouble()))
-                        .vectorTo(otherPos)
-                    velAdd = toVec.normalize().scale(
-                        Math.max(thisPos.distanceTo(otherPos), 0.0) * 0.01
-                    )
-                    vehicle.pushNew(-f * velAdd.x, -f * velAdd.y, -f * velAdd.z)
-                }
-
-                val vec31 = vehicle.deltaMovement.normalize().scale(velAdd.length())
-                entity.pushNew(f1 * vec31.x, f1 * vec31.y, f1 * vec31.z)
+                // Bullet already resolves rigid-body impulses.
+                if (!VehiclePhysics.isManaged(entity)) entity.pushNew(f1 * velAdd.x, f1 * velAdd.y, f1 * velAdd.z)
             } else {
-                val vec31 = vehicle.deltaMovement.normalize().scale(velAdd.length())
-                entity.push(f1 * vec31.x, f1 * vec31.y, f1 * vec31.z)
+                entity.push(f1 * velAdd.x, f1 * velAdd.y, f1 * velAdd.z)
             }
         }
     }
@@ -440,65 +365,7 @@ object VehicleMotionUtils {
      * @param vehicle 载具
      */
     @JvmStatic
-    fun collideBlocks(vehicle: VehicleEntity) {
-        if (!VehicleConfig.COLLISION_DESTROY_SOFT_BLOCKS.get()
-            && !VehicleConfig.COLLISION_DESTROY_NORMAL_BLOCKS.get()
-            && !VehicleConfig.COLLISION_DESTROY_HARD_BLOCKS.get()
-            && !VehicleConfig.COLLISION_DESTROY_BLOCKS_BEASTLY.get()
-        ) return
-
-        val collisionLevel = vehicle.computed().collisionLevel
-        val limits = collisionLevel.powerLimits
-
-        val power = vehicle.power
-        val motion = vehicle.deltaMovement.horizontalDistance()
-
-        val flags = booleanArrayOf(
-            VehicleConfig.COLLISION_DESTROY_SOFT_BLOCKS.get() && collisionLevel.level >= 1,
-            VehicleConfig.COLLISION_DESTROY_NORMAL_BLOCKS.get() && collisionLevel.level >= 2,
-            VehicleConfig.COLLISION_DESTROY_HARD_BLOCKS.get() && collisionLevel.level >= 3,
-            VehicleConfig.COLLISION_DESTROY_BLOCKS_BEASTLY.get() && collisionLevel.level >= 4
-        )
-
-        var i = 0
-        while (i < flags.size && i < limits.size) {
-            val limit = limits[i]
-            flags[i] =
-                flags[i] and if (limit.equals) power >= limit.power || motion >= limit.motion else power > limit.power || motion > limit.motion
-            i++
-        }
-
-        if (!vehicle.enableAABB()) {
-            val aabb = vehicle.boundingBox.inflate(0.25, 0.0, 0.25).move(vehicle.deltaMovement)
-                .move(0.0, 0.5, 0.0)
-            BlockPos.betweenClosedStream(aabb).forEach { pos ->
-                val state = vehicle.level().getBlockState(pos)
-                if (vehicle.isInObb(pos, vehicle.deltaMovement)) {
-                    if ((flags[0] && state.`is`(ModTags.Blocks.SOFT_COLLISION)) ||
-                        (flags[1] && state.`is`(ModTags.Blocks.NORMAL_COLLISION)) ||
-                        (flags[2] && state.`is`(ModTags.Blocks.HARD_COLLISION)) ||
-                        (flags[3] && (state.block.defaultDestroyTime() > 0 || state.block
-                            .defaultDestroyTime() <= 4))
-                    ) {
-                        vehicle.level().destroyBlock(pos, true)
-                    }
-                }
-            }
-        }
-
-        val aabb = vehicle.boundingBox.inflate(0.25, 0.0, 0.25).move(vehicle.deltaMovement).move(0.0, 0.5, 0.0)
-        BlockPos.betweenClosedStream(aabb).forEach { pos ->
-            val state = vehicle.level().getBlockState(pos)
-            if ((flags[0] && state.`is`(ModTags.Blocks.SOFT_COLLISION)) ||
-                (flags[1] && state.`is`(ModTags.Blocks.NORMAL_COLLISION)) ||
-                (flags[2] && state.`is`(ModTags.Blocks.HARD_COLLISION)) ||
-                (flags[3] && (state.block.defaultDestroyTime() > 0 || state.block
-                    .defaultDestroyTime() <= 4))
-            ) {
-                vehicle.level().destroyBlock(pos, true)
-            }
-        }
-    }
+    fun collideBlocks(vehicle: VehicleEntity) = VehicleBlockCollision.collide(vehicle)
 
     /**
      * Decelerates the vehicle when driving over dragon teeth obstacles.
