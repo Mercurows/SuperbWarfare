@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.data.DeserializeFromString
 import com.atsuishio.superbwarfare.data.StringInstanceBuilder
 import com.atsuishio.superbwarfare.data.StringOrObjectFactory
+import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.script.ScriptManager
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -300,7 +301,7 @@ class DamageModify : DeserializeFromString {
 
         return when (type) {
             ModifyType.IMMUNITY -> 0F
-            ModifyType.REDUCE -> max(damage - value, 0f)
+            ModifyType.REDUCE -> reduceDamage(damage, value, (source as? ModDamageTypes.DamageMessages)?.scrape ?: 0f)
             ModifyType.MULTIPLY -> damage * value
             ModifyType.CUSTOM -> {
                 if (this.modifyFunction == null) damage
@@ -313,6 +314,10 @@ class DamageModify : DeserializeFromString {
     }
 
     companion object {
+        // Continuous wear survives flat armor. Never undo an earlier multiplier or immunity.
+        internal fun reduceDamage(damage: Float, reduction: Float, scrape: Float) =
+            max(damage - reduction, minOf(damage, scrape).coerceAtLeast(0f))
+
         private val MODIFY_PATTERN: Pattern =
             Pattern.compile("^(?<prefix>(@#|#|@)?)(?<id>\\w+(:\\w+)?)\\s*(?<operator>[-*+]?)\\s*(?<value>([+-]?\\d+(\\.\\d*)?)?)$")
     }

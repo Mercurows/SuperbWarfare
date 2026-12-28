@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.physics
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.jme3.math.Vector3f
 import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
 
@@ -31,9 +32,25 @@ internal class TerrainImpacts {
 
     private val wall = AtomicReference<Hit?>()
     private val landing = AtomicReference<Hit?>()
+    private val scrape = AtomicReference(0f)
+    private var nextScrapeTick = 0
 
-    fun observe(velocityMps: Vec3, normal: Vector3f, distance: Float, aircraft: Boolean) {
+    fun observe(velocityMps: Vec3, normal: Vector3f, distance: Float, aircraft: Boolean,
+                helicopterHull: Quaternionf? = null) {
         if (!distance.isFinite() || distance > SmoothTerrainContactMath.WHEEL_SUPPORT_MAX_DISTANCE) return
+        // Sliding can have zero closing speed. Check only the helicopter fuselage against
+        // supporting terrain, before filtering out contacts parallel to the ground.
+        if (helicopterHull != null && normal.y >= SmoothTerrainContactMath.CLIMB_SUPPORT_NORMAL_Y) {
+            val up = helicopterHull.rotate(Vec3(0.0, 1.0, 0.0))
+            val ground = normal.minecraft().normalize()
+            if (up.dot(ground) <= 0.5) { // tipped at least 60 degrees relative to the surface
+                val sliding = velocityMps.cross(ground).length()
+                if (sliding.isFinite() && sliding > 1.0) {
+                    val damage = (0.15 * (sliding - 1.0)).toFloat()
+                    scrape.getAndUpdate { maxOf(it, damage) }
+                }
+            }
+        }
         // Contact normals point from terrain toward the body. Only classify an incoming
         // contact here. Damage uses the entire hull's linear speed, never wheel or bone speed.
         val vertical = abs(normal.y) >= SmoothTerrainContactMath.CLIMB_SUPPORT_NORMAL_Y
@@ -54,6 +71,14 @@ internal class TerrainImpacts {
             val previous = old?.damage(false, 0f) ?: -1f
             if (old == null || damage > previous || damage == previous && speed > old.speed) hit else old
         }
+    }
+
+    /** At most one scrape per half second. Never defer a contact after leaving the ground. */
+    fun drainScrape(tick: Int): Float {
+        val damage = scrape.getAndSet(0f)
+        if (damage <= 0f || tick < nextScrapeTick) return 0f
+        nextScrapeTick = tick + 10
+        return damage
     }
 
     /** Consume even during cooldown so an old impact cannot be replayed later. */

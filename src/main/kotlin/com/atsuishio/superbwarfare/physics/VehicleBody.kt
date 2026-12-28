@@ -19,6 +19,7 @@ import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleBlockCollision
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
+import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.ground.GroundRunningSound
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.atsuishio.superbwarfare.physics.terrain.passThroughBlock
@@ -339,6 +340,7 @@ internal class VehicleBody private constructor(
                 }
                 // Observe contacts after wheel/terrain corrections. Deck support is resolved after the solve.
                 for ((index, body) in built.attachOrderBodies.withIndex()) {
+                    val helicopterHull = body === built.hull && airModule?.plan?.airSpec?.kind == AirCraftKind.HELICOPTER
                     val normal = Vector3f()
                     val terrainPoint = Vector3f()
                     subscriptions += body.onCollideProcessed { event ->
@@ -348,7 +350,8 @@ internal class VehicleBody private constructor(
                             built.contacts.observe(index, n, point.distance)
                             if (entity != null && (event.o2.collisionGroup and CollisionGroups.TERRAIN) != 0) {
                                 // sample still holds the velocity from before this solve.
-                                terrainImpacts.observe(sample.linearVelocity, n, point.distance, airModule != null)
+                                terrainImpacts.observe(sample.linearVelocity, n, point.distance, airModule != null,
+                                    if (helicopterHull) sample.rotation else null)
                                 if (blockContacts.enabled && point.distance <= 0.01f) {
                                     blockContacts.observe(sample.linearVelocity, n, event.o2Point.getPositionWorld(terrainPoint))
                                 }

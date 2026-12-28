@@ -181,8 +181,10 @@ object ModDamageTypes {
     }
 
     @JvmStatic
-    fun causeVehicleStrikeDamage(registryAccess: RegistryAccess, directEntity: Entity?, attacker: Entity?): DamageSource {
+    @JvmOverloads
+    fun causeVehicleStrikeDamage(registryAccess: RegistryAccess, directEntity: Entity?, attacker: Entity?, scrape: Float = 0f): DamageSource {
         return DamageMessages(registryAccess.registry(Registries.DAMAGE_TYPE).get().getHolderOrThrow(VEHICLE_STRIKE), directEntity, attacker)
+            .also { it.scrape = scrape }
     }
 
     /** 载具车底空间不足时的碾压伤害（与载具重量成正比）。 */
@@ -235,7 +237,8 @@ object ModDamageTypes {
         return ResourceKey.create(Registries.DAMAGE_TYPE, Mod.loc(name))
     }
 
-    private class DamageMessages : DamageSource {
+    internal class DamageMessages : DamageSource {
+        var scrape = 0f
         constructor(typeReference: Holder.Reference<DamageType>) : super(typeReference)
 
         constructor(typeReference: Holder.Reference<DamageType>, entity: Entity?) : super(typeReference, entity)

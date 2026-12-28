@@ -358,7 +358,7 @@
     "superbwarfare:projectile_hit * 0.8",
     "superbwarfare:grapeshot_hit * 0.75",
     "#superbwarfare:projectile * 0.16",
-    "superbwarfare:vehicle_strike * 20",
+    "superbwarfare:vehicle_strike * 12",
     "superbwarfare:laser * 0.4",
     "@superbwarfare:cannon_shell * 2",
     "@superbwarfare:small_cannon_shell * 0.45",
