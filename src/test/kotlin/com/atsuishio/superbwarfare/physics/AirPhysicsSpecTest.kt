@@ -523,9 +523,34 @@ class AirPhysicsSpecTest {
     }
 
     @Test
+    fun airSheepBasketContributesMassWithoutFixedCollider() {
+        val raw = Json.parseToJsonElement(
+            File("src/main/resources/data/superbwarfare/sbw/vehicles/air_sheep.json").readText()
+        ).jsonObject
+        val model = wheelSkeleton("air_sheep")
+        val boxes = raw.getValue("OBB").jsonArray.flatMap { entry ->
+            val bone = entry.jsonObject.getValue("Bone").jsonPrimitive.content
+            val kg = entry.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() * 1000
+            val moving = model.isDescendantOf(bone, setOf("move_basket"))
+            model.bindCubes(bone)!!.map { AnimatedHull.posedBox(it)!! }.withMassKg(kg, animated = moving)
+        }
+        val plan = requireNotNull(NativeAirPlan.build(
+            profile = AirPhysicsPolicy.profileFor("superbwarfare:air_sheep", 0.6f)!!,
+            engineType = EngineType.AIRSHIP,
+            engineInfo = raw.getValue("EngineInfo").jsonObject,
+            hullBoxes = boxes, fallbackHalfWidth = 1.5, fallbackHeight = 5.25,
+        ))
+        assertEquals(600f, plan.hull.massKg, 0.001f)
+        assertEquals(100.0, plan.hull.massBoxes.single { it.animated }.massKg, 1e-6)
+        assertEquals(500.0, plan.hull.boxes.sumOf { it.massKg }, 1e-6)
+        assertFalse(plan.hull.boxes.any { it.animated })
+        assertEquals(0.0, plan.hull.massCenter.y + plan.hullBottomOffsetFromComM, 1e-6)
+    }
+
+    @Test
     fun `native air plan resolves all three airships from real json specs`() {
         val cases = listOf(
-            Triple("air_sheep", 50f, 0.5),
+            Triple("air_sheep", 600f, 0.5),
             Triple("kirov", 400_000f, 3.5),
             Triple("happiest_ghast", 4_000f, 1.0),
         )
@@ -574,7 +599,7 @@ class AirPhysicsSpecTest {
     @Test
     fun `empty airships auto hold their authored float height from physics velocity`() {
         val cases = listOf(
-            Triple("air_sheep", 50f, 0.5),
+            Triple("air_sheep", 600f, 0.5),
             Triple("kirov", 400_000f, 3.5),
             Triple("happiest_ghast", 4_000f, 1.0),
         )

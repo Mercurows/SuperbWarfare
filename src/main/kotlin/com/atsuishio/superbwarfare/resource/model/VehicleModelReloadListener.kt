@@ -74,6 +74,16 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
         return PATTERNS + "^${Regex.escape(recoilBone)}$"
     }
 
+    // Keep physical pivots even when no animation clip names them. Otherwise the baker
+    // folds the entire rigid section into its parent while gameplay retains the full tree.
+    internal fun physicalBonePatterns(id: ResourceLocation?): Set<String> {
+        val settings = id?.let { VehiclePhysicsRegistry.settingsFor(it.toString()) } ?: return emptySet()
+        return buildSet {
+            for (body in settings.bodies) add(Pattern.quote(body.bone))
+            settings.staticTurret.recoil?.let { add(Pattern.quote(it.recoilBone)) }
+        }
+    }
+
     override fun apply(
         map: Map<ResourceLocation, BedrockModelPOJO>,
         resourceManager: ResourceManager,
@@ -88,12 +98,11 @@ object VehicleModelReloadListener : BasicModelReloadListener("vehicle") {
             val animPath = id?.let { i -> this.animPathToIds.entries.firstOrNull { it.value == i }?.key }
             val anim = animPath?.let { this.animFiles[it] }
             val preserved = preservedBones(id?.let(::trackedDefinition)) + getAttachmentMarkerPatterns(pojo)
-            val slide = id?.let { VehiclePhysicsRegistry.settingsFor(it.toString()).staticTurret.recoil }
             val options = if (anim != null) {
                 BakerOptions.ofAnimationFile(anim)
             } else {
                 BakerOptions.defaults()
-            }.withPreservedBoneRegexes(if (slide == null) preserved else preserved + "^${Regex.escape(slide.recoilBone)}$")
+            }.withPreservedBoneRegexes(preserved + physicalBonePatterns(id))
 
             this.models[location] = BakedBedrockModel.bake(pojo, options)
         }

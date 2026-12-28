@@ -664,8 +664,31 @@ object VehiclePhysics {
             barrelBoxMap[prep.runtime.def.id] = ArrayList()
         }
 
+        val links = try {
+            data.physics.orderedJoints()
+        } catch (error: IllegalArgumentException) {
+            Mod.LOGGER.error("[SBW physics] {} invalid chassis: {}", profile.vehicleId, error.message)
+            return null
+        }
+        val sectionsById = data.physics.bodies.associateBy { it.id }
+        val sectionBoxes = links.associate { it.child to arrayListOf<NativeHullBox>() }
         if (!collectBoxes(entity, turretPreps.map { it.runtime }, hullBoxes, turretBoxMap, barrelBoxMap,
-                skipWheels = true)) return null
+                skipWheels = true, sectionBoxes = sectionBoxes)) return null
+        val sections = links.map { joint ->
+            val bone = sectionsById.getValue(joint.child).bone
+            val parent = sectionsById.getValue(joint.parent).bone
+            val candidates = data.physics.bodies.filter { it.id != joint.child }.map { it.bone }
+            if (entity.boneRuntime.closestBoneAncestor(bone, candidates) != parent ||
+                entity.boneRuntime.bindRotationData(bone)?.lengthSquared() != 0.0) {
+                Mod.LOGGER.error("[SBW physics] {} joint {} needs an unrotated pivot {} under {}", profile.vehicleId, joint.id, bone, parent)
+                return null
+            }
+            val p = entity.boneRuntime.bindPivotData(bone) ?: return null
+            val part = sectionBoxes.getValue(joint.child).jointPlan(data.obb, "Body:" + joint.child) ?: return null
+            // A common offset translates the mass-weighted average by that offset exactly once.
+            val adjusted = NativeHullPlan.fromBindBoxes(part.boxes, data.physics.hullOffset()) ?: return null
+            ChassisSection(joint, org.joml.Vector3d(p.x, p.y, p.z), adjusted)
+        }
         if (hullBoxes.isEmpty()) {
             // 无显式 OBB 的轮式载具（如载具组装台）：回退至 Physics.FallbackHullSize/Center 或实体兜底盒。
             val entityFallback = entity.getFallbackHullBox()
@@ -740,6 +763,8 @@ object VehiclePhysics {
         }
         val indexedMasses = data.obb.wheelMassesKg()
         val wheeledPlan = NativeWheeledPlan.build(
+            sections = sections,
+            wheelOwner = entity::wheelChassisOwner,
             profile = profile,
             hullBoxes = hull.boxes,
             wheelStations = layout.stations,
@@ -786,7 +811,18 @@ object VehiclePhysics {
                 turretReachM = turretReach,
                 barrelReachM = barrelReach,
             )
-            val parentHullPlan = shape.prep.parentTurretId?.let { turretHullPlansById[it] } ?: wheeledPlan.hull
+            val owner = entity.chassisOwner(turret.def.yawBone)
+            val parentTurret = shape.prep.parentTurretId?.let(entity::turretRuntime)
+            if (sections.isNotEmpty() && parentTurret != null && entity.chassisOwner(parentTurret.def.yawBone) != owner) {
+                Mod.LOGGER.error("[SBW physics] {} turret {} and its parent must share a chassis", profile.vehicleId, turret.def.id)
+                return null
+            }
+            if (turret.def.body.isNotBlank() && turret.def.body != owner) {
+                Mod.LOGGER.error("[SBW physics] {} turret {} does not belong to {}", profile.vehicleId, turret.def.id, turret.def.body)
+                return null
+            }
+            val parentHullPlan = shape.prep.parentTurretId?.let { turretHullPlansById[it] }
+                ?: sections.firstOrNull { it.joint.child == owner }?.hull ?: wheeledPlan.hull
             val mountPlan = NativeTurretMountPlan.fromResolvedParts(
                 hull = parentHullPlan,
                 turret = shape.turretPlan,
@@ -826,6 +862,7 @@ object VehiclePhysics {
         barrels: Map<String, MutableList<NativeHullBox>> = emptyMap(),
         skipWheels: Boolean = false,
         skipSynced: Boolean = true,
+        sectionBoxes: Map<String, MutableList<NativeHullBox>> = emptyMap(),
     ): Boolean {
         val data = entity.computed()
         val synced = data.syncedBones.filter { it.isNotBlank() }
@@ -834,7 +871,9 @@ object VehiclePhysics {
             if (info.isBodyReference || key?.startsWith("Wheel:") == true) continue
             if (skipWheels && (info.part == OBB.Part.WHEEL_LEFT || info.part == OBB.Part.WHEEL_RIGHT)) continue
             val bone = info.bone?.takeIf { it.isNotBlank() }
-            if (skipSynced && bone != null && synced.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, synced)) {
+            val moving = skipSynced && bone != null && entity.movingHullBones.isNotEmpty() &&
+                entity.boneRuntime.isBoneUnder(bone, entity.movingHullBones)
+            if (!moving && skipSynced && bone != null && synced.isNotEmpty() && entity.boneRuntime.isBoneUnder(bone, synced)) {
                 // AnimatedHull owns these children. Never leave a second collider at the bind pose.
                 if (info.mass > 0.0) {
                     Mod.LOGGER.error("[SBW physics] {} OBB[{}] {} excluded by SyncedBones has positive Mass", entity.type, index, bone)
@@ -855,6 +894,11 @@ object VehiclePhysics {
                 (mount != null && under(mount.def.yawBone))
             val target = when {
                 key == "Hull" -> hull
+                key?.startsWith("Body:") == true -> {
+                    val id = key.substringAfter(':')
+                    if (bone != null && entity.chassisOwner(bone) != id) return false
+                    sectionBoxes[id] ?: return false
+                }
                 key?.startsWith("Turret:") == true -> turrets[key.substringAfter(':')] ?: return false
                 key?.startsWith("Barrel:") == true -> barrels[key.substringAfter(':')] ?: return false
                 key != null -> return false
@@ -865,7 +909,7 @@ object VehiclePhysics {
             val boxes = if (bone != null) bindBoxes(entity, bone) else {
                 val half = info.size
                 var pos = info.position
-                if (mount != null && target !== hull) {
+                if (mount != null && target !== hull && key?.startsWith("Body:") != true) {
                     pos = pos.add(mount.pivot)
                     if (target === barrels[mount.def.id]) pos = pos.add(mount.barrelPos ?: Vec3.ZERO)
                 }
@@ -882,7 +926,11 @@ object VehiclePhysics {
                 Mod.LOGGER.error("[SBW physics] {} OBB[{}] missing geometry for {}", entity.type, index, bone)
                 return false
             }
-            target.addAll(boxes.withMassKg(info.mass * 1000.0))
+            if (sectionBoxes.isNotEmpty() && target === hull && bone != null && entity.chassisOwner(bone) != "Hull") {
+                Mod.LOGGER.error("[SBW physics] {} OBB[{}] {} requires MassBody Body:{}", entity.type, index, bone, entity.chassisOwner(bone))
+                return false
+            }
+            target.addAll(boxes.withMassKg(info.mass * 1000.0, animated = moving))
         }
         return true
     }
@@ -1223,6 +1271,10 @@ object VehiclePhysics {
      */
     fun articulationState(entity: Entity, turretId: String, partialTick: Float = 1f): ArticulationRenderState? {
         if (entity !is VehicleEntity || !usesPhysicalTurret(entity, turretId)) return null
+        if (entity.computed().physics.joints.isNotEmpty()) {
+            // The mount and its chassis must be sampled from the same physics frame.
+            renderState(entity, partialTick).mounts[turretId]?.let { return it }
+        }
         if (!entity.level().isClientSide) {
             val session = sessions[entity]
                 ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return null
@@ -1837,10 +1889,27 @@ object VehiclePhysics {
     fun save(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
         if (entity !is VehicleEntity || entity.level().isClientSide) return
         (sessions[entity]?.savedFlight() ?: entity.pendingFlight)?.write(tag)
+        val rotations = sessions[entity]?.publishedSnapshot?.render?.chassis ?: entity.pendingChassis
+        if (rotations.isNotEmpty()) {
+            val saved = net.minecraft.nbt.CompoundTag()
+            for ((id, q) in rotations) if (q.finite()) {
+                saved.putIntArray(id, intArrayOf(q.x.toBits(), q.y.toBits(), q.z.toBits(), q.w.toBits()))
+            }
+            tag.put("ChassisRotations", saved)
+        }
     }
 
     fun load(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
         if (entity !is VehicleEntity || entity.level().isClientSide) return
+        val saved = tag.getCompound("ChassisRotations")
+        entity.pendingChassis = buildMap {
+            for (joint in entity.computed().physics.joints) {
+                val raw = saved.getIntArray(joint.child)
+                if (raw.size != 4) continue
+                val q = ChassisRotation(Float.fromBits(raw[0]), Float.fromBits(raw[1]), Float.fromBits(raw[2]), Float.fromBits(raw[3]))
+                if (q.finite()) put(joint.child, q)
+            }
+        }
         entity.pendingFlight = SavedFlight.read(tag) ?: when (entity.computed().engineType) {
             EngineType.HELICOPTER -> SavedFlight.legacy(tag, AirCraftKind.HELICOPTER)
             EngineType.AIRCRAFT, EngineType.TOM6 -> SavedFlight.legacy(tag, AirCraftKind.FIXED_WING)
@@ -1875,7 +1944,10 @@ object VehiclePhysics {
         if (entity is VehicleEntity && !entity.level().isClientSide) entity.physicsRegistrationCancelled = false
         val body = sessions.remove(entity) ?: return
         // 区块卸载可能先关闭引擎再序列化实体。
-        if (entity is VehicleEntity) body.savedFlight()?.let { entity.pendingFlight = it }
+        if (entity is VehicleEntity) {
+            body.savedFlight()?.let { entity.pendingFlight = it }
+            body.publishedSnapshot?.render?.let { entity.pendingChassis = it.chassis }
+        }
         body.close()
         NeoForge.EVENT_BUS.post(VehiclePhysicsEvent.RemoveBody(entity))
     }

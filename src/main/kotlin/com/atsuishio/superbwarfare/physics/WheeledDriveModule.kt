@@ -46,11 +46,33 @@ internal class WheeledDriveModule(
     val plan: NativeWheeledPlan,
     val stepHeightM: Float,
     private val totalVehicleMassKg: Float,
+    private val chassis: ChassisJointModule? = null,
 ) : GroundDriveModule {
     override val deckSupport = VehicleDeckSupport()
     @Volatile override var underTow = false
 
+    private class WheelFrame(val owner: PhysicsRigidBody, val center: Vector3d) {
+        val position = Vec3d()
+        val rotation = Quatd()
+        val orientation = Quaterniond()
+        val forward = Vector3d()
+        val left = Vector3d()
+        val up = Vector3d()
+
+        fun sample() {
+            owner.getPhysicsLocationDp(position)
+            owner.getPhysicsRotationDp(rotation)
+            orientation.set(rotation.x, rotation.y, rotation.z, rotation.w).normalize()
+            orientation.transform(forward.set(0.0, 0.0, 1.0))
+            orientation.transform(left.set(1.0, 0.0, 0.0))
+            orientation.transform(up.set(0.0, 1.0, 0.0))
+        }
+    }
+
+    private val frames = mutableMapOf<String, WheelFrame>()
+
     private data class WheelRig(
+        val frame: WheelFrame,
         val plan: NativeWheelPlan,
         val body: PhysicsRigidBody,
         val joint: New6Dof,
@@ -163,22 +185,27 @@ internal class WheeledDriveModule(
             ccdSweptSphereRadius = CCD_SWEPT_SPHERE_RADIUS,
         )
         val builtRigs = plan.wheels.map { wheelPlan ->
+            val start = chassis?.frame(wheelPlan.chassisId)
             val wheelBody = NativeBodyBuilder.buildCylinderWheelBody(
                 name = "sbw_${tag}_${wheelPlan.name}",
                 wheelPlan = wheelPlan,
                 host = host,
                 tuning = wheelTuning,
-                initialRootPosition = initialRootPosition,
-                initialRootRotation = initialRootRotation,
+                initialRootPosition = start?.position ?: initialRootPosition,
+                initialRootRotation = start?.rotation ?: initialRootRotation,
             )
             // Local X follows the steered axle; equal Y/Z components prevent grip oscillating as the tyre spins.
             wheelBody.setAnisotropicFriction(Vector3f(1.35f, 1f, 1f), AfMode.basic)
-            val joint = buildWheelJoint(hull, hullPlan, wheelBody, wheelPlan)
+            val parent = chassis?.plan(wheelPlan.chassisId, hullPlan) ?: hullPlan
+            val frame = frames.getOrPut(wheelPlan.chassisId) {
+                WheelFrame(chassis?.body(wheelPlan.chassisId) ?: hull, parent.massCenter)
+            }
+            val joint = buildWheelJoint(frame.owner, parent, wheelBody, wheelPlan)
             val terrainContact = SmoothTerrainContact.forWheel(
                 radiusM = wheelPlan.radiusM,
                 stepHeightM = stepHeightM,
             )
-            WheelRig(wheelPlan, wheelBody, joint, terrainContact)
+            WheelRig(frame, wheelPlan, wheelBody, joint, terrainContact)
         }
         rigs = builtRigs
         // 车体同步挂载懒判定 `GROUND` 模式地形接触：
@@ -275,6 +302,7 @@ internal class WheeledDriveModule(
 
     override fun onDetachedOnPhysicsThread() {
         rigs = emptyList()
+        frames.clear()
         hullTerrainContact = null
         rampProbe = null
     }
@@ -335,20 +363,20 @@ internal class WheeledDriveModule(
     ) {
         val activeRigs = rigs
         if (activeRigs.isEmpty()) return
-        val hullLoc = hull.getPhysicsLocationDp(Vec3d())
-        val hullRotDp = hull.getPhysicsRotationDp(Quatd())
-        val hullRot = hullRotDp.toJoml()
-        val hullUp = rotateVector(hullRot, 0.0, 1.0, 0.0)
-        val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
-        val left = rotateVector(hullRot, 1.0, 0.0, 0.0)
-        val hullCom = hullPlan.massCenter
-
+        frames.values.forEach { it.sample() }
         val wheelStates = ArrayList<WheelRenderState>(activeRigs.size)
         var rolling = 0.0
         var groundSlip = 0f
         var contactCount = 0
         for (i in activeRigs.indices) {
             val rig = activeRigs[i]
+            val hullLoc = rig.frame.position
+            val hullRotDp = rig.frame.rotation
+            val hullRot = rig.frame.orientation
+            val hullUp = rig.frame.up
+            val forward = rig.frame.forward
+            val left = rig.frame.left
+            val hullCom = rig.frame.center
             rig.terrainContact.flushStepObservation()
             val wheelLoc = rig.body.getPhysicsLocationDp(Vec3d())
             val wheelRotDp = rig.body.getPhysicsRotationDp(Quatd())
@@ -546,11 +574,12 @@ internal class WheeledDriveModule(
         val forward = rotateVector(hullRot, 0.0, 0.0, 1.0)
         val forwardSpeedMps = hullLinVel.x * forward.x + hullLinVel.y * forward.y + hullLinVel.z * forward.z
         val axle = rotateVector(hullRot, 1.0, 0.0, 0.0)
+        frames.values.forEach { it.sample() }
         contacts.clear()
         for ((i, rig) in activeRigs.withIndex()) {
             val w = rig.plan
             contacts.sample(i, rig.body, rig.terrainContact, w.driven, w.staticLoadN, w.suspension,
-                lastWheelTravelM[i], w.radiusM, forward, axle, waterState.floatSupport)
+                lastWheelTravelM[i], w.radiusM, rig.frame.forward, rig.frame.left, waterState.floatSupport)
         }
         val headYaw = chairHeadYaw
         val brakeCmd = requestedBrake
@@ -599,7 +628,8 @@ internal class WheeledDriveModule(
         for (rig in activeRigs) {
             if (!rig.plan.driven) continue
             val w = deckSupport.relativeAngular(rig.body, Vec3d())
-            val tread = (w.x * axle.x + w.y * axle.y + w.z * axle.z) * rig.plan.radiusM
+            val axis = rig.frame.left
+            val tread = (w.x * axis.x + w.y * axis.y + w.z * axis.z) * rig.plan.radiusM
             if (tread.isFinite()) {
                 treadSum += tread
                 treadCount++
@@ -636,7 +666,8 @@ internal class WheeledDriveModule(
             corneringSteerLimit(abs(forwardSpeedMps), geom.baseM, LATERAL_ACCEL_LIMIT_MPS2)
         } else maxSteerRad
         val maxAllowedLead = min(maxSteerRad * speedAuthority, latLimit)
-        val leadSteerRad = if (gaze != null && geom != null) {
+        val articulation = chassis?.steer(steerCmd, forwardSpeedMps, maxAllowedLead / maxSteerRad)
+        val leadSteerRad = articulation ?: if (gaze != null && geom != null) {
             gaze.gazeSteer(turnRate, forwardSpeedMps, geom.baseM).coerceIn(-maxAllowedLead, maxAllowedLead)
         } else {
             val normalShare = 1.0 - abs(tablePivot) / (PI / 2)
@@ -651,7 +682,9 @@ internal class WheeledDriveModule(
         wheelsLocked = fullBrake
         val target = GroundRolling.motorTarget(forwardSpeedMps, output.targetSpeedMps, dtD, plan.driveConfig.acceleration)
 
-        if (activeDrive || activeBrake || abs(leadSteerRad) > 0.01 || turnRate != 0.0) {
+        val steeringActive = if (articulation == null) abs(leadSteerRad) > 0.01
+            else abs(steerCmd) > .01 && abs(forwardSpeedMps) > .10
+        if (activeDrive || activeBrake || steeringActive || turnRate != 0.0) {
             if (!hull.isActive) wakeAll()
         }
 
@@ -685,10 +718,10 @@ internal class WheeledDriveModule(
                 wheel.body.setAnisotropicFriction(frictionAxes, AfMode.basic)
             }
             if (wPlan.steerable) {
-                val wheelSteer = if (geom != null && abs(leadSteerRad) > 1.0e-5) {
-                    geom.wheelAngle(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
-                        .coerceIn(-maxSteerRad, maxSteerRad)
-                } else leadSteerRad
+                // The hub already inherits cab yaw. Only steer the tyre by its additional local angle.
+                val localLead = wPlan.localSteering(leadSteerRad, chassis?.rotations.orEmpty())
+                val wheelSteer = (geom?.wheelAngle(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), localLead)
+                    ?: localLead).coerceIn(-maxSteerRad, maxSteerRad)
                 wheel.joint.getRotationMotor(1).set(MotorParam.ServoTarget, (-wheelSteer).toFloat())
             }
 
@@ -729,7 +762,7 @@ internal class WheeledDriveModule(
                             geom.speedFactor(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
                                 .coerceIn(0.65, 1.35)
                         } else 1.0
-                        val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, forward)) / wPlan.radiusM
+                        val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, wheel.frame.forward)) / wPlan.radiusM
                         spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
                         spinMotor.set(MotorParam.MaxMotorForce, (netDriveForce * wPlan.radiusM).toFloat())
                     } else {
@@ -742,7 +775,7 @@ internal class WheeledDriveModule(
                         geom.speedFactor(WheelPlanPoint(wPlan.hubLocal.x, wPlan.hubLocal.z), leadSteerRad)
                             .coerceIn(0.65, 1.35)
                     } else 1.0
-                    val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, forward)) / wPlan.radiusM
+                    val wheelOmegaRadPerS = (target * diffScale + MovingPlatformCompat.rollingOffset(wheel.body, wheel.frame.forward)) / wPlan.radiusM
                     val safeTorque = contacts.driveN(i, output.driveForceN * longitudinalShare) * wPlan.radiusM
                     spinMotor.set(MotorParam.TargetVelocity, (-wheelOmegaRadPerS).toFloat())
                     spinMotor.set(MotorParam.MaxMotorForce, safeTorque.toFloat())
@@ -758,7 +791,7 @@ internal class WheeledDriveModule(
             }
         }
 
-        applyAntiRollTorque(hull, activeRigs, hullRot)
+        for (frame in frames.values) applyAntiRollTorque(frame, activeRigs)
         stepWheelChairExtras(hull, activeRigs, hullRot, contacts.groundedFraction > 0.0, wakeAll, turnTarget,
             forwardSpeedMps, dtD,
             if (gaze != null) requestedSteer else null)
@@ -839,9 +872,10 @@ internal class WheeledDriveModule(
         }
     }
 
-    private fun applyAntiRollTorque(hull: PhysicsRigidBody, activeRigs: List<WheelRig>, hullRot: Quaterniond) {
+    private fun applyAntiRollTorque(frame: WheelFrame, activeRigs: List<WheelRig>) {
+        val hull = frame.owner
         if (!hull.isActive) return
-        val wheelsByIndex = activeRigs.indices.groupBy { activeRigs[it].plan.index }
+        val wheelsByIndex = activeRigs.indices.filter { activeRigs[it].frame === frame }.groupBy { activeRigs[it].plan.index }
         var totalRollTorqueLocalZ = 0.0
         for ((_, pair) in wheelsByIndex) {
             if (pair.size != 2) continue
@@ -858,7 +892,7 @@ internal class WheeledDriveModule(
         if (abs(totalRollTorqueLocalZ) < 1.0) return
         val maxAntiRoll = maxOf(MAX_ANTI_ROLL_TORQUE_NM, totalVehicleMassKg.toDouble() * 6.0)
         val clamped = totalRollTorqueLocalZ.coerceIn(-maxAntiRoll, maxAntiRoll)
-        val forwardAxis = rotateVector(hullRot, 0.0, 0.0, 1.0)
+        val forwardAxis = frame.forward
         hull.applyTorque(
             Vector3f(
                 (forwardAxis.x * clamped).toFloat(),

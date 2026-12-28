@@ -326,7 +326,7 @@
     {
       "Bone": "obb_engine",
       "Part": "MainEngine",
-      "MassBody": "Hull",
+      "MassBody": "Body:cab",
       "Mass": 1.0802321976
     },
     {
@@ -352,7 +352,7 @@
     {
       "Bone": "obb_head",
       "Part": "Body",
-      "MassBody": "Hull",
+      "MassBody": "Body:cab",
       "Mass": 10.5502051642
     },
     {
@@ -374,6 +374,7 @@
   "Turrets": [
     {
       "Id": "main",
+      "Body": "Hull",
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [1.5, 1.5],
@@ -389,10 +390,24 @@
       "TurnSpeed": [45, 45],
       "BarrelPitchRange": [-20, 60],
       "MaxHealth": 60,
-      "Parent": "body"
+      "Body": "cab"
     }
   ],
   "Physics": {
+    "Bodies": [
+      { "Id": "Hull", "Bone": "root" },
+      { "Id": "cab", "Bone": "head_yaw" }
+    ],
+    "Joints": [
+      {
+        "Id": "center",
+        "Parent": "Hull",
+        "Child": "cab",
+        "WheelSteeringRatio": 0.35,
+        "Yaw": { "Mode": "Steering", "Range": [-25, 25], "RateDegPerSec": 25, "TorqueNm": 180000 },
+        "Roll": { "Mode": "Passive", "Range": [-12, 12], "TorqueNm": 1800 }
+      }
+    ],
     "CenterOfMassOffset": [0, -0.847392, -1.693984]
   }
 }

@@ -12,6 +12,8 @@ import net.minecraft.world.phys.Vec3
 
 @Serializable
 data class VehiclePhysicsSettings(
+    @SerialName("Bodies") val bodies: List<ChassisBody> = emptyList(),
+    @SerialName("Joints") val joints: List<ChassisJoint> = emptyList(),
     /** Ground obstacle height in metres. Defaults to 2.05 m, or 1.05 m for jumping carts. */
     @SerialName("StepHeightM") val stepHeightM: Float? = null,
     @SerialName("TrackFriction") val trackFriction: Float = 1.15f,

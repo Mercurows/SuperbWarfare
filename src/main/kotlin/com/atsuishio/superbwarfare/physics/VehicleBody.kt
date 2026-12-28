@@ -53,6 +53,7 @@ internal class VehicleBody private constructor(
     val amphibiousModule: AmphibiousBuoyancyModule?,
     val landingGearModule: LandingGearModule? = null,
     val turretModules: List<TurretMountModule>,
+    private val chassis: ChassisJointModule? = null,
     initialPosition: Vec3,
     initialRotation: Quaternionf,
 ) {
@@ -71,6 +72,7 @@ internal class VehicleBody private constructor(
     ) AnimatedHull.create(entity, hullPlan) else null
 
     private val modules: List<NativeAssemblyModule> = buildList(5 + turretModules.size) {
+        if (chassis != null) add(chassis)
         if (groundModule != null) add(groundModule)
         if (shipModule != null) add(shipModule)
         if (airModule != null) add(airModule)
@@ -502,13 +504,14 @@ internal class VehicleBody private constructor(
         val joints = ArrayList<PhysicsJoint>(modules.sumOf { it.extraJointCount })
         bodies += hull
         for (module in modules) {
+            val start = if (module is TurretMountModule) chassis?.frame(module.chassisId) else null
             val parts = module.constructOnServerThread(
                 tag = tag,
                 host = host,
                 hull = hull,
                 hullPlan = hullPlan,
-                initialRootPosition = initialRootPosition,
-                initialRootRotation = initialRootRotation,
+                initialRootPosition = start?.position ?: initialRootPosition,
+                initialRootRotation = start?.rotation ?: initialRootRotation,
             )
             bodies.addAll(parts.bodies)
             joints.addAll(parts.joints)
@@ -595,10 +598,11 @@ internal class VehicleBody private constructor(
             val joint = module.currentSample
             module.turretId to ArticulationRenderState(
                 joint.turretYawRad, joint.barrelPitchRad, joint.barrelRecoilM, joint.barrelRecoilVelMps,
+                recoilBone = module.recoilBone,
             )
         }
         val render = (renderStateSnapshot() ?: VehiclePhysicsRenderState(physicsFrame = frame))
-            .copy(grounded = root.grounded, skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
+            .copy(chassis = chassis?.rotations.orEmpty(), grounded = root.grounded, skidGain = groundModule?.contactMotion?.skidGain ?: 0f, massCenters = centers)
         publishedSnapshot = VehicleSnapshot(
             contactMotion = groundModule?.contactMotion,
             rigid = RigidState(
@@ -765,14 +769,23 @@ internal class VehicleBody private constructor(
             turretModules: List<TurretMountModule> = emptyList(),
             amphibiousPlan: NativeAmphibiousPlan? = null,
         ): VehicleBody {
-            val ground = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg)
+            val tuning = entity.computed().physics.hullTuning(wheeledHullTuning(wheeledPlan.hullFriction))
+            val chassis = wheeledPlan.sections.takeIf { it.isNotEmpty() }?.let {
+                ChassisJointModule(it, tuning, entity.pendingChassis)
+            }
+            if (chassis != null) for (module in turretModules) {
+                module.chassis = chassis
+                module.chassisId = entity.chassisOwner(entity.turretRuntime(module.turretId)?.def?.yawBone)
+            }
+            val ground = WheeledDriveModule(wheeledPlan, profile.stepHeightM, profile.massKg, chassis)
             return VehicleBody(
                 entity = entity,
                 ownedLevel = level,
                 vehicleId = profile.vehicleId,
                 massKg = profile.massKg,
                 hullPlan = wheeledPlan.hull,
-                hullTuning = entity.computed().physics.hullTuning(wheeledHullTuning(wheeledPlan.hullFriction)),
+                hullTuning = tuning,
+                chassis = chassis,
                 groundModule = ground,
                 shipModule = null,
                 airModule = null,

@@ -3,6 +3,9 @@ package com.atsuishio.superbwarfare.entity.vehicle
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
+import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.syncher.EntityDataAccessor
 import net.minecraft.network.syncher.EntityDataSerializers
@@ -18,9 +21,14 @@ import net.minecraft.world.item.DyeItem
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
+import org.joml.Quaternionf
+import org.joml.Vector3f
 
 open class AirSheepEntity(type: EntityType<AirSheepEntity>, world: Level) : VehicleEntity(type, world) {
     companion object {
+        private val BASKET_BONES = setOf("move_basket")
+        private val BASKET_OFFSET = SynchedEntityData.defineId(AirSheepEntity::class.java, EntityDataSerializers.VECTOR3)
+        private val BASKET_ROTATION = SynchedEntityData.defineId(AirSheepEntity::class.java, EntityDataSerializers.QUATERNION)
         @JvmField
         val COLOR_ID: EntityDataAccessor<Int> =
             SynchedEntityData.defineId(AirSheepEntity::class.java, EntityDataSerializers.INT)

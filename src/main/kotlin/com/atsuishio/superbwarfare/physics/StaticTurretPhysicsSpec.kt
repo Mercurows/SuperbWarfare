@@ -461,6 +461,8 @@ internal data class NativeHullBox(
     val halfExtents: Vector3d,
     val rotation: Quaterniond,
     val massKg: Double = 0.0,
+    /** Include the bind pose in mass properties, but let AnimatedHull supply the live collider. */
+    val animated: Boolean = false,
 ) {
     init {
         require(center.isFinite && halfExtents.isFinite && rotation.isFinite)

@@ -512,6 +512,11 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
     ) {
         val boneGroups = instance.boneGroups
         val suspension = physicsRender(entity, partialTicks)
+        for (body in entity.computed().physics.bodies) {
+            val rotation = suspension.chassis[body.id] ?: continue
+            val bone = instance.getBone(body.bone) ?: continue
+            bone.rotation.set(bone.definition().bindRotation()).mul(rotation.modelRotation())
+        }
         val leftSuspensionOffset = suspension.leftTravel * 16f
         val rightSuspensionOffset = suspension.rightTravel * 16f
         val trackedGear = suspension.tracked
@@ -542,8 +547,12 @@ open class GeoVehicleRenderer<T>(manager: EntityRendererProvider.Context) :
             val state = wheelState(side, id)
             // BoneState.y is relative to its parent. An absolute pivot adds the parent's height twice.
             bone.y = bone.definition().bindY() + (state?.suspensionTravel?.times(16f) ?: fallbackTravel)
-            val steering = if (!turn) 0f else state?.takeIf { it.steerable }?.steeringAngle
-                ?: Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot)
+            val steering = when {
+                !turn -> 0f
+                state?.steerable == true -> state.steeringAngle
+                entity.computed().physics.joints.any { it.yaw.mode == "Steering" } -> 0f
+                else -> Mth.lerp(partialTicks, entity.rudderRotO, entity.rudderRot)
+            }
             if (state != null) {
                 WheelBonePose.applyPhysical(bone.rotation, state.spin, steering)
             } else {
