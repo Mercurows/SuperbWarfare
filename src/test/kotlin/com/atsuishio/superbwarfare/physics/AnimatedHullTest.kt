@@ -9,7 +9,7 @@ import java.io.File
 
 class AnimatedHullTest {
     private fun model(id: String): VehicleSkeleton {
-        val root = File("src/main/resources/assets/superbwarfare")
+        val root = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare")
         fun read(path: String) = JsonParser.parseString(root.resolve(path).readText()).asJsonObject
         return VehicleSkeleton(read("models/bedrock/vehicle/$id.geo.json"),
             read("animations/bedrock/vehicle/$id.animation.json"))

@@ -82,7 +82,7 @@ class ChassisJointTest {
 
     @Test
     fun fh77WheelsAttachToCorrectBodiesAndSupportFullSprungMass() {
-        val root = File("src/main/resources")
+        val root = File(System.getProperty("sbw.projectDir", "."), "src/main/resources")
         fun read(path: String) = JsonParser.parseString(root.resolve(path).readText()).asJsonObject
         val data = read("data/superbwarfare/sbw/vehicles/fh_77bw.json")
         val model = VehicleSkeleton(read("assets/superbwarfare/models/bedrock/vehicle/fh_77bw.geo.json"), null)
@@ -98,7 +98,7 @@ class ChassisJointTest {
         val anchor = model.bindPivot("head_yaw")!!.mul(-1.0, 1.0, -1.0)
         val section = ChassisSection(settings.orderedJoints().single(), anchor, cab)
         val plan = NativeWheeledPlan.build(
-            profile = WheeledPhysicsProfile("superbwarfare:fh_77bw", 26000f),
+            profile = WheeledPhysicsProfile("superbwarfare:fh_77bw", 28000f),
             hullBoxes = boxes("Hull"), wheelStations = layout.stations, referenceRoot = settings.hullOffset(),
             wheelMasses = layout.stations.map { (entries[it.sourceIndex].mass * 1000).toFloat() },
             settings = settings, sections = listOf(section),
@@ -107,12 +107,12 @@ class ChassisJointTest {
             },
             additionalMassPoints = listOf(Vector3d(0.0, 2.0, -6.38) to 1560f, Vector3d(0.0, 4.0, 6.0) to 390f),
         )!!
-        assertEquals(26000f, plan.totalMassKg + 1950f, .01f)
+        assertEquals(28000f, plan.totalMassKg + 1950f, .01f)
         assertEquals(6, plan.wheels.size)
         assertEquals(2, plan.wheels.count { it.chassisId == "cab" })
         assertTrue(plan.wheels.all { (it.index == 0) == (it.chassisId == "cab") && it.steerable == (it.index == 0) })
         assertTrue(plan.wheels.filter { it.steerable }.all { it.wheelSteeringRatio == .35 })
-        assertEquals(23920.0 * settings.gravity, plan.wheels.sumOf { it.staticLoadN }, 1.0)
+        assertEquals(25920.0 * settings.gravity, plan.wheels.sumOf { it.staticLoadN }, 1.0)
         for (yaw in listOf(-.6f, 0f, .6f)) {
             val q = ChassisRotation.from(Quaternionf().rotateY(yaw).rotateZ(.18f))
             val rotations = mapOf("cab" to q)
@@ -139,7 +139,7 @@ class ChassisJointTest {
 
     @Test
     fun fh77SteeringWheelUsesInterpolatedCabYawEvenWithZeroRudder() {
-        val assets = File("src/main/resources/assets/superbwarfare")
+        val assets = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare")
         val source = assets.resolve("models/bedrock/vehicle/fh_77bw.geo.json").readText()
         val pojo = GsonUtil.CLIENT_GSON.fromJson(source, BedrockModelPOJO::class.java)
         val options = BakerOptions.defaults().withPreservedBoneRegexes(VehicleModelReloadListener.PATTERNS)
@@ -168,10 +168,10 @@ class ChassisJointTest {
 
     @Test
     fun bakedCabAndCollisionShareTheSamePivot() {
-        val source = File("src/main/resources/assets/superbwarfare/models/bedrock/vehicle/fh_77bw.geo.json").readText()
+        val source = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare/models/bedrock/vehicle/fh_77bw.geo.json").readText()
         val skeleton = VehicleSkeleton(JsonParser.parseString(source).asJsonObject, null)
         val pojo = GsonUtil.CLIENT_GSON.fromJson(source, BedrockModelPOJO::class.java)
-        val id = ResourceLocation("superbwarfare", "fh_77bw")
+        val id = ResourceLocation.fromNamespaceAndPath("superbwarfare", "fh_77bw")
         val patterns = VehicleModelReloadListener.PATTERNS + VehicleModelReloadListener.physicalBonePatterns(id)
         val instance = BakedModelInstance(BakedBedrockModel.bake(pojo, BakerOptions.defaults().withPreservedBoneRegexes(patterns)))
         val head = requireNotNull(instance.getBone("head_yaw"))
@@ -211,7 +211,7 @@ class ChassisJointTest {
 
     @Test
     fun fh77CabCollisionMatchesSolvedRotationWhileRearStaysFixed() {
-        val root = File("src/main/resources")
+        val root = File(System.getProperty("sbw.projectDir", "."), "src/main/resources")
         fun read(path: String) = JsonParser.parseString(root.resolve(path).readText()).asJsonObject
         val data = read("data/superbwarfare/sbw/vehicles/fh_77bw.json")
         val settings = Json.decodeFromString(VehiclePhysicsSettings.serializer(), data["Physics"].toString())
@@ -221,7 +221,7 @@ class ChassisJointTest {
         val bone = settings.bodies.single { it.id == joint.child }.bone
         val pivot = model.bindPivot(bone)!!.mul(-1.0, 1.0, -1.0)
         val entries = data.getAsJsonArray("OBB").map { it.asJsonObject }
-        assertEquals(26.0, entries.sumOf { it["Mass"].asDouble }, 1e-6)
+        assertEquals(28.0, entries.sumOf { it["Mass"].asDouble }, 1e-6)
         assertEquals(2, entries.count { it["Part"]?.asString?.startsWith("Wheel") == true &&
             model.isDescendantOf(it["Bone"].asString, listOf(bone)) })
         for (turret in data.getAsJsonArray("Turrets").map { it.asJsonObject }) {

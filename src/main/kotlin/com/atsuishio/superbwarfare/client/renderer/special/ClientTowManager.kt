@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
-import com.atsuishio.superbwarfare.tools.tag
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
@@ -11,6 +10,7 @@ import com.atsuishio.superbwarfare.network.message.receive.TowLinkMessage
 import com.atsuishio.superbwarfare.physics.towing.TowAnchor
 import com.atsuishio.superbwarfare.tools.clientLevel
 import com.atsuishio.superbwarfare.tools.mc
+import com.atsuishio.superbwarfare.tools.tag
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.LevelRenderer
@@ -23,8 +23,8 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import net.neoforged.neoforge.client.event.ClientTickEvent
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import org.joml.Matrix4f
 import org.joml.Vector3d
 import kotlin.math.abs

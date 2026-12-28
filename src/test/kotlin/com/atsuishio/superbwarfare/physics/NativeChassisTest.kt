@@ -1,20 +1,21 @@
 package com.atsuishio.superbwarfare.physics
 
+import cn.solarmoon.spark_core.physics.body.ManifoldPoint
+import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
+import com.atsuishio.superbwarfare.physics.terrain.terrainChildBlock
 import com.google.gson.JsonParser
 import com.jme3.bullet.PhysicsSpace
+import com.jme3.bullet.collision.PhysicsCollisionObject
 import com.jme3.bullet.collision.shapes.BoxCollisionShape
 import com.jme3.bullet.collision.shapes.CompoundCollisionShape
-import com.jme3.bullet.collision.PhysicsCollisionObject
-import cn.solarmoon.spark_core.physics.body.ManifoldPoint
-import com.atsuishio.superbwarfare.physics.terrain.terrainChildBlock
-import net.minecraft.core.BlockPos
-import net.minecraft.world.phys.Vec3
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Quatd
 import com.simsilica.mathd.Vec3d
 import kotlinx.serialization.json.Json
+import net.minecraft.core.BlockPos
+import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -39,6 +40,20 @@ class NativeChassisTest {
             library!!.use { input -> file.outputStream().use { input.copyTo(it) } }
             System.load(file.absolutePath)
         }
+    }
+
+    @Test
+    fun unboundBodyUsesWorldVelocityAndGroundState() {
+        val body = PhysicsRigidBody(BoxCollisionShape(0.5f), 5f)
+        val linear = Vec3d(2.0, -3.0, 4.0)
+        val angular = Vec3d(-1.0, 0.5, 0.25)
+        body.setLinearVelocityDp(linear)
+        body.setAngularVelocityDp(angular)
+        assertEquals(linear, MovingPlatformCompat.relativeLinear(body, Vec3d()))
+        assertEquals(angular, MovingPlatformCompat.relativeAngular(body, Vec3d()))
+        assertTrue(MovingPlatformCompat.grounded(body, true))
+        assertTrue(!MovingPlatformCompat.grounded(body, false))
+        assertEquals(0.0, MovingPlatformCompat.rollingOffset(body, Vector3d(1.0, 0.0, 0.0)))
     }
 
     @Test
@@ -82,7 +97,7 @@ class NativeChassisTest {
     @Test
     fun nativeServoTurnsBothWaysAndHoldsPivotUnderRollImpulse() {
 
-        val data = File("src/main/resources/data/superbwarfare/sbw/vehicles/fh_77bw.json").readText()
+        val data = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/fh_77bw.json").readText()
         val physics = JsonParser.parseString(data).asJsonObject["Physics"]
         val joint = Json.decodeFromString(VehiclePhysicsSettings.serializer(), physics.toString()).orderedJoints().single()
         val space = PhysicsSpace(PhysicsSpace.BroadphaseType.DBVT)

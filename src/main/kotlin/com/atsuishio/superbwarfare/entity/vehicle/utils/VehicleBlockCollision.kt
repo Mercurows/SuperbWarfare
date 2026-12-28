@@ -10,8 +10,8 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
-import net.minecraftforge.common.MinecraftForge
-import net.minecraftforge.event.level.BlockEvent
+import net.neoforged.neoforge.common.NeoForge
+import net.neoforged.neoforge.event.level.BlockEvent
 
 internal object VehicleBlockCollision {
     private fun tiers(level: Int): Int {
@@ -106,7 +106,7 @@ internal object VehicleBlockCollision {
             if (!permits(mask, rules.powerLimits, vehicle.power, speed) || !state.canEntityDestroy(level, pos, vehicle)) continue
             if (driver != null && (!level.mayInteract(driver, pos) ||
                 driver.blockActionRestricted(level, pos, driver.gameMode.gameModeForPlayer) ||
-                MinecraftForge.EVENT_BUS.post(BlockEvent.BreakEvent(level, pos, state, driver)))) continue
+                NeoForge.EVENT_BUS.post(BlockEvent.BreakEvent(level, pos, state, driver)).isCanceled)) continue
             if (level.getBlockState(pos) == state) level.destroyBlock(pos, true, vehicle)
         }
     }

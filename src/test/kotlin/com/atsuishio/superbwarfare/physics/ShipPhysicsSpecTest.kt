@@ -68,18 +68,18 @@ class ShipPhysicsSpecTest {
     }
 
     private fun boat(id: String) = Json.parseToJsonElement(
-        File("src/main/resources/data/superbwarfare/sbw/vehicles/$id.json").readText()).jsonObject
+        File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$id.json").readText()).jsonObject
 
     @Test fun speedboatAudioEventsResolveToFourRealClips() {
         val data = boat("speedboat")
-        val sounds = Json.parseToJsonElement(File("src/generated/resources/assets/superbwarfare/sounds.json").readText()).jsonObject
+        val sounds = Json.parseToJsonElement(File(System.getProperty("sbw.projectDir", "."), "src/generated/resources/assets/superbwarfare/sounds.json").readText()).jsonObject
         val clips = listOf("EngineStartSound", "EngineIdleSound", "EngineStopSound").map {
             data.getValue("EngineInfo").jsonObject.getValue(it)
         } + data.getValue("EngineSound")
         val files = clips.map {
             val event = sounds.getValue(it.jsonPrimitive.content.substringAfter(':')).jsonObject
             val name = event.getValue("sounds").jsonArray.single().jsonObject.getValue("name").jsonPrimitive.content
-            File("src/main/resources/assets/superbwarfare/sounds/${name.substringAfter(':')}.ogg")
+            File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare/sounds/${name.substringAfter(':')}.ogg")
         }
         assertEquals(4, files.distinct().size)
         assertTrue(files.all { it.length() > 0 })

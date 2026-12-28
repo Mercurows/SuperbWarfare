@@ -1226,7 +1226,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
 
         val vehicle = shooter?.rootVehicle
         val velocity = if (vehicle != null && data.get(GunProp.ADD_SHOOTER_DELTA_MOVEMENT)) {
-            projectileLaunchSpeed(data, parameters.power, inLiquid, vehicle.deltaMovement.length())
+            projectileLaunchSpeed(data, parameters.power, inLiquid, VehiclePhysics.worldMotion(vehicle).length())
         } else {
             initialVelocity
         }

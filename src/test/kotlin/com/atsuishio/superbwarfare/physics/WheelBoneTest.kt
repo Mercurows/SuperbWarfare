@@ -7,14 +7,14 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 internal fun wheelSkeleton(id: String): VehicleSkeleton {
-    val geo = File("src/main/resources/assets/superbwarfare/models/bedrock/vehicle/$id.geo.json")
+    val geo = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare/models/bedrock/vehicle/$id.geo.json")
     return VehicleSkeleton(JsonParser.parseString(geo.readText()).asJsonObject, null)
 }
 
 class WheelBoneTest {
     @Test
     fun `built-in wheel positions resolve to distinct model pivots`() {
-        val vehicles = File("src/main/resources/data/superbwarfare/sbw/vehicles")
+        val vehicles = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles")
         for (file in vehicles.listFiles { f -> f.extension == "json" }!!) {
             val data = JsonParser.parseString(file.readText()).asJsonObject
             val wheels = data.getAsJsonArray("Wheels") ?: continue

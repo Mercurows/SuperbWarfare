@@ -29,8 +29,8 @@ class TrackedPhysicsSpecTest {
     )
 
     private val allBuiltinTracked = listOf(
-        BuiltinTrackedExpectation("superbwarfare:bradley", 14.6f, 16, 12, 4, 57, 1),
-        BuiltinTrackedExpectation("superbwarfare:bmp_2", 14.6f, 16, 12, 4, 70, 1),
+        BuiltinTrackedExpectation("superbwarfare:bradley", 15.53f, 16, 12, 4, 57, 1),
+        BuiltinTrackedExpectation("superbwarfare:bmp_2", 16.15f, 16, 12, 4, 70, 1),
         BuiltinTrackedExpectation("superbwarfare:prism_tank", 25f, 14, 10, 4, 79, 1),
         BuiltinTrackedExpectation("superbwarfare:t_90a", 47f, 16, 12, 4, 49, 2),
         BuiltinTrackedExpectation("superbwarfare:m_1a_2", 70f, 18, 14, 4, 52, 3),

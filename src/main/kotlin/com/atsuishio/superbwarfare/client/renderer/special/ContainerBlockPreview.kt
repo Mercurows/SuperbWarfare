@@ -1,6 +1,5 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
-import org.joml.Quaternionf
 import com.atsuishio.superbwarfare.block.ContainerBlock
 import com.atsuishio.superbwarfare.block.ContainerSpace
 import com.atsuishio.superbwarfare.block.entity.ContainerBlockEntity
@@ -20,6 +19,7 @@ import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
+import org.joml.Quaternionf
 
 @EventBusSubscriber(value = [Dist.CLIENT])
 object ContainerBlockPreview {

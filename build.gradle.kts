@@ -23,14 +23,6 @@ tasks.named<Wrapper>("wrapper") {
 version = "${project.property("mod_version")}-mc${project.property("minecraft_version")}"
 group = "com.atsuishio.superbwarfare"
 
-// Preserve the original local play setup without adding VS to normal builds or tests.
-val playRun = gradle.startParameter.taskNames.any {
-    it.substringAfterLast(':') in setOf("runClient", "runServer", "prepareClientRun", "prepareServerRun")
-}
-val devVS = providers.gradleProperty("devVS").orNull?.toBoolean() ?: playRun
-val devEureka = providers.gradleProperty("devEureka").orNull?.toBoolean()
-    ?: (playRun && !providers.gradleProperty("devVS").isPresent)
-
 repositories {
     mavenLocal()
     mavenCentral()
@@ -275,6 +267,7 @@ dependencies {
     compileOnly("curse.maven:controllable-317269:7411284")
     compileOnly("curse.maven:framework-549225:7263629")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
+    testImplementation("com.maydaymemory:mae:1.1.2") { isTransitive = false }
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.2")
 
     ksp(project(":ksp"))

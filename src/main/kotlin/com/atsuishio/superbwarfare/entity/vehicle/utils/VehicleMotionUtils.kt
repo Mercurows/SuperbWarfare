@@ -7,12 +7,10 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.isSearchBoxProvablyAirborne
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
-import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
-import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -24,6 +22,7 @@ import net.minecraft.world.level.entity.EntityTypeTest
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import net.minecraft.core.registries.BuiltInRegistries
 import org.joml.Math
 import org.joml.Vector3d
 import kotlin.math.max
@@ -215,7 +214,6 @@ object VehicleMotionUtils {
         }
         for (entity in candidates) {
             if (!vehicle.enableAABB() && VehicleEntityCollisionUtils.ignoresVehicleObb(entity)) continue
-
             val type = BuiltInRegistries.ENTITY_TYPE.getKey(entity.type)
             val inWhitelist = VehicleConfig.COLLISION_ENTITY_WHITELIST.get().contains(type.toString())
 
@@ -228,19 +226,16 @@ object VehicleMotionUtils {
 
             if (!qualifies) continue
 
-            // OBB-mode: additionally require the entity to be inside the OBB volume.
-            if (!vehicle.enableAABB() && !vehicle.isInObb(entity, vec3)) continue
-            if (!vehicle.enableAABB() && VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT)) continue
-
-            entities.add(entity)
-        }
-
-        if (entities.isEmpty()) return
-
-        for (entity in entities) {
-            // 撞击保护同时跳过普通撞击和俯冲碾压
             if (entity is LivingEntity && entity.hasEffect(ModMobEffects.STRIKE_PROTECTION)) continue
+            if (VehicleDeckCarry.relativeImpact(vehicle, entity) != null) continue
 
+            val other = if (entity is VehicleEntity) {
+                VehicleImpact.current(entity, frame.tick)?.parts ?: continue
+            } else listOf(VehicleImpact.axisAligned(entity.boundingBox, VehiclePhysics.worldMotion(entity)))
+            val hit = VehicleImpact.strongest(frame.parts, other, entity is VehicleEntity) ?: continue
+            if (VehicleEntityCollisionUtils.supports(vehicle, entity, VehicleDeckCarry.CONTACT) ||
+                entity is VehicleEntity && VehicleEntityCollisionUtils.supports(entity, vehicle, VehicleDeckCarry.CONTACT)) continue
+            val impact = hit.velocity
             val entitySize = entity.boundingBox.size
             val thisSize = vehicle.boundingBox.size
             val f: Double

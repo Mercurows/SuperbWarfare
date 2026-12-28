@@ -9,6 +9,7 @@ import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.init.ModPerks
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.item.gun.GunItem
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.HitboxHelper
 import com.atsuishio.superbwarfare.tools.RangeTool
 import com.atsuishio.superbwarfare.tools.SeekTool

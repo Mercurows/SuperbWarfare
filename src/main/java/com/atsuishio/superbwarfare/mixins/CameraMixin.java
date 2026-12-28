@@ -28,8 +28,11 @@ import static com.atsuishio.superbwarfare.event.ClientEventHandler.zoomTime;
 @Mixin(Camera.class)
 public abstract class CameraMixin {
 
-    @Shadow(aliases = "Lnet/minecraft/client/Camera;setRotation(FF)V")
-    protected abstract void setRotation(float p_90573_, float p_90574_);
+    @Shadow
+    private float roll;
+
+    @Shadow
+    protected abstract void setRotation(float yaw, float pitch, float roll);
 
     @Shadow(aliases = "Lnet/minecraft/client/Camera;setPosition(DDD)V")
     protected abstract void setPosition(double p_90585_, double p_90586_, double p_90587_);
@@ -56,7 +59,7 @@ public abstract class CameraMixin {
     @Shadow
     private float yRot;
 
-    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0),
+    @Inject(at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FFF)V", ordinal = 0),
             method = "setup(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/world/entity/Entity;ZZF)V",
             cancellable = true)
     private void onSetup(BlockGetter level, Entity entity, boolean detached, boolean mirrored, float partialTicks, CallbackInfo info) {
@@ -94,7 +97,7 @@ public abstract class CameraMixin {
 
                 var rotation = vehicle.getCameraRotation(partialTicks, player, zoom, firstPerson);
                 if (rotation != null) {
-                    setRotation(rotation.x, rotation.y);
+                    setRotation(rotation.x, rotation.y, 0F);
                 }
                 var position = vehicle.getCameraPosition(partialTicks, player, zoom, firstPerson);
                 if (position != null) {
@@ -108,7 +111,7 @@ public abstract class CameraMixin {
                     setPosition(smoothPos.x, baseY, smoothPos.z);
                     // 只接管了朝向，下面的 cancel 会跳过原版第三人称处理和 TAIL 偏移。
                     if (detached && !firstPerson && !zoom) {
-                        if (mirrored) setRotation(rotation.x + 180.0F, -rotation.y);
+                        if (mirrored) setRotation(rotation.x + 180.0F, -rotation.y, 0F);
                         superbWarfare$applySeatOffset(vehicle, player);
                     }
                 }
@@ -134,7 +137,7 @@ public abstract class CameraMixin {
             if (view != null) {
                 double eyeHeight = ((Camera) (Object) this).getPosition().y - Mth.lerp((double) partialTicks, player.yo, player.getY());
                 var feet = view.getFeet();
-                setRotation(view.getYaw(), xRot);
+                setRotation(view.getYaw(), xRot, roll);
                 setPosition(feet.x, feet.y + eyeHeight, feet.z);
             }
             return;

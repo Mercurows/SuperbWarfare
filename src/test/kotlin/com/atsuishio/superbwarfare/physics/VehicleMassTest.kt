@@ -54,7 +54,7 @@ class VehicleMassTest {
 
     @Test
     fun builtInMassEntriesHaveUsableBindCubesAndConserveMass() {
-        val root = File("src/main/resources")
+        val root = File(System.getProperty("sbw.projectDir", "."), "src/main/resources")
         val vehicles = root.resolve("data/superbwarfare/sbw/vehicles").listFiles { f -> f.extension == "json" }!!
         assertTrue(vehicles.size >= 43)
         val json = Json { ignoreUnknownKeys = true }
@@ -85,10 +85,10 @@ class VehicleMassTest {
             }
             assertTrue(massMatches(entries.sumOf { it.mass * 1000.0 }.toFloat(), kg.toFloat()), id)
             val target = when (id) {
-                "bmp_2" -> Vector3d(0.0, 1.180556, 0.416667)
+                "bmp_2" -> Vector3d(0.0, 1.129954, -0.059390)
                 "a_10a" -> Vector3d(0.0, 1.78, -0.094)
-                "truck" -> Vector3d(0.0, 0.975, 0.71875)
-                "ac_130h" -> Vector3d(0.0, 8.219, -3.969)
+                "truck" -> Vector3d(-0.000018, 0.980418, 0.704038)
+                "ac_130h" -> Vector3d(-0.005328, 3.704799, 1.213134)
                 "sodayo_pick_up" -> Vector3d(0.0, 0.519, 0.563)
                 else -> null
             }

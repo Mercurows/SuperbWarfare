@@ -1,15 +1,12 @@
 package com.atsuishio.superbwarfare.item.misc
 
-import com.atsuishio.superbwarfare.physics.towing.TowAnchor
-import com.atsuishio.superbwarfare.physics.towing.TowRegistry
-import net.minecraft.world.level.Level
-import java.util.UUID
-import java.util.WeakHashMap
 import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.RegistryName
 import com.atsuishio.superbwarfare.item.IVehicleInteract
+import com.atsuishio.superbwarfare.physics.towing.TowAnchor
+import com.atsuishio.superbwarfare.physics.towing.TowRegistry
 import com.atsuishio.superbwarfare.tools.getOrCreateTag
 import com.atsuishio.superbwarfare.tools.tag
 import net.minecraft.ChatFormatting
@@ -24,10 +21,13 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.TooltipFlag
+import net.minecraft.world.level.Level
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.entity.PartEntity
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
+import java.util.UUID
+import java.util.WeakHashMap
 
 @RegistryName("towline")
 open class TowlineItem : Item(Properties().stacksTo(1)), IVehicleInteract {

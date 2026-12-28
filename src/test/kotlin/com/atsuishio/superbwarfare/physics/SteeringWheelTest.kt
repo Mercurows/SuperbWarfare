@@ -17,7 +17,7 @@ import org.mozillaa.javascript.Function
 import java.io.File
 
 class SteeringWheelTest {
-    private val assets = File("src/main/resources/assets/superbwarfare")
+    private val assets = File(System.getProperty("sbw.projectDir", "."), "src/main/resources/assets/superbwarfare")
 
     private fun state(sign: Float) = VehiclePhysicsRenderState(wheels = listOf(
         WheelRenderState(1, WheelSide.LEFT, steeringAngle = .4f, steerable = true),

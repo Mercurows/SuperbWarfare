@@ -525,7 +525,7 @@ class AirPhysicsSpecTest {
     @Test
     fun airSheepBasketContributesMassWithoutFixedCollider() {
         val raw = Json.parseToJsonElement(
-            File("src/main/resources/data/superbwarfare/sbw/vehicles/air_sheep.json").readText()
+            File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/air_sheep.json").readText()
         ).jsonObject
         val model = wheelSkeleton("air_sheep")
         val boxes = raw.getValue("OBB").jsonArray.flatMap { entry ->
@@ -605,7 +605,7 @@ class AirPhysicsSpecTest {
         )
         for ((shortId, expectedMassKg, expectedFloatH) in cases) {
             val raw = Json.parseToJsonElement(
-                File("src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
+                File(System.getProperty("sbw.projectDir", "."), "src/main/resources/data/superbwarfare/sbw/vehicles/$shortId.json").readText(),
             ).jsonObject
             val authoredMassT = raw.getValue("OBB").jsonArray.sumOf { it.jsonObject.getValue("Mass").jsonPrimitive.content.toDouble() }.toFloat()
             val engineInfo: JsonObject = raw["EngineInfo"]!!.jsonObject

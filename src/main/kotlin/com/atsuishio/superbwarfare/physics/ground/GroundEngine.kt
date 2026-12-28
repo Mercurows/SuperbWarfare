@@ -173,6 +173,7 @@ private class GroundEngineAudio(
 ) {
     private fun JsonObject.clip(key: String, suffix: String): SoundEvent {
         val id = (get(key) as? JsonPrimitive)?.content?.let { ResourceLocation.tryParse(it) }
+        if (marine && id == null) return SoundEvents.EMPTY
         return SoundEvent.createVariableRangeEvent(id ?: ResourceLocation.fromNamespaceAndPath("superbwarfare", "yx_100_engine_$suffix"))
     }
 

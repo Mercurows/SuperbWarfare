@@ -8,7 +8,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -25,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class BlockStateMixin {
 
     @Shadow
-    public abstract Block getBlock();
+    protected abstract BlockState asState();
 
     @Shadow
     public abstract VoxelShape getShape(BlockGetter level, BlockPos pos);
@@ -37,10 +36,11 @@ public abstract class BlockStateMixin {
             entity = ((EntityCollisionContext) context).getEntity();
         }
         if (entity instanceof VehicleEntity vehicle) {
-            BlockState state = vehicle.level().getBlockState(pos);
+            BlockState state = this.asState();
 
-            if (state.is(ModTags.Blocks.VEHICLE_PASS_THROUGH) && !state.is(BlockTags.MINEABLE_WITH_AXE)) {
+            if (state.is(ModTags.Blocks.VEHICLE_PASS_THROUGH)) {
                 ci.setReturnValue(Shapes.empty());
+                return;
             }
 
 			if (state.is(ModBlocks.DRAGON_TEETH.get())) {
