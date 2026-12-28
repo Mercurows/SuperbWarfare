@@ -353,7 +353,7 @@
       "Bone": "obb_head",
       "Part": "Body",
       "MassBody": "Body:cab",
-      "Mass": 10.5502051642
+      "Mass": 12.5502051642
     },
     {
       "Bone": "obb_hoe",
@@ -408,6 +408,6 @@
         "Roll": { "Mode": "Passive", "Range": [-12, 12], "TorqueNm": 1800 }
       }
     ],
-    "CenterOfMassOffset": [0, -0.847392, -1.693984]
+    "CenterOfMassOffset": [0, -0.75, 0]
   }
 }

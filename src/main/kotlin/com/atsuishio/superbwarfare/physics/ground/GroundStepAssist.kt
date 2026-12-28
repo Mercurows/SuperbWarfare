@@ -53,8 +53,8 @@ internal class GroundStepAssist {
                 .coerceIn(-0.58, 0.74)
             val travel = min(limit, max(6.0 * demand, approachSpeed))
             val horizontalTarget = travel * kotlin.math.sqrt(1.0 - grade * grade)
-            val climbSpeed = (travel * grade + 2.2 * preview).coerceIn(0.0, 5.5)
-            val lift = (0.62 * (climbSpeed - verticalSpeed)).coerceIn(0.0, 0.86)
+            val climbSpeed = (min(travel, max(0.0, speed)) * grade + 1.65 * preview).coerceIn(0.0, 5.0)
+            val lift = (0.52 * (climbSpeed - verticalSpeed)).coerceIn(0.0, 0.72)
             val push = ((horizontalTarget - speed) * 0.55).coerceIn(0.0, 1.05)
             val strength = demand * preview
             return Effort(-dir * pitch * strength, lift * strength, dir * max(restore, push * strength))
@@ -65,11 +65,11 @@ internal class GroundStepAssist {
         val target = 0.22 + 0.49 * stalled
         val desiredRate = if (touching) ((target - grade) * 3.0).coerceIn(0.0, 0.48 + 0.5 * stalled) else 0.0
         val pitch = ((desiredRate - rate) * 0.65).coerceIn(-0.48, 0.14 + 0.42 * stalled)
-        val rise = (1.0 - verticalSpeed / 1.6).coerceIn(0.0, 1.0)
+        val rise = (1.0 - verticalSpeed / (1.15 + .45 * stalled)).coerceIn(0.0, 1.0)
         val strength = demand * contactTime / 0.12
         // After the edge only horizontal recovery and pitch damping may continue.
         val torque = if (pitch <= 0.0) pitch else if (touching) pitch * rise else 0.0
-        val lift = if (touching) (0.12 + 0.58 * stalled) * rise else 0.0
+        val lift = if (touching) (0.075 + 0.625 * stalled) * rise else 0.0
         val travel = min(limit, max(4.0 * demand, approachSpeed))
         val horizontalTarget = travel * kotlin.math.sqrt(1.0 - grade * grade)
         val push = if (touching) ((horizontalTarget - speed) * 0.38).coerceIn(0.0, 0.85) else 0.0

@@ -1,5 +1,5 @@
 function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialTicks) {
-    const steering = this.JsMath.lerp(partialTicks, vehicle.rudderRotO, vehicle.rudderRot)
+    const steering = vehicle.getFrontSteeringAngle(partialTicks)
     const control = model.getBone("move_control")
     if (control != null) control.rotation.rotationZ(8 * steering)
 

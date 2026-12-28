@@ -1440,6 +1440,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     internal var groundRunningSound: GroundRunningSound? = null
     private val firingSounds = mutableSetOf<String>()
 
+    /** Steering-wheel scripts use the same interpolated angles as the front tyre models. */
+    fun getFrontSteeringAngle(partialTicks: Float): Float =
+        VehiclePhysics.renderState(this, partialTicks).frontSteeringAngle()
+
     open var rudderRot = 0f
     open var rudderRotO = 0f
     open var leftWheelRot = 0f

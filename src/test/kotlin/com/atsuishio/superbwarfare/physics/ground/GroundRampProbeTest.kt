@@ -95,6 +95,20 @@ class GroundRampProbeTest {
         assertTrue(effort.pitch > 0.0)
     }
 
+    @Test fun risingWheelsGetLessAdditionalLiftOnSpacedSteps() {
+        val center = Vector3f(0f, 1f, 0f)
+        val pad = GroundContactDecision(GroundContactResponse.PAD, Vector3f.UNIT_Y, distance = -.04f)
+        val rising = Vector3f(0f, 1.8f, 6f)
+        assertSame(pad, SmoothTerrainContactMath.rampEntry(pad, Vector3f.ZERO, center, .4f))
+        val eased = SmoothTerrainContactMath.rampEntry(pad, rising, center, .4f)
+        assertEquals(-.014f, eased.distance, 1e-5f)
+        val ramp = GroundContactDecision(GroundContactResponse.HEIGHT_FIELD,
+            Vector3f(0f, 1f, -1f).normalize(), distance = -.04f)
+        val normal = SmoothTerrainContactMath.rampEntry(ramp, rising, center, .4f).normalTowardBody!!
+        assertTrue(-normal.dot(rising) / normal.y in 0f..0.31f)
+        assertEquals(0.0, RampClearance(.2, .2, true, .04).recoveryLift(0.0, 3.0, 9.81))
+    }
+
     @Test fun entryReducesFrontalImpulseAndPreservesWallAndSettledContacts() {
         val original = GroundContactDecision(GroundContactResponse.HEIGHT_FIELD,
             Vector3f(0f, 1f, -1f).normalize(), distance = -.03f)
