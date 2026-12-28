@@ -145,6 +145,25 @@ object VehicleConfig {
     }
 
     @JvmField
+    val FAST_ROPE_MIN_HEIGHT = buildServerConfig {
+        push("fast_rope")
+
+        comment("Minimum height above ground for fast roping, capped at the maximum height")
+        comment("允许索降的最小离地高度，超过最大高度时按最大高度计算")
+        defineInRange("fast_rope_min_height", 3, 1, 512)
+    }
+
+    @JvmField
+    val FAST_ROPE_MAX_HEIGHT = buildServerConfig {
+        comment("Maximum height above ground for fast roping and maximum rope length")
+        comment("允许索降的最大离地高度，同时决定索降绳的最大长度")
+        defineInRange("fast_rope_max_height", 32, 1, 512).also { pop() }
+    }
+
+    @JvmStatic
+    fun getFastRopeMinHeight(): Int = FAST_ROPE_MIN_HEIGHT.get().coerceAtMost(FAST_ROPE_MAX_HEIGHT.get())
+
+    @JvmField
     val TOW_MAX_DISTANCE = buildServerConfig {
         push("towing")
 

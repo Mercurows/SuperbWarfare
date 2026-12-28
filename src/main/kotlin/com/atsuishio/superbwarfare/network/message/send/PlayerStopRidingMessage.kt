@@ -3,6 +3,7 @@ package com.atsuishio.superbwarfare.network.message.send
 import com.atsuishio.superbwarfare.Mod.Companion.queueServerWork
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.ModMobEffects
 import com.atsuishio.superbwarfare.init.ModSounds
@@ -30,6 +31,7 @@ data class PlayerStopRidingMessage(val ejection: Boolean) : ServerPacketPayload(
             return
         }
 
+        if (!ejection && FastRopeEntity.owned(player, vehicle) != null) return
         if (ejection) {
             val vec = vehicle.getEjectionMovement(player, vehicle.getTagSeatIndex(player))
             val pos = vehicle.getEjectionPosition(player, vehicle.getTagSeatIndex(player))

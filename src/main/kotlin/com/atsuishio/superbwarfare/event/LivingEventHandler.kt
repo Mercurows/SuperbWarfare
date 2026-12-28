@@ -13,6 +13,7 @@ import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.projectile.PerkAwareProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.item.ammo.ammoBoxData
@@ -764,8 +765,10 @@ object LivingEventHandler {
     @SubscribeEvent
     fun onEntityFall(event: LivingFallEvent) {
         val living = event.entity
-        if (living.vehicle is VehicleEntity) {
-            event.setCanceled(true)
+        val mount = living.vehicle
+        if (mount is VehicleEntity || (mount is FastRopeEntity && mount.ownerId == living.id &&
+                mount.getPhase() == FastRopeEntity.Phase.SLIDING)) {
+            event.isCanceled = true
         }
     }
 

@@ -64,6 +64,9 @@ object ModKeyMappings {
     val INTERACT = registerKey("interact", GLFW.GLFW_KEY_X)
 
     @JvmField
+    val FAST_ROPE = registerKey("fast_rope", GLFW.GLFW_KEY_BACKSLASH)
+
+    @JvmField
     val DISMOUNT = registerKey("dismount", GLFW.GLFW_KEY_LEFT_ALT)
 
     @JvmField

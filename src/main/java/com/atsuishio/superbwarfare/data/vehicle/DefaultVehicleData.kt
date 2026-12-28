@@ -78,6 +78,9 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("Physics")
     var physics: VehiclePhysicsSettings = VehiclePhysicsSettings()
 
+    @SerialName("FastRopeEnabled")
+    var fastRopeEnabled: Boolean? = null
+
     @SerialName("Seats")
     private var seats: SingleOrList<SeatInfo>? = SingleOrList()
 

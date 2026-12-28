@@ -33,6 +33,8 @@ import com.atsuishio.superbwarfare.entity.vehicle.BasicGeoVehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.VehicleModelEntry
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity.Companion.ENV_RATE_RECOMPUTE_INTERVAL
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeQueue
 import com.atsuishio.superbwarfare.entity.vehicle.model.SyncedBonePose
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleBoneRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.model.VehicleShootPosBinding
@@ -4004,6 +4006,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     override fun tick() {
         if (!VehiclePhysics.begin(this)) return
         super.tick()
+        fastRopeQueue?.let { if (!it.tick(this)) fastRopeQueue = null }
     }
 
     override fun baseTick() {
@@ -5942,7 +5945,31 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         this.interpolationSteps = if (VehiclePhysics.isManaged(this)) 1 else 10
     }
 
+    internal var fastRopeQueue: FastRopeQueue? = null
+
+    open fun createFastRope(rider: LivingEntity, seat: Int): FastRopeEntity? =
+        if (rider is ServerPlayer) createFastRope(rider, seat) else ModEntities.FAST_ROPE.get().create(level())
+
+    open fun createFastRope(player: ServerPlayer, seat: Int): FastRopeEntity? =
+        ModEntities.FAST_ROPE.get().create(level())
+
+    open fun getFastRopeBone(seat: Int): String? {
+        val data = computed()
+        if (this is RCEntity || !(data.fastRopeEnabled ?: (vehicleType == VehicleType.HELICOPTER))) return null
+        return data.seats().getOrNull(seat)?.resolveFastRopePosition()
+    }
+
+    @JvmOverloads
+    open fun getFastRopeAnchor(bone: String, partial: Float = 1f): Vec3? =
+        getBonePosition(bone, partial)?.takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
+
+    open fun isStableForFastRope() = !onGround() && deltaMovement.horizontalDistance() <= 0.35 &&
+        abs(deltaMovement.y) <= 0.2 && abs(xRot) <= 20 && abs(roll) <= 20
+
+    internal var ropeExit: Pair<LivingEntity, Vec3>? = null
+
     override fun getDismountLocationForPassenger(passenger: LivingEntity): Vec3 {
+        ropeExit?.let { if (it.first === passenger) return it.second }
         val index = this.getTagSeatIndex(passenger)
         return if (index < 0) {
             super.getDismountLocationForPassenger(passenger)

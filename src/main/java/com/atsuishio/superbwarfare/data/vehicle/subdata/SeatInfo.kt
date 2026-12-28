@@ -88,6 +88,20 @@ class SeatInfo {
     @SerialName("Sensitivity")
     var sensitivity: SerializedVec3 = Vec3(1.0, 1.0, 1.0)
 
+    /** 索降出口骨骼，未指定时沿用本座位下车点 */
+    @SerialName("FastRopePosition")
+    @Serializable(with = BoneNameSerializer::class)
+    var fastRopePosition: String? = null
+
+    fun resolveFastRopePosition(): String? {
+        val info = dismountInfo
+        if (info?.canFastRope == false) return null
+        // 兼容早期写在 DismountInfo 内的索降点
+        val name = fastRopePosition ?: info?.fastRopePosition
+        return name?.trim()?.takeIf { it.isNotEmpty() }
+            ?: info?.position?.trim()?.takeIf { it.isNotEmpty() }
+    }
+
     @SerialName("DismountInfo")
     var dismountInfo: DismountInfo? = null
 

@@ -9,13 +9,7 @@ import net.minecraft.world.entity.vehicle.DismountHelper
 import net.minecraft.world.level.Level
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sin
+import kotlin.math.*
 
 private const val SEARCH_STEP = 0.5
 private const val SEARCH_DIRECTIONS = 24
@@ -106,7 +100,7 @@ object VehicleDismountUtils {
         return null
     }
 
-    private fun intersectsVehicleBody(vehicle: VehicleEntity, box: AABB): Boolean {
+    internal fun intersectsVehicleBody(vehicle: VehicleEntity, box: AABB): Boolean {
         if (!vehicle.isAlive || vehicle.isRemoved || vehicle.noPhysics) return false
         val obbs = vehicle.getOBBs()
         if (vehicle.enableAABB() || obbs.isEmpty()) {

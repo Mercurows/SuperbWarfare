@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity;
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity;
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils;
 import com.atsuishio.superbwarfare.item.curio.ParachuteItem;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -37,7 +38,7 @@ public abstract class PlayerMixin extends Entity {
      */
     @Inject(method = "wantsToStopRiding", at = @At("HEAD"), cancellable = true)
     public void shouldDismountInjection(CallbackInfoReturnable<Boolean> cir) {
-        if (this.getRootVehicle() instanceof VehicleEntity) {
+        if (this.getRootVehicle() instanceof VehicleEntity || this.getVehicle() instanceof FastRopeEntity) {
             cir.setReturnValue(false);
         }
     }
