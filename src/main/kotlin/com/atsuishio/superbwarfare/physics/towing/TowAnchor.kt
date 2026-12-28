@@ -50,7 +50,7 @@ internal data class TowAnchor(val local: Vec3 = Vec3.ZERO, val preset: String = 
 
         fun select(player: Player, target: Entity, partial: Float = 1f): TowAnchor? {
             val start = player.getEyePosition(partial)
-            val reach = player.entityReach
+            val reach = player.entityInteractionRange()
             val end = start.add(player.getViewVector(partial).scale(reach))
             if (target !is VehicleEntity) {
                 val box = target.boundingBox.inflate(target.pickRadius.toDouble())

@@ -1,20 +1,20 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
+import com.atsuishio.superbwarfare.network.message.receive.TowLinkMessage
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
+import net.neoforged.neoforge.event.level.LevelEvent
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.entity.misc.CatapultShuttleEntity
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.tools.EntityFindUtil
 import com.atsuishio.superbwarfare.tools.clientLevel
 import com.atsuishio.superbwarfare.tools.mc
-import com.atsuishio.superbwarfare.tools.options
 import com.mojang.blaze3d.vertex.VertexConsumer
 import net.minecraft.client.renderer.MultiBufferSource
 import net.minecraft.client.renderer.RenderType
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
@@ -34,7 +34,7 @@ object TowingChainRenderer {
     internal fun receive(message: TowLinkMessage) = ClientTowManager.receive(message)
 
     @SubscribeEvent
-    fun clientTick(event: net.minecraftforge.event.TickEvent.ClientTickEvent) = ClientTowManager.tick(event)
+    fun clientTick(event: net.neoforged.neoforge.client.event.ClientTickEvent.Post) = ClientTowManager.tick(event)
 
     @SubscribeEvent
     fun join(event: EntityJoinLevelEvent) {
@@ -106,31 +106,7 @@ object TowingChainRenderer {
 
         val pose = poseStack.last().pose()
 
-        val range = options.simulationDistance().get().toDouble() * 8
-        val box = AABB.ofSize(camera.position, range, range, range)
-        val vehicles = mutableListOf<VehicleEntity>()
-        val shuttles = mutableListOf<CatapultShuttleEntity>()
-        EntityFindUtil.getEntities(level)?.get(box) {
-            if (it is VehicleEntity && it.towingUUIDs.isNotEmpty()) {
-                vehicles.add(it)
-            }
-            if (it is CatapultShuttleEntity && it.towingUUID.isNotBlank()) {
-                shuttles.add(it)
-            }
-        }
-
-        // Helper to render both ribbons for a towing pair
         val pt = partialTick.getGameTimeDeltaPartialTick(true)
-
-        // --- Vehicle towing chains ---
-        val vehicleRenderType = ModRenderTypes.TOW_CHAIN.apply(CHAIN_TEXTURE)
-        for (vehicle in vehicles) {
-            for (towed in vehicle.towingEntities) {
-                renderTowChain(pose, partialTick.getGameTimeDeltaPartialTick(true), bufferSource, vehicle, towed, vehicleRenderType)
-            }
-        }
-
-        // --- Catapult shuttle towing chains ---
         val shuttleRenderType = ModRenderTypes.TOW_CHAIN.apply(TOW_BAR_CHAIN_TEXTURE)
         for (shuttle in shuttles) {
             val towed = shuttle.towingEntity ?: continue

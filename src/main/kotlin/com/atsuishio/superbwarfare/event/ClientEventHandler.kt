@@ -1004,7 +1004,14 @@ object ClientEventHandler {
             return
         }
         updateCameraPerspective(player.vehicle is VehicleEntity)
-         syncMeleePlayer(player)
+        activeHandwheel?.let { id ->
+            val launcher = player.level().getEntity(id) as? Type63Entity
+            val held = mc.screen == null && mc.options.keyUse.isDown && player.mainHandItem.isEmpty &&
+                launcher != null && launcher.lookingAtHandwheel(player)
+            sendPacketToServer(HandwheelInputMessage(id, held))
+            if (!held) activeHandwheel = null
+        }
+        syncMeleePlayer(player)
 
         RadiationShaderHandler.setDosage(
             if (mc.options.cameraType == CameraType.FIRST_PERSON) RadiationCapability.getDosage(player) else 0f

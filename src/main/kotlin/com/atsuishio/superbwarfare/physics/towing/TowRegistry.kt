@@ -20,14 +20,14 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.level.saveddata.SavedData
 import net.minecraft.world.phys.Vec3
-import net.minecraftforge.event.TickEvent
-import net.minecraftforge.event.entity.EntityJoinLevelEvent
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent
-import net.minecraftforge.event.entity.player.PlayerEvent
-import net.minecraftforge.event.level.LevelEvent
-import net.minecraftforge.eventbus.api.SubscribeEvent
-import net.minecraftforge.fml.common.Mod
-import net.minecraftforge.network.PacketDistributor
+import net.neoforged.neoforge.event.tick.LevelTickEvent
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent
+import net.neoforged.neoforge.event.entity.player.PlayerEvent
+import net.neoforged.neoforge.event.level.LevelEvent
+import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.common.EventBusSubscriber
+import net.neoforged.neoforge.network.PacketDistributor
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
@@ -104,7 +104,7 @@ internal class TowRegistry : SavedData() {
 
     private fun broadcast(level: ServerLevel, link: Link, message: TowLinkMessage) {
         for (id in listOf(link.from, link.to)) level.getEntity(id)?.let { endpoint ->
-            sendPacketTo(PacketDistributor.TRACKING_ENTITY_AND_SELF.with { endpoint }, message)
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(endpoint, message)
         }
     }
 
@@ -279,7 +279,7 @@ internal class TowRegistry : SavedData() {
         physics.rows = emptyArray()
     }
 
-    override fun save(tag: CompoundTag): CompoundTag {
+    override fun save(tag: CompoundTag, registries: net.minecraft.core.HolderLookup.Provider): CompoundTag {
         tag.putInt("Version", 1)
         val list = ListTag()
         for (link in byTarget.values) list.add(CompoundTag().apply {
@@ -298,7 +298,7 @@ internal class TowRegistry : SavedData() {
         val worlds = ConcurrentHashMap<PhysicsSpace, TowPhysicsWorld>()
 
         fun get(level: ServerLevel): TowRegistry = level.dataStorage.computeIfAbsent(
-            { load(it) }, { TowRegistry() }, "superbwarfare_towing")
+            SavedData.Factory(::TowRegistry, { tag, _ -> load(tag) }, null), "superbwarfare_towing")
 
         private fun load(tag: CompoundTag) = TowRegistry().apply {
             val list = tag.getList("Links", Tag.TAG_COMPOUND.toInt())
@@ -316,7 +316,7 @@ internal class TowRegistry : SavedData() {
     }
 }
 
-@Mod.EventBusSubscriber
+@EventBusSubscriber
 object TowEvents {
     // 车体挂接可能发生在 Bullet 遍历监听器期间，统一在 Spark 世界事件中施力
     @SubscribeEvent
@@ -328,9 +328,9 @@ object TowEvents {
     }
 
     @SubscribeEvent
-    fun tick(event: TickEvent.LevelTickEvent) {
+    fun tick(event: LevelTickEvent.Post) {
         val level = event.level as? ServerLevel ?: return
-        if (event.phase == TickEvent.Phase.END) TowRegistry.get(level).tick(level)
+        TowRegistry.get(level).tick(level)
     }
 
     @SubscribeEvent

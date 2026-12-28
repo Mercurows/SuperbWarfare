@@ -7,7 +7,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.vertex.BufferBuilder
+import com.mojang.blaze3d.vertex.ByteBufferBuilder
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
@@ -24,7 +24,7 @@ import org.lwjgl.opengl.GL11
  * Codes based on @AnECanSaiTin's [HitboxAPI](https://github.com/AnECanSaiTin/HitboxAPI)
  */
 object OBBRenderer {
-    private val markers = MultiBufferSource.immediate(BufferBuilder(4096))
+    private val markers = MultiBufferSource.immediate(ByteBufferBuilder(4096))
     private val markerProjection = Matrix4f()
     private val markerModelView = Matrix4f()
     private var markersPending = false
@@ -39,16 +39,16 @@ object OBBRenderer {
         val shader = RenderSystem.getShader()
         val depthEnabled = GL11.glIsEnabled(GL11.GL_DEPTH_TEST)
         val stack = RenderSystem.getModelViewStack()
-        stack.pushPose()
+        stack.pushMatrix()
         try {
-            stack.last().pose().set(markerModelView)
+            stack.set(markerModelView)
             RenderSystem.applyModelViewMatrix()
             RenderSystem.setProjectionMatrix(markerProjection, sorting)
             RenderSystem.disableDepthTest()
             markers.endBatch(ModRenderTypes.VEHICLE_MASS_MARKERS)
         } finally {
             if (depthEnabled) RenderSystem.enableDepthTest() else RenderSystem.disableDepthTest()
-            stack.popPose()
+            stack.popMatrix()
             RenderSystem.applyModelViewMatrix()
             RenderSystem.setProjectionMatrix(projection, sorting)
             RenderSystem.setShader { shader }

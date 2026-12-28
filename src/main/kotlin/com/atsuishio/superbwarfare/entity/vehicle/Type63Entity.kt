@@ -253,7 +253,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
     }
 
     internal fun lookingAtHandwheel(player: Player): Boolean {
-        val hit = getLookingObb(player, player.getEntityReach())
+        val hit = getLookingObb(player, player.entityInteractionRange())
         return hit === pitchController || hit === yawController
     }
 
@@ -263,7 +263,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
             stopHandwheel()
             return
         }
-        val hit = getLookingObb(player, player.getEntityReach())
+        val hit = getLookingObb(player, player.entityInteractionRange())
         if (hit !== pitchController && hit !== yawController) {
             stopHandwheel()
             return

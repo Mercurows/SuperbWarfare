@@ -311,8 +311,8 @@ public class ModRenderTypes extends RenderType {
                 .setDepthTestState(RenderStateShard.LEQUAL_DEPTH_TEST)
                 .createCompositeState(false);
         return RenderType.create("tow_chain", DefaultVertexFormat.POSITION_TEX_COLOR,
-                VertexFormat.Mode.TRIANGLE_STRIP, 256, false, true, state);
-    });
+                mode, 4096, false, mode == VertexFormat.Mode.TRIANGLE_STRIP, state);
+    }
 
     public static final RenderType VEHICLE_MASS_MARKERS = create("vehicle_mass_markers",
             DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 4096, false, false,

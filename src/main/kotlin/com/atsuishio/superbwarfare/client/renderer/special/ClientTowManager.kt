@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.renderer.special
 
+import com.atsuishio.superbwarfare.tools.tag
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
@@ -22,8 +23,8 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
-import net.minecraftforge.client.event.RenderLevelStageEvent
-import net.minecraftforge.event.TickEvent
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent
+import net.neoforged.neoforge.client.event.ClientTickEvent
 import org.joml.Matrix4f
 import org.joml.Vector3d
 import kotlin.math.abs
@@ -117,8 +118,8 @@ internal object ClientTowManager {
         }
     }
 
-    fun tick(event: TickEvent.ClientTickEvent) {
-        if (event.phase != TickEvent.Phase.END || mc.isPaused) return
+    fun tick(event: ClientTickEvent.Post) {
+        if (mc.isPaused) return
         val level = clientLevel ?: return
         for (v in links.values) {
             val e = v.second(level) ?: continue
@@ -135,7 +136,7 @@ internal object ClientTowManager {
         visible.clear()
         if (links.isEmpty()) return
         val eye = event.camera.position
-        val partial = event.partialTick
+        val partial = event.partialTick.getGameTimeDeltaPartialTick(true)
         frame++
         val time = System.nanoTime()
         val seconds = if (mc.isPaused || previousTime == 0L) 0.0 else (time - previousTime) * 1e-9
@@ -233,9 +234,9 @@ internal object ClientTowManager {
 
     private fun vertex(p: Vector3d, normal: Vector3d, sign: Int, u: Float,
                        eye: Vec3, pose: Matrix4f, out: VertexConsumer) {
-        out.vertex(pose, (p.x - eye.x + sign * normal.x).toFloat(), (p.y - eye.y + sign * normal.y).toFloat(),
-            (p.z - eye.z + sign * normal.z).toFloat()).color(255, 255, 255, 255)
-            .uv(u, if (sign > 0) 1f else 0f).endVertex()
+        out.addVertex(pose, (p.x - eye.x + sign * normal.x).toFloat(), (p.y - eye.y + sign * normal.y).toFloat(),
+            (p.z - eye.z + sign * normal.z).toFloat()).setColor(255, 255, 255, 255)
+            .setUv(u, if (sign > 0) 1f else 0f)
     }
 
     private fun preview(level: ClientLevel, event: RenderLevelStageEvent, buffers: MultiBufferSource.BufferSource) {
@@ -246,12 +247,12 @@ internal object ClientTowManager {
             return
         }
         val target = (mc.hitResult as? EntityHitResult)?.entity ?: return
-        val anchor = TowAnchor.select(player, target, event.partialTick) ?: return
-        val end = anchor.world(target, event.partialTick)
+        val anchor = TowAnchor.select(player, target, event.partialTick.getGameTimeDeltaPartialTick(true)) ?: return
+        val end = anchor.world(target, event.partialTick.getGameTimeDeltaPartialTick(true))
         val tag = stack.tag
         val from = tag?.let { level.getEntity(it.getInt("TowEntityId")) as? VehicleEntity }
         val start = if (from != null && from.stringUUID == tag.getString("TowTarget"))
-            TowAnchor.read(tag.getCompound("TowAnchor"))?.world(from, event.partialTick) else null
+            TowAnchor.read(tag.getCompound("TowAnchor"))?.world(from, event.partialTick.getGameTimeDeltaPartialTick(true)) else null
         if (target !is VehicleEntity && start == null) return
         val eye = event.camera.position
         val size = if (anchor.preset.isEmpty()) 0.06 else 0.10
@@ -270,8 +271,8 @@ internal object ClientTowManager {
             val b = end.subtract(eye)
             val dir = b.subtract(a).normalize()
             val pose = event.poseStack.last()
-            for (p in listOf(a, b)) out.vertex(pose.pose(), p.x.toFloat(), p.y.toFloat(), p.z.toFloat())
-                .color(red, green, 0.4f, 1f).normal(pose.normal(), dir.x.toFloat(), dir.y.toFloat(), dir.z.toFloat()).endVertex()
+            for (p in listOf(a, b)) out.addVertex(pose.pose(), p.x.toFloat(), p.y.toFloat(), p.z.toFloat())
+                .setColor(red, green, 0.4f, 1f).setNormal(pose, dir.x.toFloat(), dir.y.toFloat(), dir.z.toFloat())
             if (level.gameTime >= nextPreviewTick || previewText.isEmpty()) {
                 val text = "%.1f m / %.1f m".format(distance, length)
                 nextPreviewTick = level.gameTime + 4
