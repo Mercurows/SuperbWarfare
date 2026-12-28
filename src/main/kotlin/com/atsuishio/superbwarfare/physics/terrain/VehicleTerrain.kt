@@ -10,20 +10,17 @@ import com.jme3.bullet.collision.shapes.CompoundCollisionShape
 import com.jme3.math.Vector3f
 import net.minecraft.core.BlockPos
 import net.minecraft.core.SectionPos
-import java.util.WeakHashMap
+import java.util.*
 
 interface VehicleTerrainSampler {
-    fun superbwarfareIgnorePassThrough()
+    fun `superbwarfare$IgnorePassThrough`()
 }
 
 internal fun vehicleTerrainSamples(level: PhysicsLevel) = TerrainSamples(level).apply {
-    @Suppress("CAST_NEVER_SUCCEEDS") // Implemented by TerrainSamplesMixin.
-    (this as VehicleTerrainSampler).superbwarfareIgnorePassThrough()
+    @Suppress("CAST_NEVER_SUCCEEDS")
+    (this as VehicleTerrainSampler).`superbwarfare$IgnorePassThrough`()
 }
 
-// Spark places the section body at its center. BlockShapeManagerMixin keeps each tagged
-// block out of merged terrain, so its child's center identifies the block even at edges.
-// Cache only local coordinates, never the shape/body/section or a reloadable tag result.
 private val childPositions = ThreadLocal.withInitial { WeakHashMap<CompoundCollisionShape, Array<BlockPos>>() }
 
 internal fun terrainChildBlock(shape: CompoundCollisionShape, index: Int, origin: BlockPos): BlockPos? {

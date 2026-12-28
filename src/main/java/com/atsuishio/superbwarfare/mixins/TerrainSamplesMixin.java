@@ -14,7 +14,7 @@ public abstract class TerrainSamplesMixin implements VehicleTerrainSampler {
     @Unique private boolean superbwarfare$vehicle;
 
     @Override
-    public void superbwarfareIgnorePassThrough() {
+    public void superbwarfare$IgnorePassThrough() {
         superbwarfare$vehicle = true;
     }
 
