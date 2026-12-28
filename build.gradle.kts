@@ -347,16 +347,20 @@ dependencies {
         runtimeOnly("curse.maven:sodium-394468:6382651")
     }
 
-    implementation("curse.maven:create-328085:7963363")
-    // Sable
-    compileOnly("dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0")
-    if (!project.gradle.startParameter.taskNames.any { it.contains("runData") }) {
-        implementation("curse.maven:sable-1312371:8007005")
-        implementation("maven.modrinth:create-aeronautics:1.1.3+mc1.21.1")
-    } else {
-        compileOnly("curse.maven:sable-1312371:8007005")
-        compileOnly("maven.modrinth:create-aeronautics:1.1.3+mc1.21.1")
-    }
+    // -PplatformMods=none|create|sable|aeronautics
+    val platformMods = providers.gradleProperty("platformMods").orElse("none").get()
+    require(platformMods in setOf("none", "create", "sable", "aeronautics"))
+    val companionApi = "dev.ryanhcode.sable-companion:sable-companion-common-1.21.1:1.6.0"
+    val sable = "curse.maven:sable-1312371:8007005"
+    val create = "curse.maven:create-328085:7963363"
+    compileOnly(create)
+    compileOnly(companionApi)
+    compileOnly(sable)
+    testCompileOnly(companionApi)
+    if (providers.gradleProperty("sableCalibration").isPresent) testRuntimeOnly(companionApi)
+    if (platformMods == "create" || platformMods == "aeronautics") runtimeOnly(create)
+    if (platformMods == "sable" || platformMods == "aeronautics") runtimeOnly(sable)
+    if (platformMods == "aeronautics") runtimeOnly("maven.modrinth:create-aeronautics:1.1.3+mc1.21.1")
 //    implementation(fg.deobf("curse.maven:mmmmmmmmmmmm-225738:6237015"))
 //    implementation(fg.deobf("curse.maven:selene-499980:6249659"))
 }
@@ -465,6 +469,7 @@ configurations.testRuntimeClasspath {
 
 tasks.test {
     useJUnitPlatform()
+    if (!providers.gradleProperty("sableCalibration").isPresent) exclude("**/SableFrameMappingTest.class")
     maxHeapSize = "3g"
     systemProperty("sbw.projectDir", projectDir.absolutePath)
     inputs.dir("docs/vehicle-physics/templates")
