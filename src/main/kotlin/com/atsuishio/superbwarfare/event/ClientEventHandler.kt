@@ -50,6 +50,7 @@ import com.mojang.math.Axis
 import net.minecraft.ChatFormatting
 import net.minecraft.client.CameraType
 import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.ReceivingLevelScreen
 import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
@@ -922,6 +923,16 @@ object ClientEventHandler {
             ReforgingBallRenderer.endFrame(Minecraft.getInstance().level)
         }
         VehicleCameraShaderHandler.renderHiddenGui(event)
+    }
+
+    @SubscribeEvent
+    fun preloadVehicleHud(event: ClientPlayerNetworkEvent.LoggingIn) {
+        VehicleHudOverlay.preload()
+    }
+
+    @SubscribeEvent
+    fun warmVehicleHud(event: ScreenEvent.Render.Pre) {
+        if (event.screen is ReceivingLevelScreen) VehicleHudOverlay.warmUp(event.guiGraphics)
     }
 
     @SubscribeEvent
