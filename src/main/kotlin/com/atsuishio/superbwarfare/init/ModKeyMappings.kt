@@ -136,6 +136,9 @@ object ModKeyMappings {
     val SUBWEAPON_SWITCH = registerKey("subweapon_switch", GLFW.GLFW_KEY_G)
 
     @JvmField
+    val VEHICLE_LIGHTS = registerKey("vehicle_lights", GLFW.GLFW_KEY_L)
+
+    @JvmField
     val VEHICLE_SEEK = registerKey("vehicle_seek", GLFW.GLFW_KEY_X)
 
     @JvmField

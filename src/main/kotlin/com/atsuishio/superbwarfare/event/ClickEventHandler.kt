@@ -35,6 +35,7 @@ import com.atsuishio.superbwarfare.item.misc.MonitorItem
 import com.atsuishio.superbwarfare.network.message.send.*
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.resource.gun.GunResource
+import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.tools.*
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.ChatFormatting
@@ -342,10 +343,6 @@ object ClickEventHandler {
 
         if (vehicle is RCEntity) return false
 
-        // ⚠ 瞄准镜切换**只对主武器生效**（四期）：副武器不具有配件
-        // （`SubWeaponItem.canEditAttachments` = false，`GunData.availableAttachments` 对副武器返回空表），
-        // 所以这里必须看**物理上的主手**，不能看 `ActiveGun` ——
-        // 否则副武器被 G 切出来时，滚轮会去切一把根本没有瞄具槽的枪（服务端也会照着那把枪去找瞄具）。
         if (GunItem.isHeldWeapon(stack) && ClientEventHandler.zoom) {
             val data = GunData.from(stack)
             if (data.canSwitchScope()) {
@@ -521,6 +518,13 @@ object ClickEventHandler {
                         }
                     }
                 }
+            }
+
+            if (matchesKey(ModKeyMappings.VEHICLE_LIGHTS) && vehicle is VehicleEntity &&
+                vehicle.getActiveDriver() === player && vehicle.isAlive && !vehicle.isWreck &&
+                VehicleResource.getDefault(vehicle).lights.isNotEmpty()
+            ) {
+                sendPacketToServer(ToggleVehicleLightsMessage(vehicle.id))
             }
 
             if (matchesKey(ModKeyMappings.FAST_ROPE) && vehicle is VehicleEntity) {

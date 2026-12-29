@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.event.ClientEventHandler
 import com.atsuishio.superbwarfare.event.ManualAircraftControls
 import com.atsuishio.superbwarfare.init.ModKeyMappings
+import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.sighs.apricityui.init.Document
 import com.sighs.apricityui.slot.ItemStackExpressionCompiler
 import kotlinx.serialization.json.JsonPrimitive
@@ -65,13 +66,22 @@ internal object VehicleWeaponHud {
         val seat = vehicle.getSeat(seatIndex)
         val slot = if (seat != null) vehicle.getWeaponIndex(seatIndex) else -1
         val gun = if (slot in 0 until SLOTS) vehicle.getGunData(seatIndex, slot) else null
-        if (seat == null || gun == null || !vehicle.banHand(player)) {
-            visible("weapons", false)
+        val armed = seat != null && gun != null && vehicle.banHand(player)
+        val hasLights = VehicleResource.getDefault(vehicle).lights.isNotEmpty()
+        visible("weapons", armed || hasLights)
+        visible("weapon-content", armed)
+        visible("weapon-systems", armed)
+        val scale = minOf(0.6f, width * 0.30f / 158)
+        style("weapons", "bottom", "${6 + offset}px")
+        style("weapons", "transform", "scale(${scale.coerceAtLeast(0f)})")
+        visible("lights-system", hasLights)
+        if (hasLights) style("lights-icon", "opacity", if (vehicle.vehicleLightsOn) "1" else "0.45")
+        if (!armed) {
+            visible("systems", hasLights)
             reset()
             return@with
         }
 
-        visible("weapons", true)
         val consumers = gun.get(GunProp.AMMO_CONSUMER)
         val multiple = consumers.size > 1
         val ammo = gun.selectedAmmoType.get()
@@ -132,12 +142,9 @@ internal object VehicleWeaponHud {
         hint("release", if (vehicle.hasSmokeDecoy()) "smoke" else "flare", ManualAircraftControls.decoyKey(), decoy)
         hint("thermal", "thermal", ModKeyMappings.ACTIVE_THERMAL_IMAGING, thermal)
         hint("ammo", "ammo", ModKeyMappings.FIRE_MODE, multiple)
-        val scale = minOf(0.6f, width * 0.30f / 158)
-        style("weapons", "bottom", "${6 + offset}px")
-        style("weapons", "transform", "scale(${scale.coerceAtLeast(0f)})")
         ammunition(vehicle, gun)
         ammoSource(gun, player, now)
-        systems(vehicle, decoy, thermal)
+        systems(vehicle, decoy, thermal, hasLights)
     }
 
     private fun Document.ammoSource(gun: GunData, player: Player, now: Long) {
@@ -258,9 +265,11 @@ internal object VehicleWeaponHud {
         bar("ammo-fill", fraction)
     }
 
-    private fun Document.systems(vehicle: VehicleEntity, decoy: Boolean, thermal: Boolean) {
+    private fun status(available: Boolean, active: Boolean) = if (!available) "0.2" else if (active) "1" else "0.45"
+
+    private fun Document.systems(vehicle: VehicleEntity, decoy: Boolean, thermal: Boolean, hasLights: Boolean) {
         val automation = vehicle.automation
-        visible("systems", decoy || thermal || automation != null)
+        visible("systems", decoy || thermal || automation != null || hasLights)
         visible("decoy", decoy)
         if (decoy) {
             val count = vehicle.decoyCount
@@ -271,7 +280,6 @@ internal object VehicleWeaponHud {
             visible("decoy-track", reloading)
             if (reloading) bar("decoy-fill", 1.0 - vehicle.decoyReloadCoolDown.toDouble() / vehicle.getDecoyReloadTime().coerceAtLeast(1))
         }
-        fun status(available: Boolean, active: Boolean) = if (!available) "0.2" else if (active) "1" else "0.45"
         style("thermal-icon", "opacity", status(thermal, ClientEventHandler.activeThermalImaging))
         style("turret-icon", "opacity", status(automation != null, automation?.active == true))
     }

@@ -10519,7 +10519,13 @@
 							"uv": {}
 						}
 					]
-				}
+				},
+				{"name": "light_low_l", "parent": "light_left", "pivot": [16.35, 29.75, -63.25], "rotation": [4, 0, 0]},
+				{"name": "light_turn_l", "parent": "light_left", "pivot": [14.5, 32.15, -62]},
+				{"name": "light_reverse_l", "parent": "up", "pivot": [15, 30, 60.6], "rotation": [6, 180, 0]},
+				{"name": "light_low_r", "parent": "light_right", "pivot": [-16.35, 29.75, -63.25], "rotation": [4, 0, 0]},
+				{"name": "light_turn_r", "parent": "light_right", "pivot": [-14.5, 32.15, -62]},
+				{"name": "light_reverse_r", "parent": "up", "pivot": [-15, 30, 60.6], "rotation": [6, 180, 0]}
 			]
 		}
 	]

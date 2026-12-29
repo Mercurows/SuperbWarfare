@@ -1645,7 +1645,25 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         processInput(effectiveKeys)
     }
 
+    val vehicleLightsOn: Boolean get() = entityData.get(VEHICLE_LIGHTS_ON)
+    private var lightDriver: Entity? = null
+
+    fun toggleVehicleLights(driver: Player) {
+        if (level().isClientSide || !isAlive || isWreck || !driver.isAlive || driver.isSpectator ||
+            driver.vehicle !== this || getActiveDriver() !== driver) return
+        val enabled = lightDriver !== driver || !vehicleLightsOn
+        lightDriver = if (enabled) driver else null
+        entityData.set(VEHICLE_LIGHTS_ON, enabled)
+    }
+
+    private fun resetVehicleLights() {
+        if (level().isClientSide) return
+        lightDriver = null
+        entityData.set(VEHICLE_LIGHTS_ON, false)
+    }
+
     private fun releaseFlightControls() {
+        resetVehicleLights()
         val manual = manualFlightAxes != null
         if (manual || flightToggleHeld || computed().engineType == EngineType.HELICOPTER ||
             (upInputDown && computed().engineType == EngineType.AIRCRAFT)
@@ -2504,6 +2522,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(DECOY_ITEM_COUNT, 0)
             define(SYNCHED_GEAR_ROT, 0f)
             define(GEAR_UP, false)
+            define(VEHICLE_LIGHTS_ON, false)
             define(FORWARD_INPUT_DOWN, false)
             define(BACK_INPUT_DOWN, false)
             define(LEFT_INPUT_DOWN, false)
@@ -4010,6 +4029,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     internal var physicsRegistrationCancelled by PHYSICS_CANCELLED
 
     override fun tick() {
+        if (lightDriver != null && (isWreck || !isAlive || lightDriver !== getActiveDriver() || lightDriver?.isAlive != true)) {
+            resetVehicleLights()
+        }
         if (!VehiclePhysics.begin(this)) return
         super.tick()
         fastRopeQueue?.let { if (!it.tick(this)) fastRopeQueue = null }
@@ -6916,6 +6938,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
         @JvmField
         val GEAR_UP: EntityDataAccessor<Boolean> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @JvmField
+        val VEHICLE_LIGHTS_ON: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
 
         @JvmField

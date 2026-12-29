@@ -1124,6 +1124,7 @@
   "key.superbwarfare.change_ammo_backward": "向后切换弹种",
   "key.superbwarfare.change_fire_mode_forward": "向前切换开火模式",
   "key.superbwarfare.change_fire_mode_backward": "向后切换开火模式",
+  "key.superbwarfare.vehicle_lights": "开关载具灯光",
   "key.superbwarfare.vehicle_seek": "载具锁定目标",
   "key.superbwarfare.vehicle_prev_weapon": "载具上一武器",
   "key.superbwarfare.vehicle_next_weapon": "载具下一武器",
