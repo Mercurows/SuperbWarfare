@@ -45,6 +45,7 @@ internal object DynamicLightCollector {
                 light.radius, width, height) ?: return
             draws.add(LightDraw(light, point, bounds, strength))
         }
+        for (light in VehicleLightHandler.visibleLights()) submit(light)
         for (light in FlashlightHandler.visibleLights()) submit(light)
         for (light in GunMuzzleLightHandler.visibleLights()) submit(light)
         for (light in WorldLightHandler.visibleLights()) submit(light)

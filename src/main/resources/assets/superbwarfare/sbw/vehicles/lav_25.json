@@ -1,4 +1,70 @@
 {
+  "Lights": [
+    {
+      "Id": "low_l",
+      "Bone": "light_low_l",
+      "Color": "#FFF1CD",
+      "Range": 36,
+      "Intensity": 2.5,
+      "Cone": {
+        "OuterAngle": 44,
+        "InnerAngle": 26
+      },
+      "RequireManual": true
+    },
+    {
+      "Id": "turn_l",
+      "Bone": "light_turn_l",
+      "Shape": "Point",
+      "Trigger": "Left",
+      "Color": "#FF9800",
+      "Range": 4,
+      "Blink": {
+        "PeriodTicks": 16,
+        "OnTicks": 8
+      }
+    },
+    {
+      "Id": "reverse_l",
+      "Bone": "light_reverse_l",
+      "Shape": "Point",
+      "Trigger": "Reverse",
+      "Color": "#FFD464",
+      "Range": 6
+    },
+    {
+      "Id": "low_r",
+      "Bone": "light_low_r",
+      "Color": "#FFF1CD",
+      "Range": 36,
+      "Intensity": 2.5,
+      "Cone": {
+        "OuterAngle": 44,
+        "InnerAngle": 26
+      },
+      "RequireManual": true
+    },
+    {
+      "Id": "turn_r",
+      "Bone": "light_turn_r",
+      "Shape": "Point",
+      "Trigger": "Right",
+      "Color": "#FF9800",
+      "Range": 4,
+      "Blink": {
+        "PeriodTicks": 16,
+        "OnTicks": 8
+      }
+    },
+    {
+      "Id": "reverse_r",
+      "Bone": "light_reverse_r",
+      "Shape": "Point",
+      "Trigger": "Reverse",
+      "Color": "#FFD464",
+      "Range": 6
+    }
+  ],
   "Animation": "superbwarfare:animations/bedrock/vehicle/lav_25.animation.json",
   "Models": [
     {

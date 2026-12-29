@@ -21,6 +21,11 @@ import org.mozillaa.javascript.ScriptableObject
 
 @Serializable
 class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
+    init {
+        require(lights.size <= 32) { "At most 32 vehicle lights are supported" }
+        require(lights.distinctBy { it.id }.size == lights.size) { "Duplicate vehicle light Id" }
+    }
+
     @Transient
     @kotlin.jvm.Transient
     private var id = ""
@@ -59,6 +64,14 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     @SerialName("RenderMountsInFirstPerson")
     val renderMountsInFirstPerson: Boolean = false
 
+    @SerialName("Lights")
+    private val lightDefinitions: SingleOrList<VehicleLight> = SingleOrList()
+
+    val lights: List<VehicleLight> get() = lightDefinitions.list
+
+    @Transient
+    private var scriptAttempted = false
+
     @SerialName("Script")
     private val script: SerializedResourceLocation? = null
 
@@ -78,7 +91,8 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
 
     fun getScript(): VehicleScriptManager.ScriptFunction? {
         if (this.scriptCache != null) return this.scriptCache!!
-        if (this.script == null) return null
+        if (this.script == null || scriptAttempted) return null
+        scriptAttempted = true
         return try {
             val resource = mc.resourceManager.getResource(script)
             if (resource.isEmpty) return null
@@ -97,8 +111,16 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
 
                 ScriptableObject.putProperty(scope, "JsMath", ScriptMath)
                 ScriptableObject.putProperty(scope, "VehicleRender", VehicleRenderProxy)
-                ScriptableObject.putProperty(scope, "Quaterniond", NativeJavaClass(scope, org.joml.Quaterniond::class.java))
-                ScriptableObject.putProperty(scope, "Quaternionf", NativeJavaClass(scope, org.joml.Quaternionf::class.java))
+                ScriptableObject.putProperty(
+                    scope,
+                    "Quaterniond",
+                    NativeJavaClass(scope, org.joml.Quaterniond::class.java)
+                )
+                ScriptableObject.putProperty(
+                    scope,
+                    "Quaternionf",
+                    NativeJavaClass(scope, org.joml.Quaternionf::class.java)
+                )
 
                 script.exec(cx, scope, scope)
 

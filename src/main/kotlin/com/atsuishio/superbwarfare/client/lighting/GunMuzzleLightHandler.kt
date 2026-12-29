@@ -13,6 +13,7 @@ import com.atsuishio.superbwarfare.resource.gun.GunResource
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.ClipContext
@@ -40,7 +41,7 @@ object GunMuzzleLightHandler {
     )
 
     class Light(
-        val holder: LivingEntity,
+        val holder: Entity,
         val start: Double,
         val duration: Double,
         val strength: Float,
@@ -137,7 +138,7 @@ object GunMuzzleLightHandler {
         samples[key] = MuzzleSample(reference, position, direction, time())
     }
 
-    private fun freshSample(key: SourceKey, holder: LivingEntity, now: Double): MuzzleSample? =
+    private fun freshSample(key: SourceKey, holder: Entity, now: Double): MuzzleSample? =
         samples[key]?.takeIf { it.holder.get() === holder && now - it.time in 0.0..1.0 }
 
     private fun updatePosition(light: Light, position: Vec3, direction: Vec3) {

@@ -4629,6 +4629,26 @@
 					"name": "dismount_5",
 					"parent": "root",
 					"pivot": [0, 6, 67.2]
+				},
+				{
+					"name": "light_nav_port",
+					"parent": "deng",
+					"pivot": [14.12, 29.6, -46.8]
+				},
+				{
+					"name": "light_nav_stern_l",
+					"parent": "deng",
+					"pivot": [17.54, 25.5, 62.5]
+				},
+				{
+					"name": "light_nav_starboard",
+					"parent": "deng2",
+					"pivot": [-14.12, 29.6, -46.8]
+				},
+				{
+					"name": "light_nav_stern_r",
+					"parent": "deng2",
+					"pivot": [-17.54, 25.5, 62.5]
 				}
 			]
 		}

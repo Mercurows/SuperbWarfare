@@ -1124,6 +1124,7 @@
   "key.superbwarfare.change_ammo_backward": "Change Ammo Backward",
   "key.superbwarfare.change_fire_mode_forward": "Change Fire Mode Forward",
   "key.superbwarfare.change_fire_mode_backward": "Change Fire Mode Backward",
+  "key.superbwarfare.vehicle_lights": "Toggle Vehicle Lights",
   "key.superbwarfare.vehicle_seek": "Vehicle Lock Target",
   "key.superbwarfare.vehicle_prev_weapon": "Previous Vehicle Weapon",
   "key.superbwarfare.vehicle_next_weapon": "Next Vehicle Weapon",

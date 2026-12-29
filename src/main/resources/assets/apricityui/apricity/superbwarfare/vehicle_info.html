@@ -90,7 +90,8 @@
         .system, #decoy { box-sizing: border-box; border-bottom: 1px solid white; }
         .system { width: 24px; height: 24px; margin-left: 3px; }
         .system texture { width: 17px; height: 17px; }
-        #shield-icon { opacity: 0.2; }
+        #weapon-content { display: flex; flex-direction: column; }
+        #weapon-systems { display: flex; }
         #decoy { width: 77px; height: 24px; position: relative; }
         #decoy-icon { width: 19px; height: 19px; margin-right: 9px; }
         #decoy-count { font-size: 13px; }
@@ -140,37 +141,41 @@
     </div>
 </div>
 <div id="weapons">
-    <div class="hint" id="release-hint"><span id="release-label"></span><span class="key" id="release-key"></span></div>
-    <div class="hint" id="thermal-hint"><span id="thermal-label"></span><span class="key" id="thermal-key"></span></div>
-    <div class="hint" id="ammo-hint"><span id="ammo-label"></span><span class="key" id="ammo-key"></span></div>
-    <div id="weapon-list"></div>
-    <div class="panel" id="weapon-main">
-        <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
-        <div class="strip" id="weapon-stats">
-            <div id="weapon-image">
-                <div id="ammo-icons">
-                    <div class="ammo-source" id="ammo-source-0"><div class="ammo-item" id="ammo-item-slot-0"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-0">minecraft:air</item></slot></div><texture id="ammo-texture-0" /></div>
-                    <div class="ammo-source" id="ammo-source-1"><div class="ammo-item" id="ammo-item-slot-1"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-1">minecraft:air</item></slot></div><texture id="ammo-texture-1" /></div>
-                    <div class="ammo-source" id="ammo-source-2"><div class="ammo-item" id="ammo-item-slot-2"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-2">minecraft:air</item></slot></div><texture id="ammo-texture-2" /></div>
-                    <div class="ammo-source" id="ammo-source-3"><div class="ammo-item" id="ammo-item-slot-3"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-3">minecraft:air</item></slot></div><texture id="ammo-texture-3" /></div>
+    <div id="weapon-content">
+        <div class="hint" id="release-hint"><span id="release-label"></span><span class="key" id="release-key"></span></div>
+        <div class="hint" id="thermal-hint"><span id="thermal-label"></span><span class="key" id="thermal-key"></span></div>
+        <div class="hint" id="ammo-hint"><span id="ammo-label"></span><span class="key" id="ammo-key"></span></div>
+        <div id="weapon-list"></div>
+        <div class="panel" id="weapon-main">
+            <div class="bracket bracket-left"></div><div class="bracket bracket-right"></div>
+            <div class="strip" id="weapon-stats">
+                <div id="weapon-image">
+                    <div id="ammo-icons">
+                        <div class="ammo-source" id="ammo-source-0"><div class="ammo-item" id="ammo-item-slot-0"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-0">minecraft:air</item></slot></div><texture id="ammo-texture-0" /></div>
+                        <div class="ammo-source" id="ammo-source-1"><div class="ammo-item" id="ammo-item-slot-1"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-1">minecraft:air</item></slot></div><texture id="ammo-texture-1" /></div>
+                        <div class="ammo-source" id="ammo-source-2"><div class="ammo-item" id="ammo-item-slot-2"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-2">minecraft:air</item></slot></div><texture id="ammo-texture-2" /></div>
+                        <div class="ammo-source" id="ammo-source-3"><div class="ammo-item" id="ammo-item-slot-3"><slot render="item" interactive="0" pointer="0" size="16" iconScale="1.5"><item id="ammo-item-3">minecraft:air</item></slot></div><texture id="ammo-texture-3" /></div>
+                    </div>
+                    <div id="ammo-name"><span id="ammo-name-text"></span></div>
                 </div>
-                <div id="ammo-name"><span id="ammo-name-text"></span></div>
+                <div class="group"><span id="loaded"></span><span id="reserve-slash">/</span><span id="reserve"></span></div>
             </div>
-            <div class="group"><span id="loaded"></span><span id="reserve-slash">/</span><span id="reserve"></span></div>
-        </div>
-        <div id="weapon-bars">
-            <div id="heat-track"><div id="heat-fill"></div></div>
-            <div id="ammo-track"><div id="ammo-fill"></div></div>
+            <div id="weapon-bars">
+                <div id="heat-track"><div id="heat-fill"></div></div>
+                <div id="ammo-track"><div id="ammo-fill"></div></div>
+            </div>
         </div>
     </div>
     <div id="systems">
-        <div id="decoy">
-            <texture id="decoy-icon" /><span id="decoy-count"></span>
-            <div id="decoy-track"><div id="decoy-fill"></div></div>
+        <div id="weapon-systems">
+            <div id="decoy">
+                <texture id="decoy-icon" /><span id="decoy-count"></span>
+                <div id="decoy-track"><div id="decoy-fill"></div></div>
+            </div>
+            <div class="system"><texture id="thermal-icon" src="superbwarfare:textures/overlay/vehicle/info/thermal.png" /></div>
+            <div class="system"><texture id="turret-icon" src="superbwarfare:textures/overlay/vehicle/info/turret.png" /></div>
         </div>
-        <div class="system"><texture id="thermal-icon" src="superbwarfare:textures/overlay/vehicle/info/thermal.png" /></div>
-        <div class="system"><texture id="turret-icon" src="superbwarfare:textures/overlay/vehicle/info/turret.png" /></div>
-        <div class="system"><texture id="shield-icon" src="superbwarfare:textures/overlay/vehicle/info/shield.png" /></div>
+        <div class="system" id="lights-system"><texture id="lights-icon" src="superbwarfare:textures/overlay/vehicle/info/lights.png" /></div>
     </div>
 </div>
 </body>

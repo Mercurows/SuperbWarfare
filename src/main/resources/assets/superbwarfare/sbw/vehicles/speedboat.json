@@ -1,4 +1,32 @@
 {
+  "Lights": [
+    {
+      "Id": "nav_port",
+      "Bone": "light_nav_port",
+      "Shape": "Point",
+      "Color": "#FF2020",
+      "Range": 5
+    },
+    {
+      "Id": "nav_stern_l",
+      "Bone": "light_nav_stern_l",
+      "Shape": "Point",
+      "Range": 5
+    },
+    {
+      "Id": "nav_starboard",
+      "Bone": "light_nav_starboard",
+      "Shape": "Point",
+      "Color": "#20FF60",
+      "Range": 5
+    },
+    {
+      "Id": "nav_stern_r",
+      "Bone": "light_nav_stern_r",
+      "Shape": "Point",
+      "Range": 5
+    }
+  ],
   "Script": "superbwarfare:scripts/vehicles/speedboat.js",
   "Animation": "superbwarfare:animations/bedrock/vehicle/speedboat.animation.json",
   "Models": [

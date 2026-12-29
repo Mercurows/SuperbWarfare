@@ -957,6 +957,7 @@ object ClientEventHandler {
         ScopeLensPostProcessor.close()
         GunMuzzleLightRenderer.close()
         FlashlightHandler.clear()
+        com.atsuishio.superbwarfare.client.lighting.VehicleLightHandler.clear()
         WorldLightHandler.clear()
         com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer.close()
     }

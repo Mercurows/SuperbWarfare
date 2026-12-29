@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.client.lighting
 
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import net.minecraft.client.Minecraft
 import org.joml.Vector3d
 import kotlin.math.abs
@@ -10,8 +11,8 @@ internal object VehicleShadowBoxes {
     private const val MAX_BOXES = 16
 
     fun collect(light: GunMuzzleLightHandler.Light): FloatArray? {
-        val key = light.sourceKey as? VehicleLightingHandler.FlashKey ?: return null
-        val vehicle = key.vehicle
+        val vehicle = light.holder as? VehicleEntity
+            ?: (light.sourceKey as? VehicleLightingHandler.FlashKey)?.vehicle ?: return null
         // The flash follows interpolated translation, but OBB centers are current-tick values.
         val origin = light.position.subtract(vehicle.getPosition(Minecraft.getInstance().frameTime)).add(vehicle.position())
         val axes = Array(3) { Vector3d() }
