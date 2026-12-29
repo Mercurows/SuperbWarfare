@@ -263,7 +263,7 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
-    jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.1.3")
+    jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.1.6")
     compileOnly("curse.maven:controllable-317269:7411284")
     compileOnly("curse.maven:framework-549225:7263629")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
@@ -289,8 +289,8 @@ dependencies {
     jijImplement("org.ywzj:rhino:1.8.1-SNAPSHOT")
 
     // SBM
-    jijImplement("com.github.mcmodderanchor:simplebedrockmodel:2.6.0-neoforge-mc1.21.1")
-    compileOnly("com.maydaymemory:mae:1.1.2") {
+    jijImplement("com.github.mcmodderanchor:simplebedrockmodel:2.6.4-neoforge-mc1.21.1")
+    compileOnly("com.maydaymemory:mae:1.1.4") {
         exclude("com.google.code.findbugs", "jsr305")
         exclude("it.unimi.dsi", "fastutil")
         exclude("org.joml", "joml")
