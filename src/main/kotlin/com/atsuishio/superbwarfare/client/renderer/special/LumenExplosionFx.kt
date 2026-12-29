@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.client.renderer.special
 
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.mixins.LightTextureAccessor
+import com.atsuishio.superbwarfare.tools.ParticleTool.ParticleType
 import com.kltyton.lumenfx.api.client.EffectHandle
 import com.kltyton.lumenfx.api.client.VfxEffects
 import com.mojang.blaze3d.platform.NativeImage
@@ -21,14 +22,26 @@ import org.joml.Matrix4f
 import java.util.concurrent.ThreadLocalRandom
 import kotlin.math.roundToInt
 
-/** LumenFX renders both tiers with sprites from the live Minecraft particle atlas. */
+/** LumenFX renders all explosion tiers with sprites from the live Minecraft particle atlas. */
 @OnlyIn(Dist.CLIENT)
 internal object LumenExplosionFx {
     // One LumenFX handle per visible burst. Keep new bursts ahead of residual campfire smoke.
     private const val MAX_HANDLES = 64
-    private val effect = Mod.loc("classic_explosion")
-    private class Burst(val pos: Vec3, val tick: Double, val seed: Int, val compact: Boolean) {
-        val lifetime = 130.0 // Campfire smoke lasts 80..129 ticks.
+    // Shader IDs are independent of packet enum ordering.
+    private enum class Profile(val id: Int, suffix: String, val lightHeight: Double, val bounds: Float) {
+        MINI(0, "_mini", 2.0, 16f),
+        SMALL(1, "_small", 2.0, 24f),
+        MEDIUM(2, "_medium", 4.0, 32f),
+        LARGE(3, "", 5.3, 64f),
+        HUGE(4, "", 8.0, 64f),
+        GIANT(5, "_giant", 18.0, 128f),
+        EPIC(6, "_epic", 54.0, 384f);
+
+        val effect = Mod.loc("classic_explosion$suffix")
+    }
+
+    private class Burst(val pos: Vec3, val tick: Double, val seed: Int, val profile: Profile) {
+        val lifetime = if (profile == Profile.EPIC) 215.0 else 130.0
         var handle: EffectHandle? = null
         fun release() {
             handle?.invalidate()
@@ -39,7 +52,7 @@ internal object LumenExplosionFx {
     private val queue = ArrayDeque<Burst>()
     private var world: Level? = null
 
-    fun enqueue(level: Level, pos: Vec3, compact: Boolean) {
+    fun enqueue(level: Level, pos: Vec3, type: ParticleType) {
         val mc = Minecraft.getInstance()
         if (level !== mc.level) return
         if (world !== level) {
@@ -48,7 +61,7 @@ internal object LumenExplosionFx {
         }
         val random = ThreadLocalRandom.current()
         queue.addLast(Burst(pos, level.gameTime.toDouble() + mc.frameTime,
-            random.nextInt(1, 1001), compact))
+            random.nextInt(1, 1001), Profile.valueOf(type.name)))
     }
 
     fun prepare(worldView: Matrix4f, worldProjection: Matrix4f) {
@@ -67,7 +80,7 @@ internal object LumenExplosionFx {
         val frustum = FrustumIntersection(Matrix4f(worldProjection).mul(worldView))
         val visible = queue.filter { burst ->
             val p = burst.pos.subtract(camera)
-            frustum.testSphere(p.x.toFloat(), p.y.toFloat(), p.z.toFloat(), 64f)
+            frustum.testSphere(p.x.toFloat(), p.y.toFloat(), p.z.toFloat(), burst.profile.bounds)
         }
         val selected = if (visible.size > MAX_HANDLES) {
             visible.sortedWith(compareBy<Burst> { now - it.tick >= 60 }.thenBy { it.pos.distanceToSqr(camera) })
@@ -77,15 +90,16 @@ internal object LumenExplosionFx {
         val pixels = (mc.gameRenderer.lightTexture() as LightTextureAccessor).`sbw$getLightPixels`()
         for (burst in selected) {
             val age = (now - burst.tick).coerceAtLeast(0.0).toFloat()
+            val effect = burst.profile.effect
             if (burst.handle?.isAlive != true && VfxEffects.hasEffect(effect)) {
                 bindParticleAtlas(mc)
                 burst.handle = VfxEffects.spawn(level, effect, burst.pos, burst.seed.toLong())
             }
-            // Particle age in ticks, signed seed (negative for LARGE), and two lightmap samples.
-            val signedSeed = if (burst.compact) -burst.seed else burst.seed
-            burst.handle?.setMaterialParameters(age, signedSeed.toFloat(),
+            // Low ten bits hold the seed. Keep both lightmap samples available to the shader.
+            val packed = (burst.profile.id shl 10) or burst.seed
+            burst.handle?.setMaterialParameters(age, packed.toFloat(),
                 light(level, pixels, burst.pos.add(0.0, 1.0, 0.0)),
-                light(level, pixels, burst.pos.add(0.0, if (burst.compact) 5.3 else 8.0, 0.0)))
+                light(level, pixels, burst.pos.add(0.0, burst.profile.lightHeight, 0.0)))
         }
     }
 
@@ -120,6 +134,9 @@ internal object LumenExplosionFx {
         sequence(20, 16, "minecraft", "explosion_")
         sequence(36, 12, "minecraft", "big_smoke_")
         sequence(48, 8, "minecraft", "generic_")
+        val flash = atlas.getSprite(Mod.rl("minecraft", "flash"))
+        frames.setPixelRGBA(56, 0, pack(flash.u0, flash.v0))
+        frames.setPixelRGBA(56, 1, pack(flash.u1, flash.v1))
         manager.register(atlasId, object : AbstractTexture() {
             override fun getId() = atlas.id
             override fun load(manager: ResourceManager) = Unit
