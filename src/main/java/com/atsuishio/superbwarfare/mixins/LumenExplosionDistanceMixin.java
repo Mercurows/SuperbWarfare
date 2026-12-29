@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 /**
  * LumenFX's frame extractor drops every standard effect mesh beyond its pressure-scaled far LOD
  * distance (128 blocks at most). Keep nearby LOD tiers and match the explosion packet range
- * for the shared LARGE/HUGE material.
+ * for the shared explosion material.
  */
 @Pseudo
 @Mixin(targets = "com.kltyton.lumenfx.client.render.frame.VfxFrameExtractor", remap = false)

@@ -8,7 +8,7 @@
         "ParticleSheet": "superbwarfare:textures/vfx/classic_particles.png",
         "FrameBounds": "superbwarfare:textures/vfx/classic_frames.png"
       },
-      "parameters": [0, 1, 16777215, 16777215],
+      "parameters": [0, 4097, 16777215, 16777215],
       "maximum_vertex_displacement": 128,
       "previous_clock": false,
       "depth_projection": true,
