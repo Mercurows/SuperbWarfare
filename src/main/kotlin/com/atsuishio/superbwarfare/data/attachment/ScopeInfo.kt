@@ -389,74 +389,27 @@ data class ScopeInfo(
     val zoom: AttachmentZoom? = null,
 
     @SerialName("Modes")
-    val modes: List<ScopeMode> = emptyList(),
+    val modes: List<ScopeInfo> = emptyList(),
+
+    /** 骨骼组号，决定 `scope_view_<n>` / `division_<n>` 这类带编号的骨骼名 */
+    @SerialName("Index")
+    val index: Int = 0,
 ) {
+    /** 单档直接使用自身，多档沿用原有的热成像颜色回退规则。 */
     fun mode(index: Int = 0): ScopeMode {
-        if (modes.isNotEmpty()) {
-            val mode = modes[index.coerceIn(modes.indices)]
-            return if (thermalBackgroundColor == null && thermalEntityColor == null) mode else mode.copy(
-                thermalBackgroundColor = mode.thermalBackgroundColor ?: thermalBackgroundColor,
-                thermalEntityColor = mode.thermalEntityColor ?: thermalEntityColor,
-            )
-        }
-        return ScopeMode(
-            index = 0,
-            type = type,
-            viewRadiusModifier = viewRadiusModifier,
-            lensEdgeWidth = lensEdgeWidth,
-            lensTint = lensTint,
-            lensTintStrength = lensTintStrength,
-            thermal = thermal,
-            thermalBackgroundColor = thermalBackgroundColor,
-            thermalEntityColor = thermalEntityColor,
-            zoomLengthScale = zoomLengthScale,
-            zoom = zoom,
+        if (modes.isEmpty()) return this
+        val mode = modes[index.coerceIn(modes.indices)]
+        if (thermalBackgroundColor == null && thermalEntityColor == null) return mode
+        return mode.copy(
+            thermalBackgroundColor = mode.thermalBackgroundColor ?: thermalBackgroundColor,
+            thermalEntityColor = mode.thermalEntityColor ?: thermalEntityColor,
         )
     }
 
     fun modeCount(): Int = if (modes.isEmpty()) 1 else modes.size
 
     fun supportsModeSwitching(): Boolean = modes.size > 1
-}
 
-/** 多档瞄具里的一档，未声明的字段沿用 [ScopeInfo] 上的单档配置 */
-@Serializable
-data class ScopeMode(
-    /** 骨骼组号，决定 `scope_view_<n>` / `division_<n>` 这类带编号的骨骼名 */
-    @SerialName("Index")
-    val index: Int = 0,
-
-    @SerialName("Type")
-    val type: ScopeType = ScopeType.SIGHT,
-
-    @SerialName("ViewRadiusModifier")
-    val viewRadiusModifier: Float = 1.0f,
-
-    @SerialName("LensEdgeWidth")
-    val lensEdgeWidth: Float = 1.0f,
-
-    @SerialName("LensTint")
-    val lensTint: ModColor? = null,
-
-    @SerialName("LensTintStrength")
-    val lensTintStrength: Float = 0f,
-
-    @SerialName("Thermal")
-    val thermal: Boolean = false,
-
-    @SerialName("ThermalBackgroundColor")
-    val thermalBackgroundColor: ModColor? = null,
-
-    @SerialName("ThermalEntityColor")
-    val thermalEntityColor: ModColor? = null,
-
-    // 完全瞄准后枪械沿 Z 轴（长度方向）压缩到的比例，默认 0.75
-    @SerialName("ZoomLengthScale")
-    val zoomLengthScale: Float = 0.75f,
-
-    @SerialName("Zoom")
-    val zoom: AttachmentZoom? = null,
-) {
     fun viewBone(): String = nameWithIndex(DEFAULT_SCOPE_VIEW_BONE)
 
     fun divisionBone(): String = nameWithIndex(DEFAULT_DIVISION_BONE)
@@ -475,3 +428,6 @@ data class ScopeMode(
 
     fun isScope(): Boolean = type == ScopeType.SCOPE
 }
+
+/** 渲染端使用的单个瞄具档位，与单档瞄具共用同一份配置结构。 */
+typealias ScopeMode = ScopeInfo

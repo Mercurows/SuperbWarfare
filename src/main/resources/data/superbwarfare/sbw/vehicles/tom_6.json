@@ -47,7 +47,7 @@
       "AmmoType": "minecraft:melon",
       "Magazine": 1,
       "Velocity": 1,
-      "addShooterDeltaMovement": true,
+      "AddShooterDeltaMovement": true,
       "AutoReload": false,
       "ExplosionDamage": 500,
       "ExplosionRadius": 11

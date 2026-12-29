@@ -11,6 +11,7 @@ import com.atsuishio.superbwarfare.config.server.ProjectileConfig
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection.Companion.rayTraceBlocks
 import com.atsuishio.superbwarfare.entity.setValue
+import com.atsuishio.superbwarfare.event.ShieldHandler
 import com.atsuishio.superbwarfare.init.ModDamageTypes
 import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.item.weapon.BeastItem.Companion.beastKill
@@ -489,8 +490,6 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
         if (result !is ExtendedEntityRayTraceResult) return
 
         var entity = result.entity ?: return
-        val headshot = result.headshot
-        val legShot = result.legShot
 
         if (postEvent(HitEntity(this.owner, this, result)).isCanceled) return
 
@@ -511,8 +510,12 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
             return
         }
 
+        ShieldHandler.afterShieldCheck(entity, this) { applyRemainingHit(entity, result) }
+    }
+
+    open fun applyRemainingHit(entity: Entity, result: ExtendedEntityRayTraceResult) {
         val shooter = this.owner
-        if (headshot) {
+        if (result.headshot) {
             if (shooter is ServerPlayer) {
                 val holder = Holder.direct(ModSounds.HEADSHOT.get())
                 sendPacketTo(
@@ -548,7 +551,7 @@ abstract class FastThrowableProjectile : ThrowableItemProjectile, IFastMotionSyn
                 sendPacketTo(shooter, ClientIndicatorMessage(0, 5))
             }
 
-            if (legShot) {
+            if (result.legShot) {
                 if (entity is LivingEntity) {
                     if (entity is Player && entity.isCreative) {
                         return

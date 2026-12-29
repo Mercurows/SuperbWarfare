@@ -81,7 +81,10 @@ open class TaserBulletEntity(type: EntityType<out TaserBulletEntity>, level: Lev
         }
         if (entity is LivingEntity) {
             entity.invulnerableTime = 0
-            entity.forceHurt(causeShockDamage(this.level().registryAccess(), owner), this.damage)
+            val source = causeShockDamage(this.level().registryAccess(), owner)
+            ShieldHandler.afterShieldCheck(entity, source.directEntity) {
+                entity.forceHurt(source, this.damage)
+            }
             if (entity is Player && entity.isCreative) {
                 return
             }

@@ -187,12 +187,6 @@ data class MeleeAction(
      */
     fun effectSpecs(): List<MeleeEffectSpec> = effects.orEmpty().map { it.value }
 
-    /** 本段实际使用的判定形状（字段级缺省继承） */
-    fun hitboxOr(global: MeleeHitbox?) = hitbox ?: global
-
-    /** 本段实际使用的横扫（字段级缺省继承） */
-    fun sweepOr(global: MeleeSweep?) = sweep ?: global
-
     /** 本段实际使用的排序方式 */
     fun sortByOr() = sortBy ?: MeleeSortBy.ANGLE
 

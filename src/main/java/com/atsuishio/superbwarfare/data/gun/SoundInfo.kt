@@ -30,12 +30,6 @@ data class SoundInfo(
     @SerialName("Fire3PSilent")
     val fire3PSilent: SerializedSoundEvent? = null,
 
-    @SerialName("Fire3PFarSilent")
-    val fire3PFarSilent: SerializedSoundEvent? = null,
-
-    @SerialName("Fire3PVeryFarSilent")
-    val fire3PVeryFarSilent: SerializedSoundEvent? = null,
-
     @SerialName("Fire1PShatter")
     val fire1PShatter: SerializedSoundEvent? = null,
 
@@ -58,21 +52,6 @@ data class SoundInfo(
 
     @SerialName("VehicleReloadSoundTime")
     val vehicleReloadSoundTime: Int = 0,
-
-    @SerialName("ReloadPrepare")
-    val reloadPrepare: SerializedSoundEvent? = null,
-
-    @SerialName("ReloadPrepareEmpty")
-    val reloadPrepareEmpty: SerializedSoundEvent? = null,
-
-    @SerialName("ReloadPrepareLoad")
-    val reloadPrepareLoad: SerializedSoundEvent? = null,
-
-    @SerialName("ReloadLoop")
-    val reloadLoop: SerializedSoundEvent? = null,
-
-    @SerialName("ReloadEnd")
-    val reloadEnd: SerializedSoundEvent? = null,
 
     @SerialName("Bolt")
     val bolt: SerializedSoundEvent? = null,
