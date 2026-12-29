@@ -96,6 +96,21 @@ object ShieldHandler {
         )
     }
 
+    // A partially blocked projectile can raise multiple hurt events (armor-piercing and normal damage).
+    // Skip only those synchronous events for this target and direct source.
+    private val checkedHit = ThreadLocal<Pair<Entity, Entity?>>()
+
+    internal inline fun afterShieldCheck(target: Entity, direct: Entity?, hit: () -> Unit) {
+        if (target !is LivingEntity || target.level().isClientSide) return hit()
+        val previous = checkedHit.get()
+        checkedHit.set(target to direct)
+        try {
+            hit()
+        } finally {
+            if (previous == null) checkedHit.remove() else checkedHit.set(previous)
+        }
+    }
+
     @SubscribeEvent
     fun onEntityHurt(event: LivingHurtEvent) {
         val victim = event.entity ?: return
@@ -105,6 +120,8 @@ object ShieldHandler {
 
         val source = event.source
         val projectile = source.directEntity
+        val checked = checkedHit.get()
+        if (checked != null && checked.first === victim && checked.second === projectile) return
         val from = ShieldRuntime.originOf(source) ?: return
         val absorbed = settle(
             victim,
@@ -202,7 +219,7 @@ object ShieldHandler {
         val absorbed = if (broken) {
             damage * (shield.info.breakOverflow.coerceIn(0.0, 100.0) / 100.0)
         } else {
-            damage
+            damage * shield.info.resistRate()
         }.toFloat()
 
         return AbsorbResult(absorbed, broken)

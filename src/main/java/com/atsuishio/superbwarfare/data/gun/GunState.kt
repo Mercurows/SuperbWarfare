@@ -96,7 +96,7 @@ data class GunState(
     @SerialName("weaponYaw")
     val weaponYaw: Double = 0.0,
 
-    // ---- reload / bolt / charge ----
+    // ---- reload / bolt ----
     @SerialName("ReloadState")
     val reloadState: Int = 0,
     @SerialName("ReloadStage")
@@ -127,10 +127,6 @@ data class GunState(
     val boltActionTime: Int = 0,
     @SerialName("BoltActionTotalTime")
     val boltActionTotalTime: Int = 0,
-    @SerialName("ChargeTime")
-    val chargeTime: Int = 0,
-    @SerialName("StartCharge")
-    val startCharge: Boolean = false,
 
     // ---- 主/副武器切换----
     /**

@@ -20,14 +20,20 @@ class JsonOverrideApplier<DATA : DefaultDataSupplier<DEFAULT_DATA>, DEFAULT_DATA
     }
 
     fun update(string: String?) {
-        if (string.isNullOrEmpty() || string == this.str) return
-        this.str = string
+        if (string.isNullOrBlank()) {
+            obj = null
+            str = null
+            return
+        }
+        if (string == str) return
 
-        try {
-            update(DataLoader.JSON.parseToJsonElement(string) as? JsonObject)
+        obj = try {
+            DataLoader.JSON.parseToJsonElement(string) as? JsonObject
         } catch (exception: Exception) {
             Mod.LOGGER.error("Failed to parse string prop modifier: {}", string, exception)
+            null
         }
+        str = string
     }
 
     /**

@@ -220,9 +220,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("VehicleContainerType")
     var vehicleContainerType: VehicleContainerType = VehicleContainerType.MEDIUM
 
-    @SerialName("HasUpgradeSlots")
-    var hasUpgradeSlots: Boolean = false
-
     @SerialName("VehicleIcon")
     var vehicleIcon: SerializedResourceLocation = loc("textures/gun_icon/default_icon.png")
 
@@ -273,9 +270,6 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
 
     @SerialName("HasLowHealthWarning")
     var hasLowHealthWarning: Boolean = true
-
-    @SerialName("ForwardTowed")
-    var forwardTowed: Boolean = true
 
     @SerialName("Weapons")
     private var weapons: MutableMap<String, JsonObject> = mutableMapOf()

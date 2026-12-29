@@ -3,7 +3,6 @@ package com.atsuishio.superbwarfare.resource.vehicle
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.data.IDBasedData
 import com.atsuishio.superbwarfare.data.SingleOrList
-import com.atsuishio.superbwarfare.resource.ModelResource
 import com.atsuishio.superbwarfare.resource.SponsorInfo
 import com.atsuishio.superbwarfare.script.ScriptMath
 import com.atsuishio.superbwarfare.script.VehicleRenderProxy
@@ -37,17 +36,6 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     override fun setId(id: String) {
         this.id = id
     }
-
-    @Deprecated("Use models instead", ReplaceWith("getModels()"))
-    @SerialName("Model")
-    private val model: ModelResource? = null
-
-    @Deprecated("Use models instead", ReplaceWith("getModels()"))
-    fun getModel() = this.model ?: ModelResource()
-
-    @Deprecated("Use models instead", ReplaceWith("getModels()"))
-    @SerialName("LODDistance")
-    var lodDistance: SingleOrList<Double> = SingleOrList(48.0, 96.0)
 
     @JvmField
     @SerialName("Animation")
