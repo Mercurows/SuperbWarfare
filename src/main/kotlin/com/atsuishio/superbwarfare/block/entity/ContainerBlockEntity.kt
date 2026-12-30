@@ -2,8 +2,8 @@ package com.atsuishio.superbwarfare.block.entity
 
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.block.ContainerBlock
+import com.atsuishio.superbwarfare.block.prepareContainerDeployment
 import com.atsuishio.superbwarfare.client.animation.block.ContainerBlockAnimationInstance
-import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModBlockEntities
 import com.atsuishio.superbwarfare.resource.model.BlockModelReloadListener
 import com.atsuishio.superbwarfare.tools.ParticleTool
@@ -132,10 +132,7 @@ open class ContainerBlockEntity(pos: BlockPos, state: BlockState) :
                     pPos.y + 0.5 + (2 * Math.random() - 1) * 0.1f,
                     pPos.z + 0.5 + (2 * Math.random() - 1) * 0.1f
                 )
-                entity.yRot = direction.toYRot()
-                if (entity is VehicleEntity) {
-                    entity.serverYaw = direction.toYRot()
-                }
+                entity.prepareContainerDeployment(direction.toYRot())
                 pLevel.addFreshEntity(entity)
 
                 pLevel.setBlockAndUpdate(pPos, Blocks.AIR.defaultBlockState())

@@ -2,19 +2,58 @@ package com.atsuishio.superbwarfare.block
 
 import com.atsuishio.superbwarfare.client.model.entity.ClientVehicleSkeletonResources
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
-import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils
 import com.atsuishio.superbwarfare.resource.model.ServerVehicleModelResources
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+
+/** 在读取集装箱 NBT 后、创建物理刚体前调用。普通存档加载仍保留原姿态。 */
+fun Entity.prepareContainerDeployment(yaw: Float) {
+    yRot = yaw
+    if (this !is VehicleEntity) return
+
+    deltaMovement = Vec3.ZERO
+    fallDistance = 0f
+    setOnGround(false)
+    xRot = 0f
+    roll = 0f
+    setBodyRotationDirect(VehicleVecUtils.eulerToQuaternion(yaw, 0f, 0f))
+    yRotO = yRot
+    xRotO = xRot
+    prevRoll = roll
+    serverYaw = yRot
+    serverPitch = xRot
+
+    // 铰接车体和飞行器会在物理装配时单独恢复快照。
+    pendingChassis = emptyMap()
+    pendingFlight = null
+    power = 0f
+    gearUp = false
+    synchedGearRot = 0f
+    propellerRot = 0f
+    hoverMode = false
+    loiterActive = false
+
+    // 初始炮向由各炮塔的 DefaultBarrelDirection 决定，保留独立损伤状态。
+    for (turret in turrets) {
+        turret.yaw = turret.initialYaw
+        turret.pitch = turret.initialPitch
+        turret.syncedYaw = turret.yaw
+        turret.syncedPitch = turret.pitch
+        turret.markPrevious()
+    }
+}
 
 /**
  * 载具集装箱的「安全空间」。
@@ -123,22 +162,12 @@ object ContainerSpace {
         val y = pos.y + 0.5
         val z = pos.z + 0.5
         entity.setPos(x, y, z)
-        entity.yRot = yaw
-        entity.yRotO = yaw
-        entity.xRotO = entity.xRot
+        entity.prepareContainerDeployment(yaw)
         entity.xo = x
         entity.yo = y
         entity.zo = z
 
         val bounds = if (entity is VehicleEntity) {
-            entity.serverYaw = yaw
-            // 四元数载具的 OBB 用的是 bodyQuat：物理载具部署后的根朝向由 yRot/xRot/roll 重新生成；
-            // 没有保存过本体四元数的空集装箱载具，首 tick 也会用欧拉角初始化。
-            // 已保存本体四元数的非物理载具会保留自己的姿态，这里同样不覆盖，保证与真正“放出来”的一致。
-            val savedBodyRotation = tag?.contains("BodyQX") == true
-            if (entity.usesQuaternionBody() && (VehiclePhysics.supportsPhysics(entity) || !savedBodyRotation)) {
-                entity.setBodyRotationFromEuler(yaw, entity.xRot, entity.roll)
-            }
             entity.updateOBB()
             entity.getCombinedAABB()
         } else {
@@ -174,5 +203,10 @@ object ContainerSpace {
             }
         }
         return true
+    }
+
+    @JvmStatic
+    fun prepareContainerDeployment(entity: Entity, yaw: Float) {
+        entity.prepareContainerDeployment(yaw)
     }
 }

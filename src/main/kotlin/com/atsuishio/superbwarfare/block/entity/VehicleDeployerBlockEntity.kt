@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.block.entity
 
 import com.atsuishio.superbwarfare.block.VehicleDeployerBlock
+import com.atsuishio.superbwarfare.block.prepareContainerDeployment
 import com.atsuishio.superbwarfare.init.ModBlockEntities
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
@@ -54,7 +55,7 @@ open class VehicleDeployerBlockEntity(pPos: BlockPos, pBlockState: BlockState) :
                 this.blockPos.y + 1.5 + (2 * Math.random() - 1) * 0.1f,
                 this.blockPos.z + 0.5 + (2 * Math.random() - 1) * 0.1f
             )
-            entity.yRot = direction.toYRot()
+            entity.prepareContainerDeployment(direction.toYRot())
             this.level!!.addFreshEntity(entity)
         }
     }
