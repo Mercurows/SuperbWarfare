@@ -3,7 +3,9 @@ package com.atsuishio.superbwarfare.client.overlay
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.ModTags
+import com.atsuishio.superbwarfare.tools.localPlayer
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
@@ -21,6 +23,7 @@ object ArmorPlateOverlay : CommonOverlay("armor_plate") {
     private val BAR_FRAME_3 = loc("textures/overlay/armor_plate/bar_frame_3.png")
 
     override fun shouldRender() = super.shouldRender() && DisplayConfig.ARMOR_PLATE_HUD.get()
+            && localPlayer?.vehicle !is VehicleEntity
 
     override fun RenderContext.render() {
         val stack = player.getItemBySlot(EquipmentSlot.CHEST)

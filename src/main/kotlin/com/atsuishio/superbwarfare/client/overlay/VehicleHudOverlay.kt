@@ -4,7 +4,6 @@ import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.client.RenderHelper
 import com.atsuishio.superbwarfare.client.animation.AnimationTimer
 import com.atsuishio.superbwarfare.client.applyFontConfig
-import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.config.server.MiscConfig
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -21,9 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.Util
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.resources.language.I18n
-import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.item.ItemStack
 import net.minecraftforge.api.distmarker.Dist
 import net.minecraftforge.api.distmarker.OnlyIn
 import top.theillusivec4.curios.api.CuriosApi
@@ -111,14 +108,13 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
 
     override fun RenderContext.render() {
         val vehicle = player.vehicle as? VehicleEntity ?: return
-        val compatHeight = getArmorPlateCompatHeight(player)
         val doc = ensureDocument() ?: return
         needsWarmUp = false
         visible = true
         Document.runWithContext(doc) {
             doc.applyFontConfig()
-            doc.update(player, vehicle, compatHeight)
-            VehicleWeaponHud.update(doc, player, vehicle, screenWidth, compatHeight)
+            doc.update(player, vehicle)
+            VehicleWeaponHud.update(doc, player, vehicle, screenWidth)
         }
 
         draw(guiGraphics, doc)
@@ -159,8 +155,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
     internal fun Document.visible(id: String, show: Boolean) =
         style(id, "display", if (show) "flex" else "none")
 
-    private fun Document.update(player: Player, vehicle: VehicleEntity, compatHeight: Int) {
-        style("hud", "bottom", "${6 + compatHeight}px")
+    private fun Document.update(player: Player, vehicle: VehicleEntity) {
         val hp = (vehicle.health / vehicle.getMaxHealth().coerceAtLeast(1f)).coerceIn(0f, 1f)
         text("hp", "${(hp * 100).roundToInt()}%")
         style("fill", "width", "${(hp * 1000).roundToInt() / 10.0}%")
@@ -231,14 +226,6 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
         // 底边固定，裁剪区向上展开，同时将按键提示顶起。
         style("roster", "height", "${(progress * seats.size * 15).roundToInt()}px")
         style("roster", "opacity", progress.toString())
-    }
-
-    private fun getArmorPlateCompatHeight(player: Player): Int {
-        val stack = player.getItemBySlot(EquipmentSlot.CHEST)
-        if (stack == ItemStack.EMPTY) return 0
-        if (stack.tag == null || !stack.tag!!.contains("ArmorPlate")) return 0
-        if (!DisplayConfig.ARMOR_PLATE_HUD.get()) return 0
-        return 9
     }
 
     @JvmStatic
