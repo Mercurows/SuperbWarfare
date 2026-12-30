@@ -20,11 +20,6 @@ import org.mozillaa.javascript.ScriptableObject
 
 @Serializable
 class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
-    init {
-        require(lights.size <= 32) { "At most 32 vehicle lights are supported" }
-        require(lights.distinctBy { it.id }.size == lights.size) { "Duplicate vehicle light Id" }
-    }
-
     @Transient
     @kotlin.jvm.Transient
     private var id = ""
@@ -56,6 +51,11 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
     private val lightDefinitions: SingleOrList<VehicleLight> = SingleOrList()
 
     val lights: List<VehicleLight> get() = lightDefinitions.list
+
+    init {
+        require(lights.size <= 32) { "At most 32 vehicle lights are supported" }
+        require(lights.distinctBy { it.id }.size == lights.size) { "Duplicate vehicle light Id" }
+    }
 
     @Transient
     private var scriptAttempted = false
