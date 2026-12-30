@@ -61,7 +61,7 @@ internal object VehicleWeaponHud {
         }
     }
 
-    fun update(doc: Document, player: Player, vehicle: VehicleEntity, width: Int, offset: Int) = with(doc) {
+    fun update(doc: Document, player: Player, vehicle: VehicleEntity, width: Int) = with(doc) {
         val seatIndex = vehicle.getSeatIndex(player)
         val seat = vehicle.getSeat(seatIndex)
         val slot = if (seat != null) vehicle.getWeaponIndex(seatIndex) else -1
@@ -72,7 +72,6 @@ internal object VehicleWeaponHud {
         visible("weapon-content", armed)
         visible("weapon-systems", armed)
         val scale = minOf(0.6f, width * 0.30f / 158)
-        style("weapons", "bottom", "${6 + offset}px")
         style("weapons", "transform", "scale(${scale.coerceAtLeast(0f)})")
         visible("lights-system", hasLights)
         if (hasLights) style("lights-icon", "opacity", if (vehicle.vehicleLightsOn) "1" else "0.45")

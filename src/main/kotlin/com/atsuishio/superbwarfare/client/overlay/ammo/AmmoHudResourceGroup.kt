@@ -78,9 +78,15 @@ class AmmoHudResourceGroup(document: Document) : Element(document, TAG), BodyRen
                                             is AmmoHudResources.Icon.Item -> AuiServices.items().render(
                                                 AuiItemRenderRequest(pose, icon.stack, 0, false, null, 0f, false)
                                             )
-                                            is AmmoHudResources.Icon.Texture -> RenderHelper.blit(
-                                                pose, icon.location, 0f, 0f, 16f, 16f
-                                            )
+                                            is AmmoHudResources.Icon.Texture -> {
+                                                val texture = Minecraft.getInstance().textureManager.getTexture(icon.location)
+                                                texture.setBlurMipmap(false, false)
+                                                try {
+                                                    RenderHelper.blit(pose, icon.location, 0f, 0f, 16f, 16f)
+                                                } finally {
+                                                    texture.restoreLastBlurMipmap()
+                                                }
+                                            }
                                         }
                                     } finally {
                                         pose.popPose()
