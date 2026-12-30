@@ -60,6 +60,13 @@ object VehicleConfig {
     }
 
     @JvmField
+    val TURRET_PHYSICAL_COLLISION = buildServerConfig {
+        comment("Whether vehicle turret bones participate in physical collisions by default")
+        comment("载具炮塔骨骼默认是否参与物理碰撞")
+        define("turret_physical_collision", false)
+    }
+
+    @JvmField
     val COLLISION_ENTITY_WHITELIST = buildServerConfig {
         comment("List of entities that can be damaged by collision")
         comment("能够被载具撞击的实体白名单")
