@@ -17,6 +17,16 @@ class VehicleLightController(val resource: DefaultVehicleResource) {
 
     fun strength(index: Int): Float = strengths[index]
 
+    private fun isBraking(vehicle: VehicleEntity): Boolean {
+        val brakeInput = if (vehicle.canGroundJump()) vehicle.downInputDown else vehicle.upInputDown
+        if (brakeInput) return true
+
+        // Ground drives brake before switching direction. Holding reverse alone isn't braking.
+        val forward = vehicle.forwardInputDown
+        val back = vehicle.backInputDown
+        return forward != back && (motion > 0 && back || motion < 0 && forward) && vehicle.onGround()
+    }
+
     fun tick(vehicle: VehicleEntity, antiFlash: Boolean) {
         val position = vehicle.position()
         val delta = previous?.let { position.subtract(it) }
@@ -37,6 +47,7 @@ class VehicleLightController(val resource: DefaultVehicleResource) {
             light.id to when (light.trigger) {
                 Trigger.MANUAL -> manual
                 Trigger.REVERSE -> driver && motion < 0
+                Trigger.BRAKE -> driver && isBraking(vehicle)
                 Trigger.LEFT -> left && !right
                 Trigger.RIGHT -> right && !left
                 Trigger.ALWAYS -> true

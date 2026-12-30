@@ -66,6 +66,9 @@ data class VehicleLight @JvmOverloads constructor(
         @SerialName("Reverse")
         REVERSE,
 
+        @SerialName("Brake")
+        BRAKE,
+
         @SerialName("Left")
         LEFT,
 

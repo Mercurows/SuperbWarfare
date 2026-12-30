@@ -1612,8 +1612,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             gunDataMapWeaponKeys = null
         }
 
-        if (key == IS_WRECK) {
-            if (this.isWreck && level().isClientSide && this.tickCount > 1) {
+        if (key == IS_WRECK && isWreck) {
+            if (!level().isClientSide) {
+                entityData.set(VEHICLE_LIGHTS_ON, false)
+            } else if (tickCount > 1) {
                 VehicleLightingHandler.emitVehicleExplosionLight(this)
             }
         }
@@ -1646,24 +1648,14 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     }
 
     val vehicleLightsOn: Boolean get() = entityData.get(VEHICLE_LIGHTS_ON)
-    private var lightDriver: Entity? = null
 
     fun toggleVehicleLights(driver: Player) {
         if (level().isClientSide || !isAlive || isWreck || !driver.isAlive || driver.isSpectator ||
             driver.vehicle !== this || getActiveDriver() !== driver) return
-        val enabled = lightDriver !== driver || !vehicleLightsOn
-        lightDriver = if (enabled) driver else null
-        entityData.set(VEHICLE_LIGHTS_ON, enabled)
-    }
-
-    private fun resetVehicleLights() {
-        if (level().isClientSide) return
-        lightDriver = null
-        entityData.set(VEHICLE_LIGHTS_ON, false)
+        entityData.set(VEHICLE_LIGHTS_ON, !vehicleLightsOn)
     }
 
     private fun releaseFlightControls() {
-        resetVehicleLights()
         val manual = manualFlightAxes != null
         if (manual || flightToggleHeld || computed().engineType == EngineType.HELICOPTER ||
             (upInputDown && computed().engineType == EngineType.AIRCRAFT)
@@ -4029,9 +4021,6 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     internal var physicsRegistrationCancelled by PHYSICS_CANCELLED
 
     override fun tick() {
-        if (lightDriver != null && (isWreck || !isAlive || lightDriver !== getActiveDriver() || lightDriver?.isAlive != true)) {
-            resetVehicleLights()
-        }
         if (!VehiclePhysics.begin(this)) return
         super.tick()
         fastRopeQueue?.let { if (!it.tick(this)) fastRopeQueue = null }
