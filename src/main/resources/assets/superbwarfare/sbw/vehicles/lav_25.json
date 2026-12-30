@@ -25,11 +25,23 @@
       }
     },
     {
-      "Id": "reverse_l",
-      "Bone": "light_reverse_l",
+      "Id": "turn_rear_l",
+      "Bone": "light_turn_rear_l",
       "Shape": "Point",
-      "Trigger": "Reverse",
-      "Color": "#FFD464",
+      "Trigger": "Left",
+      "Color": "#FF9800",
+      "Range": 4,
+      "Blink": {
+        "PeriodTicks": 16,
+        "OnTicks": 8
+      }
+    },
+    {
+      "Id": "brake_l",
+      "Bone": "light_brake_l",
+      "Shape": "Point",
+      "Trigger": "Brake",
+      "Color": "#FF0000",
       "Range": 6
     },
     {
@@ -57,11 +69,23 @@
       }
     },
     {
-      "Id": "reverse_r",
-      "Bone": "light_reverse_r",
+      "Id": "turn_rear_r",
+      "Bone": "light_turn_rear_r",
       "Shape": "Point",
-      "Trigger": "Reverse",
-      "Color": "#FFD464",
+      "Trigger": "Right",
+      "Color": "#FF9800",
+      "Range": 4,
+      "Blink": {
+        "PeriodTicks": 16,
+        "OnTicks": 8
+      }
+    },
+    {
+      "Id": "brake_r",
+      "Bone": "light_brake_r",
+      "Shape": "Point",
+      "Trigger": "Brake",
+      "Color": "#FF0000",
       "Range": 6
     }
   ],
