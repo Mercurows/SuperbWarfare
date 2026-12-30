@@ -129,23 +129,25 @@ open class ContainerBlock :
                 Component.translatableWithFallback("info.${location.namespace}.${location.path}", "")
             val hasDescription = !info.string.isEmpty()
 
-            if (Screen.hasShiftDown() && hasDescription) {
-                // 详细描述
-                tooltip.add(info.withStyle(ChatFormatting.GRAY))
-                tooltip.add(Component.empty())
-                tooltip.add(
-                    Component.translatableWithFallback(
-                        "info.${location.namespace}.mod_id",
-                        location.namespace
-                    ).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.AQUA)
-                )
-            } else {
-                tooltip.add(
-                    Component.translatable(
-                        "des.superbwarfare.container.info",
-                        Component.literal("[Shift]").withStyle(ChatFormatting.AQUA)
-                    ).withStyle(ChatFormatting.GRAY)
-                )
+            if (hasDescription) {
+                if (Screen.hasShiftDown()) {
+                    // 详细描述
+                    tooltip.add(info.withStyle(ChatFormatting.GRAY))
+                    tooltip.add(Component.empty())
+                    tooltip.add(
+                        Component.translatableWithFallback(
+                            "info.${location.namespace}.mod_id",
+                            location.namespace
+                        ).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.AQUA)
+                    )
+                } else {
+                    tooltip.add(
+                        Component.translatable(
+                            "des.superbwarfare.container.info",
+                            Component.literal("[Shift]").withStyle(ChatFormatting.AQUA)
+                        ).withStyle(ChatFormatting.GRAY)
+                    )
+                }
             }
 
             val entityType = EntityType.byString(type).orElse(null)
