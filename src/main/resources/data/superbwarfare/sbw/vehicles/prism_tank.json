@@ -244,7 +244,7 @@
     "MaxForwardSpeed": 22.5,
     "MaxReverseSpeed": 12.0,
     "Acceleration": 8.2,
-    "BrakePower": 12.4,
+    "BrakePower": 6.8,
     "SteeringResponse": 0.26,
     "PivotSpeed": 3.5,
     "Buoyancy": 0.25,
@@ -326,7 +326,7 @@
     }
   ],
   "Physics": {
-    "CenterOfMassOffset": [-0.000428, -0.364667, 0.012757],
+    "CenterOfMassOffset": [0, -0.5, -1],
     "Tracked": {
       "Model": "superbwarfare:models/bedrock/vehicle/prism_tank.geo.json",
       "Track": {

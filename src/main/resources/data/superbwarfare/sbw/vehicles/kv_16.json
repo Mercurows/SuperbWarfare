@@ -201,7 +201,7 @@
     "ReverseThrustMultiplier": 0.35,
     "Increment": 2,
     "Decrement": 1,
-    "PitchSpeed": 0.8,
+    "PitchSpeed": 1.3,
     "YawSpeed": 1.2,
     "RollSpeed": 1.1,
     "LiftSpeed": 1.4,
