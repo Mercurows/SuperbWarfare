@@ -1,11 +1,14 @@
 package com.atsuishio.superbwarfare.physics
 
 import cn.solarmoon.spark_core.physics.PhysicsHost
+import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
+import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.vehicle.subdata.StabilizerType
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotateVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutXRad
@@ -23,6 +26,7 @@ import com.jme3.math.Quaternion
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Quatd
 import com.simsilica.mathd.Vec3d
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import org.joml.Vector3d
@@ -66,6 +70,31 @@ internal class TurretMountModule(
         val slideJoint: SliderJoint?,
     ) {
         val pitchBody: PhysicsRigidBody get() = trunnion ?: barrel
+
+        var collisionEnabled = true
+            private set
+
+        fun applyCollision(enabled: Boolean) {
+            // 保留刚体质量、伺服关节和后坐运动，仅切换碰撞过滤与接触响应。
+            val mask = if (enabled) CollisionGroups.TERRAIN or CollisionGroups.PHYSICS_BODY else CollisionGroups.NONE
+            for (body in listOfNotNull(turret, trunnion, barrel)) {
+                body.collideWithGroups = mask
+                body.setContactResponse(enabled)
+            }
+            collisionEnabled = enabled
+        }
+    }
+
+    @Volatile
+    private var requestedCollision = true
+
+    private fun resolveCollision(entity: VehicleEntity): Boolean {
+        val turret = if (turretId == DEFAULT_TURRET_ID) entity.mainTurretRuntime() else entity.turretRuntime(turretId)
+        return turret?.def?.physicalCollision ?: VehicleConfig.TURRET_PHYSICAL_COLLISION.get()
+    }
+
+    override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        requestedCollision = resolveCollision(entity)
     }
 
     @Volatile
@@ -278,6 +307,8 @@ internal class TurretMountModule(
         } else null
 
         val builtRig = TurretRig(turret, trunnion, barrel, yawJoint, pitchJoint, slideJoint)
+        if (host is VehicleEntity) requestedCollision = resolveCollision(host)
+        if (!requestedCollision) builtRig.applyCollision(false)
         rig = builtRig
 
         val bodies = buildList(3) {
@@ -328,6 +359,11 @@ internal class TurretMountModule(
 
         val subs = ArrayList<Subscription>(2)
         subs += activeRig.turret.onPrePhysicsTick {
+            val collision = requestedCollision
+            if (activeRig.collisionEnabled != collision) {
+                activeRig.applyCollision(collision)
+                wakeAll()
+            }
             val dt = stepSecondsProvider().toDouble()
             if (dt.isFinite() && dt > 0.0) {
                 stepStabilizerOnPhysicsThread(physics, parentBody, activeRig, dt, wakeAll)

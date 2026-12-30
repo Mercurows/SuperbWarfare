@@ -45,6 +45,10 @@ class TurretInfo {
     @SerialName("PitchBone")
     var pitchBone: String = "barrel"
 
+    /** 炮塔及炮管骨骼是否参与物理碰撞；未指定时跟随服务端配置。 */
+    @SerialName("PhysicalCollision")
+    var physicalCollision: Boolean? = null
+
     /** 父炮塔 Id；为空时挂在车体上。填写后本炮塔以父炮塔的 yaw mount 为基准。 */
     @SerialName("Parent")
     var parent: String = ""
@@ -99,6 +103,5 @@ class TurretInfo {
     /** 自定义转动音效列表；非空时优先随机播放这些音效 */
     @SerialName("TurnSounds")
     var turnSounds: List<SerializedResourceLocation> = emptyList()
-
-
+    
 }

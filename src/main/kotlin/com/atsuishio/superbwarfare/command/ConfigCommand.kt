@@ -35,6 +35,7 @@ val CONFIG_COMMAND = buildCommand("config") {
     booleanConfig(VehicleConfig::COLLISION_DESTROY_NORMAL_BLOCKS)
     booleanConfig(VehicleConfig::COLLISION_DESTROY_HARD_BLOCKS)
     booleanConfig(VehicleConfig::COLLISION_DESTROY_BLOCKS_BEASTLY)
+    booleanConfig(VehicleConfig::TURRET_PHYSICAL_COLLISION)
 
     booleanConfig(GunConfig::FREE_ATTACHMENT_MODE)
     booleanConfig(GunConfig::FULLY_FREE_ATTACHMENT_MODE)
