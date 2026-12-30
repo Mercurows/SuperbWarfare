@@ -1,10 +1,6 @@
 package com.atsuishio.superbwarfare.physics.ground
 
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.sign
+import kotlin.math.*
 
 /** 驾驶员按住制动键后，从 0 线性升到 1（完全抱死）所需的秒数。 */
 internal const val BRAKE_RAMP_SECONDS = 0.1
@@ -35,6 +31,7 @@ data class GroundDriveInput(
     val stepContact: Double = 0.0,
     /** 无人驾驶驻车制动：立即生效，不参与渐进刹车。 */
     val parkingBrake: Boolean = false,
+    val invertTrackedSteering: Boolean = true,
 )
 
 /** driveForceN 是所有地面电机共享的非负力预算，方向由目标速度决定；waterForceN 带符号。 */
@@ -147,6 +144,9 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         } else config.brakePower
 
         val dir = throttle.sign
+        val reverseTracks = config.tracked && input.invertTrackedSteering &&
+            (speed < -shiftSpeed || (abs(speed) <= shiftSpeed && dir < 0.0))
+        val groundSteer = if (reverseTracks) -steer else steer
         val demand = abs(throttle)
         val speedLimit = if (dir < 0 || (dir == 0.0 && speed < 0.0)) config.maxReverseSpeedMps else config.maxForwardSpeedMps
         val target = speedLimit * throttle
@@ -220,7 +220,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         }
         return GroundDriveOutput(
             climb = climb, targetSpeedMps = target, driveForceN = groundForce, pivotSpeedMps = pivot,
-            brakeDecelMps2 = brakeDecel, effectiveThrottle = throttle, steering = steer, reversingBrake = reversing,
+            brakeDecelMps2 = brakeDecel, effectiveThrottle = throttle, steering = groundSteer, reversingBrake = reversing,
             engineBrakeForceN = mass * retard * groundShare, steerAgilityScale = 1.0 - 0.4 * speedRatio,
             engineLoad = load, engineRev = rev, flooding = flooding, flooded = flooded,
             waterForceN = waterForce, waterSteer = waterSteer,

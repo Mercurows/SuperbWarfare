@@ -5,6 +5,7 @@ import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
@@ -75,6 +76,9 @@ internal class TrackedDriveModule(
 
     @Volatile
     private var requestedBrake: Boolean = false
+
+    @Volatile
+    private var invertTrackedSteering = true
 
     @Volatile
     private var enginePowered: Boolean = false
@@ -227,6 +231,7 @@ internal class TrackedDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        invertTrackedSteering = VehicleConfig.INVERT_TRACKED_STEERING.get()
         if (debugDriveActive) {
             if (level.gameTime > debugDriveUntilTick) {
                 debugDriveActive = false
@@ -660,6 +665,7 @@ internal class TrackedDriveModule(
             GroundDriveInput(
                 throttle = requestedThrottle,
                 steer = steerCmd,
+                invertTrackedSteering = invertTrackedSteering,
                 brake = brakeCmd,
                 parkingBrake = parked,
                 powered = powered,

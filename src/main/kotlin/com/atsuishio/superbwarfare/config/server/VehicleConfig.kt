@@ -89,6 +89,13 @@ object VehicleConfig {
     }
 
     @JvmField
+    val INVERT_TRACKED_STEERING = buildServerConfig {
+        comment("Invert tracked vehicle steering in reverse to match wheeled vehicles")
+        comment("是否反转履带式载具的倒车转向，使其与轮式载具一致")
+        define("invert_tracked_steering", true)
+    }
+
+    @JvmField
     val SAME_TEAM_ENTER_VEHICLE = buildServerConfig {
         comment("Set true to allow only entities in same team to enter vehicle")
         comment("是否仅允许同队伍玩家进入同一辆载具")
