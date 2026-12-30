@@ -56,7 +56,7 @@ object VehiclePhysics {
     internal fun begin(entity: Entity): Boolean {
         if (entity.isRemoved) return false
         if (entity !is VehicleEntity) {
-            if (entity is TurretWreckEntity) reportUnavailable(entity)
+            if (entity is TurretWreckEntity) entity.discard()
             return false
         }
         val data = entity.computed()
@@ -1109,17 +1109,15 @@ object VehiclePhysics {
     }
 
     /** 处理未经过物品闸门而进入世界的实体。 */
-    private fun reportUnavailable(entity: Entity) {
+    private fun reportUnavailable(entity: VehicleEntity) {
         val server = !entity.level().isClientSide
         if (server) {
             val id = VehicleData.getRegistryId(entity.type)
             if (reportedTypes.add(id)) {
-                if (entity is VehicleEntity) {
-                    entity.computed().obb.forEachIndexed { i, obb ->
-                        if (!obb.mass.isFinite() || obb.mass < 0.0) {
-                            Mod.LOGGER.error("[SBW physics] {} OBB[{}] ({}) requires a finite non-negative Mass",
-                                id, i, obb.bone ?: obb.massBody)
-                        }
+                entity.computed().obb.forEachIndexed { i, obb ->
+                    if (!obb.mass.isFinite() || obb.mass < 0.0) {
+                        Mod.LOGGER.error("[SBW physics] {} OBB[{}] ({}) requires a finite non-negative Mass",
+                            id, i, obb.bone ?: obb.massBody)
                     }
                 }
                 Mod.LOGGER.warn(

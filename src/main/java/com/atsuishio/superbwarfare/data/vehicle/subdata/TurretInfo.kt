@@ -103,5 +103,4 @@ class TurretInfo {
     /** 自定义转动音效列表；非空时优先随机播放这些音效 */
     @SerialName("TurnSounds")
     var turnSounds: List<SerializedResourceLocation> = emptyList()
-    
 }
