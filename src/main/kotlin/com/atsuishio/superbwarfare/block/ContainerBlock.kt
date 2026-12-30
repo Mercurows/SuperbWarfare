@@ -135,25 +135,25 @@ open class ContainerBlock :
                 Component.translatableWithFallback("info." + location.namespace + "." + location.path, "")
             val hasDescription = !info.string.isEmpty()
 
-            if (flag.hasShiftDown() && hasDescription) {
-                // 详细描述
-                tooltip.add(info.withStyle(ChatFormatting.GRAY))
-                tooltip.add(Component.empty())
-                tooltip.add(
-                    Component.translatableWithFallback(
-                        "info." + location.namespace + ".mod_id",
-                        location.namespace
+            if (hasDescription) {
+                if (flag.hasShiftDown()) {
+                    // 详细描述
+                    tooltip.add(info.withStyle(ChatFormatting.GRAY))
+                    tooltip.add(Component.empty())
+                    tooltip.add(
+                        Component.translatableWithFallback(
+                            "info.${location.namespace}.mod_id",
+                            location.namespace
+                        ).withStyle(ChatFormatting.ITALIC).withStyle(ChatFormatting.AQUA)
                     )
-                        .withStyle(ChatFormatting.ITALIC)
-                        .withStyle(ChatFormatting.AQUA)
-                )
-            } else {
-                tooltip.add(
-                    Component.translatable(
-                        "des.superbwarfare.container.info",
-                        Component.literal("[Shift]").withStyle(ChatFormatting.AQUA)
-                    ).withStyle(ChatFormatting.GRAY)
-                )
+                } else {
+                    tooltip.add(
+                        Component.translatable(
+                            "des.superbwarfare.container.info",
+                            Component.literal("[Shift]").withStyle(ChatFormatting.AQUA)
+                        ).withStyle(ChatFormatting.GRAY)
+                    )
+                }
             }
 
             val entityType = EntityType.byString(type).orElse(null)
