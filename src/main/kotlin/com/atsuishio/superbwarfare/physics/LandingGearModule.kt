@@ -282,7 +282,7 @@ internal class LandingGearModule(
         }
 
         MovingPlatformCompat.relativeLinear(hull, tmpVel)
-        val speedMps = tmpVel.length().toDouble()
+        val speedMps = tmpVel.length()
         // 停机时只锁定转向，不锁轮轴。反推经过零油门时也不应触发轮刹。
         val steeringLock = parked && anyWheelGrounded && speedMps < 0.5
         if (!hull.isActive && steeringLock) return
@@ -298,15 +298,15 @@ internal class LandingGearModule(
             if (gPlan.steerable) {
                 val steerMotor = rig.joint.getRotationMotor(1)
                 if (steeringLock && abs(steerRightCmd) < 1.0e-3) {
-                    // 停机驻车时切回零速被动锁止，避免伺服电机对静摩擦轮胎来回过冲阻碍整机岛休眠。
-                    steerMotor.setServoEnabled(false)
+                    // 停机驻车时切回零速被动锁止，避免伺服电机对静摩擦轮胎来回过冲阻碍整机岛休眠
+                    steerMotor.isServoEnabled = false
                     steerMotor.set(MotorParam.TargetVelocity, 0f)
                     steerMotor.set(MotorParam.MaxMotorForce, rig.steerTorqueNm)
                 } else {
-                    // 前轮左转取正 Y、尾轮反向偏转配合机头转向；右正输入 -> 前轮向右 (-Y)、尾轮向左 (+Y)。
-                    val sign = if (gPlan.role == GearWheelRole.TAIL) 1f else -1f
-                    val targetAngle = if (rig.collisionEnabled) baseSteerRad * sign else 0f
-                    steerMotor.setServoEnabled(true)
+                    // 右转时前轮偏向 -Y，尾轮相反。New6Dof 的伺服目标与轮体局部偏角反号
+                    val wheelYaw = if (gPlan.role == GearWheelRole.TAIL) baseSteerRad else -baseSteerRad
+                    val targetAngle = if (rig.collisionEnabled) -wheelYaw else 0f
+                    steerMotor.isServoEnabled = true
                     steerMotor.set(MotorParam.TargetVelocity, 3.5f)
                     steerMotor.set(MotorParam.MaxMotorForce, rig.steerTorqueNm)
                     steerMotor.set(MotorParam.ServoTarget, targetAngle)
@@ -390,8 +390,8 @@ internal class LandingGearModule(
             joint.set(MotorParam.LowerLimit, 4, -maxSteer)
             joint.set(MotorParam.UpperLimit, 4, maxSteer)
             val steerMotor = joint.getRotationMotor(1)
-            steerMotor.setServoEnabled(false)
-            steerMotor.setMotorEnabled(true)
+            steerMotor.isServoEnabled = false
+            steerMotor.isMotorEnabled = true
             steerMotor.set(MotorParam.MaxMotorForce, steerTorqueNm)
             steerMotor.set(MotorParam.TargetVelocity, 0f)
             steerMotor.set(MotorParam.ServoTarget, 0f)
@@ -404,8 +404,8 @@ internal class LandingGearModule(
         joint.set(MotorParam.LowerLimit, 3, 1f)
         joint.set(MotorParam.UpperLimit, 3, -1f)
         val spinMotor = joint.getRotationMotor(0)
-        spinMotor.setServoEnabled(false)
-        spinMotor.setMotorEnabled(true)
+        spinMotor.isServoEnabled = false
+        spinMotor.isMotorEnabled = true
         spinMotor.set(MotorParam.TargetVelocity, 0f)
         spinMotor.set(MotorParam.MaxMotorForce, 0f)
 

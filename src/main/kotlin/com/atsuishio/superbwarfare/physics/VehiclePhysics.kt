@@ -1,7 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
@@ -9,12 +8,13 @@ import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
-import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
+import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
+import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.sendPacketToTrackingThis
 import net.minecraft.network.chat.Component
 import net.minecraft.server.level.ServerLevel
@@ -1885,6 +1885,13 @@ object VehiclePhysics {
         impulse(entity, recoilImpulse, point)
     }
 
+    private const val CHASSIS_ROTATIONS = "ChassisRotations"
+
+    fun clearSavedPose(tag: net.minecraft.nbt.CompoundTag) {
+        tag.remove(SavedFlight.KEY)
+        tag.remove(CHASSIS_ROTATIONS)
+    }
+
     /** 等待地形和刚体挂接期间也可能再次存档，保留尚未消费的快照。 */
     fun save(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
         if (entity !is VehicleEntity || entity.level().isClientSide) return
@@ -1895,13 +1902,13 @@ object VehiclePhysics {
             for ((id, q) in rotations) if (q.finite()) {
                 saved.putIntArray(id, intArrayOf(q.x.toBits(), q.y.toBits(), q.z.toBits(), q.w.toBits()))
             }
-            tag.put("ChassisRotations", saved)
+            tag.put(CHASSIS_ROTATIONS, saved)
         }
     }
 
     fun load(entity: Entity, tag: net.minecraft.nbt.CompoundTag) {
         if (entity !is VehicleEntity || entity.level().isClientSide) return
-        val saved = tag.getCompound("ChassisRotations")
+        val saved = tag.getCompound(CHASSIS_ROTATIONS)
         entity.pendingChassis = buildMap {
             for (joint in entity.computed().physics.joints) {
                 val raw = saved.getIntArray(joint.child)

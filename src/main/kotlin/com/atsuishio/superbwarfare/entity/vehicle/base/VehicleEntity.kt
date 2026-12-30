@@ -6519,6 +6519,39 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
      */
     open fun getRetrieveItems(): List<ItemStack> = listOf(ContainerBlockItem.createInstance(this))
 
+    /** 只重置写入集装箱的姿态，避免取样或复制物品时改变场上载具。 */
+    open fun serializeForContainer(): CompoundTag = saveWithoutId(CompoundTag()).apply {
+        put("Rotation", newFloatList(0f, 0f))
+        put("Motion", newDoubleList(0.0, 0.0, 0.0))
+        putFloat("FallDistance", 0f)
+        putBoolean("OnGround", false)
+        remove("BodyQX")
+        remove("BodyQY")
+        remove("BodyQZ")
+        remove("BodyQW")
+        remove("ServerYaw")
+        remove("ServerPitch")
+        remove("Yaw")
+        remove("Pitch")
+        remove("Power")
+        remove("GearUp")
+        remove("GearRot")
+        remove("PropellerRot")
+        remove("HoverMode")
+        remove("LoiterActive")
+        VehiclePhysics.clearSavedPose(this)
+
+        // 保留各炮塔的损伤和燃烧状态，炮向恢复为各自的 DefaultBarrelDirection。
+        val states = getCompound("ExtraTurrets")
+        for (turret in turrets) {
+            val state = states.getCompound(turret.def.id)
+            state.putFloat("Yaw", turret.initialYaw)
+            state.putFloat("Pitch", turret.initialPitch)
+            state.remove("Recoil")
+            state.remove("RecoilVel")
+        }
+    }
+
     open val hudColor: Int
         get() = computed().hudColor.get()
 

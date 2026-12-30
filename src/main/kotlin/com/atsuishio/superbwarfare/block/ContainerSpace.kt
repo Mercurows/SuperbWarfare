@@ -12,47 +12,19 @@ import net.minecraft.world.entity.EntityType
 import net.minecraft.world.level.Level
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.AABB
-import net.minecraft.world.phys.Vec3
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** 在读取集装箱 NBT 后、创建物理刚体前调用。普通存档加载仍保留原姿态。 */
+/** 占地预览和实际部署只应用集装箱朝向，载具姿态在装箱时已重置。 */
 fun Entity.prepareContainerDeployment(yaw: Float) {
     yRot = yaw
-    if (this !is VehicleEntity) return
-
-    deltaMovement = Vec3.ZERO
-    fallDistance = 0f
-    setOnGround(false)
-    xRot = 0f
-    roll = 0f
-    setBodyRotationDirect(VehicleVecUtils.eulerToQuaternion(yaw, 0f, 0f))
-    yRotO = yRot
-    xRotO = xRot
-    prevRoll = roll
-    serverYaw = yRot
-    serverPitch = xRot
-
-    // 铰接车体和飞行器会在物理装配时单独恢复快照。
-    pendingChassis = emptyMap()
-    pendingFlight = null
-    power = 0f
-    gearUp = false
-    synchedGearRot = 0f
-    propellerRot = 0f
-    hoverMode = false
-    loiterActive = false
-
-    // 初始炮向由各炮塔的 DefaultBarrelDirection 决定，保留独立损伤状态。
-    for (turret in turrets) {
-        turret.yaw = turret.initialYaw
-        turret.pitch = turret.initialPitch
-        turret.syncedYaw = turret.yaw
-        turret.syncedPitch = turret.pitch
-        turret.markPrevious()
+    if (this is VehicleEntity) {
+        setBodyRotationDirect(VehicleVecUtils.eulerToQuaternion(yaw, xRot, roll))
+        serverYaw = yRot
     }
+    yRotO = yRot
 }
 
 /**

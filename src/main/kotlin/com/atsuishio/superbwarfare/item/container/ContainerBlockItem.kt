@@ -202,17 +202,10 @@ class ContainerBlockItem : BlockItem(ModBlocks.CONTAINER.get(), Properties().sta
         fun createInstance(entity: Entity): ItemStack {
             val stack = ItemStack(ModBlocks.CONTAINER.get())
 
-            val data = stack.get(DataComponents.BLOCK_ENTITY_DATA)
-            val tag = if (data != null) data.copyTag() else CompoundTag()
-
-            val entityTag = CompoundTag()
-            val encodedId = entity.encodeId
-            if (encodedId != null) {
-                entityTag.putString("id", encodedId)
-            }
-            entity.saveWithoutId(entityTag)
+            val tag = stack.get(DataComponents.BLOCK_ENTITY_DATA)?.copyTag() ?: CompoundTag()
+            val entityTag = if (entity is VehicleEntity) entity.serializeForContainer() else entity.saveWithoutId(CompoundTag())
+            entity.encodeId?.let { entityTag.putString("id", it) }
             tag.put("Entity", entityTag)
-
             tag.putString("EntityType", EntityType.getKey(entity.type).toString())
             setBlockEntityData(stack, ModBlockEntities.CONTAINER.get(), tag)
             return stack
