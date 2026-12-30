@@ -3820,16 +3820,16 @@ object ClientEventHandler {
         }
     }
 
-    /**
-     * 载具banHand时，禁用快捷栏渲染
-     */
+    /** 载具 HUD 显示时隐藏原版状态条，只有禁用手持物品的座位才隐藏快捷栏 */
     @SubscribeEvent
-    fun handleAvoidRenderingHotbar(event: RenderGuiLayerEvent.Pre) {
-        if (event.name != VanillaGuiLayers.HOTBAR) return
+    fun handleVehicleHud(event: RenderGuiLayerEvent.Pre) {
         val player = localPlayer ?: return
-        val vehicle = player.vehicle
-        if (vehicle is VehicleEntity && vehicle.banHand(player)) {
-            event.isCanceled = true
+        val vehicle = player.vehicle as? VehicleEntity ?: return
+        when (event.name) {
+            VanillaGuiLayers.HOTBAR -> if (vehicle.banHand(player)) event.isCanceled = true
+            VanillaGuiLayers.PLAYER_HEALTH,
+            VanillaGuiLayers.FOOD_LEVEL,
+            VanillaGuiLayers.EXPERIENCE_BAR -> if (VehicleHudOverlay.shouldRender()) event.isCanceled = true
         }
     }
 
