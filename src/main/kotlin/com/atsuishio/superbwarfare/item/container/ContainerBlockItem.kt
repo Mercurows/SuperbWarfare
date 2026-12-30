@@ -200,7 +200,7 @@ class ContainerBlockItem : BlockItem(ModBlocks.CONTAINER.get(), Properties().sta
         fun createInstance(entity: Entity): ItemStack {
             val stack = ItemStack(ModBlocks.CONTAINER.get())
             val tag = CompoundTag()
-            tag.put("Entity", entity.serializeNBT())
+            tag.put("Entity", if (entity is VehicleEntity) entity.serializeForContainer() else entity.serializeNBT())
             tag.putString("EntityType", EntityType.getKey(entity.type).toString())
             setBlockEntityData(stack, ModBlockEntities.CONTAINER.get(), tag)
             return stack

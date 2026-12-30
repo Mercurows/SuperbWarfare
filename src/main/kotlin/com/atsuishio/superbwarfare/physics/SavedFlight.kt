@@ -46,7 +46,7 @@ internal data class SavedFlight(
     }
 
     companion object {
-        private const val KEY = "SBWFlight"
+        const val KEY = "SBWFlight"
 
         /** 旧存档只有 HUD 动力和原版 Motion，没有转速样本，按当时油门估算稳态转速。 */
         fun legacy(tag: CompoundTag, kind: AirCraftKind): SavedFlight? {
