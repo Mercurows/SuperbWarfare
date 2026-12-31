@@ -8,7 +8,7 @@ import com.atsuishio.superbwarfare.network.ServerPacketPayload
 import kotlinx.serialization.Serializable
 
 /**
- * 驾驶员卸载乘客，悬停时由可索降座位自动放绳运送生物
+ * 驾驶员卸载乘客，飞行时由可索降座位自动放绳运送生物
  * - unloadAll = true：双击卸载全部乘客
  * - unloadAll = false：按住时每秒卸载最后一位乘客
  */

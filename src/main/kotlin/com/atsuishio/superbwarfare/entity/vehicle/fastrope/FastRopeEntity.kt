@@ -9,6 +9,8 @@ import com.atsuishio.superbwarfare.network.message.send.RopeAction
 import net.minecraft.core.BlockPos
 import net.minecraft.nbt.CompoundTag
 import net.minecraft.network.chat.Component
+import net.minecraft.network.protocol.Packet
+import net.minecraft.network.protocol.game.ClientGamePacketListener
 import net.minecraft.network.syncher.EntityDataSerializers
 import net.minecraft.network.syncher.SynchedEntityData
 import net.minecraft.server.level.ServerPlayer
@@ -87,7 +89,7 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
 
             val bone = vehicle.getFastRopeBone(seat) ?: return reject("disabled")
             val point = vehicle.getFastRopeAnchor(bone) ?: return reject("blocked")
-            if (!vehicle.isStableForFastRope()) return reject("hover")
+            if (!vehicle.isStableForFastRope()) return reject("blocked")
             val active = ropes(vehicle)
             if (active.size >= 4 || active.any {
                     val clearance =
@@ -130,30 +132,31 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         entityData.define(STATE, 0)
     }
 
-    open var sourceId by SOURCE
+    open var sourceId: Int by SOURCE
         protected set
-    open var ownerId by OWNER
+    open var ownerId: Int by OWNER
         protected set
-    open var bone by BONE
+    open var bone: String by BONE
         protected set
     open var length: Float by LENGTH
         protected set
-    protected var state by STATE
+    open var state: Int by STATE
     val source get() = level().getEntity(sourceId) as? VehicleEntity
     open fun getPhase() = Phase.entries[state]
-    open var seat by SEAT
+    open var seat: Int by SEAT
         protected set
     private var target = 0.0
     private var lastAnchor = Vec3.ZERO
+    private var ropeDepth = 0.0
     private var speed = 0.0
     private var motion = Vec3.ZERO
     private var readyUntil = 0
     private var ending = false
     var previousLength = 0f
         private set
-    var swing = Vec3.ZERO
+    var swing: Vec3 = Vec3.ZERO
         private set
-    var previousSwing = Vec3.ZERO
+    var previousSwing: Vec3 = Vec3.ZERO
         private set
     private var networkTarget: Vec3? = null
     private var interpolationTicks = 0
@@ -182,12 +185,12 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         }
     }
 
-    override fun getAddEntityPacket() = NetworkHooks.getEntitySpawningPacket(this)
+    override fun getAddEntityPacket(): Packet<ClientGamePacketListener> = NetworkHooks.getEntitySpawningPacket(this)
     override fun readAdditionalSaveData(tag: CompoundTag) {}
     override fun addAdditionalSaveData(tag: CompoundTag) {}
     override fun shouldRiderSit() = false
     override fun canAddPassenger(passenger: Entity) = passengers.isEmpty() && passenger.id == ownerId
-    override fun getDismountLocationForPassenger(passenger: LivingEntity) = position()
+    override fun getDismountLocationForPassenger(passenger: LivingEntity): Vec3 = position()
     override fun positionRider(passenger: Entity, callback: MoveFunction) {
         if (!hasPassenger(passenger)) return
         callback.accept(passenger, x, y, z)
@@ -214,11 +217,18 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         val point = vehicle.getFastRopeAnchor(bone)
         val depth = point?.let { FastRopePath.floor(rider, vehicle, it, maxLength) }
         if (point == null || vehicle.getFastRopeBone(seat) != bone || !vehicle.isStableForFastRope() ||
-            depth == null || depth < VehicleConfig.getFastRopeMinHeight() || depth > length + 0.25
+            depth == null || depth < VehicleConfig.getFastRopeMinHeight()
         ) {
             retract(rider)
             return
         }
+        // 飞行中地面可能在就绪到上绳之间降低，绳长不足时继续放绳。
+        if (depth > length + 2.0) {
+            target = depth
+            state = Phase.LOWERING.ordinal
+            return
+        }
+        length = depth.toFloat()
         setPos(point)
         // Forge 可单独否决离座，必须在换乘前确认乘客已离开原座
         vehicle.ropeExit = rider to point
@@ -242,6 +252,7 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         }
         state = Phase.SLIDING.ordinal
         target = depth
+        ropeDepth = 0.0
         lastAnchor = point
         rider.resetFallDistance()
         rider.setJumping(false)
@@ -288,11 +299,13 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
             return
         }
         val rider = level().getEntity(ownerId) as? LivingEntity
-        if (vehicle == null || !vehicle.isAlive || anchor == null || anchor.distanceToSqr(lastAnchor) > 2.25) {
+        // 仅阻断传送级的挂点跳变，正常飞行的位移由碰撞检查处理。
+        if (vehicle == null || !vehicle.isAlive || anchor == null || anchor.distanceToSqr(lastAnchor) > 16.0 * 16.0) {
             if (rider?.vehicle === this) finish(rider, false)
             if (!isVehicle) discard()
             return
         }
+        val moved = anchor != lastAnchor
         lastAnchor = anchor
         if (getPhase() == Phase.SLIDING) {
             if (rider == null || !rider.isAlive || rider.vehicle !== this) retract(null)
@@ -312,13 +325,13 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
             retract(rider?.takeIf { it.vehicle === vehicle })
             return
         }
-        if (tickCount % 4 == 0) {
+        if (moved || tickCount % 4 == 0) {
             val distance = FastRopePath.floor(rider, vehicle, anchor, maxLength)
             if (distance == null || distance < VehicleConfig.getFastRopeMinHeight()) return retract(rider)
             target = distance
         }
         length = min(target.toFloat(), length + 2f)
-        if (length + EPS < target) {
+        if (length + FastRopePath.EPS < target) {
             if (getPhase() == Phase.READY || tickCount % 40 == 0) tip(rider, "deploying")
             state = Phase.LOWERING.ordinal
         } else {
@@ -337,49 +350,44 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         minOf(current + 0.055, 0.42, sqrt(0.13 * max(distance, 0.02)))
 
     protected open fun slide(rider: LivingEntity, vehicle: VehicleEntity, anchor: Vec3) {
-        val offset = anchor.subtract(position())
-        val horizontal = offset.horizontalDistance()
-        // 出舱首帧挂点可能随悬停微降，允许一次正常下降步长内的追赶
-        if (horizontal > 1.2 || offset.y < -0.42 || offset.length() > maxLength + EPS)
-            return finish(rider, false)
-        val step = Vec3(offset.x, 0.0, offset.z).scale(min(1.0, 0.28 / max(horizontal, EPS)))
-        val next = position().add(step)
-        val sweep = FastRopePath.box(rider, position()).expandTowards(step)
+        // 从新挂点测量，绳上的相对位置不受载具平移、转向或升降影响。
+        val ground = FastRopePath.floor(rider, vehicle, anchor, maxLength)
+        if (ground == null && rider !is Player) return finish(rider, false)
+        // 飞过悬崖时玩家可以留在绳尾，不能把绳尾当作落地。
+        val limit = ground ?: maxLength
+        val gap = (limit - ropeDepth).coerceAtLeast(0.0)
+        // 原版骑乘输入已同步至服务端。潜行优先，松开后从静止重新加速。
+        speed = when {
+            rider is Player && rider.isShiftKeyDown -> 0.0
+            rider is Player && (rider.jumping || rider.zza > 0.01f) -> -0.2
+            else -> nextSlideSpeed(max(0.0, speed), gap).coerceIn(0.0, 0.42)
+        }
+        val depth = (ropeDepth + speed).coerceIn(0.0, limit)
+        val next = anchor.subtract(0.0, depth, 0.0)
+        val step = next.subtract(position())
+        val sweep = FastRopePath.box(rider, position()).expandTowards(step).deflate(FastRopePath.EPS)
         if (!level().hasChunksAt(
                 BlockPos.containing(sweep.minX, sweep.minY, sweep.minZ),
                 BlockPos.containing(sweep.maxX, sweep.maxY, sweep.maxZ)
             ) ||
             !level().worldBorder.isWithinBounds(sweep) || level().getBlockCollisions(rider, sweep).iterator()
                 .hasNext() ||
-            level().containsAnyLiquid(sweep.deflate(EPS)) || FastRopePath.blocked(vehicle, sweep)
+            level().containsAnyLiquid(sweep) || FastRopePath.blocked(vehicle, sweep, FastRopePath.box(rider, next))
         )
             return finish(rider, false)
-        val limit = maxLength
-        val remaining = sqrt(max(0.0, limit * limit - (offset.subtract(step)).horizontalDistanceSqr())) - offset.y
-        if (remaining < -EPS) return finish(rider, false)
-        // 每步检查局部净空，远离地面时每四 tick 才重查整条路径
-        val local = FastRopePath.box(rider, next).expandTowards(0.0, -0.43, 0.0)
-        val rescan = target !in 2.0..remaining || (tickCount + id) % 4 == 0 ||
-                level().getBlockCollisions(rider, local).iterator().hasNext() ||
-                level().containsAnyLiquid(local) || FastRopePath.blocked(vehicle, local)
-        val gap = if (rescan) {
-            FastRopePath.floor(rider, vehicle, next, max(0.0, remaining)) ?: return finish(rider, false)
-        } else target
-        speed = nextSlideSpeed(speed, gap).coerceIn(max(0.01, -offset.y), 0.42)
-        val drop = min(speed, gap)
-        target = gap - drop
-        motion = step.add(0.0, -drop, 0.0)
-        setPos(position().add(motion))
+        val travel = abs(depth - ropeDepth)
+        ropeDepth = depth
+        motion = step
+        setPos(next)
         positionRider(rider)
         resetFallDistance()
-        val total = (offset.y + gap).toFloat()
-        if (abs(total - length) > 0.03) length = total
-        if (gap <= speed) {
+        if (abs(limit - length) > 0.03) length = limit.toFloat()
+        if (ground != null && depth >= ground) {
             finish(rider, true)
-        } else if (tickCount % 6 == 0) {
+        } else if (travel > FastRopePath.EPS && tickCount % 6 == 0) {
             level().playSound(
                 null, blockPosition(), SoundEvents.WOOL_STEP, SoundSource.PLAYERS,
-                0.28f, 0.7f + speed.toFloat()
+                0.28f, 0.7f + travel.toFloat()
             )
         }
     }
@@ -398,8 +406,9 @@ open class FastRopeEntity(type: EntityType<out FastRopeEntity>, level: Level) : 
         val acceleration = velocity.subtract(anchorVelocity)
         anchorVelocity = velocity
         swingVelocity = swingVelocity.subtract(swing.scale(0.075))
-            .subtract(acceleration.scale(0.55 * min(1.0, 0.15 / max(EPS, acceleration.length())))).scale(0.86)
+            .subtract(acceleration.scale(0.55 * min(1.0, 0.15 / max(FastRopePath.EPS, acceleration.length()))))
+            .scale(0.86)
         val next = swing.add(swingVelocity)
-        swing = next.scale(min(1.0, min(0.65, length * 0.045) / max(next.length(), EPS)))
+        swing = next.scale(min(1.0, min(0.65, length * 0.045) / max(next.length(), FastRopePath.EPS)))
     }
 }
