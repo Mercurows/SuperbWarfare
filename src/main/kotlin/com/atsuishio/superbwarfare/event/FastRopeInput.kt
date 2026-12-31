@@ -11,7 +11,7 @@ import com.atsuishio.superbwarfare.tools.sendPacketToServer
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.player.Player
 
-internal object FastRopeInput {
+object FastRopeInput {
     private var confirming = -1
     private var previousRide = -1
     private var held = false
@@ -55,7 +55,7 @@ internal object FastRopeInput {
     fun tick(player: Player?, active: Boolean) {
         if (pending > 0) pending--
         val vehicle = player?.vehicle
-        if (vehicle !is FastRopeEntity || player == null) {
+        if (vehicle !is FastRopeEntity) {
             previousRide = -1
             if (vehicle !is VehicleEntity) {
                 pending = 0
@@ -63,14 +63,17 @@ internal object FastRopeInput {
             }
             return
         }
-        val down = mc.options.keyShift.isDown || (ControllableCompatHolder.isControllerInUse() &&
+        val release = if (ModKeyMappings.DISMOUNT.key == mc.options.keyShift.key) {
+            ModKeyMappings.FAST_ROPE
+        } else ModKeyMappings.DISMOUNT
+        val down = release.isDown || (ControllableCompatHolder.isControllerInUse() &&
             ControllableCompatHolder.vehicleDismountDown())
         if (active && down && !held && previousRide == vehicle.id) {
             sendPacketToServer(FastRopeMessage(RopeAction.RELEASE, vehicle.id, -1, vehicle.id))
         }
         if (active && (previousRide != vehicle.id || player.tickCount % 20 == 0)) {
             player.displayClientMessage(Component.translatable("tips.superbwarfare.fast_rope.release",
-                mc.options.keyShift.translatedKeyMessage), true)
+                release.translatedKeyMessage), true)
         }
         previousRide = vehicle.id
         held = down || !active

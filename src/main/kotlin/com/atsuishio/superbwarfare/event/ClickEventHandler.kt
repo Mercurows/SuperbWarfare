@@ -24,6 +24,7 @@ import com.atsuishio.superbwarfare.data.gun.*
 import com.atsuishio.superbwarfare.entity.vehicle.MortarEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.RCEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModKeyMappings
 import com.atsuishio.superbwarfare.init.ModMobEffects
@@ -541,7 +542,7 @@ object ClickEventHandler {
                 }
             }
 
-            if (matchesKey(Minecraft.getInstance().options.keyJump)) {
+            if (vehicle !is FastRopeEntity && matchesKey(Minecraft.getInstance().options.keyJump)) {
                 handleDoubleJump(player)
                 handleParachute()
             }

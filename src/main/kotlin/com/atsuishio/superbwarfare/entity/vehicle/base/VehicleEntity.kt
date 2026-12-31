@@ -5980,8 +5980,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open fun getFastRopeAnchor(bone: String, partial: Float = 1f): Vec3? =
         getBonePosition(bone, partial)?.takeIf { it.x.isFinite() && it.y.isFinite() && it.z.isFinite() }
 
-    open fun isStableForFastRope() = !onGround() && deltaMovement.horizontalDistance() <= 0.35 &&
-        abs(deltaMovement.y) <= 0.2 && abs(xRot) <= 20 && abs(roll) <= 20
+    open fun isStableForFastRope() = !onGround()
 
     internal var ropeExit: Pair<LivingEntity, Vec3>? = null
 
