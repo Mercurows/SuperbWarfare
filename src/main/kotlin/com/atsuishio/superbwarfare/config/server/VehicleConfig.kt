@@ -47,8 +47,8 @@ object VehicleConfig {
 
     @JvmField
     val TURRET_PHYSICAL_COLLISION = buildServerConfig {
-        comment("Whether vehicle turret bones participate in physical collisions by default")
-        comment("载具炮塔骨骼默认是否参与物理碰撞")
+        comment("Whether vehicle gun barrel bones participate in physical collisions by default")
+        comment("载具炮管骨骼默认是否参与物理碰撞")
         define("turret_physical_collision", false)
     }
 
@@ -72,13 +72,6 @@ object VehicleConfig {
         comment("Allow certain vehicles to load chunks")
         comment("是否允许部分载具加载区块")
         define("vehicle_chunk_loading", true)
-    }
-
-    @JvmField
-    val INVERT_TRACKED_STEERING = buildServerConfig {
-        comment("Invert tracked vehicle steering in reverse to match wheeled vehicles")
-        comment("是否反转履带式载具的倒车转向，使其与轮式载具一致")
-        define("invert_tracked_steering", true)
     }
 
     @JvmField
