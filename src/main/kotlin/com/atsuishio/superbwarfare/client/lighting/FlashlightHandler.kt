@@ -33,7 +33,7 @@ object FlashlightHandler {
     private const val ANTI_FLASH_STROBE_SCALE = 0.25f
     private const val ANTI_FLASH_STROBE_MAX_INTENSITY = 0.5f
 
-    data class Emitter(val key: String, val showEffects: Boolean)
+    data class Emitter(val key: String, val showEffects: Boolean, val vehicleLamp: Boolean = false)
 
     private data class Sample(val gun: Any, val origin: Vec3, val direction: Vec3)
 

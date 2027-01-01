@@ -200,7 +200,8 @@ internal object LumenFxLightBackend {
             val grid = grids.write(draw, data, GRID_OFFSET)
             data.put(boxes.toFloat()).put(size.toFloat()).put(if (draw.firstPerson) 1f else 0f).put(grid.toFloat())
             val fx = flashlightEffects[draw]
-            data.put(fx?.first ?: 0f).put(fx?.second ?: 0f).put(0f).put(0f)
+            data.put(fx?.first ?: 0f).put(fx?.second ?: 0f)
+                .put(if (light.flashlight?.vehicleLamp == true) 1f else 0f).put(0f)
             if (rows != null && size > 0) {
                 data.put(4 * (BOX_OFFSET + 3 * boxes), rows, 0, size * VehicleShadowBoxes.FLOATS_PER_BOX)
                 boxes += size

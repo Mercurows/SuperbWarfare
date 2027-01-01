@@ -101,8 +101,9 @@ object GunMuzzleLightRenderer {
             val beamHit = clipFlashlight(light, beamEnd)
             val beamLength = light.position.distanceTo(beamHit.location).toFloat()
             val glareVisibility = if (showFlashlightGlare) {
-                val lensVisible = point.lengthSqr() < light.radius * light.radius &&
-                    clipFlashlight(light, camera).type == HitResult.Type.MISS
+                val checkLens = if (emitter.vehicleLamp) point.dot(light.direction) < 0.0
+                    else point.lengthSqr() < light.radius * light.radius
+                val lensVisible = checkLens && clipFlashlight(light, camera).type == HitResult.Type.MISS
                 smoothFlashlightVisibility(emitter.key, lensVisible, now)
             } else 0f
             effects[draw] = beamLength to glareVisibility
@@ -310,7 +311,7 @@ object GunMuzzleLightRenderer {
     }
 
     @JvmStatic
-    private fun clipFlashlight(light: GunMuzzleLightHandler.Light, end: Vec3): HitResult =
+    internal fun clipFlashlight(light: GunMuzzleLightHandler.Light, end: Vec3): HitResult =
         light.holder.level().clip(
             ClipContext(light.position, end, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, light.holder)
         )

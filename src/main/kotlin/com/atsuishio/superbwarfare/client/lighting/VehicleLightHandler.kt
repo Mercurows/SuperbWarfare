@@ -11,6 +11,7 @@ import com.atsuishio.superbwarfare.resource.vehicle.VehicleLight
 import com.atsuishio.superbwarfare.resource.vehicle.VehicleResource
 import com.atsuishio.superbwarfare.tools.mc
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
@@ -31,7 +32,7 @@ object VehicleLightHandler {
         private val cone = if (definition.shape == VehicleLight.Shape.SPOT) definition.cone ?: LightCone() else null
         val outer = cone?.outerCos() ?: -2f
         val inner = cone?.innerCos() ?: -2f
-        val beam = if (cone?.beam == true) FlashlightHandler.Emitter(key, true) else null
+        val beam = if (cone?.beam == true) FlashlightHandler.Emitter(key, true, vehicleLamp = true) else null
     }
 
     private class Tracked(vehicle: VehicleEntity, val controller: VehicleLightController) {
@@ -130,17 +131,28 @@ object VehicleLightHandler {
         if (event.stage != ShaderCompat.worldGlowStage || ShaderCompat.isRenderingShadowPass() ||
             !DisplayConfig.ENABLE_FIRE_FLASH_LIGHT.get() || ScopeThermalRenderer.isFullScreenActive()) return
         val lights = visibleLights()
-        if (lights.none { it.coneCosOuter == -2f }) return
+        if (lights.isEmpty()) return
         val pose = event.poseStack
         val camera = event.camera
         val buffers = mc.renderBuffers().bufferSource()
         val buffer = buffers.getBuffer(ModRenderTypes.REFORGING_GLOW)
         for (light in lights) {
-            if (light.coneCosOuter != -2f) continue
             val offset = light.position.subtract(camera.position)
+            val distance = offset.length()
+            if (distance < 0.06) continue
+            val facing = if (light.coneCosOuter == -2f) 1f else
+                (-offset.dot(light.direction) / distance * 3.0).coerceIn(0.0, 1.0).toFloat()
+            if (facing <= 0f) continue
+            // Lift only the visible lens out of the lamp housing. Keep its screen center
+            // and angular size fixed, and leave the actual illumination at the bone.
+            val scale = 1.0 - minOf(0.125 / distance, 0.1)
+            val lens = offset.scale(scale)
+            val hit = GunMuzzleLightRenderer.clipFlashlight(light, camera.position.add(lens))
+            if (hit.type != HitResult.Type.MISS) continue
             pose.pushPose()
-            pose.translate(offset.x, offset.y, offset.z)
+            pose.translate(lens.x, lens.y, lens.z)
             pose.mulPose(camera.rotation())
+            pose.scale(scale.toFloat(), scale.toFloat(), 1f)
             val matrix = pose.last().pose()
             val color = light.color
             fun quad(size: Float, alpha: Float) {
@@ -153,7 +165,7 @@ object VehicleLightHandler {
                 vertex(size, size)
                 vertex(-size, size)
             }
-            val alpha = light.strength.coerceAtMost(1f)
+            val alpha = light.strength.coerceAtMost(1f) * facing
             quad(0.055f, alpha)
             quad(0.09f, alpha * 0.18f)
             pose.popPose()
