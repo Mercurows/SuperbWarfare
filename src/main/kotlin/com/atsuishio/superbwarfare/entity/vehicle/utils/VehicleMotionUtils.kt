@@ -5,13 +5,17 @@ import com.atsuishio.superbwarfare.entity.living.TargetEntity
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils.isSearchBoxProvablyAirborne
-import com.atsuishio.superbwarfare.init.*
+import com.atsuishio.superbwarfare.init.ModBlocks
+import com.atsuishio.superbwarfare.init.ModDamageTypes
+import com.atsuishio.superbwarfare.init.ModMobEffects
+import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.forceHurt
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.util.Mth
+import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
@@ -178,18 +182,24 @@ object VehicleMotionUtils {
         return true
     }
 
+    private fun impactSource(vehicle: VehicleEntity, crush: Boolean = false): DamageSource {
+        val registryAccess = vehicle.level().registryAccess()
+        vehicle.gravityController()?.let {
+            return ModDamageTypes.causeGravityControlDamage(registryAccess, vehicle, it)
+        }
+        val attacker = vehicle.getFirstPassenger() ?: vehicle
+        return if (crush) {
+            ModDamageTypes.causeVehicleCrushDamage(registryAccess, vehicle, attacker)
+        } else {
+            ModDamageTypes.causeVehicleStrikeDamage(registryAccess, vehicle, attacker)
+        }
+    }
+
     /** Retain the mass-based maximum, but only severe compression receives its full damage. */
     private fun applyCrushDamage(vehicle: VehicleEntity, entity: LivingEntity, damageScale: Double) {
         val damage = (vehicle.mass * CRUSH_DAMAGE_PER_MASS * damageScale).toFloat()
         if (damage <= 1.0e-6f || !damage.isFinite()) return
-        entity.forceHurt(
-            ModDamageTypes.causeVehicleCrushDamage(
-                vehicle.level().registryAccess(),
-                vehicle,
-                vehicle.getFirstPassenger() ?: vehicle
-            ),
-            damage
-        )
+        entity.forceHurt(impactSource(vehicle, crush = true), damage)
     }
 
     private fun isCrushingImpact(vehicle: VehicleEntity, target: LivingEntity, movement: Vec3): Boolean {
@@ -262,23 +272,13 @@ object VehicleMotionUtils {
             )
 
             if (entity is LivingEntity) {
-                val registryAccess = vehicle.level().registryAccess()
-                val attacker = vehicle.getFirstPassenger() ?: vehicle
-                val source = if (isCrushingImpact(vehicle, entity, impact)) {
-                    ModDamageTypes.causeVehicleCrushDamage(registryAccess, vehicle, attacker)
-                } else {
-                    ModDamageTypes.causeVehicleStrikeDamage(registryAccess, vehicle, attacker)
-                }
                 entity.forceHurt(
-                    source,
+                    impactSource(vehicle, isCrushingImpact(vehicle, entity, impact)),
                     (f1 * 80 * damage).toFloat()
                 )
             } else {
                 entity.hurt(
-                    ModDamageTypes.causeVehicleStrikeDamage(
-                        vehicle.level().registryAccess(), vehicle,
-                        vehicle.getFirstPassenger() ?: vehicle
-                    ),
+                    impactSource(vehicle),
                     (f1 * targetScale * damage).toFloat()
                 )
             }
@@ -290,10 +290,7 @@ object VehicleMotionUtils {
 
             if (entity is VehicleEntity) {
                 vehicle.hurt(
-                    ModDamageTypes.causeVehicleStrikeDamage(
-                        vehicle.level().registryAccess(), entity,
-                        entity.getFirstPassenger() ?: entity
-                    ),
+                    impactSource(entity),
                     (f * (100.0 - targetScale) * damage).toFloat()
                 )
 

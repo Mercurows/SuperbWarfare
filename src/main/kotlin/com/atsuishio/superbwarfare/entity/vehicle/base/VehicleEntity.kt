@@ -1501,9 +1501,28 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     private var touchingJumpPad = false
     private var jumpPadLaunchTick = 0
     internal var canJumpFromPad by CAN_JUMP_FROM_PAD
+    private var gravityControllerUUID by GRAVITY_CONTROLLER_UUID
+    private var gravityControlExpiresAt = Long.MAX_VALUE
     private var boundsOrigin = Vec3.ZERO
 
-    internal fun onJumpPadLaunch() {
+    open fun beginGravityControl(player: ServerPlayer) {
+        gravityControllerUUID = Optional.of(player.uuid)
+        gravityControlExpiresAt = Long.MAX_VALUE
+    }
+
+    open fun endGravityControl(player: ServerPlayer) {
+        if (gravityControllerUUID.orElse(null) == player.uuid) {
+            gravityControlExpiresAt = level().gameTime + 5 * 20
+        }
+    }
+
+    open fun gravityController(): Player? {
+        val uuid = gravityControllerUUID.orElse(null) ?: return null
+        if (level().gameTime >= gravityControlExpiresAt) return null
+        return level().getPlayerByUUID(uuid)
+    }
+
+    open fun onJumpPadLaunch() {
         jumpPadLaunchTick = tickCount
         canJumpFromPad = true
     }
@@ -2544,6 +2563,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(TOWED_BY_UUID, "")
             define(PHYSICS_CANCELLED, false)
             define(CAN_JUMP_FROM_PAD, false)
+            define(GRAVITY_CONTROLLER_UUID, Optional.empty())
         }
     }
 
@@ -4021,6 +4041,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     internal var physicsRegistrationCancelled by PHYSICS_CANCELLED
 
     override fun tick() {
+        if (!level().isClientSide && level().gameTime >= gravityControlExpiresAt) {
+            gravityControllerUUID = Optional.empty()
+            gravityControlExpiresAt = Long.MAX_VALUE
+        }
         if (!VehiclePhysics.begin(this)) return
         super.tick()
         fastRopeQueue?.let { if (!it.tick(this)) fastRopeQueue = null }
@@ -7071,6 +7095,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @JvmField
         val CAN_JUMP_FROM_PAD: EntityDataAccessor<Boolean> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.BOOLEAN)
+
+        @JvmField
+        val GRAVITY_CONTROLLER_UUID: EntityDataAccessor<Optional<UUID>> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.OPTIONAL_UUID)
 
         private val CUSTOM_UPDATE_OBB_CACHE = java.util.concurrent.ConcurrentHashMap<Class<*>, Boolean>()
 

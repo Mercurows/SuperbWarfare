@@ -101,6 +101,7 @@ class GravityFireAction private constructor(
 
     override fun stop(released: Boolean) {
         body?.grip = null
+        if (target is VehicleEntity) target.endGravityControl(player)
         if (body == null && target is LivingEntity) GravityImpact.release(target, released)
         val message = GravityGripMessage(player.id, request)
         player.sendPacket(message)
@@ -170,7 +171,10 @@ class GravityFireAction private constructor(
                 }
                 else -> return null
             }
-            return GravityFireAction(player, request, config, target, body, hit).also { it.grab(modifier) }
+            return GravityFireAction(player, request, config, target, body, hit).also {
+                it.grab(modifier)
+                if (target is VehicleEntity) target.beginGravityControl(player)
+            }
         }
     }
 }
