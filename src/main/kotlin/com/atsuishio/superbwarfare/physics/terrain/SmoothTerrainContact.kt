@@ -2,13 +2,14 @@ package com.atsuishio.superbwarfare.physics.terrain
 
 import cn.solarmoon.spark_core.physics.body.*
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import cn.solarmoon.spark_core.physics.platform.MovingPlatforms
 import cn.solarmoon.spark_core.physics.terrain.PhysicsChunkSection
 import cn.solarmoon.spark_core.physics.terrain.climb.ClimbRange
 import cn.solarmoon.spark_core.physics.terrain.climb.ClimbWall
 import cn.solarmoon.spark_core.physics.terrain.climb.LocalHeightField
 import cn.solarmoon.spark_core.physics.terrain.climb.TerrainSamples
 import cn.solarmoon.spark_core.util.Subscription
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.stepContact
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forHull
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContact.Companion.forWheel
@@ -581,6 +582,7 @@ class SmoothTerrainContact private constructor(
     internal var supportImpulseNs = 0.0
         private set
     // Flat support can coexist with a riser. Keep the latter separately for the drive.
+    private val platformNormal = Vector3f()
     private val stepRiser = Vector3f()
     private val lastRiser = Vector3f()
     // Sum of horizontal face normals seen this step, including diagonal hull corners that the
@@ -729,7 +731,7 @@ class SmoothTerrainContact private constructor(
         body: PhysicsRigidBody,
         event: PhysicsBodyEvent.Collide.Pre,
     ): Boolean {
-        if (MovingPlatformCompat.isProxy(event.o2) || !isTerrainObject(event.o2)) return true
+        if (!isTerrainObject(event.o2)) return true
         val terrain = event.o2.owner as? PhysicsChunkSection ?: return true
         if (event.canceled) return false
         val pos = event.o1Point.getPositionWorld(Vector3f())
@@ -762,9 +764,10 @@ class SmoothTerrainContact private constructor(
         stepSeconds: Float,
     ) {
         if (event.o1Point.distance >= SmoothTerrainContactMath.DISABLED_CONTACT_DISTANCE) return
-        if (MovingPlatformCompat.isProxy(event.o2)) {
-            val n = event.o2Point.getNormalWorld(Vector3f())
-            val step = MovingPlatformCompat.stepContact(body, event, n, radiusM, stepHeightM,
+        val surface = MovingPlatforms.surfaceOf(event.o2)
+        if (surface != null) {
+            val n = event.o2Point.getNormalWorld(platformNormal)
+            val step = surface.stepContact(event, body, n, radiusM, stepHeightM,
                 supportBottomQuery, effectiveLiftPenetration(physicsLevel))
             if (step != null) {
                 observeFace(n, event.o1Point.distance)

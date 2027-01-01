@@ -46,14 +46,13 @@ open class SmallCannonShellEntity(type: EntityType<out SmallCannonShellEntity>, 
     }
 
     override fun afterHitBlock(result: BlockHitResult) {
-        val resultPos = result.blockPos
         if (this.level() is ServerLevel && !isInSafeTicks()) {
-            val hardness = this.level().getBlockState(resultPos).block.defaultDestroyTime()
+            val hardness = result.impactState(level()).block.defaultDestroyTime()
             if (hardness != -1f) {
                 if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
                     val destroy = Math.random() < (1.0 - (hardness / 50.0)).coerceIn(0.1, 1.0)
                     if (destroy) {
-                        this.level().destroyBlock(resultPos, true)
+                        result.storageHit(level())?.let { level().destroyBlock(it.blockPos, true) }
                     }
                 }
             }

@@ -1,0 +1,5 @@
+blockingGameTestPhysics = true
+
+[movingPlatforms]
+enableCollisions = true
+contactImpulseScale = 0.1

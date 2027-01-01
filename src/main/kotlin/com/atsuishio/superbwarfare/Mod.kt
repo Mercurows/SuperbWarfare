@@ -17,12 +17,14 @@ import com.atsuishio.superbwarfare.config.COMMON_CONFIG
 import com.atsuishio.superbwarfare.config.SERVER_CONFIG
 import com.atsuishio.superbwarfare.data.CustomData
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.network.NetworkRegistry
 import com.atsuishio.superbwarfare.sound.SoundLimit
 import net.minecraft.SharedConstants
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.repository.Pack
 import net.minecraft.server.packs.repository.PackSource
@@ -33,6 +35,8 @@ import net.minecraftforge.common.MinecraftForge
 import net.minecraftforge.event.AddPackFindersEvent
 import net.minecraftforge.event.TickEvent
 import net.minecraftforge.event.TickEvent.ClientTickEvent
+import net.minecraftforge.event.entity.EntityJoinLevelEvent
+import net.minecraftforge.eventbus.api.EventPriority
 import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.ModList
 import net.minecraftforge.fml.ModLoader
@@ -127,11 +131,17 @@ class Mod {
         )
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    fun onVehicleJoin(event: EntityJoinLevelEvent) {
+        val vehicle = event.entity as? VehicleEntity ?: return
+        val level = event.level as? ServerLevel ?: return
+        MovingPlatformCompat.placeVehicle(vehicle, level)
+    }
+
     private fun onCommonSetup(event: FMLCommonSetupEvent) {
         NetworkRegistry.register()
         ModSyncedCapabilities.register()
         MOD_BUS.post(RegisterContainersEvent())
-        event.enqueueWork { MovingPlatformCompat.initialize() }
         event.enqueueWork { ModLoader.get().postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }
         event.enqueueWork { TurretTargetConditionRegistry.bootstrap() }

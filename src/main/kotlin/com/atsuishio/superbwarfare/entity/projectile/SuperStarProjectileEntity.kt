@@ -122,7 +122,7 @@ open class SuperStarProjectileEntity(type: EntityType<out SuperStarProjectileEnt
     override fun afterHitBlock(result: BlockHitResult) {
         val resultPos = result.blockPos
         val level = this.level()
-        val state = level.getBlockState(resultPos)
+        val state = result.impactState(level)
 
         val event = state.block.getSoundType(state, level, resultPos, this).breakSound
         val volume = min(4f, deltaMovement.length().toFloat() / 4f + 0.5f)
@@ -140,9 +140,7 @@ open class SuperStarProjectileEntity(type: EntityType<out SuperStarProjectileEnt
         )
 
         if (level is ServerLevel) {
-            val pos = result.blockPos
             val face = result.direction
-            val state = level.getBlockState(pos)
 
             val vx = face.stepX.toDouble()
             val vy = face.stepY.toDouble()

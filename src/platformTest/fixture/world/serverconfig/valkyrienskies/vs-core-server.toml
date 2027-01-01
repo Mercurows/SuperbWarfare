@@ -1,0 +1,6 @@
+["Physics Thread Settings"]
+synchronizePhysics = false
+physicsTicksPerGameTick = 3
+
+["Krunch Konfig"]
+shipLoadFreezeSeconds = 0.0

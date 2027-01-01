@@ -72,7 +72,7 @@ open class SplitType88GrenadeEntity : BounceProjectile, BasicGeoProjectileEntity
 
     override fun afterHitBlock(result: BlockHitResult) {
         val resultPos = result.blockPos
-        val state = this.level().getBlockState(resultPos)
+        val state = result.impactState(level())
         val block = state.block
         val event = block.getSoundType(state, this.level(), resultPos, this).breakSound
         val speed = this.deltaMovement.length()

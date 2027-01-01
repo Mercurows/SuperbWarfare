@@ -115,6 +115,13 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
             if (ExplosionConfig.EXPLOSION_DESTROY.get() && ExplosionConfig.EXTRA_EXPLOSION_EFFECT.get() && this.explosionDestroyValue) {
                 // AP穿透：沿入射线遍历方块，从近到远执行破坏并消耗穿甲值
                 // 穿甲值不足以破坏下一个方块或检测到的方块为不可破坏的方块时停止
+                val platform = (result as? PlatformBlockHit)?.platform
+                val frame = platform?.resolve(level)
+                if (platform != null && (frame == null || platform.storagePos == null)) {
+                    causeExplode(result.location)
+                    discard()
+                    return
+                }
                 val direction = deltaMovement.normalize()
                 var rayPos = result.location.add(direction.scale(0.01))
                 val processedBlocks = mutableSetOf<BlockPos>()
@@ -126,14 +133,18 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
                         return
                     }
 
-                    val blockPos = BlockPos.containing(rayPos)
+                    val blockPos = BlockPos.containing(frame?.toLocal(rayPos) ?: rayPos)
 
                     if (!processedBlocks.add(blockPos)) {
                         rayPos = rayPos.add(direction.scale(0.5))
                         continue
                     }
 
-                    val blockState = level.getBlockState(blockPos)
+                    val blockState = if (frame == null) level.getBlockState(blockPos) else frame.stateAt(level, blockPos)
+                    if (blockState == null || blockState.isAir) {
+                        rayPos = rayPos.add(direction.scale(0.5))
+                        continue
+                    }
                     val hardness = blockState.block.defaultDestroyTime()
 
                     // 不可破坏的方块，停止穿透并爆炸
@@ -141,12 +152,6 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
                         causeExplode(rayPos)
                         discard()
                         return
-                    }
-
-                    // 跳过空气
-                    if (blockState.isAir) {
-                        rayPos = rayPos.add(direction.scale(0.5))
-                        continue
                     }
 
                     // 计算穿甲消耗
@@ -179,7 +184,8 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
                     setExplosionDamage((explosionDamageValue * resistance).toFloat())
                     setExplosionRadius((explosionRadiusValue * resistance).toFloat())
 
-                    ParticleTool.cannonHitParticles(level, Vec3.atCenterOf(blockPos))
+                    val center = Vec3.atCenterOf(blockPos)
+                    ParticleTool.cannonHitParticles(level, frame?.toWorld(center) ?: center)
 
                     // 移动到下一个方块
                     rayPos = rayPos.add(direction.scale(0.5))

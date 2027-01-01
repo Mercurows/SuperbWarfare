@@ -7,15 +7,20 @@ import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.onCollideProcessed
 import cn.solarmoon.spark_core.physics.body.onCollidePre
+import cn.solarmoon.spark_core.physics.body.onCollideSolved
 import cn.solarmoon.spark_core.physics.body.onPostPhysicsTick
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.body.owner
 import cn.solarmoon.spark_core.physics.body.stateOf
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import cn.solarmoon.spark_core.physics.platform.MovingPlatforms
+import cn.solarmoon.spark_core.physics.platform.PlatformTerrainTicket
 import cn.solarmoon.spark_core.util.PPhase
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.PlatformAssembly
+import com.atsuishio.superbwarfare.compat.movingplatform.passThrough
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleBlockCollision
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
@@ -29,6 +34,7 @@ import com.jme3.bullet.joints.PhysicsJoint
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.simsilica.mathd.Vec3d
 import net.minecraft.server.level.ServerLevel
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import java.util.concurrent.atomic.AtomicLong
@@ -70,6 +76,7 @@ internal class VehicleBody private constructor(
         val attachOrderJoints: List<PhysicsJoint>,
         val detachOrderJoints: List<PhysicsJoint>,
         val contacts: AssemblyGroundContacts = AssemblyGroundContacts(attachOrderBodies.size),
+        val platforms: PlatformAssembly?,
     )
 
     // Static mounts already include their boxes. Retractable wheels have independent native bodies.
@@ -121,7 +128,7 @@ internal class VehicleBody private constructor(
 
     @Volatile
     private var disposalSubscriptions: List<Subscription> = emptyList()
-    private var assemblyRadius = 0.0
+    private var platformTickets: List<PlatformTerrainTicket> = emptyList()
 
     /** 串行化游戏线程关闭操作与物理线程挂接发布。 */
     private val lifecycleLock = Any()
@@ -198,6 +205,7 @@ internal class VehicleBody private constructor(
 
     /** 实体保持准入期间，每个服务端 tick 调用一次。 */
     fun poll(level: ServerLevel) {
+        if (platformTickets.isNotEmpty() && (ready || closed || failed)) releasePlatformTickets()
         if (closed || failed) return
         val veh = entity
         if (veh != null && ready) {
@@ -230,8 +238,6 @@ internal class VehicleBody private constructor(
                 for (m in modules) addAll(m.extraTerrainBoxes())
             }
             val allSpheres = modules.flatMap { it.extraTerrainSpheres() }
-            assemblyRadius = maxOf(allBoxes.maxOfOrNull { it.center.length() + it.halfExtents.length() } ?: 0.0,
-                allSpheres.maxOfOrNull { it.centerLocal.length() + it.radiusM } ?: 0.0)
             val padXZ = modules.maxOfOrNull { it.terrainPadXZ() } ?: 0.5
             val padY = modules.maxOfOrNull { it.terrainPadY() } ?: 1.0
             val builtProbes = NativeBodyBuilder.buildTerrainProbes(
@@ -244,10 +250,26 @@ internal class VehicleBody private constructor(
             )
             registeredChunks = builtProbes
             lastTerrainScheduleTick = Long.MIN_VALUE
-            if (builtProbes.isEmpty()) {
+            if (builtProbes.isEmpty() || builtProbes.first().yMax - builtProbes.first().yMin > level.height) {
                 failed = true
                 status = "invalid-terrain-footprint"
                 return
+            }
+            if (MovingPlatforms.isAvailable()) {
+                // 复用地形探针覆盖的区块矩形。水平跨度受装配上限约束，竖向按预约上限分段。
+                val first = builtProbes.first()
+                val last = builtProbes.last()
+                platformTickets = buildList {
+                    var y = first.yMin - 4.0
+                    val top = first.yMax + 5.0
+                    while (y < top) {
+                        val ceiling = minOf(top, y + 256.0)
+                        val bounds = AABB(first.chunk.minBlockX - 4.0, y, first.chunk.minBlockZ - 4.0,
+                            last.chunk.maxBlockX + 5.0, ceiling, last.chunk.maxBlockZ + 5.0)
+                        add(MovingPlatforms.prepareTerrain(level, bounds, TERRAIN_RESCHEDULE_TICKS.toInt()))
+                        y = ceiling
+                    }
+                }
             }
         }
         val activeProbes = registeredChunks
@@ -264,7 +286,13 @@ internal class VehicleBody private constructor(
             }
             lastTerrainScheduleTick = now
         }
-        if (!MovingPlatformCompat.terrainReady(level, physics, this, assemblyRadius) ||
+        if (platformTickets.any { !it.renew(TERRAIN_RESCHEDULE_TICKS.toInt()) }) {
+            // 物理世界重启或长时间中断后，按完整装配重新收集预约。
+            registeredChunks = emptyList()
+            releasePlatformTickets()
+            return
+        }
+        if (platformTickets.any { !it.isReady() } ||
             !activeProbes.all { level.isChunkTerrainReady(it.chunk, it.yMin, it.yMax) }) {
             status = "waiting-for-terrain"
             return
@@ -279,6 +307,7 @@ internal class VehicleBody private constructor(
             Mod.LOGGER.error("[SBW physics] failed to construct native assembly for {}", vehicleId, t)
             failed = true
             status = "construction-failed"
+            releasePlatformTickets()
             return
         }
         nativeAssembly = built
@@ -317,6 +346,8 @@ internal class VehicleBody private constructor(
                 // Filter every part before suspension, ground sensing and deck support.
                 for (body in built.attachOrderBodies) {
                     subscriptions += body.onCollidePre { event ->
+                        val platform = MovingPlatforms.surfaceOf(event.o2)
+                        if (platform != null) return@onCollidePre !platform.passThrough(event.o2Point)
                         val pos = event.passThroughBlock() ?: return@onCollidePre true
                         // A rejected manifold never reaches the ordinary solid-block collector.
                         if (blockContacts.enabled) {
@@ -325,6 +356,14 @@ internal class VehicleBody private constructor(
                         false
                     }
                     subscriptions += body.onCollideProcessed { event ->
+                        val platform = MovingPlatforms.surfaceOf(event.o2)
+                        if (platform != null) {
+                            if (platform.passThrough(event.o2Point)) {
+                                event.o1Point.setDistance(SmoothTerrainContactMath.DISABLED_CONTACT_DISTANCE)
+                                SmoothTerrainContactMath.clearImpulses(event.o1Point)
+                            }
+                            return@onCollideProcessed
+                        }
                         val pos = event.passThroughBlock()
                         if (pos != null) {
                             if (blockContacts.enabled && event.o1Point.distance <= 0.01f) {
@@ -340,29 +379,40 @@ internal class VehicleBody private constructor(
                 }
                 // Observe contacts after wheel/terrain corrections. Deck support is resolved after the solve.
                 for ((index, body) in built.attachOrderBodies.withIndex()) {
+                    built.platforms?.parts?.get(index)?.let { part ->
+                        subscriptions += body.onCollideSolved(part::observe)
+                    }
                     val helicopterHull = body === built.hull && airModule?.plan?.airSpec?.kind == AirCraftKind.HELICOPTER
                     val normal = Vector3f()
                     val terrainPoint = Vector3f()
                     subscriptions += body.onCollideProcessed { event ->
-                        if (event.o2.owner !== body.owner && !MovingPlatformCompat.isProxy(event.o2)) {
-                            val n = event.o2Point.getNormalWorld(normal)
-                            val point = event.o1Point
-                            built.contacts.observe(index, n, point.distance)
-                            if (entity != null && (event.o2.collisionGroup and CollisionGroups.TERRAIN) != 0) {
-                                // sample still holds the velocity from before this solve.
-                                terrainImpacts.observe(sample.linearVelocity, n, point.distance, airModule != null,
-                                    if (helicopterHull) sample.rotation else null)
-                                if (blockContacts.enabled && point.distance <= 0.01f) {
-                                    blockContacts.observe(sample.linearVelocity, n, event.o2Point.getPositionWorld(terrainPoint))
-                                }
+                        val other = event.o2
+                        val owner = other.owner
+                        if (owner === body.owner) return@onCollideProcessed
+                        val point = event.o1Point
+                        val distance = point.distance
+                        val n = event.o2Point.getNormalWorld(normal)
+                        val frame = MovingPlatforms.surfaceOf(other)?.frame
+                        val rotation = if (helicopterHull) sample.rotation else null
+                        if (frame != null) {
+                            val assembly = built.platforms ?: return@onCollideProcessed
+                            if (distance <= SmoothTerrainContactMath.WHEEL_SUPPORT_MAX_DISTANCE) {
+                                terrainImpacts.observePlatform(assembly.hullMotion.read(built.hull),
+                                    assembly.deck.read(frame),
+                                    event.o2Point.getPositionWorldDp(assembly.point), n, distance, airModule != null, rotation)
                             }
-                            if (point.distance <= 0.01f && DeckMotion.isSupport(n.y)) {
-                                val carrier = if (event.o2.owner is VehicleEntity) event.o2 as? PhysicsRigidBody else null
-                                if (carrier != null) {
-                                    point.setCombinedFriction(DeckMotion.supportFriction(body.friction * carrier.friction))
-                                }
-                                groundModule?.deckSupport?.observe(point.appliedImpulse.toDouble(), carrier)
+                            return@onCollideProcessed
+                        }
+                        built.contacts.observe(index, n, distance)
+                        if (entity != null && (other.collisionGroup and CollisionGroups.TERRAIN) != 0) {
+                            terrainImpacts.observe(sample.linearVelocity, n, distance, airModule != null, rotation)
+                            if (blockContacts.enabled && distance <= 0.01f) {
+                                blockContacts.observe(sample.linearVelocity, n, event.o2Point.getPositionWorld(terrainPoint))
                             }
+                        }
+                        if (owner is VehicleEntity && other is PhysicsRigidBody &&
+                            distance <= SmoothTerrainContactMath.WHEEL_SUPPORT_MAX_DISTANCE && DeckMotion.isSupport(n.y)) {
+                            point.setCombinedFriction(DeckMotion.supportFriction(body.friction * other.friction))
                         }
                     }
                 }
@@ -382,8 +432,6 @@ internal class VehicleBody private constructor(
                     frame = 0L,
                     fallback = sample,
                 )
-                // Hulls and articulated parts can rest on terrain even without wheels.
-                MovingPlatformCompat.attach(level, physics, this, built.attachOrderBodies, assemblyRadius)
                 synchronized(lifecycleLock) {
                     if (!closed) {
                         towHull = TowHull(built.hull, world, localCenter, wakeAll) { active ->
@@ -431,8 +479,15 @@ internal class VehicleBody private constructor(
         }
     }
 
+    /** 主线程在装配接管采样、退出或构造失败时释放预约。 */
+    private fun releasePlatformTickets() {
+        for (i in platformTickets.indices) platformTickets[i].release()
+        platformTickets = emptyList()
+    }
+
     /** 释放原生所有权；可幂等重复调用（覆盖 `VehicleEntity.remove` / `onRemovedFromWorld` / `LevelEvent.Unload`）。 */
     fun close() {
+        releasePlatformTickets()
         grip = null
         val assembly: NativeAssemblySet
         val physics: PhysicsLevel?
@@ -566,6 +621,9 @@ internal class VehicleBody private constructor(
             detachOrderBodies = bodies.asReversed().toList(),
             attachOrderJoints = joints.toList(),
             detachOrderJoints = joints.asReversed().toList(),
+            // 无外部平台时，地面载具和带起落架的飞机仍可由其他 SBW 载具承托。
+            platforms = if (groundModule != null || landingGearModule != null || MovingPlatforms.isAvailable())
+                PlatformAssembly(bodies) else null,
         )
     }
 
@@ -594,8 +652,7 @@ internal class VehicleBody private constructor(
         stepSeconds: Float,
     ) {
         if (closed) return
-        MovingPlatformCompat.afterSolve(assembly.hull)
-        groundModule?.deckSupport?.finishStep()
+        assembly.platforms?.finishStep()
         for (module in modules) {
             module.onPostPhysicsStep(assembly.hull, hullPlan, frame, wakeAll)
         }
@@ -671,12 +728,12 @@ internal class VehicleBody private constructor(
             towHull?.live = false
             towHull = null
 
-            MovingPlatformCompat.detach(ownedLevel, this)
             for (joint in assembly.detachOrderJoints) {
                 if (world.contains(joint)) world.removeJoint(joint)
             }
             for (body in assembly.detachOrderBodies) {
                 if (body.isInWorld) world.detachBody(body)
+                (body as? VehicleRigidBody)?.platformSupport = null
                 body.owner = null
             }
             for (module in modules) module.onDetachedOnPhysicsThread()

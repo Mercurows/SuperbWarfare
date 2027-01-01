@@ -68,7 +68,7 @@ abstract class PerkAwareProjectile(type: EntityType<out Projectile>, level: Leve
     open fun dispatchBlockHit(hit: BlockHitResult, attacker: Entity? = owner): Boolean =
         !postEvent(
             ProjectileHitEvent.HitBlock(
-                hit.blockPos, level().getBlockState(hit.blockPos), hit.direction, attacker, this, hit.location
+                hit.blockPos, hit.impactState(level()), hit.direction, attacker, this, hit.location
             )
         )
 }

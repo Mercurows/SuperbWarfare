@@ -44,6 +44,21 @@ val articulationLevel = providers.gradleProperty("articulationLevel").orNull?.al
     require(it == "true") { "articulationLevel only accepts true" }
 }
 
+// runGameTestServer 使用独立世界与测试源集，发布包仅包含 main。
+val platformRun = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("runGameTestServer", "prepareGameTestServerRun")
+}
+val platformTest = sourceSets.create("platformTest") {
+    compileClasspath += sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+val platformTestDir = layout.buildDirectory.dir("platform-test-run")
+val preparePlatformTest by tasks.registering(Sync::class) {
+    from("src/platformTest/fixture")
+    into(platformTestDir)
+    outputs.upToDateWhen { false }
+}
+
 legacyForge {
     version = "${project.property("minecraft_version")}-${project.property("forge_version")}"
     parchment {
@@ -54,6 +69,7 @@ legacyForge {
     mods {
         create(project.property("mod_id").toString()) {
             sourceSet(sourceSets.main.get())
+            if (platformRun) sourceSet(platformTest)
         }
         // 名字需与 localmod/sbwloadertest/resources/META-INF/mods.toml 里的 modId 一致。
         create("sbwloadertest") {
@@ -92,6 +108,12 @@ legacyForge {
             articulationLevel?.let { systemProperty("spark.physics.articulation.level", it) }
         }
 
+        create("gameTestServer") {
+            type = "gameTestServer"
+            gameDirectory = platformTestDir.get().asFile
+            systemProperty("forge.enabledGameTestNamespaces", project.property("mod_id").toString())
+        }
+
         create("data") {
             data()
             programArguments.addAll(
@@ -116,11 +138,14 @@ sourceSets.main.get().resources {
 val playRun = gradle.startParameter.taskNames.any {
     it.substringAfterLast(':') in setOf("runClient", "runServer", "prepareClientRun", "prepareServerRun")
 }
-val devVS = providers.gradleProperty("devVS").orNull?.toBoolean() ?: playRun
+val devVS = platformRun || (providers.gradleProperty("devVS").orNull?.toBoolean() ?: playRun)
 val devEureka = providers.gradleProperty("devEureka").orNull?.toBoolean()
     ?: (playRun && !providers.gradleProperty("devVS").isPresent)
 
 repositories {
+    maven("https://maven.createmod.net") {
+        content { includeGroup("net.createmod.ponder") }
+    }
     val sparkCoreRepository = providers.gradleProperty("sparkCoreRepository").orNull
     if (sparkCoreRepository != null) {
         val directory = file(sparkCoreRepository)
@@ -201,7 +226,7 @@ repositories {
         name = "Kotlin for Forge"
         url = uri("https://thedarkcolour.github.io/KotlinForForge/")
     }
-    if (devVS || devEureka) maven {
+    maven {
         name = "Valkyrien Skies"
         url = uri("https://maven.valkyrienskies.org")
         content {
@@ -255,12 +280,15 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
+    add(platformTest.compileOnlyConfigurationName, "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91") {
+        isTransitive = false
+    }
     ksp(project(path = ":ksp", configuration = "unpackedRuntime"))
     compileOnly(project(path = ":ksp", configuration = "unpackedClasses"))
 
     implementation("thedarkcolour:kotlinforforge:4.11.0")
 
-    // SparkCore (Bullet 60Hz multibody physics backend, bundled via Jar-in-Jar)
+    // SparkCore (Bullet multibody physics backend, bundled via Jar-in-Jar)
     val sparkCoreVersion = project.property("spark_core_version").toString()
     val sparkCoreClassifier = providers.gradleProperty("sparkCoreClassifier").orNull
     val sparkCoreNotation = listOfNotNull(
@@ -276,7 +304,7 @@ dependencies {
     jarJar(sparkCoreNotation) {
         isTransitive = false
         version {
-            strictly("[1.20.1-2.1.2,1.20.2)")
+            strictly("[$sparkCoreVersion,1.20.2)")
             prefer(sparkCoreVersion)
         }
     }
@@ -381,7 +409,10 @@ dependencies {
     modImplementation("curse.maven:selene-499980:6249659")
     modImplementation("curse.maven:create-power-loader-936020:6549987")
 
-    // Optional development runs only. Eureka also requires VS.
+    // 预览使用客户端插值姿态。运行时按开发开关加载 VS。
+    modCompileOnly("curse.maven:valkyrien-skies-258371:7906689") { isTransitive = false }
+    compileOnly("org.valkyrienskies.core:api:1.1.0+cf208d8b56") { isTransitive = false }
+
     if (devVS || devEureka) {
         modRuntimeOnly("curse.maven:valkyrien-skies-258371:7906689")
         if (devEureka) modRuntimeOnly("curse.maven:eureka-ships-654384:7979379")
@@ -450,8 +481,12 @@ kotlin {
     jvmToolchain(17)
 }
 
+tasks.named("runGameTestServer") {
+    dependsOn(platformTest.classesTaskName, preparePlatformTest)
+}
+
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
-tasks.matching { it.name in listOf("runClient", "runServer", "runData") }
+tasks.matching { it.name in listOf("runClient", "runServer", "runData", "runGameTestServer") }
     .configureEach {
         dependsOn(loaderTest.classesTaskName, loaderTest.processResourcesTaskName)
     }

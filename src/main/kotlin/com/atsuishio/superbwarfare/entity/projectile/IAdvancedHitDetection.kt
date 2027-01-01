@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.entity.projectile
 
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import cn.solarmoon.spark_core.physics.platform.MovingPlatforms
+import cn.solarmoon.spark_core.physics.platform.PlatformHit
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.living.DPSGeneratorEntity
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
@@ -343,37 +344,9 @@ interface IAdvancedHitDetection {
             context: ClipContext,
             ignorePredicate: Predicate<BlockState>
         ): BlockHitResult {
-            // 1. Vanilla ray trace against world blocks
-            val vanillaHit = rayTraceVanillaBlocks(world, context, ignorePredicate)
-
-            // 2. Check for moving platform block hits (closer hit wins)
-            val shipHit = MovingPlatformCompat.rayTraceBlocks(
-                world, context.from, context.to, ignorePredicate
-            )
-
-            if (shipHit != null) {
-                val (shipHitPos, _) = shipHit
-                val shipDistSqr = context.from.distanceToSqr(shipHitPos)
-                val vanillaDistSqr = if (vanillaHit.type != HitResult.Type.MISS)
-                    context.from.distanceToSqr(vanillaHit.location)
-                else
-                    Double.MAX_VALUE
-
-                if (shipDistSqr < vanillaDistSqr) {
-                    val dir = context.from.subtract(shipHitPos)
-                    // 使用投射物当前坐标作为 blockPos，避免船舶投影坐标（可能处于极远的区块分配位置）
-                    // 导致爆炸/方块破坏发生在错误的世界坐标
-                    val projectileBlockPos = BlockPos.containing(context.from)
-                    return BlockHitResult(
-                        shipHitPos,
-                        Direction.getNearest(dir.x, dir.y, dir.z),
-                        projectileBlockPos,
-                        false
-                    )
-                }
-            }
-
-            return vanillaHit
+            val vanilla = rayTraceVanillaBlocks(world, context, ignorePredicate)
+            val platform = MovingPlatforms.clipBefore(world, context.from, vanilla, ignorePredicate)
+            return if (platform == null) vanilla else PlatformBlockHit(platform)
         }
 
         @JvmStatic
@@ -409,12 +382,14 @@ interface IAdvancedHitDetection {
                 }
             )
 
-            val shipHit = MovingPlatformCompat.rayTraceBlocks(world, context.from, context.to, ignorePredicate)
-
-            return Pair(
-                applyShipHit(context, vanillaResult.first, shipHit),
-                applyShipHit(context, vanillaResult.second, shipHit)
-            )
+            // 两路结果共用一次平台射线，流体命中还需与平台独立比较距离。
+            val platform = MovingPlatforms.clipBefore(world, context.from, vanillaResult.first, ignorePredicate)
+                ?: return vanillaResult
+            val hit = PlatformBlockHit(platform)
+            val fluid = vanillaResult.second
+            val nearer = fluid.type == HitResult.Type.MISS ||
+                context.from.distanceTo(hit.location) + 1e-7 < context.from.distanceTo(fluid.location)
+            return hit to if (nearer) hit else fluid
         }
 
         private fun rayTraceVanillaBlocks(
@@ -479,33 +454,6 @@ interface IAdvancedHitDetection {
                 Direction.getNearest(vec3.x, vec3.y, vec3.z),
                 BlockPos.containing(rayTraceContext.to)
             )
-        }
-
-        private fun applyShipHit(
-            context: ClipContext,
-            vanillaHit: BlockHitResult,
-            shipHit: Pair<Vec3, BlockPos>?
-        ): BlockHitResult {
-            if (shipHit == null) return vanillaHit
-
-            val (shipHitPos, _) = shipHit
-            val shipDistSqr = context.from.distanceToSqr(shipHitPos)
-            val vanillaDistSqr = if (vanillaHit.type != HitResult.Type.MISS)
-                context.from.distanceToSqr(vanillaHit.location)
-            else
-                Double.MAX_VALUE
-
-            if (shipDistSqr < vanillaDistSqr) {
-                val dir = context.from.subtract(shipHitPos)
-                val projectileBlockPos = BlockPos.containing(context.from)
-                return BlockHitResult(
-                    shipHitPos,
-                    Direction.getNearest(dir.x, dir.y, dir.z),
-                    projectileBlockPos,
-                    false
-                )
-            }
-            return vanillaHit
         }
 
         private class CachedBlockStateGetter(private val world: Level) {
@@ -597,4 +545,23 @@ interface IAdvancedHitDetection {
             return function.apply(context)
         }
     }
+}
+
+/** 命中点与法线使用世界坐标。装置自身的局部方块坐标只交给 Spark 查询。 */
+internal class PlatformBlockHit(val platform: PlatformHit) : BlockHitResult(
+    platform.location,
+    Direction.getNearest(platform.normal.x, platform.normal.y, platform.normal.z),
+    platform.storagePos ?: BlockPos.containing(platform.location),
+    platform.localHit.isInside
+)
+
+/** 主线程向碰撞事件和音效提供射线采样的材质，包含没有世界方块的 Create 装置。 */
+internal fun BlockHitResult.impactState(level: Level): BlockState =
+    (this as? PlatformBlockHit)?.platform?.state ?: level.getBlockState(blockPos)
+
+/** 主线程执行方块回调和破坏前确认归属。装置局部坐标和失效的船体命中不可写入世界。 */
+internal fun BlockHitResult.storageHit(level: Level): BlockHitResult? {
+    if (this !is PlatformBlockHit) return this
+    if (platform.storagePos == null || platform.resolve(level) == null) return null
+    return platform.localHit
 }

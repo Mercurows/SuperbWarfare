@@ -2,10 +2,12 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.physics.terrain.SmoothTerrainContactMath
 import com.jme3.math.Vector3f
-import net.minecraft.world.phys.Vec3
-import org.joml.Quaternionf
+import com.simsilica.mathd.Vec3d
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
+import kotlin.math.sqrt
+import net.minecraft.world.phys.Vec3
+import org.joml.Quaternionf
 
 /** Collect pre-solve hull speeds across all rigid bodies and substeps of a server tick. */
 internal class TerrainImpacts {
@@ -35,16 +37,39 @@ internal class TerrainImpacts {
     private val scrape = AtomicReference(0f)
     private var nextScrapeTick = 0
 
+    private val hullUp = org.joml.Vector3f()
+    private val hullVelocity = Vec3d()
+    private val surfaceVelocity = Vec3d()
+
+    /** 物理线程在同一世界点比较车身与甲板的求解前速度，排除轮胎自转和关节运动。 */
+    fun observePlatform(hull: DeckMotion, deck: DeckMotion, point: Vec3d, normal: Vector3f, distance: Float,
+                        aircraft: Boolean, helicopterHull: Quaternionf? = null) {
+        val a = hull.velocityAt(point, hullVelocity)
+        val b = deck.velocityAt(point, surfaceVelocity)
+        observe(a.x - b.x, a.y - b.y, a.z - b.z, normal, distance, aircraft, helicopterHull)
+    }
+
     fun observe(velocityMps: Vec3, normal: Vector3f, distance: Float, aircraft: Boolean,
                 helicopterHull: Quaternionf? = null) {
+        observe(velocityMps.x, velocityMps.y, velocityMps.z, normal, distance, aircraft, helicopterHull)
+    }
+
+    private fun observe(vx: Double, vy: Double, vz: Double, normal: Vector3f, distance: Float,
+                        aircraft: Boolean, helicopterHull: Quaternionf?) {
         if (!distance.isFinite() || distance > SmoothTerrainContactMath.WHEEL_SUPPORT_MAX_DISTANCE) return
         // Sliding can have zero closing speed. Check only the helicopter fuselage against
         // supporting terrain, before filtering out contacts parallel to the ground.
         if (helicopterHull != null && normal.y >= SmoothTerrainContactMath.CLIMB_SUPPORT_NORMAL_Y) {
-            val up = helicopterHull.rotate(Vec3(0.0, 1.0, 0.0))
-            val ground = normal.minecraft().normalize()
-            if (up.dot(ground) <= 0.5) { // tipped at least 60 degrees relative to the surface
-                val sliding = velocityMps.cross(ground).length()
+            val up = helicopterHull.transform(hullUp.set(0f, 1f, 0f))
+            val nx = normal.x.toDouble()
+            val ny = normal.y.toDouble()
+            val nz = normal.z.toDouble()
+            val length = sqrt(nx * nx + ny * ny + nz * nz)
+            if (up.x * nx + up.y * ny + up.z * nz <= 0.5 * length) { // tipped at least 60 degrees
+                val x = vy * nz - vz * ny
+                val y = vz * nx - vx * nz
+                val z = vx * ny - vy * nx
+                val sliding = sqrt(x * x + y * y + z * z) / length
                 if (sliding.isFinite() && sliding > 1.0) {
                     val damage = (0.15 * (sliding - 1.0)).toFloat()
                     scrape.getAndUpdate { maxOf(it, damage) }
@@ -52,20 +77,20 @@ internal class TerrainImpacts {
             }
         }
         // Contact normals point from terrain toward the body. Only classify an incoming
-        // contact here. Damage uses the entire hull's linear speed, never wheel or bone speed.
+        // contact here. Use the hull speed relative to the surface, never wheel or bone speed.
         val vertical = abs(normal.y) >= SmoothTerrainContactMath.CLIMB_SUPPORT_NORMAL_Y
-        val closing = -(velocityMps.x * normal.x + velocityMps.y * normal.y + velocityMps.z * normal.z)
+        val closing = -(vx * normal.x + vy * normal.y + vz * normal.z)
         val ticks = VehiclePhysicsUnits.TICKS_PER_SECOND
         if (!closing.isFinite()) return
         if (vertical) {
             // Downhill travel can have high vertical speed while remaining tangent to the road.
-            if (closing <= 0.05 * ticks || velocityMps.y * normal.y >= 0.0) return
-            if (!aircraft && abs(velocityMps.y) <= 0.4 * ticks) return
+            if (closing <= 0.05 * ticks || vy * normal.y >= 0.0) return
+            if (!aircraft && abs(vy) <= 0.4 * ticks) return
         } else if (closing <= 0.2 * ticks) return
-        val speed = velocityMps.length() / ticks
+        val speed = sqrt(vx * vx + vy * vy + vz * vz) / ticks
         if (!speed.isFinite() || vertical && speed <= 0.4) return
         val peak = if (vertical) landing else wall
-        val hit = Hit(speed, if (vertical) velocityMps.y / ticks else null)
+        val hit = Hit(speed, if (vertical) vy / ticks else null)
         val damage = hit.damage(false, 0f)
         peak.getAndUpdate { old ->
             val previous = old?.damage(false, 0f) ?: -1f
