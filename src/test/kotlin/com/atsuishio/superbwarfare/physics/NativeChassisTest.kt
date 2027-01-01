@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.physics
 
 import cn.solarmoon.spark_core.physics.body.ManifoldPoint
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.compat.movingplatform.PlatformAssembly
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.terrain.terrainChildBlock
 import com.google.gson.JsonParser
@@ -13,6 +14,7 @@ import com.jme3.bullet.objects.PhysicsRigidBody
 import com.jme3.math.Vector3f
 import com.simsilica.mathd.Quatd
 import com.simsilica.mathd.Vec3d
+import java.io.File
 import kotlinx.serialization.json.Json
 import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
@@ -22,7 +24,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
 import org.junit.jupiter.api.condition.OS
-import java.io.File
 
 @EnabledOnOs(OS.WINDOWS, OS.LINUX)
 class NativeChassisTest {
@@ -54,6 +55,77 @@ class NativeChassisTest {
         assertTrue(MovingPlatformCompat.grounded(body, true))
         assertTrue(!MovingPlatformCompat.grounded(body, false))
         assertEquals(0.0, MovingPlatformCompat.rollingOffset(body, Vector3d(1.0, 0.0, 0.0)))
+    }
+
+    @Test
+    fun turningCarrierChangesDriveReferenceAndParkingBrakeOnlyWhileSupported() {
+        val carrier = VehicleRigidBody(BoxCollisionShape(0.5f), 100f)
+        carrier.setPhysicsLocationDp(Vec3d(6500.0, 60.0, -8200.0))
+        carrier.setLinearVelocityDp(Vec3d(8.0, 0.5, 3.0))
+        carrier.setAngularVelocityDp(Vec3d(0.0, 0.25, 0.0))
+        val hull = VehicleRigidBody(BoxCollisionShape(0.5f), 5f)
+        hull.setPhysicsLocationDp(Vec3d(6504.0, 60.0, -8198.0))
+        val assembly = PlatformAssembly(listOf(hull))
+        assembly.beginContacts()
+        assembly.total.add(3.0, null)
+        assembly.total.add(1.0, assembly.deck.read(carrier))
+        assembly.finishStep()
+        assertEquals(Vec3d(8.5 * 0.25, 0.5 * 0.25, 2.0 * 0.25), assembly.parts.first().velocity())
+        assertEquals(2.1125, MovingPlatformCompat.parkingGrip(hull), 1e-9)
+        assembly.beginContacts()
+        assembly.total.add(4.0, assembly.deck.read(carrier))
+        assembly.finishStep()
+        assertEquals(Vec3d(8.5, 0.5, 2.0), assembly.parts.first().velocity())
+        assertEquals(3.5, MovingPlatformCompat.parkingGrip(hull))
+        assembly.finishStep()
+        assertEquals(Vec3d(), assembly.parts.first().velocity())
+        assertEquals(1.65, MovingPlatformCompat.parkingGrip(hull))
+    }
+
+    @Test
+    fun carrierAndPlatformMovingTogetherAreSubtractedOnce() {
+        val hull = VehicleRigidBody(BoxCollisionShape(0.5f), 5f)
+        val carrier = VehicleRigidBody(BoxCollisionShape(0.5f), 100f)
+        val assembly = PlatformAssembly(listOf(hull))
+        hull.setPhysicsLocationDp(Vec3d(2.0, 0.0, 0.0))
+        hull.setLinearVelocityDp(Vec3d(10.0, 0.0, -1.0))
+        hull.setAngularVelocityDp(Vec3d(0.0, 0.5, 0.0))
+        carrier.setLinearVelocityDp(Vec3d(10.0, 0.0, 0.0))
+        carrier.setAngularVelocityDp(Vec3d(0.0, 0.5, 0.0))
+        assembly.beginContacts()
+        assembly.total.add(3.0, assembly.deck.read(carrier))
+        assembly.total.add(1.0, assembly.deck.set(Vec3(0.0, 0.0, 4.0), Vec3(12.0, 0.0, 0.0), Vec3(0.0, 0.5, 0.0)))
+        assembly.finishStep()
+        assertEquals(Vec3d(), MovingPlatformCompat.relativeLinear(hull, Vec3d()))
+        assertEquals(Vec3d(), MovingPlatformCompat.relativeAngular(hull, Vec3d()))
+        assertEquals(1.65 + 0.75 * (3.5 - 1.65), MovingPlatformCompat.parkingGrip(hull), 1e-9)
+    }
+
+    @Test
+    fun mixedAxlesUseTheirOwnRoadSpeedForTheRollingTarget() {
+        val hull = VehicleRigidBody(BoxCollisionShape(0.5f), 5f)
+        val front = VehicleRigidBody(BoxCollisionShape(0.25f), 1f)
+        val rear = VehicleRigidBody(BoxCollisionShape(0.25f), 1f)
+        val carrier = VehicleRigidBody(BoxCollisionShape(0.5f), 100f)
+        carrier.setLinearVelocityDp(Vec3d(0.0, 0.0, 8.0))
+        val assembly = PlatformAssembly(listOf(hull, front, rear))
+        assembly.beginContacts()
+        val deck = assembly.deck.set(Vec3.ZERO, Vec3(0.0, 0.0, 4.0), Vec3.ZERO)
+        assembly.total.add(3.0, deck)
+        assembly.parts[1].sum.add(3.0, deck)
+        val movingVehicle = assembly.deck.read(carrier)
+        assembly.total.add(1.0, movingVehicle)
+        assembly.parts[2].sum.add(1.0, movingVehicle)
+        assembly.finishStep()
+
+        val forward = Vector3d(0.0, 0.0, 1.0)
+        hull.setLinearVelocityDp(Vec3d(0.0, 0.0, 5.0))
+        assertEquals(Vec3d(), MovingPlatformCompat.relativeLinear(hull, Vec3d()))
+        assertEquals(1.0, MovingPlatformCompat.rollingOffset(front, forward))
+        assertEquals(-3.0, MovingPlatformCompat.rollingOffset(rear, forward))
+        assembly.finishStep()
+        assertEquals(0.0, MovingPlatformCompat.rollingOffset(front, forward))
+        assertEquals(0.0, MovingPlatformCompat.rollingOffset(rear, forward))
     }
 
     @Test

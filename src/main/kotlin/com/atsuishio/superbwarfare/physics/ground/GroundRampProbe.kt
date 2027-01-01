@@ -1,13 +1,17 @@
 package com.atsuishio.superbwarfare.physics.ground
 
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
+import cn.solarmoon.spark_core.physics.platform.MovingPlatforms
+import cn.solarmoon.spark_core.physics.platform.PlatformSurface
+import com.atsuishio.superbwarfare.compat.movingplatform.scanRamp
 import com.atsuishio.superbwarfare.physics.terrain.vehicleTerrainSamples
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.physics.NativeHullPlan
 import com.jme3.bullet.objects.PhysicsRigidBody
 import com.simsilica.mathd.Vec3d
 import net.minecraft.core.BlockPos
+import net.minecraft.world.phys.AABB
+import net.minecraft.world.phys.Vec3
 import org.joml.Vector3d
 import kotlin.math.*
 
@@ -69,6 +73,7 @@ internal class GroundRampProbe(
         val backward = max(rear.z - group.minOf { it.z - it.radius }, hullReach(hull, rear, -1.0))
         side to Lane(front, rear, forward, backward)
     }.toMap()
+    private val surfaces = ArrayList<PlatformSurface>()
     private val block = BlockPos.MutableBlockPos()
     private val start = Vec3d()
     private val end = Vec3d()
@@ -90,9 +95,21 @@ internal class GroundRampProbe(
                 samples.applyAsDouble(block.set(x, y, z))
             }
             val ground = path.scan(reach, speed, stepHeight.toDouble(), terrain)
-            val moving = MovingPlatformCompat.ramp(a.body, start, end, a.radius, b.radius,
-                reach, speed, stepHeight.toDouble(), terrain, path.crests)
-            val result = moving ?: ground
+            // RampPath 最多向前采样 1.1 + 1.45 + 2.2 格，向后采样 1.25 格。
+            var result = ground
+            if (MovingPlatforms.isAvailable()) {
+                val from = Vec3(start.x, start.y - a.radius, start.z)
+                val to = Vec3(end.x, end.y - b.radius, end.z)
+                MovingPlatforms.surfacesIn(physics, AABB(from, to).inflate(5.0), surfaces)
+                for (i in surfaces.indices) {
+                    val moving = surfaces[i].scanRamp(block, from, to, reach, speed, stepHeight.toDouble(), terrain, path.crests)
+                    if (moving != null) {
+                        result = moving
+                        break
+                    }
+                }
+                surfaces.clear()
+            }
             lane.crests = path.crests
             if (result != null) {
                 best = if (best == null) result else RampClearance(max(best.leading, result.leading),

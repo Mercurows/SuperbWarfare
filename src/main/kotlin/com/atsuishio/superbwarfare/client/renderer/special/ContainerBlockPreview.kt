@@ -4,7 +4,7 @@ import com.atsuishio.superbwarfare.block.ContainerBlock
 import com.atsuishio.superbwarfare.block.ContainerSpace
 import com.atsuishio.superbwarfare.block.entity.ContainerBlockEntity
 import com.atsuishio.superbwarfare.client.renderer.ModRenderTypes
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.init.ModTags
 import com.atsuishio.superbwarfare.tools.OBB
 import com.atsuishio.superbwarfare.tools.localPlayer
@@ -17,12 +17,14 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
+import net.neoforged.fml.ModList
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent
 import org.joml.Quaternionf
 
 @EventBusSubscriber(value = [Dist.CLIENT])
 object ContainerBlockPreview {
+    private val hasPlatforms = ModList.get().isLoaded(CompatHolder.SABLE)
     @SubscribeEvent
     fun render(event: RenderLevelStageEvent) {
         if (event.stage != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return
@@ -55,7 +57,7 @@ object ContainerBlockPreview {
             ?: return
 
         val bounds = space.blockBounds
-        val box = MovingPlatformCompat.renderBlockBounds(level, blockEntity.blockPos, bounds)
+        val box = if (hasPlatforms) SableClient.bounds(level, blockEntity.blockPos, bounds) else null
         val canOpen = ContainerSpace.hasEnoughSpace(level, blockEntity.blockPos, space)
         val search = if (box == null) bounds else OBB.getWorldAABB(box)
         val occupied = canOpen && level.getEntitiesOfClass(LivingEntity::class.java, search) {

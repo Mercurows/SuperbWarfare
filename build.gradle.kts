@@ -24,6 +24,9 @@ version = "${project.property("mod_version")}-mc${project.property("minecraft_ve
 group = "com.atsuishio.superbwarfare"
 
 repositories {
+    maven("https://maven.createmod.net") {
+        content { includeGroup("net.createmod.ponder") }
+    }
     mavenLocal()
     mavenCentral()
     flatDir {
@@ -123,6 +126,21 @@ val loaderTest: SourceSet by sourceSets.creating {
     resources.srcDir("localmod/sbwloadertest/resources")
 }
 
+// runGameTestServer 使用独立世界与测试源集，发布包仅包含 main。
+val platformRun = gradle.startParameter.taskNames.any {
+    it.substringAfterLast(':') in setOf("runGameTestServer", "prepareGameTestServerRun")
+}
+val platformTest = sourceSets.create("platformTest") {
+    compileClasspath += sourceSets.main.get().compileClasspath + sourceSets.main.get().output
+    runtimeClasspath += sourceSets.main.get().runtimeClasspath
+}
+val platformTestDir = layout.buildDirectory.dir("platform-test-run")
+val preparePlatformTest by tasks.registering(Sync::class) {
+    from("src/platformTest/fixture")
+    into(platformTestDir)
+    outputs.upToDateWhen { false }
+}
+
 neoForge {
     // Specify the version of NeoForge to use.
     version = project.property("neo_version") as String
@@ -156,6 +174,7 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         create("gameTestServer").apply {
             type = "gameTestServer"
+            gameDirectory = platformTestDir.get().asFile
             systemProperty("neoforge.enabledGameTestNamespaces", project.property("mod_id") as String)
         }
 
@@ -205,6 +224,7 @@ neoForge {
         // but multi mod projects should define one per mod
         create(project.property("mod_id") as String).apply {
             sourceSet(sourceSets.main.get())
+            if (platformRun) sourceSet(platformTest)
         }
 
         // 测试插件：名字即 modId，需与
@@ -263,7 +283,10 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
-    jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.1.6")
+    add(platformTest.compileOnlyConfigurationName, "net.createmod.ponder:ponder-neoforge:1.0.82+mc1.21.1") {
+        isTransitive = false
+    }
+    jijImplement("io.github.solarmoonqaq:spark-core-neoforge:2.2.0")
     compileOnly("curse.maven:controllable-317269:7411284")
     compileOnly("curse.maven:framework-549225:7263629")
     testImplementation("org.junit.jupiter:junit-jupiter:5.10.2")
@@ -410,6 +433,10 @@ tasks.named<JavaExec>("runClient") {
     }
 }
 tasks.named("runServer") { dependsOn("devBuild") }
+
+tasks.named("runGameTestServer") {
+    dependsOn(platformTest.classesTaskName, preparePlatformTest)
+}
 
 // 保证测试插件 mod 的 classes / processResources 输出在启动前就位
 // （MDG 会把 source set 的输出目录整体塞进 -Dfml.modFolders）。

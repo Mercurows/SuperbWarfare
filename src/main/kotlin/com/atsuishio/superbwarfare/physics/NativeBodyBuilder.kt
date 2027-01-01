@@ -3,8 +3,10 @@ package com.atsuishio.superbwarfare.physics
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.CollisionGroups
 import cn.solarmoon.spark_core.physics.body.owner
+import com.atsuishio.superbwarfare.compat.movingplatform.BodySupport
 import com.jme3.bullet.PhysicsSpace
 import com.jme3.bullet.collision.shapes.BoxCollisionShape
+import com.jme3.bullet.collision.shapes.CollisionShape
 import com.jme3.bullet.collision.shapes.CompoundCollisionShape
 import com.jme3.bullet.collision.shapes.CylinderCollisionShape
 import com.jme3.bullet.objects.PhysicsRigidBody
@@ -22,6 +24,11 @@ import org.joml.Vector3d
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.floor
+
+/** 每个装配刚体直接持有自己的支撑数据，随装配释放。物理线程独占。 */
+internal class VehicleRigidBody(shape: CollisionShape, mass: Float) : PhysicsRigidBody(shape, mass) {
+    var platformSupport: BodySupport? = null
+}
 
 /** 单个原生刚体的底层 Bullet 材质与求解参数（固定在运行时内部，不对外暴露为车型配置）。 */
 internal data class RigidBodyTuning(
@@ -97,7 +104,7 @@ internal object NativeBodyBuilder {
             compound.addChildShape(child, offset, matrix)
         }
 
-        val native = PhysicsRigidBody(compound, part.massKg)
+        val native = VehicleRigidBody(compound, part.massKg)
         // Bullet exposes local diagonal inertia. Preserve the model axes used by joints and render poses.
         val tensor = part.massBoxes.inertiaAt(centerLocal)
         val inverse = Vector3f((1.0 / tensor.m00()).toFloat(), (1.0 / tensor.m11()).toFloat(), (1.0 / tensor.m22()).toFloat())
@@ -175,7 +182,7 @@ internal object NativeBodyBuilder {
             halfWidthM * 2f,
             PhysicsSpace.AXIS_X,
         )
-        val native = PhysicsRigidBody(shape, massKg)
+        val native = VehicleRigidBody(shape, massKg)
         configureCommonRigidBody(native, name, host, tuning)
         val safeRadius = minOf(tuning.ccdSweptSphereRadius, (radiusM * 0.45f).coerceAtLeast(0.02f))
         native.ccdMotionThreshold = tuning.ccdMotionThreshold

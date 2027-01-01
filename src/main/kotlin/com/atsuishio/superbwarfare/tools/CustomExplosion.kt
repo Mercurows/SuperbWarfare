@@ -1,7 +1,8 @@
 package com.atsuishio.superbwarfare.tools
 
+import cn.solarmoon.spark_core.physics.platform.MovingPlatforms
+import cn.solarmoon.spark_core.physics.platform.PlatformFrame
 import com.atsuishio.superbwarfare.Mod
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
@@ -237,17 +238,24 @@ open class CustomExplosion @JvmOverloads constructor(
         val serverLevel = level as? ServerLevel ?: return
         val verticalScale = if (sphericalBlockDestruction) 1.0 else 3.0
         val reach = blockDestructionRadius?.toDouble() ?: (0.6 * radius)
+        if (!reach.isFinite() || reach <= 0.0) return
         val verticalReach = if (blockDestructionRadius != null || sphericalBlockDestruction)
             reach / sqrt(verticalScale) else 0.3 * radius
-        val cursor = ExplosionBlockCursor(
-            x, y, z, reach, 1.0,
-            maxOf(level.minBuildHeight, ceil(y - verticalReach - 0.5 - 1e-9).toInt()),
-            minOf(level.maxBuildHeight - 1, floor(y + verticalReach - 0.5 + 1e-9).toInt())
-        )
-        val aabb = AABB(x - reach, y - verticalReach, z - reach, x + reach, y + verticalReach, z + reach)
-        // Resolve physics-body transforms on the worker's first tick, not on the detonation call stack.
-        val platformBlocks by lazy {
-            MovingPlatformCompat.blockTransforms(level, aabb)
+        // 世界和每艘船各按自己的方块网格枚举，避免旋转采样重叠、漏格或覆盖其他平台。
+        val cursors by lazy(LazyThreadSafetyMode.NONE) {
+            val center = Vec3(x, y, z)
+            val bounds = AABB(center, center).inflate(reach, verticalReach, reach)
+            buildList {
+                add(ExplosionBlockCursor(x, y, z, reach, 1.0,
+                    maxOf(level.minBuildHeight, ceil(y - verticalReach - 0.5 - 1e-9).toInt()),
+                    minOf(level.maxBuildHeight - 1, floor(y + verticalReach - 0.5 + 1e-9).toInt())))
+                for (frame in MovingPlatforms.intersecting(level, bounds)) {
+                    if (frame.entityId != null) continue
+                    val local = frame.toLocal(center)
+                    add(ExplosionBlockCursor(local.x, local.y, local.z, reach, 1.0,
+                        level.minBuildHeight, level.maxBuildHeight - 1, frame))
+                }
+            }
         }
         val random = level.random
         val startTick = level.gameTime
@@ -271,79 +279,88 @@ open class CustomExplosion @JvmOverloads constructor(
                 var destroyed = 0
                 var budgetChecks = 0
                 val batch = ArrayList<BlockPos>(8)
-                var chunkX = Int.MIN_VALUE
-                var chunkZ = Int.MIN_VALUE
-                var chunk: LevelChunk? = null
-                fun flush() {
-                    if (batch.isNotEmpty()) {
-                        processBlockList(batch)
-                        batch.clear()
-                    }
-                }
                 val elapsed = (level.gameTime - startTick + 1).coerceAtLeast(1)
                 val frontier = (reach * elapsed / travelTicks).coerceAtMost(reach)
                 val maxShell = (ceil(frontier).toInt() - 1).coerceAtLeast(0)
-                val complete = cursor.visit(
-                    maxSteps = 65536,
-                    maxShell = maxShell,
-                    shouldYield = {
-                        destroyed >= 4096 || (++budgetChecks and 15 == 0 && System.nanoTime() - started >= budgetNanos)
+                var complete = true
+                for (cursor in cursors) {
+                    if (cursor.complete) continue
+                    val frame = cursor.platform
+                    val live = frame?.refresh(level)
+                    if (frame != null && live == null) {
+                        cursor.complete = true
+                        continue
                     }
-                ) { sample ->
-                    val dy = sample.y + 0.5 - y
-                    val blockDistanceSquared = sample.distanceSquared + (verticalScale - 1.0) * dy * dy
-                    val effectiveRadius = blockDestructionRadius?.toDouble() ?: run {
-                        var legacy = 0.4 * radius
-                        if (sample.distanceSquared > radius * radius * 0.15) {
-                            legacy += (random.nextDouble() - 0.5) * radius * 0.2
+                    var chunkX = Int.MIN_VALUE
+                    var chunkZ = Int.MIN_VALUE
+                    var chunk: LevelChunk? = null
+                    fun flush() {
+                        if (batch.isNotEmpty()) {
+                            processBlockList(batch, live)
+                            batch.clear()
                         }
-                        legacy * 1.2
                     }
-                    if (blockDistanceSquared >= effectiveRadius * effectiveRadius) return@visit
-                    val worldPos = BlockPos(sample.x, sample.y, sample.z)
-                    if (!level.isInWorldBounds(worldPos)) return@visit
-                    val actualPos = platformBlocks.toLocalBlock(worldPos) ?: worldPos
-                    if (level.isOutsideBuildHeight(actualPos)) return@visit
-                    // An explosion must not synchronously generate/load every chunk in a huge radius.
-                    val cx = actualPos.x shr 4
-                    val cz = actualPos.z shr 4
-                    if (cx != chunkX || cz != chunkZ) {
-                        chunkX = cx
-                        chunkZ = cz
-                        chunk = serverLevel.chunkSource.getChunkNow(cx, cz)
+                    val finished = cursor.visit(
+                        maxSteps = 65536,
+                        maxShell = maxShell,
+                        shouldYield = {
+                            destroyed >= 4096 || ++budgetChecks > 65536 ||
+                                (budgetChecks and 15 == 0 && System.nanoTime() - started >= budgetNanos)
+                        }
+                    ) { sample ->
+                        val dy = cursor.worldHeightOffset(sample)
+                        if (kotlin.math.abs(dy) > verticalReach + 1e-9) return@visit
+                        val blockDistanceSquared = sample.distanceSquared + (verticalScale - 1.0) * dy * dy
+                        val effectiveRadius = blockDestructionRadius?.toDouble() ?: run {
+                            var legacy = 0.4 * radius
+                            if (sample.distanceSquared > radius * radius * 0.15) {
+                                legacy += (random.nextDouble() - 0.5) * radius * 0.2
+                            }
+                            legacy * 1.2
+                        }
+                        if (blockDistanceSquared >= effectiveRadius * effectiveRadius) return@visit
+                        val actualPos = BlockPos(sample.x, sample.y, sample.z)
+                        if (live == null && !level.isInWorldBounds(actualPos)) return@visit
+                        val cx = sample.x shr 4
+                        val cz = sample.z shr 4
+                        if (cx != chunkX || cz != chunkZ) {
+                            chunkX = cx
+                            chunkZ = cz
+                            // 只读已加载且仍归属该平台的区块。普通世界的游标不访问船厂。
+                            val owned = if (live == null) !MovingPlatforms.isStorage(level, cx, cz)
+                                else MovingPlatforms.frameAt(level, actualPos)?.samePlatform(live) == true
+                            chunk = if (owned) serverLevel.chunkSource.getChunkNow(cx, cz) else null
+                        }
+                        val loadedChunk = chunk
+                        if (loadedChunk == null || loadedChunk.getSection(loadedChunk.getSectionIndex(actualPos.y)).hasOnlyAir()) {
+                            cursor.skipZSection()
+                            return@visit
+                        }
+                        val state = loadedChunk.getBlockState(actualPos)
+                        if (state.isAir) return@visit
+                        var resistance = state.block.defaultDestroyTime()
+                        if (resistance < 0f) return@visit
+                        val soundType = state.getSoundType(level, actualPos, entity)
+                        if (soundType === SoundType.METAL || soundType === SoundType.COPPER ||
+                            soundType === SoundType.NETHERITE_BLOCK) resistance *= 3f
+                        val falloff = (1.0 - blockDistanceSquared / (effectiveRadius * effectiveRadius)).coerceIn(0.0, 1.0)
+                        val force = (radius * (0.25f + random.nextFloat() * 0.15f) * 0.02f * damage * falloff).toFloat()
+                        if (force > resistance && damageCalculator.shouldBlockExplode(
+                                this@CustomExplosion, level, actualPos, state, force
+                            )) {
+                            batch.add(actualPos.immutable())
+                            destroyed++
+                            if (batch.size >= 8) flush()
+                        }
                     }
-                    val loadedChunk = chunk ?: return@visit
-                    if (loadedChunk.getSection(loadedChunk.getSectionIndex(actualPos.y)).hasOnlyAir()) {
-                        cursor.skipZSection()
-                        return@visit
-                    }
-                    val state = loadedChunk.getBlockState(actualPos)
-                    if (state.isAir) return@visit
-                    var resistance = state.block.defaultDestroyTime()
-                    if (resistance < 0f) return@visit
-                    val soundType = state.getSoundType(level, actualPos, entity)
-                    if (soundType === SoundType.METAL || soundType === SoundType.COPPER ||
-                        soundType === SoundType.NETHERITE_BLOCK) resistance *= 3f
-                    val falloff = (1.0 - blockDistanceSquared / (effectiveRadius * effectiveRadius)).coerceIn(0.0, 1.0)
-                    val force = (radius * (0.25f + random.nextFloat() * 0.15f) * 0.02f * damage * falloff).toFloat()
-                    if (force > resistance && damageCalculator.shouldBlockExplode(
-                            this@CustomExplosion, level, actualPos, state, force
-                        )) {
-                        batch.add(actualPos.immutable())
-                        destroyed++
-                        if (batch.size >= 8) flush()
-                    }
+                    flush()
+                    if (!finished) complete = false
                 }
-                flush()
                 if (!complete) Mod.queueServerWork(1, this)
             }
         }
         // Even the innermost shell is deferred: visuals and damage do not wait for a volume scan.
         Mod.queueServerWork(1, task)
-        MovingPlatformCompat.queueExplosion(
-            serverLevel, Vec3(x, y, z), radius, damage, this, damageCalculator,
-            blockDestructionRadius, sphericalBlockDestruction, dropBlocks
-        )
     }
 
     /** 范围内的实体伤害与冲击波；与是否破坏方块无关。 */
@@ -508,7 +525,7 @@ open class CustomExplosion @JvmOverloads constructor(
      * Destroy the given blocks (mark as exploded, spawn drops) and drop their loot.
      * Called by [finalizeExplosion] and by the scheduled block destruction worker.
      */
-    private fun processBlockList(blocks: Collection<BlockPos>) {
+    private fun processBlockList(blocks: Collection<BlockPos>, platform: PlatformFrame? = null) {
         val dropList = if (dropBlocks) arrayListOf<Pair<ItemStack, BlockPos>>() else null
 
         this.level.profiler.push("explosion_blocks")
@@ -518,7 +535,7 @@ open class CustomExplosion @JvmOverloads constructor(
             val blockpos1 = blockpos.immutable()
             if (dropList != null) {
                 blockstate.onExplosionHit(this.level, blockpos1, this) { stack, pos ->
-                    addOrAppendStack(dropList, stack, pos)
+                    addOrAppendStack(dropList, stack, if (platform == null) pos else BlockPos.containing(platform.toWorld(Vec3.atCenterOf(pos))))
                 }
             } else {
                 removeBlockWithoutDrops(level, blockpos1, blockstate)
@@ -537,7 +554,7 @@ open class CustomExplosion @JvmOverloads constructor(
         this.level.profiler.pop()
     }
 
-    internal fun removeBlockWithoutDrops(level: Level, pos: BlockPos, state: BlockState) {
+    private fun removeBlockWithoutDrops(level: Level, pos: BlockPos, state: BlockState) {
         if (state.hasBlockEntity()) {
             // Container removal can scatter contents independently of the block loot table.
             Clearable.tryClear(level.getBlockEntity(pos))
@@ -579,14 +596,23 @@ open class CustomExplosion @JvmOverloads constructor(
         private val radius: Double,
         private val verticalScale: Double,
         private val minHeight: Int,
-        private val maxHeight: Int
+        private val maxHeight: Int,
+        val platform: PlatformFrame? = null
     ) {
+        private val worldUp = platform?.toLocalDirection(Vec3(0.0, 1.0, 0.0))
+
+        /** 固定爆心时刻的方向，椭球的竖轴沿世界 Y 轴。 */
+        fun worldHeightOffset(sample: Sample): Double {
+            val up = worldUp ?: return sample.y + 0.5 - centerY
+            return (sample.x + 0.5 - centerX) * up.x + (sample.y + 0.5 - centerY) * up.y +
+                (sample.z + 0.5 - centerZ) * up.z
+        }
+
         data class Sample(val x: Int, val y: Int, val z: Int, val distanceSquared: Double)
 
         var shellIndex = 0
             private set
         var complete = !radius.isFinite() || radius <= 0.0 || minHeight > maxHeight
-            private set
         private var inner = 0.0
         private var outer = minOf(1.0, radius)
         private var minX = 0

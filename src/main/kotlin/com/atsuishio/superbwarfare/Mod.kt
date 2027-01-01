@@ -17,16 +17,19 @@ import com.atsuishio.superbwarfare.config.COMMON_CONFIG
 import com.atsuishio.superbwarfare.config.SERVER_CONFIG
 import com.atsuishio.superbwarfare.data.CustomData
 import com.atsuishio.superbwarfare.entity.vehicle.ai.targeting.TurretTargetConditionRegistry
+import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.init.*
 import com.atsuishio.superbwarfare.network.initializeNetwork
 import com.atsuishio.superbwarfare.sound.SoundLimit
 import com.atsuishio.superbwarfare.tiers.ModArmorMaterial
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.ResourceLocation
+import net.minecraft.server.level.ServerLevel
 import net.minecraft.server.packs.PackType
 import net.minecraft.server.packs.repository.Pack
 import net.minecraft.server.packs.repository.PackSource
 import net.neoforged.api.distmarker.Dist
+import net.neoforged.bus.api.EventPriority
 import net.neoforged.bus.api.IEventBus
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.ModContainer
@@ -40,6 +43,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent
 import net.neoforged.neoforge.client.event.RegisterShadersEvent
 import net.neoforged.neoforge.common.NeoForge
 import net.neoforged.neoforge.event.AddPackFindersEvent
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent
 import net.neoforged.neoforge.event.tick.ServerTickEvent
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent
 import net.neoforged.neoforge.registries.DataPackRegistryEvent
@@ -133,8 +137,14 @@ class Mod(bus: IEventBus, container: ModContainer) {
         )
     }
 
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    fun onVehicleJoin(event: EntityJoinLevelEvent) {
+        val vehicle = event.entity as? VehicleEntity ?: return
+        val level = event.level as? ServerLevel ?: return
+        MovingPlatformCompat.placeVehicle(vehicle, level)
+    }
+
     private fun onCommonSetup(bus: IEventBus, event: FMLCommonSetupEvent) {
-        event.enqueueWork { MovingPlatformCompat.initialize() }
         bus.post(RegisterContainersEvent())
         event.enqueueWork { ModLoader.postEvent(RegisterVehiclePhysicsEvent()) }
         event.enqueueWork { ModGameRules.bootstrap() }

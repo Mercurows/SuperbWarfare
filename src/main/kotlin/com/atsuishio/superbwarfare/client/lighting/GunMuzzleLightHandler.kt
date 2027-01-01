@@ -2,7 +2,8 @@ package com.atsuishio.superbwarfare.client.lighting
 
 import com.atsuishio.superbwarfare.client.overlay.OverlayTraceHandler
 import com.atsuishio.superbwarfare.client.renderer.scope.ScopeThermalRenderer
-import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
+import com.atsuishio.superbwarfare.client.renderer.special.SableClient
+import com.atsuishio.superbwarfare.compat.CompatHolder
 import com.atsuishio.superbwarfare.compat.shader.ShaderCompat
 import com.atsuishio.superbwarfare.config.client.DisplayConfig
 import com.atsuishio.superbwarfare.data.attachment.AttachmentDefinition
@@ -24,6 +25,7 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.neoforged.api.distmarker.Dist
 import net.neoforged.api.distmarker.OnlyIn
+import net.neoforged.fml.ModList
 import org.joml.Matrix4f
 import org.joml.Vector3f
 import java.lang.ref.WeakReference
@@ -31,6 +33,7 @@ import java.lang.ref.WeakReference
 /** 枪械专用的短时渲染光源；不写入方块光照，也不触发区块更新。 */
 @OnlyIn(Dist.CLIENT)
 object GunMuzzleLightHandler {
+    private val hasSable = ModList.get().isLoaded(CompatHolder.SABLE)
 
     private var sampleCleanupTick = Long.MIN_VALUE
     private const val WALL_CLEARANCE = 0.12
@@ -155,12 +158,12 @@ object GunMuzzleLightHandler {
         val viewDirection = if (firstPerson) Vec3(camera.lookVector).normalize()
             else light.holder.getViewVector(mc.timer.getGameTimeDeltaPartialTick(true)).normalize()
 
-        val platformFrame = MovingPlatformCompat.muzzleLightFrame(light.holder, eye, position, viewDirection)
+        val platformFrame = if (hasSable) SableClient.muzzleLightFrame(light.holder, eye, position, viewDirection) else null
         val clipEye = platformFrame?.eye ?: eye
         val clipMuzzle = platformFrame?.muzzle ?: position
         val clipDirection = platformFrame?.direction ?: viewDirection
         if (platformFrame != null) {
-            light.direction = MovingPlatformCompat.muzzleLightDirectionToWorld(light.holder, clipDirection) ?: clipDirection
+            light.direction = viewDirection.normalize()
         }
 
         val muzzleOffset = clipMuzzle.subtract(clipEye)
@@ -186,7 +189,7 @@ object GunMuzzleLightHandler {
         light.blocked = point == null
         if (point != null) {
             light.position = if (platformFrame != null) {
-                MovingPlatformCompat.muzzleLightPointToWorld(light.holder, point) ?: point
+                platformFrame.toWorld(point)
             } else {
                 point
             }

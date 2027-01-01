@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.physics
 
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModify
 import com.jme3.math.Vector3f
+import com.simsilica.mathd.Vec3d
 import net.minecraft.world.phys.Vec3
 import org.joml.Quaternionf
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -49,6 +50,25 @@ class TerrainImpactsTest {
         impacts.observe(Vec3(0.0, -20.0, 0.0), floor, 0f, true, tipped)
         impacts.observe(Vec3(0.0, 0.0, 0.8), floor, 0f, true, tipped)
         assertEquals(0f, impacts.drainScrape(10))
+    }
+
+    @Test fun movingWallAndRotatingDeckUseTheHullVelocityAtTheSamePoint() {
+        val p = Vec3d(4.0, 0.0, 3.0)
+        val spin = Vec3(0.0, 3.0, 0.0)
+        val deck = DeckMotion().set(Vec3.ZERO, Vec3(20.0, 0.0, 0.0), spin)
+        val hull = DeckMotion().set(Vec3(0.0, 0.0, 2.0), Vec3(26.0, 0.0, 0.0), spin)
+        impacts.observePlatform(hull, deck, p, wall, 0f, false)
+        impacts.observePlatform(hull, deck, p, floor, 0f, true, Quaternionf().rotateZ(1.57f))
+        assertNull(impacts.drain(false, 0f))
+        assertEquals(0f, impacts.drainScrape(40))
+        hull.set(Vec3.ZERO, Vec3.ZERO, Vec3.ZERO)
+        deck.set(Vec3.ZERO, Vec3(-12.0, 0.0, 0.0), Vec3.ZERO)
+        impacts.observePlatform(hull, deck, p, wall, 0f, false)
+        assertEquals(0.6, impacts.drain(false, 0f)!!.speed, 1e-9)
+        deck.set(Vec3.ZERO, Vec3(20.0, 12.0, 0.0), Vec3.ZERO)
+        hull.set(Vec3.ZERO, Vec3(20.0, 0.0, 0.0), Vec3.ZERO)
+        impacts.observePlatform(hull, deck, p, floor, 0f, true)
+        assertEquals(-0.6, impacts.drain(false, 0f)!!.verticalSpeed!!, 1e-9)
     }
 
     @Test fun wallUsesWholeHullSpeedBeforeStopping() {
