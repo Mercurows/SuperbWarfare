@@ -69,7 +69,7 @@ abstract class AbstractVehicleContainerMenu(type: MenuType<*>?, id: Int, invento
     open fun getRows(): Int = 0
 
     override fun stillValid(pPlayer: Player): Boolean {
-        if (vehicle == null) return false
+        if (vehicle == null || vehicle.locked) return false
         return vehicle.isAlive && (pPlayer.canReach(this.vehicle, 3.0) || pPlayer.vehicle == vehicle)
     }
 
