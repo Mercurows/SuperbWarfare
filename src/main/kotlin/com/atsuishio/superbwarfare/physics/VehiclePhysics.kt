@@ -12,6 +12,7 @@ import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
+import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.physics.air.AirCraftKind
 import com.atsuishio.superbwarfare.physics.tracked.TrackedDriveCommand
 import com.atsuishio.superbwarfare.tools.OBB
@@ -1471,7 +1472,8 @@ object VehiclePhysics {
         player: Player,
         sampledNanos: Long = 0,
         receivedNanos: Long = 0,
-        aircraft: com.atsuishio.superbwarfare.network.message.send.AircraftAxes? = null,
+        aircraft: AircraftAxes? = null,
+        invertTrackedSteering: Boolean = true,
     ) {
         if (vehicle.level().isClientSide) return
         val session = sessions[vehicle]
@@ -1497,7 +1499,7 @@ object VehiclePhysics {
         if (ground != null) {
             // 可跳跃轮式载具（轮椅 / 载具组装台）用 Space 起跳、Shift 刹车，避免起跳瞬间被手刹锁死车轮。
             val groundBrake = if (vehicle.canGroundJump()) down else brake
-            ground.setDriverInput(session, throttle, steer, groundBrake)
+            ground.setDriverInput(session, throttle, steer, groundBrake, invertTrackedSteering)
             return
         }
         val ship = session.shipModule

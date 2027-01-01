@@ -34,6 +34,7 @@ data class VehicleMovementMessage(
     val sequence: Long = 0,
     val sampledNanos: Long = 0,
     val aircraft: AircraftAxes? = null,
+    val invertTrackedSteering: Boolean = true,
 ) : ServerPacketPayload() {
     companion object {
         // Bits 0/1 carry left/right as usual. Bits 9..15 carry optional stick magnitude;
@@ -78,6 +79,6 @@ data class VehicleMovementMessage(
         // the removed legacy control path when physics is unavailable.
         if (!com.atsuishio.superbwarfare.physics.VehiclePhysics.supportsPhysics(vehicle)) return
         com.atsuishio.superbwarfare.physics.VehiclePhysics.serverInput(vehicle, keys, sequence, player,
-            sampledNanos, receivedNanos, aircraft)
+            sampledNanos, receivedNanos, aircraft, invertTrackedSteering)
     }
 }

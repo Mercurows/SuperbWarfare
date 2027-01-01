@@ -1347,7 +1347,8 @@ object ClientEventHandler {
                             drivenVehicle.id,
                             sequence,
                             sampledNanos,
-                            flight?.axes
+                            flight?.axes,
+                            invertTrackedSteering = ControlConfig.INVERT_TRACKED_STEERING.get(),
                         )
                     )
                 } else {

@@ -5,7 +5,6 @@ import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
 import cn.solarmoon.spark_core.util.Subscription
 import com.atsuishio.superbwarfare.compat.movingplatform.MovingPlatformCompat
-import com.atsuishio.superbwarfare.config.server.VehicleConfig
 import com.atsuishio.superbwarfare.data.vehicle.subdata.WheelSide
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.fmt
@@ -231,7 +230,6 @@ internal class TrackedDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
-        invertTrackedSteering = VehicleConfig.INVERT_TRACKED_STEERING.get()
         if (debugDriveActive) {
             if (level.gameTime > debugDriveUntilTick) {
                 debugDriveActive = false
@@ -269,7 +267,8 @@ internal class TrackedDriveModule(
         rampProbe = null
     }
 
-    override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean) {
+    override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean, invertTrackedSteering: Boolean) {
+        this.invertTrackedSteering = invertTrackedSteering
         debugDriveActive = false
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
@@ -289,6 +288,7 @@ internal class TrackedDriveModule(
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
         requestedBrake = brake
+        invertTrackedSteering = true
         debugDriveActive = durationTicks > 0
         debugDriveUntilTick = level.gameTime + durationTicks.coerceAtLeast(0)
         enginePowered = debugDriveActive

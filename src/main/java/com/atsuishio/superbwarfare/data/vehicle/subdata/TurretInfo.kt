@@ -45,7 +45,7 @@ class TurretInfo {
     @SerialName("PitchBone")
     var pitchBone: String = "barrel"
 
-    /** 炮塔及炮管骨骼是否参与物理碰撞；未指定时跟随服务端配置。 */
+    /** 炮管骨骼是否参与物理碰撞；未指定时跟随服务端配置。 */
     @SerialName("PhysicalCollision")
     var physicalCollision: Boolean? = null
 
