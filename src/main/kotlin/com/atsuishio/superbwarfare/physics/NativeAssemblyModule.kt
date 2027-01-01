@@ -93,7 +93,7 @@ internal interface GroundDriveModule : NativeAssemblyModule {
     val latestRenderState: VehiclePhysicsRenderState
     val isGroundSupported: Boolean
 
-    fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean)
+    fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean, invertTrackedSteering: Boolean)
 
     fun debugDrive(
         session: VehicleBody,

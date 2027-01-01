@@ -71,30 +71,28 @@ internal class TurretMountModule(
     ) {
         val pitchBody: PhysicsRigidBody get() = trunnion ?: barrel
 
-        var collisionEnabled = true
+        var barrelCollisionEnabled = true
             private set
 
-        fun applyCollision(enabled: Boolean) {
+        fun applyBarrelCollision(enabled: Boolean) {
             // 保留刚体质量、伺服关节和后坐运动，仅切换碰撞过滤与接触响应。
             val mask = if (enabled) CollisionGroups.TERRAIN or CollisionGroups.PHYSICS_BODY else CollisionGroups.NONE
-            for (body in listOfNotNull(turret, trunnion, barrel)) {
-                body.collideWithGroups = mask
-                body.setContactResponse(enabled)
-            }
-            collisionEnabled = enabled
+            barrel.collideWithGroups = mask
+            barrel.setContactResponse(enabled)
+            barrelCollisionEnabled = enabled
         }
     }
 
     @Volatile
-    private var requestedCollision = true
+    private var requestedBarrelCollision = true
 
-    private fun resolveCollision(entity: VehicleEntity): Boolean {
+    private fun resolveBarrelCollision(entity: VehicleEntity): Boolean {
         val turret = if (turretId == DEFAULT_TURRET_ID) entity.mainTurretRuntime() else entity.turretRuntime(turretId)
         return turret?.def?.physicalCollision ?: VehicleConfig.TURRET_PHYSICAL_COLLISION.get()
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
-        requestedCollision = resolveCollision(entity)
+        requestedBarrelCollision = resolveBarrelCollision(entity)
     }
 
     @Volatile
@@ -307,8 +305,8 @@ internal class TurretMountModule(
         } else null
 
         val builtRig = TurretRig(turret, trunnion, barrel, yawJoint, pitchJoint, slideJoint)
-        if (host is VehicleEntity) requestedCollision = resolveCollision(host)
-        if (!requestedCollision) builtRig.applyCollision(false)
+        if (host is VehicleEntity) requestedBarrelCollision = resolveBarrelCollision(host)
+        if (!requestedBarrelCollision) builtRig.applyBarrelCollision(false)
         rig = builtRig
 
         val bodies = buildList(3) {
@@ -359,9 +357,9 @@ internal class TurretMountModule(
 
         val subs = ArrayList<Subscription>(2)
         subs += activeRig.turret.onPrePhysicsTick {
-            val collision = requestedCollision
-            if (activeRig.collisionEnabled != collision) {
-                activeRig.applyCollision(collision)
+            val collision = requestedBarrelCollision
+            if (activeRig.barrelCollisionEnabled != collision) {
+                activeRig.applyBarrelCollision(collision)
                 wakeAll()
             }
             val dt = stepSecondsProvider().toDouble()

@@ -8,7 +8,8 @@ mat4 InverseProjection, InverseView, Projection, View;
 vec4 Frame, positionRadius, directionStrength, colorShadow, coneMaskFlash;
 ivec2 vehicleRange;
 int blockGrid;
-vec2 FlashlightEffect, texCoord;
+vec2 texCoord;
+vec3 FlashlightEffect; // beam length, lens visibility, vehicle lamp
 out vec4 fragColor;
 
 #define TexelSize Frame.xy
@@ -144,11 +145,20 @@ vec3 flashlightFlare(vec3 lightView, float face) {
     float range = distance / LightRadius;
     float headOn = smoothstep(LightCone.x, LightCone.y, face);
     float nearFade = smoothstep(0.05, 0.22, -lightView.z);
-    float rangeFade = 1.0 - smoothstep(0.42, 1.0, range);
+    bool vehicleLamp = FlashlightEffect.z > 0.5;
+    float rangeFade = vehicleLamp ? 1.0 / (1.0 + distance * distance / 4096.0)
+                                  : 1.0 - smoothstep(0.42, 1.0, range);
     vec2 pixel = (texCoord - center) * vec2(TexelSize.y / TexelSize.x, 1.0);
 
     // 白色灯芯、冷色光晕和轻微星芒。进入光锥时逐渐扩散成远光灯般的白幕。
     float spread = mix(0.046, 0.29, headOn) * mix(1.25, 0.72, smoothstep(2.0, 35.0, distance));
+    if (vehicleLamp) {
+        // Shrink distant glare inside the projected light bounds without extending surface lighting.
+        float extent = 0.5 * abs(Projection[1][1]) * LightRadius / (-lightView.z);
+        spread *= inversesqrt(1.0 + distance * distance / 1024.0);
+        rangeFade *= 1.0 - smoothstep(0.70, 1.0, length(pixel) / max(extent, 0.00001));
+        if (rangeFade <= 0.0) return vec3(0.0);
+    }
     float radius = length(pixel) / spread;
     float visibility = FlashlightEffect.y * flareDepthVisibility(center, lightView.z);
     float core = exp(-radius * radius * mix(52.0, 13.0, headOn));
@@ -205,7 +215,7 @@ void main() {
         if (any(lessThan(gl_FragCoord.xy, bounds.xy)) || any(greaterThanEqual(gl_FragCoord.xy, bounds.zw))) continue;
         vec4 meta = field(base + 5);
         if ((meta.z > 0.5) != hand) continue;
-        FlashlightEffect = field(base + 6).xy;
+        FlashlightEffect = field(base + 6).xyz;
         bool beam = FlashlightEffect.x > 0.0 || FlashlightEffect.y > 0.0;
         if (!surface && !beam) continue;
         positionRadius = field(base);

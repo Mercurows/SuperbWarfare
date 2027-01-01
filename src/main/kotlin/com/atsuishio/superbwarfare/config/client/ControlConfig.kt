@@ -14,6 +14,13 @@ object ControlConfig {
     }
 
     @JvmField
+    val INVERT_TRACKED_STEERING = buildClientConfig {
+        comment("Invert tracked vehicle steering in reverse to match wheeled vehicles")
+        comment("是否反转履带式载具的倒车转向，使其与轮式载具一致")
+        define("invert_tracked_steering", true)
+    }
+
+    @JvmField
     val STANDARD_AIRCRAFT_CONTROLS = buildClientConfig {
         comment("Standard aircraft controls. Disable to use the original SBW layout.")
         comment("标准航空驾驶布局。关闭后使用原 SBW 布局。")

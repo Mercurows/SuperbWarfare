@@ -310,7 +310,7 @@ internal class WheeledDriveModule(
     }
 
     /** 接收驾驶员按键状态（服务端线程调用）。 */
-    override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean) {
+    override fun setDriverInput(session: VehicleBody, throttle: Double, steer: Double, brake: Boolean, invertTrackedSteering: Boolean) {
         debugDriveActive = false
         requestedThrottle = if (throttle.isFinite()) throttle.coerceIn(-1.0, 1.0) else 0.0
         requestedSteer = if (steer.isFinite()) steer.coerceIn(-1.0, 1.0) else 0.0
