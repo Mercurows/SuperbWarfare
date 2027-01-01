@@ -887,12 +887,38 @@ object ClientEventHandler {
 
     /** 当前武器启用吊舱相机且正在右键瞄准：鼠标被炮塔劫持，飞机操控禁用。 */
     @JvmStatic
-    fun isNacelleControl(player: Player): Boolean {
-        val vehicle = player.vehicle as? VehicleEntity ?: return false
-        if (!vehicle.isAerialVehicle) return false
-        val data = vehicle.getGunData(player) ?: return false
-        if (vehicle.controlledTurretIds(vehicle.getSeatIndex(player)).isEmpty()) return false
-        return data.get(GunProp.USE_NACELLE_CAMERA) && zoomVehicle
+    fun isNacelleControl(player: Player): Boolean = nacelleWeapon(player) != null
+
+    private fun nacelleWeapon(player: Player): GunData? {
+        if (!zoomVehicle) return null
+        val vehicle = player.vehicle as? VehicleEntity ?: return null
+        if (!vehicle.isAerialVehicle) return null
+        val data = vehicle.getGunData(player) ?: return null
+        if (!data.get(GunProp.USE_NACELLE_CAMERA)) return null
+        return data.takeIf { vehicle.controlledTurretIds(vehicle.getSeatIndex(player)).isNotEmpty() }
+    }
+
+    private var nacelleZoom: Double? = null
+
+    private fun GunData.nacelleMagnification(scroll: Double = 0.0): Double {
+        val min = get(GunProp.MIN_ZOOM)
+        val max = get(GunProp.MAX_ZOOM)
+        // Unspecified MinZoom and MaxZoom both inherit DefaultZoom.
+        val customRange = min > 0.0 && max > min && max.isFinite()
+        val lower = if (customRange) min else 1.0
+        val upper = if (customRange) max else 3.0
+        val current = nacelleZoom ?: get(GunProp.DEFAULT_ZOOM).coerceIn(lower, upper)
+        return (current + scroll * 0.25).coerceIn(lower, upper)
+    }
+
+    fun scrollNacelle(player: Player, scroll: Double): Boolean {
+        val data = nacelleWeapon(player) ?: return false
+        if (scroll.isFinite()) nacelleZoom = data.nacelleMagnification(scroll)
+        return true
+    }
+
+    fun resetNacelleZoom() {
+        nacelleZoom = null
     }
 
     private fun isMoving(): Boolean {
@@ -3658,7 +3684,7 @@ object ClientEventHandler {
 
         val vehicle = player.vehicle
         if (vehicle is VehicleEntity && vehicle.banHand(player) && zoomVehicle) {
-            event.fov /= vehicle.getDefaultZoom(player)
+            event.fov /= nacelleWeapon(player)?.nacelleMagnification() ?: vehicle.getDefaultZoom(player)
             currentFov = event.fov
             return
         }
