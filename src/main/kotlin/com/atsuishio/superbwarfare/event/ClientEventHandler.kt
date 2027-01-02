@@ -906,7 +906,7 @@ object ClientEventHandler {
         // Unspecified MinZoom and MaxZoom both inherit DefaultZoom.
         val customRange = min > 0.0 && max > min && max.isFinite()
         val lower = if (customRange) min else 1.0
-        val upper = if (customRange) max else 3.0
+        val upper = if (customRange) max else 15.0
         val current = nacelleZoom ?: get(GunProp.DEFAULT_ZOOM).coerceIn(lower, upper)
         return (current + scroll * 0.25).coerceIn(lower, upper)
     }
