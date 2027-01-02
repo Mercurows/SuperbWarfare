@@ -146,6 +146,7 @@
   "Turrets": [
     {
       "Id": "main",
+      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [20, 15],

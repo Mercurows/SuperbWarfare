@@ -715,7 +715,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 与车体采样同一帧的安装架，避免把车体插值差当成瞄准输入。 */
     internal fun renderDirectAim(turret: VehicleTurretRuntime, partialTick: Float) {
-        if (turret.damaged || isWreck) return
+        if (isWreck) return
         val time = partialTick.coerceIn(turret.directPartialTick, 1f)
         val elapsed = time - turret.directPartialTick
         if (elapsed <= 0f) return
@@ -724,7 +724,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     }
 
     private fun advanceDirectAim(turret: VehicleTurretRuntime, partialTick: Float, elapsed: Float) {
-        if (turret.damaged || isWreck) {
+        if (isWreck) {
             turret.resetDirectAim()
             return
         }
@@ -748,7 +748,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // 普通四旋翼无人机单轴稳像云台：仅接受纯标量俯仰增量，彻底切断相机 upVector 正反馈闭环。
         if (computed().engineType == EngineType.DRONE) {
             val (minPitch, maxPitch) = turretPitchRangeFor(turret)
-            val maxPitchStep = (turretPitchSpeedFor(turret) * 2.5f).coerceAtLeast(15f)
+            val maxPitchStep = (turretPitchSpeedFor(turret) * 2.5f).coerceAtLeast(15f * turret.traverseScale)
             val clampedDelta = Mth.clamp(pitchInput, -maxPitchStep, maxPitchStep)
             turret.yaw = 0f
             turret.pitch = Mth.clamp(turret.pitch + clampedDelta, minPitch, maxPitch)
@@ -916,7 +916,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
 
     /** 该炮塔当前是否由活体乘员（非纯飞行员占位、未毁伤且非残骸）握持控制。 */
     fun hasActiveTurretController(turret: VehicleTurretRuntime): Boolean {
-        if (isWreck || turret.damaged) return false
+        if (isWreck) return false
         val id = turret.def.id
         val candidates = computed().seats().indices.filter { seatIndex ->
             controlledTurretIds(seatIndex).contains(id)
@@ -1029,7 +1029,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         worldAimZ: Float = Float.NaN,
     ) {
         val turret = turretRuntime(turretId) ?: return
-        if (!active) {
+        if (!active || isWreck) {
             turret.directActive = false
             return
         }
@@ -1058,10 +1058,6 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         // 非物理副炮塔或未组装物理体：按物理/配置限速匀速步进（保留 1.35× 网络抖动容差，杜绝瞬间跳变）
         var maxYawStep = turretYawSpeedFor(turret) * 1.35f
         var maxPitchStep = turretPitchSpeedFor(turret) * 1.35f
-        if (turret.damaged) {
-            maxYawStep *= 0.2f
-            maxPitchStep *= 0.2f
-        }
         physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
             maxYawStep = minOf(maxYawStep, physicalRates.first * 1.35f)
             maxPitchStep = minOf(maxPitchStep, physicalRates.second * 1.35f)
@@ -1105,14 +1101,14 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                     val health = tag.getFloat("Health")
                     if (health.isFinite()) {
                         turret.health = health.coerceAtLeast(0f)
-                        turret.damaged = turret.health <= 0f
+                        turret.updateDamageState(tag.getBoolean("Damaged"))
                     }
                     if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
                     if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
                     physicalTurret.adoptClientSyncedRecoil(turret, tag, mount)
                 }
 
-                val isLocalDirect = canDirect && !turret.damaged && turret in controlled &&
+                val isLocalDirect = canDirect && turret in controlled &&
                     (!freeCam || turret.directAimInitialized)
                 if (isLocalDirect) {
                     if (freeCam) {
@@ -1170,13 +1166,13 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 turret.servoTargetActive = false
                 turret.worldAimDir = null
             }
-            if (!turret.directActive && controller is Mob && !turret.damaged) {
+            if (!turret.directActive && controller is Mob) {
                 aiTurretTarget(turret.def.id)?.let { target ->
                     turretAutoAimFromUuid(target, controller, turret.def.id)
                 }
             }
             val controllerIsPilot = !isDroneEngine && controllerSeat == 0 && isAerialVehicle && !pilotCanControlTurrets
-            if (!turret.directActive && controller is Player && !turret.damaged && !controllerIsPilot) {
+            if (!turret.directActive && controller is Player && !controllerIsPilot) {
                 val hull = Matrix4d(getTurretMountTransformById(id, 1f))
                 hull.setTranslation(0.0, 0.0, 0.0)
                 val invHull = hull.invert()
@@ -1197,9 +1193,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 } else {
                     val (targetYaw, targetPitch) = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl
                         .worldDirectionToLocalAngles(Vector3d(view.x, view.y, view.z), invHull, turret.yaw)
-                    val scale = if (turret.damaged) 0.2f else 1f
-                    var yawSpeed = turretYawSpeedFor(turret) * scale
-                    var pitchSpeed = turretPitchSpeedFor(turret) * scale
+                    var yawSpeed = turretYawSpeedFor(turret)
+                    var pitchSpeed = turretPitchSpeedFor(turret)
                     physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
                         yawSpeed = minOf(yawSpeed, physicalRates.first)
                         pitchSpeed = minOf(pitchSpeed, physicalRates.second)
@@ -1228,6 +1223,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             tag.putFloat("Recoil", turret.barrelRecoilM)
             tag.putFloat("RecoilVel", turret.barrelRecoilVelMps)
             tag.putFloat("Health", turret.health)
+            tag.putBoolean("Damaged", turret.damaged)
             tag.putBoolean("Burned", turret.burned)
             tag.putInt("BurnTimer", turret.burnTimer)
             output.put(id, tag)
@@ -1236,7 +1232,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
                 if (old.isEmpty || old.getFloat("Yaw") != turret.yaw || old.getFloat("Pitch") != turret.pitch ||
                     old.getFloat("Recoil") != turret.barrelRecoilM ||
                     old.getFloat("RecoilVel") != turret.barrelRecoilVelMps ||
-                    old.getFloat("Health") != turret.health || old.getBoolean("Burned") != turret.burned ||
+                    old.getFloat("Health") != turret.health || old.getBoolean("Damaged") != turret.damaged ||
+                    old.getBoolean("Burned") != turret.burned ||
                     old.getInt("BurnTimer") != turret.burnTimer
                 ) {
                     changed = true
@@ -1291,6 +1288,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             t.putFloat("Recoil", turret.barrelRecoilM)
             t.putFloat("RecoilVel", turret.barrelRecoilVelMps)
             t.putFloat("Health", turret.health)
+            t.putBoolean("Damaged", turret.damaged)
             t.putBoolean("Burned", turret.burned)
             t.putInt("BurnTimer", turret.burnTimer)
             tag.put(turret.def.id, t)
@@ -1315,8 +1313,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             turret.barrelRecoilVelMps = 0f
             turret.barrelRecoilPrevVelMps = 0f
             if (t.contains("Health")) turret.health = t.getFloat("Health").takeIf { it.isFinite() } ?: turret.maxHealth
-            // damaged 必须由当前 health 推导；旧存档里的 Damaged=true 不能在满血时继续隐藏炮塔
-            turret.damaged = turret.health <= 0f
+            turret.updateDamageState(t.getBoolean("Damaged"))
             if (t.contains("Burned")) turret.burned = t.getBoolean("Burned")
             if (t.contains("BurnTimer")) turret.burnTimer = t.getInt("BurnTimer")
         }
@@ -2412,6 +2409,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             define(SUB_ENGINE_HEALTH, getSubEngineMaxHealth())
 
             define(TURRET_STATES, CompoundTag())
+            define(ENGINE_STATES, CompoundTag())
             define(L_WHEEL_DAMAGED, false)
             define(R_WHEEL_DAMAGED, false)
             define(MAIN_ENGINE_DAMAGED, false)
@@ -3228,23 +3226,23 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
             syncEulerFromBody()
         }
 
-        leftWheelHealth = if (compound.contains("LeftWheelHealth")) {
-            compound.getFloat("LeftWheelHealth")
-        } else this.getLeftWheelMaxHealth()
-        rightWheelHealth = if (compound.contains("RightWheelHealth")) {
-            compound.getFloat("RightWheelHealth")
-        } else this.getRightWheelMaxHealth()
-        mainEngineHealth = if (compound.contains("MainEngineHealth")) {
-            compound.getFloat("MainEngineHealth")
-        } else this.getMainEngineMaxHealth()
-        subEngineHealth = if (compound.contains("SubEngineHealth")) {
-            compound.getFloat("SubEngineHealth")
-        } else this.getSubEngineMaxHealth()
+        fun readPartHealth(key: String, max: Float): Float {
+            if (!compound.contains(key) || max <= 0f) return max
+            val saved = compound.getFloat(key).takeIf { it.isFinite() } ?: return max
+            // Built-in helicopters used 50 HP on both engines before per-engine saves.
+            val legacy = !compound.contains("AircraftEngines") && computed().engineType == EngineType.HELICOPTER &&
+                key.endsWith("EngineHealth") && type.descriptionId.substringAfterLast('.') in listOf("ah_6", "mi_28")
+            return (if (legacy) saved / 50f * max else saved).coerceIn(0f, max)
+        }
+        leftWheelHealth = readPartHealth("LeftWheelHealth", getLeftWheelMaxHealth())
+        rightWheelHealth = readPartHealth("RightWheelHealth", getRightWheelMaxHealth())
+        mainEngineHealth = readPartHealth("MainEngineHealth", getMainEngineMaxHealth())
+        subEngineHealth = readPartHealth("SubEngineHealth", getSubEngineMaxHealth())
 
-        leftWheelDamaged = compound.getBoolean("LeftWheelDamaged")
-        rightWheelDamaged = compound.getBoolean("RightWheelDamaged")
-        mainEngineDamaged = compound.getBoolean("MainEngineDamaged")
-        subEngineDamaged = compound.getBoolean("SubEngineDamaged")
+        leftWheelDamaged = getLeftWheelMaxHealth() > 0f && compound.getBoolean("LeftWheelDamaged")
+        rightWheelDamaged = getRightWheelMaxHealth() > 0f && compound.getBoolean("RightWheelDamaged")
+        mainEngineDamaged = getMainEngineMaxHealth() > 0f && compound.getBoolean("MainEngineDamaged")
+        subEngineDamaged = getSubEngineMaxHealth() > 0f && compound.getBoolean("SubEngineDamaged")
 
         power = compound.getFloat("Power")
         decoyCount = compound.getInt("DecoyCount")
@@ -3273,11 +3271,11 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         serverPitch = compound.getFloat("ServerPitch")
 
         // Restore turret & gun orientation from NBT
+        aircraftEngines.load(compound)
         val extraTurretTag = compound.getCompound("ExtraTurrets")
         loadExtraTurretStates(extraTurretTag)
         setTurretYawO(0, getTurretYaw(0))
         setTurretPitchO(0, getTurretPitch(0))
-        getTurret(0)?.let { it.damaged = it.health <= 0f }
 
         // Restore flight modes from NBT
         if (compound.contains("HoverMode")) {
@@ -3431,6 +3429,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         compound.putFloat("ServerPitch", serverPitch)
 
         // Save turret & gun orientation to NBT
+        compound.put("AircraftEngines", engineStates.copy())
         compound.put("ExtraTurrets", saveExtraTurretStates())
 
         // Save flight modes to NBT
@@ -3627,7 +3626,30 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     open val lastDriver: Entity?
         get() = EntityFindUtil.findEntity(level(), lastDriverUUID)
 
-    override fun hurt(source: DamageSource, amount: Float): Boolean {
+    override fun hurt(source: DamageSource, amount: Float): Boolean = hurtVehicle(source, amount, null)
+
+    internal fun hurtFromBlast(source: DamageSource, amount: Float, blast: BlastLoad): Boolean =
+        hurtVehicle(source, amount, blast)
+
+    private fun damagePart(part: OBB.Part, partId: String?, amount: Float) {
+        if (!amount.isFinite() || amount <= 0f) return
+        when (part) {
+            ENGINE -> aircraftEngines.hit(partId, amount)
+            TURRET -> {
+                val turret = (if (partId.isNullOrBlank()) getTurret(0) else turretRuntime(partId)) ?: return
+                if (turret.maxHealth <= 0f) return
+                turret.health = (turret.health - amount).coerceAtLeast(0f)
+                turret.updateDamageState()
+            }
+            WHEEL_LEFT -> if (getLeftWheelMaxHealth() > 0f) leftWheelHealth = (leftWheelHealth - amount).coerceAtLeast(0f)
+            WHEEL_RIGHT -> if (getRightWheelMaxHealth() > 0f) rightWheelHealth = (rightWheelHealth - amount).coerceAtLeast(0f)
+            MAIN_ENGINE -> if (getMainEngineMaxHealth() > 0f) mainEngineHealth = (mainEngineHealth - amount).coerceAtLeast(0f)
+            SUB_ENGINE -> if (getSubEngineMaxHealth() > 0f) subEngineHealth = (subEngineHealth - amount).coerceAtLeast(0f)
+            else -> Unit
+        }
+    }
+
+    private fun hurtVehicle(source: DamageSource, amount: Float, blast: BlastLoad?): Boolean {
         if (source.`is`(ModTags.DamageTypes.VEHICLE_IMMUNE)) return false
 
         if (DamageTypeTool.isGunDamage(source)
@@ -3651,7 +3673,9 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         ) {
             return false
         }
-        if (entity === lastDriver && !isVehicleStrike && !source.`is`(ModDamageTypes.CUSTOM_EXPLOSION)) {
+        // 无主爆炸与无人载具的驾驶员均可能为 null，不能因此判定为自伤。
+        if (entity === lastDriver && (blast == null || entity != null) &&
+            !isVehicleStrike && !source.`is`(ModDamageTypes.CUSTOM_EXPLOSION)) {
             return false
         }
 
@@ -3673,27 +3697,15 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         }
 
         val projectile = source.directEntity
-        if (projectile is Projectile) {
+        if (blast != null) {
+            // 只分配一次减伤后的伤害。爆炸源即使是弹丸，也不能沿用它直击时的部件。
+            for ((key, share) in blast.partShares) {
+                damagePart(key.part, key.partId, (computedAmount * share).toFloat())
+            }
+        } else if (projectile is Projectile) {
             val accessor = OBBHitter.getInstance(projectile)
-            val part = accessor.`sbw$getCurrentHitPart`()
-
-            if (part != null) {
-                when (part) {
-                    TURRET -> {
-                        val hitTurretId = accessor.`sbw$getCurrentHitTurretId`()
-                        val turret = hitTurretId?.let { turretRuntime(it) } ?: getTurret(0)
-                        if (turret != null) {
-                            turret.health = (turret.health - computedAmount).coerceAtLeast(0f)
-                            turret.damaged = turret.health <= 0f
-                        }
-                    }
-                    WHEEL_LEFT -> leftWheelHealth -= computedAmount
-                    WHEEL_RIGHT -> rightWheelHealth -= computedAmount
-                    MAIN_ENGINE -> mainEngineHealth -= computedAmount
-                    SUB_ENGINE -> subEngineHealth -= computedAmount
-
-                    else -> {}
-                }
+            accessor.`sbw$getCurrentHitPart`()?.let {
+                damagePart(it, accessor.`sbw$getCurrentHitTurretId`(), computedAmount)
             }
         }
 
@@ -3833,6 +3845,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
 
     open fun getMaxHealth() = computed().maxHealth
     open fun getDecoyReloadTime() = computed().decoyReloadTime
+    internal val leftWheelRecovery get() = partRecovery(leftWheelHealth, getLeftWheelMaxHealth(), leftWheelDamaged)
+    internal val rightWheelRecovery get() = partRecovery(rightWheelHealth, getRightWheelMaxHealth(), rightWheelDamaged)
+    internal val mainEngineRecovery get() = partRecovery(mainEngineHealth, getMainEngineMaxHealth(), mainEngineDamaged)
+
     open fun getLeftWheelMaxHealth() = computed().partHealth.leftWheel
     open fun getRightWheelMaxHealth() = computed().partHealth.rightWheel
     open fun getMainEngineMaxHealth() = computed().partHealth.mainEngine
@@ -4472,7 +4488,7 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         if (!this.enableAABB()) {
             this.handlePartDamaged(this)
             // 处理部件血量
-            this.handlePartHealth()
+            if (!level().isClientSide) this.handlePartHealth()
             // 物理托管载具在 VehiclePhysics.control 捕获期间的临时位移会在 control finally 中立即回滚并统一执行 updateOBB + publishHullObbs，
             // 跳过此处被回滚前的冗余重算以避免单 Tick 重复 3 次全车 OBB 构建。
             if (!VehiclePhysics.isCapturing(this)) {
@@ -5669,13 +5685,13 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         /**
          * @return 炮塔最大俯仰速度
          */
-        get() = getTurret(0)?.def?.turnSpeed?.x ?: 0f
+        get() = getTurret(0)?.pitchSpeed ?: 0f
 
     open val turretTurnYSpeed: Float
         /**
          * @return 炮塔最大偏航速度
          */
-        get() = getTurret(0)?.def?.turnSpeed?.y ?: 0f
+        get() = getTurret(0)?.yawSpeed ?: 0f
 
     open val turretMinYaw: Float
         /**
@@ -6536,6 +6552,16 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     /** 额外炮塔同步状态：{id: {Yaw,Pitch,SyncedYaw,SyncedPitch}}；main 仍走旧字段 */
     open var turretStates by TURRET_STATES
 
+    internal var engineStates by ENGINE_STATES
+    private val aircraftEngines = AircraftEngines(this)
+    internal fun engineOutput() = aircraftEngines.output()
+    internal fun tickEngineDamage() = aircraftEngines.tick()
+    fun engineHealth(id: String) = computed().engines.firstOrNull { it.id == id }?.let(aircraftEngines::health) ?: 0f
+    fun isEngineDamaged(id: String?) = aircraftEngines.damaged(id)
+    fun isPropellerDamaged(bone: String) =
+        computed().engines.any { it.propellerBone == bone && it.maxHealth > 0f && aircraftEngines.health(it) <= 0f }
+
+
     open var selectedWeapon by SELECTED_WEAPON
     open var chargeProgress by CHARGE_PROGRESS
 
@@ -6858,6 +6884,10 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
         @ExcludeBvrSync("SubEngineHealth")
         val SUB_ENGINE_HEALTH: EntityDataAccessor<Float> =
             SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.FLOAT)
+
+        @JvmField
+        val ENGINE_STATES: EntityDataAccessor<CompoundTag> =
+            SynchedEntityData.defineId(VehicleEntity::class.java, EntityDataSerializers.COMPOUND_TAG)
 
         @JvmField
         val TURRET_STATES: EntityDataAccessor<CompoundTag> =

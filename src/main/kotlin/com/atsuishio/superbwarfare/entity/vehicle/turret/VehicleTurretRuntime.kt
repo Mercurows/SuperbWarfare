@@ -1,6 +1,8 @@
 package com.atsuishio.superbwarfare.entity.vehicle.turret
 
 import com.atsuishio.superbwarfare.data.vehicle.subdata.TurretInfo
+import com.atsuishio.superbwarfare.data.vehicle.subdata.partRecovery
+import com.atsuishio.superbwarfare.data.vehicle.subdata.partRepairing
 import net.minecraft.util.Mth
 import net.minecraft.world.phys.Vec3
 import org.joml.Matrix4d
@@ -53,6 +55,12 @@ class VehicleTurretRuntime(
     var maxHealth: Float = def.maxHealth
     var health: Float = def.maxHealth
     var damaged: Boolean = false
+
+    /** 击毁后转速随维修进度逐渐恢复。 */
+    fun updateDamageState(previous: Boolean = damaged) {
+        damaged = partRepairing(health, maxHealth, previous)
+    }
+
     /** 该炮塔独立的起火状态/倒计时。 */
     var burned: Boolean = false
     var burnTimer: Int = 0
@@ -102,8 +110,9 @@ class VehicleTurretRuntime(
     /** 上一采样时的安装架姿态，供无稳像和垂直稳像模式使用。 */
     internal var directPreviousRotation: Matrix4d? = null
 
-    val yawSpeed: Float get() = def.turnSpeed.y
-    val pitchSpeed: Float get() = def.turnSpeed.x
+    val traverseScale: Float get() = (0.05 + 0.95 * partRecovery(health, maxHealth, damaged)).toFloat()
+    val yawSpeed: Float get() = def.turnSpeed.y * traverseScale
+    val pitchSpeed: Float get() = def.turnSpeed.x * traverseScale
     val minYaw: Float get() = offsetYawLimit(def.turretYawRange.x)
     val maxYaw: Float get() = offsetYawLimit(def.turretYawRange.y)
     // 状态 pitch 沿用旧 getTurretPitch(0) 约定：负 = 抬头，正 = 低头。

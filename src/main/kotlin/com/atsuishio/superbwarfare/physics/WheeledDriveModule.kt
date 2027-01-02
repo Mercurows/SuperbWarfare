@@ -261,6 +261,7 @@ internal class WheeledDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        drive.updateRecovery(entity.leftWheelRecovery, entity.rightWheelRecovery, entity.mainEngineRecovery)
         if (wheelChairControl != null && entity.jumpCoolDown > 0) {
             entity.jumpCoolDown = wheelChairControl.tickJumpCooldown(entity.jumpCoolDown)
         }
@@ -588,7 +589,8 @@ internal class WheeledDriveModule(
         val gaze = wheelChairControl?.takeIf { driverSeated && !debugDriveActive && headYaw.isFinite() }
         val gazeTarget = if (!brakeCmd && waterState.floatSupport < .5 && forward.z * axle.x - forward.x * axle.z > .25)
             gaze?.gazeRate(headYaw, forward.x, forward.z) else null
-        val steerCmd = if (gaze == null && (driverSeated || debugDriveActive)) requestedSteer else 0.0
+        val steerCmd = if (gaze == null && (driverSeated || debugDriveActive))
+            drive.damagedSteer(requestedSteer, requestedThrottle) else 0.0
         val unattended = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
         val freeRoll = unattended && underTow
         val parked = unattended && !freeRoll

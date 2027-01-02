@@ -36,7 +36,7 @@ internal class GroundWaterPhysics(private val plan: NativeAmphibiousPlan) {
     fun solve(
         samples: FluidSampleBuffer, orientation: Quaternionf, velocity: Vector3f, angularVelocity: Vector3f,
         inverseInertia: Vector3f, drive: GroundDriveOutput?, supported: Boolean, wrecked: Boolean,
-        damaged: Boolean, dt: Double,
+        engineRecovery: Double, dt: Double,
     ): GroundWaterState {
         val buoyancy = config.buoyancy * (if (wrecked) 0.25 else 1.0)
         water.solve(samples, orientation, velocity, angularVelocity, buoyancy)
@@ -46,7 +46,7 @@ internal class GroundWaterPhysics(private val plan: NativeAmphibiousPlan) {
         val deepest = water.deepest
         val floatSupport = (densityWet * buoyancy).coerceAtMost(1.0)
         val enabled = up.y >= 0.25f && !wrecked
-        val scale = if (!enabled) 0.0 else if (damaged) 0.72 else 1.0
+        val scale = if (!enabled) 0.0 else 0.72 + 0.28 * engineRecovery
 
         forward.set(0f, 0f, 1f).rotate(orientation)
         lateral.set(1f, 0f, 0f).rotate(orientation)

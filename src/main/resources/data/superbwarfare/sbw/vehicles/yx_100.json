@@ -692,6 +692,7 @@
     },
     {
       "Id": "passenger",
+      "MaxHealth": 50,
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-10, 60],
       "YawBone": "passengerWeaponStationYaw",
@@ -700,6 +701,7 @@
     },
     {
       "Id": "laser_1",
+      "MaxHealth": 50,
       "TurnSpeed": [40, 40],
       "TurretYawRange": [-120, 120],
       "BarrelPitchRange": [-20, 90],
@@ -710,6 +712,7 @@
     },
     {
       "Id": "laser_2",
+      "MaxHealth": 50,
       "TurnSpeed": [40, 40],
       "TurretYawRange": [-120, 120],
       "BarrelPitchRange": [-20, 90],

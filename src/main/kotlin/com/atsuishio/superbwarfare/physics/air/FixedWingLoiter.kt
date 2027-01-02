@@ -52,6 +52,7 @@ internal class FixedWingLoiter(private val plan: NativeAirPlan) {
                 ctx.input.engineActive = true
                 ctx.input.mainEngineDamaged = config.mainDamaged
                 ctx.input.subEngineDamaged = config.subDamaged
+                ctx.input.engineOutput = vehicle.engineOutput()
             }
             predict(sample, config, guidance)
         }

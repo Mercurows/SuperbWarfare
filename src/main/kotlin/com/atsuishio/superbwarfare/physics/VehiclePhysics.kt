@@ -390,8 +390,8 @@ object VehiclePhysics {
                 pitchRangeDeg = pitchRange,
                 initialYawDeg = prep.runtime.initialYaw,
                 initialPitchDeg = prep.runtime.initialPitch,
-                yawTurnDegPerTick = prep.runtime.yawSpeed,
-                pitchTurnDegPerTick = prep.runtime.pitchSpeed,
+                yawTurnDegPerTick = prep.runtime.def.turnSpeed.y,
+                pitchTurnDegPerTick = prep.runtime.def.turnSpeed.x,
                 yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
@@ -578,8 +578,8 @@ object VehiclePhysics {
                 pitchRangeDeg = pitchRange,
                 initialYawDeg = prep.runtime.initialYaw,
                 initialPitchDeg = prep.runtime.initialPitch,
-                yawTurnDegPerTick = prep.runtime.yawSpeed,
-                pitchTurnDegPerTick = prep.runtime.pitchSpeed,
+                yawTurnDegPerTick = prep.runtime.def.turnSpeed.y,
+                pitchTurnDegPerTick = prep.runtime.def.turnSpeed.x,
                 yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
@@ -840,8 +840,8 @@ object VehiclePhysics {
                 pitchRangeDeg = pitchRange,
                 initialYawDeg = turret.initialYaw,
                 initialPitchDeg = turret.initialPitch,
-                yawTurnDegPerTick = turret.yawSpeed,
-                pitchTurnDegPerTick = turret.pitchSpeed,
+                yawTurnDegPerTick = turret.def.turnSpeed.y,
+                pitchTurnDegPerTick = turret.def.turnSpeed.x,
                 yawMaxTorqueNm = data.physics.mounts[turret.def.id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[turret.def.id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = turret.def.unmannedLock,
@@ -1020,8 +1020,8 @@ object VehiclePhysics {
             pitchRangeDeg = pitchRange,
             initialYawDeg = (entity as? Type63Entity)?.handwheelYaw ?: turretRuntime.initialYaw,
             initialPitchDeg = (entity as? Type63Entity)?.handwheelPitch ?: turretRuntime.initialPitch,
-            yawTurnDegPerTick = turretRuntime.yawSpeed,
-            pitchTurnDegPerTick = turretRuntime.pitchSpeed,
+            yawTurnDegPerTick = turretRuntime.def.turnSpeed.y,
+            pitchTurnDegPerTick = turretRuntime.def.turnSpeed.x,
             yawMaxTorqueNm = yawTorqueNm,
             pitchMaxTorqueNm = pitchTorqueNm,
             centerOffset = entity.computed().physics.hullOffset(),
@@ -1545,7 +1545,8 @@ object VehiclePhysics {
             ?.takeIf { it.ready && !it.closed && it.attachedNative } ?: return
         for (turretModule in session.turretModules) {
             val turret = vehicle.turretRuntime(turretModule.turretId) ?: continue
-            if (turret.servoTargetActive && !vehicle.isWreck && !turret.damaged) {
+            turretModule.updateTraverseScale(session, turret.traverseScale)
+            if (turret.servoTargetActive && !vehicle.isWreck) {
                 val yawDeg = turret.servoTargetYaw
                 val pitchDeg = turret.servoTargetPitch
                 if (!yawDeg.isFinite() || !pitchDeg.isFinite()) continue
@@ -1833,11 +1834,11 @@ object VehiclePhysics {
     }
 
     /** 共用一次射线采样。无物理刚体或关闭爆炸冲量时，仍返回伤害所需的暴露系数。 */
-    internal fun resolveBlast(vehicle: VehicleEntity, center: Vec3, strength: Double, reach: Double): Double {
-        if (!center.finite() || !(reach > 0.0)) return 0.0
+    internal fun resolveBlast(vehicle: VehicleEntity, center: Vec3, strength: Double, reach: Double): BlastLoad? {
+        if (!center.finite() || !(reach > 0.0)) return null
         val bounds = if (vehicle.physicsBoundsOnly) vehicle.boundingBox
             else VehicleMotionUtils.calculateCombinedAABBOptimized(vehicle)
-        if (bounds.distanceToSqr(center) >= reach * reach) return 0.0
+        if (bounds.distanceToSqr(center) >= reach * reach) return null
         val reference = OBB.vec3ToVector3d(bounds.center)
         val halfSize = org.joml.Vector3d(bounds.xsize, bounds.ysize, bounds.zsize).mul(0.5)
         val boxes = vehicle.getOBBs().ifEmpty {
@@ -1848,13 +1849,13 @@ object VehiclePhysics {
                 center, OBB.vector3dToVec3(point), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null
             )).type == HitResult.Type.MISS
         }
-        val body = readyBody(vehicle) ?: return load.exposure
-        if (load.exposure <= 0.0 || strength <= 0.0) return load.exposure
+        val body = readyBody(vehicle) ?: return load
+        if (load.exposure <= 0.0 || strength <= 0.0) return load
         val magnitude = strength * vehicle.computed().physics.explosionScale * ExplosionConfig.EXPLOSION_IMPULSE_MULTIPLIER.get() * 4
-        if (!magnitude.isFinite() || magnitude <= 0.0) return load.exposure
+        if (!magnitude.isFinite() || magnitude <= 0.0) return load
         val linear = OBB.vector3dToVec3(load.linear.mul(magnitude))
         val angular = OBB.vector3dToVec3(load.angular.mul(magnitude))
-        if (!linear.finite() || !angular.finite() || linear.lengthSqr() + angular.lengthSqr() < 1e-18) return load.exposure
+        if (!linear.finite() || !angular.finite() || linear.lengthSqr() + angular.lengthSqr() < 1e-18) return load
         // 所有射线只提交一个物理任务。在物理线程把力矩的参考点平移到根刚体的实时质心。
         body.submitPhysics("explosion") { native, _ ->
             val com = native.getPhysicsLocationDp(com.simsilica.mathd.Vec3d())
@@ -1864,7 +1865,7 @@ object VehiclePhysics {
             native.applyCentralImpulse(linear.bullet())
             native.applyTorqueImpulse(torque.bullet())
         }
-        return load.exposure
+        return load
     }
 
     /**

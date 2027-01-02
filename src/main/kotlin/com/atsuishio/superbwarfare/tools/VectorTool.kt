@@ -41,6 +41,11 @@ fun Vec3.toBlockPos() = BlockPos(x.toInt(), y.toInt(), z.toInt())
 @OnlyIn(Dist.CLIENT)
 fun Vec3.worldToScreen(): Vec3 {
     val window = mc.window
+    return worldToScreen(window.guiScaledWidth, window.guiScaledHeight)
+}
+
+@OnlyIn(Dist.CLIENT)
+fun Vec3.worldToScreen(screenWidth: Int, screenHeight: Int): Vec3 {
     val camera = mc.gameRenderer.mainCamera
     val worldPosRel = Vector4d(camera.position.reverse().add(this).toVector3f(), 1.0)
     
@@ -59,8 +64,8 @@ fun Vec3.worldToScreen(): Vec3 {
     }
 
     return Vec3(
-        window.guiScaledWidth * (0.5f + worldPosRel.x * 0.5f),
-        window.guiScaledHeight * (0.5f - worldPosRel.y * 0.5f),
+        screenWidth * (0.5f + worldPosRel.x * 0.5f),
+        screenHeight * (0.5f - worldPosRel.y * 0.5f),
         depth
     )
 }

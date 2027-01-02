@@ -107,10 +107,6 @@ object VehicleWeaponUtils {
         )
         val diffX = targetPitch - turret.pitch
 
-        if (turret.damaged) {
-            ySpeed *= 0.2f
-            xSpeed *= 0.2f
-        }
         if (turret === vehicle.mainTurretRuntime()) {
             val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(vehicle)
             if (physicalRates != null) {
@@ -128,10 +124,6 @@ object VehicleWeaponUtils {
         val turret = vehicle.mainTurretRuntime()
         var ySpeed = turret?.yawSpeed ?: 5f
         var xSpeed = turret?.pitchSpeed ?: 5f
-        if (turret?.damaged == true) {
-            ySpeed *= 0.2f
-            xSpeed *= 0.2f
-        }
         val physicalRates = VehiclePhysics.turretRateLimitDegPerTick(vehicle)
         if (physicalRates != null) {
             ySpeed = minOf(ySpeed, physicalRates.first)

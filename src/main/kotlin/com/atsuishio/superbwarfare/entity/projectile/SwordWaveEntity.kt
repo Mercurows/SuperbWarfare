@@ -2,7 +2,6 @@ package com.atsuishio.superbwarfare.entity.projectile
 
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.getValue
-import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection.Companion.rayTraceBlocks
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.tools.HitboxHelper
@@ -79,14 +78,13 @@ open class SwordWaveEntity(type: EntityType<out SwordWaveEntity>, level: Level) 
         super.getHitResult(entity, startVec, endVec)?.let { return it }
 
         val axisHit = if (entity is OBBEntity && !entity.enableAABB()) {
-            val (hit, part) = entity.getOBBs().asSequence()
+            val (hit, hitBox) = entity.getOBBs().asSequence()
                 .mapNotNull { box ->
                     val intersection = LaserBeamEntity.intersectBeam(box, startVec, endVec, HIT_RADIUS)
-                    intersection?.takeIf(::canReachContact)?.let { it to box.part }
+                    intersection?.takeIf(::canReachContact)?.let { it to box }
                 }
                 .minByOrNull { startVec.distanceToSqr(it.first.axis) } ?: return null
-            OBBHitter.getInstance(this).`sbw$setCurrentHitPart`(part)
-            hit.axis
+            return EntityResult(entity, hit.axis, headshot = false, legShot = false, hitBox = hitBox)
         } else {
             val bounds = HitboxHelper.getCompensatedBoundingBox(entity, owner)
             val hit = LaserBeamEntity.intersectBeam(bounds, startVec, endVec, HIT_RADIUS) ?: return null

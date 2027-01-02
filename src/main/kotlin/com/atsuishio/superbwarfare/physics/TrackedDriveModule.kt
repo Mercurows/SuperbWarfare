@@ -231,6 +231,7 @@ internal class TrackedDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        drive.updateRecovery(entity.leftWheelRecovery, entity.rightWheelRecovery, entity.mainEngineRecovery)
         if (debugDriveActive) {
             if (level.gameTime > debugDriveUntilTick) {
                 debugDriveActive = false
@@ -646,7 +647,7 @@ internal class TrackedDriveModule(
                 MovingPlatformCompat.grounded(rig.body, rig.terrainContact.grounded))
         }
         val powered = enginePowered && (driverSeated || debugDriveActive)
-        val steerCmd = if (powered) requestedSteer else 0.0
+        val steerCmd = if (powered) drive.damagedSteer(requestedSteer, requestedThrottle) else 0.0
         val brakeCmd = requestedBrake
         val unattended = GroundRolling.parkingBrake(driverSeated, debugDriveActive)
         val freeRoll = unattended && underTow

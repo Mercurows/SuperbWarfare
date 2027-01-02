@@ -98,6 +98,7 @@ object OldAircraftHud {
         screenHeight: Int
     ) {
         if (player !== vehicle.getFirstPassenger()) return
+        drawEngineDamage(guiGraphics, vehicle)
         val camera = mc.gameRenderer.mainCamera
         val cameraPos = camera.position
         val poseStack = guiGraphics.pose()
@@ -133,8 +134,8 @@ object OldAircraftHud {
             shootPos.add(vehicle.getShootDirectionForHud(player, partialTick).scale(dis))
         }
 
-        val p = pos.worldToScreen()
-        val pCross = posCross.worldToScreen()
+        val p = pos.worldToScreen(screenWidth, screenHeight)
+        val pCross = posCross.worldToScreen(screenWidth, screenHeight)
 
         // 投弹准星
         if (bomb && ClientEventHandler.zoomVehicle) {

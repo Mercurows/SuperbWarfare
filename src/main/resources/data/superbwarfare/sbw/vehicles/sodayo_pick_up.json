@@ -1,4 +1,9 @@
 {
+  "PartHealth": {
+    "LeftWheel": 50,
+    "RightWheel": 50,
+    "MainEngine": 50
+  },
   "MaxHealth": 175,
   "MaxEnergy": 5000000,
   "OBB": [

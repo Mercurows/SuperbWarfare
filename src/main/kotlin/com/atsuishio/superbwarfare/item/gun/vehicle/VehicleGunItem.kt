@@ -93,7 +93,7 @@ open class VehicleGunItem : GunItem(Properties()) {
                 hit.box?.let { box ->
                     val state = OBBHitter.getInstance(source)
                     state.`sbw$setCurrentHitPart`(box.part)
-                    state.`sbw$setCurrentHitTurretId`(box.turretId)
+                    state.`sbw$setCurrentHitTurretId`(box.partId())
                 }
                 val result = EntityResult(hit.entity, pos, hit.headshot, hit.legShot)
                 onRayHitEntity(actor, level, data, result, shot.shootPosition, shot.shootDirection)

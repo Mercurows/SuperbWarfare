@@ -25,7 +25,7 @@ import net.minecraftforge.api.distmarker.OnlyIn
 import org.joml.Math
 
 @OnlyIn(Dist.CLIENT)
-object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
+object VehicleCrosshairOverlay : VehicleSightOverlay("vehicle_crosshair") {
 
     private val LOGGER = ResourceOnceLogger()
 
@@ -157,7 +157,7 @@ object VehicleCrosshairOverlay : CommonOverlay("vehicle_crosshair") {
         }
 
         val pos = shootPos.add(entity.getShootDirectionForHud(player, partialTick).scale(dis))
-        val p = pos.worldToScreen()
+        val p = pos.worldToScreen(screenWidth, screenHeight)
 
         // 渲染第一人称
         if (Minecraft.getInstance().options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {

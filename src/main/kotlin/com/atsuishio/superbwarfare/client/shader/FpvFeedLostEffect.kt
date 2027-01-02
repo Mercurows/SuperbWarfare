@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.blaze3d.vertex.Tesselator
 import com.atsuishio.superbwarfare.client.overlay.weapon.FpvDroneHud
+import com.atsuishio.superbwarfare.client.overlay.withVehicleSightScale
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.mojang.blaze3d.vertex.VertexFormat
 import net.minecraft.client.Minecraft
@@ -196,15 +197,9 @@ object FpvFeedLostEffect {
             RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
             RenderSystem.enableBlend()
             RenderSystem.defaultBlendFunc()
-            FpvDroneHud.render(
-                vehicle,
-                player,
-                forgeGui,
-                gui,
-                1f,
-                gui.guiWidth(),
-                gui.guiHeight()
-            )
+            gui.withVehicleSightScale { width, height ->
+                FpvDroneHud.render(vehicle, player, forgeGui, gui, 1f, width, height)
+            }
         }
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
         RenderSystem.enableBlend()

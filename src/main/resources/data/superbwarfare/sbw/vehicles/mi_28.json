@@ -1,4 +1,8 @@
 {
+  "PartHealth": {
+    "MainEngine": 150,
+    "SubEngine": 75
+  },
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
   "OBB": [

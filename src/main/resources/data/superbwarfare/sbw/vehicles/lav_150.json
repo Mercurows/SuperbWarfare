@@ -1,4 +1,9 @@
 {
+  "PartHealth": {
+    "RightWheel": 50,
+    "LeftWheel": 50,
+    "MainEngine": 50
+  },
   "MaxHealth": 270,
   "MaxEnergy": 5000000,
   "TowPoints": [
@@ -325,6 +330,7 @@
   "Turrets": [
     {
       "Id": "main",
+      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [12.5, 10],

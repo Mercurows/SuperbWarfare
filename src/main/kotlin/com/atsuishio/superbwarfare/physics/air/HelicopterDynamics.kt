@@ -78,7 +78,7 @@ internal class HelicopterDynamics(
         val powered = inp.engineActive && !inp.wreckedOrCritical
         val engineTargetRpm = when {
             !powered -> 0.0
-            inp.mainEngineDamaged -> (0.70 + 0.12 * collectiveRaw).coerceIn(0.70, 0.82)
+            inp.mainEngineDamaged -> 0.70 + 0.12 * collectiveRaw + (0.20 - 0.02 * collectiveRaw) * inp.engineOutput.lift
             else -> (0.90 + 0.10 * collectiveRaw).coerceIn(0.90, 1.0)
         }
         rotorRpm = if (powered) {
@@ -105,9 +105,8 @@ internal class HelicopterDynamics(
             1.0 + (1.95 - 1.0) * ((effectiveCollective - 0.5) / 0.5)
         }
         val damagedThrustScale = when {
-            inp.wreckedOrCritical -> 0.25
-            inp.mainEngineDamaged -> 0.72
-            else -> 1.0
+            inp.wreckedOrCritical -> 0.25 * inp.engineOutput.lift
+            else -> inp.engineOutput.lift
         }
 
         // 地效 IGE：距地低于一倍旋翼直径时，地面气垫至多放大 ~28% 升力
@@ -234,10 +233,10 @@ internal class HelicopterDynamics(
                 }
                 // 仅平滑指令，保留角速度反馈、风标安定和外力扰动的即时响应。
                 val rates = ctx.localAngularVelocity
-                if (inp.subEngineDamaged) yawResponse.reset()
+                if (inp.engineOutput.tail <= 0.0) yawResponse.reset()
                 Triple(
                     pitchResponse.step(wX, rates.x.toDouble(), dt),
-                    if (inp.subEngineDamaged) 0.0 else yawResponse.step(wY, rates.y.toDouble(), dt),
+                    if (inp.engineOutput.tail <= 0.0) 0.0 else yawResponse.step(wY, rates.y.toDouble(), dt),
                     rollResponse.step(wZ, rates.z.toDouble(), dt),
                 )
             }
@@ -261,14 +260,16 @@ internal class HelicopterDynamics(
 
         // 转动惯量归一化角速度闭环控制
         val torqueX = ix * (5.8 * authorityFactor * (targetWx - wx) - 0.6 * wx)
-        val torqueY = if (inp.subEngineDamaged && !ctx.grounded) {
+        val effectiveTargetWy = targetWy + weathervaneRateY
+        val controlledYaw = iy * (4.6 * authorityFactor * (effectiveTargetWy - wy) - 0.5 * wy)
+        val tail = inp.engineOutput.tail
+        val torqueY = if (tail < 1.0 && !ctx.grounded) {
             // 尾桨失效：失去偏航 SAS 阻尼锁与尾桨平衡力，主旋翼物理反扭矩持续驱动偏航旋转
             val weathervaneMask = (1.0 - min(0.65, vz / 28.0)).coerceAtLeast(0.35)
             val antiTorqueAccel = -2.8 * max(0.35, rotorRpm) * weathervaneMask * max(0.45, totalRotorLiftN / max(1.0, weightN))
-            iy * (antiTorqueAccel + weathervaneRateY * 1.6 - 0.40 * wy)
+            controlledYaw * tail + (1.0 - tail) * iy * (antiTorqueAccel + weathervaneRateY * 1.6 - 0.40 * wy)
         } else {
-            val effectiveTargetWy = targetWy + weathervaneRateY
-            iy * (4.6 * authorityFactor * (effectiveTargetWy - wy) - 0.5 * wy)
+            controlledYaw
         }
         val torqueZ = iz * (6.2 * authorityFactor * (targetWz - wz) - 0.7 * wz)
 

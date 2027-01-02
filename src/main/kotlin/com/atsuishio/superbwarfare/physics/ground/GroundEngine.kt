@@ -111,7 +111,7 @@ internal class GroundEngine(private val marine: Boolean = false) {
     }
 
     private fun operable(vehicle: VehicleEntity) =
-        !vehicle.isWreck && vehicle.health > 0f && !vehicle.mainEngineDamaged
+        !vehicle.isWreck && vehicle.health > 0f
 }
 
 internal class ChairPushKeys {

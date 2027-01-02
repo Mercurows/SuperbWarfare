@@ -33,7 +33,7 @@ import kotlin.math.max
  */
 @OnlyIn(Dist.CLIENT)
 @Mod.EventBusSubscriber(Dist.CLIENT)
-object GPWSOverlay : CommonOverlay("gpws") {
+object GPWSOverlay : VehicleSightOverlay("gpws") {
 
     /** 起飞后警告抑制时间 (tick) */
     private const val TAKEOFF_GRACE_TICKS = 100  // 5 秒

@@ -22,7 +22,7 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
     const rotation = math.lerp(partialTicks, vehicle.propellerRotO, vehicle.propellerRot)
     for (var i = 1; i <= 4; i++) {
         var propeller = model.getBone("move_prop" + i)
-        if (propeller != null) propeller.rotation.rotateZ(rotation)
+        if (propeller != null && !vehicle.isPropellerDamaged("move_prop" + i)) propeller.rotation.rotateZ(rotation)
     }
 
     const gun = model.getBone("move_gd")

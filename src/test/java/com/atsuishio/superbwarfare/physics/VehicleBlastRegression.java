@@ -1,6 +1,9 @@
 package com.atsuishio.superbwarfare.physics;
 
 import com.atsuishio.superbwarfare.tools.OBB;
+import com.atsuishio.superbwarfare.physics.air.EngineOutput;
+import com.atsuishio.superbwarfare.data.vehicle.subdata.AircraftEngineInfo;
+import com.atsuishio.superbwarfare.data.vehicle.subdata.PartHealth;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
 import java.util.List;
@@ -11,6 +14,30 @@ import static com.atsuishio.superbwarfare.physics.VehicleBlastKt.sampleBlast;
 /** Standalone regression checks for vanilla and custom blast calibration. */
 public final class VehicleBlastRegression {
     public static void main(String[] args) {
+        var defaults = new PartHealth();
+        expect(0, defaults.getLeftWheel() + defaults.getRightWheel() + defaults.getMainEngine() + defaults.getSubEngine());
+        var output = EngineOutput.Companion;
+        expect(1, output.efficiency(0, 0, true));
+        expect(0.8, output.efficiency(80, 100, true));
+        expect(0.95, output.efficiency(95, 100, true));
+        expect(0.96, output.efficiency(96, 100, true));
+        expect(0, output.efficiency(0, 100, false));
+        expect(0.55, output.efficiency(25, 100, false));
+        expect(0.85, output.efficiency(50, 100, false));
+        expect(1, output.efficiency(75, 100, false));
+        var engines = List.of(
+                new AircraftEngineInfo("lo", 100, 1, 14, null),
+                new AircraftEngineInfo("li", 100, 1, 7, null),
+                new AircraftEngineInfo("ri", 100, 1, -7, null),
+                new AircraftEngineInfo("ro", 100, 1, -14, null));
+        var lostOuter = output.combine(engines, e -> e.getId().equals("lo") ? 0.0 : 1.0);
+        expect(0.75, lostOuter.getThrust());
+        expect(3.5, lostOuter.getYawArm());
+        var symmetric = output.combine(engines, e -> Math.abs(e.getLateralOffset()) == 7 ? 1.0 : 0.0);
+        expect(0.5, symmetric.getThrust());
+        expect(0, symmetric.getYawArm());
+        expect(0, output.combine(engines, e -> 0.0).getThrust());
+
         // TNT has power 4, entity reach 8 and a peak damage coefficient of 56.
         expect(56, blastStrength(8, 56, 1));
         expect(28, blastStrength(8, 56, 0.5));
@@ -37,6 +64,26 @@ public final class VehicleBlastRegression {
         check(half.getAngular().z < 0);
         check(Math.abs(half.getExposure() * 2 - full.getExposure()) < 1e-9);
         var blocked = sampleBlast(source, center, 2, boxes, 8, p -> false);
+        var upper = new OBB(new Vector3d(0, 0.5, 0), new Vector3d(1, 0.5, 1), new Quaterniond(), OBB.Part.TURRET, "rear");
+        var lowerWheel = new OBB(new Vector3d(0, -0.5, 0), new Vector3d(1, 0.5, 1), new Quaterniond(), OBB.Part.WHEEL_LEFT, null);
+        var turret = new BlastPart(OBB.Part.TURRET, "rear");
+        var wheel = new BlastPart(OBB.Part.WHEEL_LEFT, null);
+        var parts = List.of(upper, lowerWheel);
+        var split = sampleBlast(source, center, 2, parts, 8, p -> true).getPartShares();
+        check(Math.abs(split.get(turret) - 0.5) < 1e-9 && Math.abs(split.get(wheel) - 0.5) < 1e-9);
+        var shielded = sampleBlast(source, center, 2, parts, 8, p -> p.y > 0).getPartShares();
+        expect(1, shielded.get(turret));
+        check(!shielded.containsKey(wheel));
+        check(sampleBlast(source, center, 2, parts, 8, p -> false).getPartShares().isEmpty());
+        var outer = new OBB(center, new Vector3d(0.3), new Quaterniond(), OBB.Part.ENGINE, null, "lo");
+        var inner = new OBB(new Vector3d(7, 0, 0), new Vector3d(0.3), new Quaterniond(), OBB.Part.ENGINE, null, "li");
+        var shares = sampleBlast(center, center, 2, List.of(outer, inner), 0.1, p -> true).getPartShares();
+        expect(1, shares.get(new BlastPart(OBB.Part.ENGINE, "lo")));
+        check(shares.size() == 1);
+        var engine = new OBB(center, new Vector3d(0.3), new Quaterniond(), OBB.Part.MAIN_ENGINE, null);
+        check(sampleBlast(source, center, 2, List.of(engine, box), 8, p -> true).getPartShares().isEmpty());
+        var insideEngine = sampleBlast(center, center, 2, List.of(engine), 0.1, p -> true);
+        expect(1, insideEngine.getPartShares().get(new BlastPart(OBB.Part.MAIN_ENGINE, null)));
         expect(0, blocked.getLinear().length());
         expect(0, blocked.getAngular().length());
         expect(0, blocked.getExposure());

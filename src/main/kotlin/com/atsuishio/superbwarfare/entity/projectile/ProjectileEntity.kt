@@ -11,7 +11,6 @@ import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.living.DPSGeneratorEntity
 import com.atsuishio.superbwarfare.entity.living.TargetEntity
-import com.atsuishio.superbwarfare.entity.mixin.OBBHitter
 import com.atsuishio.superbwarfare.entity.multipartRoot
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection.Companion.rayTraceBlocks
 import com.atsuishio.superbwarfare.entity.projectile.IAdvancedHitDetection.Companion.rayTraceBlocksWithFluid
@@ -332,6 +331,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
     override fun getHitResult(entity: Entity, startVec: Vec3, endVec: Vec3): EntityResult? {
         val margin = entityHitMargin
         var hitPos: Vec3? = null
+        var hitBox: OBB? = null
         if (entity is OBBEntity && !entity.enableAABB()) {
             val coarsePadding = max(0.5, margin + 0.25)
             val coarseBox = entity.boundingBox.inflate(coarsePadding)
@@ -343,7 +343,6 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
             val start = startVec.toVector3d()
             val end = endVec.toVector3d()
             var bestDistSqr = Double.POSITIVE_INFINITY
-            var bestPart: OBB.Part? = null
             for (obb in boxes) {
                 val bounds = if (margin < 0.0) {
                     val extents = obb.extents
@@ -358,27 +357,26 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
                 if (distSqr < bestDistSqr) {
                     bestDistSqr = distSqr
                     hitPos = hitVec3d.toVec3()
-                    bestPart = obb.part
+                    hitBox = obb
                 }
             }
-            if (hitPos != null && bestPart != null) {
-                reportPartHit(bestPart, hitPos)
+            if (hitPos != null) {
+                reportPartHit(hitPos)
             }
             if (hitPos == null && margin > 0.0) {
                 var closestDistance = Double.POSITIVE_INFINITY
-                var closestPart: OBB.Part? = null
                 for (obb in boxes) {
                     if (obb.inflate(margin).clip(start, end).isEmpty) continue
                     val hit = LaserBeamEntity.intersectBeam(obb, startVec, endVec, margin) ?: continue
                     val distance = startVec.distanceToSqr(hit.axis)
                     if (distance >= closestDistance || !canReachAssistedHit(hit)) continue
                     closestDistance = distance
-                    closestPart = obb.part
+                    hitBox = obb
                     hitPos = hit.axis
                 }
-                if (hitPos != null && closestPart != null) {
-                    reportPartHit(closestPart, hitPos)
-                    return EntityResult(entity, hitPos, headshot = false, legShot = false)
+                if (hitPos != null) {
+                    reportPartHit(hitPos)
+                    return EntityResult(entity, hitPos, headshot = false, legShot = false, hitBox = hitBox)
                 }
             }
         } else {
@@ -418,10 +416,10 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
             legShot = true
         }
 
-        return EntityResult(entity, hitPos, headshot, legShot)
+        return EntityResult(entity, hitPos, headshot, legShot, hitBox)
     }
 
-    private fun reportPartHit(part: OBB.Part, pos: Vec3) {
+    private fun reportPartHit(pos: Vec3) {
         val level = this.level()
         if (level is ServerLevel) {
             level.playSound(
@@ -459,9 +457,6 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
                 false
             )
         }
-
-        val acc = OBBHitter.getInstance(this)
-        acc.`sbw$setCurrentHitPart`(part)
     }
 
     private fun canReachAssistedHit(hit: LaserBeamEntity.BeamIntersection): Boolean {
@@ -670,6 +665,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
                 GameEvent.Context.of(this, null)
             )
 
+            recordHitBox(result.hitBox)
             this.onHitEntity(result)
         }
     }

@@ -291,7 +291,7 @@ class VehicleAutomationController internal constructor(
         fun available(): Boolean {
             if (!scope.active || scope.targeting == null || vehicle.isWreck || vehicle.isRemoved) return false
             val runtime = vehicle.turretRuntime(binding.turret) ?: return false
-            if (runtime.damaged || runtime.burned || vehicle.getGunData(binding.weapon) == null) return false
+            if (runtime.burned || vehicle.getGunData(binding.weapon) == null) return false
             return vehicle.passengers.none { passenger ->
                 val seat = vehicle.getSeatIndex(passenger)
                 seat >= 0 && (binding.turret in vehicle.controlledTurretIds(seat) || vehicle.getGunName(seat) == binding.weapon)

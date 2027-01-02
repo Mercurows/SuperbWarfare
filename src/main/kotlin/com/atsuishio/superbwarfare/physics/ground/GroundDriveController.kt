@@ -60,6 +60,25 @@ data class GroundDriveOutput(
 
 /** 轮式、履带和水上推进共用一个轮边功率包络。只输出力和执行器目标，不改刚体速度。 */
 class GroundDriveController(private val config: GroundDriveConfig) {
+    // 主线程只发布部件状态，物理线程不访问实体同步数据。
+    private data class Damage(val leftLoss: Double, val rightLoss: Double, val speedScale: Double)
+    @Volatile private var damage = Damage(0.0, 0.0, 1.0)
+
+    internal fun updateRecovery(left: Double, right: Double, engine: Double) {
+        val current = damage
+        val speedScale = engineSpeedScale(engine)
+        if (current.leftLoss != 1.0 - left || current.rightLoss != 1.0 - right || current.speedScale != speedScale)
+            damage = Damage(1.0 - left, 1.0 - right, speedScale)
+    }
+
+    /** 单侧损伤向故障侧偏航。转向请求仍经过实际履带差速或车轮转角限制。 */
+    internal fun damagedSteer(input: Double, throttle: Double): Double {
+        val parts = damage
+        val bias = 0.15 * (parts.leftLoss - parts.rightLoss)
+        if (bias == 0.0) return input
+        return (input + bias * abs(throttle)).coerceIn(-1.0, 1.0)
+    }
+
     private val mass = config.massKg
     private val weight = mass * config.gravity
     private val powerW = config.ratedPowerW
@@ -111,7 +130,11 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val speed = input.forwardSpeedMps
         // 驾驶员制动不再清零油门：刹车力矩与发动机驱动力在车轮端并存，按住空格不应丢失油门功率。
         // 无人驻车仍保持原有语义（油门归零，由模块直接执行驻车）。
-        val request = if (running && !input.parkingBrake) input.throttle.coerceIn(-1.0, 1.0) else 0.0
+        val parts = damage
+        val speedScale = parts.speedScale
+        // Bound both new requests and stored throttle on the first step after damage.
+        throttle = throttle.coerceIn(-speedScale, speedScale)
+        val request = if (running && !input.parkingBrake) input.throttle.coerceIn(-1.0, 1.0) * speedScale else 0.0
         // 水上反向靠反推；岸上先制动。已在爬坡时不因短暂后溜切断正向牵引。
         val shiftSpeed = if (config.tracked) 0.45 else 0.15
         val reversing = request != 0.0 && request * throttle <= 0.0 &&
@@ -121,6 +144,10 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         val turningOnTracks = config.tracked && support > 0.05 && (abs(steer) > 0.1 || abs(input.steer) > 0.1)
         val throttleTime = if (turningOnTracks && abs(speed) < config.pivotSpeedMps) min(response, 0.085) else response
         if (!reversing) throttle += (request - throttle) * (1.0 - exp(-dt / throttleTime))
+        // 旧引擎每游戏 tick 衰减一次动力，换算到实际物理步长。
+        // Retain 97.5% with one side destroyed, 93% with both. Fade both penalties during repair.
+        val wheelRetention = 1.0 - 0.025 * (parts.leftLoss + parts.rightLoss) - 0.02 * parts.leftLoss * parts.rightLoss
+        if (wheelRetention < 1.0) throttle *= wheelRetention.pow(20.0 * dt)
         // 制动和熄火时仍允许转动车轮，但不允许水推或履带差速输出动力。
         val steerTarget = input.steer.coerceIn(-1.0, 1.0)
         val steerTime = when {
@@ -155,7 +182,7 @@ class GroundDriveController(private val config: GroundDriveConfig) {
         // the original road-speed steering curve between 12.6 and 27 km/h.
         val pivotScale = 0.70 + 0.30 * smooth(3.5, 7.5, abs(speed))
         val pivot = if (config.tracked && !braking && !reversing && running)
-            config.pivotSpeedMps * pivotScale * (1.0 - 0.18 * smooth(2.5, 12.5, abs(speed))) else 0.0
+            config.pivotSpeedMps * speedScale * pivotScale * (1.0 - 0.18 * smooth(2.5, 12.5, abs(speed))) else 0.0
         val turn = if (pivot > 0.0) abs(steer) else 0.0
         // Supply the work against gravity separately from the flat-road acceleration budget.
         // Respond immediately on entry and release quickly when cresting a stair.

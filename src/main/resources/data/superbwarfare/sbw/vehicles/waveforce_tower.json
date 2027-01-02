@@ -130,7 +130,8 @@
       "PitchBone": "barrel",
       "TurnSpeed": [10, 10],
       "BarrelPitchRange": [-30, 30],
-      "HasTurnSounds": true
+      "HasTurnSounds": true,
+      "PhysicalCollision": true
     }
   ]
 }

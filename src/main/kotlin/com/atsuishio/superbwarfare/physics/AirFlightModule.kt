@@ -104,6 +104,9 @@ internal class AirFlightModule(
     private var subEngineDamaged: Boolean = false
 
     @Volatile
+    private var engineOutput = EngineOutput()
+
+    @Volatile
     private var wreckedOrCritical: Boolean = false
 
     @Volatile
@@ -199,6 +202,7 @@ internal class AirFlightModule(
         wreckedOrCritical = entity.isWreck || entity.health <= 0f
         mainEngineDamaged = entity.mainEngineDamaged
         subEngineDamaged = entity.subEngineDamaged
+        engineOutput = entity.engineOutput()
         engineActive = saved.running && !wreckedOrCritical && (!entity.hasEnergyStorage() || entity.energy > 0) &&
             (!heli || entity.health > entity.getMaxHealth() * 0.1f)
         requestedPowerNorm = if (engineActive) saved.throttle else 0.0
@@ -297,6 +301,7 @@ internal class AirFlightModule(
         wreckedOrCritical = isWreck
         mainEngineDamaged = entity.mainEngineDamaged
         subEngineDamaged = entity.subEngineDamaged
+        engineOutput = entity.engineOutput()
 
         // 鼠标位移包未续发时归零，避免玩家松开鼠标或暂停后残留偏航/俯仰速率。
         if (!debugDriveActive && !manualFlightLayout && mouseStickTick != Long.MIN_VALUE &&
@@ -956,6 +961,7 @@ internal class AirFlightModule(
         inp.followTargetPitchDeg = followTargetPitchDeg
         inp.mainEngineDamaged = mainEngineDamaged
         inp.subEngineDamaged = subEngineDamaged
+        inp.engineOutput = engineOutput
         inp.wreckedOrCritical = wreckedOrCritical
         inp.loiter = loiterCommand
         inp.loiter?.let {

@@ -1,4 +1,7 @@
 {
+  "Engines": [
+    {"Id": "main", "MaxHealth": 50, "ThrustWeight": 1, "LateralOffset": 0, "PropellerBone": "move_propeller"}
+  ],
   "MaxHealth": 250,
   "MaxEnergy": 5000000,
   "MouseSensitivity": 0.25,
@@ -6,7 +9,8 @@
   "OBB": [
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine",
+      "Part": "Engine",
+      "EngineIds": ["main"],
       "Mass": 0.2140442624
     },
     {

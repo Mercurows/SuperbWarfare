@@ -169,6 +169,7 @@ open class LaserBeamEntity(type: EntityType<out LaserBeamEntity>, level: Level) 
             val point = hit.axis
             val headshot = hit.headshot
             if (!canDamage(target)) continue
+            recordHitBox(hit.box)
             val damage = getDamage() * if (headshot) getHeadShot() else 1f
             if (!dispatchEntityHit(target, point, damage, headshot)) continue
             val root = target.multipartRoot

@@ -16,7 +16,7 @@
 					"pivot": [0, 0, 0]
 				},
 				{
-					"name": "obb_main_engine",
+					"name": "obb_engine_left_outer",
 					"parent": "root",
 					"pivot": [0, 0, 0],
 					"cubes": [
@@ -24,7 +24,14 @@
 							"origin": [216, 68, -82],
 							"size": [30.25, 38, 116],
 							"uv": {}
-						},
+						}
+					]
+				},
+				{
+					"name": "obb_engine_left_inner",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"cubes": [
 						{
 							"origin": [100, 63, -82],
 							"size": [30.25, 38, 116],
@@ -33,7 +40,7 @@
 					]
 				},
 				{
-					"name": "obb_sub_engine",
+					"name": "obb_engine_right_outer",
 					"parent": "root",
 					"pivot": [0, 0, 0],
 					"cubes": [
@@ -41,7 +48,14 @@
 							"origin": [-246.25, 68, -82],
 							"size": [30.25, 38, 116],
 							"uv": {}
-						},
+						}
+					]
+				},
+				{
+					"name": "obb_engine_right_inner",
+					"parent": "root",
+					"pivot": [0, 0, 0],
+					"cubes": [
 						{
 							"origin": [-130.25, 63, -82],
 							"size": [30.25, 38, 116],

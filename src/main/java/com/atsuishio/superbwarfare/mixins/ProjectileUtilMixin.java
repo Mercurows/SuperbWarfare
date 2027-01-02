@@ -52,7 +52,7 @@ public class ProjectileUtilMixin {
         EntityHitResult bestHit = null;
         double bestDistanceSqr = cir.getReturnValue() == null ? Double.MAX_VALUE : pStartVec.distanceToSqr(cir.getReturnValue().getLocation());
         OBB.Part bestPart = null;
-        String bestTurretId = null;
+        String bestPartId = null;
 
         var original = pFilter instanceof VehicleRayFilter filter ? filter.getOriginal() : pFilter;
         for (var entity : pLevel.getEntities(pProjectile, pBoundingBox.inflate(8), original)) {
@@ -70,7 +70,7 @@ public class ProjectileUtilMixin {
                             EntityHitResult hitResult = new EntityHitResult(entity, OBB.vector3dToVec3(optional.orElse(startVec)));
                             var acc = OBBHitter.getInstance(pProjectile);
                             acc.sbw$setCurrentHitPart(obb.part);
-                            acc.sbw$setCurrentHitTurretId(obb.turretId);
+                            acc.sbw$setCurrentHitTurretId(obb.partId());
                             cir.setReturnValue(hitResult);
                             if (pLevel instanceof ServerLevel serverLevel && pProjectile.getDeltaMovement().lengthSqr() > 0.01 && pProjectile instanceof Projectile) {
                                 Vec3 hitPos = hitResult.getLocation();
@@ -87,7 +87,7 @@ public class ProjectileUtilMixin {
                             bestDistanceSqr = d1;
                             bestHit = new EntityHitResult(entity, OBB.vector3dToVec3(vec));
                             bestPart = obb.part;
-                            bestTurretId = obb.turretId;
+                            bestPartId = obb.partId();
                         }
                     }
                 }
@@ -98,7 +98,7 @@ public class ProjectileUtilMixin {
         if (bestHit != null) {
             var acc = OBBHitter.getInstance(pProjectile);
             acc.sbw$setCurrentHitPart(bestPart);
-            acc.sbw$setCurrentHitTurretId(bestTurretId);
+            acc.sbw$setCurrentHitTurretId(bestPartId);
             cir.setReturnValue(bestHit);
             if (pLevel instanceof ServerLevel serverLevel && pProjectile.getDeltaMovement().lengthSqr() > 0.01 && pProjectile instanceof Projectile) {
                 Vec3 hitPos = bestHit.getLocation();
@@ -136,7 +136,7 @@ public class ProjectileUtilMixin {
         EntityHitResult bestHit = null;
         double bestDistanceSqr = cir.getReturnValue() == null ? Double.MAX_VALUE : pStartVec.distanceToSqr(cir.getReturnValue().getLocation());
         OBB.Part bestPart = null;
-        String bestTurretId = null;
+        String bestPartId = null;
 
         for (Entity entity : entities) {
             if (!(entity instanceof OBBEntity obbEntity) || obbEntity.enableAABB()) {
@@ -155,7 +155,7 @@ public class ProjectileUtilMixin {
                     if (pDistance >= 0) {
                         var acc = OBBHitter.getInstance(pShooter);
                         acc.sbw$setCurrentHitPart(obb.part);
-                        acc.sbw$setCurrentHitTurretId(obb.turretId);
+                        acc.sbw$setCurrentHitTurretId(obb.partId());
                         cir.setReturnValue(new EntityHitResult(entity, OBB.vector3dToVec3(optional.orElse(startVec))));
                         return;
                     }
@@ -169,14 +169,14 @@ public class ProjectileUtilMixin {
                                 bestDistanceSqr = d1;
                                 bestHit = new EntityHitResult(entity, OBB.vector3dToVec3(vec));
                                 bestPart = obb.part;
-                                bestTurretId = obb.turretId;
+                                bestPartId = obb.partId();
                             }
                             // else: skip this entity (don't update best)
                         } else {
                             bestDistanceSqr = d1;
                             bestHit = new EntityHitResult(entity, OBB.vector3dToVec3(vec));
                             bestPart = obb.part;
-                            bestTurretId = obb.turretId;
+                            bestPartId = obb.partId();
                         }
                     }
                 }
@@ -187,7 +187,7 @@ public class ProjectileUtilMixin {
         if (bestHit != null) {
             var acc = OBBHitter.getInstance(pShooter);
             acc.sbw$setCurrentHitPart(bestPart);
-            acc.sbw$setCurrentHitTurretId(bestTurretId);
+            acc.sbw$setCurrentHitTurretId(bestPartId);
             cir.setReturnValue(bestHit);
         }
     }

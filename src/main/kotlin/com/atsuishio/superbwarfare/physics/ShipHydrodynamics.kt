@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.ground.engineSpeedScale
 import com.atsuishio.superbwarfare.physics.water.FluidSampleBuffer
 import com.atsuishio.superbwarfare.physics.water.WaterDisplacement
 import org.joml.Quaternionf
@@ -11,6 +12,9 @@ internal data class ShipHandling(
     val lift: Double = 0.0, val pitchDeg: Double = 5.2, val bankDeg: Double = 8.0,
     val acceleration: Double = 8.0, val keelGrip: Double = 4.5, val sprint: Double = 1.3,
 ) {
+    // At steady speed propeller thrust balances this drag curve.
+    fun resistance(ratio: Double) = (.18 * ratio + .82 * ratio * abs(ratio)).coerceIn(-2.0, 2.0)
+
     fun planing(speed: Double): Double {
         val t = ((speed - startMps) / (fullMps - startMps)).coerceIn(0.0, 1.0)
         return t * t * (3.0 - 2.0 * t)
@@ -31,7 +35,7 @@ internal class ShipHydrodynamics(private val plan: NativeShipPlan) {
     private val moment = Vector3f()
 
     fun solve(samples: FluidSampleBuffer, rotation: Quaternionf, velocity: Vector3f, angular: Vector3f,
-              inverseInertia: Vector3f, throttle: Double, steering: Double, sprint: Boolean, wreck: Boolean) {
+              inverseInertia: Vector3f, throttle: Double, steering: Double, sprint: Boolean, wreck: Boolean, engineRecovery: Double = 1.0) {
         water.solve(samples, rotation, velocity, angular, if (wreck) .65 else buoyancy)
         if (water.wetPoints == 0) return
         val up = water.up
@@ -51,12 +55,14 @@ internal class ShipHydrodynamics(private val plan: NativeShipPlan) {
         val plane = if (upright) h.planing(speed) else 0.0
         val power = if (upright) throttle else 0.0
         val rudder = if (upright) steering else 0.0
-        val forwardLimit = plan.maxForwardSpeedMps * if (sprint && power > 0) h.sprint else 1.0
+        val forwardLimit = plan.maxForwardSpeedMps * if (sprint && power > 0) 1.0 + (h.sprint - 1.0) * engineRecovery else 1.0
         val limit = if (speed < 0) plan.maxReverseSpeedMps else forwardLimit
         // Propeller thrust competes with quadratic resistance. Releasing the throttle leaves coasting drag.
         val ratio = speed / limit
-        val drag = (.18 * ratio + .82 * ratio * abs(ratio)).coerceIn(-2.0, 2.0)
-        val thrust = (power - drag) * h.acceleration * grip
+        val drag = h.resistance(ratio)
+        val speedScale = engineSpeedScale(engineRecovery)
+        val propulsion = power * (h.resistance(speedScale) / speedScale)
+        val thrust = (propulsion - drag) * h.acceleration * grip
         water.force.fma((mass * thrust).toFloat(), forward)
         water.force.fma((-mass * (slip * h.keelGrip).coerceIn(-32.0, 32.0) * grip).toFloat(), side)
         water.force.y += (mass * plan.gravityMps2 * plane * h.lift * grip).toFloat()
