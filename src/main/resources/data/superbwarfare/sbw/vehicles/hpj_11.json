@@ -72,6 +72,7 @@
       "ShellType": "AA",
       "DefaultZoom": 3,
       "RPM": 1200,
+      "ProjectileMass": 0.39,
       "Velocity": 25,
       "ProjectileLife": 20,
       "Gravity": 0.03,

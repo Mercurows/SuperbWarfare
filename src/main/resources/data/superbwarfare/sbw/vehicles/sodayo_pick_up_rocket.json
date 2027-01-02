@@ -110,6 +110,7 @@
       "ExplosionRadius": 5,
       "ShellType": "AP",
       "NoHitTicks": 1,
+      "ProjectileMass": 18.8,
       "Velocity": 10,
       "Spread": 0.5,
       "ShootShake": [8, 8, 20],
@@ -121,6 +122,7 @@
           "Ammo": "superbwarfare:medium_rocket_he",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/he_shell.png",
+            "ProjectileMass": 18.8,
             "Damage": 200,
             "ExplosionDamage": 200,
             "ExplosionRadius": 12,
@@ -132,6 +134,7 @@
           "Ammo": "superbwarfare:medium_rocket_cm",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cm_shell.png",
+            "ProjectileMass": 18.8,
             "Damage": 300,
             "ExplosionDamage": 300,
             "ExplosionRadius": 6,

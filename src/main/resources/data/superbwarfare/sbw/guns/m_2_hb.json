@@ -7,6 +7,7 @@
   "Damage": 40,
   "Headshot": 2.0,
   "ZoomReload": false,
+  "ProjectileMass": 0.0458,
   "Velocity": 20,
   "Magazine": [50, 100, 200],
   "Weight": 17,

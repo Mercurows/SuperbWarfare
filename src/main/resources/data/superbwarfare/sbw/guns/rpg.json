@@ -8,6 +8,7 @@
   "ExplosionRadius": 11,
   "ZoomReload": false,
   "Headshot": 2,
+  "ProjectileMass": 4.5,
   "Velocity": 4,
   "Magazine": 1,
   "Weight": 7,
@@ -78,6 +79,7 @@
         "Damage": 450,
         "ExplosionDamage": 40,
         "ExplosionRadius": 5,
+        "ProjectileMass": 2.6,
         "Velocity": 6,
         "Gravity": 0.015,
         "Icon": "superbwarfare:textures/gun_icon/rpg_standard_icon.png"

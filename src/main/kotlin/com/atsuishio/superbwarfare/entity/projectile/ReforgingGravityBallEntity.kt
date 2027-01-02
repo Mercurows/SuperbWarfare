@@ -255,6 +255,7 @@ open class ReforgingGravityBallEntity(type: EntityType<out ReforgingGravityBallE
     override fun onHitEntity(hit: EntityHitResult) {
         if (level().isClientSide || anchored) return
         super.onHitEntity(hit)
+        applyVehicleImpact(hit)
         applyAmmoEffects(hit.entity, shooter())
         anchorAt(hit.location)
     }

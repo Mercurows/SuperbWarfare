@@ -7,6 +7,7 @@
   "RecoilY": 0.016,
   "Damage": 8.5,
   "Headshot": 2,
+  "ProjectileMass": 0.0046,
   "Velocity": 22,
   "Magazine": [30, 40, 75],
   "DrumLevels": 2,

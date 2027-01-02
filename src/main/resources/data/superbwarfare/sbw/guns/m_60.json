@@ -7,6 +7,7 @@
   "RecoilY": 0.014,
   "Damage": 10,
   "Headshot": 2,
+  "ProjectileMass": 0.0095,
   "Velocity": 19,
   "Magazine": [50, 100, 200],
   "Weight": 8,

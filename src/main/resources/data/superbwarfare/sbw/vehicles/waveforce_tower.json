@@ -61,6 +61,7 @@
         "ImpactGlow": { "Size": 2.2 }
       },
       "RPM": 20,
+      "ProjectileMass": 0,
       "Velocity": 6000000000,
       "Gravity": 0,
       "Damage": 350,

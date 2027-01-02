@@ -153,6 +153,7 @@
       "Projectile": "superbwarfare:small_cannon_shell",
       "DefaultZoom": 3,
       "RPM": 300,
+      "ProjectileMass": 0.1,
       "Velocity": 18,
       "Damage": 45,
       "ExplosionDamage": 6,
@@ -180,6 +181,7 @@
           "Ammo": "superbwarfare:small_shell_he",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_20mm_he.png",
+            "ProjectileMass": 0.102,
             "Velocity": 15,
             "Damage": 13,
             "ExplosionDamage": 14,
@@ -192,6 +194,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_20mm_gs.png",
             "Spread": 3,
+            "ProjectileMass": 0.00667,
             "Velocity": 10,
             "Damage": 8,
             "ProjectileAmount": 12,
@@ -227,6 +230,7 @@
       "RPM": 600,
       "Damage": 9.5,
       "BypassesArmor": 0.3,
+      "ProjectileMass": 0.0095,
       "Velocity": 30,
       "RecoilForce": 0.1,
       "HeatPerShoot": 2.05,

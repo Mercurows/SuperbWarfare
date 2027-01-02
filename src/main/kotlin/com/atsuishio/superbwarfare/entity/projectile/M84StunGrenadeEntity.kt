@@ -40,9 +40,10 @@ class M84StunGrenadeEntity(type: EntityType<out M84StunGrenadeEntity>, level: Le
     override fun onHitEntity(result: EntityHitResult) {
         val target = result.entity
         if (target === owner) return
-        val damage = ProjectileConfig.FLASHBANG_HIT_DAMAGE.get().toFloat()
-        if (!level().isClientSide && damage > 0f && hitTargets.add(target.uuid)) {
-            target.forceHurt(ModDamageTypes.causeProjectileHitDamage(level().registryAccess(), this, owner), damage)
+        if (!level().isClientSide && hitTargets.add(target.uuid)) {
+            applyVehicleImpact(result)
+            val damage = ProjectileConfig.FLASHBANG_HIT_DAMAGE.get().toFloat()
+            if (damage > 0f) target.forceHurt(ModDamageTypes.causeProjectileHitDamage(level().registryAccess(), this, owner), damage)
         }
         bounce(Direction.getNearest(deltaMovement.x, deltaMovement.y, deltaMovement.z).opposite)
     }

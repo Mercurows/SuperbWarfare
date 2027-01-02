@@ -41,7 +41,10 @@ open class FoodRainAtomBombEntity(type: EntityType<out FoodRainAtomBombEntity>, 
 
     override fun afterHitBlock(result: BlockHitResult) = causeExplode(result.location)
 
-    override fun onHitEntity(result: EntityHitResult) = causeExplode(result.location)
+    override fun onHitEntity(result: EntityHitResult) {
+        applyVehicleImpact(result)
+        causeExplode(result.location)
+    }
 
     override fun afterHitEntity(result: EntityHitResult) = causeExplode(result.location)
 

@@ -237,6 +237,7 @@ open class CannonShellEntity(type: EntityType<out CannonShellEntity>, level: Lev
                             target.invulnerableTime = 0
                         }
                         if (target is VehicleEntity) {
+                            applyVehicleImpact(target, rayTraceResultEntity.hitVec ?: target.boundingBox.center, deltaMovement.scale(resistance))
                             causeExplode(target.boundingBox.center)
                             this.discard()
                             return

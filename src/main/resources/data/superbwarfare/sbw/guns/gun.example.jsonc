@@ -28,6 +28,8 @@
   "Headshot": 1.5,
   // Projectile velocity
   "Velocity": 0,
+  // Mass in kg per projectile or pellet. Omit for type defaults, use 0 to disable direct impact impulse.
+  "ProjectileMass": 0.01,
   // Magazine, set this to zero to make guns use backpack ammo directly
   "Magazine": 0,
   // Melee damage, when this is greater than zero, you can perform melee attacks by pressing V

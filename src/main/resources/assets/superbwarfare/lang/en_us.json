@@ -1194,6 +1194,7 @@
   "commands.superbwarfare.tdm.remove.single": "Disabled Death Match Mode for %s",
   "commands.superbwarfare.tdm.remove.multiple": "Disabled Death Match Mode for %s entities",
   "commands.superbwarfare.config.enabled": "Enabled config %1$s",
+  "commands.superbwarfare.config.explosion_impulse_multiplier": "Vehicle explosion impulse multiplier is %1$s",
   "commands.superbwarfare.config.disabled": "Disabled config %1$s",
   "commands.superbwarfare.ride.fail.passenger": "The selected passenger must be a living entity",
   "commands.superbwarfare.ride.fail.vehicle": "The selected vehicle must be a Superb Warfare vehicle entity",

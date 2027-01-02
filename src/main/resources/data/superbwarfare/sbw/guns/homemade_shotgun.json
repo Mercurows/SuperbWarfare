@@ -6,6 +6,7 @@
   "RecoilY": 0.026,
   "Damage": 5,
   "Headshot": 1.5,
+  "ProjectileMass": 0.0027,
   "Velocity": 9,
   "Magazine": 2,
   "ZoomSpreadRate": 0.75,

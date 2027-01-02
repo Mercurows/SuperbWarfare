@@ -169,6 +169,7 @@
       "ShellType": "AA",
       "DefaultZoom": 3,
       "RPM": 1200,
+      "ProjectileMass": 0.185,
       "Velocity": 23,
       "Gravity": 0.03,
       "Damage": 20,
@@ -207,6 +208,7 @@
       "RPM": 30,
       "ExplosionDamage": 90,
       "ExplosionRadius": 6,
+      "ProjectileMass": 10.1,
       "Velocity": 3,
       "NoHitTicks": 3,
       "SeekWeaponInfo": {

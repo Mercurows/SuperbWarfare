@@ -110,6 +110,9 @@ class GunProp<T, R>(
         val VELOCITY = plainProp(DefaultGunData::velocity)
 
         @JvmField
+        val PROJECTILE_MASS = plainProp(DefaultGunData::projectileMass)
+
+        @JvmField
         val MELEE_DAMAGE = plainProp(DefaultGunData::meleeDamage)
 
         @JvmField

@@ -37,6 +37,7 @@
       "Damage": 60,
       "ExplosionDamage": 100,
       "ExplosionRadius": 8,
+      "ProjectileMass": 1.5,
       "Velocity": 10,
       "Gravity": 0.13,
       "Spread": 0.5,

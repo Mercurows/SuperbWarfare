@@ -102,6 +102,7 @@
       "ProjectileLife": 60,
       "DefaultZoom": 2,
       "RPM": 1200,
+      "ProjectileMass": 0.425,
       "Velocity": 24,
       "Damage": 35,
       "ExplosionDamage": 10,
@@ -141,6 +142,7 @@
       "ExplosionRadius": 5,
       "Gravity": 0.001,
       "ProjectileLife": 60,
+      "ProjectileMass": 10,
       "Velocity": 11,
       "ShootPos": {
         "Positions": [
@@ -180,6 +182,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/mk_84.png",
             "Name": "weapon.superbwarfare.mk_84_bomb",
+            "ProjectileMass": 907,
             "Projectile": "superbwarfare:mk_84",
             "ShootPos": {
               "Positions": [
@@ -216,6 +219,7 @@
       "ExplosionDamage": 650,
       "ExplosionRadius": 22,
       "AddShooterDeltaMovement": true,
+      "ProjectileMass": 227,
       "Velocity": 0.95,
       "ShootPos": {
         "Positions": [
@@ -262,6 +266,7 @@
       "ExplosionDamage": 180,
       "ExplosionRadius": 12,
       "AddShooterDeltaMovement": true,
+      "ProjectileMass": 210,
       "Velocity": 1.05,
       "ProjectileLife": 3600,
       "NoHitTicks": 3,

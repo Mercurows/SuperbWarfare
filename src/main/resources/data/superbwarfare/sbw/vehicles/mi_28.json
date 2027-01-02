@@ -91,6 +91,7 @@
       "Projectile": "superbwarfare:small_cannon_shell",
       "DefaultZoom": 3,
       "RPM": 450,
+      "ProjectileMass": 0.4,
       "Velocity": 18,
       "Damage": 65,
       "ExplosionDamage": 8,
@@ -118,6 +119,7 @@
           "Ammo": "superbwarfare:small_shell_he",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_he.png",
+            "ProjectileMass": 0.39,
             "Velocity": 15,
             "Damage": 15,
             "ExplosionDamage": 18,
@@ -148,6 +150,7 @@
       "ExplosionDamage": 42,
       "ExplosionRadius": 6,
       "Gravity": 0.02,
+      "ProjectileMass": 11.3,
       "Velocity": 9,
       "ProjectileLife": 60,
       "ShootPos": {
@@ -180,6 +183,7 @@
       "Damage": 650,
       "ExplosionDamage": 80,
       "ExplosionRadius": 8,
+      "ProjectileMass": 42,
       "Velocity": 3,
       "NoHitTicks": 3,
       "CrosshairColor": "0xFFC700",
@@ -273,6 +277,7 @@
       "ExplosionRadius": 12,
       "ProjectileLife": 3600,
       "NoHitTicks": 3,
+      "ProjectileMass": 105,
       "Velocity": 3,
       "SeekWeaponInfo": {
         "SeekDirection": "Barrel:main",
@@ -329,6 +334,7 @@
       "Damage": 260,
       "ExplosionDamage": 90,
       "ExplosionRadius": 6,
+      "ProjectileMass": 10.5,
       "Velocity": 3,
       "NoHitTicks": 3,
       "SeekWeaponInfo": {

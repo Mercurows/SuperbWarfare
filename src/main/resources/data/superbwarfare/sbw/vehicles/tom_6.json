@@ -46,6 +46,7 @@
       "Projectile": "superbwarfare:melon_bomb",
       "AmmoType": "minecraft:melon",
       "Magazine": 1,
+      "ProjectileMass": 5,
       "Velocity": 1,
       "AddShooterDeltaMovement": true,
       "AutoReload": false,

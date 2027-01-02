@@ -6,6 +6,7 @@
   "Headshot": 2,
   "ExplosionDamage": 45,
   "Projectile": "superbwarfare:super_star_projectile",
+  "ProjectileMass": 0.1,
   "Velocity": 3,
   "Magazine": 300,
   "Weight": 20,

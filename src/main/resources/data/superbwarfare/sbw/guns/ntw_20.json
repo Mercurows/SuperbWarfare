@@ -9,6 +9,7 @@
   "Headshot": 3,
   "RPM": 120,
   "ZoomReload": false,
+  "ProjectileMass": 0.13,
   "Velocity": 26,
   "Magazine": [3, 6, 9],
   "MeleeDamage": 5,

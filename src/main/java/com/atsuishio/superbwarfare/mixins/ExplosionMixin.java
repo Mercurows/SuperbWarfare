@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.mixins;
 
 import com.atsuishio.superbwarfare.entity.mixin.ExplosionAccess;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.Explosion;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,6 +18,15 @@ public abstract class ExplosionMixin implements ExplosionAccess {
     @Shadow
     @Final
     private float radius;
+
+    @Shadow @Final
+    private DamageSource damageSource;
+
+    @Unique
+    @Override
+    public DamageSource superbwarfare$getDamageSource() {
+        return this.damageSource;
+    }
 
     @Unique
     @Override

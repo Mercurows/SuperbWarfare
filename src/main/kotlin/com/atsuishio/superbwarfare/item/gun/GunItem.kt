@@ -1207,6 +1207,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
                     entity.load(tag)
                 }
             }
+            data.get(GunProp.PROJECTILE_MASS)?.let { entity.projectileMassKg = it }
             entityHolder.set(entity)
         }
 

@@ -265,6 +265,7 @@
       "DefaultZoom": 3,
       "Magazine": 1,
       "EmptyReloadTime": 70,
+      "ProjectileMass": 12,
       "Velocity": 35,
       "ApDurability": 300,
       "Damage": 1500,
@@ -284,6 +285,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/he_shell.png",
             "ShellType": "HE",
+            "ProjectileMass": 32,
             "Velocity": 30,
             "Damage": 750,
             "ExplosionDamage": 200,
@@ -301,6 +303,7 @@
             "ExplosionDamage": 0,
             "ExplosionRadius": 0,
             "ProjectileAmount": 48,
+            "ProjectileMass": 0.20833,
             "Velocity": 18,
             "Name": "weapon.superbwarfare.cannon_gs"
           }
@@ -343,6 +346,7 @@
       "RPM": 450,
       "Damage": 40,
       "BypassesArmor": 0.6,
+      "ProjectileMass": 0.0458,
       "Velocity": 22,
       "RecoilForce": 0.05,
       "HeatPerShoot": 2.4,
@@ -379,6 +383,7 @@
       "ProjectileLife": 40,
       "DefaultZoom": 3,
       "RPM": 300,
+      "ProjectileMass": 0.39,
       "Velocity": 15,
       "Damage": 60,
       "ExplosionDamage": 6,
@@ -405,6 +410,7 @@
           "Ammo": "superbwarfare:small_shell_he",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_he.png",
+            "ProjectileMass": 0.39,
             "Velocity": 13,
             "Damage": 25,
             "ExplosionDamage": 18,
@@ -417,6 +423,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_gs.png",
             "Spread": 3,
+            "ProjectileMass": 0.0195,
             "Velocity": 9,
             "Damage": 10,
             "ProjectileAmount": 16,
@@ -456,6 +463,7 @@
       "RPM": 600,
       "ExplosionDamage": 150,
       "ExplosionRadius": 5,
+      "ProjectileMass": 3,
       "Velocity": 2,
       "ShootPos": {
         "Positions": [
@@ -550,6 +558,7 @@
         "GlowScale": 3
       },
       "RPM": 60,
+      "ProjectileMass": 0,
       "Velocity": 6000000000,
       "Gravity": 0,
       "Damage": 7.5,

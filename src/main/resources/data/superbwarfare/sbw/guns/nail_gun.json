@@ -4,6 +4,7 @@
   "RecoilY": 0.018,
   "Damage": 9,
   "Headshot": 1.5,
+  "ProjectileMass": 0.005,
   "Velocity": 15,
   "Magazine": [15, 25, 40],
   "Weight": 3.2,

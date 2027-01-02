@@ -292,6 +292,7 @@
       "AvailableFireModes": "Auto",
       "DefaultZoom": 3,
       "RPM": 600,
+      "ProjectileMass": 0.4,
       "Velocity": 18,
       "Damage": 45,
       "ExplosionDamage": 8,
@@ -320,6 +321,7 @@
           "Ammo": "superbwarfare:small_shell_he",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_he.png",
+            "ProjectileMass": 0.39,
             "Velocity": 15,
             "Damage": 12,
             "ExplosionDamage": 14,
@@ -332,6 +334,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_30mm_gs.png",
             "Spread": 3,
+            "ProjectileMass": 0.02667,
             "Velocity": 10,
             "Damage": 7,
             "ProjectileAmount": 12,
@@ -368,6 +371,7 @@
       "RPM": 600,
       "Damage": 9.5,
       "BypassesArmor": 0.3,
+      "ProjectileMass": 0.0095,
       "Velocity": 30,
       "RecoilForce": 0.05,
       "Spread": 0.5,
@@ -405,6 +409,7 @@
       "Damage": 600,
       "ExplosionDamage": 60,
       "ExplosionRadius": 8,
+      "ProjectileMass": 14.5,
       "Velocity": 3,
       "RecoilForce": 0.05,
       "ShootPos": {
@@ -433,6 +438,7 @@
       "Damage": 9.5,
       "Spread": 0.5,
       "BypassesArmor": 0.3,
+      "ProjectileMass": 0.0095,
       "Velocity": 30,
       "Crosshair": "@VehicleCommonGun",
       "CrosshairColor": "0xFFC700",
