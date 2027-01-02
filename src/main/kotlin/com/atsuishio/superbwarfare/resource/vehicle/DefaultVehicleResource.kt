@@ -4,11 +4,11 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.data.IDBasedData
 import com.atsuishio.superbwarfare.data.SingleOrList
 import com.atsuishio.superbwarfare.resource.SponsorInfo
+import com.atsuishio.superbwarfare.script.RenderScriptSource
 import com.atsuishio.superbwarfare.script.ScriptMath
 import com.atsuishio.superbwarfare.script.VehicleRenderProxy
 import com.atsuishio.superbwarfare.script.VehicleScriptManager
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
-import com.atsuishio.superbwarfare.tools.mc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -82,20 +82,16 @@ class DefaultVehicleResource : IDBasedData<DefaultVehicleResource> {
         if (this.script == null || scriptAttempted) return null
         scriptAttempted = true
         return try {
-            val resource = mc.resourceManager.getResource(script)
-            if (resource.isEmpty) return null
-
-            val source = resource.get().openAsReader().use { it.readText().trim() }
+            val source = RenderScriptSource.VEHICLE.read(script) ?: return null
             Context.enter().use { cx ->
                 if (!cx.stringIsCompilableUnit(source)) {
-                    Mod.LOGGER.error(MARKER, "Failed to compile script: $source")
+                    Mod.LOGGER.error(MARKER, "Failed to compile script: $script")
                     return null
                 }
 
                 val script = cx.compileString(source, script.toString(), 1, null)
 
-                val scope = cx.newObject(VehicleScriptManager.SHARED_SCOPE)
-                scope.parentScope = VehicleScriptManager.SHARED_SCOPE
+                val scope = cx.initSafeStandardObjects()
 
                 ScriptableObject.putProperty(scope, "JsMath", ScriptMath)
                 ScriptableObject.putProperty(scope, "VehicleRender", VehicleRenderProxy)

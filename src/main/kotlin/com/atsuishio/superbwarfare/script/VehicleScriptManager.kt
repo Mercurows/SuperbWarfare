@@ -7,13 +7,10 @@ import net.minecraft.client.renderer.MultiBufferSource
 import org.mozillaa.javascript.Context
 import org.mozillaa.javascript.Script
 import org.mozillaa.javascript.Scriptable
-import org.mozillaa.javascript.ScriptableObject
 
 typealias JSFunction = org.mozillaa.javascript.Function
 
 object VehicleScriptManager {
-    val SHARED_SCOPE: ScriptableObject = Context.enter().use { it.initStandardObjects() }
-
     class ScriptFunction(val script: Script, val scope: Scriptable) {
         val lightCallback = scope.get("updateVehicleLights", scope) as? JSFunction
         private var lightFailures = 0
