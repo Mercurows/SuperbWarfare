@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.entity.projectile
 
+import com.atsuishio.superbwarfare.Mod.Companion.LOGGER
 import com.atsuishio.superbwarfare.Mod.Companion.loc
 import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.entity.vehicle.damage.DamageModifier.Companion.createDefaultModifier
@@ -94,29 +95,23 @@ open class Blu43Entity : Entity, OwnableEntity {
             this.entityData.set(LAST_ATTACKER_UUID, compound.getString("LastAttacker"))
         }
 
-        var uuid: UUID?
-        if (compound.hasUUID("Owner")) {
-            uuid = compound.getUUID("Owner")
-        } else {
-            val s = compound.getString("Owner")
-            val server = this.server
-
-            uuid = if (server == null) {
-                try {
-                    UUID.fromString(s)
-                } catch (_: Exception) {
-                    null
-                }
+        if (!compound.contains("Owner")) return
+        try {
+            val ownerId = if (compound.hasUUID("Owner")) {
+                compound.getUUID("Owner")
             } else {
-                OldUsersConverter.convertMobOwnerIfNecessary(server, s)
+                val legacy = compound.getString("Owner")
+                val server = this.server
+                if (server == null) UUID.fromString(legacy)
+                else OldUsersConverter.convertMobOwnerIfNecessary(server, legacy)
             }
-        }
-
-        if (uuid != null) {
-            try {
-                this.setOwnerUUID(uuid)
-            } catch (_: Throwable) {
+            if (ownerId == null) {
+                LOGGER.warn("Cannot resolve saved owner of BLU-43 entity {}", uuid)
+            } else {
+                setOwnerUUID(ownerId)
             }
+        } catch (e: Exception) {
+            LOGGER.warn("Cannot restore owner UUID of BLU-43 entity {}", uuid, e)
         }
     }
 
