@@ -57,6 +57,7 @@ open class DecoyGrenadeEntity(type: EntityType<out DecoyGrenadeEntity>, level: L
     override fun onHitEntity(result: EntityHitResult) {
         if (settled || result.entity === owner) return
         if (!level().isClientSide && hitTargets.add(result.entity.uuid)) {
+            applyVehicleImpact(result)
             val damage = ProjectileConfig.DECOY_GRENADE_HIT_DAMAGE.get().toFloat()
             if (damage > 0f) result.entity.forceHurt(ModDamageTypes.causeProjectileHitDamage(level().registryAccess(), this, owner), damage)
         }

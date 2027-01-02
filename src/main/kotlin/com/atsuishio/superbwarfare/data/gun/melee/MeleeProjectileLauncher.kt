@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.projectile.IBulletProperties
 import com.atsuishio.superbwarfare.entity.projectile.SwordWaveEntity
+import com.atsuishio.superbwarfare.entity.projectile.projectileMassKg
 import com.atsuishio.superbwarfare.perk.Perk
 import net.minecraft.resources.ResourceLocation
 import net.minecraft.server.level.ServerPlayer
@@ -30,6 +31,7 @@ open class MeleeProjectileLauncher internal constructor(
         if (entity !is Projectile || entity !is IBulletProperties) return false
 
         entity.owner = player
+        data.get(GunProp.PROJECTILE_MASS)?.let { entity.projectileMassKg = it }
         entity.setDamage(damage)
         entity.setLife(lifeTicks)
         data.perk.get(Perk.Type.AMMO)?.ammoRgb?.let(entity::setRGB)

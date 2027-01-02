@@ -99,6 +99,7 @@
       "Projectile": "superbwarfare:projectile",
       "DefaultZoom": 2,
       "RPM": 1200,
+      "ProjectileMass": 0.0128,
       "Velocity": 25,
       "Damage": 15,
       "BypassesArmor": 0.8,
@@ -160,6 +161,7 @@
       "ExplosionDamage": 700,
       "ExplosionRadius": 24,
       "AddShooterDeltaMovement": true,
+      "ProjectileMass": 250,
       "Velocity": 0.98,
       "CameraPos": {
         "ZoomPosition": "driver_boom_camera",
@@ -208,6 +210,7 @@
       "ExplosionDamage": 160,
       "ExplosionRadius": 10,
       "AddShooterDeltaMovement": true,
+      "ProjectileMass": 50,
       "Velocity": 0.98,
       "CameraPos": {
         "ZoomPosition": "driver_boom_camera",

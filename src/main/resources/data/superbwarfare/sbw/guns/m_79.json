@@ -7,6 +7,7 @@
   "ExplosionDamage": 80,
   "ExplosionRadius": 5,
   "Headshot": 2,
+  "ProjectileMass": 0.18,
   "Velocity": 3.75,
   "Magazine": 1,
   "Weight": 4,
@@ -54,6 +55,7 @@
       "ProjectileBone": "smoke_head",
       "Projectile": "superbwarfare:smoke_gun_grenade",
       "Override": {
+        "ProjectileMass": 0.2,
         "Damage": 20,
         "ExplosionDamage": 0,
         "ExplosionRadius": 0

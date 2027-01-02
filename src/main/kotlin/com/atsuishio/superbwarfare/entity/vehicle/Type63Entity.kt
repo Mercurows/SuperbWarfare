@@ -2,6 +2,7 @@ package com.atsuishio.superbwarfare.entity.vehicle
 
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.entity.projectile.MediumRocketEntity
+import com.atsuishio.superbwarfare.entity.projectile.projectileMassKg
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.calculateAngle
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleVecUtils.getSubmergedHeight
@@ -340,6 +341,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         )
         entityToSpawn.durability(gunData.get(GunProp.AP_DURABILITY))
         entityToSpawn.setCustomGravity(shootGravity)
+        gunData.get(GunProp.PROJECTILE_MASS)?.let { entityToSpawn.projectileMassKg = it }
         entityToSpawn.owner = player
         entityToSpawn.sourceVehicleId = uuid
 

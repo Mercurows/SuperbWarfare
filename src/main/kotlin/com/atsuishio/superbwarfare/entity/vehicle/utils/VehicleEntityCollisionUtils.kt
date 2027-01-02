@@ -44,10 +44,14 @@ object VehicleEntityCollisionUtils {
     internal fun nearby(entity: Entity, area: AABB): List<VehicleEntity> {
         val level = entity.level()
         val found = level.getEntitiesOfClass(VehicleEntity::class.java, area.inflate(2.0))
-        for ((vehicle, bounds) in largeDecks.get()) {
-            if (vehicle.level() === level && !vehicle.isRemoved && bounds.intersects(area) && vehicle !in found) found.add(vehicle)
-        }
+        forEachLargeVehicle(level, area) { if (it !in found) found.add(it) }
         return found
+    }
+
+    internal fun forEachLargeVehicle(level: net.minecraft.world.level.Level, area: AABB, visit: (VehicleEntity) -> Unit) {
+        for ((vehicle, bounds) in largeDecks.get()) {
+            if (vehicle.level() === level && !vehicle.isRemoved && bounds.intersects(area)) visit(vehicle)
+        }
     }
 
     /**

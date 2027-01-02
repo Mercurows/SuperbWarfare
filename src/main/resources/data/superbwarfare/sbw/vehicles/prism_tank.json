@@ -169,6 +169,7 @@
       "Range": 512,
       "DefaultZoom": 3,
       "RPM": 30,
+      "ProjectileMass": 0,
       "Velocity": 6000000000,
       "Damage": 350,
       "ExplosionDamage": 72,

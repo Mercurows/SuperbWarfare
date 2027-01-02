@@ -118,6 +118,7 @@
   "KeepChunkLoaded": false,
   "Weapons": {
     "Main": {
+      "ProjectileMass": 18.8,
       "Velocity": 10,
       "Gravity": 0.05,
       "Spread": 0.5,

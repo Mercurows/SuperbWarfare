@@ -54,6 +54,7 @@ fun DefaultGunData.withOverrides(diff: Map<out Prop<*, *, *, *, *>, Any?>): Defa
         damage = num(GunProp.DAMAGE, damage),
         headshot = num(GunProp.HEADSHOT, headshot),
         velocity = num(GunProp.VELOCITY, velocity),
+        projectileMass = (diff.getOrDefault(GunProp.PROJECTILE_MASS, projectileMass) as? Number)?.toDouble(),
         meleeDuration = int(GunProp.MELEE_DURATION, meleeDuration),
         meleeAngle = int(GunProp.MELEE_ANGLE, meleeAngle),
         meleeDamage = num(GunProp.MELEE_DAMAGE, meleeDamage),

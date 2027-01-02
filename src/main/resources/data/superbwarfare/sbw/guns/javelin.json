@@ -10,6 +10,7 @@
   "ExplosionDamage": 120,
   "ExplosionRadius": 9,
   "RPM": 120,
+  "ProjectileMass": 11.8,
   "Velocity": 3,
   "Headshot": 2.0,
   "ZoomReload": false,

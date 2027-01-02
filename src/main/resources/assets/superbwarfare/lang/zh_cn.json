@@ -1194,6 +1194,7 @@
   "commands.superbwarfare.tdm.remove.single": "已为%s禁用死亡竞赛模式",
   "commands.superbwarfare.tdm.remove.multiple": "已为%s个实体禁用死亡竞赛模式",
   "commands.superbwarfare.config.enabled": "配置项%1$s已启用",
+  "commands.superbwarfare.config.explosion_impulse_multiplier": "载具爆炸冲量倍率为 %1$s 倍",
   "commands.superbwarfare.config.disabled": "配置项%1$s已禁用",
   "commands.superbwarfare.ride.fail.passenger": "所选的乘客必须是生物",
   "commands.superbwarfare.ride.fail.vehicle": "所选的载具必须是卓越前线的载具实体",

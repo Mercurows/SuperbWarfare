@@ -4,6 +4,7 @@
   "RecoilY": 0,
   "Weight": 3,
   "DrawTime": 10,
+  "ProjectileMass": 0,
   "Projectile": {
     "Type": "@empty",
     "Data": {

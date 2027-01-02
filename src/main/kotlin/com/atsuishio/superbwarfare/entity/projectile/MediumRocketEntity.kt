@@ -269,6 +269,7 @@ open class MediumRocketEntity : FastThrowableProjectile, BasicGeoProjectileEntit
                             target.invulnerableTime = 0
                         }
                         if (target is VehicleEntity) {
+                            applyVehicleImpact(target, rayTraceResultEntity.hitVec ?: target.boundingBox.center, deltaMovement.scale(resistance))
                             causeExplode(target.boundingBox.center)
                             this.discard()
                             return

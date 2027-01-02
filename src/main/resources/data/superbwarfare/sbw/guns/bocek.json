@@ -7,6 +7,7 @@
   "DrawTime": 10,
   "ZoomTime": 10,
   "BypassesArmor": 0.25,
+  "ProjectileMass": 0.026,
   "Velocity": 24,
   "RPM": 200,
   "DefaultFireMode": "Charge",

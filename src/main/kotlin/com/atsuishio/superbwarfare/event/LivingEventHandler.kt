@@ -17,6 +17,7 @@ import com.atsuishio.superbwarfare.entity.mixin.ExplosionAccess
 import com.atsuishio.superbwarfare.entity.mixin.ICustomKnockback
 import com.atsuishio.superbwarfare.entity.projectile.PerkAwareProjectile
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleEntityCollisionUtils
 import com.atsuishio.superbwarfare.entity.vehicle.fastrope.FastRopeEntity
 import com.atsuishio.superbwarfare.entity.vehicle.remote.RemoteControl
 import com.atsuishio.superbwarfare.init.*
@@ -27,6 +28,8 @@ import com.atsuishio.superbwarfare.network.message.receive.DrawClientMessage
 import com.atsuishio.superbwarfare.network.message.receive.LivingGunKillMessage
 import com.atsuishio.superbwarfare.perk.MeleeAttackContext
 import com.atsuishio.superbwarfare.perk.Perk
+import com.atsuishio.superbwarfare.physics.VehiclePhysics
+import com.atsuishio.superbwarfare.physics.blastStrength
 import com.atsuishio.superbwarfare.resource.gun.GunResource
 import com.atsuishio.superbwarfare.tools.*
 import net.minecraft.network.chat.Component
@@ -46,7 +49,7 @@ import net.minecraft.world.entity.item.ItemEntity
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.projectile.Projectile
 import net.minecraft.world.item.ItemStack
-import net.minecraft.world.level.Explosion
+import net.minecraft.world.phys.AABB
 import net.minecraftforge.event.entity.living.*
 import net.minecraftforge.event.entity.player.EntityItemPickupEvent
 import net.minecraftforge.event.entity.player.PlayerInteractEvent
@@ -57,7 +60,6 @@ import net.minecraftforge.eventbus.api.SubscribeEvent
 import net.minecraftforge.fml.common.Mod
 import java.util.*
 import kotlin.math.pow
-import kotlin.math.sqrt
 
 @Mod.EventBusSubscriber
 object LivingEventHandler {
@@ -805,54 +807,51 @@ object LivingEventHandler {
         }
     }
 
-    /**
-     * 取消原版爆炸对载具的影响，改为单独计算
-     * Code based on YWZJ-Vehicle
-     */
+    private fun explosionReach(event: ExplosionEvent.Detonate): Double =
+        2.0 * (event.explosion as ExplosionAccess).`superbwarfare$getRadius`()
+
+    /** 补入原点所在区段没有被原版查到的大型载具，后续事件监听器仍可移除目标。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    fun includeLargeVehicles(event: ExplosionEvent.Detonate) {
+        if (event.level.isClientSide) return
+        val reach = explosionReach(event)
+        if (!reach.isFinite() || reach <= 0.0) return
+        val explosion = event.explosion
+        val area = AABB.ofSize(explosion.position, reach * 2, reach * 2, reach * 2)
+        VehicleEntityCollisionUtils.forEachLargeVehicle(event.level, area) { vehicle ->
+            if (vehicle !== explosion.directSourceEntity && !vehicle.isSpectator && vehicle !in event.affectedEntities) {
+                event.affectedEntities.add(vehicle)
+            }
+        }
+    }
+
+    /** 载具伤害和冲量共用碰撞箱表面采样，移出原版列表以免重复结算。 */
     @SubscribeEvent
     fun onExplosionDetonate(event: ExplosionEvent.Detonate) {
         val explosion = event.explosion
         val iterator = event.affectedEntities.iterator()
-        val isCustom = explosion is CustomExplosion
+        val custom = explosion as? CustomExplosion
+        val explosionPos = explosion.position
+        // 原版和 CustomExplosion 的实体作用距离均为标称半径的两倍。
+        val reach = explosionReach(event)
+        val peakDamage = custom?.damage?.toDouble() ?: (7.0 * reach)
+        val strength = blastStrength(reach, peakDamage, 1.0)
 
         while (iterator.hasNext()) {
             val entity = iterator.next() as? VehicleEntity ?: continue
 
             iterator.remove()
-            val explosionPos = explosion.position
-            val explosionRadius = if (isCustom) explosion.radius * 2.0F
-            else (explosion as ExplosionAccess).`superbwarfare$getRadius`() * 2.0F
-
-            if (!entity.ignoreExplosion()) {
-                val distanceRatio = sqrt(entity.distanceToSqr(explosionPos)) / explosionRadius
-                if (distanceRatio <= 1.0) {
-                    val dx = entity.x - explosionPos.x
-                    val dy = entity.eyeY - explosionPos.y
-                    val dz = entity.z - explosionPos.z
-                    val distance = sqrt(dx * dx + dy * dy + dz * dz)
-                    if (distance != 0.0) {
-                        val visibilityFactor = if (!entity.enableAABB())
-                            CustomExplosion.getSeenPercentOptimized(entity.level(), explosionPos, entity)
-                        else
-                            Explosion.getSeenPercent(explosionPos, entity)
-                        val impactStrength = (1.0 - distanceRatio) * visibilityFactor
-                        val damage =
-                            if (isCustom) (impactStrength * impactStrength + impactStrength) / 2.0 * explosion.damage
-                            else (impactStrength * impactStrength + impactStrength) / 2.0 * 7.0 * explosionRadius + 1.0
-
-                        val amount = damage.toFloat()
-                        if (isCustom) {
-                            explosion.applyDamageWithPerks(entity, amount) {
-                                entity.hurt(
-                                    explosion.damageSource,
-                                    amount
-                                )
-                            }
-                        } else {
-                            entity.hurt(explosion.damageSource, amount)
-                        }
-                    }
+            if (entity.level().isClientSide || entity.ignoreExplosion() || !reach.isFinite() || reach <= 0.0) continue
+            val exposure = VehiclePhysics.resolveBlast(entity, explosionPos, strength, reach)
+            if (exposure <= 0.0) continue
+            val damage = (exposure * exposure + exposure) * 0.5 * peakDamage
+            if (custom != null) {
+                val amount = damage.toFloat()
+                custom.applyDamageWithPerks(entity, amount) {
+                    entity.hurt(custom.damageSource, amount)
                 }
+            } else {
+                entity.hurt(explosion.damageSource, (damage + 1.0).toFloat())
             }
         }
     }

@@ -10,6 +10,7 @@
   "ExplosionDamage": 160,
   "ExplosionRadius": 5,
   "Headshot": 2,
+  "ProjectileMass": 15,
   "Velocity": 10,
   "Magazine": 2,
   "Weight": 10,

@@ -839,6 +839,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
         var entity = result.entity ?: return
 
         if (postEvent(HitEntity(this.owner, this, result))) return
+        applyVehicleImpact(result)
 
         if (entity is PartEntity<*>) {
             entity = entity.getParent()

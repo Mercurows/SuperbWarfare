@@ -214,6 +214,7 @@
       "DefaultZoom": 3,
       "Magazine": 1,
       "EmptyReloadTime": 100,
+      "ProjectileMass": 7.1,
       "Velocity": 20,
       "ProjectileLife": 50,
       "Gravity": 0.03,
@@ -234,6 +235,7 @@
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/he_shell.png",
             "ShellType": "HE",
+            "ProjectileMass": 23,
             "Velocity": 17,
             "Damage": 250,
             "ExplosionDamage": 120,
@@ -251,6 +253,7 @@
             "ExplosionDamage": 0,
             "ExplosionRadius": 0,
             "ProjectileAmount": 36,
+            "ProjectileMass": 0.27778,
             "Velocity": 15,
             "Name": "weapon.superbwarfare.cannon_gs"
           }
@@ -290,6 +293,7 @@
       "RPM": 600,
       "Damage": 9.5,
       "BypassesArmor": 0.3,
+      "ProjectileMass": 0.0046,
       "Velocity": 30,
       "RecoilForce": 0.08,
       "Spread": 0.5,
@@ -326,6 +330,7 @@
       "RPM": 450,
       "Damage": 40,
       "BypassesArmor": 0.6,
+      "ProjectileMass": 0.0458,
       "Velocity": 25,
       "RecoilForce": 0.05,
       "HeatPerShoot": 2.4,

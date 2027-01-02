@@ -1,6 +1,7 @@
 package com.atsuishio.superbwarfare.entity.vehicle
 
 import com.atsuishio.superbwarfare.data.gun.GunProp
+import com.atsuishio.superbwarfare.entity.projectile.projectileMassKg
 import com.atsuishio.superbwarfare.entity.getValue
 import com.atsuishio.superbwarfare.entity.setValue
 import com.atsuishio.superbwarfare.entity.vehicle.base.ArtilleryEntity
@@ -275,6 +276,7 @@ open class MortarEntity(type: EntityType<MortarEntity>, level: Level) : Artiller
                     getProjectileSpread("Main")
                 )
                 entityToSpawn.setLife(gunData.get(GunProp.PROJECTILE_LIFE))
+                gunData.get(GunProp.PROJECTILE_MASS)?.let { entityToSpawn.projectileMassKg = it }
                 entityToSpawn.setNoHitTicks(gunData.get(GunProp.NO_HIT_TICKS))
                 entityToSpawn.setSafeTicks(gunData.get(GunProp.SAFE_TICKS))
                 level.addFreshEntity(entityToSpawn)

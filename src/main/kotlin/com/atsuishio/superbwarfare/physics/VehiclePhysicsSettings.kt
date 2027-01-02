@@ -34,6 +34,7 @@ data class VehiclePhysicsSettings(
     @SerialName("RecoilScale") val recoilScale: Double = 1000.0,
     /** 精简整车物理后坐力总倍率（1.0 = 标准预封装物理公式标定；0.0 = 关闭整车武器物理后坐；缺省时兼容 RecoilScale / 1000）。 */
     @SerialName("RecoilFactor") val recoilFactor: Double? = null,
+    /** 每单位爆炸强度施加的冲量（N·s），0 关闭爆炸冲量，保留爆炸伤害。 */
     @SerialName("ExplosionScale") val explosionScale: Double = 100.0,
     @SerialName("SuspensionTravelUp") val suspensionTravelUp: Float = 0.18f,
     @SerialName("SuspensionTravelDown") val suspensionTravelDown: Float = 0.24f,

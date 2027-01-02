@@ -8,6 +8,7 @@
   "Damage": 45,
   "Magazine": [5, 7, 10],
   "Headshot": 3,
+  "ProjectileMass": 0.0162,
   "Velocity": 30,
   "BoltActionTime": 22,
   "RPM": 120,

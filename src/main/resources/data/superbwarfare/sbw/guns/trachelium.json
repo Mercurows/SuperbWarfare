@@ -4,6 +4,7 @@
   "RecoilY": 0.032,
   "Damage": 18,
   "Headshot": 2.5,
+  "ProjectileMass": 0.0095,
   "Velocity": 14,
   "Magazine": 6,
   "Weight": 2,
@@ -26,6 +27,7 @@
         "Headshot": 2,
         "BypassesArmor": 0.25,
         "ProjectileAmount": 4,
+        "ProjectileMass": 0.0027,
         "Velocity": 10
       }
     }

@@ -537,6 +537,7 @@ open class C4Entity : Entity, OwnableEntity {
     protected fun onHitEntity(pResult: EntityHitResult) {
         val entity = pResult.entity
         if (tickCount < 2 || entity === this.vehicle || entity is C4Entity) return
+        applyVehicleImpact(pResult)
 
         // Save ray info before zeroing motion
         val rayStart = this.position().subtract(this.deltaMovement)

@@ -33,6 +33,7 @@
       "Legshot": 0.75
     }
   ],
+  "ProjectileMass": 0.0027,
   "Velocity": 10,
   "Magazine": 8,
   "ZoomSpreadRate": 0.75,

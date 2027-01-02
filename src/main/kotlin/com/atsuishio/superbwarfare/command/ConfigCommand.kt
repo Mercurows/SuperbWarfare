@@ -5,6 +5,7 @@ import com.atsuishio.superbwarfare.command.builder.boolArg
 import com.atsuishio.superbwarfare.command.builder.buildCommand
 import com.atsuishio.superbwarfare.config.ServerConfigSync
 import com.atsuishio.superbwarfare.config.server.*
+import com.mojang.brigadier.arguments.DoubleArgumentType
 import net.minecraft.network.chat.Component
 import net.minecraftforge.common.ForgeConfigSpec
 import kotlin.reflect.KProperty0
@@ -22,6 +23,23 @@ val CONFIG_COMMAND = buildCommand("config") {
     booleanConfig(ExplosionConfig::EXPLOSION_DESTROY)
     booleanConfig(ExplosionConfig::EXTRA_EXPLOSION_EFFECT)
     booleanConfig(ExplosionConfig::FRIENDLY_MINES)
+
+    "explosionImpulseMultiplier" {
+        requirePermission(2)
+        val config = ExplosionConfig.EXPLOSION_IMPULSE_MULTIPLIER
+        val message = "commands.superbwarfare.config.explosion_impulse_multiplier"
+        execute {
+            success(allowLogging = false) { Component.translatable(message, config.get()) }
+        }
+        arg("multiplier", DoubleArgumentType.doubleArg(0.0, ExplosionConfig.MAX_IMPULSE_MULTIPLIER)) {
+            execute {
+                val value = DoubleArgumentType.getDouble(this, "multiplier")
+                config.set(value)
+                config.save()
+                success { Component.translatable(message, value) }
+            }
+        }
+    }
 
     booleanConfig(ProjectileConfig::PROJECTILE_DESTROY_BLOCKS)
     booleanConfig(ProjectileConfig::PROJECTILE_CHUNK_LOADING)

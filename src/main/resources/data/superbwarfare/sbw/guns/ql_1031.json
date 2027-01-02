@@ -5,6 +5,7 @@
   "RecoilY": 0.018,
   "Damage": 9,
   "Headshot": 2,
+  "ProjectileMass": 0.006,
   "Velocity": 20,
   "Weight": 5.5,
   "DrawTime": 11,

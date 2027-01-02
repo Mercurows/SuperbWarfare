@@ -77,6 +77,8 @@ open class TaserBulletEntity(type: EntityType<out TaserBulletEntity>, level: Lev
             return
         }
 
+        applyVehicleImpact(result)
+
         if (owner is ServerPlayer) {
             owner.level()
                 .playSound(null, owner.blockPosition(), ModSounds.INDICATION.get(), SoundSource.VOICE, 1f, 1f)

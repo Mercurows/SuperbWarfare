@@ -4,6 +4,7 @@
   "RecoilY": 0,
   "MaxEnergy": 100000,
   "Damage": 3,
+  "ProjectileMass": 0,
   "Velocity": 1,
   "Weight": 3,
   "DrawTime": 10,

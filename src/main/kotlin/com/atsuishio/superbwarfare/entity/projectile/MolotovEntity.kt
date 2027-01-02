@@ -38,6 +38,7 @@ open class MolotovEntity(type: EntityType<out MolotovEntity>, level: Level) :
 
     override fun onHitEntity(result: EntityHitResult) {
         if (level().isClientSide || isRemoved || result.entity === owner) return
+        applyVehicleImpact(result)
         result.entity.forceHurt(
             ModDamageTypes.causeProjectileHitDamage(level().registryAccess(), this, owner), damageValue
         )

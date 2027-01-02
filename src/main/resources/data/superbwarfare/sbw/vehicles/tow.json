@@ -57,6 +57,7 @@
       "ExplosionDamage": 60,
       "ExplosionRadius": 8,
       "RPM": 8,
+      "ProjectileMass": 19,
       "Velocity": 3,
       "ShootShake": [6, 6, 14],
       "ShootPos": {

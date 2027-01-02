@@ -4,6 +4,7 @@
   "RecoilY": 0.063,
   "Damage": 35,
   "Headshot": 3,
+  "ProjectileMass": 0.0146,
   "Velocity": 25,
   "Magazine": 5,
   "BoltActionTime": 26,

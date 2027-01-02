@@ -113,6 +113,7 @@
       "DefaultZoom": 1.5,
       "Damage": 40,
       "BypassesArmor": 0.6,
+      "ProjectileMass": 0.0458,
       "Velocity": 25,
       "RecoilForce": 0.15,
       "HeatPerShoot": 2.4,

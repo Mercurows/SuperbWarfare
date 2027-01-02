@@ -13,6 +13,15 @@ object ExplosionConfig {
         define("explosion_destroy", true)
     }
 
+    const val MAX_IMPULSE_MULTIPLIER = 1000.0
+
+    @JvmField
+    val EXPLOSION_IMPULSE_MULTIPLIER = buildServerConfig {
+        comment("Global vehicle explosion impulse multiplier. 1 keeps the original strength, 0 disables impulse without changing damage.")
+        comment("全局载具爆炸冲量倍率，与载具的 Physics.ExplosionScale 相乘。1 保持原强度，0 关闭冲量，不影响爆炸伤害。")
+        defineInRange("explosion_impulse_multiplier", 1.0, 0.0, MAX_IMPULSE_MULTIPLIER)
+    }
+
     @JvmField
     val EXTRA_EXPLOSION_EFFECT = buildServerConfig {
         comment("Set true to enable extra explosion effect. For example, C4 and RPG will destroy blocks before explosion")

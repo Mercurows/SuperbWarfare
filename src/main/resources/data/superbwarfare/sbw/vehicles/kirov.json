@@ -75,6 +75,7 @@
       "ExplosionDamage": 2200,
       "ExplosionRadius": 42,
       "AddShooterDeltaMovement": true,
+      "ProjectileMass": 500,
       "Velocity": 1.0,
       "Projectile": "superbwarfare:bor_57",
       "CameraPos": {

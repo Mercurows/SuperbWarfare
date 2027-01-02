@@ -191,6 +191,7 @@
       "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_25mm_he.png",
       "DefaultZoom": 3,
       "RPM": 1200,
+      "ProjectileMass": 0.185,
       "Velocity": 18,
       "Damage": 25,
       "ExplosionDamage": 12,
@@ -210,6 +211,7 @@
           "Ammo": "superbwarfare:small_shell_ap",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_25mm_ap.png",
+            "ProjectileMass": 0.134,
             "Damage": 50,
             "ExplosionDamage": 12,
             "ExplosionRadius": 3,
@@ -243,6 +245,7 @@
       "RPM": 180,
       "Magazine": 12,
       "EmptyReloadTime": 40,
+      "ProjectileMass": 0.9,
       "Velocity": 16,
       "Damage": 60,
       "ExplosionDamage": 80,
@@ -266,6 +269,7 @@
           "Ammo": "superbwarfare:medium_shell_ap",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/cannon_40mm_ap.png",
+            "ProjectileMass": 0.87,
             "Damage": 180,
             "ExplosionDamage": 20,
             "ExplosionRadius": 3.6,
@@ -292,6 +296,7 @@
       "DefaultZoom": 3,
       "Magazine": 1,
       "EmptyReloadTime": 100,
+      "ProjectileMass": 15,
       "Velocity": 14,
       "ProjectileLife": 50,
       "ShellType": "HE",
@@ -322,6 +327,7 @@
           "Ammo": "superbwarfare:large_shell_ap",
           "Override": {
             "Icon": "superbwarfare:textures/overlay/vehicle/weapon/icons/ap_shell.png",
+            "ProjectileMass": 14.5,
             "Damage": 800,
             "ExplosionDamage": 100,
             "ExplosionRadius": 5,

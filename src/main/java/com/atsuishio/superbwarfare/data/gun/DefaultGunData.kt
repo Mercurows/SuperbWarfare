@@ -74,6 +74,9 @@ data class DefaultGunData(
     @JvmField
     @SerialName("Velocity")
     val velocity: Double = 0.0,
+    /** 单枚弹射物质量（kg），省略时按弹种取值，0 关闭直击冲量。 */
+    @SerialName("ProjectileMass")
+    val projectileMass: Double? = null,
     @SerialName("Magazine")
     val magazine: SingleOrList<Int> = SingleOrList(0),
     // 属于弹鼓的弹匣等级，这些等级使用弹鼓专属的换弹动画与 ActionSteps 时间线

@@ -42,6 +42,7 @@
     "StrikeHitTime": 1,
     "StrikeDamage": 50
   },
+  "ProjectileMass": 0.0032,
   "Velocity": 10,
   "Magazine": 6,
   "ZoomSpreadRate": 0.75,

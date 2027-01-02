@@ -4,6 +4,7 @@ import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.api.event.VehiclePhysicsEvent
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsModel
 import com.atsuishio.superbwarfare.api.physics.VehiclePhysicsRegistry
+import com.atsuishio.superbwarfare.config.server.ExplosionConfig
 import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.gun.GunProp
 import com.atsuishio.superbwarfare.data.vehicle.VehicleData
@@ -11,6 +12,7 @@ import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.entity.vehicle.TurretWreckEntity
 import com.atsuishio.superbwarfare.entity.vehicle.Type63Entity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleMotionUtils
 import com.atsuishio.superbwarfare.network.message.receive.VehiclePhysicsStateMessage
 import com.atsuishio.superbwarfare.network.message.send.AircraftAxes
 import com.atsuishio.superbwarfare.physics.air.AirCraftKind
@@ -22,7 +24,9 @@ import net.minecraft.server.level.ServerLevel
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityType
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.level.ClipContext
 import net.minecraft.world.level.Level
+import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.minecraftforge.common.MinecraftForge
 import org.joml.Quaternionf
@@ -1820,21 +1824,47 @@ object VehiclePhysics {
         }
     }
 
-    /**
-     * 对根刚体施加标准 SBW 爆炸冲量缩放。当前力指向实体根原点（尚无关节部件），
-     * 伤害仍由常规游戏伤害路径负责。
-     */
-    fun explosion(entity: Entity, center: Vec3, strength: Double) {
+    /** 外部 API 不提供半径时保留传入的强度，不额外按距离衰减。 */
+    @JvmOverloads
+    fun explosion(entity: Entity, center: Vec3, strength: Double, reach: Double = Double.POSITIVE_INFINITY) {
         if (entity.level().isClientSide || !center.finite() || !strength.isFinite() || strength <= 0.0) return
         val vehicle = entity as? VehicleEntity ?: return
-        val scale = runCatching { vehicle.computed().physics.explosionScale }.getOrDefault(100.0)
-        val origin = vehicle.position()
-        val direction = center.vectorTo(origin)
-        if (direction.lengthSqr() < 1.0e-12) return
-        val magnitude = strength * scale
-        if (!magnitude.isFinite() || magnitude <= 0.0) return
-        // 当前单个刚体用根原点近似车体中心。
-        impulse(entity, direction.normalize().scale(magnitude), null)
+        if (readyBody(vehicle) != null) resolveBlast(vehicle, center, strength, reach)
+    }
+
+    /** 共用一次射线采样。无物理刚体或关闭爆炸冲量时，仍返回伤害所需的暴露系数。 */
+    internal fun resolveBlast(vehicle: VehicleEntity, center: Vec3, strength: Double, reach: Double): Double {
+        if (!center.finite() || !(reach > 0.0)) return 0.0
+        val bounds = if (vehicle.physicsBoundsOnly) vehicle.boundingBox
+            else VehicleMotionUtils.calculateCombinedAABBOptimized(vehicle)
+        if (bounds.distanceToSqr(center) >= reach * reach) return 0.0
+        val reference = OBB.vec3ToVector3d(bounds.center)
+        val halfSize = org.joml.Vector3d(bounds.xsize, bounds.ysize, bounds.zsize).mul(0.5)
+        val boxes = vehicle.getOBBs().ifEmpty {
+            listOf(OBB(reference, halfSize, org.joml.Quaterniond(), OBB.Part.BODY))
+        }
+        val load = sampleBlast(OBB.vec3ToVector3d(center), reference, halfSize.length(), boxes, reach) { point ->
+            vehicle.level().clip(ClipContext(
+                center, OBB.vector3dToVec3(point), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null
+            )).type == HitResult.Type.MISS
+        }
+        val body = readyBody(vehicle) ?: return load.exposure
+        if (load.exposure <= 0.0 || strength <= 0.0) return load.exposure
+        val magnitude = strength * vehicle.computed().physics.explosionScale * ExplosionConfig.EXPLOSION_IMPULSE_MULTIPLIER.get() * 4
+        if (!magnitude.isFinite() || magnitude <= 0.0) return load.exposure
+        val linear = OBB.vector3dToVec3(load.linear.mul(magnitude))
+        val angular = OBB.vector3dToVec3(load.angular.mul(magnitude))
+        if (!linear.finite() || !angular.finite() || linear.lengthSqr() + angular.lengthSqr() < 1e-18) return load.exposure
+        // 所有射线只提交一个物理任务。在物理线程把力矩的参考点平移到根刚体的实时质心。
+        body.submitPhysics("explosion") { native, _ ->
+            val com = native.getPhysicsLocationDp(com.simsilica.mathd.Vec3d())
+            val arm = Vec3(reference.x - com.x, reference.y - com.y, reference.z - com.z)
+            val torque = angular.add(arm.cross(linear))
+            if (!torque.finite() || maxOf(linear.length(), torque.length()) > Float.MAX_VALUE) return@submitPhysics
+            native.applyCentralImpulse(linear.bullet())
+            native.applyTorqueImpulse(torque.bullet())
+        }
+        return load.exposure
     }
 
     /**
