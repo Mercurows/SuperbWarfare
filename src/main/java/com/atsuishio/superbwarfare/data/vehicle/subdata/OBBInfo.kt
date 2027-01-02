@@ -45,6 +45,10 @@ data class OBBInfo(
     @SerialName("Turret")
     var turretId: String? = null,
 
+    /** 每个 cube 对应一个发动机 ID，单个 ID 表示所有 cube 共用一台发动机。 */
+    @SerialName("EngineIds")
+    val engineIds: List<String> = emptyList(),
+
     /**
      * 主模型中用于提供 OBB 几何的骨骼名；为空时完全使用 [size] / [position]（单盒）。
      *
@@ -99,17 +103,18 @@ data class OBBInfo(
         val current = obbInstances
         if (current != null && current.size == count) return current
         val list = ArrayList<OBB>(count)
-        repeat(count) { list.add(createOBB()) }
+        repeat(count) { list.add(createOBB(it)) }
         obbInstances = list
         return list
     }
 
-    private fun createOBB(): OBB = OBB(
+    private fun createOBB(index: Int = 0): OBB = OBB(
         OBB.vec3ToVector3d(Vec3.ZERO),
         OBB.vec3ToVector3d(size),
         Quaterniond(),
         part,
-        turretId
+        turretId,
+        engineIds.singleOrNull() ?: engineIds.getOrNull(index)
     )
 
     fun limit() {

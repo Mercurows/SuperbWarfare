@@ -37,13 +37,16 @@ import java.util.*
  * @since 0.8.9
  */
 @JvmRecord
-data class OBB(
+data class OBB @JvmOverloads constructor(
     @JvmField val center: Vector3d,
     val extents: Vector3d,
     val rotation: Quaterniond,
     @JvmField val part: Part,
-    @JvmField val turretId: String? = null
+    @JvmField val turretId: String? = null,
+    @JvmField val engineId: String? = null
 ) {
+    fun partId(): String? = if (part == Part.ENGINE) engineId else turretId
+
 
     //
     // Mutators
@@ -319,7 +322,7 @@ data class OBB(
      * @return new inflated OBB
      */
     fun inflate(amount: Double): OBB =
-        OBB(center, Vector3d(extents).add(amount, amount, amount), rotation, part, turretId)
+        OBB(center, Vector3d(extents).add(amount, amount, amount), rotation, part, turretId, engineId)
 
     /**
      * Returns a **copy** of this OBB with half-extents increased per-axis.
@@ -330,7 +333,7 @@ data class OBB(
      * @return new inflated OBB
      */
     fun inflate(x: Double, y: Double, z: Double): OBB =
-        OBB(center, Vector3d(extents).add(x, y, z), rotation, part, turretId)
+        OBB(center, Vector3d(extents).add(x, y, z), rotation, part, turretId, engineId)
 
     /**
      * Returns a **copy** of this OBB translated by [vec3].
@@ -341,7 +344,7 @@ data class OBB(
      * @return new translated OBB
      */
     fun move(vec3: Vec3): OBB =
-        OBB(Vector3d(center.x + vec3.x, center.y + vec3.y, center.z + vec3.z), extents, rotation, part, turretId)
+        OBB(Vector3d(center.x + vec3.x, center.y + vec3.y, center.z + vec3.z), extents, rotation, part, turretId, engineId)
 
     /**
      * Tests whether world-space point [vec3] lies inside (or on the surface of) this OBB.
@@ -394,7 +397,10 @@ data class OBB(
         BODY,
 
         @SerialName("Interactive")
-        INTERACTIVE
+        INTERACTIVE,
+
+        @SerialName("Engine")
+        ENGINE
     }
 
     //

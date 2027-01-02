@@ -1,4 +1,10 @@
 {
+  "Engines": [
+    {"Id": "left_outer", "MaxHealth": 100, "ThrustWeight": 1, "LateralOffset": 14.4453, "PropellerBone": "move_prop4"},
+    {"Id": "left_inner", "MaxHealth": 100, "ThrustWeight": 1, "LateralOffset": 7.1953, "PropellerBone": "move_prop1"},
+    {"Id": "right_inner", "MaxHealth": 100, "ThrustWeight": 1, "LateralOffset": -7.1953, "PropellerBone": "move_prop2"},
+    {"Id": "right_outer", "MaxHealth": 100, "ThrustWeight": 1, "LateralOffset": -14.4453, "PropellerBone": "move_prop3"}
+  ],
   "MaxHealth": 1000,
   "MaxEnergy": 40000000,
   "GearAnimations": {
@@ -29,14 +35,28 @@
       "Mass": 0
     },
     {
-      "Bone": "obb_main_engine",
-      "Part": "MainEngine",
-      "Mass": 1.5905037364
+      "Bone": "obb_engine_left_outer",
+      "Part": "Engine",
+      "EngineIds": ["left_outer"],
+      "Mass": 0.7952518682
     },
     {
-      "Bone": "obb_sub_engine",
-      "Part": "SubEngine",
-      "Mass": 1.5905037364
+      "Bone": "obb_engine_left_inner",
+      "Part": "Engine",
+      "EngineIds": ["left_inner"],
+      "Mass": 0.7952518682
+    },
+    {
+      "Bone": "obb_engine_right_outer",
+      "Part": "Engine",
+      "EngineIds": ["right_outer"],
+      "Mass": 0.7952518682
+    },
+    {
+      "Bone": "obb_engine_right_inner",
+      "Part": "Engine",
+      "EngineIds": ["right_inner"],
+      "Mass": 0.7952518682
     },
     {
       "MassBody": "Wheel:0",
@@ -426,6 +446,7 @@
   "Turrets": [
     {
       "Id": "m61a",
+      "MaxHealth": 50,
       "YawBone": "turret_m61a_yaw",
       "PitchBone": "turret_m61a_pitch",
       "TurnSpeed": [12, 12],

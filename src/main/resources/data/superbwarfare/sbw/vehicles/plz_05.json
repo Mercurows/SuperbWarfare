@@ -1,4 +1,9 @@
 {
+  "PartHealth": {
+    "LeftWheel": 50,
+    "RightWheel": 50,
+    "MainEngine": 50
+  },
   "MaxHealth": 450,
   "MaxEnergy": 5000000,
   "OBB": [
@@ -393,6 +398,7 @@
   "Turrets": [
     {
       "Id": "main",
+      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [2, 1.5],

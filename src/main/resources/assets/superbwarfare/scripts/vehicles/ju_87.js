@@ -32,7 +32,7 @@ function transformCustomModelPart(vehicle, model, poseStack, entityYaw, partialT
     const propeller2 = model.getBone("move_propeller2")
     const propeller3 = model.getBone("move_propeller3")
     const sideRotation = math.lerp(partialTicks, vehicle.smallPropellerO, vehicle.smallPropeller)
-    if (propeller != null) propeller.rotation.rotateZ(-math.lerp(partialTicks, vehicle.propellerRotO, vehicle.propellerRot))
+    if (propeller != null && !vehicle.isPropellerDamaged("move_propeller")) propeller.rotation.rotateZ(-math.lerp(partialTicks, vehicle.propellerRotO, vehicle.propellerRot))
     if (propeller2 != null) propeller2.rotation.rotateZ(-sideRotation)
     if (propeller3 != null) propeller3.rotation.rotateZ(sideRotation)
 }

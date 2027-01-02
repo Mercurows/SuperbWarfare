@@ -359,11 +359,28 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
     @SerialName("SyncedBones")
     var syncedBones: MutableList<String> = mutableListOf()
 
+    @SerialName("Engines")
+    var engines: List<AircraftEngineInfo> = emptyList()
+
     @SerialName("PartHealth")
     var partHealth: PartHealth = PartHealth()
 
     override fun limit() {
         this.maxHealth = max(this.maxHealth, 0f)
+        partHealth.apply {
+            fun valid(hp: Float) = if (hp.isFinite() && hp > 0f) hp else 0f
+            leftWheel = valid(leftWheel)
+            rightWheel = valid(rightWheel)
+            mainEngine = valid(mainEngine)
+            subEngine = valid(subEngine)
+        }
+        engines = engines.filter { it.id.isNotBlank() }.distinctBy { it.id }.map {
+            it.copy(
+                maxHealth = it.maxHealth.takeIf { hp -> hp.isFinite() && hp > 0f } ?: 0f,
+                thrustWeight = it.thrustWeight.takeIf { w -> w.isFinite() && w >= 0 } ?: 1.0,
+                lateralOffset = it.lateralOffset.takeIf { x -> x.isFinite() } ?: 0.0
+            )
+        }
         this.repairCooldown = max(this.repairCooldown, 0)
         this.maxEnergy = max(this.maxEnergy, 0)
         // In-place: this runs on the shared datapack default, so avoid re-allocating the list.
@@ -375,7 +392,7 @@ class DefaultVehicleData : IDBasedData<DefaultVehicleData> {
         this.collisionLevel.level = this.collisionLevel.level.coerceIn(0, 4)
 
         for (turret in this.turrets) {
-            turret.maxHealth = if (turret.maxHealth.isFinite() && turret.maxHealth > 0f) turret.maxHealth else 50f
+            turret.maxHealth = turret.maxHealth.takeIf { it.isFinite() && it > 0f } ?: 0f
         }
 
         if (this.syncedBones.isNotEmpty()) {

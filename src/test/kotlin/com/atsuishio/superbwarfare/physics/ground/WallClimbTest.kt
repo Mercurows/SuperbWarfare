@@ -43,7 +43,7 @@ class WallClimbTest {
         val pitch = Quaternionf().rotateX(-0.1f)
         water.locateSamples(samples, 0.0, 0.0, 0.0, pitch)
         fun solve(supported: Boolean, thrust: Double) = water.solve(samples, pitch, Vector3f(), Vector3f(),
-            Vector3f(), tx.copy(waterForceN = thrust), supported, false, false, dt)
+            Vector3f(), tx.copy(waterForceN = thrust), supported, false, engineRecovery = 1.0, dt = dt)
         solve(false, 0.0)
         val freePitch = water.torque.x
         val freeLift = water.force.y

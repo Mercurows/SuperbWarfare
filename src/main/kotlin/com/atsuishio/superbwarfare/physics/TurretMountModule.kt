@@ -182,8 +182,18 @@ internal class TurretMountModule(
 
     val isServoEngaged: Boolean get() = servoEngaged
 
-    val yawMaxRateRadPerS: Float get() = plan.yawMaxRateRadPerS
-    val pitchMaxRateRadPerS: Float get() = plan.pitchMaxRateRadPerS
+    @Volatile
+    private var traverseScale = 1f
+    val yawMaxRateRadPerS: Float get() = currentYawRateRadPerS * traverseScale
+    val pitchMaxRateRadPerS: Float get() = currentPitchRateRadPerS * traverseScale
+
+    // A stationary aim target may never trigger another servo command after damage or repair.
+    fun updateTraverseScale(session: VehicleBody, scale: Float) {
+        if (scale == traverseScale) return
+        traverseScale = scale
+        submitServoLimits(session)
+    }
+
     val recoilBone: String get() = plan.recoilBone
     val hasRecoilSlide: Boolean get() = plan.hasRecoilSlide
     internal val turretBody: PhysicsRigidBody? get() = rig?.turret
@@ -618,14 +628,18 @@ internal class TurretMountModule(
         currentPitchTorqueNm = pitchTorqueNm
         currentYawRateRadPerS = yawRateRadPerS
         currentPitchRateRadPerS = pitchRateRadPerS
+        submitServoLimits(session)
+    }
+
+    private fun submitServoLimits(session: VehicleBody) {
         session.submitPhysics("turret servo tuning") { _, _ ->
             val activeRig = rig ?: return@submitPhysics
             val yawMotor = activeRig.yawJoint.getRotationMotor(1)
             val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
-            yawMotor.set(MotorParam.MaxMotorForce, yawTorqueNm)
-            pitchMotor.set(MotorParam.MaxMotorForce, pitchTorqueNm)
-            yawMotor.set(MotorParam.TargetVelocity, yawRateRadPerS)
-            pitchMotor.set(MotorParam.TargetVelocity, pitchRateRadPerS)
+            yawMotor.set(MotorParam.MaxMotorForce, currentYawTorqueNm)
+            pitchMotor.set(MotorParam.MaxMotorForce, currentPitchTorqueNm)
+            yawMotor.set(MotorParam.TargetVelocity, yawMaxRateRadPerS)
+            pitchMotor.set(MotorParam.TargetVelocity, pitchMaxRateRadPerS)
             session.wakeAllBodiesOnPhysicsThread()
         }
     }
@@ -802,8 +816,8 @@ internal class TurretMountModule(
             yawUpperRad = plan.yawUpperRad,
             pitchLowerRad = plan.pitchLowerRad,
             pitchUpperRad = plan.pitchUpperRad,
-            yawMaxRateRadPerS = currentYawRateRadPerS,
-            pitchMaxRateRadPerS = currentPitchRateRadPerS,
+            yawMaxRateRadPerS = yawMaxRateRadPerS,
+            pitchMaxRateRadPerS = pitchMaxRateRadPerS,
             dtSeconds = dt,
             jointErp = jointErp,
         )
@@ -825,9 +839,9 @@ internal class TurretMountModule(
         val yawMotor = activeRig.yawJoint.getRotationMotor(1)
         val pitchMotor = activeRig.pitchJoint.getRotationMotor(0)
         yawMotor.set(MotorParam.MaxMotorForce, currentYawTorqueNm)
-        yawMotor.set(MotorParam.TargetVelocity, currentYawRateRadPerS)
+        yawMotor.set(MotorParam.TargetVelocity, yawMaxRateRadPerS)
         pitchMotor.set(MotorParam.MaxMotorForce, currentPitchTorqueNm)
-        pitchMotor.set(MotorParam.TargetVelocity, currentPitchRateRadPerS)
+        pitchMotor.set(MotorParam.TargetVelocity, pitchMaxRateRadPerS)
         // Bullet 旋转伺服目标与刚体右手转角相反；扣除有限偏航关节的参考帧偏置后与初始装配保持同一取负约定。
         yawMotor.set(MotorParam.ServoTarget, TurretStabilizerMath.nativeYawTargetRad(targetYawRad, yawFrameOffsetRad))
         pitchMotor.set(MotorParam.ServoTarget, -targetPitchRad)

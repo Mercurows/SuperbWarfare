@@ -836,16 +836,17 @@ object LivingEventHandler {
 
             iterator.remove()
             if (entity.level().isClientSide || entity.ignoreExplosion(explosion) || !reach.isFinite() || reach <= 0.0) continue
-            val exposure = VehiclePhysics.resolveBlast(entity, explosionPos, strength, reach)
+            val blast = VehiclePhysics.resolveBlast(entity, explosionPos, strength, reach) ?: continue
+            val exposure = blast.exposure
             if (exposure <= 0.0) continue
             val damage = (exposure * exposure + exposure) * 0.5 * peakDamage
             if (custom != null) {
                 val amount = damage.toFloat()
                 custom.applyDamageWithPerks(entity, amount) {
-                    entity.hurt(custom.damageSource, amount)
+                    entity.hurtFromBlast(custom.damageSource, amount, blast)
                 }
             } else {
-                entity.hurt(ExplosionAccess.of(explosion).`superbwarfare$getDamageSource`(), (damage + 1.0).toFloat())
+                entity.hurtFromBlast(ExplosionAccess.of(explosion).`superbwarfare$getDamageSource`(), (damage + 1.0).toFloat(), blast)
             }
         }
     }

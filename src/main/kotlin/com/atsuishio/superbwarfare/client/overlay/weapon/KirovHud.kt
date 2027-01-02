@@ -65,7 +65,7 @@ object KirovHud {
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f)
 
         val posCross = ClientEventHandler.interpolatedBombHitPos(partialTick)
-        val pCross = posCross.worldToScreen()
+        val pCross = posCross.worldToScreen(screenWidth, screenHeight)
 
         // 投弹准星
         if (bomb && ClientEventHandler.zoomVehicle) {

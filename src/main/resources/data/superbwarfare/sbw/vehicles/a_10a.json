@@ -1,4 +1,8 @@
 {
+  "Engines": [
+    {"Id": "left", "MaxHealth": 50, "ThrustWeight": 1, "LateralOffset": 1.25},
+    {"Id": "right", "MaxHealth": 50, "ThrustWeight": 1, "LateralOffset": -1.25}
+  ],
   "MaxHealth": 350,
   "MaxEnergy": 10000000,
   "GearAnimations": {
@@ -33,12 +37,14 @@
     },
     {
       "Bone": "obb_main_engine",
-      "Part": "MainEngine",
+      "Part": "Engine",
+      "EngineIds": ["left"],
       "Mass": 1.358624129
     },
     {
       "Bone": "obb_sub_engine",
-      "Part": "SubEngine",
+      "Part": "Engine",
+      "EngineIds": ["right"],
       "Mass": 1.358624129
     },
     {
@@ -426,6 +432,7 @@
   "Turrets": [
     {
       "Id": "nacelle",
+      "MaxHealth": 50,
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [10, 10],

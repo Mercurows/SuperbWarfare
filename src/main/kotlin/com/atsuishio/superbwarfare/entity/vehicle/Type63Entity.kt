@@ -277,7 +277,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         val delta = handwheel.step(player.id, pitch, player.isShiftKeyDown, level().gameTime)
         if (delta == 0f) return
         val key = if (pitch) TARGET_PITCH else TARGET_YAW
-        val target = entityData.get(key) + delta
+        val target = entityData.get(key) + delta * (mainTurretRuntime()?.traverseScale ?: 1f)
         entityData.set(key, if (pitch) Mth.clamp(target, -turretMaxPitch, -turretMinPitch)
             else Mth.clamp(target, -turretMaxYaw, -turretMinYaw))
         playHandwheelSound(vector3dToVec3((if (pitch) pitchController else yawController).center))
@@ -442,7 +442,7 @@ open class Type63Entity(type: EntityType<Type63Entity>, level: Level) : VehicleE
         if (level().isClientSide || isWreck || !VehiclePhysics.isManaged(this)) return
         val turret = mainTurretRuntime() ?: return
         // No seated gunner. Keep both local settings after the base tick clears unmanned aim.
-        if (!turret.damaged) turret.holdHandwheelAngles(handwheelYaw, handwheelPitch)
+        turret.holdHandwheelAngles(handwheelYaw, handwheelPitch)
     }
 
     override fun travel() {

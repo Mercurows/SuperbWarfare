@@ -20,16 +20,27 @@ internal fun blastStrength(reach: Double, peakDamage: Double, exposure: Double):
     return sqrt(7.0 * reach * peakDamage) * exposure.coerceAtMost(1.0)
 }
 
+internal data class BlastPart(val part: OBB.Part, val partId: String?)
+
 /** 线冲量与关于采样参考点的角冲量，尚未乘整车爆炸倍率。 */
 internal class BlastLoad {
     val linear = Vector3d()
     val angular = Vector3d()
     var exposure = 0.0
     var rays = 0
+    // 按部件合并多个碰撞箱。车身命中也计入分母，不能把整车伤害全部分给小部件。
+    val partShares = mutableMapOf<BlastPart, Double>()
 }
 
 private class BlastTarget(val box: OBB, source: Vector3d) {
     val axes = box.getAxes()
+    val part = when (box.part) {
+        OBB.Part.TURRET, OBB.Part.ENGINE -> BlastPart(box.part, box.partId())
+        OBB.Part.MAIN_ENGINE, OBB.Part.SUB_ENGINE, OBB.Part.WHEEL_LEFT, OBB.Part.WHEEL_RIGHT ->
+            BlastPart(box.part, null)
+        else -> null
+    }
+    var weight = 0.0
     val start = Vector3d(source).sub(box.center).let { Vector3d(it.dot(axes[0]), it.dot(axes[1]), it.dot(axes[2])) }
     private val closest = Vector3d(start).max(Vector3d(box.extents).negate()).min(box.extents)
     val distance = closest.distance(start)
@@ -95,6 +106,7 @@ internal fun sampleBlast(
     fun trace() {
         load.rays++
         var nearest = Double.POSITIVE_INFINITY
+        var hit: BlastTarget? = null
         for (target in targets) {
             val axes = target.axes
             val e = target.box.extents
@@ -108,6 +120,7 @@ internal fun sampleBlast(
             val t = if (interval.x < -1e-7) interval.y else interval.x.coerceAtLeast(0.0)
             if (t >= nearest) continue
             nearest = t
+            hit = target
             point.set(start).fma(t, local)
             val dx = abs(abs(point.x) - e.x)
             val dy = abs(abs(point.y) - e.y)
@@ -116,13 +129,14 @@ internal fun sampleBlast(
             // 法线取沿传播方向的分量，掠射时传递的法向动量更小。
             normal.set(axes[face]).mul(local.get(face))
         }
-        if (!nearest.isFinite()) return
+        val surface = hit ?: return
         hits++
         if (nearest >= reach) return
         point.set(source).fma(nearest, ray)
         if (!visible(point)) return
         val attenuation = 1.0 - nearest / reach
         load.exposure += attenuation
+        surface.weight += attenuation
         normal.mul(attenuation)
         load.linear.add(normal)
         load.angular.add(point.sub(reference).cross(normal))
@@ -158,12 +172,28 @@ internal fun sampleBlast(
             if (load.exposure > 0.0) break
         }
     }
+    if (load.exposure > 0.0) {
+        for (target in targets) {
+            val part = target.part ?: continue
+            if (target.weight > 0.0) load.partShares[part] =
+                (load.partShares[part] ?: 0.0) + target.weight / load.exposure
+        }
+    }
     if (hits > 0) {
         load.exposure /= hits
         load.linear.div(hits.toDouble())
         load.angular.div(hits.toDouble())
     }
     // 爆心位于实体内部时，即使冲击波够不到出口，也应受到内部爆炸伤害。
-    if (closest == 0.0 && targets.any { it.internal }) load.exposure = 1.0
+    if (closest == 0.0 && targets.any { it.internal }) {
+        if (load.exposure == 0.0) {
+            val insideBoxes = targets.filter { it.internal }
+            for (target in insideBoxes) {
+                val part = target.part ?: continue
+                load.partShares[part] = (load.partShares[part] ?: 0.0) + 1.0 / insideBoxes.size
+            }
+        }
+        load.exposure = 1.0
+    }
     return load
 }

@@ -155,7 +155,49 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
     internal fun Document.visible(id: String, show: Boolean) =
         style(id, "display", if (show) "flex" else "none")
 
+    private fun Document.updatePartHealth(vehicle: VehicleEntity) {
+        val rows = mutableListOf<Pair<String, Int>>()
+        fun part(key: String, hp: Float, max: Float, number: Int? = null) {
+            if (max <= 0f || !max.isFinite() || !hp.isFinite() || hp >= max) return
+            val label = I18n.get("hud.superbwarfare.vehicle.part.$key")
+            // Reserve 0% for destruction and hide the row only at true full health.
+            val percent = if (hp <= 0f) 0 else (hp / max * 100).roundToInt().coerceIn(1, 99)
+            rows.add((if (number == null) label else "$label $number") to percent)
+        }
+
+        val data = vehicle.computed()
+        val tracked = data.physics.tracked != null
+        part(if (tracked) "left_track" else "left_wheels", vehicle.leftWheelHealth, vehicle.getLeftWheelMaxHealth())
+        part(if (tracked) "right_track" else "right_wheels", vehicle.rightWheelHealth, vehicle.getRightWheelMaxHealth())
+        part("engine", vehicle.mainEngineHealth, vehicle.getMainEngineMaxHealth())
+        part(if (data.engineType == EngineType.HELICOPTER) "tail_rotor" else "sub_engine",
+            vehicle.subEngineHealth, vehicle.getSubEngineMaxHealth())
+        if (!vehicle.engineStates.isEmpty) data.engines.forEachIndexed { index, engine ->
+            part("engine", vehicle.engineHealth(engine.id), engine.maxHealth, if (data.engines.size > 1) index + 1 else null)
+        }
+        val turrets = vehicle.turrets
+        turrets.forEachIndexed { index, turret ->
+            part("turret", turret.health, turret.maxHealth, if (turrets.size > 1) index + 1 else null)
+        }
+
+        visible("parts", rows.isNotEmpty())
+        if (rows.isEmpty()) return
+        val panel = getElementById("parts") ?: return
+        if (panel.childElementCount != rows.size) {
+            values.keys.removeAll { it.startsWith("part-") }
+            panel.innerHTML = rows.indices.joinToString("") { i ->
+                """<div class="part-row"><span class="part-label" id="part-label-$i"></span><div class="part-track"><div class="part-fill" id="part-fill-$i"></div></div><span class="part-hp" id="part-hp-$i"></span></div>"""
+            }
+        }
+        rows.forEachIndexed { i, (label, percent) ->
+            text("part-label-$i", label)
+            text("part-hp-$i", "$percent%")
+            style("part-fill-$i", "width", "$percent%")
+        }
+    }
+
     private fun Document.update(player: Player, vehicle: VehicleEntity) {
+        updatePartHealth(vehicle)
         val hp = (vehicle.health / vehicle.getMaxHealth().coerceAtLeast(1f)).coerceIn(0f, 1f)
         text("hp", "${(hp * 100).roundToInt()}%")
         style("fill", "width", "${(hp * 1000).roundToInt() / 10.0}%")

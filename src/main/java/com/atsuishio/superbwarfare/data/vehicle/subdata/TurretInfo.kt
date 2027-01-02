@@ -96,9 +96,9 @@ class TurretInfo {
     @SerialName("DefaultBarrelDirection")
     var defaultBarrelDirection: SerializedVec2? = null
 
-    /** 该炮塔独立的最大血量；每个炮塔单独配置，缺省 50。 */
+    /** 该炮塔独立的最大血量；每个炮塔单独配置，未设置或非正值时不可损毁。 */
     @SerialName("MaxHealth")
-    var maxHealth: Float = 50f
+    var maxHealth: Float = 0f
 
     /** 是否播放默认转动音效 */
     @SerialName("HasTurnSounds")

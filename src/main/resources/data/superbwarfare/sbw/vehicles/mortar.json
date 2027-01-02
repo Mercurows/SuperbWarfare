@@ -74,7 +74,8 @@
       "TurnSpeed": [10, 10],
       "BarrelPitchRange": [20, 89],
       "DefaultBarrelDirection": [-70, 0],
-      "HasTurnSounds": false
+      "HasTurnSounds": false,
+      "PhysicalCollision": true
     }
   ]
 }

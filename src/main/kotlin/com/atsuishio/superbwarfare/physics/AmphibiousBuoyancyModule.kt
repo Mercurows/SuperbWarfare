@@ -83,7 +83,7 @@ internal class AmphibiousBuoyancyModule(
     private val groundDrive: GroundDriveModule,
 ) : NativeAssemblyModule {
     @Volatile private var wrecked = false
-    @Volatile private var mainEngineDamaged = false
+    @Volatile private var mainEngineRecovery = 1.0
     @Volatile private var flowProbe: BlockPos? = null
     @Volatile private var flow = Vec3.ZERO
     @Volatile private var latestWetRatio = 0.0
@@ -125,7 +125,7 @@ internal class AmphibiousBuoyancyModule(
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
         wrecked = entity.isWreck
-        mainEngineDamaged = entity.mainEngineDamaged
+        mainEngineRecovery = entity.mainEngineRecovery
         // Spark's physics-side fluid index contains density and surface height, not current direction.
         flow = flowProbe?.let { probe ->
             level.chunkSource.getChunkNow(probe.x shr 4, probe.z shr 4)?.getFluidState(probe)?.getFlow(level, probe)
@@ -173,7 +173,7 @@ internal class AmphibiousBuoyancyModule(
         hull.getInverseInertiaLocal(scratch)
         inverseInertia.set(scratch.x, scratch.y, scratch.z)
         val state = solver.solve(samples, orientation, relativeVelocity, angularVelocity, inverseInertia,
-            groundDrive.driveOutput, groundDrive.isGroundSupported, wrecked, mainEngineDamaged, dt)
+            groundDrive.driveOutput, groundDrive.isGroundSupported, wrecked, mainEngineRecovery, dt)
         groundDrive.waterState = state
         if (solver.flowProbe < 0) {
             flowProbe = null

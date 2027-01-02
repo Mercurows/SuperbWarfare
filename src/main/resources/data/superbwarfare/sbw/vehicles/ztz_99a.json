@@ -449,6 +449,7 @@
     },
     {
       "Id": "passenger",
+      "MaxHealth": 50,
       "TurnSpeed": [15, 15],
       "BarrelPitchRange": [-10, 66],
       "YawBone": "passengerWeaponStationYaw",

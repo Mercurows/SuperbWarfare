@@ -1,4 +1,9 @@
 {
+  "PartHealth": {
+    "LeftWheel": 50,
+    "RightWheel": 50,
+    "MainEngine": 50
+  },
   "MaxHealth": 175,
   "MaxEnergy": 5000000,
   "OBB": [
@@ -208,7 +213,8 @@
       "PitchBone": "barrel",
       "TurnSpeed": [10, 10],
       "BarrelPitchRange": [-20, 40],
-      "HasTurnSounds": false
+      "HasTurnSounds": false,
+      "PhysicalCollision": true
     }
   ],
   "Physics": {

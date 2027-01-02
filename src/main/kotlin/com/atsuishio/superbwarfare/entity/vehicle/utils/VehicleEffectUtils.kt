@@ -3,6 +3,8 @@ package com.atsuishio.superbwarfare.entity.vehicle.utils
 import com.atsuishio.superbwarfare.client.lighting.VehicleLightingHandler
 import com.atsuishio.superbwarfare.client.particle.CannonMuzzleFlareOption
 import com.atsuishio.superbwarfare.client.particle.CustomCloudOption
+import com.atsuishio.superbwarfare.data.vehicle.subdata.PART_REGEN_FRACTION_PER_TICK
+import com.atsuishio.superbwarfare.data.vehicle.subdata.partRepairing
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.OBBEntity
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
@@ -11,7 +13,7 @@ import com.atsuishio.superbwarfare.init.ModSounds
 import com.atsuishio.superbwarfare.physics.VehiclePhysics
 import com.atsuishio.superbwarfare.tools.OBB.Part.*
 import com.atsuishio.superbwarfare.tools.ParticleTool
-import com.atsuishio.superbwarfare.tools.toVec3
+import com.atsuishio.superbwarfare.tools.OBB
 import net.minecraft.core.particles.ParticleOptions
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.sounds.SoundEvents
@@ -104,48 +106,36 @@ object VehicleEffectUtils {
         }
     }
 
-    /**
-     * 处理载具部件损坏
-     */
+    /** Emit one damage effect per independent part, regardless of its cube count. */
     @JvmStatic
     fun handlePartDamaged(vehicle: VehicleEntity, obbEntity: OBBEntity) {
-        val obbList = obbEntity.getOBBs()
-        for (obb in obbList) {
-            val pos = obb.center.toVec3()
-            when (obb.part) {
-                TURRET -> {
-                    val turret = vehicle.turretRuntime(obb.turretId)
-                    if (turret?.damaged == true) {
-                        vehicle.onTurretDamaged(pos)
-                    }
-                }
+        if (!vehicle.level().isClientSide) return
 
-                WHEEL_LEFT -> {
-                    if (vehicle.leftWheelDamaged) {
-                        vehicle.onLeftWheelDamaged(pos)
-                    }
+        fun center(part: OBB.Part, id: String? = null): Vec3? {
+            val result = PartDamageCenter()
+            fun matches(turretId: String?) = part != TURRET ||
+                (turretId?.takeIf { it.isNotBlank() } ?: vehicle.getTurretId(0)) == id
+            if (obbEntity is VehicleEntity) {
+                for (info in obbEntity.obb) {
+                    if (info.part != part || !matches(info.turretId)) continue
+                    result.add(info.getOBBs(), info.mass, if (part == ENGINE) id else null)
                 }
-
-                WHEEL_RIGHT -> {
-                    if (vehicle.rightWheelDamaged) {
-                        vehicle.onRightWheelDamaged(pos)
-                    }
-                }
-
-                MAIN_ENGINE -> {
-                    if (vehicle.mainEngineDamaged) {
-                        vehicle.onEngine1Damaged(pos)
-                    }
-                }
-
-                SUB_ENGINE -> {
-                    if (vehicle.subEngineDamaged) {
-                        vehicle.onEngine2Damaged(pos)
-                    }
-                }
-
-                else -> {}
+            } else {
+                val boxes = obbEntity.getOBBs().filter { it.part == part && matches(it.turretId) }
+                result.add(boxes, 0.0, if (part == ENGINE) id else null)
             }
+            return result.position()
+        }
+
+        if (vehicle.leftWheelDamaged) center(WHEEL_LEFT)?.let(vehicle::onLeftWheelDamaged)
+        if (vehicle.rightWheelDamaged) center(WHEEL_RIGHT)?.let(vehicle::onRightWheelDamaged)
+        if (vehicle.mainEngineDamaged) center(MAIN_ENGINE)?.let(vehicle::onEngine1Damaged)
+        if (vehicle.subEngineDamaged) center(SUB_ENGINE)?.let(vehicle::onEngine2Damaged)
+        for (turret in vehicle.turrets) {
+            if (turret.damaged) center(TURRET, turret.def.id)?.let(vehicle::onTurretDamaged)
+        }
+        if (!vehicle.engineStates.isEmpty) for (engine in vehicle.computed().engines) {
+            if (vehicle.isEngineDamaged(engine.id)) center(ENGINE, engine.id)?.let(vehicle::defaultPartDamageEffect)
         }
     }
 
@@ -154,9 +144,11 @@ object VehicleEffectUtils {
      */
     @JvmStatic
     fun handlePartHealth(vehicle: VehicleEntity) {
+        vehicle.tickEngineDamage()
         var forceTurretsDown = false
         if (vehicle.hasTurret() && vehicle.health < 0.05 * vehicle.getMaxHealth()) {
             for (turret in vehicle.turrets) {
+                if (turret.maxHealth <= 0f) continue
                 turret.health = 0f
                 turret.damaged = true
             }
@@ -169,54 +161,43 @@ object VehicleEffectUtils {
             vehicle.subEngineHealth = 0f
         }
 
-        if (vehicle.leftWheelHealth <= 0) {
-            vehicle.leftWheelDamaged = true
-        } else if (vehicle.leftWheelHealth > 0.95 * vehicle.getLeftWheelMaxHealth()) {
-            vehicle.leftWheelDamaged = false
-        }
-
-        if (vehicle.rightWheelHealth <= 0) {
-            vehicle.rightWheelDamaged = true
-        } else if (vehicle.rightWheelHealth > 0.95 * vehicle.getRightWheelMaxHealth()) {
-            vehicle.rightWheelDamaged = false
-        }
-
-        if (vehicle.mainEngineHealth <= 0) {
-            vehicle.mainEngineDamaged = true
-        } else if (vehicle.mainEngineHealth > 0.95 * vehicle.getMainEngineMaxHealth()) {
-            vehicle.mainEngineDamaged = false
-        }
-
-        if (vehicle.subEngineHealth <= 0) {
-            vehicle.subEngineDamaged = true
-        } else if (vehicle.subEngineHealth > 0.95 * vehicle.getSubEngineMaxHealth()) {
-            vehicle.subEngineDamaged = false
-        }
+        vehicle.leftWheelDamaged = partRepairing(
+            vehicle.leftWheelHealth, vehicle.getLeftWheelMaxHealth(), vehicle.leftWheelDamaged
+        )
+        vehicle.rightWheelDamaged = partRepairing(
+            vehicle.rightWheelHealth, vehicle.getRightWheelMaxHealth(), vehicle.rightWheelDamaged
+        )
+        vehicle.mainEngineDamaged = partRepairing(
+            vehicle.mainEngineHealth, vehicle.getMainEngineMaxHealth(), vehicle.mainEngineDamaged
+        )
+        vehicle.subEngineDamaged = partRepairing(
+            vehicle.subEngineHealth, vehicle.getSubEngineMaxHealth(), vehicle.subEngineDamaged
+        )
 
         if (!vehicle.isWreck) {
             if (!forceTurretsDown) for (turret in vehicle.turrets) {
                 if (turret.maxHealth > 0f) {
                     turret.health = kotlin.math.min(
-                        turret.health + 0.0025f * turret.maxHealth,
+                        turret.health + PART_REGEN_FRACTION_PER_TICK * turret.maxHealth,
                         turret.maxHealth
                     )
-                    turret.damaged = turret.health <= 0f
+                    turret.updateDamageState()
                 }
             }
             vehicle.leftWheelHealth = kotlin.math.min(
-                vehicle.leftWheelHealth + 0.0025f * vehicle.getLeftWheelMaxHealth(),
+                vehicle.leftWheelHealth + PART_REGEN_FRACTION_PER_TICK * vehicle.getLeftWheelMaxHealth(),
                 vehicle.getLeftWheelMaxHealth()
             )
             vehicle.rightWheelHealth = kotlin.math.min(
-                vehicle.rightWheelHealth + 0.0025f * vehicle.getRightWheelMaxHealth(),
+                vehicle.rightWheelHealth + PART_REGEN_FRACTION_PER_TICK * vehicle.getRightWheelMaxHealth(),
                 vehicle.getRightWheelMaxHealth()
             )
             vehicle.mainEngineHealth = kotlin.math.min(
-                vehicle.mainEngineHealth + 0.0025f * vehicle.getMainEngineMaxHealth(),
+                vehicle.mainEngineHealth + PART_REGEN_FRACTION_PER_TICK * vehicle.getMainEngineMaxHealth(),
                 vehicle.getMainEngineMaxHealth()
             )
             vehicle.subEngineHealth = kotlin.math.min(
-                vehicle.subEngineHealth + 0.0025f * vehicle.getSubEngineMaxHealth(),
+                vehicle.subEngineHealth + PART_REGEN_FRACTION_PER_TICK * vehicle.getSubEngineMaxHealth(),
                 vehicle.getSubEngineMaxHealth()
             )
         }

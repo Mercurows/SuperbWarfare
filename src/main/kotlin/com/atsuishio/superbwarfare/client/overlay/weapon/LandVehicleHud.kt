@@ -176,7 +176,7 @@ object LandVehicleHud {
                 32f,
                 RenderHelper.opaque(getGradientColor(color, 0xFF0000, bodyHeal, 2))
             )
-            val leftWheelHeal = (100 - (100 * vehicle.leftWheelHealth / vehicle.getLeftWheelMaxHealth())).toInt()
+            val leftWheelHeal = if (vehicle.getLeftWheelMaxHealth() > 0f) (100 - (100 * vehicle.leftWheelHealth / vehicle.getLeftWheelMaxHealth())).toInt() else 0
             RenderHelper.blit(
                 poseStack,
                 LEFT_WHEEL,
@@ -190,7 +190,7 @@ object LandVehicleHud {
                 32f,
                 RenderHelper.opaque(getGradientColor(color, 0xFF0000, leftWheelHeal, 2))
             )
-            val rightWheelHeal = (100 - (100 * vehicle.rightWheelHealth / vehicle.getRightWheelMaxHealth())).toInt()
+            val rightWheelHeal = if (vehicle.getRightWheelMaxHealth() > 0f) (100 - (100 * vehicle.rightWheelHealth / vehicle.getRightWheelMaxHealth())).toInt() else 0
             RenderHelper.blit(
                 poseStack,
                 RIGHT_WHEEL,
@@ -204,7 +204,7 @@ object LandVehicleHud {
                 32f,
                 RenderHelper.opaque(getGradientColor(color, 0xFF0000, rightWheelHeal, 2))
             )
-            val engineHeal = (100 - (100 * vehicle.mainEngineHealth / vehicle.getMainEngineMaxHealth())).toInt()
+            val engineHeal = if (vehicle.getMainEngineMaxHealth() > 0f) (100 - (100 * vehicle.mainEngineHealth / vehicle.getMainEngineMaxHealth())).toInt() else 0
             RenderHelper.blit(
                 poseStack,
                 ENGINE,

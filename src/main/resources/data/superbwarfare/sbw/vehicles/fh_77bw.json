@@ -1,4 +1,9 @@
 {
+  "PartHealth": {
+    "LeftWheel": 50,
+    "RightWheel": 50,
+    "MainEngine": 50
+  },
   "MaxHealth": 450,
   "MaxEnergy": 5000000,
   "Seats": [
@@ -386,7 +391,8 @@
       "TurretYawRange": [-225, 225],
       "BarrelPitchRange": [0, 55],
       "MaxHealth": 220,
-      "CanBurn": true
+      "CanBurn": true,
+      "PhysicalCollision": true
     },
     {
       "Id": "hmg",

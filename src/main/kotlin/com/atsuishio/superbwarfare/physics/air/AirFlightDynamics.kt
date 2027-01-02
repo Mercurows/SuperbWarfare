@@ -35,6 +35,7 @@ internal data class AirControlInput(
     var followTargetPitchDeg: Float = 0f,
     var mainEngineDamaged: Boolean = false,
     var subEngineDamaged: Boolean = false,
+    var engineOutput: EngineOutput = EngineOutput(),
     var wreckedOrCritical: Boolean = false,
     var loiter: AircraftLoiterController.Command? = null,
 ) {
@@ -65,6 +66,7 @@ internal data class AirControlInput(
         followTargetPitchDeg = 0f
         mainEngineDamaged = false
         subEngineDamaged = false
+        engineOutput = EngineOutput()
         wreckedOrCritical = false
         loiter = null
     }

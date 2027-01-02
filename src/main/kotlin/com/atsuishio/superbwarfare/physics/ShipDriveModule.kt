@@ -1,5 +1,6 @@
 package com.atsuishio.superbwarfare.physics
 
+import com.atsuishio.superbwarfare.physics.ground.engineSpeedScale
 import cn.solarmoon.spark_core.physics.PhysicsHost
 import cn.solarmoon.spark_core.physics.body.onPrePhysicsTick
 import cn.solarmoon.spark_core.physics.level.PhysicsLevel
@@ -76,6 +77,7 @@ internal class ShipDriveModule(
     @Volatile private var flow = Vec3.ZERO
     @Volatile private var flowProbe: BlockPos? = null
     private var throttleSmoothed: Double = 0.0
+    @Volatile private var mainEngineRecovery = 1.0
     private var steerSmoothed: Double = 0.0
     private var inWater: Boolean = false
     private var submergedCount: Int = 0
@@ -122,6 +124,7 @@ internal class ShipDriveModule(
     }
 
     override fun onServerTick(entity: VehicleEntity, level: ServerLevel) {
+        mainEngineRecovery = entity.mainEngineRecovery
         val hasDriver = entity.getActiveDriver() != null
         val isWreck = entity.isWreck
 
@@ -267,7 +270,11 @@ internal class ShipDriveModule(
         val wet = SparkFluidSampler.sampleBatch(physics, sampleBuffer, sampleBuffer.capacity) > 0
         val powered = enginePowered && (driverSeated || debugDriveActive) && !wrecked
         val drive = powered && wet && water.up.y > .35f
-        throttleSmoothed += ((if (drive) requestedThrottle else 0.0) - throttleSmoothed) * (1 - exp(-3.2 * dt))
+        val recovery = mainEngineRecovery
+        val speedScale = engineSpeedScale(recovery)
+        val target = if (drive) requestedThrottle * speedScale else 0.0
+        throttleSmoothed = throttleSmoothed.coerceIn(-speedScale, speedScale)
+        throttleSmoothed += (target - throttleSmoothed) * (1 - exp(-3.2 * dt))
         steerSmoothed += ((if (drive) requestedSteer else 0.0) - steerSmoothed) * (1 - exp(-5.0 * dt))
         // 螺旋桨转速带方向跟随平滑油门：倒车为负转速、相位反向；换向经过一阶惯性平滑过零。
         propeller.step(throttleSmoothed, powered, dt)
@@ -281,7 +288,7 @@ internal class ShipDriveModule(
             hull.getInverseInertiaLocal(tmpVel)
             inertia.set(tmpVel.x, tmpVel.y, tmpVel.z)
             solver.solve(sampleBuffer, tmpQuat, relative, angular, inertia,
-                if (drive) throttleSmoothed else 0.0, if (drive) steerSmoothed else 0.0, requestedSprint, wrecked)
+                if (drive) throttleSmoothed else 0.0, if (drive) steerSmoothed else 0.0, requestedSprint, wrecked, recovery)
         }
         submergedCount = if (wet) water.wetPoints else 0
         inWater = submergedCount > 0

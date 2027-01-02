@@ -25,7 +25,8 @@ class GroundWaterPhysicsTest {
         val orientation = Quaternionf()
         locateSamples(wet, 0.0, 0.0, 0.0, orientation)
         wet.surfaceY.fill(depth)
-        return solve(wet, orientation, Vector3f(0f, 0f, speed), Vector3f(), Vector3f(), null, false, wreck, false, dt)
+        return solve(wet, orientation, Vector3f(0f, 0f, speed), Vector3f(), Vector3f(), null, false, wreck,
+            engineRecovery = 1.0, dt = dt)
     }
 
     @Test fun `waterline is distinct from full immersion and lift saturates at the roof`() {
@@ -66,7 +67,7 @@ class GroundWaterPhysicsTest {
         fun step(throttle: Double) {
             val output = drive.step(GroundDriveInput(throttle, 0.0, false, true, speed, 0.0, 0.0, dt, state))
             state = water.solve(wet, orientation, Vector3f(0f, 0f, speed.toFloat()), Vector3f(), Vector3f(), output,
-                false, false, false, dt)
+                false, false, engineRecovery = 1.0, dt = dt)
             speed += water.force.z / config.massKg * dt
         }
         repeat(600) { step(1.0) }

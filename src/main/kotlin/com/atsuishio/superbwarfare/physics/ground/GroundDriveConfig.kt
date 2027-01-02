@@ -4,6 +4,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
+/** Maximum powered speed relative to the normal limit for the selected direction. */
+private const val DAMAGED_ENGINE_SPEED_RATIO = 0.10
+
+internal fun engineSpeedScale(recovery: Double) =
+    DAMAGED_ENGINE_SPEED_RATIO + (1.0 - DAMAGED_ENGINE_SPEED_RATIO) * recovery
+
 /** Shared speed limits in metres per second for land vehicles and ships. */
 internal data class DriveSpeeds(val forward: Double, val reverse: Double) {
     companion object {

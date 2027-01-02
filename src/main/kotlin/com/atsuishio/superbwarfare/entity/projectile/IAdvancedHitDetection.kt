@@ -116,10 +116,10 @@ interface IAdvancedHitDetection {
         if (this !is Projectile) return null
 
         var hitPos: Vec3? = null
+        var hitBox: OBB? = null
         if (entity is OBBEntity && !entity.enableAABB()) {
             var closestDistSqr = Double.MAX_VALUE
             var closestHitPos: Vec3? = null
-            var closestHitPart: OBB.Part? = null
 
             for (obb in entity.getOBBs()) {
                 val obbVec = obb.clip(startVec.toVector3d(), endVec.toVector3d()).orElse(null) ?: continue
@@ -128,14 +128,12 @@ interface IAdvancedHitDetection {
                 if (distSqr < closestDistSqr) {
                     closestDistSqr = distSqr
                     closestHitPos = vec
-                    closestHitPart = obb.part
+                    hitBox = obb
                 }
             }
 
             if (closestHitPos != null) {
                 hitPos = closestHitPos
-                val acc = OBBHitter.getInstance(this)
-                acc.`sbw$setCurrentHitPart`(closestHitPart!!)
                 val level = this.level()
                 if (level is ServerLevel) {
                     level.playSound(
@@ -169,7 +167,7 @@ interface IAdvancedHitDetection {
             legShot = true
         }
 
-        return EntityResult(entity, hitPos, headshot, legShot)
+        return EntityResult(entity, hitPos, headshot, legShot, hitBox)
     }
 
     /**
@@ -291,7 +289,7 @@ interface IAdvancedHitDetection {
             if (entity is OBBEntity && !entity.enableAABB()) {
                 var closestDistSqr = Double.MAX_VALUE
                 var closestHitPos: Vec3? = null
-                var closestHitPart: OBB.Part? = null
+                var closestBox: OBB? = null
 
                 for (obb in entity.getOBBs()) {
                     val obbVec = obb.clip(vec3ToVector3d(startVec), vec3ToVector3d(endVec)).orElse(null) ?: continue
@@ -300,12 +298,12 @@ interface IAdvancedHitDetection {
                     if (distSqr < closestDistSqr) {
                         closestDistSqr = distSqr
                         closestHitPos = hitPos
-                        closestHitPart = obb.part
+                        closestBox = obb
                     }
                 }
 
                 if (closestHitPos != null) {
-                    OBBHitter.getInstance(projectile).`sbw$setCurrentHitPart`(closestHitPart!!)
+                    projectile.recordHitBox(closestBox)
                     return closestHitPos
                 }
             }
@@ -536,6 +534,13 @@ interface IAdvancedHitDetection {
             return function.apply(context)
         }
     }
+}
+
+/** 在真正结算该目标时写入，避免路径上最后一个候选覆盖先命中的部件。 */
+internal fun Entity.recordHitBox(box: OBB?) {
+    val hitter = OBBHitter.getInstance(this)
+    hitter.`sbw$setCurrentHitPart`(box?.part ?: OBB.Part.EMPTY)
+    hitter.`sbw$setCurrentHitTurretId`(box?.partId())
 }
 
 /** 命中点与法线使用世界坐标。装置自身的局部方块坐标只交给 Spark 查询。 */

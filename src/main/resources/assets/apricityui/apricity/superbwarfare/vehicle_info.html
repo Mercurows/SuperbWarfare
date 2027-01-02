@@ -18,6 +18,12 @@
         .hint { height: 15px; opacity: 0.88; text-shadow: 1px 1px 0px #202020; }
         .key { display: flex; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.58);
                height: 12px; box-sizing: border-box; padding: 0 4px; margin-right: 5px; }
+        #parts { display: none; flex-direction: column; margin: 0 0 4px 0; padding: 2px 4px; }
+        .part-row { display: flex; align-items: center; height: 15px; }
+        .part-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .part-track { flex-shrink: 0; width: 48px; height: 3px; background-color: #686868; }
+        .part-fill { height: 3px; background-color: white; }
+        .part-hp { display: flex; justify-content: flex-end; align-items: center; width: 31px; flex-shrink: 0; font-size: 11px; }
         #roster { height: 0px; overflow: hidden; }
         .seat { font-size: 11px; height: 15px; padding-left: 4px; color: #ccc; text-shadow: 1px 1px 0px #111; }
         .current { border-left: 2px solid white; padding-left: 2px; color: white; }
@@ -103,6 +109,7 @@
 </head>
 <body>
 <div id="hud">
+    <div class="panel" id="parts"></div>
     <div class="hint" id="switch"><span class="key" id="modifier"></span><span id="switch-label"></span></div>
     <div class="hint"><span class="key" id="exit-key"></span><span id="exit-label"></span></div>
     <div class="hint" id="action"><span class="key" id="action-key"></span><span id="action-label"></span></div>

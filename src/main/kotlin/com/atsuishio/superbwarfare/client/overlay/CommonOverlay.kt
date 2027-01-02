@@ -15,8 +15,10 @@ import net.neoforged.api.distmarker.OnlyIn
 
 @OnlyIn(Dist.CLIENT)
 class RenderContext(var guiGraphics: GuiGraphics, var deltaTracker: DeltaTracker) {
-    val screenWidth get() = guiGraphics.guiWidth()
-    val screenHeight get() = guiGraphics.guiHeight()
+    var screenWidth = guiGraphics.guiWidth()
+        internal set
+    var screenHeight = guiGraphics.guiHeight()
+        internal set
 
     val w by ::screenWidth
     val h by ::screenHeight
@@ -62,6 +64,13 @@ abstract class CommonOverlay(id: String) : LayeredDraw.Layer {
     override fun render(
         guiGraphics: GuiGraphics,
         deltaTracker: DeltaTracker
+    ) = renderWithSize(guiGraphics, deltaTracker, guiGraphics.guiWidth(), guiGraphics.guiHeight())
+
+    protected fun renderWithSize(
+        guiGraphics: GuiGraphics,
+        deltaTracker: DeltaTracker,
+        width: Int,
+        height: Int
     ) {
         if (!shouldRender()) return
 
@@ -73,6 +82,8 @@ abstract class CommonOverlay(id: String) : LayeredDraw.Layer {
         }
 
         with(context) {
+            screenWidth = width
+            screenHeight = height
             preRender()
             render()
         }

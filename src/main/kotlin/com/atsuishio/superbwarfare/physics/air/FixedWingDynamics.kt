@@ -82,20 +82,28 @@ internal class FixedWingDynamics(
 
         // 引擎损坏对推力的阶梯衰减；单侧失效同时附加真实偏航推力力矩
         val (thrustScale, asymYawFactor) = when {
+            inp.engineOutput.distributed -> inp.engineOutput.thrust to 0.0
             inp.wreckedOrCritical -> 0.12 to 0.0
-            inp.mainEngineDamaged && inp.subEngineDamaged -> 0.18 to 0.0
-            inp.mainEngineDamaged -> 0.56 to -0.18
-            inp.subEngineDamaged -> 0.56 to 0.18
+            inp.mainEngineDamaged || inp.subEngineDamaged -> {
+                // Legacy main/sub layouts retain the original single and dual failure endpoints.
+                val mainLoss = if (inp.mainEngineDamaged) 1.0 - inp.engineOutput.lift else 0.0
+                val subLoss = if (inp.subEngineDamaged) 1.0 - inp.engineOutput.tail else 0.0
+                val scale = 1.0 - 0.44 * (mainLoss + subLoss) + 0.06 * mainLoss * subLoss
+                scale to 0.18 * (subLoss - mainLoss)
+            }
             else -> 1.0 to 0.0
         }
         val throttleCmd = if (hasFuelAndPilot && !(ctx.grounded && inp.brakeInput)) rawPower else 0.0
-        val forwardThrustN = if (throttleCmd >= 0.0) {
+        val requestedThrustN = if (throttleCmd >= 0.0) {
             val effectiveRatio = if (throttleCmd <= 1.0) throttleCmd else 1.0 + (throttleCmd - 1.0) * engine.boostThrust
-            aero.maxThrustN * effectiveRatio * propRpm * thrustScale
+            aero.maxThrustN * effectiveRatio * propRpm
         } else {
             // 仅地面可开启轻度反推滑退
             if (ctx.grounded) aero.maxThrustN * throttleCmd * engine.reverseThrust else 0.0
         }
+
+        val availableThrustN = if (inp.wreckedOrCritical && inp.engineOutput.distributed) requestedThrustN * 0.12 else requestedThrustN
+        val forwardThrustN = availableThrustN * thrustScale
 
         // 2. 局部气流速度分解（+X左, +Y上, +Z前）
         val vx = ctx.localVelocity.x.toDouble()
@@ -346,7 +354,7 @@ internal class FixedWingDynamics(
                 weathervanePitch + stallRecoveryRate - 0.65 * wx
             )
         val engineAsymYawAccel = asymYawFactor * throttleCmd * 1.4
-        val torqueY = iy * (
+        val torqueY = availableThrustN * inp.engineOutput.yawArm + iy * (
             4.8 * controlScale * (cmdWy - wy) +
                 weathervaneYaw + engineAsymYawAccel - 0.72 * wy
             )
