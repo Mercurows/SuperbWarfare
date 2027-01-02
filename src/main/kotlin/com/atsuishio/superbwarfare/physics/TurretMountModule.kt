@@ -16,6 +16,7 @@ import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.rotationAboutYRad
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJmeVector
 import com.atsuishio.superbwarfare.physics.NativeBodyBuilder.toJoml
 import com.atsuishio.superbwarfare.physics.turret.TurretStabilizerMath
+import com.atsuishio.superbwarfare.physics.turret.TurretMotorFeedforward
 import com.jme3.bullet.RotationOrder
 import com.jme3.bullet.joints.New6Dof
 import com.jme3.bullet.joints.SliderJoint
@@ -97,6 +98,25 @@ internal class TurretMountModule(
 
     @Volatile
     private var rig: TurretRig? = null
+
+    // 子炮塔随父炮塔偏航，但不随父炮管俯仰。每座炮塔独立决定自身电机是否产生反作用。
+    private val children = mutableListOf<TurretMountModule>()
+
+    init {
+        parentModule?.children?.add(this)
+    }
+
+    private fun pitchParts(): List<Pair<PhysicsRigidBody, NativeHullPlan>> = buildList {
+        val mounted = requireNotNull(rig)
+        mounted.trunnion?.let { add(it to plan.pitchBody) }
+        add(mounted.barrel to plan.barrel)
+    }
+
+    private fun yawParts(): List<Pair<PhysicsRigidBody, NativeHullPlan>> = buildList {
+        add(requireNotNull(rig).turret to plan.turret)
+        addAll(pitchParts())
+        for (child in children) addAll(child.yawParts())
+    }
 
     @Volatile
     var currentSample: NativeMountSample = NativeMountSample(
@@ -355,6 +375,28 @@ internal class TurretMountModule(
         val (parentBody, _) = resolveParent(hull, hullPlan)
         currentSample = readMountSample(parentBody, activeRig, frame = 0L)
 
+        val yawDrive: TurretMotorFeedforward?
+        val pitchDrive: TurretMotorFeedforward?
+        if (plan.rotationReaction) {
+            yawDrive = null
+            pitchDrive = null
+        } else {
+            val yawParts = yawParts()
+            val pitchParts = pitchParts()
+            fun localPivot(pivot: Vector3d): Vec3d {
+                val center = plan.turret.massCenter
+                return Vec3d(pivot.x - center.x, pivot.y - center.y, pivot.z - center.z)
+            }
+            yawDrive = TurretMotorFeedforward(
+                activeRig.yawJoint.getRotationMotor(1), Vec3d(0.0, 1.0, 0.0), localPivot(plan.yawPivot),
+                yawParts.sumOf { it.second.massBoxes.inertiaAt(plan.yawPivot).m11() }, yawParts.map { it.first },
+            )
+            pitchDrive = TurretMotorFeedforward(
+                activeRig.pitchJoint.getRotationMotor(0), Vec3d(1.0, 0.0, 0.0), localPivot(plan.pitchPivot),
+                pitchParts.sumOf { it.second.massBoxes.inertiaAt(plan.pitchPivot).m00() }, pitchParts.map { it.first },
+            )
+        }
+        val center = Vec3d()
         val subs = ArrayList<Subscription>(2)
         subs += activeRig.turret.onPrePhysicsTick {
             val collision = requestedBarrelCollision
@@ -365,6 +407,21 @@ internal class TurretMountModule(
             val dt = stepSecondsProvider().toDouble()
             if (dt.isFinite() && dt > 0.0) {
                 stepStabilizerOnPhysicsThread(physics, parentBody, activeRig, dt, wakeAll)
+                if (yawDrive != null && pitchDrive != null) {
+                    if (servoEngaged && activeRig.turret.isActive) {
+                        activeRig.turret.getPhysicsLocationDp(center)
+                        activeRig.turret.getPhysicsRotationDp(tmpTurretQuatDp)
+                        val erp = physics.world.solverInfo.jointErp()
+                        val sample = currentSample
+                        yawDrive.step(yawFrameOffsetRad - sample.turretYawRad, currentYawTorqueNm, erp, dt,
+                            center, tmpTurretQuatDp, tuning.linearDamping, tuning.angularDamping)
+                        pitchDrive.step(-sample.barrelPitchRad, currentPitchTorqueNm, erp, dt,
+                            center, tmpTurretQuatDp, tuning.linearDamping, tuning.angularDamping)
+                    } else {
+                        yawDrive.reset()
+                        pitchDrive.reset()
+                    }
+                }
             }
         }
         if (activeRig.trunnion != null && plan.recoil != null) {

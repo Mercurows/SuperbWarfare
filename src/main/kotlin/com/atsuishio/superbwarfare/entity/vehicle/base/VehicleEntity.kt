@@ -698,34 +698,38 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         turret.directPitchInput += pitchDeg
     }
 
-    /** 客户端：按当前相机屏幕轴把额外炮塔 aim 转向，生成新的绝对 yaw/pitch。 */
+    /** 客户端 tick 补完上一帧到刻边界的时间，不能再走一整刻。 */
     open fun applyTurretDirectInput(turret: VehicleTurretRuntime) {
-        if (turret.damaged) {
-            turret.directAimInitialized = false
-            turret.directInputHeld = false
-            turret.directYawInput = 0f
-            turret.directPitchInput = 0f
-            turret.directYawVelocity = 0f
-            turret.directPitchVelocity = 0f
-            turret.directCoast = null
-            turret.directPreviousRotation = null
+        val remaining = 1f - turret.directPartialTick
+        turret.directPartialTick = 0f
+        advanceDirectAim(turret, 0f, remaining)
+    }
+
+    /** 与车体采样同一帧的安装架，避免把车体插值差当成瞄准输入。 */
+    internal fun renderDirectAim(turret: VehicleTurretRuntime, partialTick: Float) {
+        if (turret.damaged || isWreck) return
+        val time = partialTick.coerceIn(turret.directPartialTick, 1f)
+        val elapsed = time - turret.directPartialTick
+        if (elapsed <= 0f) return
+        turret.directPartialTick = time
+        advanceDirectAim(turret, time, elapsed)
+    }
+
+    private fun advanceDirectAim(turret: VehicleTurretRuntime, partialTick: Float, elapsed: Float) {
+        if (turret.damaged || isWreck) {
+            turret.resetDirectAim()
             return
         }
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
             turret.yaw = turret.initialYaw
             turret.pitch = turret.initialPitch
-            turret.directYawVelocity = 0f
-            turret.directPitchVelocity = 0f
-            turret.directCoast = null
-            turret.directPreviousRotation = null
-            turret.directAimInitialized = false
+            turret.resetDirectAim()
         }
         if (!turret.directYawInput.isFinite() || !turret.directPitchInput.isFinite()) {
             turret.directYawInput = 0f
             turret.directPitchInput = 0f
-            turret.directAimInitialized = false
         }
-        // 单 tick 鼠标增量限制在 (-180,180)，否则高灵敏度下一次移动超过半圈时，
+        // 单次鼠标增量限制在 (-180,180)，否则高灵敏度下一次移动超过半圈时，
         // 方向向量/最短角差会把“向左”解成“向右”。
         val tracking = if (isAerialVehicle) ClientEventHandler.nacelleTrackingDirection(this) else null
         val yawInput = if (tracking == null) Mth.clamp(turret.directYawInput, -179f, 179f) else 0f
@@ -744,43 +748,31 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             turret.servoTargetPitch = turret.pitch
             turret.servoTargetActive = true
             turret.worldAimDir = null
-            turret.directYawVelocity = 0f
-            turret.directPitchVelocity = 0f
             turret.directAimInitialized = true
             return
         }
-        val hasInput = yawInput != 0f || pitchInput != 0f
-        val released = !hasInput && turret.directInputHeld
-        turret.directInputHeld = hasInput
-        turret.directCoast = null
-        if (released) turret.directAimAccumYaw = 0f
+        if (turret.directTracking != (tracking != null)) {
+            turret.directTracking = tracking != null
+            turret.directYawAxis.reset()
+            turret.directPitchAxis.reset()
+            // 离开吊舱锁定时从当前炮管接手，不追逐遗留的自动跟踪目标。
+            turret.directAimInitialized = false
+        }
 
         val stabilizer = stabilizerTypeFor(turret)
         val hasYawStab = stabilizer == StabilizerType.TWO_PLANE
         val hasPitchStab = stabilizer == StabilizerType.TWO_PLANE ||
             stabilizer == StabilizerType.VERTICAL
 
-        val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, 1f))
+        val hullRot = Matrix4d(getTurretMountTransformById(turret.def.id, partialTick))
         hullRot.setTranslation(0.0, 0.0, 0.0)
         val hullUp = hullRot.transformDirection(Vector3d(0.0, 1.0, 0.0))
 
-        val physicalPose = physicalTurret.poseFor(turret)
-        val solved = physicalPose?.state
         val (yawMin, yawMax) = turretYawRangeFor(turret)
         val (pitchMin, pitchMax) = turretPitchRangeFor(turret)
-        val continuousYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.isContinuousYaw(yawMin, yawMax)
-
-        // 物理托管主炮塔（决策 A3）：以物理权威实测角作为当前炮管参考基准，1P 视角死锁物理炮管，绝不抢跑穿墙。
-        val actualYaw = if (solved != null) {
-            Math.toDegrees(solved.turretYawRad.toDouble()).toFloat()
-        } else {
-            turret.yaw
-        }
-        val actualPitch = if (solved != null) {
-            Math.toDegrees(solved.barrelPitchRad.toDouble()).toFloat().coerceIn(pitchMin, pitchMax)
-        } else {
-            turret.pitch
-        }
+        val continuousYaw = TurretFireControl.isContinuousYaw(yawMin, yawMax)
+        val actualYaw = turret.yaw
+        val actualPitch = turret.pitch
 
         // 稳像坐标系传承：
         // - TWO_PLANE：directAimRotation 锁定在世界系，天然双向稳像；
@@ -841,16 +833,8 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             }
         }
 
-        var yawSpeed = turretYawSpeedFor(turret)
-        var pitchSpeed = turretPitchSpeedFor(turret)
-        if (turret.damaged) {
-            yawSpeed *= 0.2f
-            pitchSpeed *= 0.2f
-        }
-        physicalTurret.rateLimitDegPerTick(turret)?.let { physicalRates ->
-            yawSpeed = minOf(yawSpeed, physicalRates.first)
-            pitchSpeed = minOf(pitchSpeed, physicalRates.second)
-        }
+        val yawSpeed = turretYawSpeedFor(turret).coerceAtLeast(0f)
+        val pitchSpeed = turretPitchSpeedFor(turret).coerceAtLeast(0f)
 
         val target = DirectAimMath.applyInput(
             turret.directAimRotation, hullRot, DirectAimMath.Angles(actualYaw, actualPitch),
@@ -858,43 +842,17 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             DirectAimMath.Limits(yawMin, yawMax, pitchMin, pitchMax), inputRight, turret.directTargetAngles,
             maxCameraStep = hypot(yawSpeed.toDouble(), pitchSpeed.toDouble()).toFloat()
         )
-        var targetYaw = target.angles.yaw
-        var targetPitch = target.angles.pitch
-
-        if (solved != null) {
-            // 地面炮塔快速反推时消除上次甩动积压；极点附近保持原有姿态分支。
-            if (hasInput && !useCameraFrame && VehiclePhysics.hasGroundDrive(this) &&
-                kotlin.math.abs(targetPitch) < 88f && kotlin.math.abs(actualPitch) < 88f) {
-                targetYaw = DirectAimMath.unwindReversal(targetYaw, actualYaw, -yawInput,
-                    turret.directYawVelocity, yawSpeed, continuousYaw).coerceIn(yawMin, yawMax)
-                targetPitch = DirectAimMath.unwindReversal(targetPitch, actualPitch, pitchInput,
-                    turret.directPitchVelocity, pitchSpeed, false).coerceIn(pitchMin, pitchMax)
-            }
-            // 撞墙仅截断受阻同侧的超前目标，反方向立即放行。
-            if (solved.turretBlockedDirection != 0) {
-                targetYaw = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                    targetYaw,
-                    actualYaw,
-                    solved.turretBlockedDirection,
-                    continuousYaw,
-                    maxAdvanceDeg = 0.5f,
-                )
-            }
-            if (solved.barrelBlockedDirection != 0) {
-                targetPitch = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.clampBlockedCommandAngle(
-                    targetPitch,
-                    actualPitch,
-                    solved.barrelBlockedDirection,
-                    continuous = false,
-                    maxAdvanceDeg = 0.5f,
-                ).coerceIn(pitchMin, pitchMax)
-            }
-            if (targetYaw != target.angles.yaw || targetPitch != target.angles.pitch) {
-                turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, targetYaw, targetPitch))
-            }
+        // 只裁掉鼠标带来的超前量，保留因车体运动暂时跟不上的稳像目标。
+        val targetYaw = if (tracking != null) target.angles.yaw else turret.directYawAxis.command(
+            actualYaw, target.before.yaw, target.angles.yaw, yawSpeed, elapsed, yawMin, yawMax
+        )
+        val targetPitch = if (tracking != null) target.angles.pitch else turret.directPitchAxis.command(
+            actualPitch, target.before.pitch, target.angles.pitch, pitchSpeed, elapsed, pitchMin, pitchMax
+        )
+        if (targetYaw != target.angles.yaw || targetPitch != target.angles.pitch) {
+            turret.directAimRotation.set(DirectAimMath.aimRotation(hullRot, targetYaw, targetPitch))
         }
-
-        // 保留持久化目标方向（松开鼠标绝不蒸发未追完的目标，让炮塔匀速无过冲追至终点停准）
+        // 发给物理伺服的目标角与世界方向必须来自同一个裁剪后的完整姿态。
         turret.directTargetAngles = DirectAimMath.Angles(targetYaw, targetPitch)
         turret.servoTargetYaw = targetYaw
         turret.servoTargetPitch = targetPitch
@@ -907,26 +865,18 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             null
         }
 
-        if (solved != null) {
-            // 物理托管主炮塔：逻辑角紧贴 60 Hz 物理权威实测角，1P 视角/炮管/碰撞箱同源无滞后。
-            turret.yaw = actualYaw
-            turret.pitch = actualPitch
-            turret.directYawVelocity = -yawInput
-            turret.directPitchVelocity = pitchInput
-        } else {
-            // 非物理副炮塔/未入物理载具：按固定最大角速度匀速直追持久化目标，零过冲、无滑行回弹。
-            val safeDeltaY = com.atsuishio.superbwarfare.entity.vehicle.turret.TurretFireControl.safeYawDelta(
-                turret.yaw, targetYaw, yawMin, yawMax, continuousYaw
-            )
-            val stepY = Mth.clamp(safeDeltaY, -yawSpeed, yawSpeed)
-            val stepP = Mth.clamp(targetPitch - turret.pitch, -pitchSpeed, pitchSpeed)
-            turret.yaw += stepY
-            turret.pitch += stepP
-            turret.directYawVelocity = stepY
-            turret.directPitchVelocity = stepP
-            clampTurretRuntime(turret)
+        val yawDelta = TurretFireControl.safeYawDelta(actualYaw, targetYaw, yawMin, yawMax, continuousYaw)
+        val yawStep = yawSpeed * elapsed
+        val pitchStep = pitchSpeed * elapsed
+        turret.yaw = (actualYaw + yawDelta.coerceIn(-yawStep, yawStep)).coerceIn(yawMin, yawMax)
+        turret.pitch = (actualPitch + (targetPitch - actualPitch).coerceIn(-pitchStep, pitchStep)).coerceIn(pitchMin, pitchMax)
+        // 已按当前帧步进，骨骼、相机及 HUD 不应再插值一次。
+        turret.yawO = turret.yaw
+        turret.pitchO = turret.pitch
+        turret.directPreviousRotation = hullRot
+        if (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle) {
+            syncLocalPlayerViewToTurret(turret, hullRot)
         }
-        turret.directPreviousRotation = Matrix4d(hullRot)
     }
 
     private fun rawTargetYawOr(local: Vector3d, fallback: Float): Float {
@@ -1052,11 +1002,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         if (!turret.yaw.isFinite() || !turret.pitch.isFinite()) {
             turret.yaw = turret.initialYaw
             turret.pitch = turret.initialPitch
-            turret.directYawVelocity = 0f
-            turret.directPitchVelocity = 0f
-            turret.directCoast = null
-            turret.directPreviousRotation = null
-            turret.directAimInitialized = false
+            turret.resetDirectAim()
         }
         val (minYaw, maxYaw) = turretYawRangeFor(turret)
         val (minPitch, maxPitch) = turretPitchRangeFor(turret)
@@ -1140,76 +1086,50 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
             val freeCam = local != null && ClientEventHandler.isFreeCam(local)
             val directMode = mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle ||
                     seatHasThirdPersonBone(seatIndex) || computed().engineType == EngineType.DRONE
-            val canDirect = (directMode || freeCam) && local != null
+            val canDirect = (directMode || freeCam) && local?.vehicle === this && !isWreck
             val pilotSeat = !isDroneEngine && seatIndex == 0 && isAerialVehicle && !pilotCanControlTurrets
             val nacelleControl = local != null && ClientEventHandler.isNacelleControl(local)
             val controlled = if (seatIndex < 0 || (pilotSeat && !nacelleControl)) emptyList() else controlledTurrets(seatIndex)
             for (turret in turrets) {
                 val mount = mounts?.get(turret.def.id)
-                val isLocalDirect = canDirect && controlled.any { it.def.id == turret.def.id }
+                val tag = if (states.contains(turret.def.id, 10)) states.getCompound(turret.def.id) else null
+                if (tag != null) {
+                    val health = tag.getFloat("Health")
+                    if (health.isFinite()) {
+                        turret.health = health.coerceAtLeast(0f)
+                        turret.damaged = turret.health <= 0f
+                    }
+                    if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
+                    if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
+                    physicalTurret.adoptClientSyncedRecoil(turret, tag, mount)
+                }
+
+                val isLocalDirect = canDirect && !turret.damaged && turret in controlled &&
+                    (!freeCam || turret.directAimInitialized)
                 if (isLocalDirect) {
                     if (freeCam) {
-                        // 按住自由视角（C）：冻结玩家鼠标输入，仅保留稳像维持原目标方向，绝不被自由视角带偏炮塔
                         turret.directYawInput = 0f
                         turret.directPitchInput = 0f
-                        if (turret.directAimInitialized) {
-                            applyTurretDirectInput(turret)
-                        }
-                    } else {
-                        applyTurretDirectInput(turret)
+                        turret.directYawAxis.reset()
+                        turret.directPitchAxis.reset()
                     }
-                    // 直接控制只同步健康/燃烧状态，不回写客户端预测角度。
-                    if (states.contains(turret.def.id, 10)) {
-                        val tag = states.getCompound(turret.def.id)
-                        val syncedHealth = tag.getFloat("Health")
-                        if (syncedHealth.isFinite()) {
-                            turret.health = syncedHealth.coerceAtLeast(0f)
-                            turret.damaged = turret.health <= 0f
-                        }
-                        if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
-                        if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
-                    }
-                    // 本地直接输入只产生瞄准目标，物理主炮塔的显示角始终取服务端实测回写。
-                    if (states.contains(turret.def.id, 10)) {
-                        physicalTurret.adoptClientSyncedAngles(turret, states.getCompound(turret.def.id), mount)
-                    }
-                    // 决策 A3：非自由视角且非无人机时，1P/开镜玩家朝向严格锁死在物理炮管朝向上，受阻时同步卡停绝不可穿墙。
-                    if (!freeCam && computed().engineType != EngineType.DRONE &&
-                        (mc.options.cameraType == CameraType.FIRST_PERSON || ClientEventHandler.zoomVehicle)
-                    ) {
-                        syncLocalPlayerViewToTurret(turret)
-                    }
+                    applyTurretDirectInput(turret)
                 } else {
-                    turret.directAimInitialized = false
-                    turret.directInputHeld = false
-                    turret.directYawInput = 0f
-                    turret.directPitchInput = 0f
-                    turret.servoTargetActive = false
-                    turret.worldAimDir = null
-                    if (states.contains(turret.def.id, 10)) {
-                        val tag = states.getCompound(turret.def.id)
-                        val sy = mount?.turretYawRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Yaw")
-                        val sp = mount?.barrelPitchRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Pitch")
-                        if (sy.isFinite() && sp.isFinite()) {
-                            turret.syncedYaw = sy
-                            turret.syncedPitch = sp
-                            turret.yaw = turret.yawO + Mth.wrapDegrees(turret.syncedYaw - turret.yawO)
-                            turret.pitch = turret.pitchO + Mth.wrapDegrees(turret.syncedPitch - turret.pitchO)
-                            val syncedHealth = tag.getFloat("Health")
-                            if (syncedHealth.isFinite()) {
-                                turret.health = syncedHealth.coerceAtLeast(0f)
-                                turret.damaged = turret.health <= 0f
-                            }
-                            if (tag.contains("Burned")) turret.burned = tag.getBoolean("Burned")
-                            if (tag.contains("BurnTimer")) turret.burnTimer = tag.getInt("BurnTimer")
-                            clampTurretRuntime(turret)
-                            physicalTurret.adoptClientSyncedRecoil(turret, tag, mount)
-                        }
+                    turret.resetDirectAim()
+                    val sy = mount?.turretYawRad?.times(Mth.RAD_TO_DEG) ?: tag?.getFloat("Yaw")
+                    val sp = mount?.barrelPitchRad?.times(Mth.RAD_TO_DEG) ?: tag?.getFloat("Pitch")
+                    if (sy != null && sp != null && sy.isFinite() && sp.isFinite()) {
+                        turret.syncedYaw = sy
+                        turret.syncedPitch = sp
+                        turret.applySynced(1f)
+                        clampTurretRuntime(turret)
                     }
                 }
-                val diffY = Mth.wrapDegrees(turret.yaw - turret.yawO)
-                val diffX = turret.pitch - turret.pitchO
-                // 客户端也要维护乘客武器站补偿（该值不随网络同步）
+                // 本地直控每帧都更新插值端点，音效仍按两次游戏刻之间的总位移触发。
+                val diffY = Mth.wrapDegrees(turret.yaw - if (isLocalDirect) turret.directSoundYaw else turret.yawO)
+                val diffX = turret.pitch - if (isLocalDirect) turret.directSoundPitch else turret.pitchO
+                turret.directSoundYaw = turret.yaw
+                turret.directSoundPitch = turret.pitch
                 if (Math.abs(diffY) > 0.5f || Math.abs(diffX) > 0.5f) {
                     turretTurnSoundById(turret, diffX, diffY)
                 }
@@ -1341,43 +1261,17 @@ private fun approachAngleVelocity(current: Float, target: Float, accel: Float, m
     @Volatile
     var predictedGunLay: GunAngles? = null
 
-    /** 直接鼠标控炮时，柔和同步玩家实体朝向至瞄准意图（而非滞后物理炮口），避免退出瞄准跳回旧视角且绝不锁死鼠标。 */
-    private fun syncLocalPlayerViewToTurret(turret: VehicleTurretRuntime) {
+    /** 用本帧炮管方向同步玩家朝向，退出瞄准时不会跳回旧视角。 */
+    private fun syncLocalPlayerViewToTurret(turret: VehicleTurretRuntime, mount: Matrix4d) {
         val local = mc.player ?: return
-        val vec = getBarrelVectorById(turret.def.id, 1f)
-        if (vec.lengthSqr() < 1.0E-8 || !vec.x.isFinite() || !vec.y.isFinite() || !vec.z.isFinite()) return
-        val yaw = -getYRotFromVector(vec).toFloat()
-        val pitch = -getXRotFromVector(vec).toFloat()
+        if (ClientEventHandler.isFreeCam(local)) return
+        val frame = DirectAimMath.aimRotation(mount, turret.yaw, turret.pitch)
+        val (yaw, pitch) = DirectAimMath.viewAngles(frame)
+        if (!yaw.isFinite() || !pitch.isFinite()) return
         local.yRotO = yaw
         local.yRot = yaw
         local.xRotO = pitch
         local.xRot = pitch
-    }
-
-    /**
-     * 客户端本地直接控炮（1P / 开镜 / 3P 骨骼相机）时的零延迟主炮塔插值角（度），
-     * 供 [VehiclePhysics.articulationState] 在未撞墙受阻时直接渲染，1:1 还原 SBW 原版跟手感。
-     */
-    internal fun localDirectMainTurretDisplayAnglesDeg(partialTick: Float): Pair<Float, Float>? {
-        if (!level().isClientSide || isWreck || isDroneEngine) return null
-        val main = mainTurretRuntime() ?: return null
-        if (!main.directAimInitialized) return null
-        val local = mc.player ?: return null
-        val seatIndex = getSeatIndex(local)
-        if (seatIndex < 0) return null
-        if (ClientEventHandler.isFreeCam(local)) return null
-        val pilotSeat = seatIndex == 0 && isAerialVehicle
-        if (pilotSeat && !ClientEventHandler.isNacelleControl(local)) return null
-        if (!seatControlsTurret(seatIndex, main.def.id)) return null
-        val directMode = mc.options.cameraType == CameraType.FIRST_PERSON ||
-            ClientEventHandler.zoomVehicle ||
-            seatHasThirdPersonBone(seatIndex)
-        if (!directMode) return null
-        val yawDiff = Mth.wrapDegrees(main.yaw - main.yawO)
-        val yawDeg = main.yawO + yawDiff * partialTick
-        val pitchDeg = Mth.lerp(partialTick, main.pitchO, main.pitch)
-        if (!yawDeg.isFinite() || !pitchDeg.isFinite()) return null
-        return yawDeg to pitchDeg
     }
 
     open fun saveExtraTurretStates(): CompoundTag {

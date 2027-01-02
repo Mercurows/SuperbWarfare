@@ -49,6 +49,10 @@ class TurretInfo {
     @SerialName("PhysicalCollision")
     var physicalCollision: Boolean? = null
 
+    /** 是否让偏航、俯仰电机的转动反作用传给挂载体。独立于炮管碰撞和开火后坐。 */
+    @SerialName("RotationReaction")
+    var rotationReaction: Boolean = false
+
     /** 父炮塔 Id；为空时挂在车体上。填写后本炮塔以父炮塔的 yaw mount 为基准。 */
     @SerialName("Parent")
     var parent: String = ""

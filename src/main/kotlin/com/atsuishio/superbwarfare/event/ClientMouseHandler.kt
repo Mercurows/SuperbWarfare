@@ -8,6 +8,7 @@ import com.atsuishio.superbwarfare.data.gun.GunData
 import com.atsuishio.superbwarfare.data.vehicle.subdata.EngineType
 import com.atsuishio.superbwarfare.data.vehicle.subdata.VehicleType
 import com.atsuishio.superbwarfare.entity.vehicle.base.VehicleEntity
+import com.atsuishio.superbwarfare.entity.vehicle.turret.VehicleTurretRuntime
 import com.atsuishio.superbwarfare.entity.vehicle.utils.VehicleCameraUtils
 import com.atsuishio.superbwarfare.init.ModItems
 import com.atsuishio.superbwarfare.init.ModMobEffects
@@ -28,6 +29,7 @@ import net.neoforged.api.distmarker.Dist
 import net.neoforged.bus.api.SubscribeEvent
 import net.neoforged.fml.common.EventBusSubscriber
 import net.neoforged.neoforge.client.event.ClientTickEvent
+import net.neoforged.neoforge.client.event.RenderFrameEvent
 import net.neoforged.neoforge.client.event.ViewportEvent
 import kotlin.math.abs
 import kotlin.math.cos
@@ -114,8 +116,13 @@ object ClientMouseHandler {
 
     @SubscribeEvent
     fun handleClientTickStart(event: ClientTickEvent.Pre) {
-        val player = localPlayer ?: return
-        this.accumulateDirectTurretInput(player)
+        sampleDirectTurrets(null)
+    }
+
+    @SubscribeEvent
+    fun handleDirectTurretFrame(event: RenderFrameEvent.Pre) {
+        if (mc.isPaused) return
+        sampleDirectTurrets(event.partialTick.getGameTimeDeltaPartialTick(true))
     }
 
     fun sampleMouse() {
@@ -293,59 +300,47 @@ object ClientMouseHandler {
     }
 
     private var directTurretLastPos: Vec2? = null
-    private var directTurretVehicle: VehicleEntity? = null
+    private var directVehicleId = -1
+    private var directSeat = -1
 
-    private fun accumulateDirectTurretInput(player: Player) {
-        val vehicle = player.vehicle as? VehicleEntity
-        // 第一人称/瞄准，或该座位有第三人称视角定位骨时，使用鼠标直接控制
-        val seatIndex = vehicle?.getSeatIndex(player) ?: -1
-        val isStandardDrone = vehicle != null && vehicle.computed().engineType == EngineType.DRONE
-        val directMode = isStandardDrone ||
-                mc.options.cameraType == CameraType.FIRST_PERSON ||
-                ClientEventHandler.zoomVehicle ||
-                (vehicle != null && vehicle.seatHasThirdPersonBone(seatIndex))
-        val pilot = vehicle != null && seatIndex == 0 && !vehicle.isDroneEngine && vehicle.isAerialVehicle &&
-                !vehicle.pilotCanControlTurrets
-        val canUseTurrets = !pilot || (vehicle != null && ClientEventHandler.isNacelleControl(player))
-        val controlledIds = if (vehicle != null && seatIndex >= 0 && canUseTurrets) vehicle.controlledTurretIds(seatIndex) else emptyList()
-        val extraControlled = if (vehicle != null) {
-            controlledIds.mapNotNull { vehicle.turretRuntime(it) }
-        } else {
-            emptyList()
-        }
-        val active = vehicle != null &&
-                directMode &&
-                extraControlled.isNotEmpty() &&
-                !vehicle.isWreck &&
-                !notInGame &&
-                !ClientEventHandler.isFreeCam(player) &&
-                mc.isWindowActive
-
-        if (!active) {
-            directTurretVehicle = null
+    /** 两次采样共用光标基准；游戏刻负责发包，渲染帧直接推进同一炮塔。 */
+    private fun sampleDirectTurrets(partialTick: Float?) {
+        val player = localPlayer
+        val vehicle = player?.vehicle as? VehicleEntity
+        if (vehicle == null || !isDirectTurretControlActive(player)) {
             directTurretLastPos = null
-            directTurretLastPitchDelta = 0.0
             pendingControllerTurretYawDeg = 0.0
             pendingControllerTurretPitchDeg = 0.0
             return
         }
-
-        var dx = 0.0
-        var dy = 0.0
-        if (mc.mouseHandler.isMouseGrabbed) {
-            val current = MouseMovementHandler.getMousePos()
-            val last = directTurretLastPos
-            directTurretLastPos = current
-            if (last != null) {
-                dx = Mth.clamp(current.x - last.x, -256.0f, 256.0f).toDouble()
-                dy = Mth.clamp(current.y - last.y, -256.0f, 256.0f).toDouble()
-            }
-        } else {
+        val drone = vehicle.computed().engineType == EngineType.DRONE
+        if (partialTick != null && drone) return
+        val seat = vehicle.getSeatIndex(player)
+        if (vehicle.id != directVehicleId || seat != directSeat) {
+            directVehicleId = vehicle.id
+            directSeat = seat
             directTurretLastPos = null
         }
+        val controlled = vehicle.controlledTurrets(seat)
+        accumulateDirectTurretInput(vehicle, controlled, drone)
+        if (partialTick != null) {
+            for (turret in controlled) vehicle.renderDirectAim(turret, partialTick)
+        }
+    }
 
+    private fun accumulateDirectTurretInput(
+        vehicle: VehicleEntity,
+        extraControlled: List<VehicleTurretRuntime>,
+        isStandardDrone: Boolean,
+    ) {
+        val current = MouseMovementHandler.getMousePos()
+        val last = directTurretLastPos ?: current
+        directTurretLastPos = current
+        val dx = (current.x - last.x).coerceIn(-256f, 256f).toDouble()
+        val dy = (current.y - last.y).coerceIn(-256f, 256f).toDouble()
         val padYawRaw = pendingControllerTurretYawDeg
         val padPitchRaw = pendingControllerTurretPitchDeg
+
         pendingControllerTurretYawDeg = 0.0
         pendingControllerTurretPitchDeg = 0.0
         if (dx == 0.0 && dy == 0.0 && padYawRaw == 0.0 && padPitchRaw == 0.0) return
@@ -415,7 +410,6 @@ object ClientMouseHandler {
         }
     }
 
-    private var directTurretLastPitchDelta = 0.0
 
     @Suppress("unused")
     @SubscribeEvent

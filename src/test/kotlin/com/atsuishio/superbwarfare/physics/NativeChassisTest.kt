@@ -44,6 +44,9 @@ class NativeChassisTest {
     }
 
     @Test
+    fun turretReactionCompensation() = com.atsuishio.superbwarfare.physics.turret.verifyTurretReaction()
+
+    @Test
     fun unboundBodyUsesWorldVelocityAndGroundState() {
         val body = PhysicsRigidBody(BoxCollisionShape(0.5f), 5f)
         val linear = Vec3d(2.0, -3.0, 4.0)

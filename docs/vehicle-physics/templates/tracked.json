@@ -29,6 +29,7 @@
       "YawBone": "turret",
       "PitchBone": "barrel",
       "TurnSpeed": [5.5, 5.5],
+      "RotationReaction": false,
       "BarrelPitchRange": [-5, 20],
       "HasTurnSounds": true,
       "CanBurn": true
