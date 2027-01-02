@@ -100,7 +100,7 @@ object VehicleDismountUtils {
         return null
     }
 
-    internal fun intersectsVehicleBody(vehicle: VehicleEntity, box: AABB): Boolean {
+    fun intersectsVehicleBody(vehicle: VehicleEntity, box: AABB): Boolean {
         if (!vehicle.isAlive || vehicle.isRemoved || vehicle.noPhysics) return false
         val obbs = vehicle.getOBBs()
         if (vehicle.enableAABB() || obbs.isEmpty()) {

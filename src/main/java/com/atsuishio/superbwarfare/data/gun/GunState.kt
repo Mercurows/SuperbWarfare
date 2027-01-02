@@ -141,14 +141,14 @@ data class GunState(
     @SerialName("ActiveOwner")
     val activeOwner: String = "",
 ) {
-    internal fun withShotHeat(added: Double, delay: Int): GunState {
+    fun withShotHeat(added: Double, delay: Int): GunState {
         val nextHeat = (heat + added).coerceAtLeast(0.0)
         val remaining = if (nextHeat > 0.0) delay.coerceAtLeast(0) else 0
         if (nextHeat == heat && remaining == heatCooldownRemaining) return this
         return copy(heat = nextHeat, heatCooldownRemaining = remaining)
     }
 
-    internal fun coolHeat(ticks: Int, coolingPerTick: Double): GunState {
+    fun coolHeat(ticks: Int, coolingPerTick: Double): GunState {
         if (ticks <= 0 || (heat == 0.0 && !overHeat && heatCooldownRemaining == 0)) return this
         // ActionTickClock 可能一次推进多个 tick，只有跨过延迟的部分参与散热
         val waiting = minOf(ticks, heatCooldownRemaining)

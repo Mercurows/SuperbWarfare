@@ -337,7 +337,7 @@ class VehicleAnimationContext<T>(
  * 顺序任意的骨骼区间（例如极乐恶魂的触手位于模型末尾，而机炮炮管编号更靠前），
  * 因此必须按索引归并而不是直接拼接两段姿态。
  */
-internal fun overlayPose(base: Pose, overlay: Pose): Pose {
+fun overlayPose(base: Pose, overlay: Pose): Pose {
     if (overlay == DummyPose.INSTANCE) return base
     if (base == DummyPose.INSTANCE) return overlay
 

@@ -315,7 +315,7 @@ class DamageModify : DeserializeFromString {
 
     companion object {
         // Continuous wear survives flat armor. Never undo an earlier multiplier or immunity.
-        internal fun reduceDamage(damage: Float, reduction: Float, scrape: Float) =
+        fun reduceDamage(damage: Float, reduction: Float, scrape: Float) =
             max(damage - reduction, minOf(damage, scrape).coerceAtLeast(0f))
 
         private val MODIFY_PATTERN: Pattern =

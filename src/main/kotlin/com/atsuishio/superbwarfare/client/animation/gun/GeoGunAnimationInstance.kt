@@ -785,9 +785,9 @@ open class GeoGunAnimationInstance(
         }
     }
 
-    internal data class MeleePlayback(val swing: Int, val clip: String, val seconds: Float)
+    data class MeleePlayback(val swing: Int, val clip: String, val seconds: Float)
 
-    internal fun meleePlayback(): MeleePlayback? {
+    fun meleePlayback(): MeleePlayback? {
         if (currentState != GunAnimationState.MELEE || ClientEventHandler.isGunMeleeHoldActive(stack)) return null
         val activeRunner = runner ?: return null
         val clip = activeRunner.animation as? BedrockAnimation ?: return null

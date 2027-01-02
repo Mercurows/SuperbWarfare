@@ -12,7 +12,7 @@ import org.joml.Vector4d
 import kotlin.math.abs
 import kotlin.math.floor
 
-internal const val CAMERA_CLIP_MARGIN = 0.35
+const val CAMERA_CLIP_MARGIN = 0.35
 private const val START_INSIDE_BLOCK_EPS = 1.0e-3
 private const val START_ESCAPE_EPS = 0.02
 private const val MAX_START_ESCAPE_STEPS = 3
@@ -50,7 +50,7 @@ fun getMaxZoom(transform: Matrix4d, maxCameraPos: Vector4d): Vec3 {
  *   避免误将脚下地面当作阻挡视线的墙壁；
  * - 最终距离严格钳制在 `[0, totalDist]`，禁止沿反方向倒穿 [origin] 陷入地下。
  */
-internal fun clipCameraRay(
+fun clipCameraRay(
     origin: Vec3,
     desired: Vec3,
     margin: Double = CAMERA_CLIP_MARGIN,

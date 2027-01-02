@@ -190,7 +190,7 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
      */
     open fun isInitialized(data: GunData) = data.uuid != null
 
-    internal fun canHarvest(data: GunData): Boolean =
+    open fun canHarvest(data: GunData): Boolean =
         data.get(GunProp.CAN_HARVEST) && useAsWeaponInHand() && hasMeleeAttack(data) && !isBroken(data.stack)
 
     private fun isHarvestToolFor(data: GunData, state: BlockState): Boolean =
@@ -468,9 +468,9 @@ abstract class GunItem(properties: Properties) : Item(properties.stacksTo(1)), I
     open fun getHandlingWeight(data: GunData): Double =
         data.get(GunProp.WEIGHT) + (HANDLING_WEIGHT_SCALE - 1.0) * getCustomWeight(data)
 
-    internal fun heldMovementSpeedPenalty(data: GunData): Double = 0.01f + 0.005f * data.get(GunProp.WEIGHT)
+    open fun heldMovementSpeedPenalty(data: GunData): Double = 0.01f + 0.005f * data.get(GunProp.WEIGHT)
 
-    internal fun handlingDrawDuration(data: GunData): Double =
+    open fun handlingDrawDuration(data: GunData): Double =
         data.get(GunProp.DRAW_TIME).coerceAtLeast(1) + 0.5 * getHandlingCustomWeight(data)
 
     /**

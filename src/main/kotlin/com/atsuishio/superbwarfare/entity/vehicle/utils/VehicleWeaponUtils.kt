@@ -88,7 +88,7 @@ object VehicleWeaponUtils {
         aimTurretLocal(vehicle, turret, targetYaw, targetPitch, worldAim)
     }
 
-    internal fun aimTurretLocal(
+    fun aimTurretLocal(
         vehicle: VehicleEntity,
         turret: VehicleTurretRuntime,
         targetYaw: Float,
@@ -224,7 +224,7 @@ object VehicleWeaponUtils {
         vehicle.predictedGunLay = next.copy(yawDeg = wrapGunYaw(next.yawDeg))
     }
 
-    internal fun predictionLeadLimitDeg(yawRateDegPerTick: Float): Float = minOf(
+    fun predictionLeadLimitDeg(yawRateDegPerTick: Float): Float = minOf(
         yawRateDegPerTick * VehiclePhysicsUnits.TICKS_PER_SECOND.toFloat() * PREDICTION_LEAD_SECONDS,
         MAX_PREDICTION_LEAD_DEG,
     )

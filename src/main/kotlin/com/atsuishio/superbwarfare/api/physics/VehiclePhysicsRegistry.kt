@@ -44,7 +44,7 @@ object VehiclePhysicsRegistry {
 
     private data class Bundled(val model: VehiclePhysicsModel, val physics: JsonObject?)
 
-    internal fun settingsFor(id: String): VehiclePhysicsSettings =
+    fun settingsFor(id: String): VehiclePhysicsSettings =
         vehicleData(id)?.physics ?: bundledModels[id]?.physics?.let {
             DataLoader.JSON.decodeFromJsonElement(VehiclePhysicsSettings.serializer(), it)
         } ?: VehiclePhysicsSettings()
@@ -98,9 +98,9 @@ object VehiclePhysicsRegistry {
         loadedVehicles = vehicles?.mapValues { (_, value) -> value as DefaultVehicleData }
     }
 
-    internal fun vehicleIds(): Set<String> = loadedVehicles?.keys ?: CustomData.VEHICLE_DATA.keys.toSet()
+    fun vehicleIds(): Set<String> = (loadedVehicles?.keys ?: CustomData.VEHICLE_DATA.keys).toSet()
 
-    internal fun vehicleData(vehicleId: String): DefaultVehicleData? =
+    fun vehicleData(vehicleId: String): DefaultVehicleData? =
         (loadedVehicles ?: CustomData.VEHICLE_DATA)[vehicleId]
 
     /** All enabled IDs, including data-driven vehicles without an explicit registration. */

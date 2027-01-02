@@ -45,7 +45,7 @@ object VehicleHudOverlay : CommonOverlay("vehicle_hud") {
 
     private var visible = false
     private var needsWarmUp = false
-    internal val isActive get() = visible && document?.isActive == true
+    val isActive get() = visible && document?.isActive == true
 
     private fun hide() {
         visible = false

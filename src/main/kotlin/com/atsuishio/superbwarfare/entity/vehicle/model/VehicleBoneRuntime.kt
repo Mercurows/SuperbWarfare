@@ -19,6 +19,7 @@ import org.joml.Quaterniond
 import org.joml.Quaternionf
 import org.joml.Vector3d
 import java.lang.Math
+import java.util.Collections
 
 /** Per-entity gameplay skeleton. Neither a renderer nor a client-supplied muzzle transform is trusted. */
 class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
@@ -199,19 +200,27 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         val raising = up != null && (vehicle.gearUp || down == null)
         model.poseSyncedBones(data.loopAnimation.trim(), age(partialTick), if (raising) up else down,
             if (raising) closed else 1f - closed, allowed)
-        for ((name, weight) in poseWeights) model.blendPose(name, weight, allowed)
+        for ((name, weight) in weights.orEmpty()) model.blendPose(name, weight, allowed)
     }
 
     private var weights: MutableMap<String, Float>? = null
-    internal val poseWeights: Map<String, Float> get() = weights.orEmpty()
+    private var weightSnapshot: Map<String, Float>? = null
+
+    /** Read-only snapshot, shared until the next pose change. */
+    val poseWeights: Map<String, Float>
+        get() {
+            val poses = weights ?: return emptyMap()
+            return weightSnapshot ?: Collections.unmodifiableMap(poses.toMap()).also { weightSnapshot = it }
+        }
 
     /** Advance once per entity tick, not once per render or OBB query. */
-    internal fun fadePose(name: String, active: Boolean, ticks: Int) {
-        val current = poseWeights[name] ?: 0f
+    fun fadePose(name: String, active: Boolean, ticks: Int) {
+        val current = weights?.get(name) ?: 0f
         if (current == (if (active) 1f else 0f)) return
         val poses = weights ?: mutableMapOf<String, Float>().also { weights = it }
         val next = current + (if (active) 1f else -1f) / ticks.coerceAtLeast(1)
         if (next <= 0f) poses.remove(name) else poses[name] = next.coerceAtMost(1f)
+        weightSnapshot = null
         invalidatePoseCache()
     }
 
@@ -311,7 +320,7 @@ class VehicleBoneRuntime(private val vehicle: VehicleEntity) {
         else ServerVehicleModelResources.generation
 
     /** Sample only the occupied cube without rebuilding or mutating the collision boxes. */
-    internal fun worldCubePose(name: String, index: Int, partialTick: Float): Matrix4d? {
+    fun worldCubePose(name: String, index: Int, partialTick: Float): Matrix4d? {
         val cube = pose(partialTick)?.posedCubesReadOnly(name)?.getOrNull(index) ?: return null
         return Matrix4d(modelToWorld(vehicle, partialTick)).rotateY(Math.PI)
             .translate(cube.center).rotate(cube.rotation)

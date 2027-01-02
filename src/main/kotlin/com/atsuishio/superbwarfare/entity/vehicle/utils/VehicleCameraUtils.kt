@@ -27,7 +27,7 @@ import java.lang.Math
 object VehicleCameraUtils {
 
     private val warnedMissingBones = HashSet<String>()
-    internal class BoneAnchor(val transform: Matrix4f, val pivot: Vector3f)
+    class BoneAnchor(val transform: Matrix4f, val pivot: Vector3f)
 
     /**
      * 合并后的座位 CameraPos；只有配置了骨骼位置（Position/ZoomPosition/ThirdPersonPosition）
@@ -188,7 +188,7 @@ object VehicleCameraUtils {
         return if (zoom) cameraPos.zoomDirection.trim().takeIf { it.isNotEmpty() } ?: direction else direction
     }
 
-    internal fun getBoneNames(cameraPos: CameraPos, zoom: Boolean): List<String> = cameraPos.positionBones(zoom)
+    fun getBoneNames(cameraPos: CameraPos, zoom: Boolean): List<String> = cameraPos.positionBones(zoom)
 
     @JvmStatic
     fun getMainModelInstance(vehicle: VehicleEntity): VehicleModelInstance? {
@@ -237,7 +237,7 @@ object VehicleCameraUtils {
         } ?: 0f
     }
 
-    internal fun resolveBoneAnchor(instance: VehicleModelInstance, boneNames: List<String>): BoneAnchor? {
+    fun resolveBoneAnchor(instance: VehicleModelInstance, boneNames: List<String>): BoneAnchor? {
         for (name in boneNames) {
             val bone = instance.getBone(name) ?: continue
             val definition = bone.definition()
@@ -249,7 +249,7 @@ object VehicleCameraUtils {
         return null
     }
 
-    internal fun resolveBoneRotation(instance: VehicleModelInstance, boneName: String): Matrix4f? {
+    fun resolveBoneRotation(instance: VehicleModelInstance, boneName: String): Matrix4f? {
         val bone = instance.getBone(boneName)
         if (bone != null) {
             return instance.getGlobalTransform(bone.index())
