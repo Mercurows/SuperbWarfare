@@ -70,7 +70,7 @@ enum class VehiclePhysicsModel {
         get() = this != NONE
 
     /** Keep compatible control variants when a model is selected independently of EngineType. */
-    internal fun controlEngine(authored: EngineType): EngineType = when (this) {
+    fun controlEngine(authored: EngineType): EngineType = when (this) {
         WHEEL_JOINT -> if (authored == EngineType.WHEELCHAIR) authored else EngineType.WHEEL
         TRACK_RUN -> EngineType.TRACK
         HELICOPTER_MULTIBODY -> EngineType.HELICOPTER

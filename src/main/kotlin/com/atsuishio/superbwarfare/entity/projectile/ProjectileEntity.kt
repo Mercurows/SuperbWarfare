@@ -104,7 +104,7 @@ open class ProjectileEntity(entityType: EntityType<out ProjectileEntity>, level:
     // 是否能穿墙
     protected var penetratingValue: Boolean = false
 
-    internal var aimAssist: Int = 0
+    var aimAssist: Int = 0
 
     private val entityHitMargin: Double
         get() {

@@ -32,7 +32,7 @@ abstract class PerkAwareProjectile(type: EntityType<out Projectile>, level: Leve
 
     private val ammoEffects = linkedSetOf<MobEffectInstance>()
 
-    internal fun captureShotPerks(data: GunData) {
+    fun captureShotPerks(data: GunData) {
         shotPerks = ShotPerks(data, GunData.PERK_TYPES.associateWith { data.perk.getInstances(it).toList() })
     }
 

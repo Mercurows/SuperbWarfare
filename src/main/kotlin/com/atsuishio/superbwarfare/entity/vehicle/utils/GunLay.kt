@@ -12,7 +12,7 @@ import net.minecraft.util.Mth
 data class GunAngles(val yawDeg: Float, val pitchDeg: Float)
 
 /** Commanded travel limits. A yaw range wider than one turn means a continuous turret. */
-internal data class GunLayLimits(
+data class GunLayLimits(
     val minYawDeg: Float,
     val maxYawDeg: Float,
     val minPitchDeg: Float,
@@ -20,7 +20,7 @@ internal data class GunLayLimits(
 )
 
 /** Largest change one aiming call may make on each axis, and the pitch loop gain. */
-internal data class GunLayStep(val yawDeg: Float, val pitchDeg: Float, val pitchGain: Float) {
+data class GunLayStep(val yawDeg: Float, val pitchDeg: Float, val pitchGain: Float) {
     /** The same traverse rates applied for [factor] times as long. */
     fun scaled(factor: Float) = copy(yawDeg = yawDeg * factor, pitchDeg = pitchDeg * factor)
 }
@@ -30,7 +30,7 @@ internal data class GunLayStep(val yawDeg: Float, val pitchDeg: Float, val pitch
  * `getYRotFromVector` / `getXRotFromVector` after the sign flip aiming uses: the yaw error is then
  * `current - goal` in `turretYRot` terms, and the pitch error `goal - current` in `turretXRot` terms.
  */
-internal fun stepGunLay(
+fun stepGunLay(
     current: GunAngles,
     yawErrorDeg: Float,
     pitchErrorDeg: Float,
@@ -56,7 +56,7 @@ internal fun stepGunLay(
  * follow cannot be hidden. A blocked direction is `+1` or `-1` (the way the mount cannot move) or
  * `0`: no lead is allowed into a block, while moving away from it stays immediate.
  */
-internal fun reconcileGunLay(
+fun reconcileGunLay(
     predicted: GunAngles,
     mount: GunAngles,
     yawBlockedDirection: Int,
@@ -90,7 +90,7 @@ internal fun reconcileGunLay(
 }
 
 /** The same wrap the entity tick applies to `turretYRot`, which stays in (-360, 360]. */
-internal fun wrapGunYaw(yawDeg: Float): Float {
+fun wrapGunYaw(yawDeg: Float): Float {
     var wrapped = yawDeg
     while (wrapped > 360f) wrapped -= 720f
     while (wrapped <= -360f) wrapped += 720f

@@ -49,14 +49,14 @@ open class AirSheepEntity(type: EntityType<AirSheepEntity>, world: Level) : Vehi
         builder.define(BASKET_ROTATION, Quaternionf())
     }
 
-    internal override val movingHullBones get() = BASKET_BONES
+    override val movingHullBones get() = BASKET_BONES
     private val suspension = if (world.isClientSide) null else AirSheepBasket()
     private val lastOffset = Vector3f()
     private val offset = Vector3f()
     private val lastRotation = Quaternionf()
     private val basketRotation = Quaternionf()
 
-    internal override fun tickMovingHull() {
+    override fun tickMovingHull() {
         lastOffset.set(offset)
         lastRotation.set(basketRotation)
         suspension?.let {
@@ -72,7 +72,7 @@ open class AirSheepEntity(type: EntityType<AirSheepEntity>, world: Level) : Vehi
     internal fun basketOffset(t: Float) = lastOffset.lerp(offset, t, Vector3f())
     internal fun basketOrientation(t: Float) = lastRotation.slerp(basketRotation, t, Quaternionf())
 
-    internal override fun poseMovingHull(model: VehicleSkeleton, partialTick: Float) {
+    override fun poseMovingHull(model: VehicleSkeleton, partialTick: Float) {
         val p = basketOffset(partialTick)
         val q = basketOrientation(partialTick)
         model.setBoneLocalPose("move_basket", SyncedBonePose(

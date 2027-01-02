@@ -195,7 +195,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
         gear?.let { clips[it] }?.let { applyClip(it, progress.coerceIn(0f, 1f) * it.duration, allowed) }
     }
 
-    internal fun blendPose(name: String, weight: Float, allowed: Set<String>) {
+    fun blendPose(name: String, weight: Float, allowed: Set<String>) {
         clips[name]?.let { applyClip(it, 0f, allowed, weight) }
     }
 
@@ -230,7 +230,7 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     /** Model-relative animation uses the authored pivot axes. Absolute overrides omit the bind rotation. */
-    internal fun setChassisRotation(name: String, rotation: org.joml.Quaternionf) {
+    fun setChassisRotation(name: String, rotation: org.joml.Quaternionf) {
         val bone = bones[indices[name] ?: return]
         bone.overrideRotation = Quaterniond().rotationZYX(bone.bind.z, bone.bind.y, bone.bind.x)
             .mul(Quaterniond(rotation))
@@ -238,14 +238,14 @@ class VehicleSkeleton(geometry: JsonObject, animation: JsonObject?) {
     }
 
     /** A rolling tyre's collision proxy follows the axle, without spinning the box corners. */
-    internal fun poseWheel(name: String, steering: Float, travel: Float) {
+    fun poseWheel(name: String, steering: Float, travel: Float) {
         val bone = bones[indices[name] ?: return]
         setLocalRotation(name, yaw = steering, relativeToBind = true)
         bone.translation.y += travel.toDouble()
         bone.dirtyFromBind = true
     }
 
-    internal fun setLocalRotation(name: String?, yaw: Float = 0f, pitch: Float = 0f, relativeToBind: Boolean = false) {
+    fun setLocalRotation(name: String?, yaw: Float = 0f, pitch: Float = 0f, relativeToBind: Boolean = false) {
         require(yaw.isFinite() && pitch.isFinite()) { "Non-finite bone rotation" }
         val bone = bones[indices[name] ?: return]
         if (relativeToBind && yaw == 0f && pitch == 0f && bone.overrideRotation == null && bone.rotation == bone.bind) {

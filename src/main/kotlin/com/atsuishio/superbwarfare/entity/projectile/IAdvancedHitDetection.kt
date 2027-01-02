@@ -547,11 +547,11 @@ internal class PlatformBlockHit(val platform: PlatformHit) : BlockHitResult(
 )
 
 /** 主线程向碰撞事件和音效提供射线采样的材质，包含没有世界方块的 Create 装置。 */
-internal fun BlockHitResult.impactState(level: Level): BlockState =
+fun BlockHitResult.impactState(level: Level): BlockState =
     (this as? PlatformBlockHit)?.platform?.state ?: level.getBlockState(blockPos)
 
 /** 主线程执行方块回调和破坏前确认归属。装置局部坐标和失效的船体命中不可写入世界。 */
-internal fun BlockHitResult.storageHit(level: Level): BlockHitResult? {
+fun BlockHitResult.storageHit(level: Level): BlockHitResult? {
     if (this !is PlatformBlockHit) return this
     if (platform.storagePos == null || platform.resolve(level) == null) return null
     return platform.localHit

@@ -1415,9 +1415,9 @@ class GunData private constructor(
     /** 近战基础距离：`player.getEntityReach()` 由调用方加上 */
     fun meleeRange(): Double = get(GunProp.MELEE_RANGE)
 
-    internal class MeleeSwingTiming(val duration: Int, val hitTicks: IntArray)
+    class MeleeSwingTiming(val duration: Int, val hitTicks: IntArray)
 
-    internal fun meleeSwingTiming(player: Player, index: Int, chargeStrike: Boolean, releaseStrike: Boolean): MeleeSwingTiming? {
+    fun meleeSwingTiming(player: Player, index: Int, chargeStrike: Boolean, releaseStrike: Boolean): MeleeSwingTiming? {
         val action = resolveMeleeAction(index)
         val source = meleeActions()[index]
         val charge = if (chargeStrike) get(GunProp.BAYONET_CHARGE) else null

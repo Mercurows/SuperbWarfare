@@ -182,9 +182,9 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
     val boneRuntime = VehicleBoneRuntime(this)
 
     // Server-driven parts can carry seats and solid colliders. Never accept client poses for them.
-    internal open val movingHullBones: Set<String> get() = emptySet()
-    internal open fun tickMovingHull() {}
-    internal open fun poseMovingHull(model: com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton, partialTick: Float) {}
+    open val movingHullBones: Set<String> get() = emptySet()
+    open fun tickMovingHull() {}
+    open fun poseMovingHull(model: com.atsuishio.superbwarfare.entity.vehicle.model.VehicleSkeleton, partialTick: Float) {}
 
     @JvmOverloads
     fun getBoneTransform(name: String, partialTick: Float = 1f): Matrix4d? = boneRuntime.transform(name, partialTick)
@@ -907,7 +907,7 @@ open class VehicleEntity(pEntityType: EntityType<*>, pLevel: Level) : Entity(pEn
         turretControllerSeat(getTurretId(index) ?: "")
 
     /** 该炮塔当前是否由活体乘员（非纯飞行员占位、未毁伤且非残骸）握持控制。 */
-    internal fun hasActiveTurretController(turret: VehicleTurretRuntime): Boolean {
+    fun hasActiveTurretController(turret: VehicleTurretRuntime): Boolean {
         if (isWreck || turret.damaged) return false
         val id = turret.def.id
         val candidates = computed().seats().indices.filter { seatIndex ->

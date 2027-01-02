@@ -20,7 +20,7 @@ import org.joml.Vector3d
 import kotlin.math.*
 
 /** One vehicle's current tick only. Never retain entity references or maintain a second history. */
-internal class BeamPlayerCache {
+class BeamPlayerCache {
     class Pose(val bounds: AABB, val eyeY: Double)
     private val poses = mutableMapOf<Int, Pose>()
     private var tick = Long.MIN_VALUE
@@ -41,7 +41,7 @@ internal class BeamPlayerCache {
 }
 
 /** End is already clipped against blocks. A null height denotes a round section. */
-internal class BeamTraceContext(
+class BeamTraceContext(
     val source: Entity, val shooter: Entity?, val start: Vec3, val end: Vec3,
     val width: Double, val height: Double? = null, val up: Vec3 = Vec3(0.0, 1.0, 0.0),
     val rotation: Double = 0.0, val compensatePlayers: Boolean = true,
@@ -56,13 +56,13 @@ internal class BeamTraceContext(
 }
 
 /** Game effects use the surface contact; rendering and ordering use the point on the beam axis. */
-internal class BeamTraceResult(
+class BeamTraceResult(
     target: Entity, intersection: BeamIntersection, val headshot: Boolean, val legShot: Boolean, val box: OBB?,
 ) : EntityHitResult(target, intersection.contact) {
     val axis = intersection.axis
 }
 
-internal object BeamCollision {
+object BeamCollision {
     fun nearest(ctx: BeamTraceContext, filter: (Entity) -> Boolean): BeamTraceResult? {
         var best: BeamTraceResult? = null
         var distance = Double.POSITIVE_INFINITY
