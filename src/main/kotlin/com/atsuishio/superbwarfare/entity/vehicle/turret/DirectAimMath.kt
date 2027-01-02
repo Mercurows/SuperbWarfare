@@ -11,20 +11,61 @@ internal object DirectAimMath {
     fun yawLead(previousAimYaw: Float, currentAimYaw: Float, turretYaw: Float): Float =
         wrapDegrees(previousAimYaw - turretYaw) + wrapDegrees(currentAimYaw - previousAimYaw)
 
-    /** Only unwind a queued fast slew on a deliberate counter-command, never on mouse release. */
-    fun unwindReversal(target: Float, actual: Float, input: Float, previousInput: Float,
-                       perTick: Float, continuous: Boolean): Float {
-        if (perTick <= 0f || previousInput * input >= 0f) return target
-        val lead = if (continuous) wrapDegrees(target - actual) else target - actual
-        if (lead * input >= 0f || kotlin.math.abs(lead) <= perTick) return target
-        // Ignore fine corrections. A counter-sweep of half a tick's travel cancels the queue.
-        val weight = ((kotlin.math.abs(input) / perTick - 0.1f) / 0.4f).coerceIn(0f, 1f)
-        return target - lead * weight
+    /**
+     * Buffer only mouse motion, never the correction needed to hold a world aim.
+     * Tick boundaries can split a mouse sample across two very short render steps.
+     * Keep at most half a tick of travel per joint. Ease it out over one tick.
+     */
+    class MouseAxis {
+        private var pending = 0f
+        private var brakeTime = 0f
+
+        fun reset() {
+            pending = 0f
+            brakeTime = 0f
+        }
+
+        fun command(actual: Float, stabilized: Float, requested: Float, rate: Float, ticks: Float,
+                    min: Float, max: Float): Float {
+            val base = stabilized.coerceIn(min, max)
+            val input = requested - base
+            if (rate <= 0f) {
+                reset()
+                return base
+            }
+            val travel = rate * ticks
+            // A lagging stabilizer keeps its reference, but the mouse cannot extend that lag.
+            val low = maxOf(min, minOf(base, actual - travel))
+            val high = minOf(max, maxOf(base, actual + travel))
+            if (input == 0f) {
+                if (pending == 0f) return base
+                // Integrate a linear deceleration exactly, including frames that straddle a tick.
+                val next = (brakeTime - ticks).coerceAtLeast(0f)
+                val fraction = next / brakeTime
+                val remaining = pending * fraction * fraction
+                val goal = base + (pending - remaining)
+                pending = remaining
+                brakeTime = next
+                val accepted = goal.coerceIn(low, high)
+                if (accepted != goal || accepted == min || accepted == max) reset()
+                return accepted
+            }
+            val reversing = input * pending < 0f
+            if (reversing) reset()
+            val goal = (requested + pending).coerceIn(min, max)
+            // Reserve a small part of even a below-limit movement. Fine aim still ends
+            // exactly where requested, without adding any extra distance on release.
+            val reserve = if (reversing || goal == min || goal == max) 0f else input * 0.2f
+            val accepted = (goal - reserve).coerceIn(low, high)
+            pending = (goal - accepted).coerceIn(-rate * 0.5f, rate * 0.5f)
+            brakeTime = 1f
+            return accepted
+        }
     }
 
     data class Angles(val yaw: Float, val pitch: Float)
     data class Limits(val minYaw: Float, val maxYaw: Float, val minPitch: Float, val maxPitch: Float)
-    data class Target(val angles: Angles, val clamped: Boolean)
+    data class Target(val angles: Angles, val clamped: Boolean, val before: Angles)
 
     private fun mountRotation(mount: Matrix4d): Quaterniond =
         Quaterniond().setFromUnnormalized(Matrix3d(mount)).normalize()
@@ -41,6 +82,17 @@ internal object DirectAimMath {
 
     fun localAngles(aim: Quaterniond, mount: Matrix4d, nearYaw: Float, nearPitch: Float): Angles =
         angles(mountRotation(mount).conjugate().mul(aim).normalize(), nearYaw, nearPitch)
+
+    /** Minecraft's camera yaw has the opposite sign. At vertical aim use the barrel's right axis. */
+    fun viewAngles(frame: Quaterniond): Angles {
+        val forward = frame.transform(Vector3d(0.0, 0.0, 1.0))
+        val horizontal = Math.hypot(forward.x, forward.z)
+        val yaw = if (horizontal < 1.0e-4) {
+            val right = frame.transform(Vector3d(1.0, 0.0, 0.0))
+            Math.atan2(right.z, right.x)
+        } else Math.atan2(-forward.x, forward.z)
+        return Angles(Math.toDegrees(yaw).toFloat(), Math.toDegrees(Math.atan2(-forward.y, horizontal)).toFloat())
+    }
 
     /**
      * A direction has TWO yaw/pitch branches: (y,p) and (y+180,180-p).
@@ -132,7 +184,7 @@ internal object DirectAimMath {
         // Remove unrepresentable roll and recover the FULL target frame, not just
         // its direction. In particular, a hard pitch stop must not invert its up.
         aim.set(aimRotation(mount, bounded.yaw, bounded.pitch))
-        return Target(bounded, clamped)
+        return Target(bounded, clamped, before)
     }
 
     /**

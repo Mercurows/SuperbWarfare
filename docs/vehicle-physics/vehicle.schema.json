@@ -63,6 +63,7 @@
         "type": "object",
         "properties": {
           "Body": { "type": "string", "description": "炮塔所在车体 ID，默认从 YawBone 推断。" },
+          "RotationReaction": { "type": "boolean", "default": false, "description": "开启后，炮塔偏航和炮管俯仰的电机反作用会传给车体或父炮塔。开火后坐和碰撞独立生效。" },
           "Parent": { "type": "string", "description": "父炮塔 ID，body 或 hull 表示直接挂载在车体上。" }
         }
       },

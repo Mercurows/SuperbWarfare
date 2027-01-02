@@ -91,6 +91,10 @@
 
 公开 API 的 `deriveBarrelRecoil(vehicleMassTonnes, ...)` 传入整车吨数，返回的 `recoilMassTonnes` 也以吨计。旧开发版本传入千克的调用方需要同步换算。
 
+### 炮塔转动反作用
+
+在顶层 `Turrets` 数组中为每座物理炮塔单独设置 `RotationReaction`。省略或设为 `false` 时，系统补偿偏航和俯仰电机对挂载体的反作用。设为 `true` 时，电机加减速会带动车体或父炮塔。该选项在物理装配时读取，保留炮管碰撞、开火后坐和稳像设置。
+
 ## 验证
 
 1. 用 Schema 检查字段拼写、枚举和类型。它严格检查 Physics 与 Wheels，允许座位、武器等非物理字段。骨骼存在性、质量预算和轮位几何需要装配验证。

@@ -55,20 +55,6 @@ class PhysicalTurretMount internal constructor(private val vehicle: VehicleEntit
         return pose
     }
 
-    /** 客户端直接控制时，用服务端同步的实测角覆盖本地预测显示。 */
-    fun adoptClientSyncedAngles(turret: VehicleTurretRuntime, tag: CompoundTag, pose: ArticulationRenderState? = null): Boolean {
-        if (!isPhysicalTurret(turret)) return false
-        val solvedYaw = pose?.turretYawRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Yaw")
-        val solvedPitch = pose?.barrelPitchRad?.times(Mth.RAD_TO_DEG) ?: tag.getFloat("Pitch")
-        if (!solvedYaw.isFinite() || !solvedPitch.isFinite()) return false
-        turret.syncedYaw = solvedYaw
-        turret.syncedPitch = solvedPitch
-        turret.yaw = solvedYaw
-        turret.pitch = solvedPitch
-        adoptClientSyncedRecoil(turret, tag, pose)
-        return true
-    }
-
     /** 客户端只读服务端实测的滑台行程/速度，不在本地预测物理。 */
     fun adoptClientSyncedRecoil(turret: VehicleTurretRuntime, tag: CompoundTag, pose: ArticulationRenderState? = null): Boolean {
         if (!isPhysicalTurret(turret)) return false

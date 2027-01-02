@@ -60,15 +60,30 @@ class VehicleTurretRuntime(
     // 第一人称/瞄准的直接鼠标控制状态
     var directYawInput: Float = 0f
     var directPitchInput: Float = 0f
-    /** 上一 tick 是否有鼠标直接输入（用于识别释放瞬间，丢弃慢炮塔积压目标） */
-    var directInputHeld: Boolean = false
     var directAimInitialized: Boolean = false
+    internal val directYawAxis = DirectAimMath.MouseAxis()
+    internal val directPitchAxis = DirectAimMath.MouseAxis()
+    internal var directPartialTick = 0f
+    internal var directTracking = false
+    internal var directSoundYaw = initialYaw
+    internal var directSoundPitch = initialPitch
     /** 完整世界瞄准姿态；极点处仍保留 right/up，不能仅从方向反解。 */
     internal val directAimRotation: Quaterniond = Quaterniond()
     /** 瞄准目标有独立的连续关节分支，不可用滞后的实际电机角度替代。 */
     internal var directTargetAngles = DirectAimMath.Angles(initialYaw, initialPitch)
-    /** 鼠标输入累计（不重置 aim 的情况下防止超过半圈） */
-    var directAimAccumYaw: Float = 0f
+    internal fun resetDirectAim() {
+        directAimInitialized = false
+        directPreviousRotation = null
+        directPartialTick = 0f
+        directTracking = false
+        directYawAxis.reset()
+        directPitchAxis.reset()
+        directYawInput = 0f
+        directPitchInput = 0f
+        servoTargetActive = false
+        worldAimDir = null
+    }
+
     /** 服务端：当前是否处于直接控制（由客户端 TurretAngleMessage 置位） */
     var directActive: Boolean = false
 
@@ -84,13 +99,8 @@ class VehicleTurretRuntime(
     /** 操作员当前世界空间瞄准单位向量（1P 来自持久化目标方向，3P 来自玩家视线），供 60 Hz 物理稳像实时逆解。 */
     var worldAimDir: Vec3? = null
 
-    /** 直接鼠标控制的瞄准惯性角速度（度/tick），不含车体稳定补偿。 */
-    var directYawVelocity: Float = 0f
-    var directPitchVelocity: Float = 0f
-
-    /** 双稳参考与释放时冻结的惯性坐标系；不把车体补偿计入瞄准惯性。 */
+    /** 上一采样时的安装架姿态，供无稳像和垂直稳像模式使用。 */
     internal var directPreviousRotation: Matrix4d? = null
-    internal var directCoast: DirectAimCoast? = null
 
     val yawSpeed: Float get() = def.turnSpeed.y
     val pitchSpeed: Float get() = def.turnSpeed.x

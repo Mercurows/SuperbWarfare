@@ -118,6 +118,7 @@ internal data class NativeTurretMountPlan(
     val recoil: NativeRecoilSlidePlan? = null,
     /** 无人控制时是否保持伺服自锁；false 时关闭旋转电机，改由关节自带粘性阻尼约束自由摆动。 */
     val unmannedLock: Boolean = true,
+    val rotationReaction: Boolean = false,
     /** 无人自由摆动时偏航关节的粘性阻尼系数（N·m·s/rad）。 */
     val freeYawDampingNmsPerRad: Float = 0f,
     /** 无人自由摆动时俯仰关节的粘性阻尼系数（N·m·s/rad）。 */
@@ -169,6 +170,7 @@ internal data class NativeTurretMountPlan(
             recoilStiffnessNPerM: Float = 360_000f,
             recoilDampingNsPerM: Float = 38_000f,
             unmannedLock: Boolean = true,
+            rotationReaction: Boolean = false,
         ): NativeTurretMountPlan? {
             if (!totalMassKg.isFinite() || totalMassKg <= 0f) return null
             if (!yawPivot.isFinite || !pitchPivot.isFinite) return null
@@ -257,6 +259,7 @@ internal data class NativeTurretMountPlan(
                 pitchMaxTorqueNm = pitchMaxTorqueNm,
                 recoil = recoilPlan,
                 unmannedLock = unmannedLock,
+                rotationReaction = rotationReaction,
                 freeYawDampingNmsPerRad = freeYawDamping,
                 freePitchDampingNmsPerRad = freePitchDamping,
             )
@@ -282,6 +285,7 @@ internal data class NativeTurretMountPlan(
             pitchMaxTorqueNm: Float,
             recoil: NativeRecoilSlidePlan? = null,
             unmannedLock: Boolean = true,
+            rotationReaction: Boolean = false,
         ): NativeTurretMountPlan? {
             if (!yawPivot.isFinite || !pitchPivot.isFinite) return null
             if (!initialYawDeg.isFinite() || !initialPitchDeg.isFinite()) return null
@@ -343,6 +347,7 @@ internal data class NativeTurretMountPlan(
                 pitchMaxTorqueNm = pitchMaxTorqueNm,
                 recoil = recoil,
                 unmannedLock = unmannedLock,
+                rotationReaction = rotationReaction,
                 freeYawDampingNmsPerRad = freeYawDamping,
                 freePitchDampingNmsPerRad = freePitchDamping,
             )

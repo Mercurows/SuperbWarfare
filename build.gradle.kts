@@ -280,6 +280,7 @@ fun DependencyHandler.jijImplement(dependency: String, maxVersion: String? = nul
 }
 
 dependencies {
+    testImplementation("org.joml:joml:1.10.5")
     add(platformTest.compileOnlyConfigurationName, "net.createmod.ponder:Ponder-Forge-1.20.1:1.0.91") {
         isTransitive = false
     }

@@ -391,6 +391,7 @@ object VehiclePhysics {
                 yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
+                rotationReaction = prep.runtime.def.rotationReaction,
             ) ?: return null
             builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
         }
@@ -578,6 +579,7 @@ object VehiclePhysics {
                 yawMaxTorqueNm = data.physics.mounts[id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = prep.runtime.def.unmannedLock,
+                rotationReaction = prep.runtime.def.rotationReaction,
             ) ?: return null
             builtMounts += PlannedTurretMount(id, prep.parentTurretId, mountPlan)
         }
@@ -839,6 +841,7 @@ object VehiclePhysics {
                 yawMaxTorqueNm = data.physics.mounts[turret.def.id]?.yawTorqueNm ?: yawTorqueNm,
                 pitchMaxTorqueNm = data.physics.mounts[turret.def.id]?.pitchTorqueNm ?: pitchTorqueNm,
                 unmannedLock = turret.def.unmannedLock,
+                rotationReaction = turret.def.rotationReaction,
             ) ?: return null
             turretHullPlansById[turret.def.id] = shape.turretPlan
             plannedMounts += PlannedTurretMount(
@@ -1023,6 +1026,7 @@ object VehiclePhysics {
             recoilStiffnessNPerM = recoilConfig?.stiffnessNPerM ?: 360_000f,
             recoilDampingNsPerM = recoilConfig?.dampingNsPerM ?: 38_000f,
             unmannedLock = turretRuntime.def.unmannedLock,
+            rotationReaction = turretRuntime.def.rotationReaction,
         )
     }
 
@@ -1271,8 +1275,15 @@ object VehiclePhysics {
     fun articulationState(entity: Entity, turretId: String, partialTick: Float = 1f): ArticulationRenderState? {
         if (entity !is VehicleEntity || !usesPhysicalTurret(entity, turretId)) return null
         if (entity.computed().physics.joints.isNotEmpty()) {
-            // The mount and its chassis must be sampled from the same physics frame.
-            renderState(entity, partialTick).mounts[turretId]?.let { return it }
+            // 本地炮手已按当前车体帧步进；只复用物理快照中的后坐和受阻信息。
+            renderState(entity, partialTick).mounts[turretId]?.let { mount ->
+                val local = if (entity.level().isClientSide) entity.turretRuntime(turretId) else null
+                if (local == null || !local.directAimInitialized) return mount
+                return mount.copy(
+                    turretYawRad = Math.toRadians(local.yaw.toDouble()).toFloat(),
+                    barrelPitchRad = Math.toRadians(local.pitch.toDouble()).toFloat(),
+                )
+            }
         }
         if (!entity.level().isClientSide) {
             val session = sessions[entity]
