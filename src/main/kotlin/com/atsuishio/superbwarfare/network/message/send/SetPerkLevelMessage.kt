@@ -16,6 +16,7 @@ data class SetPerkLevelMessage(val msgType: Int, val add: Boolean) : ServerPacke
         val menu = player.containerMenu as? ReforgingTableMenu ?: return
         if (!menu.stillValid(player)) return
 
-        menu.setPerkLevel(Perk.Type.entries[msgType], add, player.abilities.instabuild)
+        val type = Perk.Type.entries.getOrNull(msgType) ?: return
+        menu.setPerkLevel(type, add, player.abilities.instabuild)
     }
 }
