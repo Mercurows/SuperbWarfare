@@ -10,13 +10,13 @@ import com.atsuishio.superbwarfare.resource.ModelResource
 import com.atsuishio.superbwarfare.resource.SponsorInfo
 import com.atsuishio.superbwarfare.resource.gun.pojo.*
 import com.atsuishio.superbwarfare.script.GunScriptManager
+import com.atsuishio.superbwarfare.script.RenderScriptSource
 import com.atsuishio.superbwarfare.script.ScriptMath
 import com.atsuishio.superbwarfare.script.ScriptState
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedResourceLocation
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedSoundEvent
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVec3
 import com.atsuishio.superbwarfare.serialization.kserializer.SerializedVector3f
-import com.atsuishio.superbwarfare.tools.mc
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -68,23 +68,24 @@ class DefaultGunResource : IDBasedData<DefaultGunResource> {
     @kotlin.jvm.Transient
     private var scriptCache: GunScriptManager.ScriptFunction? = null
 
+    @Transient
+    private var scriptAttempted = false
+
     fun getScript(): GunScriptManager.ScriptFunction? {
         if (scriptCache != null) return scriptCache!!
         val script = this.script ?: return null
+        if (scriptAttempted) return null
+        scriptAttempted = true
         return try {
-            val resource = mc.resourceManager.getResource(script)
-            if (resource.isEmpty) return null
-
-            val source = resource.get().openAsReader().use { it.readText().trim() }
+            val source = RenderScriptSource.GUN.read(script) ?: return null
             Context.enter().use { cx ->
                 if (!cx.stringIsCompilableUnit(source)) {
-                    Mod.LOGGER.error(MARKER, "Failed to compile gun script: $source")
+                    Mod.LOGGER.error(MARKER, "Failed to compile gun script: $script")
                     return null
                 }
 
                 val compiled = cx.compileString(source, script.toString(), 1, null)
-                val scope = cx.newObject(GunScriptManager.SHARED_SCOPE)
-                scope.parentScope = GunScriptManager.SHARED_SCOPE
+                val scope = cx.initSafeStandardObjects()
 
                 ScriptableObject.putProperty(scope, "JsMath", ScriptMath)
                 // 需要跨帧记住某个值时用它，别用脚本顶层的 let：顶层变量是每个枪械 id 一份作用域，

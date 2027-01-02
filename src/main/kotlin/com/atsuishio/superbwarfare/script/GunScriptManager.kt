@@ -5,11 +5,8 @@ import net.minecraft.world.item.ItemStack
 import org.mozillaa.javascript.Context
 import org.mozillaa.javascript.Script
 import org.mozillaa.javascript.Scriptable
-import org.mozillaa.javascript.ScriptableObject
 
 object GunScriptManager {
-    val SHARED_SCOPE: ScriptableObject = Context.enter().use { it.initStandardObjects() }
-
     class ScriptFunction(val script: Script, val scope: Scriptable)
 
     fun invokeTransform(
