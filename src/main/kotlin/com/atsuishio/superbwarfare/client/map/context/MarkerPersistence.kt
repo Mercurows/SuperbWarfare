@@ -1,26 +1,54 @@
 package com.atsuishio.superbwarfare.client.map.context
 
+import com.atsuishio.superbwarfare.Mod
 import com.atsuishio.superbwarfare.client.map.TacticalMapCache
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import net.minecraft.client.Minecraft
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.*
 
-/**
- * 战术地图标记点的持久化读写。
- * 纯函数，无状态 —— 标记数据（markers 列表 / connections 映射）由 Screen 持有。
- */
-object MarkerPersistence {
+@Serializable
+internal data class MarkerRecord(
+    val version: Int,
+    val name: String,
+    val x: Int,
+    val y: Int,
+    val z: Int,
+    val colorIndex: Int,
+    val connections: List<String>
+) {
+    companion object {
+        fun decode(text: String): MarkerRecord {
+            val raw = text.trim()
+            // Legacy names can contain both pipes and braces. Only JSON ends with a closing brace.
+            if (raw.startsWith('{') && raw.endsWith('}')) {
+                return Json.decodeFromString<MarkerRecord>(raw).also { require(it.version == 2) }
+            }
+            val fields = raw.split('|')
+            require(fields.size >= 5)
+            // Old five-field records end in the numeric colour, newer ones in a UUID list or an empty field.
+            val hasLinks = fields.last().toIntOrNull() == null
+            val start = fields.size - if (hasLinks) 5 else 4
+            require(start >= 1)
+            return MarkerRecord(
+                2, fields.take(start).joinToString("|"), fields[start].toInt(), fields[start + 1].toInt(),
+                fields[start + 2].toInt(), fields[start + 3].toInt(),
+                if (hasLinks) fields.last().split(',').filter { it.isNotEmpty() } else emptyList()
+            )
+        }
+    }
+}
 
+object MarkerPersistence {
     private fun getMarkerDir(minecraft: Minecraft): File {
         val worldId = TacticalMapCache.getWorldIdentifier()
         val dim = (minecraft.level?.dimension()?.location()?.toString() ?: "unknown").replace(":", "_")
-        val dir = File(minecraft.gameDirectory, "superbwarfare/tactical_markers/$worldId/$dim")
-        dir.mkdirs()
-        return dir
+        return File(minecraft.gameDirectory, "superbwarfare/tactical_markers/$worldId/$dim")
     }
-
-    private fun markerFile(minecraft: Minecraft, uuid: UUID): File =
-        File(getMarkerDir(minecraft), "$uuid.txt")
 
     fun loadMarkers(
         minecraft: Minecraft,
@@ -28,60 +56,60 @@ object MarkerPersistence {
         connections: MutableMap<UUID, MutableSet<UUID>>
     ) {
         val dir = getMarkerDir(minecraft)
-        val files = dir.listFiles() ?: return
         markers.clear()
+        connections.clear()
+        if (Files.notExists(dir.toPath())) return
+        val files = dir.listFiles() ?: return Mod.LOGGER.warn("Cannot list tactical markers in {}", dir)
         for (file in files) {
-            if (!file.isFile || !file.name.endsWith(".txt")) continue
+            if (!file.isFile || file.extension != "txt") continue
             try {
-                val uuid = UUID.fromString(file.nameWithoutExtension)
-                val p = file.readText().trim().split("|", limit = 6)
-                if (p.size >= 5) {
-                    markers.add(
-                        MapMarker(
-                            id = uuid,
-                            name = p[0],
-                            x = p[1].toInt(),
-                            y = p[2].toInt(),
-                            z = p[3].toInt(),
-                            colorIndex = p[4].toInt()
-                        )
-                    )
-                    if (p.size >= 6 && p[5].isNotEmpty()) {
-                        connections[uuid] = p[5].split(",").mapNotNullTo(mutableSetOf()) { s ->
-                            try {
-                                UUID.fromString(s)
-                            } catch (_: Exception) {
-                                null
-                            }
-                        }
+                val id = UUID.fromString(file.nameWithoutExtension)
+                val record = MarkerRecord.decode(file.readText())
+                markers.add(MapMarker(id, record.name, record.x, record.y, record.z, record.colorIndex))
+                for (link in record.connections) {
+                    try {
+                        val target = UUID.fromString(link)
+                        connections.getOrPut(id) { mutableSetOf() }.add(target)
+                    } catch (e: IllegalArgumentException) {
+                        Mod.LOGGER.warn("Invalid marker link in {}", file, e)
                     }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Mod.LOGGER.warn("Cannot load tactical marker {}", file, e)
             }
         }
     }
 
-    fun saveMarker(
-        minecraft: Minecraft,
-        marker: MapMarker,
-        connections: Map<UUID, Set<UUID>>
-    ) {
+    fun saveMarker(minecraft: Minecraft, marker: MapMarker, connections: Map<UUID, Set<UUID>>) {
+        val file = File(getMarkerDir(minecraft), "${marker.id}.txt")
         try {
-            val conns = connections[marker.id]?.joinToString(",") ?: ""
-            val content = "${marker.name}|${marker.x}|${marker.y}|${marker.z}|${marker.colorIndex}|$conns"
-            val newFile = markerFile(minecraft, marker.id)
-            val tmp = File(newFile.parentFile, "${newFile.name}.tmp")
-            newFile.delete()
-            tmp.writeText(content)
-            tmp.renameTo(newFile)
-        } catch (_: Exception) {
+            val record = MarkerRecord(2, marker.name, marker.x, marker.y, marker.z, marker.colorIndex,
+                connections[marker.id].orEmpty().map { it.toString() })
+            writeMarker(file, record)
+        } catch (e: Exception) {
+            Mod.LOGGER.warn("Cannot save tactical marker {}", file, e)
+        }
+    }
+
+    internal fun writeMarker(file: File, record: MarkerRecord) {
+        val target = file.toPath()
+        val directory = Files.createDirectories(target.parent)
+        val tmp = Files.createTempFile(directory, "marker_", ".tmp")
+        try {
+            Files.writeString(tmp, Json.encodeToString(record))
+            val saved = Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            if (!Files.exists(saved)) throw java.io.IOException("Cannot verify saved marker $saved")
+        } finally {
+            Files.deleteIfExists(tmp)
         }
     }
 
     fun deleteMarkerFile(minecraft: Minecraft, marker: MapMarker) {
+        val file = File(getMarkerDir(minecraft), "${marker.id}.txt")
         try {
-            markerFile(minecraft, marker.id).delete()
-        } catch (_: Exception) {
+            Files.deleteIfExists(file.toPath())
+        } catch (e: Exception) {
+            Mod.LOGGER.warn("Cannot delete tactical marker {}", file, e)
         }
     }
 }
